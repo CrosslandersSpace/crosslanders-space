@@ -1,0 +1,34 @@
+/** `rejected`: the package is wrong. `held`: it may be right, but a person has to decide first. */
+export type Issue = { level: 'rejected' | 'held' | 'warning'; code: string; where?: string };
+
+/** Messages name datasets, lines and fields, never the values found there. */
+export class Rejected extends Error {
+	readonly issue: Issue;
+	constructor(code: string, where?: string) {
+		super(where ? `${code}: ${where}` : code);
+		this.issue = { level: 'rejected', code, ...(where ? { where } : {}) };
+	}
+}
+
+export class Problems {
+	readonly #issues = new Map<string, Issue & { count: number }>();
+
+	#add(level: Issue['level'], code: string, where?: string) {
+		const key = `${level}|${code}|${where ?? ''}`;
+		const known = this.#issues.get(key);
+		if (known) known.count++;
+		else this.#issues.set(key, { level, code, ...(where ? { where } : {}), count: 1 });
+	}
+	hold(code: string, where?: string) {
+		this.#add('held', code, where);
+	}
+	warn(code: string, where?: string) {
+		this.#add('warning', code, where);
+	}
+	get held() {
+		return [...this.#issues.values()].some((i) => i.level === 'held');
+	}
+	list() {
+		return [...this.#issues.values()];
+	}
+}

@@ -1,0 +1,334 @@
+/** Builds a small export package. Every name, ID and number here is invented. */
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
+
+// Loose on purpose: tests put wrong things in here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+export type Fixture = {
+	datasets: Record<string, Row[]>;
+	manifest: Row;
+	validation: Row;
+	/** Changes to the finished files, after sizes and hashes were taken. */
+	tamper: (files: Map<string, Buffer>) => void;
+	/** Changes to the finished manifest. */
+	seal: (manifest: Row) => void;
+};
+
+const none = { all_tags: [], any_tags: [], no_tags: [] };
+export const cost = (over: Row = {}): Row => ({
+	item: 'int_pebble',
+	item_id: 11,
+	items: null,
+	quantity: 2,
+	...none,
+	...over
+});
+
+export function fixture(): Fixture {
+	const item = (id: number, name: string): Row => ({
+		id,
+		config_names: [name],
+		catalog: 'IntCatalog',
+		category: 'IntCategory',
+		labels: ['int_label'],
+		preview: null,
+		series_en: null,
+		series_ja: null,
+		sell_income: [],
+		max_stack: 99,
+		classification: [],
+		acquisition: [],
+		sell: [],
+		used_in: []
+	});
+	const lamp = item(12, 'int_lamp');
+	lamp.classification = [{ kind: 'rarity', group: 'int_group', tag: 'int_tag', name_key: 'IntTagKey' }];
+	lamp.acquisition = [
+		{
+			method: 'buy',
+			via_kind: 'merchant',
+			via: 'int_trader',
+			via_id: 21,
+			match: null,
+			level: null,
+			quantity: null,
+			reward_table: null,
+			station: 'int_trader',
+			costs: [
+				cost(),
+				cost({ item: null, item_id: null, items: ['int_a', 'int_b'] }),
+				cost({ item: null, item_id: null, any_tags: ['int_tag'] })
+			]
+		},
+		{
+			method: 'quest_reward',
+			via_kind: 'quest',
+			via: 'IntQuest_Hidden',
+			via_id: 999,
+			match: 'tags',
+			level: null,
+			quantity: 3,
+			reward_table: 'int_table',
+			station: null,
+			costs: null
+		}
+	];
+	lamp.used_in = [
+		{ use: 'quest', match: 'item', quantity: 1, quest: 'IntQuest_One', quest_id: 31, type: 7 },
+		{ use: 'gift', character: 'int_trader', character_id: 21, preference: 'like' }
+	];
+
+	const rule = (items: Row[], matches: number[], any_tags: string[] = []) => [
+		{ items, matches, all_tags: [], any_tags, no_tags: [] }
+	];
+	const objective = (name: string, over: Row): Row => ({
+		name,
+		type: 1,
+		hint_key: 'IntHintKey',
+		stage: 0,
+		order: 1,
+		quantity: null,
+		character: null,
+		character_id: null,
+		target_item: null,
+		target_item_id: null,
+		progression: null,
+		level: null,
+		...over
+	});
+	const collection = (id: number, kind: string, over: Row): Row => ({
+		id,
+		name: `int_collection_${id}`,
+		name_key: 'IntCollectionKey',
+		kind,
+		categories: null,
+		groups: null,
+		members: null,
+		items: null,
+		rewards: null,
+		states: { categories_basis: 'game', grant_condition: 'not_given' },
+		...over
+	});
+	const texts = (suffix: string): Row[] => [
+		{ dataset: 'items', id: 11, field: 'name', key: 'IntKey_1', text: `Pebble${suffix}` },
+		{ dataset: 'items', id: 12, field: 'name', key: 'IntKey_2', text: `Moss <I>Lamp</>${suffix}` },
+		{ dataset: 'characters', id: 21, field: 'name', key: 'IntKey_3', text: `Odo${suffix}` },
+		{ dataset: 'quests', id: 31, field: 'name', key: 'IntKey_4', text: `Light the Path${suffix}` },
+		{ dataset: 'objectives', id: 'IntQuest_One/int_objective_1', field: 'hint', key: 'IntKey_5', text: `Bring a lamp${suffix}` },
+		{ dataset: 'progression_levels', id: 'int_progression#2', field: 'title', key: 'IntKey_6', text: `Good neighbour${suffix}` },
+		{ dataset: 'tags', id: 'int_tag', field: 'name', key: 'IntTagKey', text: `Common${suffix}` },
+		{ dataset: 'glossary', id: 'IntTerm', field: 'text', key: 'IntTerm', text: `Term${suffix}` }
+	];
+
+	return {
+		datasets: {
+			items: [item(11, 'int_pebble'), lamp],
+			characters: [
+				{
+					id: 21,
+					name: 'int_trader',
+					labels: [],
+					progressions: ['int_progression'],
+					gifts: {
+						mode: 0,
+						accept: { items: [], ...none },
+						favorite: rule([{ item: 'int_lamp', item_id: 12 }], [12]),
+						like: rule([], [11, 998], ['int_tag']),
+						dislike: rule([], [])
+					}
+				},
+				{ id: 22, name: 'int_stranger', labels: [], progressions: [], gifts: null }
+			],
+			quests: [
+				{
+					id: 31,
+					name: 'IntQuest_One',
+					kind: 1,
+					giver: 'int_nobody',
+					giver_id: null,
+					objectives: [
+						objective('int_objective_1', { quantity: 4, target_item: 'int_lamp', target_item_id: 12 }),
+						objective('int_objective_2', { order: 2, character: 'int_ghost' }),
+						objective('int_objective_3', { order: 3 })
+					],
+					completion_requires: [{ stage: 0, quantity: 1, quest: 'IntQuest_Two', quest_id: 32 }],
+					progressions: [{ progression: 'int_progression', level: 2 }],
+					reward_tables: ['int_table']
+				},
+				{
+					id: 32,
+					name: 'IntQuest_Two',
+					kind: 1,
+					giver: null,
+					giver_id: null,
+					objectives: [],
+					progressions: [],
+					reward_tables: []
+				}
+			],
+			recipes: [
+				{
+					id: 41,
+					name: 'int_recipe',
+					output: 'int_lamp',
+					output_id: 12,
+					options: [{ option: 0, station: 'int_station', costs: [cost()] }]
+				}
+			],
+			progressions: [
+				{
+					id: 51,
+					name: 'int_progression',
+					name_key: null,
+					character: 'int_trader',
+					character_id: 21,
+					states: {
+						kind: 'not_given',
+						points_basis: 'per_level',
+						points_unit: 'unknown',
+						reward_quantity: 'raw_entry',
+						title_use: 'not_given'
+					},
+					levels: [
+						{
+							level: 1,
+							points: null,
+							reward_table: null,
+							name_key: 'IntLevelKey',
+							title_key: null,
+							desc_key: null,
+							unlocks: [],
+							quests: [],
+							unlock_refs: [],
+							quest_refs: []
+						},
+						{
+							level: 2,
+							points: 0,
+							reward_table: 'int_table',
+							name_key: 'IntLevelKey',
+							title_key: 'IntTitleKey',
+							desc_key: null,
+							unlocks: ['unlock_secret_one', 'unlock_secret_two', 'unlock_secret_three'],
+							quests: ['IntQuest_One'],
+							unlock_refs: [
+								{ item: 'int_lamp', item_id: 12, reference_state: 'resolved' },
+								{ item: null, item_id: null, reference_state: 'unavailable' },
+								{ item: null, item_id: null, reference_state: 'unresolved' }
+							],
+							quest_refs: [{ quest_id: 31, reference_state: 'resolved' }]
+						}
+					]
+				}
+			],
+			collections: [
+				collection(61, 'set', {
+					categories: [{ collection_id: 63 }],
+					groups: [{ collection_id: 62 }],
+					items: [{ item: 'int_lamp', item_id: 12, reference_state: 'resolved' }],
+					rewards: [
+						{ type: 'item', item: 'int_pebble', item_id: 11, reference_state: 'resolved', quantity: 5, quantity_state: 'given' },
+						{ type: 'item', item: 'int_pebble', item_id: 11, reference_state: 'resolved', quantity: null, quantity_state: 'not_given' },
+						{ type: 'item', item: null, item_id: null, reference_state: 'unavailable', quantity: null, quantity_state: 'not_given' }
+					]
+				}),
+				collection(62, 'group', {
+					categories: [{ collection_id: 63 }],
+					members: [{ collection_id: 61, reference_state: 'resolved' }]
+				}),
+				collection(63, 'category', { members: [{ collection_id: 62, reference_state: 'resolved' }] })
+			],
+			reward_tables: [
+				{
+					name: 'int_table',
+					entries: [{ ...cost({ item: 'int_lamp', item_id: 12, quantity: 1 }), position: 0, matches: [12] }]
+				}
+			],
+			shops: [
+				{
+					name: 'int_shop',
+					character_id: null,
+					item_id: null,
+					currencies: [{ item: 'int_pebble', item_id: 11 }],
+					stock: [{ item: 'int_lamp', item_id: 12, option: 0, quantity: null, costs: [cost()] }]
+				}
+			],
+			glossary: [{ key: 'IntTerm', group: 'IntGroup' }],
+			'localization/en': texts(''),
+			'localization/ja': texts('(架空)')
+		},
+		manifest: {
+			format: 'cdb-export',
+			format_version: 1,
+			mode: 'full',
+			compression: 'zstd',
+			cdb_version: '0.0.1',
+			schema_version: 47,
+			dataset_revision: 1,
+			base_revision: null,
+			release_key: 'a'.repeat(64),
+			game_version: '0.0',
+			config_sha256: 'b'.repeat(64),
+			assets: ''
+		},
+		validation: {
+			integrity_check: 'ok',
+			foreign_key_violations: 0,
+			unresolved_references: 0,
+			references_to_unpublished: 0,
+			references_to_unpublished_examples: [],
+			publication_rules_sha256: 'c'.repeat(64)
+		},
+		tamper: () => {},
+		seal: () => {}
+	};
+}
+
+const jsonl = (rows: unknown[]) => Buffer.from(rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
+
+/** Writes the package to a temporary directory, runs `use`, and removes it again. */
+export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<T>): Promise<T> {
+	const files = new Map<string, Buffer>();
+	const entries: Row[] = [];
+	const add = (path: string, data: Buffer, extra: Row) => {
+		files.set(path, data);
+		entries.push({
+			path,
+			bytes: data.length,
+			sha256: createHash('sha256').update(data).digest('hex'),
+			...extra
+		});
+	};
+	const records: Record<string, number> = {};
+	for (const [dataset, rows] of Object.entries(f.datasets)) {
+		const path = dataset.startsWith('localization/') ? dataset : `data/${dataset}`;
+		add(`${path}.jsonl.zst`, zstdCompressSync(jsonl(rows)), { dataset, records: rows.length });
+		records[dataset] = rows.length;
+	}
+	add('changes.jsonl', jsonl([{ change: 'added', dataset: 'items', id: '11', revision: 1 }]), { records: 1 });
+	add('validation.json', Buffer.from(JSON.stringify({ records, ...f.validation })), {});
+	const manifest = {
+		...f.manifest,
+		records: Object.values(records).reduce((a, b) => a + b, 0),
+		revision_changes: { added: 1, changed: 0, retired: 0 },
+		files: entries
+	};
+	f.seal(manifest);
+	files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
+	f.tamper(files);
+
+	const root = await mkdtemp(join(tmpdir(), 'space-fixture-'));
+	try {
+		for (const [path, data] of files) {
+			await mkdir(dirname(join(root, path)), { recursive: true });
+			await writeFile(join(root, path), data);
+		}
+		return await use(root);
+	} finally {
+		await rm(root, { recursive: true, force: true });
+	}
+}

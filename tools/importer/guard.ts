@@ -1,0 +1,47 @@
+import { isLocale } from '../../src/lib/contracts/locales.ts';
+import * as web from '../../src/lib/contracts/web.ts';
+import { Rejected } from './problems.ts';
+
+const WORDS = new Set<string>([
+	...web.ENTITY_TYPES,
+	...web.ACQUISITION_METHODS,
+	...web.VIA_KINDS,
+	...web.MATCHES,
+	...web.USES,
+	...web.PREFERENCES,
+	...web.CLASSIFICATION_KINDS,
+	...web.COLLECTION_KINDS,
+	...web.TEXT_FIELDS,
+	...web.TEXT_PARTS,
+	'shop',
+	'resolved',
+	'unresolved',
+	'unavailable',
+	'not_given',
+	'given',
+	'target',
+	'choice',
+	'condition'
+]);
+const ID = /^[1-9][0-9]*$/;
+
+function check(value: unknown, where: string): void {
+	if (typeof value === 'string') {
+		if (!ID.test(value) && !WORDS.has(value)) throw new Rejected('internal_text_in_projection', where);
+	} else if (Array.isArray(value)) for (const v of value) check(v, where);
+	else if (typeof value === 'object' && value !== null)
+		for (const [name, v] of Object.entries(value)) check(v, `${where}.${name}`);
+}
+
+/**
+ * Last check before anything leaves the importer: outside `texts[].text` only IDs and words of the
+ * contract are possible, whatever a change in the projection does.
+ */
+export function assertPublic(projection: web.WebProjection): void {
+	check(projection.entities, 'entities');
+	check(projection.shops, 'shops');
+	for (const { text, locale, ...rest } of projection.texts) {
+		check(rest, 'texts');
+		if (!isLocale(locale) || typeof text !== 'string') throw new Rejected('invalid_text_row', 'texts');
+	}
+}
