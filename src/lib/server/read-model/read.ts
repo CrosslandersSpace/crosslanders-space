@@ -48,6 +48,7 @@ export type PageContent =
 			kind: 'entity';
 			entity: PageEntity;
 			progressions: WebProgression[];
+			given: GivenQuests | null;
 			texts: PageTexts;
 	  };
 /** Relations of one kind, one page of them. `key` names the list in the address. */
@@ -70,6 +71,8 @@ export type ErrandList = {
 		rewards: Slot[][];
 	}[];
 };
+/** Quests that name a character as their giver. null on a page: the entity is no character. */
+export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number };
 export type PageEntity = Exclude<WebEntity, WebItem> | ItemPage;
 export type ListRecord = WebCollection | WebRecipe | WebShop;
 
@@ -218,6 +221,30 @@ function slice<T>(all: T[], page: number, size: number): { rows: T[]; paging: Pa
 	return { rows: all.slice((page - 1) * size, page * size), paging: { page, pages } };
 }
 
+/** The quests of a giver. null: there is no such page. */
+export function questsGivenBy(
+	characterId: string,
+	all: WebEntity[],
+	isNamed: (e: WebEntity) => boolean,
+	page: number,
+	size = LINKS_PER_PAGE
+): GivenQuests | null {
+	const quests = all.filter(
+		(e) => e.type === 'quest' && e.giver.state === 'resolved' && e.giver.ref.id === characterId
+	);
+	const named = quests.filter(isNamed).map(({ type, id }) => ({ type, id }));
+	const found = slice(named, page, size);
+	return (
+		found && {
+			key: 'quests',
+			kind: 'quests',
+			total: quests.length,
+			unnamed: quests.length - named.length,
+			...found
+		}
+	);
+}
+
 /** null: the address names a list or a page that the item does not have. */
 export function groupRelations(
 	item: WebItem,
@@ -260,7 +287,18 @@ export function readPage(
 		const type = DETAILS[view.id];
 		const found = type && entities.get(entityKey({ type, id: entityId }));
 		if (!found) return null;
-		if (found.type !== 'item' && (list !== null || page !== 1)) return null;
+		const { texts } = indexOf(locale);
+		const given =
+			found.type === 'character' && (list === 'quests' || (list === null && page === 1))
+				? questsGivenBy(
+						found.id,
+						published.entities,
+						(e) => texts.get(entityKey(e))?.some(isName) ?? false,
+						page
+					)
+				: null;
+		if (found.type === 'character' ? !given : found.type !== 'item' && (list !== null || page !== 1))
+			return null;
 		const entity = found.type === 'item' ? groupRelations(found, list, page) : found;
 		if (!entity) return null;
 		const progressions =
@@ -275,7 +313,8 @@ export function readPage(
 			kind: 'entity',
 			entity,
 			progressions,
-			texts: textsFor([entity, progressions], own, locale)
+			given,
+			texts: textsFor([entity, progressions, given?.rows.map((ref) => ({ ref }))], own, locale)
 		};
 	}
 

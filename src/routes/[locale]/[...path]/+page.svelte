@@ -40,7 +40,7 @@
 	{:else}
 		<p class="note">{m.sampleData}</p>
 		{#if content.kind === 'entity'}
-			<EntityDetail entity={content.entity} {here} {page} />
+			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
 			{#each content.progressions as progression (progression.id)}
 				<Progression {progression} {page} />
 			{/each}

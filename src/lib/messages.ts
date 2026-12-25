@@ -31,6 +31,7 @@ const en = {
 	stage: 'Stage',
 	completion: 'Quests that completion refers to',
 	rewards: 'Rewards',
+	givenQuests: 'Quests this person gives',
 	gifts: 'Gifts',
 	giftAccept: 'Condition to accept a gift',
 	giftAcceptNote:
@@ -147,6 +148,7 @@ const ja: Messages = {
 	stage: '段階',
 	completion: '完了条件が参照するクエスト',
 	rewards: '報酬',
+	givenQuests: 'この人物が依頼主のクエスト',
 	gifts: 'ギフト',
 	giftAccept: '受取条件',
 	giftAcceptNote:

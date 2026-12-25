@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
-import type { WebItem } from '../../src/lib/contracts/web.ts';
-import { conceal, groupRelations, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
+import { conceal, groupRelations, questsGivenBy, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -68,6 +68,32 @@ describe('read model', () => {
 		}
 		const unnamed = { ...recipe.texts, texts: [] };
 		expect(pageContext('en', MESSAGES.en, unnamed).nameOf(ref)).toBeNull();
+	});
+
+	it('shows the quests a character gives, and only those that name it as giver', () => {
+		expect(page('G05', '3')).toMatchObject({
+			given: { key: 'quests', total: 1, unnamed: 0, rows: [{ type: 'quest', id: '4' }] }
+		});
+		expect(readPage(view('G05'), '3', 'en', 1, 'quests')).not.toBeNull();
+		expect(readPage(view('G05'), '3', 'en', 2, 'quests')).toBeNull();
+		expect(readPage(view('G05'), '3', 'en', 1, 'use-craft')).toBeNull();
+		expect(page('G05', '3', 2)).toBeNull();
+		expect(page('G02', '4')).toMatchObject({ given: null });
+	});
+
+	it('reaches every named quest of a giver once and counts the others', () => {
+		const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '4')!;
+		const quests = Array.from({ length: 9 }, (_, i): WebQuest => ({
+			...quest,
+			id: String(100 + i),
+			giver: i === 8 ? { state: 'unresolved' } : quest.giver
+		}));
+		const read = (n: number) => questsGivenBy('3', quests, (e) => e.id !== '101', n, 3);
+		expect(read(1)).toMatchObject({ total: 8, unnamed: 1, paging: { page: 1, pages: 3 } });
+		expect([1, 2, 3].flatMap((n) => read(n)!.rows.map((r) => r.id))).toEqual(
+			['100', '102', '103', '104', '105', '106', '107']
+		);
+		expect(read(4)).toBeNull();
 	});
 
 	it('sends a list only names, and a page no text of unrelated entities', () => {

@@ -2,7 +2,7 @@
 	import type { LabelRef } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { PageEntity, RelationGroup } from '../server/read-model/read.ts';
+	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import HintText from './HintText.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
@@ -11,7 +11,12 @@
 	import TargetLink from './TargetLink.svelte';
 
 	/** `here`: the address of this page without a query. */
-	let { entity, here, page }: { entity: PageEntity; here: string; page: PageContext } = $props();
+	let {
+		entity,
+		given,
+		here,
+		page
+	}: { entity: PageEntity; given: GivenQuests | null; here: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const label = (ref: LabelRef) => {
 		const l = page.labelOf(ref);
@@ -124,6 +129,18 @@
 	<h2>{m.rewards}</h2>
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
 {:else if entity.type === 'character'}
+	{#if given}
+		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
+		{#if given.rows.length > 0}
+			<ul class="links">
+				{#each given.rows as ref (ref.id)}
+					<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
+				{/each}
+			</ul>
+		{:else if given.total === 0}{@render none()}{/if}
+		{#if given.unnamed > 0}<p>{m.unnamed(given.unnamed)}</p>{/if}
+		{@render pages(given, m.givenQuests)}
+	{/if}
 	<h2>{m.gifts}</h2>
 	{#if entity.giftAccept}
 		<h3>{m.giftAccept}</h3>
