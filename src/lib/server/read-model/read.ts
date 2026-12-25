@@ -42,7 +42,15 @@ export type PageContent =
 	/** Names that lead to a page of their own. */
 	| { kind: 'links'; refs: EntityRef[]; unnamed: number; paging: Paging; texts: PageTexts }
 	/** Records without a page of their own, shown in full. */
-	| { kind: 'records'; records: ListRecord[]; paging: Paging; texts: PageTexts }
+	| {
+			kind: 'records';
+			records: ListRecord[];
+			/** Only for shops: the currencies they state, and which of them the page is limited to. */
+			currencies: CurrencyList[];
+			selected: CurrencyList | null;
+			paging: Paging;
+			texts: PageTexts;
+	  }
 	/** Quests of the errand lists, list by list. */
 	| { kind: 'errands'; lists: ErrandList[]; paging: Paging; texts: PageTexts }
 	| {
@@ -64,6 +72,8 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
 	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
 	uses: RelationGroup<ItemUse['use'], ItemUse>[];
 };
+/** `key` names the list in the address: the ID of the currency, or why there is none. */
+export type CurrencyList = { key: string; currency: Target; shops: number };
 export type ErrandList = {
 	list: LabelRef;
 	errands: {
@@ -229,6 +239,26 @@ function slice<T>(all: T[], page: number, size: number): { rows: T[]; paging: Pa
 	return { rows: all.slice((page - 1) * size, page * size), paging: { page, pages } };
 }
 
+const NOT_STATED: Target = { state: 'not_given' };
+/** A shop without any currency is listed too: then the export does not state one. */
+const currenciesOf = (shop: WebShop) => (shop.currencies.length > 0 ? shop.currencies : [NOT_STATED]);
+const currencyKey = (t: Target) => (t.state === 'resolved' ? t.ref.id : t.state);
+
+/** The shops by currency, most common first; a gap comes last. */
+export function currencyLists(shops: WebShop[]): CurrencyList[] {
+	const lists = new Map<string, CurrencyList>();
+	for (const shop of shops)
+		for (const [key, currency] of new Map(currenciesOf(shop).map((t) => [currencyKey(t), t]))) {
+			const list = lists.get(key) ?? { key, currency, shops: 0 };
+			list.shops++;
+			lists.set(key, list);
+		}
+	const gap = (l: CurrencyList) => Number(l.currency.state !== 'resolved');
+	return [...lists.values()].sort((a, b) => gap(a) - gap(b) || b.shops - a.shops);
+}
+export const shopsWith = (shops: WebShop[], key: string) =>
+	shops.filter((s) => currenciesOf(s).some((t) => currencyKey(t) === key));
+
 /** null: the address names a list or a page that the quest does not have. */
 export function groupMatches(
 	quest: WebQuest,
@@ -350,12 +380,16 @@ export function readPage(
 		};
 	}
 
-	if (list !== null) return null;
 	const recordType = RECORDS[view.id];
+	const currencies = recordType === 'shop' ? currencyLists(published.shops) : [];
+	const selected = currencies.find((c) => c.key === list) ?? null;
+	if (list !== null && !selected) return null;
 	if (recordType) {
 		const all: ListRecord[] =
 			recordType === 'shop'
-				? published.shops
+				? selected
+					? shopsWith(published.shops, selected.key)
+					: published.shops
 				: published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType);
 		const found = slice(all, page, RECORDS_PER_PAGE);
 		if (!found) return null;
@@ -363,8 +397,10 @@ export function readPage(
 		return {
 			kind: 'records',
 			records: found.rows,
+			currencies,
+			selected,
 			paging: found.paging,
-			texts: textsFor(found.rows, own, locale)
+			texts: textsFor([found.rows, currencies], own, locale)
 		};
 	}
 

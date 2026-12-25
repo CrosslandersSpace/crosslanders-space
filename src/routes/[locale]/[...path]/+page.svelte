@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
+	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -24,6 +25,10 @@
 	);
 	const here = $derived(
 		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
+	);
+	/** The part of the address that keeps the chosen currency while turning pages. */
+	const list = $derived(
+		content.kind === 'records' && content.selected ? `list=${content.selected.key}&` : ''
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const title = $derived(
@@ -55,11 +60,14 @@
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
 			{:else}
+				{#if content.currencies.length > 0}
+					<Currencies lists={content.currencies} selected={content.selected} {here} {page} />
+				{/if}
 				{#each content.records as record, i (`${content.paging.page}/${i}`)}
 					<RecordCard {record} {page} />
 				{/each}
 			{/if}
-			<PageLinks paging={content.paging} label={title} hrefOf={(n) => `${here}?page=${n}`} {m} />
+			<PageLinks paging={content.paging} label={title} hrefOf={(n) => `${here}?${list}page=${n}`} {m} />
 		{/if}
 	{/if}
 </article>

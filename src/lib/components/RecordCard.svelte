@@ -17,6 +17,12 @@
 		<RecipeOptions recipe={record} level={3} {page} />
 	{:else if record.type === 'shop'}
 		<h2><TargetLink target={record.merchant} {page} /></h2>
+		<p>{m.currencies}:</p>
+		<ul class="links">
+			{#each record.currencies as target, i (i)}<li><TargetLink {target} {page} /></li>{:else}
+				<li class="unknown">{m.gap.not_given}</li>
+			{/each}
+		</ul>
 		{#if record.stock.length > 0}
 			<p>{m.stockNote}</p>
 			<!-- Closed when long: a merchant can offer more than a hundred things. -->

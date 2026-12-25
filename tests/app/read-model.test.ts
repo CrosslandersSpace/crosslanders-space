@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
-import { conceal, groupMatches, groupRelations, questsGivenBy, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import {
+	conceal,
+	currencyLists,
+	groupMatches,
+	groupRelations,
+	questsGivenBy,
+	readPage,
+	shopsWith,
+	viewOf
+} from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -143,6 +152,27 @@ describe('read model', () => {
 		for (const [list, n] of [['goal-1', 4], ['goal-0', 1], ['goal-9', 1], [null, 2]] as const)
 			expect(read(list, n)).toBeNull();
 		expect(groupMatches(quest, null, 1)!.objectives.map((o) => o.matches?.total)).toEqual([undefined, 0]);
+	});
+
+	it('lists shops by the currency they state, and keeps the gaps in view', () => {
+		const [shop] = sample.shops;
+		const item = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } }) as const;
+		const gap = { state: 'unresolved' } as const;
+		const shops = [[item('1'), gap], [item('2')], [item('2'), gap, gap], []].map((currencies) => ({
+			...shop!,
+			currencies
+		}));
+		const lists = currencyLists(shops);
+		expect(lists.map((l) => [l.key, l.shops])).toEqual([['2', 2], ['1', 1], ['unresolved', 2], ['not_given', 1]]);
+		for (const l of lists) expect(shopsWith(shops, l.key)).toHaveLength(l.shops);
+		expect(readPage(view('G06'), null, 'en', 1, '1')).toMatchObject({
+			records: [{ type: 'shop' }],
+			currencies: [{ key: '1' }, { key: 'not_given' }],
+			selected: { key: '1' }
+		});
+		expect(readPage(view('G06'), null, 'en', 1, '2')).toBeNull();
+		expect(readPage(view('G06'), null, 'en', 2, '1')).toBeNull();
+		expect(readPage(view('G07'), null, 'en', 1, '1')).toBeNull();
 	});
 
 	it('never sends the word for something that exists but is not published', () => {
