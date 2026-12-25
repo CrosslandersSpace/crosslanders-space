@@ -119,6 +119,8 @@ export function conceal<T>(value: T): T {
 		])
 	) as T;
 }
+/** What the pages are made from; null: invented sample data. */
+export const release = sample.release;
 const published = conceal({ entities: sample.entities, shops: sample.shops });
 const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */

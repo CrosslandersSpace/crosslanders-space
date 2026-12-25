@@ -29,6 +29,16 @@ describe('a valid package', () => {
 		});
 	});
 
+	it('brings its game version to the pages, but nothing that is no version number', async () => {
+		expect((await run(() => {})).projection!.release).toEqual({ gameVersion: '0.0' });
+		for (const wrong of ['int_build 3', '1.2-secret', null]) {
+			const { status, codes, projection } = await run((f) => (f.manifest.game_version = wrong));
+			expect(status).toBe('accepted');
+			expect(codes).toContain('game_version_not_shown');
+			expect(projection!.release).toEqual({ gameVersion: null });
+		}
+	});
+
 	it('has the same fingerprint every time and another one for another release', async () => {
 		const [a, b, c] = [
 			await run(() => {}),

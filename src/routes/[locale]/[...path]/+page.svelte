@@ -38,7 +38,7 @@
 	{#if content.kind === 'not_connected'}
 		<p>{m.notConnected}</p>
 	{:else}
-		<p class="note">{m.sampleData}</p>
+		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}
 			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
 			{#each content.progressions as progression (progression.id)}

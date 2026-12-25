@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Footer from '../lib/components/Footer.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../lib/contracts/locales.ts';
 	import { MESSAGES } from '../lib/messages.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
 <svelte:head><title>{MESSAGES.en.site}</title></svelte:head>
@@ -15,3 +19,4 @@
 		{/each}
 	</ul>
 </main>
+<Footer m={MESSAGES.en} release={data.release} />

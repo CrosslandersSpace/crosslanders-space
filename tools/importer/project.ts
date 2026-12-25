@@ -97,7 +97,7 @@ export function project(
 	texts: Map<Locale, SourceText[]>,
 	problems: Problems
 ): {
-	projection: WebProjection;
+	projection: Omit<WebProjection, 'release'>;
 	/** Localization keys that are unfinished in all languages. */
 	unfinishedKeys: number;
 	withheldTexts: Record<string, number>; withheldRecords: Record<string, number> } {

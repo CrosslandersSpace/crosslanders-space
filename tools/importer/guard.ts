@@ -53,6 +53,9 @@ function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
  * contract are possible, whatever a change in the projection does.
  */
 export function assertPublic(projection: web.WebProjection): void {
+	const version = projection.release?.gameVersion;
+	if (version != null && !web.GAME_VERSION.test(version))
+		throw new Rejected('internal_text_in_projection', 'release');
 	check(projection.entities, 'entities');
 	check(projection.shops, 'shops');
 	const keyOf = ({ ref, part, field, locale }: Omit<web.TextRow, 'text'>) =>

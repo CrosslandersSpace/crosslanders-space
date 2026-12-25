@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import Footer from '../../lib/components/Footer.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { LayoutProps } from './$types';
@@ -36,4 +37,5 @@
 		</details>
 	</header>
 	<main>{@render children()}</main>
+	<Footer {m} release={data.release} />
 </div>

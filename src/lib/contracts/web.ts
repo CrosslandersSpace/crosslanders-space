@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 6;
+export const PROJECTION_VERSION = 7;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -342,7 +342,17 @@ export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number |
 
 export type LabelRow = { label: number; locale: Locale; text: string };
 
+/** Digits and dots, as in a version number. Anything else is not shown. */
+export const GAME_VERSION = /^\d+(\.\d+){1,3}$/;
+
+export type WebRelease = {
+	/** The game version the data was read from; null: not known. */
+	gameVersion: string | null;
+};
+
 export type WebProjection = {
+	/** null: invented sample data, not a release. */
+	release: WebRelease | null;
 	entities: WebEntity[];
 	shops: WebShop[];
 	texts: TextRow[];

@@ -112,7 +112,21 @@ const en = {
 		level_unlock: 'Level unlock'
 	},
 	use: { quest: 'Quest', craft: 'Crafting', buy: 'Payment', gift: 'Gift' },
-	preference: { favorite: 'Favorite', like: 'Likes', dislike: 'Dislikes' }
+	preference: { favorite: 'Favorite', like: 'Likes', dislike: 'Dislikes' },
+	/** From the notices of the product specification, except where marked. */
+	footer: {
+		lastUpdated: 'Last updated',
+		gameVersion: 'Supported game version',
+		updates: 'Update history',
+		about: 'About',
+		unknown: 'Not confirmed',
+		rights: ['Not affiliated with Spry Fox.', 'All rights belong to their owners.'],
+		aboutText:
+			"Crosslanders' Space is an unofficial fan service, not affiliated with or endorsed by Spry Fox. Spirit Crossing, its names, characters, item artwork and images belong to Spry Fox and/or other respective rights holders. Images are shown to identify in-game items; attribution does not mean permission or endorsement.",
+		// PLACEHOLDER: the specification asks for the kind of source but has no wording for it.
+		sources: 'Source',
+		gameFiles: 'Game files'
+	}
 };
 
 export type Messages = typeof en;
@@ -229,7 +243,20 @@ const ja: Messages = {
 		level_unlock: 'レベルによる解放'
 	},
 	use: { quest: 'クエスト', craft: '制作', buy: '支払い', gift: 'ギフト' },
-	preference: { favorite: '大好き', like: '好き', dislike: '苦手' }
+	preference: { favorite: '大好き', like: '好き', dislike: '苦手' },
+	footer: {
+		lastUpdated: '最終更新日時',
+		gameVersion: '対応ゲームバージョン',
+		updates: '更新履歴',
+		about: 'About',
+		unknown: '未確認',
+		rights: en.footer.rights,
+		aboutText:
+			'クロスランダーズスペースは非公式のファンサービスであり、Spry Foxと提携・協賛・公認の関係にはありません。Spirit Crossingの名称・キャラクター・ゲーム内アイテム画像・アートワーク等の権利はSpry Fox、その他の各権利者に帰属します。画像はゲーム内アイテムの識別を目的として表示します。権利表示は画像使用の許諾を意味しません。',
+		// PLACEHOLDER: see the English text.
+		sources: '出典',
+		gameFiles: 'ゲームデータ'
+	}
 };
 
 export const MESSAGES = { en, ja };

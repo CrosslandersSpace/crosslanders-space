@@ -53,6 +53,29 @@ a {
 header {
 	border-bottom: 1px solid var(--line);
 }
+footer {
+	border-top: 1px solid var(--line);
+	margin-top: 2rem;
+	padding-top: 0.5rem;
+	font-size: 0.875rem;
+	color: var(--quiet);
+}
+footer dl {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.5rem;
+	margin: 0.5rem 0;
+}
+footer dl div {
+	display: flex;
+	gap: 0.5em;
+}
+footer dt::after {
+	content: ':';
+}
+footer dd {
+	margin: 0;
+}
 /* Links that stand alone are targets of at least 44 px; links inside a sentence keep its line. */
 header a,
 nav a,

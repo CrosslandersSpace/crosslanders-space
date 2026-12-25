@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PROJECTION_VERSION, type WebProjection } from '../../src/lib/contracts/web.ts';
+import { GAME_VERSION, PROJECTION_VERSION, type WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from './guard.ts';
 import { readPackage, type Limits, type Manifest } from './package.ts';
 import { Problems, Rejected, type Issue } from './problems.ts';
@@ -67,13 +67,17 @@ export async function importPackage(
 		}
 		if (pack && !problems.held) {
 			const result = project(pack.source, pack.texts, problems);
-			assertPublic(result.projection);
-			for (const { type } of [...result.projection.entities, ...result.projection.shops])
+			const { gameVersion: stated } = pack.manifest;
+			const gameVersion = stated !== null && GAME_VERSION.test(stated) ? stated : null;
+			if (gameVersion === null) problems.warn('game_version_not_shown', 'manifest.game_version');
+			const projection: WebProjection = { release: { gameVersion }, ...result.projection };
+			assertPublic(projection);
+			for (const { type } of [...projection.entities, ...projection.shops])
 				report.projectedRecords[type] = (report.projectedRecords[type] ?? 0) + 1;
-			for (const { locale } of result.projection.texts)
+			for (const { locale } of projection.texts)
 				report.projectedTexts[locale] = (report.projectedTexts[locale] ?? 0) + 1;
-			report.projectedTemplates = result.projection.templates.length;
-			report.projectedLabels = new Set(result.projection.labels.map((l) => l.label)).size;
+			report.projectedTemplates = projection.templates.length;
+			report.projectedLabels = new Set(projection.labels.map((l) => l.label)).size;
 			report.withheldRecords = result.withheldRecords;
 			report.withheldTexts = result.withheldTexts;
 			report.unfinishedKeys = result.unfinishedKeys;
@@ -81,7 +85,7 @@ export async function importPackage(
 				report.status = 'accepted';
 				report.fingerprint = fingerprint(pack.manifest);
 				report.issues = problems.list();
-				return { report, projection: result.projection };
+				return { report, projection };
 			}
 		}
 		report.status = 'held';

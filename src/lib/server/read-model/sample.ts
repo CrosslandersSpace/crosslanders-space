@@ -38,6 +38,7 @@ const hint = (
 	}));
 
 export const sample: WebProjection = {
+	release: null,
 	entities: [
 		{
 			type: 'item',
