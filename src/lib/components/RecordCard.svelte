@@ -2,6 +2,7 @@
 	import type { ListRecord } from '../server/read-model/read.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -12,15 +13,8 @@
 
 <section class="card">
 	{#if record.type === 'recipe'}
-		<h2><TargetLink target={record.output} {page} /></h2>
-		<p>{m.output}: {quantityText(record.outputQuantity, m)}</p>
-		{#each record.options as option (option.option)}
-			{#if option.station.state !== 'not_given'}
-				<p>{m.station}: <TargetLink target={option.station} {page} /></p>
-			{/if}
-			<h3>{m.costs}</h3>
-			<Slots slots={option.costs} {page} />
-		{:else}<p class="unknown">{m.noInformation}</p>{/each}
+		<h2><TargetLink target={{ state: 'resolved', ref: { type: 'recipe', id: record.id } }} {page} /></h2>
+		<RecipeOptions recipe={record} level={3} {page} />
 	{:else if record.type === 'shop'}
 		<h2><TargetLink target={record.merchant} {page} /></h2>
 		{#if record.stock.length > 0}

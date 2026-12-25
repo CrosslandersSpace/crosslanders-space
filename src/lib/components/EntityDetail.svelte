@@ -5,6 +5,7 @@
 	import type { PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import HintText from './HintText.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -34,8 +35,10 @@
 {/snippet}
 {#snippet none()}<p class="unknown">{m.noInformation}</p>{/snippet}
 
-<h2>{m.description}</h2>
-{#if description}
+{#if entity.type !== 'recipe'}<h2>{m.description}</h2>{/if}
+{#if entity.type === 'recipe'}
+	<RecipeOptions recipe={entity} level={2} {page} />
+{:else if description}
 	<p lang={description.fallback}>
 		{description.text}
 		{#if description.fallback}<small>[{description.fallback}]</small>{/if}

@@ -20,8 +20,9 @@ describe('read model', () => {
 	it('has no page behind the last one and none for an unknown ID', () => {
 		for (const id of ['I01V', 'G06', 'G07', 'G09']) expect(page(id, null, 2), id).toBeNull();
 		expect(page('I01V', '999')).toBeNull();
-		// A recipe has no page of its own, and an ID of another type is not an item.
-		expect(page('G07', '7')).toBeNull();
+		// An ID of another type is not an item, a recipe or an errand.
+		expect(page('G07', '2')).toBeNull();
+		expect(page('G04', '2')).toBeNull();
 		expect(page('I01V', '3')).toBeNull();
 	});
 
@@ -52,6 +53,21 @@ describe('read model', () => {
 		const { pathOf } = pageContext('en', MESSAGES.en, item.texts);
 		expect(pathOf({ type: 'quest', id: '4' })).toBe('/en/guide/tasks/4');
 		expect(pathOf({ type: 'quest', id: '5' })).toBe('/en/guide/quests/5');
+	});
+
+	it('gives a recipe a page, and calls it by its product wherever it is named', () => {
+		const recipe = page('G07', '7');
+		if (recipe?.kind !== 'entity') throw new Error('not an entity');
+		expect(recipe.entity).toMatchObject({ type: 'recipe', output: { ref: { id: '2' } }, options: [{ option: 0 }] });
+		const ref = { type: 'recipe', id: '7' } as const;
+		for (const content of [recipe, page('I02V', '2'), page('G07')]) {
+			if (!content || !('texts' in content)) throw new Error('no texts');
+			const { nameOf, pathOf } = pageContext('en', MESSAGES.en, content.texts);
+			expect(nameOf(ref)).toBe('Recipe: Sample Lantern');
+			expect(pathOf(ref)).toBe('/en/guide/crafting/7');
+		}
+		const unnamed = { ...recipe.texts, texts: [] };
+		expect(pageContext('en', MESSAGES.en, unnamed).nameOf(ref)).toBeNull();
 	});
 
 	it('sends a list only names, and a page no text of unrelated entities', () => {

@@ -32,6 +32,8 @@ export type PageTexts = {
 	labels: InLocale<LabelRow>[];
 	/** IDs of the quests named here that are in an errand list: their page is another one. */
 	errands: string[];
+	/** What the recipes named here make. */
+	products: { recipe: string; output: EntityRef }[];
 };
 export type Paging = { page: number; pages: number };
 export type PageContent =
@@ -77,6 +79,7 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 	G03: 'quest',
 	G04: 'quest',
 	G05: 'character',
+	G07: 'recipe',
 	I01V: 'item',
 	I02V: 'item'
 };
@@ -184,6 +187,13 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 	};
 	visit(content);
 	const ownKeys = new Set(own.map(entityKey));
+	const products = [...refs, ...ownKeys].flatMap((key) => {
+		const recipe = entities.get(key);
+		return recipe?.type === 'recipe' && recipe.output.state === 'resolved'
+			? [{ recipe: recipe.id, output: recipe.output.ref }]
+			: [];
+	});
+	for (const { output } of products) refs.add(entityKey(output));
 	return {
 		texts: [
 			...[...ownKeys].flatMap((key) => index.texts.get(key) ?? []),
@@ -196,7 +206,8 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 		errands: [...refs, ...ownKeys].flatMap((key) => {
 			const entity = entities.get(key);
 			return isErrand(entity) ? [entity.id] : [];
-		})
+		}),
+		products
 	};
 }
 

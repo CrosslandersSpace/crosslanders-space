@@ -6,7 +6,7 @@
 	let { target, page }: { target: Target; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
 	const fallback = $derived(
-		target.state === 'resolved' ? page.textOf(target.ref, 'name')?.fallback : null
+		target.state === 'resolved' ? page.wordOf(target.ref)?.fallback : null
 	);
 </script>
 

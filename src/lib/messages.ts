@@ -81,6 +81,9 @@ const en = {
 		not_given: 'not stated'
 	},
 	target: 'Target',
+	recipeOf: (name: string) => `Recipe: ${name}`,
+	recipeWays: (n: number) =>
+		`The game files list ${n} sets of materials. Whether one of them is enough is not confirmed.`,
 	output: 'Gives',
 	station: 'Made at',
 	stockNote: 'Offers known from the game files. Whether they are on sale now is not confirmed.',
@@ -191,7 +194,10 @@ const ja: Messages = {
 		not_given: '記載なし'
 	},
 	target: '対象',
-	output: '完成数',
+	recipeOf: (name) => `レシピ: ${name}`,
+	recipeWays: (n) =>
+		`ゲームデータには材料の組が${n}つあります。どれか1つで足りるかどうかは未確認です。`,
+	output: '完成品',
 	station: '制作場所',
 	stockNote: 'ゲームデータにある取扱品です。現在販売中かどうかは未確認です。',
 	progression: '段階',

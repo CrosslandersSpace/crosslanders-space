@@ -18,7 +18,7 @@ export const VIEWS = [
 	{ id: 'G04', axis: 'guide', path: 'guide/tasks', entityId: 'optional', title: { ja: 'お使い・懸賞', en: 'Errands and bounties' } },
 	{ id: 'G05', axis: 'guide', path: 'guide/people', entityId: 'optional', title: { ja: '人物・ギフト', en: 'People and gifts' } },
 	{ id: 'G06', axis: 'guide', path: 'guide/economy', entityId: 'none', title: { ja: '商人・通貨', en: 'Merchants and currencies' } },
-	{ id: 'G07', axis: 'guide', path: 'guide/crafting', entityId: 'none', title: { ja: '制作・採取', en: 'Crafting and gathering' } },
+	{ id: 'G07', axis: 'guide', path: 'guide/crafting', entityId: 'optional', title: { ja: '制作・採取', en: 'Crafting and gathering' } },
 	{ id: 'G08', axis: 'guide', path: 'guide/living', entityId: 'none', title: { ja: '暮らし・建築', en: 'Homes and building' } },
 	{ id: 'G09', axis: 'guide', path: 'guide/guild', entityId: 'none', title: { ja: 'ギルド・供物', en: 'Guilds and offerings' } },
 	{ id: 'G10', axis: 'guide', path: 'guide/activities', entityId: 'none', title: { ja: '活動・祭典', en: 'Activities and festivals' } },

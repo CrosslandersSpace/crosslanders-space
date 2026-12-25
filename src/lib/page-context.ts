@@ -17,6 +17,8 @@ export type PageContext = {
 	locale: Locale;
 	m: Messages;
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
+	/** A name with the language it is in. A recipe has none of its own and is called by its product. */
+	wordOf: (ref: EntityRef) => Word | null;
 	nameOf: (ref: EntityRef) => string | null;
 	/** null: a type without a page of its own. */
 	pathOf: (ref: EntityRef) => string | null;
@@ -25,12 +27,19 @@ export type PageContext = {
 	hintOf: (quest: WebQuest, objective: Objective) => Hint | null;
 };
 
-export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, errands }: PageTexts): PageContext {
+export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, errands, products }: PageTexts): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
 	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
 		byKey.get(keyOf(ref, field, part)) ?? null;
+	const wordOf: PageContext['wordOf'] = (ref) => {
+		const own = textOf(ref, 'name');
+		if (own || ref.type !== 'recipe') return own;
+		const product = products.find((p) => p.recipe === ref.id);
+		const word = product && textOf(product.output, 'name');
+		return word ? { text: m.recipeOf(word.text), fallback: word.fallback } : null;
+	};
 	const labelOf: PageContext['labelOf'] = (l) =>
 		l.state === 'resolved'
 			? (labels.find((row) => row.label === l.label) ?? { gap: 'no_text' })
@@ -54,7 +63,8 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		locale,
 		m,
 		textOf,
-		nameOf: (ref) => textOf(ref, 'name')?.text ?? null,
+		wordOf,
+		nameOf: (ref) => wordOf(ref)?.text ?? null,
 		pathOf: (ref) => entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id)),
 		labelOf,
 		hintOf

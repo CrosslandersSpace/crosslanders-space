@@ -6,7 +6,8 @@ import type { EntityRef, EntityType, LabelGap, Target } from './web.ts';
 const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
 	item: 'I02V',
 	quest: 'G03',
-	character: 'G05'
+	character: 'G05',
+	recipe: 'G07'
 };
 
 /** `errand`: a quest of an errand list. Its one page belongs to the errands, not to the quests. */

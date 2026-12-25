@@ -61,8 +61,8 @@ describe('display', () => {
 			expect(targetDisplay({ state }, () => 'Lamp', path)).toEqual({ known: false, state });
 	});
 	it('gives no link to a type without a page', () => {
-		const target = { state: 'resolved', ref: { type: 'recipe', id: '41' } } as const;
-		expect(targetDisplay(target, () => 'Recipe', path)).toMatchObject({ known: true, href: null });
+		const target = { state: 'resolved', ref: { type: 'collection', id: '61' } } as const;
+		expect(targetDisplay(target, () => 'Set', path)).toMatchObject({ known: true, href: null });
 	});
 	it('shows a missing quantity as unknown and zero as zero', () => {
 		expect(quantityText({ state: 'not_given' }, m)).toBe(m.quantityUnknown);

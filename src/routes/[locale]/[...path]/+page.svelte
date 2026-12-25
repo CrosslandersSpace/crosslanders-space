@@ -19,7 +19,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], errands: [] } : content.texts
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], errands: [], products: [] } : content.texts
 		)
 	);
 	const here = $derived(
