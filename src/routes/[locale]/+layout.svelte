@@ -21,11 +21,12 @@
 			<ul>
 				{#each LOCALES as locale (locale)}
 					<li>
-						<!-- The same page in another language: the ID stays. -->
+						<!-- The same page in another language: the ID and the page of a list stay. -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, plus the query -->
 						<a
-							href={path
+							href={(path
 								? resolve('/[locale]/[...path]', { locale, path })
-								: resolve('/[locale]', { locale })}
+								: resolve('/[locale]', { locale })) + page.url.search}
 							lang={locale}
 							data-sveltekit-reload>{LOCALE_NAMES[locale]}</a
 						>

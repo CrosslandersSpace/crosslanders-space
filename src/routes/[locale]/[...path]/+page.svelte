@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page as address } from '$app/state';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import Progression from '../../../lib/components/Progression.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
@@ -20,7 +22,7 @@
 		)
 	);
 	const here = $derived(
-		resolve('/[locale]/[...path]', { locale: data.locale, path: data.view.path })
+		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const title = $derived(
@@ -37,7 +39,7 @@
 	{:else}
 		<p class="note">{m.sampleData}</p>
 		{#if content.kind === 'entity'}
-			<EntityDetail entity={content.entity} omitted={content.omitted} {page} />
+			<EntityDetail entity={content.entity} {here} {page} />
 			{#each content.progressions as progression (progression.id)}
 				<Progression {progression} {page} />
 			{/each}
@@ -54,19 +56,7 @@
 					<RecordCard {record} {page} />
 				{/each}
 			{/if}
-			{#if content.paging.pages > 1}
-				<nav class="paging" aria-label={m.pages}>
-					{#if content.paging.page > 1}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `here` is resolved -->
-						<a href="{here}?page={content.paging.page - 1}" rel="prev">{m.previous}</a>
-					{/if}
-					<span>{content.paging.page} / {content.paging.pages}</span>
-					{#if content.paging.page < content.paging.pages}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `here` is resolved -->
-						<a href="{here}?page={content.paging.page + 1}" rel="next">{m.next}</a>
-					{/if}
-				</nav>
-			{/if}
+			<PageLinks paging={content.paging} label={title} hrefOf={(n) => `${here}?page=${n}`} {m} />
 		{/if}
 	{/if}
 </article>

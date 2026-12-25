@@ -1,21 +1,16 @@
 <script lang="ts">
-	import type { LabelRef, WebEntity } from '../contracts/web.ts';
+	import type { LabelRef } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import type { PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import HintText from './HintText.svelte';
+	import PageLinks from './PageLinks.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let {
-		entity,
-		omitted,
-		page
-	}: {
-		entity: WebEntity;
-		omitted: { acquisition: number; uses: number };
-		page: PageContext;
-	} = $props();
+	/** `here`: the address of this page without a query. */
+	let { entity, here, page }: { entity: PageEntity; here: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const label = (ref: LabelRef) => {
 		const l = page.labelOf(ref);
@@ -26,6 +21,17 @@
 	);
 </script>
 
+{#snippet heading(group: RelationGroup<string, unknown>, title: string)}
+	<h3 id={group.key}>{title} ({group.total})</h3>
+{/snippet}
+{#snippet pages(group: RelationGroup<string, unknown>, title: string)}
+	<PageLinks
+		paging={group.paging}
+		label={title}
+		hrefOf={(n) => `${here}?list=${group.key}&page=${n}#${group.key}`}
+		{m}
+	/>
+{/snippet}
 {#snippet none()}<p class="unknown">{m.noInformation}</p>{/snippet}
 
 <h2>{m.description}</h2>
@@ -41,31 +47,38 @@
 {#if entity.type === 'item'}
 	{#each entity.classification as c, i (i)}<p>{label(c.label)}</p>{/each}
 	<h2>{m.acquisition}</h2>
-	{#each entity.acquisition as a, i (i)}
-		<section>
-			<h3>{m.method[a.method]}</h3>
-			<p>
-				<TargetLink target={a.via} {page} />
-				{quantityText(a.quantity, m)}
-				{#if a.match === 'tags'}({m.candidate}){/if}
-			</p>
-			{#if a.costs}
-				<h4>{m.costs}</h4>
-				<Slots slots={a.costs} {page} />
-			{/if}
-		</section>
+	{#each entity.acquisition as group (group.key)}
+		{@render heading(group, m.method[group.kind])}
+		<ul>
+			{#each group.rows as a, i (i)}
+				<li>
+					<TargetLink target={a.via} {page} />
+					{quantityText(a.quantity, m)}
+					{#if a.match === 'tags'}({m.candidate}){/if}
+					{#if a.costs}
+						<h4>{m.costs}</h4>
+						<Slots slots={a.costs} {page} />
+					{/if}
+				</li>
+			{/each}
+		</ul>
+		{@render pages(group, m.method[group.kind])}
 	{:else}{@render none()}{/each}
-	{#if omitted.acquisition > 0}<p>{m.more(omitted.acquisition)}</p>{/if}
 	<h2>{m.uses}</h2>
-	{#each entity.uses as u, i (i)}
-		<p>
-			{u.preference === 'not_given' ? m.use[u.use] : `${m.use[u.use]}: ${m.preference[u.preference]}`}
-			– <TargetLink target={u.target} {page} />
-			{#if u.use !== 'gift'}{quantityText(u.quantity, m)}{/if}
-			{#if u.match === 'tags'}({m.candidate}){/if}
-		</p>
+	{#each entity.uses as group (group.key)}
+		{@render heading(group, m.use[group.kind])}
+		<ul>
+			{#each group.rows as u, i (i)}
+				<li>
+					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
+					<TargetLink target={u.target} {page} />
+					{#if u.use !== 'gift'}{quantityText(u.quantity, m)}{/if}
+					{#if u.match === 'tags'}({m.candidate}){/if}
+				</li>
+			{/each}
+		</ul>
+		{@render pages(group, m.use[group.kind])}
 	{:else}{@render none()}{/each}
-	{#if omitted.uses > 0}<p>{m.more(omitted.uses)}</p>{/if}
 	<h2>{m.sell}</h2>
 	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
 {:else if entity.type === 'quest'}

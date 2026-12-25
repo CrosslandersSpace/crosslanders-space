@@ -1,16 +1,21 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { View } from '../../contracts/views.ts';
-import type {
-	EntityRef,
-	EntityType,
-	LabelRow,
-	TemplateRow,
-	TextRow,
-	WebCollection,
-	WebEntity,
-	WebProgression,
-	WebRecipe,
-	WebShop
+import {
+	ACQUISITION_METHODS,
+	USES,
+	type Acquisition,
+	type EntityRef,
+	type EntityType,
+	type LabelRow,
+	type TemplateRow,
+	type TextRow,
+	type WebCollection,
+	type ItemUse,
+	type WebEntity,
+	type WebItem,
+	type WebProgression,
+	type WebRecipe,
+	type WebShop
 } from '../../contracts/web.ts';
 import { sample } from './sample.ts';
 
@@ -31,12 +36,23 @@ export type PageContent =
 	| { kind: 'records'; records: ListRecord[]; paging: Paging; texts: PageTexts }
 	| {
 			kind: 'entity';
-			entity: WebEntity;
-			/** Entries of the item left out of the page, which has to say so. */
-			omitted: { acquisition: number; uses: number };
+			entity: PageEntity;
 			progressions: WebProgression[];
 			texts: PageTexts;
 	  };
+/** Relations of one kind, one page of them. `key` names the list in the address. */
+export type RelationGroup<Kind, Row> = {
+	key: string;
+	kind: Kind;
+	total: number;
+	paging: Paging;
+	rows: Row[];
+};
+export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
+	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
+	uses: RelationGroup<ItemUse['use'], ItemUse>[];
+};
+export type PageEntity = Exclude<WebEntity, WebItem> | ItemPage;
 export type ListRecord = WebCollection | WebRecipe | WebShop;
 
 /** Views with a source so far. The others say that nothing is connected. */
@@ -54,27 +70,7 @@ const RECORDS: Partial<Record<View['id'], ListRecord['type']>> = {
 };
 const LINKS_PER_PAGE = 50;
 const RECORDS_PER_PAGE = 10;
-/** An item can have thousands of uses. */
-export const ENTRIES_PER_LIST = 50;
-
-export function limitEntries(entity: WebEntity): {
-	entity: WebEntity;
-	omitted: { acquisition: number; uses: number };
-} {
-	if (entity.type !== 'item') return { entity, omitted: { acquisition: 0, uses: 0 } };
-	const { acquisition, uses } = entity;
-	return {
-		entity: {
-			...entity,
-			acquisition: acquisition.slice(0, ENTRIES_PER_LIST),
-			uses: uses.slice(0, ENTRIES_PER_LIST)
-		},
-		omitted: {
-			acquisition: Math.max(0, acquisition.length - ENTRIES_PER_LIST),
-			uses: Math.max(0, uses.length - ENTRIES_PER_LIST)
-		}
-	};
-}
+const RELATIONS_PER_PAGE = 50;
 
 const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 const entities = new Map(sample.entities.map((e) => [entityKey(e), e]));
@@ -156,18 +152,51 @@ function slice<T>(all: T[], page: number, size: number): { rows: T[]; paging: Pa
 	return { rows: all.slice((page - 1) * size, page * size), paging: { page, pages } };
 }
 
-/** Returns null when the ID is not published or the page does not exist. */
+/** null: the address names a list or a page that the item does not have. */
+export function groupRelations(
+	item: WebItem,
+	list: string | null,
+	page: number,
+	size = RELATIONS_PER_PAGE
+): ItemPage | null {
+	const group = <Kind extends string, Row>(prefix: string, kinds: readonly Kind[], rows: Row[], kindOf: (row: Row) => Kind) =>
+		kinds.flatMap((kind): (RelationGroup<Kind, Row> | null)[] => {
+			const all = rows.filter((row) => kindOf(row) === kind);
+			if (all.length === 0) return [];
+			const key = `${prefix}-${kind}`;
+			const found = slice(all, key === list ? page : 1, size);
+			return [found && { key, kind, total: all.length, ...found }];
+		});
+	const acquisition = group('get', ACQUISITION_METHODS, item.acquisition, (a) => a.method);
+	const uses = group('use', USES, item.uses, (u) => u.use);
+	const groups = [...acquisition, ...uses];
+	if (groups.includes(null)) return null;
+	if (list === null ? page !== 1 : !groups.some((g) => g?.key === list)) return null;
+	return {
+		...item,
+		acquisition: acquisition.filter((g) => g !== null),
+		uses: uses.filter((g) => g !== null)
+	};
+}
+
+/**
+ * Returns null when the ID is not published or the page does not exist. `list` says which of the
+ * lists on a detail page `page` counts in; the other lists stay at their first page.
+ */
 export function readPage(
 	view: View,
 	entityId: string | null,
 	locale: Locale,
-	page = 1
+	page = 1,
+	list: string | null = null
 ): PageContent | null {
 	if (entityId !== null) {
 		const type = LINKS[view.id];
 		const found = type && entities.get(entityKey({ type, id: entityId }));
 		if (!found) return null;
-		const { entity, omitted } = limitEntries(found);
+		if (found.type !== 'item' && (list !== null || page !== 1)) return null;
+		const entity = found.type === 'item' ? groupRelations(found, list, page) : found;
+		if (!entity) return null;
 		const progressions =
 			entity.type === 'character'
 				? entity.progressions.flatMap((t) => {
@@ -179,12 +208,12 @@ export function readPage(
 		return {
 			kind: 'entity',
 			entity,
-			omitted,
 			progressions,
 			texts: textsFor([entity, progressions], own, locale)
 		};
 	}
 
+	if (list !== null) return null;
 	const recordType = RECORDS[view.id];
 	if (recordType) {
 		const all: ListRecord[] =

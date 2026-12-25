@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
-import { ENTRIES_PER_LIST, limitEntries, readPage } from '../../src/lib/server/read-model/read.ts';
+import { groupRelations, readPage } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
@@ -40,12 +40,37 @@ describe('read model', () => {
 		expect(others.every((t) => t.field === 'name')).toBe(true);
 	});
 
-	it('says how many entries of an item it leaves out', () => {
+	it('reaches every relation of an item exactly once, grouped by kind', () => {
 		const item = sample.entities.find((e): e is WebItem => e.type === 'item' && e.uses.length > 0)!;
-		const uses = Array.from({ length: ENTRIES_PER_LIST + 7 }, () => item.uses[0]!);
-		const limited = limitEntries({ ...item, uses });
-		expect((limited.entity as WebItem).uses).toHaveLength(ENTRIES_PER_LIST);
-		expect(limited.omitted.uses).toBe(7);
-		expect(limitEntries(item).omitted).toEqual({ acquisition: 0, uses: 0 });
+		const use = item.uses[0]!;
+		const uses = Array.from({ length: 23 }, (_, i) => ({
+			...use,
+			use: i % 3 === 0 ? ('gift' as const) : ('craft' as const),
+			quantity: { state: 'given' as const, value: i }
+		}));
+		const seen: number[] = [];
+		const first = groupRelations({ ...item, uses }, null, 1, 4)!;
+		expect(first.uses.map((g) => [g.key, g.total])).toEqual([['use-craft', 15], ['use-gift', 8]]);
+		for (const { key, paging } of first.uses)
+			for (let n = 1; n <= paging.pages; n++) {
+				const page = groupRelations({ ...item, uses }, key, n, 4)!;
+				for (const g of page.uses)
+					if (g.key === key) for (const r of g.rows) seen.push(r.quantity.state === 'given' ? r.quantity.value : -1);
+					else expect(g.paging.page).toBe(1);
+			}
+		expect(seen.sort((a, b) => a - b)).toEqual(uses.map((_, i) => i));
+	});
+
+	it('has no page for a list or a page that does not exist', () => {
+		expect(page('I02V', '2')).not.toBeNull();
+		expect(page('I02V', '2', 2)).toBeNull();
+		expect(readPage(view('I02V'), '2', 'en', 1, 'use-nothing')).toBeNull();
+		expect(readPage(view('G03'), '4', 'en', 1, 'use-craft')).toBeNull();
+		expect(readPage(view('I01V'), null, 'en', 1, 'use-craft')).toBeNull();
+		const item = page('I02V', '2');
+		if (item?.kind !== 'entity' || item.entity.type !== 'item') throw new Error('not an item');
+		const key = [...item.entity.acquisition, ...item.entity.uses][0]!.key;
+		expect(readPage(view('I02V'), '2', 'en', 1, key)).not.toBeNull();
+		expect(readPage(view('I02V'), '2', 'en', 2, key)).toBeNull();
 	});
 });

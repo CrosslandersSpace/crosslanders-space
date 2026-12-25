@@ -23,15 +23,11 @@ export type PageContext = {
 };
 
 export function pageContext(locale: Locale, m: Messages, { texts, templates, labels }: PageTexts): PageContext {
+	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
+		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
+	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
 	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
-		texts.find(
-			(t) =>
-				t.ref.type === ref.type &&
-				t.ref.id === ref.id &&
-				t.field === field &&
-				t.part?.kind === part?.kind &&
-				t.part?.position === part?.position
-		) ?? null;
+		byKey.get(keyOf(ref, field, part)) ?? null;
 	const labelOf: PageContext['labelOf'] = (l) =>
 		l.state === 'resolved'
 			? (labels.find((row) => row.label === l.label) ?? { gap: 'no_text' })

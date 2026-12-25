@@ -29,6 +29,13 @@
 		<ul class="links">
 			{#each matches.slice(0, LIMIT) as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
 		</ul>
-		{#if matches.length > LIMIT}<p>{page.m.more(matches.length - LIMIT)}</p>{/if}
+		{#if matches.length > LIMIT}
+			<details>
+				<summary>{page.m.more(matches.length - LIMIT)}</summary>
+				<ul class="links">
+					{#each matches.slice(LIMIT) as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
+				</ul>
+			</details>
+		{/if}
 	{/if}
 {/if}
