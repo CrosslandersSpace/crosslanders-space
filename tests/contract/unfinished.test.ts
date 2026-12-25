@@ -48,11 +48,12 @@ describe('a key that is unfinished in English', () => {
 	});
 
 	it('keeps the state of the language apart from the state of the key', async () => {
-		const { projection } = await load((f) => {
+		const { report, projection } = await load((f) => {
 			name(f, WORDS, { display_state: 'unfinished', display_state_reason: 'source_text_marker', display_state_evidence: '[TEMP]', display_state_locale: 'en' });
 			for (const locale of ['en', 'de'])
 				f.datasets[`localization/${locale}`]!.find((t) => t.key === 'IntKey_Sign')!.text_state = 'unfinished';
 		});
+		expect(report.issues.map((i) => i.code)).not.toContain('unknown_field');
 		expect(states(projection)).toEqual({
 			en: ['unfinished', 'unfinished'],
 			de: ['unfinished', 'unfinished'],

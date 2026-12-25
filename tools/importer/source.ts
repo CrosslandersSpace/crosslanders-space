@@ -346,16 +346,6 @@ const glossary = object({ key, group: ignored });
 const ownerId: Decoder<string> = (v, at, ctx) =>
 	typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx);
 
-/**
- * The state of a whole localization key, the same in every language. PLANNED names: the export
- * does not have these fields yet. If the final names differ, this is the only place to change.
- */
-const KEY_STATE = {
-	state: 'display_state',
-	reason: 'display_state_reason',
-	evidence: 'display_state_evidence',
-	locale: 'display_state_locale'
-} as const;
 export const localization = object({
 	dataset: key,
 	id: ownerId,
@@ -367,10 +357,11 @@ export const localization = object({
 	text_state: optional(nullable(oneOf(TEXT_STATES))),
 	text_state_reason: ignored,
 	text_state_evidence: ignored,
-	[KEY_STATE.state]: optional(nullable(oneOf(DISPLAY_STATES))),
-	[KEY_STATE.reason]: ignored,
-	[KEY_STATE.evidence]: ignored,
-	[KEY_STATE.locale]: ignored
+	/** About the localization key: the same in every language. */
+	display_state: optional(nullable(oneOf(DISPLAY_STATES))),
+	display_state_reason: ignored,
+	display_state_evidence: ignored,
+	display_state_locale: ignored
 });
 
 export const DATASETS = {
