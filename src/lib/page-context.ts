@@ -1,4 +1,4 @@
-import { entityPath } from './contracts/links.ts';
+import { entityPath, placePath } from './contracts/links.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
 	EntityRef,
@@ -20,7 +20,7 @@ export type PageContext = {
 	/** A name with the language it is in. A recipe has none of its own and is called by its product. */
 	wordOf: (ref: EntityRef) => Word | null;
 	nameOf: (ref: EntityRef) => string | null;
-	/** null: a type without a page of its own. */
+	/** null: a type without a page of its own. A progression leads to the page that shows it. */
 	pathOf: (ref: EntityRef) => string | null;
 	/** What the game calls a kind of quest; null: it says nothing, so the interface needs its own word. */
 	kindOf: (kind: WebQuest['questKind']) => Word | null;
@@ -29,7 +29,7 @@ export type PageContext = {
 	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
 };
 
-export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products }: PageTexts): PageContext {
+export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products, places }: PageTexts): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
@@ -67,7 +67,10 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		textOf,
 		wordOf,
 		nameOf: (ref) => wordOf(ref)?.text ?? null,
-		pathOf: (ref) => entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id)),
+		pathOf: (ref) => {
+			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
+			return place ? placePath(place, locale) : entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
+		},
 		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,
 		hintOf

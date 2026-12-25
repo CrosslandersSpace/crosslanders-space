@@ -36,7 +36,8 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 		labels: [],
 		kinds: [],
 		errands: [],
-		products: []
+		products: [],
+		places: []
 	}).nameOf({ type: 'item', id });
 const states = (p: WebProjection) =>
 	Object.fromEntries(p.textStates.map((t) => [t.locale, [t.textState, t.displayState]]));

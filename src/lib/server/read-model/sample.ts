@@ -202,6 +202,7 @@ export const sample: WebProjection = {
 		{
 			type: 'progression',
 			id: '8',
+			progressionKind: 'character',
 			character: to('character', '3'),
 			levels: [
 				{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] },
@@ -215,6 +216,20 @@ export const sample: WebProjection = {
 					quests: [to('quest', '4')]
 				}
 			]
+		},
+		{
+			type: 'progression',
+			id: '9',
+			progressionKind: 'guild',
+			character: { state: 'not_given' },
+			levels: [{ level: 1, points: amount(5), rewards: null, unlocks: [], quests: [] }]
+		},
+		{
+			type: 'progression',
+			id: '10',
+			progressionKind: 'unknown',
+			character: { state: 'not_given' },
+			levels: [{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] }]
 		}
 	],
 	shops: [
@@ -243,6 +258,7 @@ export const sample: WebProjection = {
 		...text('quest', '4', 'name', 'Sample Errand', 'サンプルの用事'),
 		...text('quest', '5', 'name', 'Sample Visit', 'サンプルの訪問'),
 		...text('progression', '8', 'name', 'Sample Friendship', 'サンプルの友情'),
+		...text('progression', '10', 'name', 'Sample Path', 'サンプルの道'),
 		...text('progression', '8', 'title', 'Good neighbour', 'よき隣人', { kind: 'level', position: 2 }),
 		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット')
 	],

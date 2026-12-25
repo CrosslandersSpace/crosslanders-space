@@ -113,6 +113,17 @@ const en = {
 		'Merchants that name this currency, with all their offers. An offer can cost something else.',
 	stockNote: 'Offers known from the game files. Whether they are on sale now is not confirmed.',
 	progression: 'Levels',
+	/** Our own words: the export names no text of the game for these kinds. */
+	progressionKinds: {
+		character: 'Character',
+		festival: 'Festival',
+		guild: 'Guild',
+		house: 'House',
+		unknown: 'Not confirmed',
+		not_given: 'Not confirmed'
+	},
+	progressionCharacter: 'Character',
+	unplaced: 'What these levels belong to is not confirmed. They are listed here only so that they can be found.',
 	level: 'Level',
 	points: 'Points for this level',
 	pointsNote: 'Points are per level, not a running total. Their unit is not confirmed.',
@@ -264,6 +275,16 @@ const ja: Messages = {
 		'この通貨が設定されている商人と、そのすべての取扱品です。別のものが必要な品もあります。',
 	stockNote: 'ゲームデータにある取扱品です。現在販売中かどうかは未確認です。',
 	progression: '段階',
+	progressionKinds: {
+		character: '人物',
+		festival: '祭典',
+		guild: 'ギルド',
+		house: '家',
+		unknown: '未確認',
+		not_given: '未確認'
+	},
+	progressionCharacter: '人物',
+	unplaced: 'この段階が何に属するかは未確認です。見つけられるように、ここに載せています。',
 	level: 'レベル',
 	points: 'この段階のポイント',
 	pointsNote: 'ポイントは段階ごとの値で、累計ではありません。単位は未確認です。',

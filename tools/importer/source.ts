@@ -2,7 +2,7 @@
  * Records of a product export, format version 1. PRIVATE: they contain internal names.
  * Nothing under `src/` may import this file; `project.ts` is the only way to the web contract.
  */
-import type { QuestKind } from '../../src/lib/contracts/web.ts';
+import type { ProgressionKind, QuestKind } from '../../src/lib/contracts/web.ts';
 import {
 	ACQUISITION_METHODS,
 	CLASSIFICATION_KINDS,
@@ -11,6 +11,7 @@ import {
 	LABEL_GAPS,
 	MATCHES,
 	PREFERENCES,
+	PROGRESSION_KINDS,
 	TAG_ROLES,
 	TEXT_STATES,
 	USES,
@@ -275,13 +276,36 @@ const recipes = object({
 	options: list(object({ option: count, station: nullable(key), costs: list(cost) }))
 });
 
+/** null: none is stated. A new kind does not stop an import, like a new kind of quest. */
+const progressionKind: Decoder<ProgressionKind | 'unknown' | null> = (v, at, ctx) => {
+	if (v === null) return null;
+	const word = text(v, at, ctx);
+	const known = PROGRESSION_KINDS.find((k) => k === word);
+	if (!known) ctx.problems.warn('unknown_progression_kind', at);
+	return known ?? 'unknown';
+};
+
 const progressions = object({
 	/** Added with schema 47. */
 	id: optional(id),
 	name: key,
 	name_key: ignored,
+	/** These two and `states.kind` are older; the next four replace them. */
 	character: nullable(key),
 	character_id: nullable(id),
+	kind: optional(progressionKind),
+	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
+	/** Names of config fields: read to check the statement, never shown. */
+	kind_sources: optional(list(key)),
+	character_ref: optional(
+		nullable(
+			object({
+				character: ignored,
+				character_id: nullable(id),
+				reference_state: oneOf([...REFERENCE_STATES, 'several'])
+			})
+		)
+	),
 	states: optional(
 		object({
 			kind: oneOf(['not_given']),

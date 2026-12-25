@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
+import { placePath } from '../../src/lib/contracts/links.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
-import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { WebItem, WebProgression, WebQuest } from '../../src/lib/contracts/web.ts';
 import {
 	conceal,
 	currencyLists,
 	groupMatches,
 	groupRelations,
+	progressionLists,
 	questsGivenBy,
 	readPage,
 	shopsWith,
@@ -40,6 +42,30 @@ describe('read model', () => {
 		expect(page('G07')).toMatchObject({ kind: 'records', records: [{ type: 'recipe' }] });
 		expect(page('G06')).toMatchObject({ records: [{ type: 'shop' }, { type: 'shop' }] });
 		expect(page('G05', '3')).toMatchObject({ progressions: [{ type: 'progression', id: '8' }] });
+	});
+
+	it('shows every progression on one page, and links lead there', () => {
+		expect(page('G08')).toEqual({ kind: 'not_connected' });
+		expect(page('G09')).toMatchObject({ kind: 'records', records: [{ id: '9', progressionKind: 'guild' }] });
+		expect(page('G10')).toMatchObject({ kind: 'records', records: [{ id: '10', progressionKind: 'unknown' }] });
+		const character = page('G05', '3');
+		if (character?.kind !== 'entity') throw new Error('not an entity');
+		const { pathOf } = pageContext('en', MESSAGES.en, character.texts);
+		expect(pathOf({ type: 'progression', id: '8' })).toBe('/en/guide/people/3#progression-8');
+		// Not named on this page.
+		expect(pathOf({ type: 'progression', id: '9' })).toBeNull();
+		const place = { progression: '9', view: 'G10', entityId: null, page: 2 } as const;
+		expect(placePath(place, 'ja')).toBe('/ja/guide/activities?page=2#progression-9');
+	});
+
+	it('puts progressions without a known kind last, and loses none', () => {
+		const one = sample.entities.find((e): e is WebProgression => e.type === 'progression' && e.id === '10')!;
+		const kinds = ['unknown', 'festival', 'not_given', 'house', 'character', 'festival'] as const;
+		const lists = progressionLists(kinds.map((progressionKind, i) => ({ ...one, id: String(100 + i), progressionKind })));
+		expect([...lists].map(([v, ps]) => [v, ps.map((p) => p.id)])).toEqual([
+			['G10', ['101', '105', '100', '102', '104']],
+			['G08', ['103']]
+		]);
 	});
 
 	it('lists the errands by errand list, with goals and rewards, and nothing that is no errand', () => {

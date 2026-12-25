@@ -17,6 +17,7 @@ import type {
 	TextRow,
 	TextStateRow,
 	WebEntity,
+	WebProgression,
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
@@ -166,6 +167,19 @@ export function project(
 		return target;
 	};
 
+	const linked = ({
+		reference_state: state,
+		character_id
+	}: {
+		reference_state: ReferenceState | 'several';
+		character_id: number | null;
+	}): WebProgression['character'] => {
+		const where = 'progressions[].character_ref';
+		if (state !== 'several') return byIdState(state, character_id, true, where, 'character');
+		if (character_id !== null) throw new Rejected('reference_contradicts_its_state', where);
+		return { state };
+	};
+
 	const progressionByName = new Map(source.progressions.map((p) => [p.name, p]));
 	const progressionTarget = (name: string | null, where: string): Target => {
 		if (name === null) return NOT_GIVEN;
@@ -173,6 +187,18 @@ export function project(
 		return found?.id === undefined
 			? { state: 'unresolved' }
 			: byId(found.id, true, where, 'progression');
+	};
+
+	type SourceProgression = Source['progressions'][number];
+	/** The export's own link; packages without it have only the older field, which knows fewer. */
+	const characterOf = (p: SourceProgression | undefined) =>
+		p?.character_ref === undefined ? p?.character_id : p.character_ref?.character_id;
+	const progressionKind = (p: SourceProgression): WebProgression['progressionKind'] => {
+		if (p.kind === undefined || p.kind_state === undefined) return 'not_given';
+		if ((p.kind_state === 'given') !== (p.kind !== null) || (p.kind !== null && !p.kind_sources?.length))
+			throw new Rejected('kind_contradicts_its_state', 'progressions[].kind');
+		if (p.kind_state === 'conflicting') problems.warn('conflicting_progression_kind', 'progressions[].kind');
+		return p.kind ?? 'unknown';
 	};
 
 	const publicItems = (ids: number[] | null | undefined, where: string) =>
@@ -352,6 +378,9 @@ export function project(
 		});
 
 	for (const character of source.characters) {
+		for (const name of character.progressions)
+			if (characterOf(progressionByName.get(name)) !== character.id)
+				problems.warn('progression_does_not_name_character', 'characters[].progressions');
 		const gifts = character.gifts;
 		const rules = (preference: Preference) =>
 			gifts![preference].map((r) => ({
@@ -370,14 +399,14 @@ export function project(
 				tags: conditionTags(gifts.accept, 'characters[].gifts.accept')
 			},
 			gifts: gifts && [...rules('favorite'), ...rules('like'), ...rules('dislike')],
-			progressions: character.progressions
-				// Both sides must name each other; one name alone could attach a wrong progression.
-				.filter((name) => {
-					const agrees = progressionByName.get(name)?.character_id === character.id;
-					if (!agrees) problems.warn('progression_does_not_name_character', 'characters[].progressions');
-					return agrees;
-				})
-				.map((name) => progressionTarget(name, 'characters[].progressions'))
+			progressions: source.progressions
+				.filter(
+					(p) =>
+						characterOf(p) === character.id &&
+						// With the older field both sides must name each other: it could attach a wrong one.
+						(p.character_ref !== undefined || character.progressions.includes(p.name))
+				)
+				.map((p) => progressionTarget(p.name, 'progressions[].character_ref'))
 		});
 	}
 
@@ -461,7 +490,13 @@ export function project(
 		entities.push({
 			type: 'progression',
 			id: String(p.id),
-			character: byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character'),
+			progressionKind: progressionKind(p),
+			character:
+				p.character_ref === undefined
+					? byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character')
+					: p.character_ref === null
+						? NOT_GIVEN
+						: linked(p.character_ref),
 			levels: p.levels.map((l) => ({
 				level: l.level,
 				points: quantity(l.points),

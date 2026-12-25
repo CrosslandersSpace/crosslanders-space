@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { WebProgression } from '../contracts/web.ts';
 	import type { ListRecord } from '../server/read-model/read.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -7,7 +8,7 @@
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { record, page }: { record: ListRecord; page: PageContext } = $props();
+	let { record, page }: { record: Exclude<ListRecord, WebProgression>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
 </script>

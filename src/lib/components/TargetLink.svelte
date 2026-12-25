@@ -3,7 +3,7 @@
 	import type { Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 
-	let { target, page }: { target: Target; page: PageContext } = $props();
+	let { target, page }: { target: Target | { state: 'several' }; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
 	const fallback = $derived(
 		target.state === 'resolved' ? page.wordOf(target.ref)?.fallback : null

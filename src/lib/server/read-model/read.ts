@@ -38,7 +38,11 @@ export type PageTexts = {
 	errands: string[];
 	/** What the recipes named here make. */
 	products: { recipe: string; output: EntityRef }[];
+	/** Where the progressions named here are shown. */
+	places: Place[];
 };
+/** A progression has no page of its own: it is on its character's page or in the list of a view. */
+export type Place = { progression: string; view: View['id']; entityId: string | null; page: number };
 export type Paging = { page: number; pages: number };
 export type PageContent =
 	| { kind: 'not_connected' }
@@ -104,7 +108,7 @@ export type GoalPage = Omit<Objective, 'targetMatches'> & {
 };
 export type QuestPage = Omit<WebQuest, 'objectives'> & { objectives: GoalPage[] };
 export type PageEntity = Exclude<WebEntity, WebItem | WebQuest> | ItemPage | QuestPage;
-export type ListRecord = WebCollection | WebRecipe | WebShop;
+export type ListRecord = WebCollection | WebProgression | WebRecipe | WebShop;
 
 /** What the ID in the address of a detail page stands for. */
 const DETAILS: Partial<Record<View['id'], EntityType>> = {
@@ -134,6 +138,8 @@ const RECORDS_PER_PAGE = 10;
 const OFFERS_PER_PAGE = 100;
 const RELATIONS_PER_PAGE = 50;
 const ERRANDS_PER_PAGE = 50;
+/** Progressions that belong to no character. */
+const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 
 const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 /**
@@ -157,6 +163,29 @@ const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
 const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
 	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
+
+/** View → its progressions. What has neither a character nor a known kind comes last on the last view. */
+export function progressionLists(all: WebEntity[]): Map<View['id'], WebProgression[]> {
+	const free = all.filter((e): e is WebProgression => e.type === 'progression' && e.character.state !== 'resolved');
+	const viewOfKind = (p: WebProgression) =>
+		Object.hasOwn(PROGRESSION_VIEW, p.progressionKind)
+			? PROGRESSION_VIEW[p.progressionKind as keyof typeof PROGRESSION_VIEW]
+			: null;
+	const lists = Map.groupBy(
+		[...free.filter(viewOfKind), ...free.filter((p) => !viewOfKind(p))],
+		(p): View['id'] => viewOfKind(p) ?? PROGRESSION_VIEW.festival
+	);
+	return lists;
+}
+const progressions = progressionLists(published.entities);
+const places = new Map<string, Place>();
+for (const e of published.entities)
+	if (e.type === 'progression' && e.character.state === 'resolved')
+		places.set(e.id, { progression: e.id, view: 'G05', entityId: e.character.ref.id, page: 1 });
+for (const [view, list] of progressions)
+	list.forEach(({ id }, i) =>
+		places.set(id, { progression: id, view, entityId: null, page: Math.floor(i / RECORDS_PER_PAGE) + 1 })
+	);
 
 /** A quest has one page: the errands' if it is in an errand list, otherwise the quests'. */
 export function viewOf(view: View['id'], entityId: string): View['id'] {
@@ -248,7 +277,11 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 			const entity = entities.get(key);
 			return isErrand(entity) ? [entity.id] : [];
 		}),
-		products
+		products,
+		places: [...refs].flatMap((key) => {
+			const entity = entities.get(key);
+			return (entity?.type === 'progression' && places.get(entity.id)) || [];
+		})
 	};
 }
 
@@ -440,12 +473,14 @@ export function readPage(
 	const kinds = linkType === 'quest' ? kindLists(published.entities.filter((e) => e.type === 'quest')) : [];
 	const kind = kinds.find((k) => k.key === list) ?? null;
 	if (list !== null && !selected && !kind) return null;
-	if (recordType) {
+	const listed = progressions.get(view.id);
+	if (recordType || listed) {
 		const found: { rows: ListRecord[]; paging: Paging } | null =
 			recordType === 'shop'
 				? sliceShops(selected ? shopsWith(published.shops, selected.key) : published.shops, page)
-				: slice(
-						published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType),
+				: slice<ListRecord>(
+						listed ??
+							published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType),
 						page,
 						RECORDS_PER_PAGE
 					);

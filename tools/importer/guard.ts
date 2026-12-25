@@ -15,6 +15,7 @@ const WORDS = new Set<string>([
 	...web.TAG_ROLES,
 	...web.OBJECTIVE_KINDS,
 	...web.QUEST_KINDS,
+	...web.PROGRESSION_KINDS,
 	...web.ACCEPT_CONDITIONS,
 	...web.REPEAT_RULES,
 	...web.TEXT_FIELDS,

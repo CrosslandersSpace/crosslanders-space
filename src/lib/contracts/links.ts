@@ -16,9 +16,21 @@ export function entityPath(ref: EntityRef, locale: Locale, errand = false): stri
 	return view ? `/${locale}/${viewById(view).path}/${ref.id}` : null;
 }
 
+/** The heading of a progression on the page that shows it. */
+export const progressionAnchor = (id: string) => `progression-${id}`;
+
+export function placePath(
+	place: { progression: string; view: ViewId; entityId: string | null; page: number },
+	locale: Locale
+): string {
+	const id = place.entityId === null ? '' : `/${place.entityId}`;
+	const page = place.page > 1 ? `?page=${place.page}` : '';
+	return `/${locale}/${viewById(place.view).path}${id}${page}#${progressionAnchor(place.progression)}`;
+}
+
 /** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
 export function targetDisplay(
-	target: Target,
+	target: Target | { state: 'several' },
 	nameOf: (ref: EntityRef) => string | null,
 	pathOf: (ref: EntityRef) => string | null
 ): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {

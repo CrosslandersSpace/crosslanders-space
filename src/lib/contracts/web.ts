@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 8;
+export const PROJECTION_VERSION = 9;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -279,10 +279,16 @@ export type ProgressionLevel = {
 	quests: Target[];
 };
 
+/** What a progression belongs to. */
+export const PROGRESSION_KINDS = ['character', 'festival', 'guild', 'house'] as const;
+export type ProgressionKind = (typeof PROGRESSION_KINDS)[number];
+
 export type WebProgression = {
 	type: 'progression';
 	id: string;
-	character: Target;
+	/** `unknown`: none stated, several stated, or one this site does not know. `not_given`: no such field. */
+	progressionKind: ProgressionKind | 'unknown' | 'not_given';
+	character: Target | { state: 'several' };
 	levels: ProgressionLevel[];
 };
 
