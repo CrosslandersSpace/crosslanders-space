@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 4;
+export const PROJECTION_VERSION = 5;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -311,6 +311,21 @@ export type TextRow = {
 	text: string;
 };
 
+/** What the original shows about one text in one language. */
+export const TEXT_STATES = ['unfinished', 'internal_text', 'internal_name'] as const;
+/** What holds for a text in all languages, because its English original is marked. */
+export const DISPLAY_STATES = ['unfinished'] as const;
+
+/**
+ * A text that exists and is not shown. The two states answer different questions: a translation can
+ * be complete (`textState` null) while its key is unfinished. The text itself stays in the export.
+ * For checks on the server only: a page treats it like any missing text.
+ */
+export type TextStateRow = Omit<TextRow, 'text'> & {
+	textState: (typeof TEXT_STATES)[number] | null;
+	displayState: (typeof DISPLAY_STATES)[number] | null;
+};
+
 /**
  * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
  * position in `hintArgs`; null is a gap the export says nothing about.
@@ -325,4 +340,6 @@ export type WebProjection = {
 	texts: TextRow[];
 	templates: TemplateRow[];
 	labels: LabelRow[];
+	/** No row here has a row in `texts` or `templates`. */
+	textStates: TextStateRow[];
 };

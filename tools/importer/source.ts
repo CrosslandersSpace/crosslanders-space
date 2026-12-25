@@ -6,10 +6,12 @@ import {
 	ACQUISITION_METHODS,
 	CLASSIFICATION_KINDS,
 	COLLECTION_KINDS,
+	DISPLAY_STATES,
 	LABEL_GAPS,
 	MATCHES,
 	PREFERENCES,
 	TAG_ROLES,
+	TEXT_STATES,
 	USES,
 	VIA_KINDS,
 	type OBJECTIVE_KINDS
@@ -344,17 +346,31 @@ const glossary = object({ key, group: ignored });
 const ownerId: Decoder<string> = (v, at, ctx) =>
 	typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx);
 
-/** What the original itself shows about a text. Such a text is never shown. */
-export const TEXT_STATES = ['unfinished', 'internal_text', 'internal_name'] as const;
+/**
+ * The state of a whole localization key, the same in every language. PLANNED names: the export
+ * does not have these fields yet. If the final names differ, this is the only place to change.
+ */
+const KEY_STATE = {
+	state: 'display_state',
+	reason: 'display_state_reason',
+	evidence: 'display_state_evidence',
+	locale: 'display_state_locale'
+} as const;
 export const localization = object({
 	dataset: key,
 	id: ownerId,
 	field: key,
-	key: ignored,
+	/** The localization key. Private: it only finds the same text in other languages. */
+	key: nullable(key),
 	text,
+	/** About the text of this row only. */
 	text_state: optional(nullable(oneOf(TEXT_STATES))),
 	text_state_reason: ignored,
-	text_state_evidence: ignored
+	text_state_evidence: ignored,
+	[KEY_STATE.state]: optional(nullable(oneOf(DISPLAY_STATES))),
+	[KEY_STATE.reason]: ignored,
+	[KEY_STATE.evidence]: ignored,
+	[KEY_STATE.locale]: ignored
 });
 
 export const DATASETS = {

@@ -94,9 +94,9 @@ describe('a text with a state', () => {
 		const { report, projection } = await load((f) => void mark(f, state));
 		expect(report.status).toBe('accepted');
 		expect(JSON.stringify(projection)).not.toContain('Quite');
-		// The other language has its own text and keeps it.
+		// Another language keeps its own text, unless the English marker makes the whole key unfinished.
 		const names = projection!.texts.filter((t) => t.ref.id === '12' && t.field === 'name');
-		expect(names.map((t) => t.locale)).toEqual(['ja']);
+		expect(names.map((t) => t.locale)).toEqual(state === 'unfinished' ? [] : ['ja']);
 	});
 	it('is withheld as a hint and as a label too', async () => {
 		const p = await accepted((f) => {
@@ -111,15 +111,16 @@ describe('a text with a state', () => {
 		expect(report.status).toBe('held');
 	});
 	it('is recognised without the state in an older package', () => {
-		for (const text of ['[TEMP] Lamp', 'TEMP', 'TEMP FOR lamp', 'TEMP PLACEHOLDER', '[DO NOT TRANSLATE] x'])
+		for (const text of ['[TEMP] Lamp', 'TEMP', 'TEMP FOR 0.1.2', 'TEMP PLACEHOLDER'])
 			expect(textProblem(text)).toBe('marked_unfinished');
+		expect(textProblem('[DO NOT TRANSLATE] x')).toBe('marked_internal');
 		for (const text of ['Temple', 'Temp for hire', 'A temporary lamp'])
 			expect(textProblem(text)).toBeNull();
 	});
 	it('is recognised by its digest when it has no marker', () => {
 		const internal = new Set([digest('Only the lamp keeper reads this')]);
 		for (const text of ['Only the lamp keeper reads this', ' only the LAMP keeper  reads this '])
-			expect(textProblem(text, internal)).toBe('marked_unfinished');
+			expect(textProblem(text, internal)).toBe('marked_internal');
 		for (const text of ['Only the lamp keeper', 'The lamp keeper found a bug'])
 			expect(textProblem(text, internal)).toBeNull();
 	});

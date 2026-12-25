@@ -21,6 +21,8 @@ export type ImportReport = {
 	projectedLabels: number;
 	withheldRecords: Record<string, number>;
 	withheldTexts: Record<string, number>;
+	/** Localization keys whose English text is marked: hidden in every language. */
+	unfinishedKeys: number;
 };
 
 function fingerprint(manifest: Manifest): string {
@@ -54,7 +56,8 @@ export async function importPackage(
 		projectedTemplates: 0,
 		projectedLabels: 0,
 		withheldRecords: {},
-		withheldTexts: {}
+		withheldTexts: {},
+		unfinishedKeys: 0
 	};
 	try {
 		const pack = await readPackage(root, problems, options);
@@ -73,6 +76,7 @@ export async function importPackage(
 			report.projectedLabels = new Set(result.projection.labels.map((l) => l.label)).size;
 			report.withheldRecords = result.withheldRecords;
 			report.withheldTexts = result.withheldTexts;
+			report.unfinishedKeys = result.unfinishedKeys;
 			if (!problems.held) {
 				report.status = 'accepted';
 				report.fingerprint = fingerprint(pack.manifest);

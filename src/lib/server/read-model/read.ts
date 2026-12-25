@@ -91,7 +91,7 @@ const published = conceal({ entities: sample.entities, shops: sample.shops });
 const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 
 /** One row per key: in the requested language, else in English, else in Japanese. */
-function inLocale<Row extends { locale: Locale }>(
+export function inLocale<Row extends { locale: Locale }>(
 	rows: Row[],
 	locale: Locale,
 	keyOf: (row: Row) => string
@@ -108,7 +108,7 @@ function inLocale<Row extends { locale: Locale }>(
 	return result;
 }
 
-const textKey = ({ ref, part, field }: Pick<TextRow, 'ref' | 'part' | 'field'>) =>
+export const textKey = ({ ref, part, field }: Pick<TextRow, 'ref' | 'part' | 'field'>) =>
 	JSON.stringify([ref.type, ref.id, part?.kind, part?.position, field]);
 
 type Index = {

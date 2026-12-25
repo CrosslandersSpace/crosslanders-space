@@ -244,5 +244,6 @@ export const sample: WebProjection = {
 		{ label: 1, locale: 'ja', text: 'サンプル等級' },
 		{ label: 2, locale: 'en', text: 'Sample kind' },
 		{ label: 2, locale: 'ja', text: 'サンプル分類' }
-	]
+	],
+	textStates: []
 };

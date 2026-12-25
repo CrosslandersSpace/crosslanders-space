@@ -14,6 +14,7 @@ import type {
 	TemplateRow,
 	TextField,
 	TextRow,
+	TextStateRow,
 	WebEntity,
 	WebProjection,
 	WebShop
@@ -48,6 +49,15 @@ function statedQuantity(
 /** Splits a text at its named gaps: even positions are words, odd positions are names. */
 const splitGaps = (text: string) => text.split(/\{([^{}]*)\}/);
 
+/**
+ * The game's marks for a text that is not finished, by the rule of the export. Capitals and whole
+ * words only: Temple, temporary, temperature or "TEMP FOR HIRE" are ordinary words.
+ */
+export const hasUnfinishedMarker = (text: string) =>
+	text.includes('[TEMP]') ||
+	/^\s*TEMP(?: FOR [0-9][0-9.]*)?\s*$/.test(text) ||
+	/(?<![\p{L}\p{N}])TEMP PLACEHOLDER(?![\p{L}\p{N}])/u.test(text);
+
 /** SHA-256 of a text, whatever its case and spacing. */
 export const digest = (text: string) =>
 	createHash('sha256').update(text.trim().replace(/\s+/g, ' ').toUpperCase()).digest('hex');
@@ -63,9 +73,8 @@ const INTERNAL_TEXTS: ReadonlySet<string> = new Set([
 /** Why a text is not shown, or null when it can be. */
 export function textProblem(text: string, internal = INTERNAL_TEXTS): string | null {
 	if (text.trim() === '') return 'empty';
-	if (/\[(TEMP|DO NOT TRANSLATE)\]/i.test(text)) return 'marked_unfinished';
-	if (/\bTEMP (FOR |PLACEHOLDER)|^\s*TEMP\s*$/.test(text) || internal.has(digest(text)))
-		return 'marked_unfinished';
+	if (hasUnfinishedMarker(text)) return 'marked_unfinished';
+	if (/\[DO NOT TRANSLATE\]/i.test(text) || internal.has(digest(text))) return 'marked_internal';
 	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
 	// The export does not say what fills a placeholder; its name is internal.
 	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
@@ -87,7 +96,11 @@ export function project(
 	source: Source,
 	texts: Map<Locale, SourceText[]>,
 	problems: Problems
-): { projection: WebProjection; withheldTexts: Record<string, number>; withheldRecords: Record<string, number> } {
+): {
+	projection: WebProjection;
+	/** Localization keys that are unfinished in all languages. */
+	unfinishedKeys: number;
+	withheldTexts: Record<string, number>; withheldRecords: Record<string, number> } {
 	const types = new Map<number, EntityType>();
 	const register = (type: EntityType, records: { id?: number | undefined }[], dataset: string) => {
 		for (const { id } of records) {
@@ -528,6 +541,19 @@ export function project(
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
 		objectives: { hint: 'hint' }
 	};
+	// A key is unfinished in every language if the export says so or its English text is marked. The
+	// second part covers packages without the field. Nothing is remembered between imports.
+	const unfinishedKeys = new Set<string>();
+	for (const [locale, list] of texts)
+		for (const t of list)
+			if (
+				t.key !== null &&
+				(t.display_state === 'unfinished' ||
+					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(t.text))))
+			)
+				unfinishedKeys.add(t.key);
+
+	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];
 	const templates: TemplateRow[] = [];
 	const rows: TextRow[] = [];
@@ -544,10 +570,15 @@ export function project(
 			// Hints keep their gaps as positions; what is left between them is checked like any text.
 			const isTemplate = t.dataset === 'objectives' && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
-			const problem = t.text_state ?? (isTemplate
+			const textState = t.text_state ?? null;
+			const displayState =
+				t.display_state ??
+				(t.key !== null && unfinishedKeys.has(t.key) ? ('unfinished' as const) : null);
+			const ownProblem = textState ?? (isTemplate
 				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
 				: (textProblem(clean) ??
 					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
+			const problem = ownProblem ?? (displayState && 'key_unfinished_in_english');
 			if (t.dataset === 'tags' && t.field === 'name') {
 				const label = labelNumbers.get(t.id);
 				if (label === undefined) withhold('owner_not_published');
@@ -568,6 +599,9 @@ export function project(
 			}
 			if (problem) {
 				withhold(problem);
+				if (textState || displayState)
+					for (const target of targets)
+						textStates.push({ ...target, field, locale, textState, displayState });
 				continue;
 			}
 			if (isTemplate) {
@@ -590,7 +624,8 @@ export function project(
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels },
+		projection: { entities, shops, texts: rows, templates, labels, textStates },
+		unfinishedKeys: unfinishedKeys.size,
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,

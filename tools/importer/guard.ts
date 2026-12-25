@@ -18,6 +18,8 @@ const WORDS = new Set<string>([
 	...web.REPEAT_RULES,
 	...web.TEXT_FIELDS,
 	...web.TEXT_PARTS,
+	...web.TEXT_STATES,
+	...web.DISPLAY_STATES,
 	'shop',
 	'inferred',
 	'resolved',
@@ -53,6 +55,12 @@ function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
 export function assertPublic(projection: web.WebProjection): void {
 	check(projection.entities, 'entities');
 	check(projection.shops, 'shops');
+	const keyOf = ({ ref, part, field, locale }: Omit<web.TextRow, 'text'>) =>
+		JSON.stringify([ref.type, ref.id, part?.kind, part?.position, field, locale]);
+	const hidden = new Set(projection.textStates.map(keyOf));
+	for (const t of [...projection.texts, ...projection.templates])
+		if (hidden.has(keyOf(t))) throw new Rejected('hidden_text_in_projection', 'texts');
+	for (const { locale, ...rest } of projection.textStates) row(rest, locale, [], 'textStates');
 	for (const { text, locale, ...rest } of projection.texts) row(rest, locale, [text], 'texts');
 	for (const { text, locale, ...rest } of projection.labels) row(rest, locale, [text], 'labels');
 	for (const { segments, locale, ...rest } of projection.templates)
