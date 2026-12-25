@@ -10,6 +10,7 @@ import {
 	type LabelRow,
 	type Objective,
 	type Slot,
+	type Target,
 	type TemplateRow,
 	type TextRow,
 	type WebCollection,
@@ -73,7 +74,12 @@ export type ErrandList = {
 };
 /** Quests that name a character as their giver. null on a page: the entity is no character. */
 export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number };
-export type PageEntity = Exclude<WebEntity, WebItem> | ItemPage;
+/** What meets the condition of a goal can be a thousand items, so they come page by page. */
+export type GoalPage = Omit<Objective, 'targetMatches'> & {
+	matches: RelationGroup<'goal', Target> | null;
+};
+export type QuestPage = Omit<WebQuest, 'objectives'> & { objectives: GoalPage[] };
+export type PageEntity = Exclude<WebEntity, WebItem | WebQuest> | ItemPage | QuestPage;
 export type ListRecord = WebCollection | WebRecipe | WebShop;
 
 /** What the ID in the address of a detail page stands for. */
@@ -223,6 +229,25 @@ function slice<T>(all: T[], page: number, size: number): { rows: T[]; paging: Pa
 	return { rows: all.slice((page - 1) * size, page * size), paging: { page, pages } };
 }
 
+/** null: the address names a list or a page that the quest does not have. */
+export function groupMatches(
+	quest: WebQuest,
+	list: string | null,
+	page: number,
+	size = RELATIONS_PER_PAGE
+): QuestPage | null {
+	let known = list === null && page === 1;
+	const objectives: GoalPage[] = [];
+	for (const { targetMatches: all, ...goal } of quest.objectives) {
+		const key = `goal-${goal.position}`;
+		const found = all && slice(all, key === list ? page : 1, size);
+		if (all && !found) return null;
+		if (found && key === list) known = true;
+		objectives.push({ ...goal, matches: found && { key, kind: 'goal', total: all!.length, ...found } });
+	}
+	return known ? { ...quest, objectives } : null;
+}
+
 /** The quests of a giver. null: there is no such page. */
 export function questsGivenBy(
 	characterId: string,
@@ -299,9 +324,14 @@ export function readPage(
 						page
 					)
 				: null;
-		if (found.type === 'character' ? !given : found.type !== 'item' && (list !== null || page !== 1))
+		if (found.type === 'character' ? !given : !['item', 'quest'].includes(found.type) && (list !== null || page !== 1))
 			return null;
-		const entity = found.type === 'item' ? groupRelations(found, list, page) : found;
+		const entity =
+			found.type === 'item'
+				? groupRelations(found, list, page)
+				: found.type === 'quest'
+					? groupMatches(found, list, page)
+					: found;
 		if (!entity) return null;
 		const progressions =
 			entity.type === 'character'

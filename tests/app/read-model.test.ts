@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
-import { conceal, groupRelations, questsGivenBy, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { conceal, groupMatches, groupRelations, questsGivenBy, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -126,6 +126,23 @@ describe('read model', () => {
 					else expect(g.paging.page).toBe(1);
 			}
 		expect(seen.sort((a, b) => a - b)).toEqual(uses.map((_, i) => i));
+	});
+
+	it('reaches everything that meets a goal once, and keeps not given apart from none', () => {
+		const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '4')!;
+		const items = Array.from({ length: 11 }, (_, i) => ({
+			state: 'resolved' as const,
+			ref: { type: 'item' as const, id: String(100 + i) }
+		}));
+		const [a, b] = quest.objectives;
+		const long = { ...quest, objectives: [a!, { ...b!, targetMatches: items }, { ...b!, position: 2, targetMatches: items }] };
+		const read = (list: string | null, n: number) => groupMatches(long, list, n, 4);
+		expect(read(null, 1)!.objectives.map((o) => o.matches?.total)).toEqual([undefined, 11, 11]);
+		expect([1, 2, 3].flatMap((n) => read('goal-1', n)!.objectives[1]!.matches!.rows)).toEqual(items);
+		expect(read('goal-1', 3)!.objectives[2]!.matches!.paging.page).toBe(1);
+		for (const [list, n] of [['goal-1', 4], ['goal-0', 1], ['goal-9', 1], [null, 2]] as const)
+			expect(read(list, n)).toBeNull();
+		expect(groupMatches(quest, null, 1)!.objectives.map((o) => o.matches?.total)).toEqual([undefined, 0]);
 	});
 
 	it('never sends the word for something that exists but is not published', () => {

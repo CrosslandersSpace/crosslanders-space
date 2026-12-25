@@ -4,6 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import HintText from './HintText.svelte';
+	import Matches from './Matches.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
@@ -116,7 +117,12 @@
 				{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
 				{quantityText(o.quantity, m)}
 			</p>
-			<Tags tags={o.targetTags} matches={o.targetMatches} {page} />
+			<Tags tags={o.targetTags} {page} />
+			{#if o.matches && o.matches.total > 0}
+				<h4 id={o.matches.key}>{m.matches} ({o.matches.total})</h4>
+				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
+				{@render pages(o.matches, `${m.stage} ${o.stage + 1} – ${m.objectiveKind[o.kind]}, ${m.matches}`)}
+			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{:else}{@render none()}{/each}
 	<h2>{m.completion}</h2>

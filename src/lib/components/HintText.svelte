@@ -1,9 +1,16 @@
 <script lang="ts">
-	import type { Objective, WebQuest } from '../contracts/web.ts';
+	import type { EntityRef, Objective } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 
-	let { quest, objective, page }: { quest: WebQuest; objective: Objective; page: PageContext } =
-		$props();
+	let {
+		quest,
+		objective,
+		page
+	}: {
+		quest: EntityRef;
+		objective: Pick<Objective, 'position' | 'hintArgs'>;
+		page: PageContext;
+	} = $props();
 	const hint = $derived(page.hintOf(quest, objective));
 	const fallback = $derived(
 		hint?.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null)

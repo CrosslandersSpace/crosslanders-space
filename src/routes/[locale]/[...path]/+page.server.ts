@@ -12,7 +12,7 @@ export const load: PageServerLoad = ({ params, url }) => {
 	const { view, entityId } = found;
 	const owner = entityId && viewOf(view.id, entityId);
 	if (owner && owner !== view.id)
-		redirect(307, entityPath({ type: 'quest', id: entityId }, params.locale, owner === 'G04')!);
+		redirect(307, entityPath({ type: 'quest', id: entityId }, params.locale, owner === 'G04')! + url.search);
 	const content = readPage(view, entityId, params.locale, Number(page), url.searchParams.get('list'));
 	if (!content) error(404);
 	return { view, content };

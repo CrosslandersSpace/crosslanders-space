@@ -6,8 +6,7 @@ import type {
 	LabelRef,
 	Objective,
 	TextField,
-	TextRow,
-	WebQuest
+	TextRow
 } from './contracts/web.ts';
 import { fillTemplate, type Hint, type Word } from './hints.ts';
 import type { Messages } from './messages.ts';
@@ -24,7 +23,7 @@ export type PageContext = {
 	pathOf: (ref: EntityRef) => string | null;
 	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
 	/** null: the export gives no hint that can be shown. */
-	hintOf: (quest: WebQuest, objective: Objective) => Hint | null;
+	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
 };
 
 export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, errands, products }: PageTexts): PageContext {
