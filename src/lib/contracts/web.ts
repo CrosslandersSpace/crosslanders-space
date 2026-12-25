@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 5;
+export const PROJECTION_VERSION = 6;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -167,9 +167,17 @@ export type GiftRule = {
 	tags: Tags;
 };
 
+/**
+ * What a gift must be for a character to take it, apart from what the character likes. `conditional`
+ * with `tags` null: there is a condition, and this export does not describe it.
+ */
+export type GiftAccept = Pick<GiftRule, 'direct' | 'conditional' | 'tags'>;
+
 export type WebCharacter = {
 	type: 'character';
 	id: string;
+	/** null: no gift information. */
+	giftAccept: GiftAccept | null;
 	/** null: no gift information. Not the same as "likes nothing". */
 	gifts: GiftRule[] | null;
 	progressions: Target[];

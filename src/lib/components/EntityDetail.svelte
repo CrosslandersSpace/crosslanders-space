@@ -17,6 +17,12 @@
 		const l = page.labelOf(ref);
 		return 'text' in l ? l.text : m.gap[l.gap];
 	};
+	/** Something can be said about accepting: named items, or a condition the export describes. */
+	const acceptKnown = $derived(
+		entity.type === 'character' &&
+			entity.giftAccept !== null &&
+			(entity.giftAccept.direct.length > 0 || (entity.giftAccept.tags ?? []).length > 0)
+	);
 	const description = $derived(
 		page.textOf(entity, 'description') ?? page.textOf(entity, 'bio')
 	);
@@ -119,6 +125,15 @@
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
 {:else if entity.type === 'character'}
 	<h2>{m.gifts}</h2>
+	{#if entity.giftAccept}
+		<h3>{m.giftAccept}</h3>
+		{#if entity.giftAccept.direct.length > 0}
+			<ul class="links">{#each entity.giftAccept.direct as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+		{/if}
+		<Tags tags={entity.giftAccept.tags} {page} />
+		{#if !acceptKnown}<p class="unknown">{m.unknown}</p>{/if}
+		<p class="note">{m.giftAcceptNote}</p>
+	{/if}
 	{#each entity.gifts ?? [] as rule, i (i)}
 		<h3>{m.preference[rule.preference]}</h3>
 		{#if rule.direct.length > 0}

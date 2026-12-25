@@ -56,6 +56,22 @@ describe('stated references', () => {
 		});
 	});
 
+	it('carry the condition to accept a gift, apart from what is liked', async () => {
+		const p = await accepted();
+		expect(get(p, 'character', '21').giftAccept).toEqual({
+			direct: [],
+			conditional: true,
+			tags: [{ role: 'any', state: 'resolved', label: expect.any(Number) }, { role: 'any', state: 'no_text' }]
+		});
+		expect(get(p, 'character', '22').giftAccept).toBeNull();
+		// An older package has the condition, but no words for it.
+		const older = await accepted((f) => delete f.datasets.characters![0]!.gifts.accept.tag_refs);
+		expect(get(older, 'character', '21').giftAccept).toEqual({ direct: [], conditional: true, tags: null });
+		// Leaving out a part would widen the condition.
+		const { report } = await load((f) => f.datasets.characters![0]!.gifts.accept.tag_refs.pop());
+		expect(report.issues[0]!.code).toBe('tag_references_do_not_match_tags');
+	});
+
 	it('do not use matches of a reward that name something outside the package', async () => {
 		const p = await accepted((f) => f.datasets.reward_tables![0]!.entries[1].matches.push(998));
 		expect(get(p, 'quest', '31').rewards[0]![1]).toMatchObject({ kind: 'condition', matches: null });

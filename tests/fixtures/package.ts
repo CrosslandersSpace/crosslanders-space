@@ -416,6 +416,10 @@ export function withStates(f: Fixture): void {
 		for (const a of o.hint_args)
 			a.basis = ['not_given', 'unknown'].includes(a.reference_state) ? null : 'inferred';
 	const tag = { role: 'any', reference_state: 'resolved', tag: 'int_tag' };
+	Object.assign(f.datasets.characters![0]!.gifts.accept, {
+		any_tags: ['int_tag', 'int_unnamed'],
+		tag_refs: [tag, { role: 'any', reference_state: 'no_text', tag: null }]
+	});
 	f.datasets.characters![0]!.gifts.like[0].tag_refs = [tag];
 	f.datasets.characters![0]!.gifts.like[0].matches = [11];
 	f.datasets.reward_tables![0]!.entries.push({

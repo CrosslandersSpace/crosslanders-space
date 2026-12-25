@@ -198,6 +198,8 @@ export function project(
 			throw new Rejected('tag_references_do_not_match_tags', where);
 		return refs.map((r) => ({ role: r.role, ...labelRef(r.reference_state, r.tag, where) }));
 	};
+	const isConditional = (c: { all_tags: string[]; any_tags: string[]; no_tags: string[] }) =>
+		c.all_tags.length + c.any_tags.length + c.no_tags.length > 0;
 	const conditionTags = (
 		c: { all_tags: string[]; any_tags: string[]; no_tags: string[]; tag_refs: TagRefs },
 		where: string
@@ -232,7 +234,7 @@ export function project(
 	};
 
 	const slot = (c: Cost, where: string): Slot => {
-		const conditional = c.all_tags.length + c.any_tags.length + c.no_tags.length > 0;
+		const conditional = isConditional(c);
 		const amount = quantity(c.quantity);
 		const tags = conditionTags(c, where);
 		if (c.item !== null || c.item_id !== null)
@@ -350,12 +352,17 @@ export function project(
 				preference,
 				direct: r.items.map((i) => byId(i.item_id, true, 'characters[].gifts', 'item')),
 				candidates: r.matches.map((m) => byId(m, true, 'characters[].gifts', 'item')),
-				conditional: r.all_tags.length + r.any_tags.length + r.no_tags.length > 0,
+				conditional: isConditional(r),
 				tags: conditionTags(r, 'characters[].gifts')
 			}));
 		entities.push({
 			type: 'character',
 			id: String(character.id),
+			giftAccept: gifts && {
+				direct: gifts.accept.items.map((i) => byId(i.item_id, true, 'characters[].gifts.accept', 'item')),
+				conditional: isConditional(gifts.accept),
+				tags: conditionTags(gifts.accept, 'characters[].gifts.accept')
+			},
 			gifts: gifts && [...rules('favorite'), ...rules('like'), ...rules('dislike')],
 			progressions: character.progressions
 				// Both sides must name each other; one name alone could attach a wrong progression.

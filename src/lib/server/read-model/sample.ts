@@ -125,6 +125,14 @@ export const sample: WebProjection = {
 		{
 			type: 'character',
 			id: '3',
+			giftAccept: {
+				direct: [],
+				conditional: true,
+				tags: [
+					{ role: 'any', state: 'resolved', label: 2 },
+					{ role: 'any', state: 'no_text' }
+				]
+			},
 			gifts: [
 				{ preference: 'favorite', direct: [to('item', '2')], candidates: [to('item', '2')], conditional: false, tags: null },
 				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true, tags: null }

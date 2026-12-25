@@ -32,6 +32,9 @@ const en = {
 	completion: 'Quests that completion refers to',
 	rewards: 'Rewards',
 	gifts: 'Gifts',
+	giftAccept: 'Condition to accept a gift',
+	giftAcceptNote:
+		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
 	contents: 'Contents',
 	incompleteHint: 'Incomplete: part of this hint is not confirmed.',
@@ -145,6 +148,9 @@ const ja: Messages = {
 	completion: '完了条件が参照するクエスト',
 	rewards: '報酬',
 	gifts: 'ギフト',
+	giftAccept: '受取条件',
+	giftAcceptNote:
+		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
 	contents: '内容',
 	incompleteHint: '未完成: このヒントには未確認の部分があります。',

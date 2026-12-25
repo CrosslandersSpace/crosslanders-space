@@ -126,9 +126,10 @@ const items = object({
 	)
 });
 
+const giftItems = list(object({ item: key, item_id: nullable(id) }));
 const giftRules = list(
 	object({
-		items: list(object({ item: key, item_id: nullable(id) })),
+		items: giftItems,
 		matches: list(id),
 		...condition
 	})
@@ -140,7 +141,14 @@ const characters = object({
 	labels: ignored,
 	progressions: list(key),
 	gifts: nullable(
-		object({ mode: ignored, accept: ignored, favorite: giftRules, like: giftRules, dislike: giftRules })
+		object({
+			/** A code whose meaning is unknown. */
+			mode: ignored,
+			accept: object({ items: giftItems, ...condition }),
+			favorite: giftRules,
+			like: giftRules,
+			dislike: giftRules
+		})
 	)
 });
 
