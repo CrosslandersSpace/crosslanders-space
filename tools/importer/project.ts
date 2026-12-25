@@ -34,6 +34,12 @@ import {
 	type TagRefs
 } from './source.ts';
 
+/** Why a text is withheld that has no problem of its own. */
+const KEY_PROBLEM = {
+	unfinished: 'key_unfinished_in_english',
+	internal_text: 'key_internal_in_english'
+} as const satisfies Record<NonNullable<TextStateRow['displayState']>, string>;
+
 /** Before the export's word for a kind of quest: the key of what the game calls it. */
 const KIND_KEY = 'UI_QuestType_';
 
@@ -107,6 +113,8 @@ export function project(
 	projection: Omit<WebProjection, 'release'>;
 	/** Localization keys that are unfinished in all languages. */
 	unfinishedKeys: number;
+	/** Localization keys that are internal in all languages. */
+	internalKeys: number;
 	withheldTexts: Record<string, number>; withheldRecords: Record<string, number> } {
 	const types = new Map<number, EntityType>();
 	const register = (type: EntityType, records: { id?: number | undefined }[], dataset: string) => {
@@ -590,6 +598,10 @@ export function project(
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
 		objectives: { hint: 'hint' }
 	};
+	// Only the export says that a key is internal: an internal text alone does not hide its translations.
+	const internalKeys = new Set<string>();
+	for (const list of texts.values())
+		for (const t of list) if (t.key !== null && t.display_state === 'internal_text') internalKeys.add(t.key);
 	// A key is unfinished in every language if the export says so or its English text is marked. The
 	// second part covers packages without the field. Nothing is remembered between imports.
 	const unfinishedKeys = new Set<string>();
@@ -627,12 +639,18 @@ export function project(
 			const textState = t.text_state ?? null;
 			const displayState =
 				t.display_state ??
-				(t.key !== null && unfinishedKeys.has(t.key) ? ('unfinished' as const) : null);
+				(t.key === null
+					? null
+					: internalKeys.has(t.key)
+						? ('internal_text' as const)
+						: unfinishedKeys.has(t.key)
+							? ('unfinished' as const)
+							: null);
 			const ownProblem = textState ?? (isTemplate
 				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
 				: (textProblem(clean) ??
 					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
-			const problem = ownProblem ?? (displayState && 'key_unfinished_in_english');
+			const problem = ownProblem ?? (displayState && KEY_PROBLEM[displayState]);
 			if (questKind) {
 				if (problem) withhold(problem);
 				else kinds.push({ questKind, locale, text: clean });
@@ -685,6 +703,7 @@ export function project(
 	return {
 		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
 		unfinishedKeys: unfinishedKeys.size,
+		internalKeys: internalKeys.size,
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,

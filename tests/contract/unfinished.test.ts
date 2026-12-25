@@ -93,6 +93,70 @@ describe('a key that is unfinished in English', () => {
 	});
 });
 
+describe('a key that is internal in English', () => {
+	/** The names of the levels share one key, in the fixture as in an export. */
+	const LEVEL = 'IntLevelKey';
+	const levels = (f: Fixture, words: Words, extra: Record<string, unknown> = {}) => {
+		f.datasets['localization/de'] ??= structuredClone(f.datasets['localization/en']!);
+		for (const [locale, text] of Object.entries(words)) {
+			const rows = f.datasets[`localization/${locale}`]!;
+			f.datasets[`localization/${locale}`] = rows.filter((t) => t.id !== 'int_progression#1' || t.field !== 'name');
+			f.datasets[`localization/${locale}`]!.push({
+				dataset: 'progression_levels', id: 'int_progression#1', field: 'name', key: LEVEL, text, ...(locale === 'en' ? extra : {})
+			});
+		}
+	};
+	const INTERNAL = { text_state: 'internal_text', text_state_reason: 'marker', text_state_evidence: 'Zorble', display_state: 'internal_text', display_state_reason: 'source_text_marker', display_state_evidence: 'Zorble', display_state_locale: 'en' };
+	const WORDS: Words = { en: 'Zorble', de: 'Zorbel', ja: '架空の印' };
+	const level = (p: WebProjection, locale: Locale) =>
+		pageContext(locale, MESSAGES.en, {
+			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: []
+		}).textOf({ type: 'progression', id: '51' }, 'name', { kind: 'level', position: 1 });
+
+	it('is hidden in every language and not found by falling back', async () => {
+		const { report, projection } = await load((f) => levels(f, WORDS, INTERNAL));
+		for (const locale of LOCALES) expect(level(projection, locale)).toBeNull();
+		expect(JSON.stringify([projection, report])).not.toMatch(/Zorb|架空の印|IntLevelKey/);
+		expect(states(projection)).toEqual({
+			en: ['internal_text', 'internal_text'],
+			de: [null, 'internal_text'],
+			ja: [null, 'internal_text']
+		});
+		expect(report).toMatchObject({
+			internalKeys: 1,
+			unfinishedKeys: 0,
+			withheldTexts: { internal_text: 1, key_internal_in_english: 2 }
+		});
+		expect(report.withheldTexts.key_unfinished_in_english).toBeUndefined();
+		expect(report.issues.map((i) => i.code)).not.toContain('unknown_field');
+	});
+
+	it('is shown again when a later export has no state', async () => {
+		const { report, projection } = await load((f) => levels(f, WORDS));
+		expect(level(projection, 'en')?.text).toBe('Zorble');
+		expect(level(projection, 'ja')?.text).toBe('架空の印');
+		expect(level(projection, 'fr')).toMatchObject({ text: 'Zorble', fallback: 'en' });
+		expect(projection.textStates).toEqual([]);
+		expect(report.internalKeys).toBe(0);
+	});
+
+	it('does not spread from the state of the text alone', async () => {
+		const { projection } = await load((f) => levels(f, WORDS, { text_state: 'internal_text' }));
+		expect(level(projection, 'ja')?.text).toBe('架空の印');
+		// English is hidden, so French gets the Japanese one.
+		expect(level(projection, 'fr')).toMatchObject({ fallback: 'ja' });
+	});
+
+	it('is held when the state is a word this importer does not know', async () => {
+		const f = fixture();
+		levels(f, WORDS, { display_state: 'int_new_state' });
+		const { report, projection } = await withPackage(f, (root) => importPackage(root));
+		expect(report.status).toBe('held');
+		expect(report.issues).toContainEqual(expect.objectContaining({ code: 'unknown_value', where: expect.stringContaining('display_state') }));
+		expect(projection ?? null).toBeNull();
+	});
+});
+
 it('an unfinished translation alone hides only itself', async () => {
 	const { report, projection } = await load((f) => name(f, { ...WORDS, en: 'Reedy Signpost' }));
 	expect(report.unfinishedKeys).toBe(0);

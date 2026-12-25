@@ -340,7 +340,7 @@ export type TextRow = {
 /** What the original shows about one text in one language. */
 export const TEXT_STATES = ['unfinished', 'internal_text', 'internal_name'] as const;
 /** What holds for a text in all languages, because its English original is marked. */
-export const DISPLAY_STATES = ['unfinished'] as const;
+export const DISPLAY_STATES = ['unfinished', 'internal_text'] as const;
 
 /**
  * A text that exists and is not shown. The two states answer different questions: a translation can
