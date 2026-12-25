@@ -10,6 +10,7 @@ import {
 	questsGivenBy,
 	readPage,
 	shopsWith,
+	sliceShops,
 	viewOf
 } from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -173,6 +174,19 @@ describe('read model', () => {
 		expect(readPage(view('G06'), null, 'en', 1, '2')).toBeNull();
 		expect(readPage(view('G06'), null, 'en', 2, '1')).toBeNull();
 		expect(readPage(view('G07'), null, 'en', 1, '1')).toBeNull();
+	});
+
+	it('ends a page of shops before it gets heavy, without losing or splitting a shop', () => {
+		const [shop] = sample.shops;
+		const shops = [3, 3, 9, 0, 0, 0, 5].map((n) => ({
+			...shop!,
+			stock: Array.from({ length: n }, () => shop!.stock[0]!)
+		}));
+		const read = (n: number) => sliceShops(shops, n, { records: 3, offers: 8 });
+		const pages = [1, 2, 3, 4].map((n) => read(n)?.rows.map((s) => s.stock.length));
+		expect(pages).toEqual([[3, 3], [9], [0, 0, 0], [5]]);
+		expect(read(5)).toBeNull();
+		expect(sliceShops([], 1)).toEqual({ rows: [], paging: { page: 1, pages: 1 } });
 	});
 
 	it('never sends the word for something that exists but is not published', () => {

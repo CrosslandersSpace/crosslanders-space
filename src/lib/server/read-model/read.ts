@@ -117,6 +117,7 @@ const RECORDS: Partial<Record<View['id'], ListRecord['type']>> = {
 };
 const LINKS_PER_PAGE = 50;
 const RECORDS_PER_PAGE = 10;
+const OFFERS_PER_PAGE = 100;
 const RELATIONS_PER_PAGE = 50;
 const ERRANDS_PER_PAGE = 50;
 
@@ -302,6 +303,31 @@ export function questsGivenBy(
 	);
 }
 
+/**
+ * Shops differ from two offers to more than a hundred, so a page ends when either limit is reached.
+ * A shop is never split. null: there is no such page.
+ */
+export function sliceShops(
+	shops: WebShop[],
+	page: number,
+	{ records = RECORDS_PER_PAGE, offers = OFFERS_PER_PAGE } = {}
+): { rows: WebShop[]; paging: Paging } | null {
+	const pages: WebShop[][] = [[]];
+	let count = 0;
+	for (const shop of shops) {
+		const last = pages.at(-1)!;
+		if (last.length > 0 && (last.length === records || count + shop.stock.length > offers)) {
+			pages.push([shop]);
+			count = shop.stock.length;
+		} else {
+			last.push(shop);
+			count += shop.stock.length;
+		}
+	}
+	const rows = pages[page - 1];
+	return rows ? { rows, paging: { page, pages: pages.length } } : null;
+}
+
 /** null: the address names a list or a page that the item does not have. */
 export function groupRelations(
 	item: WebItem,
@@ -385,13 +411,14 @@ export function readPage(
 	const selected = currencies.find((c) => c.key === list) ?? null;
 	if (list !== null && !selected) return null;
 	if (recordType) {
-		const all: ListRecord[] =
+		const found: { rows: ListRecord[]; paging: Paging } | null =
 			recordType === 'shop'
-				? selected
-					? shopsWith(published.shops, selected.key)
-					: published.shops
-				: published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType);
-		const found = slice(all, page, RECORDS_PER_PAGE);
+				? sliceShops(selected ? shopsWith(published.shops, selected.key) : published.shops, page)
+				: slice(
+						published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType),
+						page,
+						RECORDS_PER_PAGE
+					);
 		if (!found) return null;
 		const own = found.rows.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
 		return {

@@ -96,6 +96,8 @@ nav a,
 main > ul a {
 	display: inline-flex;
 	align-items: center;
+	/* The space between a name and its number. */
+	column-gap: 0.3em;
 	min-height: 2.75rem;
 	min-width: 2.75rem;
 }

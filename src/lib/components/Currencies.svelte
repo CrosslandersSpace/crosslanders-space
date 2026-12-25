@@ -38,5 +38,5 @@
 </nav>
 {#if selected}
 	<p>{m.currency}: <TargetLink target={selected.currency} {page} /></p>
-	<p>{m.currencyNote}</p>
+	{#if selected.currency.state === 'resolved'}<p>{m.currencyNote}</p>{/if}
 {/if}
