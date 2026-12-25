@@ -50,6 +50,18 @@ a {
 	outline: 3px solid var(--link);
 	outline-offset: 2px;
 }
+/* For the keyboard: in view only while it has the focus. */
+.skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+/* The content takes the focus from the skip link; it is not a control. */
+main:focus {
+	outline: none;
+}
 header {
 	border-bottom: 1px solid var(--line);
 }

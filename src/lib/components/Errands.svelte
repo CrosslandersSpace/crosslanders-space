@@ -2,21 +2,18 @@
 	import { aimsAtCondition, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
+	import GameText from './GameText.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { lists, page }: { lists: ErrandList[]; page: PageContext } = $props();
 	const m = $derived(page.m);
-	const nameOf = (list: ErrandList['list']) => {
-		const l = page.labelOf(list);
-		return 'text' in l ? l.text : m.gap[l.gap];
-	};
 </script>
 
 <p>{m.errandNote}</p>
 {#each lists as { list, errands }, i (i)}
-	<h2>{nameOf(list)}</h2>
+	<h2><GameText word={page.labelOf(list)} {page} /></h2>
 	{#each errands as errand (errand.ref.id)}
 		<section class="card">
 			<h3><TargetLink target={{ state: 'resolved', ref: errand.ref }} {page} /></h3>

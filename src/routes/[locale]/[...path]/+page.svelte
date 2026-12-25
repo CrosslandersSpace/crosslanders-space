@@ -26,20 +26,28 @@
 	const here = $derived(
 		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
 	);
+	/** The title is read out after every step, so it says when another page of a list has opened. */
+	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
+	const part = $derived(number > 1 ? ` – ${m.pageNumber(number)}` : '');
 	/** The part of the address that keeps the chosen currency while turning pages. */
 	const list = $derived(
 		content.kind === 'records' && content.selected ? `list=${content.selected.key}&` : ''
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
-	const title = $derived(
-		content.kind === 'entity' ? (page.nameOf(content.entity) ?? m.unknown) : viewTitle
+	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
+	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
+	/** The name of a recipe is partly a word of the interface. */
+	const lang = $derived(
+		word && content.kind === 'entity' && content.entity.type !== 'recipe'
+			? (word.fallback ?? data.locale)
+			: undefined
 	);
 </script>
 
-<svelte:head><title>{title} – {m.site}</title></svelte:head>
+<svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	<h1>{title}</h1>
+	<h1 {lang}>{title}</h1>
 	{#if content.kind === 'not_connected'}
 		<p>{m.notConnected}</p>
 	{:else}

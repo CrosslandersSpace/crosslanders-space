@@ -3,6 +3,7 @@
 	import { aimsAtCondition, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
+	import GameText from './GameText.svelte';
 	import HintText from './HintText.svelte';
 	import Matches from './Matches.svelte';
 	import PageLinks from './PageLinks.svelte';
@@ -19,10 +20,6 @@
 		page
 	}: { entity: PageEntity; given: GivenQuests | null; here: string; page: PageContext } = $props();
 	const m = $derived(page.m);
-	const label = (ref: LabelRef) => {
-		const l = page.labelOf(ref);
-		return 'text' in l ? l.text : m.gap[l.gap];
-	};
 	/** Something can be said about accepting: named items, or a condition the export describes. */
 	const acceptKnown = $derived(
 		entity.type === 'character' &&
@@ -34,6 +31,9 @@
 	);
 </script>
 
+{#snippet label(ref: LabelRef)}
+	<p><GameText word={page.labelOf(ref)} {page} /></p>
+{/snippet}
 {#snippet heading(group: RelationGroup<string, unknown>, title: string)}
 	<h3 id={group.key}>{title} ({group.total})</h3>
 {/snippet}
@@ -51,16 +51,13 @@
 {#if entity.type === 'recipe'}
 	<RecipeOptions recipe={entity} level={2} {page} />
 {:else if description}
-	<p lang={description.fallback}>
-		{description.text}
-		{#if description.fallback}<small>[{description.fallback}]</small>{/if}
-	</p>
+	<p><GameText word={description} {page} /></p>
 {:else}
 	{@render none()}
 {/if}
 
 {#if entity.type === 'item'}
-	{#each entity.classification as c, i (i)}<p>{label(c.label)}</p>{/each}
+	{#each entity.classification as c, i (i)}{@render label(c.label)}{/each}
 	<h2>{m.acquisition}</h2>
 	{#each entity.acquisition as group (group.key)}
 		{@render heading(group, m.method[group.kind])}
@@ -105,7 +102,7 @@
 	<p class="unknown">{m.gap[entity.repeatRule]}</p>
 	{#if entity.errandGroup}
 		<h2>{m.errandGroup}</h2>
-		<p>{label(entity.errandGroup)}</p>
+		{@render label(entity.errandGroup)}
 	{/if}
 	<h2>{m.objectives}</h2>
 	{#each entity.objectives as o (o.position)}

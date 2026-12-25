@@ -20,7 +20,7 @@
 
 <!-- The parts stay on one line: a space between them would change the text. -->
 {#if hint}
-	<p class="hint" lang={fallback}>
+	<p class="hint" lang={fallback ?? page.locale}>
 		{#each hint.parts as part, i (i)}{#if !('text' in part)}<span class="unknown"
 					>[{page.m.gap[part.gap]}]</span
 				>{:else if part.inferred}<span class="inferred">{part.text}</span

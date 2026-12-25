@@ -13,10 +13,12 @@
 </script>
 
 <div lang={text.language}>
+	<a class="skip" href="#content">{m.skip}</a>
 	<header>
 		<a href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<p>{m.unofficial}</p>
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
+		<nav aria-label={m.language}>
 		<details>
 			<summary>{m.language}: {LOCALE_NAMES[data.locale]}</summary>
 			<ul>
@@ -29,13 +31,15 @@
 								? resolve('/[locale]/[...path]', { locale, path })
 								: resolve('/[locale]', { locale })) + page.url.search}
 							lang={locale}
+							aria-current={locale === data.locale ? 'true' : undefined}
 							data-sveltekit-reload>{LOCALE_NAMES[locale]}</a
 						>
 					</li>
 				{/each}
 			</ul>
 		</details>
+		</nav>
 	</header>
-	<main>{@render children()}</main>
+	<main id="content" tabindex="-1">{@render children()}</main>
 	<Footer {m} release={data.release} />
 </div>

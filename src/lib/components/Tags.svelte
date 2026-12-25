@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { TAG_ROLES, type Tags, type Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
+	import GameText from './GameText.svelte';
 	import Matches from './Matches.svelte';
 
 	/** `matches` undefined: the caller has no such list. null: the export does not give it. */
@@ -14,8 +15,7 @@
 		<p>
 			{page.m.role[role]}:
 			{#each labels.filter((l) => l.role === role) as l, i (i)}
-				{i > 0 ? ' / ' : ''}{'text' in l ? l.text : page.m.gap[l.gap]}
-				{#if 'text' in l && l.fallback}<small>[{l.fallback}]</small>{/if}
+				{i > 0 ? ' / ' : ''}<GameText word={l} {page} />
 			{/each}
 		</p>
 	{/if}

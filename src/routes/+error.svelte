@@ -1,13 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { isLocale } from '../lib/contracts/locales.ts';
-	import { messagesFor } from '../lib/messages.ts';
-
-	const m = $derived(messagesFor(isLocale(page.params.locale) ? page.params.locale : 'en').messages);
+	import Failure from '../lib/components/Failure.svelte';
+	import { MESSAGES } from '../lib/messages.ts';
 </script>
 
-<main>
-	<h1>{page.status}</h1>
-	<!-- Never the error itself: it may contain internal details. -->
-	<p>{page.status === 404 ? m.notFound : m.failed}</p>
-</main>
+<!-- Only for addresses without a known language. The others keep their header and footer. -->
+<main><Failure status={page.status} m={MESSAGES.en} /></main>

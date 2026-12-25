@@ -2,6 +2,7 @@
 	import type { ListRecord } from '../server/read-model/read.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import GameText from './GameText.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -43,7 +44,7 @@
 			<p class="unknown">{m.noInformation}</p>
 		{/if}
 	{:else}
-		<h2>{page.nameOf(record) ?? m.unknown}</h2>
+		<h2><GameText word={page.wordOf(record)} {page} /></h2>
 		<h3>{m.contents}</h3>
 		<ul class="links">
 			{#each record.items ?? record.members ?? [] as target, i (i)}
