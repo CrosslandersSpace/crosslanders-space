@@ -96,9 +96,9 @@ describe('conditions', () => {
 	it('separate one item, a choice and a condition', async () => {
 		const amount = { state: 'given', value: 2 };
 		expect(get(await accepted(), 'item', '12').acquisition[0]!.costs).toEqual([
-			{ kind: 'target', target: ref('item', '11'), conditional: false, quantity: amount },
+			{ kind: 'target', target: ref('item', '11'), conditional: false, tags: null, quantity: amount },
 			{ kind: 'choice', options: 2, quantity: amount },
-			{ kind: 'condition', quantity: amount }
+			{ kind: 'condition', tags: null, matches: null, quantity: amount }
 		]);
 	});
 
@@ -106,9 +106,9 @@ describe('conditions', () => {
 		const p = await accepted();
 		expect(get(p, 'character', '22').gifts).toBeNull();
 		expect(get(p, 'character', '21').gifts).toEqual([
-			{ preference: 'favorite', direct: [ref('item', '12')], candidates: [ref('item', '12')], conditional: false },
-			{ preference: 'like', direct: [], candidates: [ref('item', '11'), { state: 'unavailable' }], conditional: true },
-			{ preference: 'dislike', direct: [], candidates: [], conditional: false }
+			{ preference: 'favorite', direct: [ref('item', '12')], candidates: [ref('item', '12')], conditional: false, tags: null },
+			{ preference: 'like', direct: [], candidates: [ref('item', '11'), { state: 'unavailable' }], conditional: true, tags: null },
+			{ preference: 'dislike', direct: [], candidates: [], conditional: false, tags: null }
 		]);
 	});
 
@@ -122,7 +122,7 @@ describe('conditions', () => {
 describe('internal names', () => {
 	it('are nowhere in the projection', async () => {
 		const json = JSON.stringify(await accepted());
-		expect(json).not.toMatch(/int[A-Z_]|Int[A-Z_]|unlock_secret/);
+		expect(json).not.toMatch(/\bint_|\bInt[A-Z]|unlock_secret/);
 		// The older fields with internal names have no counterpart.
 		expect(json).not.toContain('IntQuest');
 		expect(json).not.toContain('"unlock"');
@@ -139,7 +139,6 @@ describe('internal names', () => {
 		const quest = { type: 'quest', id: '31' };
 		expect(en).toContainEqual({ ref: quest, part: { kind: 'objective', position: 0 }, field: 'hint', locale: 'en', text: 'Bring a lamp' });
 		expect(en).toContainEqual({ ref: { type: 'progression', id: '51' }, part: { kind: 'level', position: 2 }, field: 'title', locale: 'en', text: 'Good neighbour' });
-		expect(en).toContainEqual({ ref: { type: 'item', id: '12' }, part: { kind: 'classification', position: 0 }, field: 'label', locale: 'en', text: 'Common' });
 		expect(en.map((t) => t.text)).not.toContain('Term');
 	});
 

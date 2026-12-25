@@ -1,12 +1,18 @@
 <script lang="ts">
-	import type { WebEntity } from '../contracts/web.ts';
+	import type { LabelRef, WebEntity } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import HintText from './HintText.svelte';
 	import Slots from './Slots.svelte';
+	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { entity, page }: { entity: WebEntity; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const label = (ref: LabelRef) => {
+		const l = page.labelOf(ref);
+		return 'text' in l ? l.text : m.gap[l.gap];
+	};
 	const description = $derived(
 		page.textOf(entity, 'description') ?? page.textOf(entity, 'bio')
 	);
@@ -25,12 +31,7 @@
 {/if}
 
 {#if entity.type === 'item'}
-	{#each entity.classification as c (c.position)}
-		<p>
-			{page.textOf(entity, 'label', { kind: 'classification', position: c.position })?.text ??
-				m.unknown}
-		</p>
-	{/each}
+	{#each entity.classification as c, i (i)}<p>{label(c.label)}</p>{/each}
 	<h2>{m.acquisition}</h2>
 	{#each entity.acquisition as a, i (i)}
 		<section>
@@ -61,16 +62,22 @@
 	<h2>{m.giver}</h2>
 	<p><TargetLink target={entity.giver} {page} /></p>
 	<h2>{m.acceptance}</h2>
-	<p class="unknown">{m.unknown}</p>
+	<p class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap[entity.acceptCondition]}</p>
+	<h2>{m.repeat}</h2>
+	<p class="unknown">{m.gap[entity.repeatRule]}</p>
+	{#if entity.errandGroup}
+		<h2>{m.errandGroup}</h2>
+		<p>{label(entity.errandGroup)}</p>
+	{/if}
 	<h2>{m.objectives}</h2>
 	{#each entity.objectives as o (o.position)}
 		<p>
 			{m.stage}
-			{o.stage + 1}: {page.textOf(entity, 'hint', { kind: 'objective', position: o.position })?.text ??
-				m.unknown}
+			{o.stage + 1} – {m.objectiveKind[o.kind]}: <HintText quest={entity} objective={o} {page} />
 			– <TargetLink target={o.target} {page} />
 			{quantityText(o.quantity, m)}
 		</p>
+		<Tags tags={o.targetTags} matches={o.targetMatches} {page} />
 	{:else}{@render none()}{/each}
 	<h2>{m.completion}</h2>
 	{#each entity.completionRequires ?? [] as r, i (i)}
@@ -78,6 +85,7 @@
 			{#if r.conditional}{m.condition}{:else}<TargetLink target={r.target} {page} />{/if}
 			{quantityText(r.quantity, m)}
 		</p>
+		<Tags tags={r.tags} {page} />
 	{:else}{@render none()}{/each}
 	<h2>{m.rewards}</h2>
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
@@ -88,6 +96,7 @@
 		{#if rule.direct.length > 0}
 			<ul>{#each rule.direct as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
+		<Tags tags={rule.tags} {page} />
 		{#if rule.conditional}
 			<p>{m.candidate}</p>
 			<ul>{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>

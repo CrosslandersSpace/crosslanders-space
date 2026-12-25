@@ -11,7 +11,7 @@
 </script>
 
 {#if !shown.known}
-	<span class="unknown">{page.m.unknown}</span>
+	<span class="unknown">{page.m.gap[shown.state]}</span>
 {:else if shown.href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
 	<a href={shown.href}>{shown.name}</a>

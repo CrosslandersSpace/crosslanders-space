@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 1;
+export const PROJECTION_VERSION = 2;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -31,17 +31,48 @@ export type Target =
 	/** The source says nothing. */
 	| { state: 'not_given' };
 
+/**
+ * Words that have no public ID, such as tags. The number finds the text in `labels` of the same
+ * release. It is not an ID: never store it, link it or compare it between releases.
+ */
+export const LABEL_GAPS = [
+	/** The thing is known, but no language has a text for it. */
+	'no_text',
+	'unavailable',
+	'unresolved',
+	/** Several things fit and the export does not say how to word them. */
+	'several',
+	'not_given',
+	/** The export looked and could not tell. */
+	'unknown'
+] as const;
+export type LabelGap = { state: (typeof LABEL_GAPS)[number] };
+export type LabelRef = { state: 'resolved'; label: number } | LabelGap;
+
+export const TAG_ROLES = ['all', 'any', 'no'] as const;
+/** One part of a condition: the thing must have all / any / none of the labels with this role. */
+export type Tag = LabelRef & { role: (typeof TAG_ROLES)[number] };
+
+/** null: this export does not describe the condition. An empty list: there is none. */
+export type Tags = Tag[] | null;
+
+/** What fills a gap in a hint: the name of an entity, a label, or a stated reason why not. */
+export type HintArg = { state: 'resolved'; ref: EntityRef } | LabelRef;
+
 /** A missing quantity is unknown: never 0 and never 1. */
 export type Quantity = { state: 'given'; value: number } | { state: 'not_given' };
 
 /** One line of a price, material list or reward. */
 export type Slot =
-	/** `conditional`: a further condition applies that the export only gives as internal tags. */
-	| { kind: 'target'; target: Target; conditional: boolean; quantity: Quantity }
+	/** `conditional`: a condition is named too. How it combines with the target is not confirmed. */
+	| { kind: 'target'; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }
 	/** One of several things; the export does not identify them by ID. */
 	| { kind: 'choice'; options: number; quantity: Quantity }
-	/** Anything that meets a condition; the export only gives it as internal tags. */
-	| { kind: 'condition'; quantity: Quantity };
+	/**
+	 * Anything that meets a condition. `matches` are the published items that do: null is not given,
+	 * an empty list means no published item, not that nothing in the game does.
+	 */
+	| { kind: 'condition'; tags: Tags; matches: Target[] | null; quantity: Quantity };
 
 export const ACQUISITION_METHODS = [
 	'buy',
@@ -114,8 +145,7 @@ export type WebItem = {
 	type: 'item';
 	id: string;
 	maxStack: Quantity;
-	/** Labels are texts with the part `classification` and the same position. */
-	classification: { position: number; kind: (typeof CLASSIFICATION_KINDS)[number] }[];
+	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
 	acquisition: Acquisition[];
 	/** What selling gives: one list per sale option. */
 	sell: Slot[][];
@@ -128,6 +158,7 @@ export type GiftRule = {
 	/** Items that currently meet the condition. Not a promise that a gift is accepted. */
 	candidates: Target[];
 	conditional: boolean;
+	tags: Tags;
 };
 
 export type WebCharacter = {
@@ -138,11 +169,47 @@ export type WebCharacter = {
 	progressions: Target[];
 };
 
+export const OBJECTIVE_KINDS = [
+	'harvest',
+	'talk',
+	'deliver',
+	'serenade',
+	'contribute',
+	'craft',
+	'buy',
+	'level_up',
+	'interact',
+	'own_item',
+	'event',
+	'minigame',
+	'place_decor',
+	'statistic',
+	'finish_quest',
+	'give_offering',
+	'take_photo',
+	'special_condition',
+	'remove_item',
+	'dye',
+	'open_view',
+	'open_mail'
+] as const;
+
+/** `not_read`: there is an expression that nobody interpreted, perhaps not even about accepting. */
+export const ACCEPT_CONDITIONS = ['unknown', 'not_read', 'not_given'] as const;
+export const REPEAT_RULES = ['unknown', 'not_given'] as const;
+
 export type Objective = {
 	position: number;
 	stage: number;
 	order: number;
+	/** `unknown`: a code nobody has named. `not_given`: the export has no such field. */
+	kind: (typeof OBJECTIVE_KINDS)[number] | 'unknown' | 'not_given';
 	target: Target;
+	targetTags: Tags;
+	/** Published items that meet `targetTags`; null if not given. */
+	targetMatches: Target[] | null;
+	/** What the gaps of a hint template stand for. null: not given, or there is no hint. */
+	hintArgs: HintArg[] | null;
 	/** Level of a progression target. */
 	level: number | null;
 	quantity: Quantity;
@@ -152,12 +219,18 @@ export type WebQuest = {
 	type: 'quest';
 	id: string;
 	giver: Target;
+	acceptCondition: (typeof ACCEPT_CONDITIONS)[number];
+	repeatRule: (typeof REPEAT_RULES)[number];
+	/** The errand list the quest is in; null: in none. */
+	errandGroup: LabelRef | null;
 	objectives: Objective[];
 	/**
 	 * Quests referred to by the completion of a stage. This says nothing about accepting the quest.
 	 * null: not given.
 	 */
-	completionRequires: { stage: number; target: Target; conditional: boolean; quantity: Quantity }[] | null;
+	completionRequires:
+		| { stage: number; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }[]
+		| null;
 	progressions: { target: Target; level: number }[];
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
@@ -219,9 +292,9 @@ export type WebEntity =
 	| WebProgression
 	| WebCollection;
 
-export const TEXT_FIELDS = ['name', 'description', 'bio', 'gift_hint', 'hint', 'title', 'label'] as const;
+export const TEXT_FIELDS = ['name', 'description', 'bio', 'gift_hint', 'hint', 'title'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
-export const TEXT_PARTS = ['objective', 'level', 'classification'] as const;
+export const TEXT_PARTS = ['objective', 'level'] as const;
 
 export type TextRow = {
 	ref: EntityRef;
@@ -232,8 +305,18 @@ export type TextRow = {
 	text: string;
 };
 
+/**
+ * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
+ * position in `hintArgs`; null is a gap the export says nothing about.
+ */
+export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number | null)[] };
+
+export type LabelRow = { label: number; locale: Locale; text: string };
+
 export type WebProjection = {
 	entities: WebEntity[];
 	shops: WebShop[];
 	texts: TextRow[];
+	templates: TemplateRow[];
+	labels: LabelRow[];
 };

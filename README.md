@@ -48,4 +48,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Unknown fields are reported and dropped. A field reaches the website only if `project.ts` writes it.
 - Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
 - A missing quantity is not confirmed. It is never 0 or 1.
+- Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
+- A hint with gaps is a template, not a text. Only `fillTemplate` completes it, and an incomplete hint is marked.
+- Labels of tags are numbered per release. The number is not an ID.
 - Internal names stay in `tools/importer/`. The guard refuses a projection with any text outside the text rows that is not an ID or a word of the contract.

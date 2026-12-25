@@ -1,6 +1,13 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { View } from '../../contracts/views.ts';
-import type { EntityRef, EntityType, TextRow, WebEntity } from '../../contracts/web.ts';
+import type {
+	EntityRef,
+	EntityType,
+	LabelRow,
+	TemplateRow,
+	TextRow,
+	WebEntity
+} from '../../contracts/web.ts';
 import { sample } from './sample.ts';
 
 /** Views with a source so far. The others say that nothing is connected. */
@@ -13,37 +20,44 @@ const VIEW_TYPES: Partial<Record<View['id'], EntityType>> = {
 	I03V: 'collection'
 };
 
-export type PageText = Pick<TextRow, 'ref' | 'part' | 'field' | 'text'> & {
-	/** Set when the text is not in the requested language. */
-	fallback: 'ja' | 'en' | null;
+/** `fallback` is set when the text is not in the requested language. */
+type InLocale<Row> = Omit<Row, 'locale'> & { fallback: 'ja' | 'en' | null };
+export type PageText = InLocale<TextRow>;
+export type PageTexts = {
+	texts: PageText[];
+	templates: InLocale<TemplateRow>[];
+	labels: InLocale<LabelRow>[];
 };
 export type PageContent =
 	| { kind: 'not_connected' }
-	| { kind: 'list'; entities: WebEntity[]; texts: PageText[] }
-	| { kind: 'entity'; entity: WebEntity; texts: PageText[] };
+	| { kind: 'list'; entities: WebEntity[]; texts: PageTexts }
+	| { kind: 'entity'; entity: WebEntity; texts: PageTexts };
 
-const same = (a: TextRow, b: TextRow) =>
-	a.ref.type === b.ref.type &&
-	a.ref.id === b.ref.id &&
-	a.field === b.field &&
-	a.part?.kind === b.part?.kind &&
-	a.part?.position === b.part?.position;
-
-function textsIn(locale: Locale): PageText[] {
-	const result = new Map<TextRow, PageText>();
+/** One row per key: in the requested language, else in English, else in Japanese. */
+function inLocale<Row extends { locale: Locale }>(
+	rows: Row[],
+	locale: Locale,
+	keyOf: (row: Row) => string
+): InLocale<Row>[] {
+	const result = new Map<string, InLocale<Row>>();
 	for (const from of [locale, 'en', 'ja'] as const)
-		for (const row of sample.texts) {
-			if (row.locale !== from || [...result.keys()].some((known) => same(known, row))) continue;
-			const { ref, part, field, text } = row;
-			result.set(row, {
-				ref,
-				part,
-				field,
-				text,
-				fallback: from === locale ? null : (from as 'en' | 'ja')
-			});
+		for (const { locale: of, ...row } of rows) {
+			const key = keyOf(row as Row);
+			if (of !== from || result.has(key)) continue;
+			result.set(key, { ...row, fallback: from === locale ? null : (from as 'en' | 'ja') });
 		}
 	return [...result.values()];
+}
+
+const textKey = ({ ref, part, field }: Pick<TextRow, 'ref' | 'part' | 'field'>) =>
+	JSON.stringify([ref.type, ref.id, part?.kind, part?.position, field]);
+
+function textsIn(locale: Locale): PageTexts {
+	return {
+		texts: inLocale(sample.texts, locale, textKey),
+		templates: inLocale(sample.templates, locale, textKey),
+		labels: inLocale(sample.labels, locale, (row) => String(row.label))
+	};
 }
 
 /** Returns null when the ID is not published. */

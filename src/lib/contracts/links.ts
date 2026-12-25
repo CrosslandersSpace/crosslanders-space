@@ -1,6 +1,6 @@
 import type { Locale } from './locales.ts';
 import { viewById, type ViewId } from './views.ts';
-import type { EntityRef, EntityType, Target } from './web.ts';
+import type { EntityRef, EntityType, LabelGap, Target } from './web.ts';
 
 /** Types with a page of their own. The others are shown inside a related page. */
 const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
@@ -14,13 +14,13 @@ export function entityPath(ref: EntityRef, locale: Locale): string | null {
 	return view ? `/${locale}/${viewById(view).path}/${ref.id}` : null;
 }
 
-/** A link exists only for a resolved target with a public name. Everything else is unknown. */
+/** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
 export function targetDisplay(
 	target: Target,
 	locale: Locale,
 	nameOf: (ref: EntityRef) => string | null
-): { known: true; name: string; href: string | null } | { known: false } {
-	if (target.state !== 'resolved') return { known: false };
+): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {
+	if (target.state !== 'resolved') return { known: false, state: target.state };
 	const name = nameOf(target.ref);
-	return name === null ? { known: false } : { known: true, name, href: entityPath(target.ref, locale) };
+	return name === null ? { known: false, state: 'no_text' } : { known: true, name, href: entityPath(target.ref, locale) };
 }

@@ -16,6 +16,9 @@ export type ImportReport = {
 	sourceRecords: Record<string, number>;
 	projectedRecords: Record<string, number>;
 	projectedTexts: Record<string, number>;
+	/** Hints with gaps: whether each language can fill them is decided when they are shown. */
+	projectedTemplates: number;
+	projectedLabels: number;
 	withheldRecords: Record<string, number>;
 	withheldTexts: Record<string, number>;
 };
@@ -48,6 +51,8 @@ export async function importPackage(
 		sourceRecords: {},
 		projectedRecords: {},
 		projectedTexts: {},
+		projectedTemplates: 0,
+		projectedLabels: 0,
 		withheldRecords: {},
 		withheldTexts: {}
 	};
@@ -64,6 +69,8 @@ export async function importPackage(
 				report.projectedRecords[type] = (report.projectedRecords[type] ?? 0) + 1;
 			for (const { locale } of result.projection.texts)
 				report.projectedTexts[locale] = (report.projectedTexts[locale] ?? 0) + 1;
+			report.projectedTemplates = result.projection.templates.length;
+			report.projectedLabels = new Set(result.projection.labels.map((l) => l.label)).size;
 			report.withheldRecords = result.withheldRecords;
 			report.withheldTexts = result.withheldTexts;
 			if (!problems.held) {

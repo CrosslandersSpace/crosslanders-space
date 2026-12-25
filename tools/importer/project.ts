@@ -2,10 +2,15 @@ import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type {
 	EntityRef,
 	EntityType,
+	HintArg,
+	LabelRef,
+	LabelRow,
 	Preference,
 	Quantity,
 	Slot,
+	Tags,
 	Target,
+	TemplateRow,
 	TextField,
 	TextRow,
 	WebEntity,
@@ -13,13 +18,34 @@ import type {
 	WebShop
 } from '../../src/lib/contracts/web.ts';
 import { Rejected, type Problems } from './problems.ts';
-import type { Cost, ReferenceState, Source, SourceText } from './source.ts';
+import {
+	OBJECTIVE_WORDS,
+	type Cost,
+	type HintArgSource,
+	type ReferenceState,
+	type Source,
+	type SourceText,
+	type TagRefs
+} from './source.ts';
 
 const NOT_GIVEN: Target = { state: 'not_given' };
 
 export function quantity(value: number | null | undefined): Quantity {
 	return value == null ? { state: 'not_given' } : { state: 'given', value };
 }
+
+function statedQuantity(
+	value: number | null,
+	state: 'given' | 'not_given',
+	where: string
+): Quantity {
+	if ((state === 'given') !== (value !== null))
+		throw new Rejected('quantity_contradicts_its_state', where);
+	return quantity(value);
+}
+
+/** Splits a text at its named gaps: even positions are words, odd positions are names. */
+const splitGaps = (text: string) => text.split(/\{([^{}]*)\}/);
 
 /** Why a text is not shown, or null when it can be. */
 export function textProblem(text: string): string | null {
@@ -98,20 +124,80 @@ export function project(
 			: byId(found.id, true, where, 'progression');
 	};
 
-	const slot = (c: Omit<Cost, 'quantity'> & { quantity: number | null }, where: string): Slot => {
+	const publicItems = (ids: number[] | null | undefined, where: string) =>
+		ids == null ? null : ids.map((id) => stated('resolved', id, where, 'item'));
+
+	const available = new Set<string>();
+	for (const list of texts.values())
+		for (const t of list) available.add(`${t.dataset}|${t.id}|${t.field}`);
+
+	/** Internal tag → number of its label in this release. */
+	const labelNumbers = new Map<string, number>();
+	const labelRef = (state: LabelRef['state'], tag: string | null, where: string): LabelRef => {
+		if (state !== 'resolved') return { state };
+		if (tag === null || !available.has(`tags|${tag}|name`))
+			throw new Rejected('resolved_reference_is_missing', where);
+		let label = labelNumbers.get(tag);
+		if (label === undefined) labelNumbers.set(tag, (label = labelNumbers.size + 1));
+		return { state, label };
+	};
+
+	const tagList = (refs: TagRefs, expected: string[][] | null, where: string): Tags => {
+		if (refs == null) return null;
+		// Losing one part of a condition would widen it, so the references must cover every tag.
+		if (
+			expected &&
+			refs.map((r) => r.role).join() !==
+				expected.flatMap((tags, i) => tags.map(() => (['all', 'any', 'no'] as const)[i])).join()
+		)
+			throw new Rejected('tag_references_do_not_match_tags', where);
+		return refs.map((r) => ({ role: r.role, ...labelRef(r.reference_state, r.tag, where) }));
+	};
+	const conditionTags = (
+		c: { all_tags: string[]; any_tags: string[]; no_tags: string[]; tag_refs: TagRefs },
+		where: string
+	) => tagList(c.tag_refs, [c.all_tags, c.any_tags, c.no_tags], where);
+
+	const NAMED: Record<string, EntityType> = {
+		items: 'item',
+		characters: 'character',
+		quests: 'quest',
+		collections: 'collection'
+	};
+	const hintArg = ({ reference_state: state, ref }: HintArgSource): HintArg => {
+		const where = 'quests[].objectives[].hint_args[]';
+		if (state !== 'resolved') return { state };
+		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
+			throw new Rejected('resolved_reference_is_missing', where);
+		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef(state, ref.id, where);
+		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
+		const target =
+			ref.dataset === 'progressions'
+				? progressionTarget(ref.id, where)
+				: type && stated(state, Number(ref.id), where, type);
+		if (target === undefined || ref.field !== 'name') {
+			problems.hold('unknown_value', `${where}.ref`);
+			return { state: 'unknown' };
+		}
+		return target;
+	};
+
+	const slot = (c: Cost, where: string): Slot => {
 		const conditional = c.all_tags.length + c.any_tags.length + c.no_tags.length > 0;
 		const amount = quantity(c.quantity);
+		const tags = conditionTags(c, where);
 		if (c.item !== null || c.item_id !== null)
 			return {
 				kind: 'target',
 				target: byId(c.item_id, true, where, 'item'),
 				conditional,
+				tags,
 				quantity: amount
 			};
 		if (c.items !== null) return { kind: 'choice', options: c.items.length, quantity: amount };
 		return conditional
-			? { kind: 'condition', quantity: amount }
-			: { kind: 'target', target: NOT_GIVEN, conditional, quantity: amount };
+			? { kind: 'condition', tags, matches: publicItems(c.matches, where), quantity: amount }
+			: { kind: 'target', target: NOT_GIVEN, conditional, tags, quantity: amount };
 	};
 
 	const rewardTables = new Map(source.reward_tables.map((t) => [t.name, t]));
@@ -120,7 +206,8 @@ export function project(
 		if (!table) throw new Rejected('reward_table_is_missing', where);
 		return [...table.entries]
 			.sort((a, b) => a.position - b.position)
-			.map((e) => slot(e, 'reward_tables[].entries[]'));
+			// Their older `matches` may name items that are not published: not used until defined.
+			.map((e) => slot({ ...e, matches: undefined }, 'reward_tables[].entries[]'));
 	};
 
 	const entities: WebEntity[] = [];
@@ -130,7 +217,14 @@ export function project(
 			type: 'item',
 			id: String(item.id),
 			maxStack: quantity(item.max_stack),
-			classification: item.classification.map((c, position) => ({ position, kind: c.kind })),
+			classification: item.classification.map((c) => ({
+				kind: c.kind,
+				label: labelRef(
+					c.name_key !== null && available.has(`tags|${c.tag}|name`) ? 'resolved' : 'no_text',
+					c.tag,
+					'items[].classification[]'
+				)
+			})),
 			acquisition: item.acquisition.map((a) => {
 				const where = 'items[].acquisition[]';
 				return {
@@ -174,7 +268,8 @@ export function project(
 				preference,
 				direct: r.items.map((i) => byId(i.item_id, true, 'characters[].gifts', 'item')),
 				candidates: r.matches.map((m) => byId(m, true, 'characters[].gifts', 'item')),
-				conditional: r.all_tags.length + r.any_tags.length + r.no_tags.length > 0
+				conditional: r.all_tags.length + r.any_tags.length + r.no_tags.length > 0,
+				tags: conditionTags(r, 'characters[].gifts')
 			}));
 		entities.push({
 			type: 'character',
@@ -196,10 +291,30 @@ export function project(
 			type: 'quest',
 			id: String(quest.id),
 			giver: byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'),
+			acceptCondition: quest.states?.accept_condition ?? 'not_given',
+			repeatRule: quest.states?.repeat_rule ?? 'not_given',
+			errandGroup:
+				quest.errand_group_ref === undefined
+					? { state: 'not_given' }
+					: quest.errand_group_ref &&
+						labelRef(
+							quest.errand_group_ref.reference_state,
+							quest.errand_group_ref.tag,
+							'quests[].errand_group_ref'
+						),
 			objectives: quest.objectives.map((o, position) => ({
 				position,
 				stage: o.stage,
 				order: o.order,
+				kind:
+					o.type_name === undefined
+						? ('not_given' as const)
+						: o.type_name === null
+							? ('unknown' as const)
+							: OBJECTIVE_WORDS[o.type_name],
+				targetTags: tagList(o.target_tag_refs, null, 'quests[].objectives[].target_tag_refs[]'),
+				targetMatches: publicItems(o.target_matches, 'quests[].objectives[].target_matches[]'),
+				hintArgs: o.hint_args?.map(hintArg) ?? null,
 				target:
 					o.target_item !== null || o.target_item_id !== null
 						? byId(o.target_item_id, true, 'quests[].objectives[]', 'item')
@@ -214,6 +329,7 @@ export function project(
 					stage: r.stage,
 					target: byId(r.quest_id, r.quest != null, 'quests[].completion_requires[]', 'quest'),
 					conditional: (r.quest_tags?.length ?? 0) > 0,
+					tags: tagList(r.quest_tag_refs, null, 'quests[].completion_requires[].quest_tag_refs[]'),
 					quantity: quantity(r.quantity)
 				})) ?? null,
 			progressions: quest.progressions.map((p) => ({
@@ -228,8 +344,11 @@ export function project(
 			type: 'recipe',
 			id: String(recipe.id),
 			output: byId(recipe.output_id, true, 'recipes[].output_id', 'item'),
-			// The export has no output quantity. It is not 1.
-			outputQuantity: quantity(null),
+			outputQuantity: statedQuantity(
+				recipe.output_quantity ?? null,
+				recipe.output_quantity_state ?? 'not_given',
+				'recipes[].output_quantity'
+			),
 			options: recipe.options.map((o) => ({
 				option: o.option,
 				station: o.station === null ? NOT_GIVEN : { state: 'unresolved' },
@@ -281,14 +400,10 @@ export function project(
 				c.items.map((i) => stated(i.reference_state, i.item_id, 'collections[].items[]', 'item')),
 			rewards:
 				c.rewards &&
-				c.rewards.map((r) => {
-					if ((r.quantity_state === 'given') !== (r.quantity !== null))
-						throw new Rejected('quantity_contradicts_its_state', 'collections[].rewards[]');
-					return {
-						target: stated(r.reference_state, r.item_id, 'collections[].rewards[]', 'item'),
-						quantity: quantity(r.quantity)
-					};
-				}),
+				c.rewards.map((r) => ({
+					target: stated(r.reference_state, r.item_id, 'collections[].rewards[]', 'item'),
+					quantity: statedQuantity(r.quantity, r.quantity_state, 'collections[].rewards[]')
+				})),
 			grantCondition: c.states.grant_condition
 		});
 	}
@@ -327,13 +442,11 @@ export function project(
 		q.objectives.forEach((o, position) =>
 			own('objectives', `${q.name}/${o.name}`, { type: 'quest', id: String(q.id) }, { kind: 'objective', position })
 		);
-	for (const i of source.items) {
-		for (const name of i.config_names) internalNames.add(name);
-		i.classification.forEach((c, position) => {
-			if (c.name_key !== null)
-				own('tags', c.tag, { type: 'item', id: String(i.id) }, { kind: 'classification', position });
-		});
-	}
+	const hintNames = new Map<string, string[]>();
+	for (const q of source.quests)
+		for (const o of q.objectives)
+			if (o.hint_args) hintNames.set(`${q.name}/${o.name}`, o.hint_args.map((a) => a.name));
+	for (const i of source.items) for (const name of i.config_names) internalNames.add(name);
 	for (const list of [source.characters, source.quests, source.recipes, source.collections, source.reward_tables, source.shops])
 		for (const record of list) internalNames.add(record.name);
 
@@ -344,9 +457,10 @@ export function project(
 		collections: { name: 'name' },
 		progressions: { name: 'name' },
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
-		objectives: { hint: 'hint' },
-		tags: { name: 'label' }
+		objectives: { hint: 'hint' }
 	};
+	const labels: LabelRow[] = [];
+	const templates: TemplateRow[] = [];
 	const rows: TextRow[] = [];
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
@@ -354,6 +468,21 @@ export function project(
 		for (const t of list) {
 			if (t.dataset === 'glossary') {
 				withhold('glossary_has_no_public_id');
+				continue;
+			}
+			const clean = plainText(t.text);
+			const gaps = splitGaps(clean);
+			// Hints keep their gaps as positions; what is left between them is checked like any text.
+			const isTemplate = t.dataset === 'objectives' && gaps.length > 1;
+			const problem = isTemplate
+				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
+				: (textProblem(clean) ??
+					(internalNames.has(clean) ? 'looks_like_internal_name' : null));
+			if (t.dataset === 'tags' && t.field === 'name') {
+				const label = labelNumbers.get(t.id);
+				if (label === undefined) withhold('owner_not_published');
+				else if (problem) withhold(problem);
+				else labels.push({ label, locale, text: clean });
 				continue;
 			}
 			const field = Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined;
@@ -367,10 +496,19 @@ export function project(
 				withhold('owner_not_published');
 				continue;
 			}
-			const clean = plainText(t.text);
-			const problem = textProblem(clean) ?? (internalNames.has(clean) ? 'looks_like_internal_name' : null);
 			if (problem) {
 				withhold(problem);
+				continue;
+			}
+			if (isTemplate) {
+				const names = hintNames.get(t.id);
+				const segments = gaps.flatMap((s, i): (string | number | null)[] => {
+					if (i % 2 === 0) return s === '' ? [] : [s];
+					const position = names?.indexOf(s) ?? -1;
+					if (names && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
+					return [position < 0 ? null : position];
+				});
+				for (const target of targets) templates.push({ ...target, field, locale, segments });
 				continue;
 			}
 			for (const target of targets) rows.push({ ...target, field, locale, text: clean });
@@ -382,7 +520,7 @@ export function project(
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows },
+		projection: { entities, shops, texts: rows, templates, labels },
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,

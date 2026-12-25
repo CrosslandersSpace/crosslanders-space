@@ -1,4 +1,11 @@
-import type { EntityRef, Target, TextField, TextRow, WebProjection } from '../../contracts/web.ts';
+import type {
+	EntityRef,
+	Target,
+	TemplateRow,
+	TextField,
+	TextRow,
+	WebProjection
+} from '../../contracts/web.ts';
 
 /** Invented records that show every state in the shell. Replaced by the read model later. */
 const to = (type: EntityRef['type'], id: string): Target => ({ state: 'resolved', ref: { type, id } });
@@ -16,6 +23,19 @@ const text = (
 	{ ref: { type, id }, part, field, locale: 'en', text: en },
 	...(ja === null ? [] : [{ ref: { type, id }, part, field, locale: 'ja' as const, text: ja }])
 ];
+
+const hint = (
+	position: number,
+	en: TemplateRow['segments'],
+	ja: TemplateRow['segments']
+): TemplateRow[] =>
+	(['en', 'ja'] as const).map((locale) => ({
+		ref: { type: 'quest', id: '4' },
+		part: { kind: 'objective', position },
+		field: 'hint',
+		locale,
+		segments: locale === 'en' ? en : ja
+	}));
 
 export const sample: WebProjection = {
 	entities: [
@@ -42,7 +62,7 @@ export const sample: WebProjection = {
 			type: 'item',
 			id: '2',
 			maxStack: unknown,
-			classification: [{ position: 0, kind: 'rarity' }],
+			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }],
 			acquisition: [
 				{
 					method: 'craft',
@@ -52,9 +72,17 @@ export const sample: WebProjection = {
 					level: null,
 					quantity: unknown,
 					costs: [
-						{ kind: 'target', target: to('item', '1'), conditional: false, quantity: amount(4) },
+						{ kind: 'target', target: to('item', '1'), conditional: false, tags: null, quantity: amount(4) },
 						{ kind: 'choice', options: 3, quantity: amount(1) },
-						{ kind: 'condition', quantity: unknown }
+						{
+							kind: 'condition',
+							tags: [
+								{ role: 'all', state: 'resolved', label: 2 },
+								{ role: 'no', state: 'no_text' }
+							],
+							matches: [to('item', '1')],
+							quantity: unknown
+						}
 					]
 				},
 				{
@@ -73,7 +101,7 @@ export const sample: WebProjection = {
 					match: 'not_given',
 					level: null,
 					quantity: unknown,
-					costs: [{ kind: 'target', target: { state: 'unavailable' }, conditional: true, quantity: amount(9) }]
+					costs: [{ kind: 'target', target: { state: 'unavailable' }, conditional: true, tags: [{ role: 'any', state: 'no_text' }], quantity: amount(9) }]
 				}
 			],
 			sell: [],
@@ -93,8 +121,8 @@ export const sample: WebProjection = {
 			type: 'character',
 			id: '3',
 			gifts: [
-				{ preference: 'favorite', direct: [to('item', '2')], candidates: [to('item', '2')], conditional: false },
-				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true }
+				{ preference: 'favorite', direct: [to('item', '2')], candidates: [to('item', '2')], conditional: false, tags: null },
+				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true, tags: null }
 			],
 			progressions: []
 		},
@@ -102,18 +130,24 @@ export const sample: WebProjection = {
 			type: 'quest',
 			id: '4',
 			giver: to('character', '3'),
+			acceptCondition: 'not_read',
+			repeatRule: 'unknown',
+			errandGroup: { state: 'resolved', label: 2 },
 			objectives: [
-				{ position: 0, stage: 0, order: 1, target: to('item', '1'), level: null, quantity: amount(6) },
-				{ position: 1, stage: 1, order: 1, target: { state: 'unresolved' }, level: null, quantity: unknown }
+				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', ref: { type: 'item', id: '1' } }], target: to('item', '1'), level: null, quantity: amount(6) },
+				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], target: { state: 'unresolved' }, level: null, quantity: unknown }
 			],
-			completionRequires: [{ stage: 1, target: to('quest', '5'), conditional: false, quantity: amount(1) }],
+			completionRequires: [{ stage: 1, target: to('quest', '5'), conditional: false, tags: null, quantity: amount(1) }],
 			progressions: [],
-			rewards: [[{ kind: 'target', target: to('item', '2'), conditional: false, quantity: amount(1) }]]
+			rewards: [[{ kind: 'target', target: to('item', '2'), conditional: false, tags: null, quantity: amount(1) }]]
 		},
 		{
 			type: 'quest',
 			id: '5',
 			giver: unknown,
+			acceptCondition: 'unknown',
+			repeatRule: 'unknown',
+			errandGroup: null,
 			objectives: [],
 			completionRequires: null,
 			progressions: [],
@@ -139,11 +173,19 @@ export const sample: WebProjection = {
 		...text('item', '1', 'name', 'Sample Reed', 'サンプルの葦'),
 		...text('item', '2', 'name', 'Sample Lantern', 'サンプルの灯り'),
 		...text('item', '2', 'description', 'An invented lantern.', null),
-		...text('item', '2', 'label', 'Sample grade', 'サンプル等級', { kind: 'classification', position: 0 }),
 		...text('character', '3', 'name', 'Sample Neighbour', 'サンプルの隣人'),
 		...text('quest', '4', 'name', 'Sample Errand', 'サンプルの用事'),
-		...text('quest', '4', 'hint', 'Gather reeds.', '葦を集める。', { kind: 'objective', position: 0 }),
 		...text('quest', '5', 'name', 'Sample Visit', 'サンプルの訪問'),
 		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット')
+	],
+	templates: [
+		...hint(0, ['Gather ', 0, '.'], [0, 'を集める。']),
+		...hint(1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。'])
+	],
+	labels: [
+		{ label: 1, locale: 'en', text: 'Sample grade' },
+		{ label: 1, locale: 'ja', text: 'サンプル等級' },
+		{ label: 2, locale: 'en', text: 'Sample kind' },
+		{ label: 2, locale: 'ja', text: 'サンプル分類' }
 	]
 };

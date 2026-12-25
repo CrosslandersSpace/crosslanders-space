@@ -11,6 +11,11 @@ const WORDS = new Set<string>([
 	...web.PREFERENCES,
 	...web.CLASSIFICATION_KINDS,
 	...web.COLLECTION_KINDS,
+	...web.LABEL_GAPS,
+	...web.TAG_ROLES,
+	...web.OBJECTIVE_KINDS,
+	...web.ACCEPT_CONDITIONS,
+	...web.REPEAT_RULES,
 	...web.TEXT_FIELDS,
 	...web.TEXT_PARTS,
 	'shop',
@@ -33,15 +38,22 @@ function check(value: unknown, where: string): void {
 		for (const [name, v] of Object.entries(value)) check(v, `${where}.${name}`);
 }
 
+/** No text may still have a named gap: the name is internal and the text is unfinished. */
+function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
+	check(rest, where);
+	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w)))
+		throw new Rejected('invalid_text_row', where);
+}
+
 /**
- * Last check before anything leaves the importer: outside `texts[].text` only IDs and words of the
+ * Last check before anything leaves the importer: outside the texts for readers only IDs and words of the
  * contract are possible, whatever a change in the projection does.
  */
 export function assertPublic(projection: web.WebProjection): void {
 	check(projection.entities, 'entities');
 	check(projection.shops, 'shops');
-	for (const { text, locale, ...rest } of projection.texts) {
-		check(rest, 'texts');
-		if (!isLocale(locale) || typeof text !== 'string') throw new Rejected('invalid_text_row', 'texts');
-	}
+	for (const { text, locale, ...rest } of projection.texts) row(rest, locale, [text], 'texts');
+	for (const { text, locale, ...rest } of projection.labels) row(rest, locale, [text], 'labels');
+	for (const { segments, locale, ...rest } of projection.templates)
+		row(rest, locale, segments.filter((s) => typeof s !== 'number' && s !== null), 'templates');
 }

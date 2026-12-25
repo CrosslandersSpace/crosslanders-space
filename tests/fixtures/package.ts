@@ -332,3 +332,61 @@ export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<
 		await rm(root, { recursive: true, force: true });
 	}
 }
+
+/** Adds the reference fields that later packages of schema 47 have. */
+export function withReferences(f: Fixture): void {
+	const tag = { role: 'any', reference_state: 'resolved', tag: 'int_tag' };
+	const lampCosts = f.datasets.items![1]!.acquisition[0].costs;
+	for (const c of [...lampCosts, f.datasets.shops![0]!.stock[0].costs[0], f.datasets.recipes![0]!.options[0].costs[0]])
+		Object.assign(c, { tag_refs: [], matches: null });
+	Object.assign(lampCosts[2], {
+		no_tags: ['int_nameless'],
+		tag_refs: [tag, { role: 'no', reference_state: 'no_text', tag: null }],
+		matches: [11]
+	});
+	Object.assign(f.datasets.recipes![0]!, {
+		output_quantity: null,
+		output_quantity_state: 'not_given'
+	});
+	const [one, two] = f.datasets.quests!;
+	const states = { kind: 'unknown_code', accept_condition: 'unknown', repeat_rule: 'unknown' };
+	Object.assign(one!, {
+		states: { ...states, accept_condition: 'not_read' },
+		errand_group_ref: { reference_state: 'resolved', tag: 'int_tag' }
+	});
+	Object.assign(two!, { states, errand_group_ref: null });
+	one!.completion_requires[0].quest_tag_refs = null;
+	const ref = (dataset: string, id: number | string) => ({ dataset, id, field: 'name' });
+	const arg = (name: string, reference_state: string, r: Row | null = null) => ({
+		name,
+		source: 'target',
+		reference_state,
+		ref: r
+	});
+	const plain = { target_tag_refs: [], target_matches: null };
+	Object.assign(one!.objectives[0], {
+		...plain,
+		type_name: 'Deliver',
+		hint_args: [arg('thingName', 'resolved', ref('items', 12)), arg('kindName', 'resolved', ref('tags', 'int_tag'))]
+	});
+	Object.assign(one!.objectives[1], {
+		target_tag_refs: [tag],
+		target_matches: [],
+		type_name: null,
+		hint_args: ['several', 'no_text', 'unavailable', 'unresolved', 'not_given', 'unknown'].map((s, i) =>
+			arg(`gap${'abcdef'[i]}`, s)
+		)
+	});
+	Object.assign(one!.objectives[2], { ...plain, type_name: 'Talk', hint_args: null });
+	for (const [locale, words] of [
+		['en', ['Bring {thingName} of the {kindName} sort', 'Find {gapa} or {gapb}']],
+		['ja', ['{kindName}の{thingName}を届ける', '{gapa}を探す']]
+	] as const)
+		words.forEach((text, i) => {
+			const rows = f.datasets[`localization/${locale}`]!;
+			const id = `IntQuest_One/int_objective_${i + 1}`;
+			const known = rows.find((r) => r.id === id);
+			if (known) known.text = text;
+			else rows.push({ dataset: 'objectives', id, field: 'hint', key: 'IntKey_9', text });
+		});
+}

@@ -6,10 +6,13 @@ import {
 	ACQUISITION_METHODS,
 	CLASSIFICATION_KINDS,
 	COLLECTION_KINDS,
+	LABEL_GAPS,
 	MATCHES,
 	PREFERENCES,
+	TAG_ROLES,
 	USES,
-	VIA_KINDS
+	VIA_KINDS,
+	type OBJECTIVE_KINDS
 } from '../../src/lib/contracts/web.ts';
 import {
 	count,
@@ -28,15 +31,29 @@ import {
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
+const quantityState = oneOf(['given', 'not_given']);
 const tags = list(text);
+
+/**
+ * References for readers, added within schema 47. All of them share these states, and a package
+ * without the field is valid. A new field of this kind needs one line here and one in project.ts.
+ */
+const labelState = oneOf(['resolved', ...LABEL_GAPS]);
+const labelRef = object({ reference_state: labelState, tag: nullable(key) });
+const tagRefs = optional(
+	nullable(list(object({ role: oneOf(TAG_ROLES), reference_state: labelState, tag: nullable(key) })))
+);
+const matches = optional(nullable(list(id)));
+
+/** A tag condition: internal tags, and the same tags as references if the export has them. */
+const condition = { all_tags: tags, any_tags: tags, no_tags: tags, tag_refs: tagRefs };
 
 const cost = object({
 	item: nullable(key),
 	item_id: nullable(id),
 	items: nullable(list(key)),
-	all_tags: tags,
-	any_tags: tags,
-	no_tags: tags,
+	...condition,
+	matches,
 	quantity: nullable(count)
 });
 
@@ -93,9 +110,7 @@ const giftRules = list(
 	object({
 		items: list(object({ item: key, item_id: nullable(id) })),
 		matches: list(id),
-		all_tags: tags,
-		any_tags: tags,
-		no_tags: tags
+		...condition
 	})
 );
 
@@ -109,16 +124,62 @@ const characters = object({
 	)
 });
 
+/** The export's word for an objective type, and ours. */
+export const OBJECTIVE_WORDS = {
+	Harvest: 'harvest',
+	Talk: 'talk',
+	Deliver: 'deliver',
+	Serenade: 'serenade',
+	ContributeSink: 'contribute',
+	Craft: 'craft',
+	Buy: 'buy',
+	ProgressionLevelUp: 'level_up',
+	QuestEntityInteract: 'interact',
+	OwnItem: 'own_item',
+	UserEvent: 'event',
+	Minigame: 'minigame',
+	PlaceDecor: 'place_decor',
+	Stat: 'statistic',
+	QuestSuccess: 'finish_quest',
+	GiveOffering: 'give_offering',
+	TakePhoto: 'take_photo',
+	ExpressionConditionMet: 'special_condition',
+	RemoveItem: 'remove_item',
+	OnDyed: 'dye',
+	ViewUI: 'open_view',
+	OpenMail: 'open_mail'
+} as const satisfies Record<string, (typeof OBJECTIVE_KINDS)[number]>;
+type ObjectiveWord = keyof typeof OBJECTIVE_WORDS;
+
+const hintArg = object({
+	name: key,
+	source: ignored,
+	reference_state: labelState,
+	ref: nullable(object({ dataset: key, id: (v, at, ctx) => ownerId(v, at, ctx), field: key }))
+});
+
 const quests = object({
 	id,
 	name: key,
 	kind: ignored,
 	giver: nullable(key),
 	giver_id: nullable(id),
+	states: optional(
+		object({
+			kind: oneOf(['unknown_code']),
+			accept_condition: oneOf(['unknown', 'not_read']),
+			repeat_rule: oneOf(['unknown'])
+		})
+	),
+	errand_group_ref: optional(nullable(labelRef)),
 	objectives: list(
 		object({
 			name: key,
 			type: ignored,
+			type_name: optional(nullable(oneOf(Object.keys(OBJECTIVE_WORDS) as ObjectiveWord[]))),
+			target_tag_refs: tagRefs,
+			target_matches: matches,
+			hint_args: optional(nullable(list(hintArg))),
 			hint_key: ignored,
 			stage: count,
 			order: count,
@@ -138,7 +199,8 @@ const quests = object({
 				quantity: nullable(count),
 				quest: optional(nullable(key)),
 				quest_id: optional(nullable(id)),
-				quest_tags: optional(tags)
+				quest_tags: optional(tags),
+				quest_tag_refs: tagRefs
 			})
 		)
 	),
@@ -151,6 +213,8 @@ const recipes = object({
 	name: key,
 	output: key,
 	output_id: nullable(id),
+	output_quantity: optional(nullable(count)),
+	output_quantity_state: optional(quantityState),
 	options: list(object({ option: count, station: nullable(key), costs: list(cost) }))
 });
 
@@ -214,7 +278,7 @@ const collections = object({
 				item_id: nullable(id),
 				reference_state: referenceState,
 				quantity: nullable(count),
-				quantity_state: oneOf(['given', 'not_given'])
+				quantity_state: quantityState
 			})
 		)
 	),
@@ -229,10 +293,8 @@ const rewardTables = object({
 			item: nullable(key),
 			item_id: nullable(id),
 			items: nullable(list(key)),
-			all_tags: tags,
-			any_tags: tags,
-			no_tags: tags,
-			matches: ignored,
+			...condition,
+			matches,
 			quantity: nullable(count)
 		})
 	)
@@ -281,6 +343,8 @@ export const VERIFIED_SCHEMA = 47;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
+export type TagRefs = Decoded<typeof tagRefs>;
+export type HintArgSource = Decoded<typeof hintArg>;
 export type Cost = Decoded<typeof cost>;
 export type ReferenceState = (typeof REFERENCE_STATES)[number];
 

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { targetDisplay } from '../../src/lib/contracts/links.ts';
 import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
+import { fillTemplate } from '../../src/lib/hints.ts';
 import { quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
+import { readPage } from '../../src/lib/server/read-model/read.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 
@@ -49,9 +52,12 @@ describe('display', () => {
 			name: 'Lamp',
 			href: '/en/items/12'
 		});
-		expect(targetDisplay({ state: 'resolved', ref }, 'en', () => null)).toEqual({ known: false });
+		expect(targetDisplay({ state: 'resolved', ref }, 'en', () => null)).toEqual({
+			known: false,
+			state: 'no_text'
+		});
 		for (const state of ['unresolved', 'unavailable', 'not_given'] as const)
-			expect(targetDisplay({ state }, 'en', () => 'Lamp')).toEqual({ known: false });
+			expect(targetDisplay({ state }, 'en', () => 'Lamp')).toEqual({ known: false, state });
 	});
 	it('gives no link to a type without a page', () => {
 		const target = { state: 'resolved', ref: { type: 'recipe', id: '41' } } as const;
@@ -65,7 +71,46 @@ describe('display', () => {
 	it('does not name what a choice or condition stands for', () => {
 		const quantity = { state: 'not_given' } as const;
 		expect(slotText({ kind: 'choice', options: 3, quantity }, m)).toContain('3');
-		expect(slotText({ kind: 'condition', quantity }, m)).toBe(m.condition);
+		expect(slotText({ kind: 'condition', tags: null, matches: null, quantity }, m)).toBe(m.condition);
+	});
+});
+
+describe('hints', () => {
+	const lamp = { state: 'resolved', ref: { type: 'item', id: '12' } } as const;
+	const name = () => ({ text: 'Lamp', fallback: null });
+	it('are complete only when every gap has a name', () => {
+		expect(fillTemplate(['Bring ', 0], [lamp], null, name)).toEqual({
+			complete: true,
+			parts: [{ text: 'Bring ', fallback: null }, { text: 'Lamp', fallback: null }]
+		});
+		expect(fillTemplate([0], [lamp], null, () => null)).toEqual({
+			complete: false,
+			parts: [{ gap: 'no_text' }]
+		});
+	});
+	it.each(['several', 'no_text', 'unavailable', 'unresolved', 'not_given', 'unknown'] as const)(
+		'keep the gap %s',
+		(state) =>
+			expect(fillTemplate([0], [{ state }], null, name)).toEqual({
+				complete: false,
+				parts: [{ gap: state }]
+			})
+	);
+	it('say not given when the export has no arguments', () => {
+		for (const [segment, args] of [[null, []], [0, null], [3, [lamp]]] as const)
+			expect(fillTemplate([segment], args && [...args], null, name).parts).toEqual([{ gap: 'not_given' }]);
+	});
+	it('reach the page in the language of the reader or are marked', () => {
+		const hints = (locale: 'ja' | 'de') => {
+			const content = readPage(resolveView('guide/quests/4')!.view, '4', locale);
+			if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
+			const { entity, texts } = content;
+			const page = pageContext(locale, MESSAGES.en, texts);
+			return entity.objectives.map((o) => page.hintOf(entity, o)!);
+		};
+		expect(hints('ja').map((h) => h.complete)).toEqual([true, false]);
+		expect(hints('ja')[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
+		expect(hints('de')[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
 	});
 });
 

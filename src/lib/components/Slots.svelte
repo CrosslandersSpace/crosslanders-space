@@ -2,6 +2,7 @@
 	import type { Slot } from '../contracts/web.ts';
 	import { quantityText, slotText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { slots, page }: { slots: Slot[]; page: PageContext } = $props();
@@ -17,6 +18,13 @@
 				{slotText(slot, page.m)}
 			{/if}
 			{quantityText(slot.quantity, page.m)}
+			{#if slot.kind !== 'choice'}
+				<Tags
+					tags={slot.tags}
+					matches={slot.kind === 'condition' ? slot.matches : undefined}
+					{page}
+				/>
+			{/if}
 		</li>
 	{/each}
 </ul>

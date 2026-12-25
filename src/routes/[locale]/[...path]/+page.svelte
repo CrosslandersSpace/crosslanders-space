@@ -11,7 +11,11 @@
 	const m = $derived(text.messages);
 	const content = $derived(data.content);
 	const page = $derived(
-		pageContext(data.locale, m, content.kind === 'not_connected' ? [] : content.texts)
+		pageContext(
+			data.locale,
+			m,
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [] } : content.texts
+		)
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const title = $derived(
@@ -53,6 +57,7 @@
 								slots={(entity.rewards ?? []).map((r) => ({
 									kind: 'target',
 									conditional: false,
+									tags: null,
 									...r
 								}))}
 								{page}
