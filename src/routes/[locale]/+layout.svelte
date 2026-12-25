@@ -1,0 +1,38 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
+	import { messagesFor } from '../../lib/messages.ts';
+	import type { LayoutProps } from './$types';
+
+	let { data, children }: LayoutProps = $props();
+	const text = $derived(messagesFor(data.locale));
+	const m = $derived(text.messages);
+	const path = $derived(page.params.path ?? '');
+</script>
+
+<div lang={text.language}>
+	<header>
+		<a href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
+		<p>{m.unofficial}</p>
+		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
+		<details>
+			<summary>{m.language}: {LOCALE_NAMES[data.locale]}</summary>
+			<ul>
+				{#each LOCALES as locale (locale)}
+					<li>
+						<!-- The same page in another language: the ID stays. -->
+						<a
+							href={path
+								? resolve('/[locale]/[...path]', { locale, path })
+								: resolve('/[locale]', { locale })}
+							lang={locale}
+							data-sveltekit-reload>{LOCALE_NAMES[locale]}</a
+						>
+					</li>
+				{/each}
+			</ul>
+		</details>
+	</header>
+	<main>{@render children()}</main>
+</div>

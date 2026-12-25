@@ -1,15 +1,51 @@
 # Crosslanders’ Space
 
-Web application development — V0-A bootstrap.
-
-Approved architecture: CG-D067. SvelteKit / TypeScript / Cloudflare Workers / Supabase PostgreSQL. CDB is the sole game-data construction pipeline.
+Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Workers / Supabase PostgreSQL. CDB is the sole game-data construction pipeline: this repository checks and projects its export and never interprets original game files.
 
 ## Development boundaries
 
 - Synthetic fixtures only in this public repository. No game originals, private exports, credentials or unapproved assets.
 - No deployment, DNS changes or paid cloud resources until separately approved.
-- V0-A: application shell, locale routing, view registry, checks and build.
-- V0-B: manifest and typed import contract.
-- V0-C–F: staging, read models, integration and update verification.
 
-Status: repository initialized; application build and acceptance checks not yet implemented.
+| Step | Content | State |
+| --- | --- | --- |
+| V0-A | Application shell, locale routing, view registry, checks and build | implemented |
+| V0-B | Manifest and typed import contract | implemented |
+| V0-C–F | Staging, read models, integration and update verification | not started |
+
+The shell shows invented sample data only. Pages without a source say so.
+
+## Commands
+
+Node 24 or newer.
+
+```
+npm ci
+npm run dev
+npm run check      # types
+npm run lint
+npm test
+npm run build
+npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
+```
+
+`import:check` reads a private export package and prints a report. It writes no records. Exit code 0 is accepted, 1 rejected, 2 held for a decision. Do not commit its input or output.
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
+| `src/lib/server/read-model/` | Data for the pages; currently the sample |
+| `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
+| `tools/importer/` | Package verification, private source records, projection, final guard |
+| `tests/` | Tests and the fixture builder, with invented names and numbers |
+
+## Rules of the import
+
+- **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.
+- **Held**: unknown dataset, format, version, language or value; delta packages; empty datasets; exceeded limits. Nothing is projected.
+- Unknown fields are reported and dropped. A field reaches the website only if `project.ts` writes it.
+- Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
+- A missing quantity is not confirmed. It is never 0 or 1.
+- Internal names stay in `tools/importer/`. The guard refuses a projection with any text outside the text rows that is not an ID or a word of the contract.

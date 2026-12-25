@@ -1,0 +1,17 @@
+node_modules/
+.svelte-kit/
+.wrangler/
+.cloudflare/
+build/
+dist/
+.env*
+!.env.example
+*.log
+
+# Product exports, databases and originals never belong in this public repository.
+*.zst
+*.sqlite*
+*.db
+/sources/
+/export*/
+/import-report*.json

@@ -1,0 +1,17 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { LOCALE_NAMES, LOCALES } from '../lib/contracts/locales.ts';
+	import { MESSAGES } from '../lib/messages.ts';
+</script>
+
+<svelte:head><title>{MESSAGES.en.site}</title></svelte:head>
+
+<main>
+	<h1>{MESSAGES.en.site}</h1>
+	<h2>{MESSAGES.en.chooseLanguage} / {MESSAGES.ja.chooseLanguage}</h2>
+	<ul>
+		{#each LOCALES as locale (locale)}
+			<li><a href={resolve('/[locale]', { locale })} lang={locale}>{LOCALE_NAMES[locale]}</a></li>
+		{/each}
+	</ul>
+</main>
