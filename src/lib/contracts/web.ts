@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 7;
+export const PROJECTION_VERSION = 8;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -208,6 +208,16 @@ export const OBJECTIVE_KINDS = [
 	'open_mail'
 ] as const;
 
+export const QUEST_KINDS = [
+	'campaign',
+	'friendship_arc',
+	'side_quest',
+	'errand',
+	'errand_teaching',
+	'errand_bounty'
+] as const;
+export type QuestKind = (typeof QUEST_KINDS)[number];
+
 /** `not_read`: there is an expression that nobody interpreted, perhaps not even about accepting. */
 export const ACCEPT_CONDITIONS = ['unknown', 'not_read', 'not_given'] as const;
 export const REPEAT_RULES = ['unknown', 'not_given'] as const;
@@ -232,6 +242,8 @@ export type Objective = {
 export type WebQuest = {
 	type: 'quest';
 	id: string;
+	/** `unknown`: none, or one this site does not know. `not_given`: the export has no such field. */
+	questKind: QuestKind | 'unknown' | 'not_given';
 	giver: Target;
 	acceptCondition: (typeof ACCEPT_CONDITIONS)[number];
 	repeatRule: (typeof REPEAT_RULES)[number];
@@ -350,6 +362,9 @@ export type WebRelease = {
 	gameVersion: string | null;
 };
 
+/** What the game itself calls a kind of quest. */
+export type KindRow = { questKind: QuestKind; locale: Locale; text: string };
+
 export type WebProjection = {
 	/** null: invented sample data, not a release. */
 	release: WebRelease | null;
@@ -358,6 +373,7 @@ export type WebProjection = {
 	texts: TextRow[];
 	templates: TemplateRow[];
 	labels: LabelRow[];
+	kinds: KindRow[];
 	/** No row here has a row in `texts` or `templates`. */
 	textStates: TextStateRow[];
 };

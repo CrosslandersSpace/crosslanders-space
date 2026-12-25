@@ -2,6 +2,7 @@
  * Records of a product export, format version 1. PRIVATE: they contain internal names.
  * Nothing under `src/` may import this file; `project.ts` is the only way to the web contract.
  */
+import type { QuestKind } from '../../src/lib/contracts/web.ts';
 import {
 	ACQUISITION_METHODS,
 	CLASSIFICATION_KINDS,
@@ -179,6 +180,27 @@ export const OBJECTIVE_WORDS = {
 } as const satisfies Record<string, (typeof OBJECTIVE_KINDS)[number]>;
 type ObjectiveWord = keyof typeof OBJECTIVE_WORDS;
 
+/** The export's word for a kind of quest, and ours. */
+export const QUEST_KIND_WORDS = {
+	Campaign: 'campaign',
+	FriendshipArc: 'friendship_arc',
+	SideQuest: 'side_quest',
+	Errand: 'errand',
+	ErrandTeaching: 'errand_teaching',
+	ErrandBounty: 'errand_bounty'
+} as const satisfies Record<string, QuestKind>;
+export const isQuestKindWord = (word: string): word is keyof typeof QUEST_KIND_WORDS =>
+	Object.hasOwn(QUEST_KIND_WORDS, word);
+
+/** A new kind is no reason to stop an import: the quest is complete without it. */
+const questKind: Decoder<QuestKind | 'unknown'> = (v, at, ctx) => {
+	if (v === null) return 'unknown';
+	const word = text(v, at, ctx);
+	if (isQuestKindWord(word)) return QUEST_KIND_WORDS[word];
+	ctx.problems.warn('unknown_quest_kind', at);
+	return 'unknown';
+};
+
 const hintArg = object({
 	name: key,
 	source: ignored,
@@ -191,7 +213,9 @@ const hintArg = object({
 const quests = object({
 	id,
 	name: key,
+	/** A code; `kind_name` says what it means. */
 	kind: ignored,
+	kind_name: optional(questKind),
 	giver: nullable(key),
 	giver_id: nullable(id),
 	states: optional(

@@ -26,6 +26,20 @@ const en = {
 	uses: 'Uses',
 	sell: 'Selling gives',
 	costs: 'Cost',
+	questKind: 'Kind',
+	byKind: 'Quests by kind',
+	allQuests: 'All quests',
+	/** Our own words, shown only where the export has no text of the game for the kind. */
+	questKinds: {
+		campaign: 'Main quest',
+		friendship_arc: 'Quest about a friendship',
+		side_quest: 'Optional quest',
+		errand: 'Errand',
+		errand_teaching: 'Errand that teaches',
+		errand_bounty: 'Bounty',
+		unknown: 'Not confirmed',
+		not_given: 'Not confirmed'
+	},
 	giver: 'Given by',
 	acceptance: 'Conditions to accept',
 	objectives: 'Objectives',
@@ -47,7 +61,7 @@ const en = {
 	more: (n: number) => `${n} more`,
 	errandGroup: 'Errand list',
 	errandNote:
-		'Errands found in the game files, by errand list. When a list changes and which errands can be taken now are not confirmed. Bounties cannot be told apart yet.',
+		'Errands found in the game files, by errand list. When a list changes and which errands can be taken now are not confirmed.',
 	repeat: 'Repeatable',
 	acceptNotRead: 'The quest has a condition that has not been interpreted. It may not be about accepting.',
 	role: { all: 'All of', any: 'Any of', no: 'None of' },
@@ -164,6 +178,19 @@ const ja: Messages = {
 	uses: '用途',
 	sell: '売却で得られるもの',
 	costs: '必要なもの',
+	questKind: '種類',
+	byKind: '種類別のクエスト',
+	allQuests: 'すべてのクエスト',
+	questKinds: {
+		campaign: '本筋のクエスト',
+		friendship_arc: '親交のクエスト',
+		side_quest: '任意のクエスト',
+		errand: 'お使い',
+		errand_teaching: '練習のお使い',
+		errand_bounty: '懸賞',
+		unknown: '未確認',
+		not_given: '未確認'
+	},
 	giver: '依頼主',
 	acceptance: '受注条件',
 	objectives: '目標',
@@ -185,7 +212,7 @@ const ja: Messages = {
 	more: (n) => `ほか${n}件`,
 	errandGroup: 'お使いの一覧',
 	errandNote:
-		'ゲームデータにあるお使いを一覧ごとに示します。更新の時期と、現在受けられるかどうかは未確認です。懸賞はまだ区別できていません。',
+		'ゲームデータにあるお使いを一覧ごとに示します。更新の時期と、現在受けられるかどうかは未確認です。',
 	repeat: '反復条件',
 	acceptNotRead: '内容を解釈できていない条件があります。受注条件とは限りません。',
 	role: { all: 'すべて満たす', any: 'いずれかを満たす', no: 'いずれも該当しない' },

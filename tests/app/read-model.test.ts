@@ -189,6 +189,31 @@ describe('read model', () => {
 		expect(sliceShops([], 1)).toEqual({ rows: [], paging: { page: 1, pages: 1 } });
 	});
 
+	it('lists quests by kind, and keeps those without a known kind in view', () => {
+		const list = page('G02');
+		if (list?.kind !== 'links') throw new Error('not a list');
+		expect(list.kinds).toEqual([
+			{ key: 'errand', questKind: 'errand', quests: 1 },
+			{ key: 'unknown', questKind: 'unknown', quests: 1 }
+		]);
+		expect(list.selected).toBeNull();
+		for (const { key, quests } of list.kinds) {
+			const part = readPage(view('G02'), null, 'en', 1, key);
+			if (part?.kind !== 'links') throw new Error('not a list');
+			expect(part.refs.length + part.unnamed).toBe(quests);
+			expect(part.selected?.key).toBe(key);
+		}
+		expect(readPage(view('G02'), null, 'en', 1, 'campaign')).toBeNull();
+		expect(readPage(view('G02'), null, 'en', 1, 'not_given')).toBeNull();
+		expect(readPage(view('I01V'), null, 'en', 1, 'errand')).toBeNull();
+		// The game's word, marked when it is in another language; no word where the game has none.
+		const ja = readPage(view('G02'), null, 'ja');
+		if (ja?.kind !== 'links') throw new Error('not a list');
+		const { kindOf } = pageContext('ja', MESSAGES.ja, ja.texts);
+		expect(kindOf('errand')).toMatchObject({ text: 'Sample kind of quest', fallback: 'en' });
+		expect(kindOf('unknown')).toBeNull();
+	});
+
 	it('never sends the word for something that exists but is not published', () => {
 		expect(JSON.stringify(sample)).toContain('unavailable');
 		for (const v of VIEWS)

@@ -6,7 +6,8 @@ import type {
 	LabelRef,
 	Objective,
 	TextField,
-	TextRow
+	TextRow,
+	WebQuest
 } from './contracts/web.ts';
 import { fillTemplate, type Hint, type Word } from './hints.ts';
 import type { Messages } from './messages.ts';
@@ -21,12 +22,14 @@ export type PageContext = {
 	nameOf: (ref: EntityRef) => string | null;
 	/** null: a type without a page of its own. */
 	pathOf: (ref: EntityRef) => string | null;
+	/** What the game calls a kind of quest; null: it says nothing, so the interface needs its own word. */
+	kindOf: (kind: WebQuest['questKind']) => Word | null;
 	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
 	/** null: the export gives no hint that can be shown. */
 	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
 };
 
-export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, errands, products }: PageTexts): PageContext {
+export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products }: PageTexts): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
@@ -65,6 +68,7 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		wordOf,
 		nameOf: (ref) => wordOf(ref)?.text ?? null,
 		pathOf: (ref) => entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id)),
+		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,
 		hintOf
 	};

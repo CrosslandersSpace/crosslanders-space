@@ -17,6 +17,7 @@
 	{#each errands as errand (errand.ref.id)}
 		<section class="card">
 			<h3><TargetLink target={{ state: 'resolved', ref: errand.ref }} {page} /></h3>
+			<p>{m.questKind}: <GameText word={page.kindOf(errand.questKind)} otherwise={m.questKinds[errand.questKind]} {page} /></p>
 			<h4>{m.objectives}</h4>
 			<ul>
 				{#each errand.objectives as o (o.position)}

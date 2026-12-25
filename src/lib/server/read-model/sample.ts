@@ -143,6 +143,7 @@ export const sample: WebProjection = {
 		{
 			type: 'quest',
 			id: '4',
+			questKind: 'errand',
 			giver: to('character', '3'),
 			acceptCondition: 'not_read',
 			repeatRule: 'unknown',
@@ -158,6 +159,7 @@ export const sample: WebProjection = {
 		{
 			type: 'quest',
 			id: '5',
+			questKind: 'unknown',
 			giver: unknown,
 			acceptCondition: 'unknown',
 			repeatRule: 'unknown',
@@ -254,5 +256,6 @@ export const sample: WebProjection = {
 		{ label: 2, locale: 'en', text: 'Sample kind' },
 		{ label: 2, locale: 'ja', text: 'サンプル分類' }
 	],
+	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: []
 };

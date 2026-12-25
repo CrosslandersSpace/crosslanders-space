@@ -6,6 +6,7 @@ import type {
 	HintArg,
 	LabelRef,
 	LabelRow,
+	KindRow,
 	Preference,
 	Quantity,
 	Slot,
@@ -21,7 +22,9 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
+	isQuestKindWord,
 	OBJECTIVE_WORDS,
+	QUEST_KIND_WORDS,
 	type Cost,
 	type HintArgSource,
 	type ReferenceState,
@@ -29,6 +32,9 @@ import {
 	type SourceText,
 	type TagRefs
 } from './source.ts';
+
+/** Before the export's word for a kind of quest: the key of what the game calls it. */
+const KIND_KEY = 'UI_QuestType_';
 
 const NOT_GIVEN: Target = { state: 'not_given' };
 
@@ -379,6 +385,7 @@ export function project(
 		entities.push({
 			type: 'quest',
 			id: String(quest.id),
+			questKind: quest.kind_name ?? 'not_given',
 			giver: byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'),
 			acceptCondition: quest.states?.accept_condition ?? 'not_given',
 			repeatRule: quest.states?.repeat_rule ?? 'not_given',
@@ -562,13 +569,18 @@ export function project(
 
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];
+	const kinds: KindRow[] = [];
+	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
 	const templates: TemplateRow[] = [];
 	const rows: TextRow[] = [];
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	for (const [locale, list] of texts)
 		for (const t of list) {
-			if (t.dataset === 'glossary') {
+			const word = t.dataset === 'glossary' && t.id.startsWith(KIND_KEY) ? t.id.slice(KIND_KEY.length) : '';
+			// Only of kinds that a quest here has: a name alone could tell of something not published.
+			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
+			if (t.dataset === 'glossary' && !questKind) {
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
@@ -586,6 +598,11 @@ export function project(
 				: (textProblem(clean) ??
 					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
 			const problem = ownProblem ?? (displayState && 'key_unfinished_in_english');
+			if (questKind) {
+				if (problem) withhold(problem);
+				else kinds.push({ questKind, locale, text: clean });
+				continue;
+			}
 			if (t.dataset === 'tags' && t.field === 'name') {
 				const label = labelNumbers.get(t.id);
 				if (label === undefined) withhold('owner_not_published');
@@ -631,7 +648,7 @@ export function project(
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels, textStates },
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
 		unfinishedKeys: unfinishedKeys.size,
 		withheldTexts,
 		withheldRecords: {

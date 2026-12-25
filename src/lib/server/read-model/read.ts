@@ -6,6 +6,8 @@ import {
 	type Acquisition,
 	type EntityRef,
 	type EntityType,
+	QUEST_KINDS,
+	type KindRow,
 	type LabelRef,
 	type LabelRow,
 	type Objective,
@@ -31,6 +33,7 @@ export type PageTexts = {
 	texts: PageText[];
 	templates: InLocale<TemplateRow>[];
 	labels: InLocale<LabelRow>[];
+	kinds: InLocale<KindRow>[];
 	/** IDs of the quests named here that are in an errand list: their page is another one. */
 	errands: string[];
 	/** What the recipes named here make. */
@@ -40,7 +43,16 @@ export type Paging = { page: number; pages: number };
 export type PageContent =
 	| { kind: 'not_connected' }
 	/** Names that lead to a page of their own. */
-	| { kind: 'links'; refs: EntityRef[]; unnamed: number; paging: Paging; texts: PageTexts }
+	| {
+			kind: 'links';
+			refs: EntityRef[];
+			unnamed: number;
+			/** Only for quests: the kinds there are, and which of them the page is limited to. */
+			kinds: KindList[];
+			selected: KindList | null;
+			paging: Paging;
+			texts: PageTexts;
+	  }
 	/** Records without a page of their own, shown in full. */
 	| {
 			kind: 'records';
@@ -74,10 +86,12 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
+export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
 	errands: {
 		ref: EntityRef;
+		questKind: WebQuest['questKind'];
 		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity'>[];
 		rewards: Slot[][];
 	}[];
@@ -176,6 +190,7 @@ type Index = {
 	texts: Map<string, PageText[]>;
 	templates: Map<string, InLocale<TemplateRow>[]>;
 	labels: Map<string, InLocale<LabelRow>>;
+	kinds: Map<string, InLocale<KindRow>>;
 };
 const indexes = new Map<Locale, Index>();
 
@@ -187,7 +202,8 @@ function indexOf(locale: Locale): Index {
 			templates: Map.groupBy(inLocale(sample.templates, locale, textKey).values(), (t) =>
 				entityKey(t.ref)
 			),
-			labels: inLocale(sample.labels, locale, (row) => String(row.label))
+			labels: inLocale(sample.labels, locale, (row) => String(row.label)),
+			kinds: inLocale(sample.kinds, locale, (row) => row.questKind)
 		};
 		indexes.set(locale, index);
 	}
@@ -201,10 +217,12 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 	const index = indexOf(locale);
 	const refs = new Set<string>();
 	const labels = new Set<string>();
+	const kinds = new Set<string>();
 	const visit = (value: unknown): void => {
 		if (typeof value !== 'object' || value === null) return;
 		if ('ref' in value) refs.add(entityKey(value.ref as EntityRef));
 		if ('label' in value && typeof value.label === 'number') labels.add(String(value.label));
+		if ('questKind' in value) kinds.add(String(value.questKind));
 		for (const inner of Object.values(value)) visit(inner);
 	};
 	visit(content);
@@ -225,6 +243,7 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 		],
 		templates: [...ownKeys].flatMap((key) => index.templates.get(key) ?? []),
 		labels: [...labels].flatMap((key) => index.labels.get(key) ?? []),
+		kinds: [...kinds].flatMap((key) => index.kinds.get(key) ?? []),
 		errands: [...refs, ...ownKeys].flatMap((key) => {
 			const entity = entities.get(key);
 			return isErrand(entity) ? [entity.id] : [];
@@ -259,6 +278,14 @@ export function currencyLists(shops: WebShop[]): CurrencyList[] {
 }
 export const shopsWith = (shops: WebShop[], key: string) =>
 	shops.filter((s) => currenciesOf(s).some((t) => currencyKey(t) === key));
+
+/** The quests by kind. Quests without a known kind have lists too, at the end. */
+export function kindLists(quests: WebQuest[]): KindList[] {
+	return [...QUEST_KINDS, 'unknown' as const, 'not_given' as const].flatMap((questKind) => {
+		const count = quests.filter((q) => q.questKind === questKind).length;
+		return count > 0 ? [{ key: questKind, questKind, quests: count }] : [];
+	});
+}
 
 /** null: the address names a list or a page that the quest does not have. */
 export function groupMatches(
@@ -406,10 +433,13 @@ export function readPage(
 		};
 	}
 
+	const linkType = LINKS[view.id];
 	const recordType = RECORDS[view.id];
 	const currencies = recordType === 'shop' ? currencyLists(published.shops) : [];
 	const selected = currencies.find((c) => c.key === list) ?? null;
-	if (list !== null && !selected) return null;
+	const kinds = linkType === 'quest' ? kindLists(published.entities.filter((e) => e.type === 'quest')) : [];
+	const kind = kinds.find((k) => k.key === list) ?? null;
+	if (list !== null && !selected && !kind) return null;
 	if (recordType) {
 		const found: { rows: ListRecord[]; paging: Paging } | null =
 			recordType === 'shop'
@@ -438,8 +468,9 @@ export function readPage(
 		const shown = [...Map.groupBy(found.rows, (q) => JSON.stringify(q.errandGroup)).values()].map(
 			(quests): ErrandList => ({
 				list: quests[0]!.errandGroup,
-				errands: quests.map(({ type, id, objectives, rewards }) => ({
+				errands: quests.map(({ type, id, questKind, objectives, rewards }) => ({
 					ref: { type, id },
+					questKind,
 					objectives: objectives.map(({ position, kind, target, targetTags, quantity }) => ({
 						position,
 						kind,
@@ -454,10 +485,11 @@ export function readPage(
 		return { kind: 'errands', lists: shown, paging: found.paging, texts: textsFor(shown, [], locale) };
 	}
 
-	const linkType = LINKS[view.id];
 	if (!linkType) return page === 1 ? { kind: 'not_connected' } : null;
 	const { texts } = indexOf(locale);
-	const all = published.entities.filter((e) => e.type === linkType);
+	const all = published.entities.filter(
+		(e) => e.type === linkType && (!kind || (e.type === 'quest' && e.questKind === kind.questKind))
+	);
 	const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
 	const found = slice(named, page, LINKS_PER_PAGE);
 	if (!found) return null;
@@ -466,7 +498,9 @@ export function readPage(
 		kind: 'links',
 		refs,
 		unnamed: all.length - named.length,
+		kinds,
+		selected: kind,
 		paging: found.paging,
-		texts: textsFor(refs.map((ref) => ({ ref })), [], locale)
+		texts: textsFor([refs.map((ref) => ({ ref })), kinds], [], locale)
 	};
 }

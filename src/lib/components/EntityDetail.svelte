@@ -94,6 +94,8 @@
 	<h2>{m.sell}</h2>
 	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
 {:else if entity.type === 'quest'}
+	<h2>{m.questKind}</h2>
+	<p><GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></p>
 	<h2>{m.giver}</h2>
 	<p><TargetLink target={entity.giver} {page} /></p>
 	<h2>{m.acceptance}</h2>

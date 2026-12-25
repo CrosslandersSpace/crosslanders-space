@@ -34,6 +34,7 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 		texts: [...inLocale(p.texts, locale, textKey).values()],
 		templates: [],
 		labels: [],
+		kinds: [],
 		errands: [],
 		products: []
 	}).nameOf({ type: 'item', id });

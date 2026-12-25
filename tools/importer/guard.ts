@@ -14,6 +14,7 @@ const WORDS = new Set<string>([
 	...web.LABEL_GAPS,
 	...web.TAG_ROLES,
 	...web.OBJECTIVE_KINDS,
+	...web.QUEST_KINDS,
 	...web.ACCEPT_CONDITIONS,
 	...web.REPEAT_RULES,
 	...web.TEXT_FIELDS,
@@ -66,6 +67,7 @@ export function assertPublic(projection: web.WebProjection): void {
 	for (const { locale, ...rest } of projection.textStates) row(rest, locale, [], 'textStates');
 	for (const { text, locale, ...rest } of projection.texts) row(rest, locale, [text], 'texts');
 	for (const { text, locale, ...rest } of projection.labels) row(rest, locale, [text], 'labels');
+	for (const { text, locale, ...rest } of projection.kinds) row(rest, locale, [text], 'kinds');
 	for (const { segments, locale, ...rest } of projection.templates)
 		row(rest, locale, segments.filter((s) => typeof s !== 'number' && s !== null), 'templates');
 }

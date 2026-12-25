@@ -4,6 +4,7 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import Progression from '../../../lib/components/Progression.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
@@ -20,7 +21,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], errands: [], products: [] } : content.texts
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [] } : content.texts
 		)
 	);
 	const here = $derived(
@@ -29,9 +30,9 @@
 	/** The title is read out after every step, so it says when another page of a list has opened. */
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	const part = $derived(number > 1 ? ` – ${m.pageNumber(number)}` : '');
-	/** The part of the address that keeps the chosen currency while turning pages. */
+	/** The part of the address that keeps the chosen currency or kind while turning pages. */
 	const list = $derived(
-		content.kind === 'records' && content.selected ? `list=${content.selected.key}&` : ''
+		(content.kind === 'records' || content.kind === 'links') && content.selected ? `list=${content.selected.key}&` : ''
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
@@ -59,6 +60,9 @@
 			{/each}
 		{:else}
 			{#if content.kind === 'links'}
+				{#if content.kinds.length > 0}
+					<KindFilter lists={content.kinds} selected={content.selected} {here} {page} />
+				{/if}
 				<ul class="links">
 					{#each content.refs as ref (ref.id)}
 						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
