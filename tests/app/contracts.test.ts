@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { targetDisplay } from '../../src/lib/contracts/links.ts';
+import { entityPath, targetDisplay } from '../../src/lib/contracts/links.ts';
 import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
@@ -46,22 +46,23 @@ describe('locales', () => {
 describe('display', () => {
 	const m = MESSAGES.en;
 	const ref = { type: 'item', id: '12' } as const;
+	const path = (r: Parameters<typeof entityPath>[0]) => entityPath(r, 'en');
 	it('links only a resolved target with a public name', () => {
-		expect(targetDisplay({ state: 'resolved', ref }, 'en', () => 'Lamp')).toEqual({
+		expect(targetDisplay({ state: 'resolved', ref }, () => 'Lamp', path)).toEqual({
 			known: true,
 			name: 'Lamp',
 			href: '/en/items/12'
 		});
-		expect(targetDisplay({ state: 'resolved', ref }, 'en', () => null)).toEqual({
+		expect(targetDisplay({ state: 'resolved', ref }, () => null, path)).toEqual({
 			known: false,
 			state: 'no_text'
 		});
 		for (const state of ['unresolved', 'unavailable', 'not_given'] as const)
-			expect(targetDisplay({ state }, 'en', () => 'Lamp')).toEqual({ known: false, state });
+			expect(targetDisplay({ state }, () => 'Lamp', path)).toEqual({ known: false, state });
 	});
 	it('gives no link to a type without a page', () => {
 		const target = { state: 'resolved', ref: { type: 'recipe', id: '41' } } as const;
-		expect(targetDisplay(target, 'en', () => 'Recipe')).toMatchObject({ known: true, href: null });
+		expect(targetDisplay(target, () => 'Recipe', path)).toMatchObject({ known: true, href: null });
 	});
 	it('shows a missing quantity as unknown and zero as zero', () => {
 		expect(quantityText({ state: 'not_given' }, m)).toBe(m.quantityUnknown);

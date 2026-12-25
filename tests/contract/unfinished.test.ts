@@ -33,7 +33,7 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 	pageContext(locale, MESSAGES.en, {
 		texts: [...inLocale(p.texts, locale, textKey).values()],
 		templates: [],
-		labels: []
+		labels: [], errands: []
 	}).nameOf({ type: 'item', id });
 const states = (p: WebProjection) =>
 	Object.fromEntries(p.textStates.map((t) => [t.locale, [t.textState, t.displayState]]));

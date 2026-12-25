@@ -1,3 +1,4 @@
+import { entityPath } from './contracts/links.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
 	EntityRef,
@@ -17,12 +18,14 @@ export type PageContext = {
 	m: Messages;
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
 	nameOf: (ref: EntityRef) => string | null;
+	/** null: a type without a page of its own. */
+	pathOf: (ref: EntityRef) => string | null;
 	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
 	/** null: the export gives no hint that can be shown. */
 	hintOf: (quest: WebQuest, objective: Objective) => Hint | null;
 };
 
-export function pageContext(locale: Locale, m: Messages, { texts, templates, labels }: PageTexts): PageContext {
+export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, errands }: PageTexts): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
@@ -47,5 +50,13 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 			return 'text' in label ? label : null;
 		});
 	};
-	return { locale, m, textOf, nameOf: (ref) => textOf(ref, 'name')?.text ?? null, labelOf, hintOf };
+	return {
+		locale,
+		m,
+		textOf,
+		nameOf: (ref) => textOf(ref, 'name')?.text ?? null,
+		pathOf: (ref) => entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id)),
+		labelOf,
+		hintOf
+	};
 }

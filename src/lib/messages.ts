@@ -41,6 +41,8 @@ const en = {
 	offers: (n: number) => `Offers: ${n}`,
 	more: (n: number) => `${n} more`,
 	errandGroup: 'Errand list',
+	errandNote:
+		'Errands found in the game files, by errand list. When a list changes and which errands can be taken now are not confirmed. Bounties cannot be told apart yet.',
 	repeat: 'Repeatable',
 	acceptNotRead: 'The quest has a condition that has not been interpreted. It may not be about accepting.',
 	role: { all: 'All of', any: 'Any of', no: 'None of' },
@@ -149,6 +151,8 @@ const ja: Messages = {
 	offers: (n) => `取扱品: ${n}件`,
 	more: (n) => `ほか${n}件`,
 	errandGroup: 'お使いの一覧',
+	errandNote:
+		'ゲームデータにあるお使いを一覧ごとに示します。更新の時期と、現在受けられるかどうかは未確認です。懸賞はまだ区別できていません。',
 	repeat: '反復条件',
 	acceptNotRead: '内容を解釈できていない条件があります。受注条件とは限りません。',
 	role: { all: 'すべて満たす', any: 'いずれかを満たす', no: 'いずれも該当しない' },

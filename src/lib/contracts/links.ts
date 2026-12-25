@@ -2,25 +2,26 @@ import type { Locale } from './locales.ts';
 import { viewById, type ViewId } from './views.ts';
 import type { EntityRef, EntityType, LabelGap, Target } from './web.ts';
 
-/** Types with a page of their own. The others are shown inside a related page. */
+/** Types with a page of their own. The others are shown inside a related page. Errands: see `errand`. */
 const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
 	item: 'I02V',
 	quest: 'G03',
 	character: 'G05'
 };
 
-export function entityPath(ref: EntityRef, locale: Locale): string | null {
-	const view = DETAIL_VIEW[ref.type];
+/** `errand`: a quest of an errand list. Its one page belongs to the errands, not to the quests. */
+export function entityPath(ref: EntityRef, locale: Locale, errand = false): string | null {
+	const view = errand ? 'G04' : DETAIL_VIEW[ref.type];
 	return view ? `/${locale}/${viewById(view).path}/${ref.id}` : null;
 }
 
 /** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
 export function targetDisplay(
 	target: Target,
-	locale: Locale,
-	nameOf: (ref: EntityRef) => string | null
+	nameOf: (ref: EntityRef) => string | null,
+	pathOf: (ref: EntityRef) => string | null
 ): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {
 	if (target.state !== 'resolved') return { known: false, state: target.state };
 	const name = nameOf(target.ref);
-	return name === null ? { known: false, state: 'no_text' } : { known: true, name, href: entityPath(target.ref, locale) };
+	return name === null ? { known: false, state: 'no_text' } : { known: true, name, href: pathOf(target.ref) };
 }

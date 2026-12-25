@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
-import { conceal, groupRelations, readPage } from '../../src/lib/server/read-model/read.ts';
+import { conceal, groupRelations, readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
@@ -27,6 +29,29 @@ describe('read model', () => {
 		expect(page('G07')).toMatchObject({ kind: 'records', records: [{ type: 'recipe' }] });
 		expect(page('G06')).toMatchObject({ records: [{ type: 'shop' }, { type: 'shop' }] });
 		expect(page('G05', '3')).toMatchObject({ progressions: [{ type: 'progression', id: '8' }] });
+	});
+
+	it('lists the errands by errand list, with goals and rewards, and nothing that is no errand', () => {
+		const list = page('G04');
+		if (list?.kind !== 'errands') throw new Error('not errands');
+		expect(list.lists).toMatchObject([
+			{ list: { state: 'resolved' }, errands: [{ ref: { id: '4' }, objectives: [{ kind: 'harvest' }, { kind: 'unknown' }] }] }
+		]);
+		expect(list.lists[0]!.errands).toHaveLength(1);
+		expect(list.lists[0]!.errands[0]!.rewards).toHaveLength(1);
+		expect(list.texts.texts.every((t) => t.field === 'name')).toBe(true);
+		expect(page('G04', null, 2)).toBeNull();
+	});
+
+	it('gives a quest one address, and every link leads there', () => {
+		expect([viewOf('G03', '4'), viewOf('G04', '4')]).toEqual(['G04', 'G04']);
+		expect([viewOf('G03', '5'), viewOf('G04', '5')]).toEqual(['G03', 'G03']);
+		expect(viewOf('G05', '3')).toBe('G05');
+		const item = page('I02V', '2');
+		if (item?.kind !== 'entity') throw new Error('not an entity');
+		const { pathOf } = pageContext('en', MESSAGES.en, item.texts);
+		expect(pathOf({ type: 'quest', id: '4' })).toBe('/en/guide/tasks/4');
+		expect(pathOf({ type: 'quest', id: '5' })).toBe('/en/guide/quests/5');
 	});
 
 	it('sends a list only names, and a page no text of unrelated entities', () => {

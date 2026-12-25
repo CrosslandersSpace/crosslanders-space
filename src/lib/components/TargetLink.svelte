@@ -4,7 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 
 	let { target, page }: { target: Target; page: PageContext } = $props();
-	const shown = $derived(targetDisplay(target, page.locale, page.nameOf));
+	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
 	const fallback = $derived(
 		target.state === 'resolved' ? page.textOf(target.ref, 'name')?.fallback : null
 	);

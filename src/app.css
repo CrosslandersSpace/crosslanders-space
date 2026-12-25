@@ -115,7 +115,7 @@ small {
 	text-underline-offset: 0.2em;
 }
 /* A larger target for links inside text, without moving the lines apart. */
-article :is(p, li, h2) > a {
+article :is(p, li, h2, h3) > a {
 	padding-block: 0.3rem;
 }
 article li {

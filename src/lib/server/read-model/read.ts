@@ -6,7 +6,10 @@ import {
 	type Acquisition,
 	type EntityRef,
 	type EntityType,
+	type LabelRef,
 	type LabelRow,
+	type Objective,
+	type Slot,
 	type TemplateRow,
 	type TextRow,
 	type WebCollection,
@@ -14,6 +17,7 @@ import {
 	type WebEntity,
 	type WebItem,
 	type WebProgression,
+	type WebQuest,
 	type WebRecipe,
 	type WebShop
 } from '../../contracts/web.ts';
@@ -26,6 +30,8 @@ export type PageTexts = {
 	texts: PageText[];
 	templates: InLocale<TemplateRow>[];
 	labels: InLocale<LabelRow>[];
+	/** IDs of the quests named here that are in an errand list: their page is another one. */
+	errands: string[];
 };
 export type Paging = { page: number; pages: number };
 export type PageContent =
@@ -34,6 +40,8 @@ export type PageContent =
 	| { kind: 'links'; refs: EntityRef[]; unnamed: number; paging: Paging; texts: PageTexts }
 	/** Records without a page of their own, shown in full. */
 	| { kind: 'records'; records: ListRecord[]; paging: Paging; texts: PageTexts }
+	/** Quests of the errand lists, list by list. */
+	| { kind: 'errands'; lists: ErrandList[]; paging: Paging; texts: PageTexts }
 	| {
 			kind: 'entity';
 			entity: PageEntity;
@@ -52,10 +60,27 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
 	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
 	uses: RelationGroup<ItemUse['use'], ItemUse>[];
 };
+export type ErrandList = {
+	list: LabelRef;
+	errands: {
+		ref: EntityRef;
+		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity'>[];
+		rewards: Slot[][];
+	}[];
+};
 export type PageEntity = Exclude<WebEntity, WebItem> | ItemPage;
 export type ListRecord = WebCollection | WebRecipe | WebShop;
 
-/** Views with a source so far. The others say that nothing is connected. */
+/** What the ID in the address of a detail page stands for. */
+const DETAILS: Partial<Record<View['id'], EntityType>> = {
+	G02: 'quest',
+	G03: 'quest',
+	G04: 'quest',
+	G05: 'character',
+	I01V: 'item',
+	I02V: 'item'
+};
+/** Lists with a source so far. The other views say that nothing is connected. */
 const LINKS: Partial<Record<View['id'], EntityType>> = {
 	G02: 'quest',
 	G03: 'quest',
@@ -71,6 +96,7 @@ const RECORDS: Partial<Record<View['id'], ListRecord['type']>> = {
 const LINKS_PER_PAGE = 50;
 const RECORDS_PER_PAGE = 10;
 const RELATIONS_PER_PAGE = 50;
+const ERRANDS_PER_PAGE = 50;
 
 const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 /**
@@ -89,6 +115,16 @@ export function conceal<T>(value: T): T {
 }
 const published = conceal({ entities: sample.entities, shops: sample.shops });
 const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
+/** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
+const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
+	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
+
+/** A quest has one page: the errands' if it is in an errand list, otherwise the quests'. */
+export function viewOf(view: View['id'], entityId: string): View['id'] {
+	if (DETAILS[view] !== 'quest') return view;
+	const quest = entities.get(entityKey({ type: 'quest', id: entityId }));
+	return quest ? (isErrand(quest) ? 'G04' : 'G03') : view;
+}
 
 /** One row per key: in the requested language, else in English, else in Japanese. */
 export function inLocale<Row extends { locale: Locale }>(
@@ -156,7 +192,11 @@ function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts
 				.flatMap((key) => index.texts.get(key)?.filter(isName) ?? [])
 		],
 		templates: [...ownKeys].flatMap((key) => index.templates.get(key) ?? []),
-		labels: [...labels].flatMap((key) => index.labels.get(key) ?? [])
+		labels: [...labels].flatMap((key) => index.labels.get(key) ?? []),
+		errands: [...refs, ...ownKeys].flatMap((key) => {
+			const entity = entities.get(key);
+			return isErrand(entity) ? [entity.id] : [];
+		})
 	};
 }
 
@@ -206,7 +246,7 @@ export function readPage(
 	list: string | null = null
 ): PageContent | null {
 	if (entityId !== null) {
-		const type = LINKS[view.id];
+		const type = DETAILS[view.id];
 		const found = type && entities.get(entityKey({ type, id: entityId }));
 		if (!found) return null;
 		if (found.type !== 'item' && (list !== null || page !== 1)) return null;
@@ -244,6 +284,29 @@ export function readPage(
 			paging: found.paging,
 			texts: textsFor(found.rows, own, locale)
 		};
+	}
+
+	if (view.id === 'G04') {
+		const lists = Map.groupBy(published.entities.filter(isErrand), (q) => JSON.stringify(q.errandGroup));
+		const found = slice([...lists.values()].flat(), page, ERRANDS_PER_PAGE);
+		if (!found) return null;
+		const shown = [...Map.groupBy(found.rows, (q) => JSON.stringify(q.errandGroup)).values()].map(
+			(quests): ErrandList => ({
+				list: quests[0]!.errandGroup,
+				errands: quests.map(({ type, id, objectives, rewards }) => ({
+					ref: { type, id },
+					objectives: objectives.map(({ position, kind, target, targetTags, quantity }) => ({
+						position,
+						kind,
+						target,
+						targetTags,
+						quantity
+					})),
+					rewards
+				}))
+			})
+		);
+		return { kind: 'errands', lists: shown, paging: found.paging, texts: textsFor(shown, [], locale) };
 	}
 
 	const linkType = LINKS[view.id];

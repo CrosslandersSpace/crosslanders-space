@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
+	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import Progression from '../../../lib/components/Progression.svelte';
@@ -18,7 +19,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [] } : content.texts
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], errands: [] } : content.texts
 		)
 	);
 	const here = $derived(
@@ -51,6 +52,8 @@
 					{/each}
 				</ul>
 				{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+			{:else if content.kind === 'errands'}
+				<Errands lists={content.lists} {page} />
 			{:else}
 				{#each content.records as record, i (`${content.paging.page}/${i}`)}
 					<RecordCard {record} {page} />
