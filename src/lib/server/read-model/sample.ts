@@ -124,7 +124,7 @@ export const sample: WebProjection = {
 				{ preference: 'favorite', direct: [to('item', '2')], candidates: [to('item', '2')], conditional: false, tags: null },
 				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true, tags: null }
 			],
-			progressions: []
+			progressions: [to('progression', '8')]
 		},
 		{
 			type: 'quest',
@@ -166,9 +166,59 @@ export const sample: WebProjection = {
 				{ target: { state: 'unavailable' }, quantity: unknown }
 			],
 			grantCondition: 'not_given'
+		},
+		{
+			type: 'recipe',
+			id: '7',
+			output: to('item', '2'),
+			outputQuantity: unknown,
+			options: [
+				{
+					option: 0,
+					station: { state: 'unresolved' },
+					costs: [
+						{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(4) },
+						{ kind: 'choice', options: 3, quantity: amount(1) }
+					]
+				}
+			]
+		},
+		{
+			type: 'progression',
+			id: '8',
+			character: to('character', '3'),
+			levels: [
+				{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] },
+				{
+					level: 2,
+					points: amount(0),
+					rewards: [
+						{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(3) }
+					],
+					unlocks: [to('item', '2'), { state: 'unavailable' }, { state: 'unresolved' }],
+					quests: [to('quest', '4')]
+				}
+			]
 		}
 	],
-	shops: [],
+	shops: [
+		{
+			type: 'shop',
+			merchant: to('character', '3'),
+			currencies: [to('item', '1')],
+			stock: [
+				{
+					target: to('item', '2'),
+					option: 0,
+					quantity: unknown,
+					costs: [
+						{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(9) }
+					]
+				}
+			]
+		},
+		{ type: 'shop', merchant: { state: 'unresolved' }, currencies: [], stock: [] }
+	],
 	texts: [
 		...text('item', '1', 'name', 'Sample Reed', 'サンプルの葦'),
 		...text('item', '2', 'name', 'Sample Lantern', 'サンプルの灯り'),
@@ -176,6 +226,8 @@ export const sample: WebProjection = {
 		...text('character', '3', 'name', 'Sample Neighbour', 'サンプルの隣人'),
 		...text('quest', '4', 'name', 'Sample Errand', 'サンプルの用事'),
 		...text('quest', '5', 'name', 'Sample Visit', 'サンプルの訪問'),
+		...text('progression', '8', 'name', 'Sample Friendship', 'サンプルの友情'),
+		...text('progression', '8', 'title', 'Good neighbour', 'よき隣人', { kind: 'level', position: 2 }),
 		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット')
 	],
 	templates: [

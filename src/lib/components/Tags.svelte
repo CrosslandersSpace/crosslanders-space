@@ -26,7 +26,7 @@
 		<p>{page.m.noMatches}</p>
 	{:else}
 		<p>{page.m.matches}</p>
-		<ul>
+		<ul class="links">
 			{#each matches.slice(0, LIMIT) as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
 		</ul>
 		{#if matches.length > LIMIT}<p>{page.m.more(matches.length - LIMIT)}</p>{/if}

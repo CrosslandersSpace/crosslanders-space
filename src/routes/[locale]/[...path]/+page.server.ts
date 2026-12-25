@@ -4,10 +4,11 @@ import { resolveView } from '../../../lib/contracts/views.ts';
 import { readPage } from '../../../lib/server/read-model/read.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
+export const load: PageServerLoad = ({ params, url }) => {
 	const found = resolveView(params.path);
-	if (!found || !isLocale(params.locale)) error(404);
-	const content = readPage(found.view, found.entityId, params.locale);
+	const page = url.searchParams.get('page') ?? '1';
+	if (!found || !isLocale(params.locale) || !/^[1-9][0-9]{0,4}$/.test(page)) error(404);
+	const content = readPage(found.view, found.entityId, params.locale, Number(page));
 	if (!content) error(404);
 	return { view: found.view, content };
 };

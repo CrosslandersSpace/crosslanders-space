@@ -1,0 +1,61 @@
+<script lang="ts">
+	import type { ListRecord } from '../server/read-model/read.ts';
+	import { quantityText } from '../display.ts';
+	import type { PageContext } from '../page-context.ts';
+	import Slots from './Slots.svelte';
+	import TargetLink from './TargetLink.svelte';
+
+	let { record, page }: { record: ListRecord; page: PageContext } = $props();
+	const m = $derived(page.m);
+	const OPEN_LIMIT = 5;
+</script>
+
+<section class="card">
+	{#if record.type === 'recipe'}
+		<h2><TargetLink target={record.output} {page} /></h2>
+		<p>{m.output}: {quantityText(record.outputQuantity, m)}</p>
+		{#each record.options as option (option.option)}
+			{#if option.station.state !== 'not_given'}
+				<p>{m.station}: <TargetLink target={option.station} {page} /></p>
+			{/if}
+			<h3>{m.costs}</h3>
+			<Slots slots={option.costs} {page} />
+		{:else}<p class="unknown">{m.noInformation}</p>{/each}
+	{:else if record.type === 'shop'}
+		<h2><TargetLink target={record.merchant} {page} /></h2>
+		{#if record.stock.length > 0}
+			<p>{m.stockNote}</p>
+			<!-- Closed when long: a merchant can offer more than a hundred things. -->
+			<details open={record.stock.length <= OPEN_LIMIT}>
+				<summary>{m.offers(record.stock.length)}</summary>
+				<ul>
+					{#each record.stock as offer, i (i)}
+						<li>
+							<TargetLink target={offer.target} {page} />
+							{quantityText(offer.quantity, m)}
+							<h3>{m.costs}</h3>
+							<Slots slots={offer.costs} {page} />
+						</li>
+					{/each}
+				</ul>
+			</details>
+		{:else}
+			<p class="unknown">{m.noInformation}</p>
+		{/if}
+	{:else}
+		<h2>{page.nameOf(record) ?? m.unknown}</h2>
+		<h3>{m.contents}</h3>
+		<ul class="links">
+			{#each record.items ?? record.members ?? [] as target, i (i)}
+				<li><TargetLink {target} {page} /></li>
+			{/each}
+		</ul>
+		{#if record.rewards}
+			<h3>{m.rewards}</h3>
+			<Slots
+				slots={record.rewards.map((r) => ({ kind: 'target', conditional: false, tags: null, ...r }))}
+				{page}
+			/>
+		{/if}
+	{/if}
+</section>

@@ -7,7 +7,15 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { entity, page }: { entity: WebEntity; page: PageContext } = $props();
+	let {
+		entity,
+		omitted,
+		page
+	}: {
+		entity: WebEntity;
+		omitted: { acquisition: number; uses: number };
+		page: PageContext;
+	} = $props();
 	const m = $derived(page.m);
 	const label = (ref: LabelRef) => {
 		const l = page.labelOf(ref);
@@ -47,6 +55,7 @@
 			{/if}
 		</section>
 	{:else}{@render none()}{/each}
+	{#if omitted.acquisition > 0}<p>{m.more(omitted.acquisition)}</p>{/if}
 	<h2>{m.uses}</h2>
 	{#each entity.uses as u, i (i)}
 		<p>
@@ -56,6 +65,7 @@
 			{#if u.match === 'tags'}({m.candidate}){/if}
 		</p>
 	{:else}{@render none()}{/each}
+	{#if omitted.uses > 0}<p>{m.more(omitted.uses)}</p>{/if}
 	<h2>{m.sell}</h2>
 	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{:else}{@render none()}{/each}
 {:else if entity.type === 'quest'}
@@ -71,15 +81,15 @@
 	{/if}
 	<h2>{m.objectives}</h2>
 	{#each entity.objectives as o (o.position)}
-		<p>
-			{m.stage}
-			{o.stage + 1} – {m.objectiveKind[o.kind]}: </p>
-		<HintText quest={entity} objective={o} {page} />
-		<p>
-			– <TargetLink target={o.target} {page} />
-			{quantityText(o.quantity, m)}
-		</p>
-		<Tags tags={o.targetTags} matches={o.targetMatches} {page} />
+		<section class="card">
+			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
+			<HintText quest={entity} objective={o} {page} />
+			<p>
+				{m.target}: <TargetLink target={o.target} {page} />
+				{quantityText(o.quantity, m)}
+			</p>
+			<Tags tags={o.targetTags} matches={o.targetMatches} {page} />
+		</section>
 	{:else}{@render none()}{/each}
 	<h2>{m.completion}</h2>
 	{#each entity.completionRequires ?? [] as r, i (i)}
@@ -96,12 +106,12 @@
 	{#each entity.gifts ?? [] as rule, i (i)}
 		<h3>{m.preference[rule.preference]}</h3>
 		{#if rule.direct.length > 0}
-			<ul>{#each rule.direct as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+			<ul class="links">{#each rule.direct as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 		<Tags tags={rule.tags} {page} />
 		{#if rule.conditional}
 			<p>{m.candidate}</p>
-			<ul>{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{:else}{@render none()}{/each}
 {/if}
