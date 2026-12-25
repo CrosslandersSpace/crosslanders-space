@@ -32,6 +32,7 @@ import {
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
 const quantityState = oneOf(['given', 'not_given']);
+const MATCH_STATES = ['published', 'partly_published', 'not_published', 'nothing_in_config'] as const;
 const tags = list(text);
 
 /**
@@ -48,10 +49,26 @@ const matches = optional(nullable(list(id)));
 /** A tag condition: internal tags, and the same tags as references if the export has them. */
 const condition = { all_tags: tags, any_tags: tags, no_tags: tags, tag_refs: tagRefs };
 
+/** The state of an ID, null when nothing is named or the thing has no ID field. Absent in older exports. */
+const idState = optional(nullable(referenceState));
+
 const cost = object({
 	item: nullable(key),
 	item_id: nullable(id),
+	item_reference_state: idState,
 	items: nullable(list(key)),
+	/** The things of `items`, in the same order. */
+	item_refs: optional(
+		nullable(
+			list(
+				object({
+					item: ignored,
+					item_id: nullable(id),
+					reference_state: oneOf([...REFERENCE_STATES, 'no_text'])
+				})
+			)
+		)
+	),
 	...condition,
 	matches,
 	quantity: nullable(count)
@@ -77,6 +94,7 @@ const items = object({
 			via_kind: nullable(oneOf(VIA_KINDS)),
 			via: nullable(key),
 			via_id: nullable(id),
+			via_reference_state: idState,
 			match: nullable(oneOf(MATCHES)),
 			level: nullable(count),
 			quantity: nullable(count),
@@ -181,6 +199,8 @@ const quests = object({
 			type_name: optional(nullable(oneOf(Object.keys(OBJECTIVE_WORDS) as ObjectiveWord[]))),
 			target_tag_refs: tagRefs,
 			target_matches: matches,
+			/** What the list leaves out. Only checked: the website does not tell the cases apart. */
+			target_match_state: optional(nullable(oneOf(MATCH_STATES))),
 			hint_args: optional(nullable(list(hintArg))),
 			hint_key: ignored,
 			stage: count,
@@ -190,6 +210,7 @@ const quests = object({
 			character_id: nullable(id),
 			target_item: nullable(key),
 			target_item_id: nullable(id),
+			target_item_reference_state: idState,
 			progression: nullable(key),
 			level: nullable(count)
 		})
@@ -323,7 +344,18 @@ const glossary = object({ key, group: ignored });
 const ownerId: Decoder<string> = (v, at, ctx) =>
 	typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx);
 
-export const localization = object({ dataset: key, id: ownerId, field: key, key: ignored, text });
+/** What the original itself shows about a text. Such a text is never shown. */
+export const TEXT_STATES = ['unfinished', 'internal_text', 'internal_name'] as const;
+export const localization = object({
+	dataset: key,
+	id: ownerId,
+	field: key,
+	key: ignored,
+	text,
+	text_state: optional(nullable(oneOf(TEXT_STATES))),
+	text_state_reason: ignored,
+	text_state_evidence: ignored
+});
 
 export const DATASETS = {
 	items,

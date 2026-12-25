@@ -390,3 +390,38 @@ export function withReferences(f: Fixture): void {
 			else rows.push({ dataset: 'objectives', id, field: 'hint', key: 'IntKey_9', text });
 		});
 }
+
+/** Adds what the final exports of schema 47 state about IDs, choices, matches and texts. */
+export function withStates(f: Fixture): void {
+	withReferences(f);
+	const lamp = f.datasets.items![1]!;
+	const costs = [
+		...lamp.acquisition[0].costs,
+		f.datasets.shops![0]!.stock[0].costs[0],
+		f.datasets.recipes![0]!.options[0].costs[0]
+	];
+	for (const c of costs)
+		Object.assign(c, { item_reference_state: c.item_id === null ? null : 'resolved', item_refs: null });
+	costs[1].item_refs = [
+		{ item: 'int_a', item_id: 11, reference_state: 'resolved' },
+		{ item: 'int_b', item_id: null, reference_state: 'unavailable' }
+	];
+	lamp.acquisition[0].via_reference_state = 'resolved';
+	Object.assign(lamp.acquisition[1], { via_id: null, via_reference_state: 'unavailable' });
+	const [one, two, three] = f.datasets.quests![0]!.objectives;
+	for (const o of [one, two, three])
+		Object.assign(o, { target_item_reference_state: o.target_item_id ? 'resolved' : null, target_match_state: null });
+	two.target_match_state = 'not_published';
+	for (const o of [one, two])
+		for (const a of o.hint_args)
+			a.basis = ['not_given', 'unknown'].includes(a.reference_state) ? null : 'inferred';
+	const tag = { role: 'any', reference_state: 'resolved', tag: 'int_tag' };
+	f.datasets.characters![0]!.gifts.like[0].tag_refs = [tag];
+	f.datasets.characters![0]!.gifts.like[0].matches = [11];
+	f.datasets.reward_tables![0]!.entries.push({
+		...cost({ item: null, item_id: null, any_tags: ['int_tag'], quantity: 1 }),
+		position: 1,
+		matches: [11],
+		tag_refs: [tag]
+	});
+}

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type {
 	EntityRef,
@@ -47,10 +48,24 @@ function statedQuantity(
 /** Splits a text at its named gaps: even positions are words, odd positions are names. */
 const splitGaps = (text: string) => text.split(/\{([^{}]*)\}/);
 
+/** SHA-256 of a text, whatever its case and spacing. */
+export const digest = (text: string) =>
+	createHash('sha256').update(text.trim().replace(/\s+/g, ' ').toUpperCase()).digest('hex');
+
+/**
+ * Whole texts of the game that are not meant for players, for packages that do not state it.
+ * Only digests: the texts are unpublished and must not be written down in this repository.
+ */
+const INTERNAL_TEXTS: ReadonlySet<string> = new Set([
+	'e535081d48469d5b3c3a29cce804a5a498307e91d35ddd601306f323b3eca5db'
+]);
+
 /** Why a text is not shown, or null when it can be. */
-export function textProblem(text: string): string | null {
+export function textProblem(text: string, internal = INTERNAL_TEXTS): string | null {
 	if (text.trim() === '') return 'empty';
 	if (/\[(TEMP|DO NOT TRANSLATE)\]/i.test(text)) return 'marked_unfinished';
+	if (/\bTEMP (FOR |PLACEHOLDER)|^\s*TEMP\s*$/.test(text) || internal.has(digest(text)))
+		return 'marked_unfinished';
 	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
 	// The export does not say what fills a placeholder; its name is internal.
 	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
@@ -111,6 +126,23 @@ export function project(
 	): Target => {
 		if (state !== 'resolved') return { state };
 		const target = byId(id, true, where, type);
+		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
+		return target;
+	};
+
+	/** For fields that state it only in newer exports. The state and the ID must agree. */
+	const byIdState = (
+		state: ReferenceState | null | undefined,
+		id: number | null,
+		named: boolean,
+		where: string,
+		...allowed: EntityType[]
+	): Target => {
+		if (state == null) return byId(id, named, where, ...allowed);
+		if ((state === 'resolved') !== (id !== null))
+			throw new Rejected('reference_contradicts_its_state', where);
+		if (state !== 'resolved') return { state };
+		const target = byId(id, named, where, ...allowed);
 		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
 		return target;
 	};
@@ -193,12 +225,23 @@ export function project(
 		if (c.item !== null || c.item_id !== null)
 			return {
 				kind: 'target',
-				target: byId(c.item_id, true, where, 'item'),
+				target: byIdState(c.item_reference_state, c.item_id, true, where, 'item'),
 				conditional,
 				tags,
 				quantity: amount
 			};
-		if (c.items !== null) return { kind: 'choice', options: c.items.length, quantity: amount };
+		if (c.items !== null) {
+			if (c.item_refs && c.item_refs.length !== c.items.length)
+				throw new Rejected('item_references_do_not_match_items', where);
+			const items =
+				c.item_refs?.map((r) =>
+					// An item without any text has no name to show and gets no link either.
+					r.reference_state === 'no_text'
+						? ({ state: 'unresolved' } as const)
+						: byIdState(r.reference_state, r.item_id, true, where, 'item')
+				) ?? null;
+			return { kind: 'choice', options: c.items.length, items, quantity: amount };
+		}
 		return conditional
 			? { kind: 'condition', tags, matches: publicItems(c.matches, where), quantity: amount }
 			: { kind: 'target', target: NOT_GIVEN, conditional, tags, quantity: amount };
@@ -210,8 +253,30 @@ export function project(
 		if (!table) throw new Rejected('reward_table_is_missing', where);
 		return [...table.entries]
 			.sort((a, b) => a.position - b.position)
-			// Their older `matches` may name items that are not published: not used until defined.
-			.map((e) => slot({ ...e, matches: undefined }, 'reward_tables[].entries[]'));
+			.map((e) => {
+				// Older packages name items here that they do not have. Then the list is not used at all.
+				const usable = e.tag_refs != null && e.matches?.every((id) => types.get(id) === 'item');
+				return slot(
+					{
+						...e,
+						item_reference_state: undefined,
+						item_refs: undefined,
+						matches: usable ? e.matches : undefined
+					},
+					'reward_tables[].entries[]'
+				);
+			});
+	};
+
+	/** Why a list is empty or short stays here: it would tell what is not published. */
+	const objectiveMatches = (ids: number[] | null | undefined, state: string | null | undefined) => {
+		const where = 'quests[].objectives[].target_matches[]';
+		if (state != null || (state === null && ids != null)) {
+			const listed = state === 'published' || state === 'partly_published';
+			if (state === null || ids == null || listed !== ids.length > 0)
+				throw new Rejected('matches_contradict_their_state', where);
+		}
+		return publicItems(ids, where);
 	};
 
 	const entities: WebEntity[] = [];
@@ -237,7 +302,7 @@ export function project(
 					via:
 						a.via_kind === 'progression'
 							? progressionTarget(a.via, where)
-							: byId(a.via_id, a.via !== null, where, 'character', 'item', 'recipe', 'quest'),
+							: byIdState(a.via_reference_state, a.via_id, a.via !== null, where, 'character', 'item', 'recipe', 'quest'),
 					match: a.match ?? 'not_given',
 					level: a.level,
 					quantity: quantity(a.quantity),
@@ -317,11 +382,11 @@ export function project(
 							? ('unknown' as const)
 							: OBJECTIVE_WORDS[o.type_name],
 				targetTags: tagList(o.target_tag_refs, null, 'quests[].objectives[].target_tag_refs[]'),
-				targetMatches: publicItems(o.target_matches, 'quests[].objectives[].target_matches[]'),
+				targetMatches: objectiveMatches(o.target_matches, o.target_match_state),
 				hintArgs: o.hint_args?.map(hintArg) ?? null,
 				target:
 					o.target_item !== null || o.target_item_id !== null
-						? byId(o.target_item_id, true, 'quests[].objectives[]', 'item')
+						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')
 						: o.character !== null || o.character_id !== null
 							? byId(o.character_id, true, 'quests[].objectives[]', 'character')
 							: progressionTarget(o.progression, 'quests[].objectives[]'),
@@ -478,10 +543,11 @@ export function project(
 			const gaps = splitGaps(clean);
 			// Hints keep their gaps as positions; what is left between them is checked like any text.
 			const isTemplate = t.dataset === 'objectives' && gaps.length > 1;
-			const problem = isTemplate
+			// The export's own word first; the rest also covers packages without it.
+			const problem = t.text_state ?? (isTemplate
 				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
 				: (textProblem(clean) ??
-					(internalNames.has(clean) ? 'looks_like_internal_name' : null));
+					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
 			if (t.dataset === 'tags' && t.field === 'name') {
 				const label = labelNumbers.get(t.id);
 				if (label === undefined) withhold('owner_not_published');

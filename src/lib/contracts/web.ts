@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 3;
+export const PROJECTION_VERSION = 4;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -72,8 +72,8 @@ export type Quantity = { state: 'given'; value: number } | { state: 'not_given' 
 export type Slot =
 	/** `conditional`: a condition is named too. How it combines with the target is not confirmed. */
 	| { kind: 'target'; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }
-	/** One of several things; the export does not identify them by ID. */
-	| { kind: 'choice'; options: number; quantity: Quantity }
+	/** One of several things. `items` null: the export only gives their number. */
+	| { kind: 'choice'; options: number; items: Target[] | null; quantity: Quantity }
 	/**
 	 * Anything that meets a condition. `matches` are the published items that do: null is not given,
 	 * an empty list means no published item, not that nothing in the game does.

@@ -73,7 +73,12 @@ export const sample: WebProjection = {
 					quantity: unknown,
 					costs: [
 						{ kind: 'target', target: to('item', '1'), conditional: false, tags: null, quantity: amount(4) },
-						{ kind: 'choice', options: 3, quantity: amount(1) },
+						{
+							kind: 'choice',
+							options: 3,
+							items: [to('item', '1'), to('item', '2'), { state: 'unavailable' }],
+							quantity: amount(1)
+						},
 						{
 							kind: 'condition',
 							tags: [
@@ -178,7 +183,7 @@ export const sample: WebProjection = {
 					station: { state: 'unresolved' },
 					costs: [
 						{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(4) },
-						{ kind: 'choice', options: 3, quantity: amount(1) }
+						{ kind: 'choice', options: 3, items: null, quantity: amount(1) }
 					]
 				}
 			]

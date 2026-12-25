@@ -70,7 +70,7 @@ describe('display', () => {
 	});
 	it('does not name what a choice or condition stands for', () => {
 		const quantity = { state: 'not_given' } as const;
-		expect(slotText({ kind: 'choice', options: 3, quantity }, m)).toContain('3');
+		expect(slotText({ kind: 'choice', options: 3, items: null, quantity }, m)).toContain('3');
 		expect(slotText({ kind: 'condition', tags: null, matches: null, quantity }, m)).toBe(m.condition);
 	});
 });

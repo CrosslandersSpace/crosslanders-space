@@ -7,5 +7,5 @@ export function quantityText(quantity: Quantity, m: Messages): string {
 
 /** The words for a slot that has no single target. */
 export function slotText(slot: Exclude<Slot, { kind: 'target' }>, m: Messages): string {
-	return slot.kind === 'choice' ? m.choice(slot.options) : m.condition;
+	return slot.kind === 'choice' ? (slot.items ? m.choiceOf : m.choice)(slot.options) : m.condition;
 }

@@ -73,7 +73,22 @@ const RECORDS_PER_PAGE = 10;
 const RELATIONS_PER_PAGE = 50;
 
 const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
-const entities = new Map(sample.entities.map((e) => [entityKey(e), e]));
+/**
+ * `unavailable` would tell that something exists and is not published, so it never leaves the
+ * server: a page gets the same word as for any other thing that is not confirmed.
+ */
+export function conceal<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(conceal) as T;
+	if (typeof value !== 'object' || value === null) return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]) => [
+			k,
+			k === 'state' && v === 'unavailable' ? 'unresolved' : conceal(v)
+		])
+	) as T;
+}
+const published = conceal({ entities: sample.entities, shops: sample.shops });
+const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 
 /** One row per key: in the requested language, else in English, else in Japanese. */
 function inLocale<Row extends { locale: Locale }>(
@@ -218,8 +233,8 @@ export function readPage(
 	if (recordType) {
 		const all: ListRecord[] =
 			recordType === 'shop'
-				? sample.shops
-				: sample.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType);
+				? published.shops
+				: published.entities.filter((e): e is WebCollection | WebRecipe => e.type === recordType);
 		const found = slice(all, page, RECORDS_PER_PAGE);
 		if (!found) return null;
 		const own = found.rows.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
@@ -234,7 +249,7 @@ export function readPage(
 	const linkType = LINKS[view.id];
 	if (!linkType) return page === 1 ? { kind: 'not_connected' } : null;
 	const { texts } = indexOf(locale);
-	const all = sample.entities.filter((e) => e.type === linkType);
+	const all = published.entities.filter((e) => e.type === linkType);
 	const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
 	const found = slice(named, page, LINKS_PER_PAGE);
 	if (!found) return null;

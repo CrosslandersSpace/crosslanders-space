@@ -2,6 +2,7 @@
 	import type { Slot } from '../contracts/web.ts';
 	import { quantityText, slotText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Matches from './Matches.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -18,6 +19,7 @@
 				{slotText(slot, page.m)}
 			{/if}
 			{quantityText(slot.quantity, page.m)}
+			{#if slot.kind === 'choice' && slot.items}<Matches targets={slot.items} {page} />{/if}
 			{#if slot.kind !== 'choice'}
 				<Tags
 					tags={slot.tags}

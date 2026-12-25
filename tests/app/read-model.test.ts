@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
-import { groupRelations, readPage } from '../../src/lib/server/read-model/read.ts';
+import { conceal, groupRelations, readPage } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
@@ -59,6 +59,17 @@ describe('read model', () => {
 					else expect(g.paging.page).toBe(1);
 			}
 		expect(seen.sort((a, b) => a - b)).toEqual(uses.map((_, i) => i));
+	});
+
+	it('never sends the word for something that exists but is not published', () => {
+		expect(JSON.stringify(sample)).toContain('unavailable');
+		for (const v of VIEWS)
+			for (const id of [null, '1', '2', '3', '4'])
+				expect(JSON.stringify(readPage(v, id, 'en'))).not.toContain('unavailable');
+		expect(conceal([{ state: 'unavailable' }, { state: 'not_given' }])).toEqual([
+			{ state: 'unresolved' },
+			{ state: 'not_given' }
+		]);
 	});
 
 	it('has no page for a list or a page that does not exist', () => {

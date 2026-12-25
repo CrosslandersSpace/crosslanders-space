@@ -97,7 +97,7 @@ describe('conditions', () => {
 		const amount = { state: 'given', value: 2 };
 		expect(get(await accepted(), 'item', '12').acquisition[0]!.costs).toEqual([
 			{ kind: 'target', target: ref('item', '11'), conditional: false, tags: null, quantity: amount },
-			{ kind: 'choice', options: 2, quantity: amount },
+			{ kind: 'choice', options: 2, items: null, quantity: amount },
 			{ kind: 'condition', tags: null, matches: null, quantity: amount }
 		]);
 	});
