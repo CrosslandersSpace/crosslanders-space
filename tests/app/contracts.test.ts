@@ -3,7 +3,7 @@ import { entityPath, targetDisplay } from '../../src/lib/contracts/links.ts';
 import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
-import { quantityText, slotText } from '../../src/lib/display.ts';
+import { aimsAtCondition, quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -68,6 +68,15 @@ describe('display', () => {
 		expect(quantityText({ state: 'not_given' }, m)).toBe(m.quantityUnknown);
 		expect(quantityText({ state: 'not_given' }, m)).not.toMatch(/\d/);
 		expect(quantityText({ state: 'given', value: 0 }, m)).toBe('×0');
+	});
+	it('calls a goal a condition only when one is stated and nothing is named', () => {
+		const targetTags = [{ role: 'any', state: 'no_text' } as const];
+		const target = { state: 'not_given' } as const;
+		expect(aimsAtCondition({ target, targetTags })).toBe(true);
+		expect(aimsAtCondition({ target, targetTags: [] })).toBe(false);
+		expect(aimsAtCondition({ target, targetTags: null })).toBe(false);
+		expect(aimsAtCondition({ target: { state: 'unresolved' }, targetTags })).toBe(false);
+		expect(aimsAtCondition({ target: { state: 'resolved', ref }, targetTags })).toBe(false);
 	});
 	it('does not name what a choice or condition stands for', () => {
 		const quantity = { state: 'not_given' } as const;

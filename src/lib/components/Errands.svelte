@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { quantityText } from '../display.ts';
+	import { aimsAtCondition, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
 	import Slots from './Slots.svelte';
@@ -24,7 +24,8 @@
 			<ul>
 				{#each errand.objectives as o (o.position)}
 					<li>
-						{m.objectiveKind[o.kind]}: <TargetLink target={o.target} {page} />
+						{m.objectiveKind[o.kind]}:
+						{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
 						{quantityText(o.quantity, m)}
 						<Tags tags={o.targetTags} {page} />
 					</li>

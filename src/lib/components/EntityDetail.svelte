@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { LabelRef } from '../contracts/web.ts';
-	import { quantityText } from '../display.ts';
+	import { aimsAtCondition, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import HintText from './HintText.svelte';
@@ -112,7 +112,8 @@
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
 			<p>
-				{m.target}: <TargetLink target={o.target} {page} />
+				{m.target}:
+				{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
 				{quantityText(o.quantity, m)}
 			</p>
 			<Tags tags={o.targetTags} matches={o.targetMatches} {page} />
