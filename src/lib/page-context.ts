@@ -43,11 +43,11 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		);
 		// A finished hint in the reader's language, or failing that whichever language exists.
 		if (finished && (!finished.fallback || !template))
-			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback }] };
+			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
 		if (!template) return null;
 		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
 			if ('ref' in arg) return textOf(arg.ref, 'name');
-			const label = labelOf(arg);
+			const label = labelOf({ state: 'resolved', label: arg.label });
 			return 'text' in label ? label : null;
 		});
 	};

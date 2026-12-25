@@ -169,7 +169,11 @@ export function project(
 		if (state !== 'resolved') return { state };
 		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
 			throw new Rejected('resolved_reference_is_missing', where);
-		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef(state, ref.id, where);
+		// Inferred whether or not the export says so; see HintArg.
+		const inferred = <T extends LabelRef | Target>(found: T) =>
+			found.state === 'resolved' ? { ...found, basis: 'inferred' as const } : found;
+		if (ref.dataset === 'tags' && ref.field === 'name')
+			return inferred(labelRef(state, ref.id, where)) as HintArg;
 		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
 		const target =
 			ref.dataset === 'progressions'
@@ -179,7 +183,7 @@ export function project(
 			problems.hold('unknown_value', `${where}.ref`);
 			return { state: 'unknown' };
 		}
-		return target;
+		return inferred(target) as HintArg;
 	};
 
 	const slot = (c: Cost, where: string): Slot => {

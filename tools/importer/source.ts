@@ -154,6 +154,8 @@ type ObjectiveWord = keyof typeof OBJECTIVE_WORDS;
 const hintArg = object({
 	name: key,
 	source: ignored,
+	/** Absent in older exports. Another word than this is held: it could claim a confirmation. */
+	basis: optional(nullable(oneOf(['inferred']))),
 	reference_state: labelState,
 	ref: nullable(object({ dataset: key, id: (v, at, ctx) => ownerId(v, at, ctx), field: key }))
 });

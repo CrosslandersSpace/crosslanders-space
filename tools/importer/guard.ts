@@ -19,6 +19,7 @@ const WORDS = new Set<string>([
 	...web.TEXT_FIELDS,
 	...web.TEXT_PARTS,
 	'shop',
+	'inferred',
 	'resolved',
 	'unresolved',
 	'unavailable',

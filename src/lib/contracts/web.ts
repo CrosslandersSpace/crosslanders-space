@@ -6,7 +6,7 @@
  */
 import type { Locale } from './locales.ts';
 
-export const PROJECTION_VERSION = 2;
+export const PROJECTION_VERSION = 3;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -56,8 +56,14 @@ export type Tag = LabelRef & { role: (typeof TAG_ROLES)[number] };
 /** null: this export does not describe the condition. An empty list: there is none. */
 export type Tags = Tag[] | null;
 
-/** What fills a gap in a hint: the name of an entity, a label, or a stated reason why not. */
-export type HintArg = { state: 'resolved'; ref: EntityRef } | LabelRef;
+/**
+ * What fills a gap in a hint: the name of an entity, a label, or a stated reason why not.
+ * No export says what the game itself fills in, so everything here is inferred. There is no word
+ * for a confirmed one until somebody defines how it is confirmed.
+ */
+export type HintArg =
+	| (({ ref: EntityRef } | { label: number }) & { state: 'resolved'; basis: 'inferred' })
+	| LabelGap;
 
 /** A missing quantity is unknown: never 0 and never 1. */
 export type Quantity = { state: 'given'; value: number } | { state: 'not_given' };

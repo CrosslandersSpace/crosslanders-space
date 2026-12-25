@@ -93,7 +93,10 @@ describe('quests', () => {
 	it('keep every state of a hint argument', async () => {
 		const p = await accepted();
 		const objectives = get(p, 'quest', '31').objectives;
-		expect(objectives[0]!.hintArgs).toEqual([item('12'), label(p)]);
+		expect(objectives[0]!.hintArgs).toEqual([
+			{ ...item('12'), basis: 'inferred' },
+			{ ...label(p), basis: 'inferred' }
+		]);
 		expect(objectives[1]!.hintArgs!.map((a) => a.state)).toEqual([
 			'several',
 			'no_text',
@@ -103,6 +106,20 @@ describe('quests', () => {
 			'unknown'
 		]);
 		expect(objectives[2]!.hintArgs).toBeNull();
+	});
+
+	it.each([['said'], ['not said'], ['null']])('mark hint arguments as inferred when it is %s', async (how) => {
+		const p = await accepted((f) => {
+			for (const a of f.datasets.quests![0]!.objectives[0].hint_args)
+				if (how !== 'not said') a.basis = how === 'said' ? 'inferred' : null;
+		});
+		const args = get(p, 'quest', '31').objectives[0]!.hintArgs!;
+		expect(args.map((a) => 'basis' in a && a.basis)).toEqual(['inferred', 'inferred']);
+	});
+
+	it('hold a claim that an argument is confirmed', async () => {
+		const { report } = await load((f) => (f.datasets.quests![0]!.objectives[0].hint_args[0].basis = 'confirmed'));
+		expect(report.status).toBe('held');
 	});
 
 	it('hold a state nobody defined', async () => {

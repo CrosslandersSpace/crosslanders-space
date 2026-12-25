@@ -134,7 +134,7 @@ export const sample: WebProjection = {
 			repeatRule: 'unknown',
 			errandGroup: { state: 'resolved', label: 2 },
 			objectives: [
-				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', ref: { type: 'item', id: '1' } }], target: to('item', '1'), level: null, quantity: amount(6) },
+				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '1' } }], target: to('item', '1'), level: null, quantity: amount(6) },
 				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], target: { state: 'unresolved' }, level: null, quantity: unknown }
 			],
 			completionRequires: [{ stage: 1, target: to('quest', '5'), conditional: false, tags: null, quantity: amount(1) }],

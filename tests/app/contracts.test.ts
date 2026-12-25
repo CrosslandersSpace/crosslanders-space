@@ -76,12 +76,12 @@ describe('display', () => {
 });
 
 describe('hints', () => {
-	const lamp = { state: 'resolved', ref: { type: 'item', id: '12' } } as const;
+	const lamp = { state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '12' } } as const;
 	const name = () => ({ text: 'Lamp', fallback: null });
 	it('are complete only when every gap has a name', () => {
 		expect(fillTemplate(['Bring ', 0], [lamp], null, name)).toEqual({
 			complete: true,
-			parts: [{ text: 'Bring ', fallback: null }, { text: 'Lamp', fallback: null }]
+			parts: [{ text: 'Bring ', fallback: null, inferred: false }, { text: 'Lamp', fallback: null, inferred: true }]
 		});
 		expect(fillTemplate([0], [lamp], null, () => null)).toEqual({
 			complete: false,

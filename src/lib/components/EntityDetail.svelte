@@ -73,7 +73,9 @@
 	{#each entity.objectives as o (o.position)}
 		<p>
 			{m.stage}
-			{o.stage + 1} – {m.objectiveKind[o.kind]}: <HintText quest={entity} objective={o} {page} />
+			{o.stage + 1} – {m.objectiveKind[o.kind]}: </p>
+		<HintText quest={entity} objective={o} {page} />
+		<p>
 			– <TargetLink target={o.target} {page} />
 			{quantityText(o.quantity, m)}
 		</p>

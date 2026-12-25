@@ -5,17 +5,24 @@
 	let { quest, objective, page }: { quest: WebQuest; objective: Objective; page: PageContext } =
 		$props();
 	const hint = $derived(page.hintOf(quest, objective));
+	const fallback = $derived(
+		hint?.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null)
+	);
+	const inferred = $derived(hint?.parts.some((p) => 'text' in p && p.inferred));
 </script>
 
+<!-- The parts stay on one line: a space between them would change the text. -->
 {#if hint}
-	{#each hint.parts as part, i (i)}
-		{#if 'text' in part}
-			{part.text}{#if part.fallback}<small>[{part.fallback}]</small>{/if}
-		{:else}
-			<span class="unknown">[{page.m.gap[part.gap]}]</span>
-		{/if}
-	{/each}
-	{#if !hint.complete}<small>({page.m.incompleteHint})</small>{/if}
+	<p class="hint" lang={fallback}>
+		{#each hint.parts as part, i (i)}{#if !('text' in part)}<span class="unknown"
+					>[{page.m.gap[part.gap]}]</span
+				>{:else if part.inferred}<span class="inferred">{part.text}</span
+				>{:else}{part.text}{/if}{/each}
+		{#if fallback}<small>[{fallback}]</small>{/if}
+	</p>
+	<!-- In words, not only by the underline, so that everyone gets it. -->
+	{#if inferred}<p class="note">{page.m.inferredHint}</p>{/if}
+	{#if !hint.complete}<p class="note">{page.m.incompleteHint}</p>{/if}
 {:else}
-	<span class="unknown">{page.m.unknown}</span>
+	<p class="unknown">{page.m.unknown}</p>
 {/if}
