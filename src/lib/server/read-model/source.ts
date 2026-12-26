@@ -16,6 +16,7 @@ import type {
 	WebRelease,
 	WebShop
 } from '../../contracts/web.ts';
+import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
 import type { NameSearch } from './search.ts';
 
@@ -23,17 +24,11 @@ import type { NameSearch } from './search.ts';
 export type Window = { list: string | null; page: number; size: number };
 /** One page of a list, empty if there is no such page, and the length of the whole list. */
 export type Cut<Row> = { total: number; rows: Row[] };
-/**
- * What names an entity in the data and is not in its own record. `quest`: in an objective; `completion`: as
- * a quest that completion refers to; `harvest`: as the tool. A name that is alike is never a reason.
- */
-export const BACKLINKS = ['quest', 'completion', 'offering', 'harvest', 'tournament', 'collection', 'collection_reward'] as const;
-export type BacklinkKind = (typeof BACKLINKS)[number];
-/** `state`: of the claim that names the entity; null: it is no claim. `at`: place in the list of a type without own pages. */
-export type Backlink = { ref: EntityRef; state: ClaimState | null; at: number | null };
+/** A record that names the entity of a page. `at`: place in the list of a type without own pages. */
+export type Backlink = { ref: EntityRef; state: ClaimState | null; condition: ReferenceCondition | null; at: number | null };
 export type Backlinks = {
 	/** Kinds that cannot be are left out. */
-	backlinks?: Partial<Record<BacklinkKind, Cut<Backlink>>>;
+	backlinks?: Partial<Record<ReferenceKind, Cut<Backlink>>>;
 	/** Of a merchant: all shops in order, because a page of the list ends by their offers. Else empty. */
 	shops?: { position: number; offers: number; own: boolean }[];
 };
@@ -103,6 +98,8 @@ export interface PageSource {
 	questKinds(): Promise<Partial<Record<WebQuest['questKind'], number>>>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
+	/** `aims`: the quests with an objective that names the progression. */
+	progressionRecords(ids: string[]): Promise<{ record: WebProgression; aims: EntityRef[] }[]>;
 	errandOutline(): Promise<{ id: string; list: LabelRef }[]>;
 	errands(ids: string[]): Promise<ErrandList['errands']>;
 	/** Items that have this system, each with this one only. */

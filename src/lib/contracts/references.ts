@@ -1,0 +1,95 @@
+import type { Claim, ClaimState } from './systems.ts';
+import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
+
+/**
+ * How a record names another one, for the page of the named one. Only what that page does not have in its
+ * own record. `quest`: in an objective; `completion`: as a quest that completion refers to; `recipe`: among
+ * the materials; `harvest`: as the tool; `sale`: as what selling gives. A name that is alike is never a reason.
+ */
+export const REFERENCE_KINDS = [
+	'quest',
+	'completion',
+	'recipe',
+	'offering',
+	'harvest',
+	'tournament',
+	'collection',
+	'collection_reward',
+	'sale'
+] as const;
+export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
+
+/** Why it is not simply this thing: a condition stands beside it, it is one of several, or it only meets a condition. */
+export type ReferenceCondition = { kind: 'target' | 'condition'; tags: Tags } | { kind: 'choice'; options: number };
+/** A record that names a thing twice in one way has one row for it. */
+export type ReferenceRow = {
+	kind: ReferenceKind;
+	from: EntityRef;
+	to: EntityRef;
+	/** Of the claim that names it. null: it is no claim. */
+	state: ClaimState | null;
+	/** Only of a recipe. null: named without a condition. */
+	condition: ReferenceCondition | null;
+	/** Of a collection: its place in the list of all of them, which is where it is shown. */
+	listPosition: number | null;
+};
+
+type Named = Target | { state: string } | null | undefined;
+const keyOf = (ref: EntityRef) => `${ref.type}|${ref.id}`;
+
+/** The things that a slot can be, the most direct naming first. */
+function* named(slots: Slot[]): Generator<[Named, ReferenceCondition | null]> {
+	for (const s of slots) if (s.kind === 'target' && !s.conditional) yield [s.target, null];
+	for (const s of slots) if (s.kind === 'target' && s.conditional) yield [s.target, { kind: 'target', tags: s.tags }];
+	for (const s of slots) if (s.kind === 'choice') for (const t of s.items ?? []) yield [t, { kind: 'choice', options: s.options }];
+	for (const s of slots) if (s.kind === 'condition') for (const t of s.matches ?? []) yield [t, { kind: 'condition', tags: s.tags }];
+}
+
+/** All of them, in the order of the records that name something. */
+export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
+	const rows: ReferenceRow[] = [];
+	let collections = 0;
+	for (const e of entities) {
+		const seen = new Set<string>();
+		const add = (kind: ReferenceKind, target: Named, types: EntityRef['type'][], more: Partial<ReferenceRow> = {}) => {
+			if (!target || !('ref' in target) || !types.includes(target.ref.type)) return;
+			const { type, id } = target.ref;
+			const key = `${kind}|${keyOf(target.ref)}`;
+			if (seen.has(key)) return;
+			seen.add(key);
+			rows.push({ kind, from: { type: e.type, id: e.id }, to: { type, id }, state: null, condition: null, listPosition: null, ...more });
+		};
+		const claimed = <T>(claim: Claim<T>, targetsOf: (value: T) => Named[], use: (target: Named, state: ClaimState) => void) => {
+			if (claim.value !== null) for (const target of targetsOf(claim.value)) use(target, claim.state);
+		};
+		if (e.type === 'quest') {
+			// The page of a person lists the quests that they give already.
+			const giver = e.giver.state === 'resolved' ? keyOf(e.giver.ref) : null;
+			const isGiver = (t: Named) => !!t && 'ref' in t && keyOf(t.ref) === giver;
+			for (const { target, things } of e.objectives) {
+				// The uses of an item have the quests that aim at it already.
+				if (!isGiver(target)) add('quest', target, ['character', 'progression']);
+				for (const thing of things ?? [])
+					if ('target' in thing && !isGiver(thing.target)) add('quest', thing.target, ['character', 'item', 'progression']);
+			}
+			for (const { target } of e.completionRequires ?? []) add('completion', target, ['quest']);
+		} else if (e.type === 'item') {
+			for (const o of e.systems?.offering ?? [])
+				claimed(o.recipients, (v) => v.recipients, (t, state) => add('offering', t, ['character'], { state }));
+			for (const h of e.systems?.harvestSource ?? [])
+				claimed(h.tool, (tool) => [tool], (t, state) => add('harvest', t, ['item'], { state }));
+			for (const slot of e.sell.flat()) if (slot.kind === 'target' && !slot.conditional) add('sale', slot.target, ['item']);
+		} else if (e.type === 'recipe') {
+			for (const [target, condition] of named(e.options.flatMap((o) => o.costs))) add('recipe', target, ['item'], { condition });
+		} else if (e.type === 'tournament') {
+			claimed(e.rewards, (places) => places.flatMap((p) => p.rewards ?? []).map((slot) => (slot.kind === 'target' ? slot.target : null)), (t, state) =>
+				add('tournament', t, ['item'], { state })
+			);
+		} else if (e.type === 'collection') {
+			const listPosition = collections++;
+			for (const target of e.items ?? []) add('collection', target, ['item'], { listPosition });
+			for (const { target } of e.rewards ?? []) add('collection_reward', target, ['item'], { listPosition });
+		}
+	}
+	return rows;
+}

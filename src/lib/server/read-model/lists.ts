@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
 import {
 	ACQUISITION_METHODS,
@@ -12,7 +13,7 @@ import {
 	type WebShop
 } from '../../contracts/web.ts';
 import type { BacklinkGroups, CharacterPage, CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
-import { BACKLINKS, type Backlink, type BacklinkKind, type Backlinks, type CharacterDetail, type Cut, type ItemDetail, type ProgressionOutline, type QuestDetail, type Window } from './source.ts';
+import type { Backlink, Backlinks, CharacterDetail, Cut, ItemDetail, ProgressionOutline, QuestDetail, Window } from './source.ts';
 
 /* How lists are ordered, grouped and cut into pages, wherever the records come from. */
 
@@ -172,17 +173,17 @@ export function cutQuest({ objectives, ...rest }: WebQuest, window: Window): Que
 }
 
 /** All that names an entity, one page of each kind. */
-export const cutBacklinks = (all: Partial<Record<BacklinkKind, Backlink[]>>, window: Window): Backlinks['backlinks'] =>
+export const cutBacklinks = (all: Partial<Record<ReferenceKind, Backlink[]>>, window: Window): Backlinks['backlinks'] =>
 	Object.fromEntries(Object.entries(all).map(([kind, rows]) => [kind, cut(rows, `in-${kind}`, window)]));
 
 /** null: there is no such page. `named`: the list of the address is one of these. */
 function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Window): (BacklinkGroups & { named: boolean }) | null {
-	const groups = BACKLINKS.flatMap((kind) => {
+	const groups = REFERENCE_KINDS.flatMap((kind) => {
 		const found = backlinks[kind];
 		if (!found || found.total === 0) return [];
 		const key = `in-${kind}`;
 		const paging = pagingOf(found.total, pageIn(key, window), window.size);
-		const rows = found.rows.map(({ ref, state, at }) => ({ ref, state, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
+		const rows = found.rows.map(({ ref, state, condition, at }) => ({ ref, state, condition, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
 		return [paging && { key, kind, total: found.total, rows, paging }];
 	});
 	if (groups.includes(null)) return null;

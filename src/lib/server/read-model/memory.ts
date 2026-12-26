@@ -1,4 +1,5 @@
 import { conceal } from '../../contracts/conceal.ts';
+import { referencesOf, type ReferenceRow } from '../../contracts/references.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
@@ -11,11 +12,10 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../contracts/web.ts';
-import { indexBacklinks } from './backlinks.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
+import type { Backlink, EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -70,7 +70,17 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		};
 	};
 
-	let backlinks: ReturnType<typeof indexBacklinks> | undefined;
+	/** Made when the first page asks for them. */
+	let references: Map<string, ReferenceRow[]> | undefined;
+	const referencesTo = (ref: EntityRef) =>
+		(references ??= Map.groupBy(referencesOf(published.entities), (r) => entityKey(r.to))).get(entityKey(ref)) ?? [];
+	const backlinksOf = (ref: EntityRef) =>
+		Object.fromEntries(
+			[...Map.groupBy(referencesTo(ref), (r) => r.kind)].map(([kind, rows]) => [
+				kind,
+				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
+			])
+		);
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -95,7 +105,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
 			const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
 			const more = {
-				backlinks: cutBacklinks((backlinks ??= indexBacklinks(published.entities)).get(entityKey(e)) ?? {}, window),
+				backlinks: cutBacklinks(backlinksOf(e), window),
 				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]! })) : []
 			};
 			return { ...(e.type === 'item' ? cutItem(e, window) : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
@@ -125,6 +135,13 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
 		progressions: async () => progressions,
+		progressionRecords: async (ids) =>
+			ids.flatMap((id) => {
+				const record = entityOf({ type: 'progression', id });
+				return record?.type === 'progression'
+					? [{ record, aims: referencesTo(record).flatMap((r) => (r.kind === 'quest' ? [r.from] : [])) }]
+					: [];
+			}),
 		errandOutline: async () => quests.filter(isErrand).map(({ id, errandGroup }) => ({ id, list: errandGroup })),
 		errands: async (ids) =>
 			ids.flatMap((id): ErrandList['errands'] => {

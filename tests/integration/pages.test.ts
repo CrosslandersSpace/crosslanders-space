@@ -20,10 +20,11 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
+import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { SiteSearchContent } from '../../src/lib/server/read-model/site-search.ts';
-import { BACKLINKS, type PageSource, type SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
+import type { PageSource, SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { load as loadView } from '../../src/routes/[locale]/[...path]/+page.server.ts';
 import { load as loadSearch } from '../../src/routes/[locale]/search/+page.server.ts';
@@ -110,6 +111,7 @@ function large(): WebProjection {
 	const things = many(130, (i): WebItem => ({
 		...item,
 		id: String(2000 + i),
+		sell: i > 9 ? [[{ kind: 'target', target: to('item', 2000), conditional: false, tags: null, quantity: item.uses[0]!.quantity }]] : [],
 		uses: i === 0 ? many(140, (n) => ({ ...item.uses[0]!, use: n % 3 ? 'gift' : 'craft', target: n % 3 ? to('character', 3) : to('item', 2000 + (n % 130)) })) : [],
 		acquisition: i === 1 ? many(120, (n) => ({ ...item.acquisition[0]!, method: 'craft', via: n % 7 ? to('recipe', 4000 + (n % 25)) : gaps[n % 3]! })) : []
 	}));
@@ -249,7 +251,7 @@ describe('the store and the memory give the same pages', () => {
 		const projection = large();
 		await publish(projection);
 		expect(await compare(projection, ['ja', 'fr'])).toBeGreaterThan(1000);
-		expect([...backlinksSeen].sort()).toEqual(BACKLINKS.map((kind) => `in-${kind}`).sort());
+		expect([...backlinksSeen].sort()).toEqual(REFERENCE_KINDS.map((kind) => `in-${kind}`).sort());
 	}, 300_000);
 });
 
@@ -323,6 +325,23 @@ describe('one page', () => {
 				})
 			)
 		).toBe('failed');
+	});
+
+	it('has no links back to a release from before they were stored, and everything else', async () => {
+		await publish(smallSample('1.0'));
+		await db.exec('reset role; delete from game.reference');
+		const memory = createMemorySource(smallSample('1.0'));
+		const reader = createStoreReader(async () => visitor(db));
+		await reader.read(async (stored) => {
+			for (const [view, id] of [['I02V', '1'], ['G05', '3'], ['G03', '5'], ['G08', null], ['G10', null]] as const) {
+				const read = (source: PageSource) => readPage(source, VIEWS.find((v) => v.id === view)!, id, 'en');
+				const [wanted, found] = [await read(memory), await read(stored)];
+				expect(found, view).toMatchObject({ kind: wanted!.kind });
+				if (found!.kind === 'entity') expect(found!.entity, view).toMatchObject({ id, backlinks: [] });
+				else expect(JSON.stringify(found), view).not.toMatch(/"aims":\[\{/);
+			}
+		});
+		await reader.close();
 	});
 
 	it('takes few queries, and opens and closes one connection', async () => {

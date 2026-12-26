@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { progressionAnchor } from '../contracts/links.ts';
-	import type { WebProgression } from '../contracts/web.ts';
+	import type { Target, WebProgression } from '../contracts/web.ts';
 	import { isUnplaced, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import NamingRows from './NamingRows.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -16,10 +17,11 @@
 		note = null,
 		closed = false,
 		page
-	}: { progression: WebProgression; listed?: boolean; note?: string | null; closed?: boolean; page: PageContext } = $props();
+	}: { progression: WebProgression & { aims?: Target[] }; listed?: boolean; note?: string | null; closed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
+	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
 	/** Several levels of one progression can have the same name. */
 	const repeated = (level: number) => {
 		const name = textOf('name', level)?.text;
@@ -87,4 +89,8 @@
 	</details>
 {:else}
 	{@render levels()}
+{/if}
+{#if aims.length > 0}
+	<h3>{m.backlinks.quest}</h3>
+	<NamingRows rows={aims} {page} />
 {/if}

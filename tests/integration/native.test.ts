@@ -481,6 +481,17 @@ const ITEMS = 4000;
 const QUESTS = 1500;
 const RECIPES = 1000;
 const PEOPLE = 300;
+/** So many quests aim at the first person, and none of them is given by that person. */
+const AIMED = 400;
+const aim = (i: number): WebQuest['objectives'][number] => ({
+	...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.objectives.length > 0)!.objectives[0]!,
+	target: to('character', 20_000 + (i % PEOPLE && i < AIMED + 2 ? 0 : 1 + (i % (PEOPLE - 1)))),
+	targetTags: null,
+	targetMatches: null,
+	hintArgs: null,
+	things: null,
+	numbers: null
+});
 
 /** An invented release of the size of a whole game. The first item is used by every quest. */
 function whole(gameVersion: string): WebProjection {
@@ -511,7 +522,7 @@ function whole(gameVersion: string): WebProjection {
 			acceptCondition: 'unknown',
 			repeatRule: 'unknown',
 			errandGroup: null,
-			objectives: [],
+			objectives: [aim(i)],
 			completionRequires: null,
 			progressions: [],
 			rewards: []
@@ -567,7 +578,7 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 			where c.relnamespace = 'game'::regnamespace and c.relkind = 'r'`
 		);
 		expect(owners).toEqual([{ rolname: 'plain_owner', rolsuper: false }]);
-		for (const table of ['entity', 'localized_text', 'search_entry', 'label']) {
+		for (const table of ['entity', 'localized_text', 'search_entry', 'label', 'reference']) {
 			const { rows } = await db.query<{ known: number; there: number; columns: number }>(
 				`select (select reltuples::integer from pg_class where oid = 'game.${table}'::regclass) as known,
 					(select count(*)::integer from game.${table}) as there,
@@ -589,7 +600,7 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 			return {
 				close: connection.close,
 				query: async <Row>(sql: string, parameters?: unknown[]) => {
-					if (/\bgame\.(entity|search_entry|localized_text)\b/.test(sql)) {
+					if (/\bgame\.(entity|search_entry|localized_text|reference)\b/.test(sql)) {
 						const { rows } = await connection.query<{ 'QUERY PLAN': [{ Plan: Plan }] }>(`explain (format json) ${sql}`, parameters);
 						found.push(...nodes(rows[0]!['QUERY PLAN'][0].Plan));
 					}
@@ -604,7 +615,7 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 		}
 		return found;
 	}
-	const LARGE = ['entity', 'search_entry', 'localized_text'];
+	const LARGE = ['entity', 'search_entry', 'localized_text', 'reference'];
 	const wholeTables = (found: Plan[]) =>
 		found.filter((n) => n['Node Type'].includes('Seq Scan') && LARGE.includes(n['Relation Name']!)).map((n) => n['Relation Name']);
 	/** For the log of a failure: nobody can ask the server afterwards. */
@@ -619,8 +630,20 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 				expect((await search.find(query)).total).toBeGreaterThan(1000);
 			});
 			expect(wholeTables(found), outline(found)).toEqual([]);
-			expect(indexes(found)).toContain('search_entry_pkey');
+			// The names in their own language, in the order of the entities.
+			expect(indexes(found)).toContain('search_entry_own');
 		}
+	}, 60_000);
+
+	it('finds what names a thing through an index, for the most named one too', async () => {
+		const found = await plans(async (source) => {
+			const page = await readPage(source, view('G05'), '20000', 'de');
+			expect(page).toMatchObject({ entity: { backlinks: [{ kind: 'quest', total: AIMED }] } });
+			await readPage(source, view('I02V'), '1', 'de');
+			await readPage(source, view('G03'), '10001', 'de');
+		});
+		expect(wholeTables(found), outline(found)).toEqual([]);
+		expect(indexes(found)).toContain('reference_target');
 	}, 60_000);
 
 	it('gives its largest pages through indexes', async () => {

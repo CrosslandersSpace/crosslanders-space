@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { progressionAnchor } from '../contracts/links.ts';
-	import type { WebProgression } from '../contracts/web.ts';
+	import type { Target, WebProgression } from '../contracts/web.ts';
 	import { isUnplaced, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
 	import GameText from './GameText.svelte';
@@ -11,7 +11,7 @@
 		progressions,
 		listed = false,
 		page
-	}: { progressions: WebProgression[]; listed?: boolean; page: PageContext } = $props();
+	}: { progressions: (WebProgression & { aims?: Target[] })[]; listed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const notes = $derived(
 		[

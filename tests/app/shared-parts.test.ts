@@ -6,6 +6,7 @@ import GuidanceList from '../../src/lib/components/GuidanceList.svelte';
 import ProgressionList from '../../src/lib/components/ProgressionList.svelte';
 import Slots from '../../src/lib/components/Slots.svelte';
 import { progressionAnchor } from '../../src/lib/contracts/links.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts';
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { viewById } from '../../src/lib/contracts/views.ts';
@@ -14,7 +15,6 @@ import { groupDigits, joinNameless, listMarks, listsTwice, timesBefore } from '.
 import type { Hint } from '../../src/lib/hints.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
-import { indexBacklinks } from '../../src/lib/server/read-model/backlinks.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { groupRelations } from '../../src/lib/server/read-model/lists.ts';
 import type { PageTexts, QuestPage } from '../../src/lib/server/read-model/read.ts';
@@ -298,12 +298,12 @@ it('festivals with many levels wait to be opened below a heading that stays, unl
 });
 
 describe('what names a thing on another page', () => {
-	const to = (type: 'item' | 'character' | 'quest', id: string): Target => ({ state: 'resolved', ref: { type, id } });
+	const to = (type: 'item' | 'character' | 'quest' | 'progression', id: string): Target => ({ state: 'resolved', ref: { type, id } });
 	const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '5')!;
 	const goal = { ...quest.objectives[0]!, things: [], target: { state: 'not_given' } } as Objective;
 	const kindsOf = (entities: WebProjection['entities'], key: string) => {
-		const found = indexBacklinks(entities).get(key) ?? {};
-		return Object.entries(found).map(([kind, rows]) => [kind, rows.map((r) => r.ref.id)]);
+		const rows = referencesOf(entities).filter((r) => `${r.to.type}|${r.to.id}` === key);
+		return [...Map.groupBy(rows, (r) => r.kind)].map(([kind, some]) => [kind, some.map((r) => r.from.id)]);
 	};
 	it('is each record once, and nothing that the page has already', () => {
 		const at = (id: string, change: Partial<Objective>, giver: Target = { state: 'not_given' }) => ({ ...quest, id, giver, objectives: [{ ...goal, ...change }, { ...goal, ...change }] });
@@ -314,6 +314,7 @@ describe('what names a thing on another page', () => {
 			at('22', { target: to('item', '1') }),
 			at('23', song(to('item', '1'))),
 			at('24', { target: { state: 'unresolved' } }),
+			at('26', { target: to('progression', '10') }),
 			{ ...at('25', {}), completionRequires: [{ stage: 0, target: to('quest', '20'), conditional: false, tags: null, quantity: given(1) }] }
 		];
 		expect(kindsOf(entities, 'character|3')).toEqual([['quest', ['20']]]);
@@ -321,6 +322,61 @@ describe('what names a thing on another page', () => {
 		expect(kindsOf(entities, 'item|1')).toEqual([['quest', ['23']]]);
 		expect(kindsOf(entities, 'quest|20')).toEqual([['completion', ['25']]]);
 		expect(kindsOf(entities, 'quest|25')).toEqual([]);
+		expect(kindsOf(entities, 'progression|10')).toEqual([['quest', ['26']]]);
+	});
+	it('is what selling gives and what a recipe takes, with the condition that applies', () => {
+		const lamp = sample.entities.find((e): e is WebItem => e.type === 'item')!;
+		const recipe = sample.entities.find((e) => e.type === 'recipe')!;
+		const tags = [{ role: 'all' as const, state: 'resolved' as const, label: 1 }];
+		const any: Slot = { kind: 'condition', tags, matches: ['50', '51', '52'].map(item), quantity: given(1) };
+		const partly: Slot = { ...entry('51'), conditional: true, tags } as Slot;
+		const choice: Slot = { kind: 'choice', options: 4, items: [item('53'), { state: 'unresolved' }], quantity: given(1) };
+		const entities = [
+			{ ...lamp, id: '60', systems: undefined, sell: [[entry('50')], [entry('50', 2), { ...entry('51'), conditional: true } as Slot]] },
+			// The most direct naming counts, wherever it stands.
+			{ ...recipe, id: '61', options: [{ ...recipe.options[0]!, costs: [any, partly, choice] }, { ...recipe.options[0]!, costs: [entry('50')] }] }
+		];
+		expect(referencesOf(entities).map((r) => [r.kind, r.from.id, r.to.id, r.condition])).toEqual([
+			['sale', '60', '50', null],
+			['recipe', '61', '50', null],
+			['recipe', '61', '51', { kind: 'target', tags }],
+			['recipe', '61', '53', { kind: 'choice', options: 4 }],
+			['recipe', '61', '52', { kind: 'condition', tags }]
+		]);
+	});
+	it('says the condition of each recipe, and what that means once', () => {
+		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
+		const tags = [{ role: 'all' as const, state: 'resolved' as const, label: 1 }];
+		const conditions = [null, { kind: 'condition' as const, tags }, { kind: 'condition' as const, tags: null }, { kind: 'target' as const, tags }, { kind: 'choice' as const, options: 4 }];
+		const rows = conditions.map((condition, i) => ({ ref: { type: 'recipe' as const, id: String(70 + i) }, state: null, condition, page: null }));
+		const known = {
+			...page,
+			wordOf: ({ id }: { id: string }) => ({ text: `Recipe ${id}`, fallback: null }),
+			nameOf: ({ id }: { id: string }) => `Recipe ${id}`,
+			labelOf: () => ({ text: 'Wood', fallback: null })
+		};
+		const shown = (some: typeof rows) => {
+			const backlinks = [{ key: 'in-recipe', kind: 'recipe' as const, total: some.length, rows: some, paging: { page: 1, pages: 1 } }];
+			return show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known });
+		};
+		const html = shown(rows);
+		expect(times(textOf(html), m.recipeConditions)).toBe(1);
+		const lines = elements(html, 'li').map(textOf).filter((t) => t.includes('Recipe 7'));
+		expect(lines).toHaveLength(5);
+		expect(lines[0]).not.toMatch(/Wood|condition|one of/);
+		expect(lines[1]).toContain('Wood');
+		expect(lines[2]).toContain(m.condition);
+		expect([lines[3]!.includes(m.conditional), lines[3]!.includes('Wood')]).toEqual([true, true]);
+		expect(lines[4]).toContain(m.amongOptions(4));
+		expect(textOf(shown(rows.slice(0, 1)))).not.toContain(m.recipeConditions);
+	});
+	it('are the quests of a progression, below its levels', () => {
+		const progression = sample.entities.find((e): e is WebProgression => e.type === 'progression')!;
+		const known = { ...page, wordOf: ({ id }: { id: string }) => ({ text: `Name ${id}`, fallback: null }), nameOf: ({ id }: { id: string }) => `Name ${id}` };
+		const html = show(ProgressionList, { progressions: [{ ...progression, aims: [to('quest', '5')] }], listed: true, page: known });
+		expect(elements(html, 'h3').map(textOf)).toEqual([m.backlinks.quest]);
+		expect(elements(html, 'a').map((a) => a.attributes.href)).toContain('/en/guide/quests/5');
+		expect(textOf(show(ProgressionList, { progressions: [progression], listed: true, page: known }))).not.toContain(m.backlinks.quest);
 	});
 	it('is linked, also where it has no page of its own', async () => {
 		const linksOf = async (address: string) => elements((await openPage(address)).body, 'a').map((a) => a.attributes.href ?? '');
@@ -337,7 +393,7 @@ describe('what names a thing on another page', () => {
 	});
 	it('says how sure it is, and counts what has no name', () => {
 		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
-		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, page: null }));
+		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, condition: null, page: null }));
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
 		const wordOf = ({ id }: { id: string }) => (id === '12' ? null : { text: 'Cup', fallback: null });
 		const known = { ...page, wordOf, nameOf: (ref: { id: string }) => wordOf(ref)?.text ?? null };

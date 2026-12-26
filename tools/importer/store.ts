@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { conceal } from '../../src/lib/contracts/conceal.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
 	PROJECTION_VERSION,
@@ -147,7 +148,9 @@ export async function loadRelease(
 		label: projection.labels,
 		kind: projection.kinds,
 		text_state: projection.textStates,
-		search: searchRows(projection.texts)
+		search: searchRows(projection.texts),
+		// Of what visitors get, so that no reference tells more than the records.
+		reference: referencesOf(open.entities)
 	};
 	const rows = Object.fromEntries(Object.entries(kinds).map(([kind, list]) => [kind, list.length]));
 	const digest = createHash('sha256').update(JSON.stringify(projection.release));

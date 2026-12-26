@@ -51,7 +51,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
 - The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
-- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
+- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made. The index `search_entry_own` has the names in the order of the entities, so that a letter that most names have needs no sorting.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
@@ -67,7 +67,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - One `h1`, no level left out, and no heading inside a list entry: the title of a part of an entry is a `p` with the class `part`. A heading says something in words, not only a number.
 - Each `nav` and `form` of a page has its own name. An address with `#…` leads to an ID that is there. The order of the page is the order of the focus; nothing has a positive `tabindex`.
 - What is chosen or open now has `aria-current`. What went wrong or changed is said in words, in the page and not only by a colour or a line.
-- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high.
+- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high. So is that of a `summary`.
 - Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
 
 ## Rules of the import
@@ -121,6 +121,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - A switch names the generation it replaces. If somebody else was faster, it is refused.
 - There are two pointers. The importer moves `preview`; only the operator approves a release and moves `public`. Visitors (`anon`) read the release that `public` points to and nothing else.
 - Loading makes fresh planner statistics (`ops.promote_release`): without them a search over a full release does not finish in minutes. That function runs with the rights of its owner, the role that runs the migrations. This role must own the tables of `game`, or have `MAINTAIN` on them; otherwise PostgreSQL skips the tables, the load succeeds and searches stay slow until the server analyzes on its own.
+- What names a thing on another page is stored once per release in `game.reference`, made by `src/lib/contracts/references.ts` from the same records that visitors get. The database refuses a reference that is not in its record. A new way of naming needs its word there, in the check of the table and in the messages, and a higher `PROJECTION_VERSION`. A release loaded before the table existed stays readable, without these links. Migrations go to a store before the site that reads them.
 - Going back to a kept release is a separate, explicit act of the operator.
 - Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
