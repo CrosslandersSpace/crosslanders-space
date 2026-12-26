@@ -9,11 +9,13 @@ export function quantityText(quantity: Quantity, m: Messages): string {
 export const aimsAtCondition = (o: Pick<Objective, 'target' | 'targetTags'>) =>
 	o.target.state === 'not_given' && (o.targetTags ?? []).length > 0;
 
-/** A number without a known unit is shown bare and with the words that say so. */
+/** A number without a known unit is shown bare and with the words that say so. Its line has a title already. */
 export const numberText = ({ quantity, unit }: ObjectiveNumber, m: Messages): string =>
 	unit === 'unknown' && quantity.state === 'given'
 		? `${quantity.value} (${m.unitUnknown})`
-		: quantityText(quantity, m);
+		: quantity.state === 'given'
+			? quantityText(quantity, m)
+			: m.unknown;
 
 /** Neither a target nor a number of it is stated, but other values are: then only those say something. */
 export const onlyValues = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>) =>

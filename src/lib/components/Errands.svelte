@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { aimsAtCondition, onlyValues, quantityText } from '../display.ts';
+	import { aimsAtCondition, nothingProven, objectiveLines, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
 	import GameText from './GameText.svelte';
@@ -10,9 +10,12 @@
 
 	let { lists, page }: { lists: ErrandList[]; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const objectives = $derived(lists.flatMap((l) => l.errands.flatMap((e) => e.objectives)));
 </script>
 
 <p>{m.errandNote}</p>
+{#if objectives.some((o) => objectiveLines(o).length > 0)}<p class="note">{m.objectiveOpen}</p>{/if}
+{#if objectives.some(nothingProven)}<p class="note">{m.systems.nothingProven}</p>{/if}
 {#each lists as { list, errands }, i (i)}
 	<h2><GameText word={page.labelOf(list)} {page} /></h2>
 	{#each errands as errand (errand.ref.id)}

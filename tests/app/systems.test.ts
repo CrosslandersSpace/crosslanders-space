@@ -286,8 +286,9 @@ describe('on the page', () => {
 		const lists = errands.lists.map((l) => ({ ...l, errands: l.errands.map((e) => ({ ...e, objectives })) }));
 		const { html, text } = await words('Errands', { lists, page: contextOf(quest.texts) });
 		expect(text).toContain('250 (unit not confirmed)');
-		expect(text).toContain(MESSAGES.en.objectiveOpen);
-		expect(text).toContain(MESSAGES.en.objectiveNothing);
+		// How far the conditions go is said once for the page, not in every entry.
+		expect(text.split(MESSAGES.en.objectiveOpen)).toHaveLength(2);
+		expect(text.split(m.nothingProven)).toHaveLength(2);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		expect(Math.max(...levels)).toBe(3);
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);

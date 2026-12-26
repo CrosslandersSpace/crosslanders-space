@@ -164,6 +164,8 @@ export const systemsEn = {
 	levelPoints: 'Points',
 	/** For an objective of which neither is known. */
 	aimUnknown: 'target and quantity not confirmed',
+	/** Once for a page of errands. */
+	nothingProven: 'For some of these objectives no condition is confirmed. This does not mean that there is none.',
 	festivalLevels: 'Number of levels',
 	festivalRewards: 'Rewards of the levels',
 	festivalNote: 'When the festival takes place is not in the game files.',
@@ -326,6 +328,7 @@ export const systemsJa: SystemsMessages = {
 	rawNote: '報酬の数値はゲームデータの値です。実際にもらえる数は未確認です。',
 	levelPoints: 'ポイント',
 	aimUnknown: '対象と数量は未確認',
+	nothingProven: '条件を確認できていない目標があります。条件がないという意味ではありません。',
 	festivalLevels: '段階の数',
 	festivalRewards: '段階の報酬',
 	festivalNote: '開催時期はゲームデータにありません。',

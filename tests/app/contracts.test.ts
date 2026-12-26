@@ -151,7 +151,7 @@ describe('values of objectives', () => {
 		const { quest, page } = await read('en');
 		const [first, second] = quest.objectives[0]!.numbers!;
 		expect(numberText(quest.objectives[1]!.numbers![0]!, page.m)).toBe('250 (unit not confirmed)');
-		expect(numberText(first!, page.m)).toBe(MESSAGES.en.quantityUnknown);
+		expect(numberText(first!, page.m)).toBe(MESSAGES.en.unknown);
 		expect(numberText(second!, page.m)).toBe('×2');
 	});
 	it('take the place of a target only when nothing is said about it', async () => {

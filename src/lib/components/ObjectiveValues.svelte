@@ -22,7 +22,8 @@
 </script>
 
 {#each groups as { subject, lines } (subject)}
-	{#if subject !== null}
+	<!-- A single subject needs no number. -->
+	{#if subject !== null && groups.length > 1}
 		{#if listed}<p class="part">{m.photoSubject(subject + 1)}</p>{:else}<h4>{m.photoSubject(subject + 1)}</h4>{/if}
 	{/if}
 	{#each lines as line, i (i)}
@@ -41,5 +42,8 @@
 		</p>
 	{/each}
 {/each}
-{#if groups.length > 0}<p class="note">{m.objectiveOpen}</p>
-{:else if nothingProven(objective)}<p class="note">{m.objectiveNothing}</p>{/if}
+<!-- A list says once, above it, how far these conditions go. -->
+{#if !listed}
+	{#if groups.length > 0}<p class="note">{m.objectiveOpen}</p>
+	{:else if nothingProven(objective)}<p class="note">{m.objectiveNothing}</p>{/if}
+{/if}
