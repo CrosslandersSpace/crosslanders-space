@@ -480,7 +480,7 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	announcements: GUIDANCE_SCHEMA
 };
 /** The newest schema whose export was checked against these definitions. */
-export const VERIFIED_SCHEMA = 57;
+export const VERIFIED_SCHEMA = 58;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
