@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { compare, contentOfProjection, isEqual } from '../../tools/importer/compare.ts';
 import { readAddress } from '../../tools/importer/connection.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -115,5 +116,19 @@ describe('a comparison', () => {
 		const changed = Object.values(compare(contentOfProjection(p), contentOfProjection(other)));
 		expect(changed.flatMap((d) => d.changed).length).toBeGreaterThan(0);
 		expect(changed.flatMap((d) => [...d.added, ...d.removed])).toEqual([]);
+	});
+
+	it('names a reference by its ends, and says when only its condition is another one', () => {
+		const item = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+		const recipe = sample.entities.find((e) => e.type === 'recipe')!;
+		const using = (conditional: boolean): WebProjection => {
+			const slot = { kind: 'target' as const, target: item('1'), conditional, tags: null, quantity: { state: 'not_given' as const } };
+			const costs = [{ ...recipe, id: '900', options: [{ ...recipe.options[0]!, costs: [slot] }] }];
+			return { ...sample, entities: [...sample.entities, ...costs] };
+		};
+		const [direct, conditional, without] = [using(false), using(true), sample].map(contentOfProjection);
+		const name = 'recipe:recipe/900>item/1';
+		expect(compare(without!, direct!).reference).toMatchObject({ added: [name], changed: [], removed: [] });
+		expect(compare(direct!, conditional!).reference).toMatchObject({ added: [], changed: [name], removed: [] });
 	});
 });

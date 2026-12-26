@@ -153,7 +153,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 
 - Steps 4 and later change nothing without `--key`: they show what would change. The key is the release key of the package, or the fingerprint if it names none; `list` shows it. The generation is the one that was looked at; if the channel was switched since, the command is refused.
 - A load that fails or is killed leaves both channels alone. `list` shows it as incomplete or failed; the same command again starts it anew. If only the last step was missing, nothing is written a second time.
-- `compare` reads records with their texts and the words of their labels. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
+- `compare` reads records with their texts and the words of their labels. The references between records are a type of their own, so a release from before they were stored differs in them and not in its records. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
 - The reason of a withdrawal is kept in the log of the store: no private words.
 - `--json` gives the result as data. It has IDs and counts, no texts.
 
