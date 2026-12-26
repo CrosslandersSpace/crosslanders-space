@@ -1,22 +1,414 @@
 /**
- * Checks a product export and prints a report. Reads only; writes no records anywhere.
- *   npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
- * Exit code: 0 accepted, 1 rejected, 2 held, 64 wrong use.
+ * Checks a product export, loads it into the store and handles its releases. Run it without arguments for
+ * the commands; the README describes a whole release in order.
+ * Exit code: 0 done, 1 rejected or refused, 2 held for a decision, 64 wrong use.
  */
 import { parseArgs } from 'node:util';
-import { importPackage } from './import.ts';
+import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, type Difference } from './compare.ts';
+import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
+import { importPackage, type ImportReport } from './import.ts';
+import { findRelease, listReleases, obstacle, type Release } from './releases.ts';
+import {
+	approveRelease,
+	loadRelease,
+	publishRelease,
+	readPointer,
+	rollbackRelease,
+	StoreError,
+	withdrawRelease,
+	type Channel,
+	type Database
+} from './store.ts';
 
-const { values, positionals } = parseArgs({
-	allowPositionals: true,
-	options: { 'manifest-sha256': { type: 'string' } }
-});
-const [directory, ...rest] = positionals;
-if (!directory || rest.length > 0) {
-	console.error('Usage: npm run import:check -- <package directory> [--manifest-sha256 <hash>]');
-	process.exitCode = 64;
-} else {
-	const expected = values['manifest-sha256'];
-	const { report } = await importPackage(directory, expected ? { expectedManifestSha256: expected } : {});
-	console.log(JSON.stringify(report, null, 2));
-	process.exitCode = { accepted: 0, rejected: 1, held: 2 }[report.status];
+const USAGE = `Usage: npm run release -- <command>
+
+  check <package directory>        checks a package; needs no store
+  load <package directory>         writes an accepted package as a new release and shows it in the preview
+      --manifest-sha256 <hash>     for both: refuse any other manifest than the approved one
+  list                             all releases with their state
+  compare <number>                 with the public release
+      --with <public|preview|number>   with another one
+      --package <directory>        also with its package; exit code 1 if they differ
+
+  Without --key these only show what would change:
+  approve <number> --key <release key>
+  publish <number> --channel <public|preview> --generation <number> --key <release key>
+  rollback <number> --channel <public|preview> --generation <number> --key <release key>
+  withdraw <number> --reason <words> --key <release key>
+
+  --json   the result as data
+  --ids    the IDs behind the counts of a comparison
+
+The address of the store is read from SPACE_RELEASE_DATABASE only. A server that is not on this machine
+must also be named in SPACE_RELEASE_HOST.`;
+
+const EXPLAINED: Record<string, string> = {
+	address_missing: 'SPACE_RELEASE_DATABASE is not set.',
+	address_not_readable: 'SPACE_RELEASE_DATABASE is not a complete PostgreSQL address.',
+	address_option_not_allowed: 'The address may only have the options sslmode and sslrootcert.',
+	host_not_named: 'The server is not on this machine, or is another one than SPACE_RELEASE_HOST names.',
+	connection_not_verified: 'A server elsewhere needs sslmode=verify-full in its address.',
+	certificate_not_readable: 'The file of sslrootcert cannot be read.',
+	database_not_available: 'The store did not answer or the connection was lost. The command list shows what has happened.',
+	package_not_readable: 'The directory of the package cannot be read.',
+	database_28P01: 'The store refused the login.',
+	database_42501: 'The login may not take the role that this command needs.',
+	login_without_role: 'The login may take neither space_importer nor space_operator.',
+	generation_conflict: 'The channel was switched in the meantime. Look again before you decide.',
+	attempt_is_over: 'Another load of the same release has begun and goes on instead.',
+	key_differs: 'The key is not the one of this release.',
+	release_is_active: 'The channel shows this release already.',
+	release_not_approved: 'It has to be approved first.',
+	release_not_ready: 'Its load is not complete. Load the package again.',
+	release_was_replaced: 'It was shown there before. Use rollback to go back to it.',
+	release_was_never_active: 'It was never shown there. Use publish.',
+	release_withdrawn: 'It was withdrawn, which is final.'
+};
+
+class WrongUse extends Error {}
+
+type Result = { lines: string[]; data: unknown; code?: number };
+
+/** Codes with their counts first, then the places. Neither holds a value of the package. */
+function describeIssues(issues: ImportReport['issues']): string[] {
+	const groups = new Map<string, { count: number; places: { where: string; count: number }[] }>();
+	for (const { level, code, where, count = 1 } of issues) {
+		const group = groups.get(`${level} ${code}`) ?? { count: 0, places: [] };
+		groups.set(`${level} ${code}`, group);
+		group.count += count;
+		if (where) group.places.push({ where, count });
+	}
+	const order = ['rejected', 'held', 'warning'];
+	const rank = (name: string) => order.indexOf(name.split(' ')[0]!);
+	return [...groups]
+		.sort(([a, x], [b, y]) => rank(a) - rank(b) || y.count - x.count)
+		.flatMap(([name, { count, places }]) => [
+			`  ${name}: ${count}`,
+			...places
+				.sort((a, b) => b.count - a.count)
+				.slice(0, 5)
+				.map((p) => `    ${p.where}: ${p.count}`),
+			...(places.length > 5 ? [`    and ${places.length - 5} more places`] : [])
+		]);
+}
+
+function describeReport(report: ImportReport): string[] {
+	const counts = Object.entries(report.projectedRecords).map(([type, n]) => `${type} ${n}`);
+	return [
+		`Package: ${report.status}`,
+		...describeIssues(report.issues),
+		...(report.status === 'accepted' ? [`Records: ${counts.join(', ')}`] : ['Nothing of it can be loaded.'])
+	];
+}
+
+function describeDifference(difference: Record<string, Difference>, ids: boolean): string[] {
+	const table = [
+		['type', 'before', 'after', 'added', 'changed', 'removed'],
+		...Object.entries(difference).map(([type, d]) => [
+			type,
+			...[d.before, d.after, d.added.length, d.changed.length, d.removed.length].map(String)
+		])
+	];
+	const lines = table.map((row) => `  ${row[0]!.padEnd(14)}${row.slice(1).map((cell) => cell.padStart(9)).join('')}`);
+	if (ids)
+		for (const [type, d] of Object.entries(difference))
+			for (const what of ['added', 'changed', 'removed'] as const)
+				if (d[what].length > 0) lines.push(`  ${type} ${what}: ${d[what].join(' ')}`);
+	return lines;
+}
+
+function describeRelease(r: Release): string[] {
+	const state = { staging: 'incomplete: a load is running or was interrupted', failed: `failed: ${r.failure}`, ready: 'ready', withdrawn: 'withdrawn' };
+	return [
+		`Release ${r.release}: ${state[r.state]}${r.channels.length > 0 ? `; shown in: ${r.channels.join(', ')}` : ''}`,
+		`  key ${r.key}${r.keyIsFingerprint ? ' (fingerprint: the package names no key)' : ''}`,
+		`  game version ${r.gameVersion ?? 'not known'}, projection ${r.projectionVersion}, begun ${r.createdAt}, attempt ${r.attempt}`,
+		`  approved ${r.approvedAt ?? 'no'}, first in preview ${r.previewedAt ?? 'never'}, first public ${r.publishedAt ?? 'never'}`
+	];
+}
+
+const contentOf = (db: Database, release: string | null): Promise<Content> =>
+	release === null ? Promise.resolve(new Map()) : contentOfRelease(db, release);
+
+function readable(release: Release): void {
+	if (release.state !== 'ready') throw new StoreError(release.state === 'withdrawn' ? 'release_withdrawn' : 'release_not_ready');
+}
+
+const { values, positionals } = readArguments();
+
+function readArguments() {
+	const given = process.argv.slice(2);
+	const wrong = { values: {}, positionals: [] };
+	// It would stay in the history of the shell and in the list of processes.
+	if (given.some((a) => a.includes('://'))) {
+		console.error('An address is never an argument. Use SPACE_RELEASE_DATABASE, and change the password if this one had any.');
+		return wrong;
+	}
+	try {
+		return parseArgs({
+			args: given,
+			allowPositionals: true,
+			options: {
+				'manifest-sha256': { type: 'string' },
+				with: { type: 'string' },
+				package: { type: 'string' },
+				channel: { type: 'string' },
+				generation: { type: 'string' },
+				key: { type: 'string' },
+				reason: { type: 'string' },
+				json: { type: 'boolean' },
+				ids: { type: 'boolean' }
+			}
+		});
+	} catch {
+		return wrong;
+	}
+}
+
+type Options = Partial<Record<'manifest-sha256' | 'with' | 'package' | 'channel' | 'generation' | 'key' | 'reason', string>> &
+	Partial<Record<'json' | 'ids', boolean>>;
+const options: Options = values;
+
+const isNumber = (text: string | undefined): text is string => text !== undefined && /^(0|[1-9]\d{0,17})$/.test(text);
+
+/** Refuses what the command does not know, so that nobody relies on an option without effect. */
+function allow(...names: (keyof Options)[]): void {
+	if (Object.keys(options).some((name) => name !== 'json' && !names.includes(name as keyof Options))) throw new WrongUse();
+}
+
+async function withStore<T>(task: (store: Store) => Promise<T>): Promise<T> {
+	const store = await openStore(readAddress(process.env));
+	try {
+		return await task(store);
+	} finally {
+		await store.close().catch(() => {});
+	}
+}
+
+const check = (directory: string) => {
+	const expected = options['manifest-sha256'];
+	if (expected !== undefined && !/^[0-9a-f]{64}$/.test(expected)) throw new WrongUse();
+	return importPackage(directory, expected ? { expectedManifestSha256: expected } : {});
+};
+const CODES = { accepted: 0, rejected: 1, held: 2 };
+
+async function load(directory: string): Promise<Result> {
+	// Wrong settings show before the long check, and the connection does not wait for it.
+	readAddress(process.env);
+	const imported = await check(directory);
+	const { report } = imported;
+	if (report.status !== 'accepted') return { lines: describeReport(report), data: { report }, code: CODES[report.status] };
+	return withStore(async (store) => {
+		const loaded = await loadRelease(store.as('space_importer'), imported);
+		const [release, pointer] = await store.read(async (db) => [await findRelease(db, loaded.release), await readPointer(db, 'public')] as const);
+		return {
+			data: { loaded, release, public: pointer },
+			lines: [
+				...describeReport(report),
+				loaded.outcome === 'unchanged' ? 'The store had this release already. Nothing was written.' : 'Loaded and checked.',
+				...describeRelease(release),
+				loaded.active ? 'The preview shows it.' : 'The preview shows another release.',
+				`Visitors are not affected: public is ${pointer.release ? `release ${pointer.release}` : 'empty'}.`
+			]
+		};
+	});
+}
+
+const list = (): Promise<Result> =>
+	withStore((store) =>
+		store.read(async (db) => {
+			const releases = await listReleases(db);
+			const channels = { public: await readPointer(db, 'public'), preview: await readPointer(db, 'preview') };
+			return {
+				data: { channels, releases },
+				lines: [
+					...Object.entries(channels).map(
+						([name, p]) => `${name}: ${p.release ? `release ${p.release}` : 'nothing'}, generation ${p.generation}`
+					),
+					...releases.flatMap(describeRelease)
+				]
+			};
+		})
+	);
+
+async function compareRelease(number: string): Promise<Result> {
+	const other = options.with ?? 'public';
+	if (!['public', 'preview'].includes(other) && !isNumber(other)) throw new WrongUse();
+	if (options.package !== undefined) readAddress(process.env);
+	const imported = options.package === undefined ? null : await check(options.package);
+	if (imported && !imported.projection)
+		return { lines: describeReport(imported.report), data: { report: imported.report }, code: CODES[imported.report.status] };
+	return withStore((store) =>
+		store.read(async (db) => {
+			const release = await findRelease(db, number);
+			readable(release);
+			const against = isNumber(other) ? other : (await readPointer(db, other as Channel)).release;
+			if (against !== null) readable(await findRelease(db, against));
+			const own = await contentOf(db, number);
+			const difference = compare(against === number ? own : await contentOf(db, against), own);
+			const lines = [
+				...describeRelease(release),
+				`From ${against === null ? `nothing: ${other} is empty` : `release ${against}`} to release ${number}:`,
+				...describeDifference(difference, options.ids ?? false)
+			];
+			if (!imported) return { lines, data: { release, against, difference } };
+			const fromPackage = compare(contentOfProjection(imported.projection!), own);
+			const same = imported.report.fingerprint === release.fingerprint;
+			const equal = isEqual(fromPackage);
+			return {
+				lines: [
+					...lines,
+					`From the package to release ${number}:`,
+					...describeDifference(fromPackage, options.ids ?? false),
+					`The release ${equal ? 'has what the package has' : 'DIFFERS from the package'}${same ? '' : ', and was loaded from another package or by other rules'}.`
+				],
+				data: { release, against, difference, package: { sameFingerprint: same, equal, difference: fromPackage } },
+				code: equal && same ? 0 : 1
+			};
+		})
+	);
+}
+
+type Decision = {
+	role: StaffRole;
+	/** Reads what will change. A code stops the decision. */
+	look(db: Database, release: Release): Promise<{ lines: string[]; data: object; refused: string | null }>;
+	/** What has to be typed besides the key. */
+	missing?: (keyof Options)[];
+	act(db: Database, release: Release): Promise<unknown>;
+};
+
+async function decide(number: string, { role, look, missing = [], act }: Decision): Promise<Result> {
+	if (options.key !== undefined && missing.some((name) => options[name] === undefined)) throw new WrongUse();
+	return withStore(async (store) => {
+		const seen = await store.read(async (db) => {
+			const release = await findRelease(db, number);
+			return { release, ...(await look(db, release)) };
+		});
+		const lines = [...describeRelease(seen.release), ...seen.lines];
+		const data = { release: seen.release, ...seen.data };
+		if (seen.refused)
+			return {
+				lines: [...lines, `Not possible: ${seen.refused}. ${EXPLAINED[seen.refused] ?? ''}`.trim(), 'Nothing was changed.'],
+				data: { ...data, done: false, refused: seen.refused },
+				code: 1
+			};
+		if (options.key === undefined)
+			return { lines: [...lines, 'Nothing was changed. To do it, repeat the command with --key and the release key.'], data: { ...data, done: false } };
+		if (options.key !== seen.release.key) throw new StoreError('key_differs');
+		// Shown before it happens, also if the answer is lost afterwards.
+		if (!options.json) console.log(lines.join('\n'));
+		await act(store.as(role), seen.release);
+		return { lines: ['Done.'], data: { ...data, done: true } };
+	});
+}
+
+const approve = (number: string) =>
+	decide(number, {
+		role: 'space_operator',
+		look: async (_db, release) => ({
+			lines: ['Approving lets this release become public. It does not publish it.', ...(release.approvedAt ? ['It is approved already.'] : [])],
+			data: {},
+			refused: release.state === 'ready' ? null : release.state === 'withdrawn' ? 'release_withdrawn' : 'release_not_ready'
+		}),
+		act: (db) => approveRelease(db, number)
+	});
+
+function show(number: string, rollback: boolean): Promise<Result> {
+	const { channel, generation } = options;
+	if ((channel !== 'public' && channel !== 'preview') || (generation !== undefined && !isNumber(generation))) throw new WrongUse();
+	return decide(number, {
+		// Only the first time in the preview belongs to loading.
+		role: channel === 'preview' && !rollback ? 'space_importer' : 'space_operator',
+		missing: ['generation'],
+		look: async (db, release) => {
+			const pointer = await readPointer(db, channel);
+			const refused =
+				obstacle(release, channel, rollback) ??
+				(generation !== undefined && generation !== pointer.generation ? 'generation_conflict' : null);
+			const lines = [
+				`${channel} shows ${pointer.release ? `release ${pointer.release}` : 'nothing'} now, generation ${pointer.generation}.`
+			];
+			if (refused) return { lines, data: { channel, pointer }, refused };
+			const difference = compare(await contentOf(db, pointer.release), await contentOf(db, number));
+			lines.push(
+				`It would show release ${number} instead${channel === 'public' ? ', at once and to every visitor of a site with this store' : ''}:`,
+				...describeDifference(difference, options.ids ?? false)
+			);
+			return { lines, data: { channel, pointer, difference }, refused };
+		},
+		act: async (db) => {
+			if (rollback) await rollbackRelease(db, channel, number, generation!);
+			else if (channel === 'public') await publishRelease(db, number, generation!);
+			else await db.query('select ops.activate_preview($1, $2)', [number, generation]);
+		}
+	});
+}
+
+const withdraw = (number: string) => {
+	const { reason } = options;
+	if (reason !== undefined && !/^\S.{0,198}\S$/.test(reason)) throw new WrongUse();
+	return decide(number, {
+		role: 'space_operator',
+		missing: ['reason'],
+		look: async (_db, release) => ({
+			lines: [
+				'Withdrawing is final: nobody can read this release or show it again.',
+				release.channels.length > 0
+					? `These channels show nothing from then on, until another release is chosen: ${release.channels.join(', ')}.`
+					: 'No channel shows it now.'
+			],
+			data: {},
+			refused: release.state === 'withdrawn' ? 'release_withdrawn' : null
+		}),
+		act: (db) => withdrawRelease(db, number, reason!)
+	});
+};
+
+async function run(): Promise<Result> {
+	const [command, subject, ...rest] = positionals as string[];
+	if (rest.length > 0) throw new WrongUse();
+	if (command === 'list' && subject === undefined) return allow(), list();
+	if (!subject) throw new WrongUse();
+	if (command === 'check') {
+		allow('manifest-sha256');
+		const { report } = await check(subject);
+		return { lines: describeReport(report), data: report, code: CODES[report.status] };
+	}
+	if (command === 'load') return allow('manifest-sha256'), load(subject);
+	if (!isNumber(subject)) throw new WrongUse();
+	switch (command) {
+		case 'compare':
+			return allow('with', 'package', 'manifest-sha256', 'ids'), compareRelease(subject);
+		case 'approve':
+			return allow('key'), approve(subject);
+		case 'publish':
+		case 'rollback':
+			return allow('channel', 'generation', 'key', 'ids'), show(subject, command === 'rollback');
+		case 'withdraw':
+			return allow('reason', 'key'), withdraw(subject);
+	}
+	throw new WrongUse();
+}
+
+try {
+	const { lines, data, code = 0 } = await run();
+	console.log(options.json ? JSON.stringify(data, null, 2) : lines.join('\n'));
+	process.exitCode = code;
+} catch (error) {
+	if (error instanceof WrongUse) {
+		console.error(USAGE);
+		process.exitCode = 64;
+	} else {
+		// A message of the driver may have the address in it, and another one a value of the package.
+		const { code: reason, name } = error as { code?: unknown; name?: unknown };
+		const code =
+			error instanceof StoreError
+				? error.code
+				: ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM'].includes(String(reason))
+					? 'package_not_readable'
+					: `unexpected_error (${String(name)})`;
+		console.error(`Refused: ${code}. ${EXPLAINED[code] ?? ''}`.trim());
+		process.exitCode = 1;
+	}
 }
