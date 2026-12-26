@@ -12,7 +12,7 @@
 
 <main>
 	<h1>{MESSAGES.en.site}</h1>
-	<h2>{MESSAGES.en.chooseLanguage} / {MESSAGES.ja.chooseLanguage}</h2>
+	<h2>{MESSAGES.en.chooseLanguage} / <span lang="ja">{MESSAGES.ja.chooseLanguage}</span></h2>
 	<ul>
 		{#each LOCALES as locale (locale)}
 			<li><a href={resolve('/[locale]', { locale })} lang={locale}>{LOCALE_NAMES[locale]}</a></li>

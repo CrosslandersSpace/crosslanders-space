@@ -2,6 +2,7 @@
 	import type { LabelGap } from '../contracts/web.ts';
 	import type { Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import WordText from './WordText.svelte';
 
 	/**
 	 * A text of the game. The interface around it can be in another language, so it states its own.
@@ -16,7 +17,7 @@
 </script>
 
 {#if word && 'text' in word}
-	<span lang={word.fallback ?? page.locale}>{word.text}</span>
+	<WordText {word} {page} />
 	{#if word.fallback}<small>[{word.fallback}]</small>{/if}
 {:else}
 	{word ? page.m.gap[word.gap] : (otherwise ?? page.m.unknown)}

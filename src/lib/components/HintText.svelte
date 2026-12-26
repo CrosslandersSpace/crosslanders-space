@@ -18,13 +18,13 @@
 	const inferred = $derived(hint?.parts.some((p) => 'text' in p && p.inferred));
 </script>
 
-<!-- The parts stay on one line: a space between them would change the text. -->
+<!-- The parts stay on one line: a space between them would change the text. Each has its own language. -->
 {#if hint}
-	<p class="hint" lang={fallback ?? page.locale}>
+	<p class="hint">
 		{#each hint.parts as part, i (i)}{#if !('text' in part)}<span class="unknown"
 					>[{page.m.gap[part.gap]}]</span
-				>{:else if part.inferred}<span class="inferred">{part.text}</span
-				>{:else}{part.text}{/if}{/each}
+				>{:else}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span
+				>{/if}{/each}
 		{#if fallback}<small>[{fallback}]</small>{/if}
 	</p>
 	<!-- In words, not only by the underline, so that everyone gets it. -->

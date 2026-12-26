@@ -69,5 +69,5 @@
 		{/each}
 	</ul>
 {/if}
-{#if conditional}<p><a href={clear}>{m.search.clear}</a></p>{/if}
+{#if conditional}<p class="links"><a href={clear}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} {hrefOf} {m} />

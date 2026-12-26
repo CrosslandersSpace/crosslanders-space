@@ -7,9 +7,10 @@
 	const fallback = $derived(template.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null));
 </script>
 
-<!-- The parts stay on one line: a space between them would change the text. -->
-<p class="template" lang={fallback ?? page.locale}>
-	{#each template.parts as part, i (i)}{#if 'text' in part}{part.text}{:else}<span class="unknown"
+<!-- The parts stay on one line: a space between them would change the text. Each has its own language. -->
+<p class="template">
+	{#each template.parts as part, i (i)}{#if 'text' in part}<span lang={part.fallback ?? page.locale}>{part.text}</span
+			>{:else}<span class="unknown"
 				>[{page.m.systems.gap}]</span
 			>{/if}{/each}
 	{#if fallback}<small>[{fallback}]</small>{/if}

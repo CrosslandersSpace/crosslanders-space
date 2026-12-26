@@ -273,6 +273,9 @@ describe('on the page', () => {
 		for (const { ref } of rows) expect(html).toContain(`<a href="/en/items/${ref.id}"`);
 		// The words for a part of an entry are no heading, which would come up for every entry.
 		expect(html).not.toMatch(/<h4/);
+		// The title of the list, and the names of cards; long lists of short rows have the first alone.
+		const cards = list === 'buildings' || list === 'houses';
+		expect(html.match(/<h\d/g)).toHaveLength(cards ? rows.length + 1 : 1);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		// The page itself has the first level.
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
@@ -291,6 +294,7 @@ describe('on the page', () => {
 		expect(text.split(m.nothingProven)).toHaveLength(2);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		expect(Math.max(...levels)).toBe(3);
+		expect(html).toMatch(/<p class="part">/);
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
 	});
 
