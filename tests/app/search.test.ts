@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import type { AcquisitionMethod, LabelRow, TextRow, WebItem } from '../../src/lib/contracts/web.ts';
+import { MAX_TEXT, readConditions, searchQuery } from '../../src/lib/search-address.ts';
+import { readItems } from '../../src/lib/server/read-model/item-page.ts';
+import { createItemSearch, searchKey, type ItemQuery } from '../../src/lib/server/read-model/search.ts';
+import { importPackage } from '../../tools/importer/import.ts';
+import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
+
+type Names = Partial<Record<Locale, string>>;
+const unknown = { state: 'not_given' } as const;
+const item = (id: string, labels: number[] = [], methods: AcquisitionMethod[] = []): WebItem => ({
+	type: 'item',
+	id,
+	maxStack: unknown,
+	classification: labels.map((label) => ({ kind: label < 10 ? 'rarity' : 'series', label: { state: 'resolved', label } })),
+	acquisition: methods.map((method) => ({
+		method, viaKind: 'not_given', via: unknown, match: 'not_given', level: null, quantity: unknown, costs: null
+	})),
+	sell: [],
+	uses: []
+});
+const named = (id: string, names: Names): TextRow[] =>
+	Object.entries(names).map(([locale, text]) => ({
+		ref: { type: 'item', id }, part: null, field: 'name', locale: locale as Locale, text
+	}));
+const label = (n: number, en: string, ja: string): LabelRow[] => [
+	{ label: n, locale: 'en', text: en },
+	{ label: n, locale: 'ja', text: ja }
+];
+const ALL: ItemQuery = { text: '', categories: [], method: null, locale: 'en', offset: 0, limit: 1000 };
+
+const search = createItemSearch({
+	entities: [
+		item('30', [1, 11], ['buy']),
+		item('4', [2, 11], ['buy', 'craft']),
+		item('12', [1, 12]),
+		item('100', [], ['craft']),
+		item('7'),
+		item('8', [2]),
+		item('9')
+	],
+	texts: [
+		...named('30', { en: 'Reed Lamp', ja: '葦のランプ', de: 'Schilfleuchte Groß', ko: '갈대 등불', 'zh-Hans': '芦苇灯' }),
+		...named('4', { en: 'Lamp', ja: 'ランプ', tr: 'IŞIK İni' }),
+		...named('12', { en: 'Lampwick', ja: '灯芯', fr: 'Mèche\u00a0: longue', pl: 'Żółty knot' }),
+		...named('100', { en: 'Lamp', ja: 'ランプ' }),
+		...named('7', { en: 'Garden Gate', ja: '庭の門', es: 'Lamp' }),
+		...named('8', { ja: 'ガギグ' }),
+		{ ref: { type: 'item', id: '12' }, part: null, field: 'description', locale: 'en', text: 'Burns with a secretword' },
+		{ ref: { type: 'quest', id: '30' }, part: null, field: 'name', locale: 'en', text: 'Questword' }
+	],
+	labels: [...label(1, 'Plain', '並'), ...label(2, 'Fine Work', '上'), ...label(11, 'Shore', '岸の揃い'), ...label(12, 'Shore', '浜の揃い')]
+});
+const find = async (text: string, more: Partial<ItemQuery> = {}) => search.find({ ...ALL, text, ...more });
+const ids = async (text: string, more: Partial<ItemQuery> = {}) => (await find(text, more)).hits.map((h) => h.id);
+
+describe('the search key', () => {
+	it.each([
+		['ＬＡＭＰ', 'lamp'],
+		['ﾗﾝﾌﾟ', 'ランプ'],
+		['  Reed\u3000 \tLamp ', 'reed lamp'],
+		['GROSS', 'groß'],
+		['ΛΟΓΟΣ', 'λογος'],
+		['가', '\u1100\u1161']
+	])('makes %j and %j equal', (a, b) => expect(searchKey(a)).toBe(searchKey(b)));
+
+	it.each([
+		['ランプ', 'らんぷ'],
+		['ガ', 'カ'],
+		['灯', '燈'],
+		['Mèche', 'Meche'],
+		['żółty', 'zolty'],
+		['国', '國']
+	])('keeps %j and %j apart', (a, b) => expect(searchKey(a)).not.toBe(searchKey(b)));
+
+	it('follows Turkish for Turkish names only', () => {
+		expect(searchKey('IŞIK İni', 'tr')).toBe('ışık ini');
+		expect(searchKey('ILI')).toBe('ili');
+	});
+});
+
+describe('the item search', () => {
+	it('puts the whole name first, then its beginning, then a part, and each by ID', async () => {
+		expect(await ids('lamp')).toEqual(['4', '7', '100', '12', '30']);
+		expect(await ids('LAMP')).toEqual(await ids('ｌａｍｐ'));
+	});
+
+	it.each([
+		['葦の', '30'], ['갈대', '30'], ['芦苇', '30'], ['gross', '30'], ['żół', '12'], ['mèche : l', '12'], ['ışık', '4'], ['IŞIK', '4'], ['ini', '4']
+	])('finds %j in its script', async (text, id) => expect(await ids(text)).toEqual([id]));
+
+	it('finds the same item from every language and says which name it was', async () => {
+		for (const locale of LOCALES) {
+			const { hits } = await find('芦苇', { locale });
+			expect(hits).toEqual([
+				{ id: '30', twin: false, match: locale === 'zh-Hans' ? null : { locale: 'zh-Hans', text: '芦苇灯' } }
+			]);
+		}
+		// The reader sees "Garden Gate"; the Spanish name is the one that is found.
+		expect((await find('lamp')).hits[1]).toMatchObject({ id: '7', match: { locale: 'es', text: 'Lamp' } });
+		// What a Turkish reader sees is found by the Turkish rule and needs no word about it.
+		expect((await find('ini', { locale: 'tr' })).hits).toEqual([{ id: '4', match: null, twin: false }]);
+	});
+
+	it('marks items that share the name the reader sees', async () => {
+		const twins = async (locale: Locale) =>
+			(await find('', { locale })).hits.filter((h) => h.twin).map((h) => h.id);
+		expect(await twins('en')).toEqual(['4', '100']);
+		expect(await twins('es')).toEqual(['4', '7', '100']);
+	});
+
+	it('finds only names of items, and everything that has one without a condition', async () => {
+		expect(await ids('secretword')).toEqual([]);
+		expect(await ids('questword')).toEqual([]);
+		expect(await ids('')).toEqual(['4', '7', '8', '12', '30', '100']);
+		expect(await ids(' \u3000 ')).toHaveLength(6);
+		// Without a category it is found like any other.
+		expect(await ids('garden')).toEqual(['7']);
+	});
+
+	it('narrows by categories and by the way to get an item', async () => {
+		expect((await search.categories()).map((c) => c.key)).toEqual([
+			'rarity:plain', 'rarity:fine-work', 'series:shore~岸の揃い', 'series:shore~浜の揃い'
+		]);
+		expect(await ids('', { categories: ['rarity:plain'] })).toEqual(['12', '30']);
+		expect(await ids('', { categories: ['rarity:plain', 'series:shore~岸の揃い'] })).toEqual(['30']);
+		expect(await ids('lamp', { method: 'craft' })).toEqual(['4', '100']);
+		expect(await ids('lamp', { method: 'craft', categories: ['rarity:fine-work'] })).toEqual(['4']);
+		expect(await ids('', { categories: ['rarity:nothing'] })).toEqual([]);
+	});
+
+	it('gives every hit once over all pages', async () => {
+		const many = createItemSearch({
+			entities: Array.from({ length: 137 }, (_, i) => item(String(((i * 50) % 137) + 1))),
+			texts: Array.from({ length: 137 }, (_, i) => named(String(i + 1), { en: i % 3 ? `Pebble ${i}` : 'Pebble' })).flat(),
+			labels: []
+		});
+		const pages = [];
+		for (let offset = 0; offset < 160; offset += 20) pages.push(await many.find({ ...ALL, text: 'pebble', offset, limit: 20 }));
+		expect(new Set(pages.map((p) => p.total))).toEqual(new Set([137]));
+		const seen = pages.flatMap((p) => p.hits.map((h) => h.id));
+		expect(seen).toHaveLength(137);
+		expect(new Set(seen).size).toBe(137);
+		expect(seen).toEqual((await many.find({ ...ALL, text: 'pebble' })).hits.map((h) => h.id));
+	});
+});
+
+describe('withheld texts', () => {
+	const load = async (change: (f: Fixture) => void) => {
+		const f = fixture();
+		withStates(f);
+		change(f);
+		const { projection } = await withPackage(f, (root) => importPackage(root));
+		return createItemSearch(projection!);
+	};
+	const rename = (f: Fixture, locale: string, text: string, more = {}) =>
+		Object.assign(f.datasets[`localization/${locale}`]!.find((t) => t.id === 12 && t.field === 'name')!, { key: 'IntKey_Sign', text }, more);
+	const total = async (s: Awaited<ReturnType<typeof load>>, text: string) => (await s.find({ ...ALL, text })).total;
+
+	it('are not found: unfinished, internal, internal names', async () => {
+		const plain = await load((f) => (rename(f, 'en', 'Reedy Signpost'), rename(f, 'ja', '葦の道しるべ')));
+		expect([await total(plain, 'reedy'), await total(plain, '道しるべ')]).toEqual([1, 1]);
+		for (const s of [
+			await load((f) => (rename(f, 'en', '[TEMP] Reedy Signpost'), rename(f, 'ja', '葦の道しるべ'))),
+			await load((f) => (rename(f, 'en', 'Reedy Signpost', { display_state: 'internal_text' }), rename(f, 'ja', '葦の道しるべ')))
+		])
+			expect([await total(s, 'reedy'), await total(s, 'temp'), await total(s, '道しるべ')]).toEqual([0, 0, 0]);
+		for (const word of ['int_', 'IntKey', 'int_lamp', 'int_tag']) expect(await total(plain, word), word).toBe(0);
+	});
+});
+
+describe('the conditions in an address', () => {
+	const read = (query: string) => readConditions(new URLSearchParams(query));
+
+	it('are read and written without a change', () => {
+		const conditions = { text: '葦 & lamp', categories: ['rarity:plain', 'series:shore~岸'], method: 'craft' } as const;
+		const query = searchQuery({ ...conditions, categories: [...conditions.categories] }, 3);
+		expect(read(query)).toEqual({ ...conditions, tooLong: false, ignored: false });
+		expect(new URLSearchParams(query).get('page')).toBe('3');
+		expect(searchQuery({ text: '', categories: [], method: null })).toBe('');
+	});
+
+	it('take empty fields as no condition and keep one category of each group', () => {
+		expect(read('q=&category=&method=')).toEqual({ text: '', categories: [], method: null, tooLong: false, ignored: false });
+		expect(read('category=rarity:a&category=series:b&category=rarity:c').categories).toEqual(['rarity:c', 'series:b']);
+	});
+
+	it('leave out what is unknown and say so', () => {
+		for (const query of ['method=steal', 'category=int_tag', 'category=nothing:x', `category=rarity:${'x'.repeat(300)}`, 'category=constructor:x'])
+			expect(read(query), query).toMatchObject({ categories: [], method: null, ignored: true });
+	});
+
+	it('limit the text by characters', () => {
+		expect(read(`q=${'灯'.repeat(MAX_TEXT)}`).tooLong).toBe(false);
+		expect(read(`q=${encodeURIComponent('🏮'.repeat(MAX_TEXT))}`).tooLong).toBe(false);
+		expect(read(`q=${'x'.repeat(MAX_TEXT + 1)}`)).toMatchObject({ tooLong: true, text: 'x'.repeat(MAX_TEXT) });
+		expect(read(`q=${'x'.repeat(100_000)}`).text).toHaveLength(MAX_TEXT);
+		expect(read('q=%E0%A4%A').tooLong).toBe(false);
+		expect(read('q=%00%20%0A').text).toBe('');
+	});
+});
+
+describe('the page of items', () => {
+	const read = (query: string, page = 1, locale: Locale = 'en') =>
+		readItems(readConditions(new URLSearchParams(query)), locale, page);
+
+	it('shows all items without a condition, and names only', async () => {
+		const content = (await read(''))!;
+		expect(content).toMatchObject({ total: 2, unnamed: 0, ignored: false, paging: { page: 1, pages: 1 } });
+		expect(content.texts.texts.every((t) => t.field === 'name' && t.ref.type === 'item')).toBe(true);
+		expect(JSON.stringify(content)).not.toMatch(/unavailable|An invented lantern/);
+	});
+
+	it('finds by another language and by category', async () => {
+		expect((await read('q=灯り'))!.results).toMatchObject([
+			{ ref: { type: 'item', id: '2' }, match: { locale: 'ja' }, categories: [{ label: 1 }], methods: null }
+		]);
+		expect((await read('category=rarity:sample-grade', 1, 'ja'))!.results.map((r) => r.ref.id)).toEqual(['2']);
+	});
+
+	it('has an empty result, no page behind the last, and no search for a text that is too long', async () => {
+		expect(await read('q=zzz')).toMatchObject({ total: 0, results: [], unnamed: 0, paging: { pages: 1 } });
+		expect(await read('', 2)).toBeNull();
+		expect(await read('q=zzz', 2)).toBeNull();
+		expect(await read(`q=${'x'.repeat(500)}`)).toMatchObject({ tooLong: true, total: 0, results: [] });
+		expect(await read('category=rarity:no-such-thing')).toMatchObject({ ignored: true, total: 2, conditions: { categories: [] } });
+	});
+});

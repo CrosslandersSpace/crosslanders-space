@@ -120,13 +120,11 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 	I01V: 'item',
 	I02V: 'item'
 };
-/** Lists with a source so far. The other views say that nothing is connected. */
+/** Lists with a source so far; the items are in item-page.ts. The other views say that nothing is connected. */
 const LINKS: Partial<Record<View['id'], EntityType>> = {
 	G02: 'quest',
 	G03: 'quest',
-	G05: 'character',
-	I01V: 'item',
-	I02V: 'item'
+	G05: 'character'
 };
 const RECORDS: Partial<Record<View['id'], ListRecord['type']>> = {
 	G06: 'shop',
@@ -158,8 +156,9 @@ export function conceal<T>(value: T): T {
 }
 /** What the pages are made from; null: invented sample data. */
 export const release = sample.release;
-const published = conceal({ entities: sample.entities, shops: sample.shops });
+export const published = conceal({ entities: sample.entities, shops: sample.shops });
 const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
+export const entityOf = (ref: EntityRef) => entities.get(entityKey(ref));
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
 const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
 	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
@@ -242,7 +241,7 @@ function indexOf(locale: Locale): Index {
 const isName = (t: PageText) => t.field === 'name' && t.part === null;
 
 /** Only what the page shows: all texts of its own entities, and names and labels they refer to. */
-function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts {
+export function textsFor(content: unknown, own: EntityRef[], locale: Locale): PageTexts {
 	const index = indexOf(locale);
 	const refs = new Set<string>();
 	const labels = new Set<string>();

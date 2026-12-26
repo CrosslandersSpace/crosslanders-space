@@ -41,6 +41,14 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 | `tools/importer/` | Package verification, private source records, projection, final guard |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
+## Item search
+
+`src/lib/server/read-model/search.ts` is the only place that knows how items are found. The pages use its interface `ItemSearch`, so a database can take the place of the index in memory.
+
+- Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
+- Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
+- Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
+
 ## Rules of the import
 
 - **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.

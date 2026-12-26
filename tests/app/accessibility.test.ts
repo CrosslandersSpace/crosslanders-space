@@ -31,7 +31,7 @@ describe('styles', () => {
 		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
-		expect(css).toMatch(/:is\(a, summary\):focus-visible \{\s*outline: 3px/);
+		expect(css).toMatch(/:is\(a, summary, input, select, button\):focus-visible \{\s*outline: 3px/);
 		expect(css.match(/outline: none/g)).toHaveLength(1);
 		expect(css).toMatch(/main:focus \{\s*outline: none/);
 	});

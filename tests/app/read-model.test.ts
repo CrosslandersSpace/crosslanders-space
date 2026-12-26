@@ -133,9 +133,9 @@ describe('read model', () => {
 	});
 
 	it('sends a list only names, and a page no text of unrelated entities', () => {
-		const list = page('I01V');
+		const list = page('G05');
 		if (list?.kind !== 'links') throw new Error('not a list');
-		expect(list.texts.texts.every((t) => t.field === 'name' && t.ref.type === 'item')).toBe(true);
+		expect(list.texts.texts.every((t) => t.field === 'name' && t.ref.type === 'character')).toBe(true);
 		const quest = page('G02', '4');
 		if (quest?.kind !== 'entity') throw new Error('not an entity');
 		const others = quest.texts.texts.filter((t) => t.ref.type !== 'quest' || t.ref.id !== '4');
