@@ -1,6 +1,17 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { GAME_VERSION, type EntityRef, type WebRelease } from '../../contracts/web.ts';
-import { SourceUnavailable, type Cut, type PageSource, type Window } from './source.ts';
+import {
+	SourceUnavailable,
+	type Backlink,
+	type BacklinkKind,
+	type CharacterDetail,
+	type Cut,
+	type EntityFacts,
+	type ItemDetail,
+	type PageSource,
+	type QuestDetail,
+	type Window
+} from './source.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
@@ -57,13 +68,82 @@ const GOALS = `(
 	)}
 	from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)
 )`;
+const refOf = (table: string) => `jsonb_build_object('type', ${table}.entity_type, 'id', ${table}.entity_id)`;
+
+/* What names the entity e: the same as in backlinks.ts. Each looks through all records of one kind that has few. */
+/**
+ * A pattern for @>, with the entity at the end of the path. A number stands for "any entry of a list".
+ * As a query of its own it is made once, not for every record.
+ */
+const naming = (...path: (string | 0)[]) =>
+	`(select ${path.reduceRight<string>(
+		(inner, step) => (step === 0 ? `jsonb_build_array(${inner})` : `jsonb_build_object('${step}', ${inner})`),
+		refOf('e')
+	)})`;
+/** `errand`: also the page of a quest depends on it, so that nothing has to ask for it. */
+const found = (from: string, { state = 'null::text', at = 'null::bigint' } = {}) =>
+	`select b.position, ${refOf('b')} as ref, ${state} as state, ${at} as at, b.errand_group is not null as errand from ${from}`;
+const ofType = (type: string) => `game.entity b where b.release_id = $1 and b.entity_type = '${type}'`;
+const collections = `(
+	select c.*, row_number() over (order by c.position) - 1 as at
+	from game.entity c where c.release_id = $1 and c.entity_type = 'collection'
+) b`;
+const IN_THINGS = `b.payload @> ${naming('objectives', 0, 'things', 0, 'target', 'ref')}`;
+/** The first setting of an item that names it says how sure that is. */
+const system = (name: string, claim: string, ...path: (string | 0)[]) =>
+	found(`game.entity b where b.release_id = $1 and b.systems ? '${name}' and b.payload @> ${naming('systems', name, 0, claim, ...path)}`, {
+		state: `(
+			select s.value #>> '{${claim},state}'
+			from jsonb_array_elements(b.payload #> '{systems,${name}}') with ordinality s (value, n)
+			where s.value @> ${naming(claim, ...path)} order by s.n limit 1
+		)`
+	});
+const BACKLINK_ROWS = {
+	song: found(`${ofType('quest')} and ${IN_THINGS}`),
+	quest: found(`${ofType('quest')} and b.giver_id is distinct from e.entity_id
+		and (b.payload @> ${naming('objectives', 0, 'target', 'ref')} or ${IN_THINGS})`),
+	completion: found(`${ofType('quest')} and b.payload @> ${naming('completionRequires', 0, 'target', 'ref')}`),
+	offering: system('offering', 'recipients', 'value', 'recipients', 0, 'ref'),
+	harvest: system('harvestSource', 'tool', 'value', 'ref'),
+	tournament: found(`${ofType('tournament')} and b.payload @> ${naming('rewards', 'value', 0, 'rewards', 0, 'target', 'ref')}`, {
+		state: `b.payload #>> '{rewards,state}'`
+	}),
+	collection: found(`${collections} where b.payload @> ${naming('items', 0, 'ref')}`, { at: 'b.at' }),
+	collection_reward: found(`${collections} where b.payload @> ${naming('rewards', 0, 'target', 'ref')}`, { at: 'b.at' })
+};
+/** One page of each. */
+const links = (kinds: Partial<Record<BacklinkKind, string>>) => `'backlinks', jsonb_build_object(${Object.entries(kinds)
+	.map(
+		([kind, rows]) => `'${kind}', (
+			select jsonb_build_object('total', count(*), 'rows', coalesce(
+				jsonb_agg(jsonb_build_object('ref', ref, 'state', state, 'at', at, 'errand', errand) order by k)
+					filter (where k > (page - 1) * $6 and k <= page * $6), '[]'))
+			from (
+				select f.*, row_number() over (order by f.position) as k,
+					case when 'in-${kind}' = $4 then $5::bigint else 1 end as page
+				from (${rows}) f
+			) numbered
+		)`
+	)
+	.join()})`;
+/** All of them if e is a merchant. */
+const SHOPS = `'shops', (
+		select case when bool_or(o.own) then
+			jsonb_agg(jsonb_build_object('position', o.position, 'offers', o.offers, 'own', o.own) order by o.position)
+			else '[]' end
+		from (
+			select s.position, s.offers, s.payload @> ${naming('merchant', 'ref')} as own from game.shop s where s.release_id = $1
+		) o
+	)`;
+const { song, quest, completion, offering, harvest, tournament, collection, collection_reward } = BACKLINK_ROWS;
 const DETAIL = {
-	item: `jsonb_build_object('type', 'item', 'rest', e.payload - 'acquisition' - 'uses',
+	character: `jsonb_build_object('type', 'character', 'rest', e.payload, ${links({ quest, offering })}, ${SHOPS})`,
+	item: `jsonb_build_object('type', 'item', ${links({ quest: song, harvest, tournament, collection, collection_reward })}, ${SHOPS},
+		'rest', e.payload - 'acquisition' - 'uses',
 		'acquisition', ${cuts('acquisition', 'method', 'get')}, 'uses', ${cuts('uses', 'use', 'use')})`,
-	quest: `jsonb_build_object('type', 'quest', 'rest', e.payload - 'objectives', 'objectives', ${GOALS})`
+	quest: `jsonb_build_object('type', 'quest', ${links({ completion })}, 'rest', e.payload - 'objectives', 'objectives', ${GOALS})`
 };
 
-const refOf = (table: string) => `jsonb_build_object('type', ${table}.entity_type, 'id', ${table}.entity_id)`;
 /** Rows of a table with the texts of entities: each in the first language of $5 that it has. */
 const ownTexts = (table: string, column: string) => `(
 	select ${array(
@@ -195,28 +275,43 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			[type, offset, limit]
 		))!;
 
+	/** What an answer has said about quests already. */
+	const errands = new Map<string, boolean>();
+	type Found = { backlinks: Record<string, Cut<Backlink & { errand?: boolean }>> };
+	const withoutErrands = <T extends ItemDetail | QuestDetail | CharacterDetail>(detail: T): T => {
+		for (const { rows } of Object.values((detail as Found).backlinks))
+			for (const row of rows) {
+				if (row.ref.type === 'quest') errands.set(row.ref.id, row.errand!);
+				delete row.errand;
+			}
+		return detail;
+	};
+
 	return {
 		release,
 		close,
 		search: createStoreNameSearch(askRow, id, categories),
-		detail: async (ref, { list: named, page, size }: Window) =>
-			ref.type === 'item' || ref.type === 'quest'
-				? ask(DETAIL[ref.type], 'from game.entity e where e.release_id = $1 and e.entity_type = $2 and e.entity_id = $3', [
-						ref.type,
-						ref.id,
-						// Compared with the names of the lists, so an unknown one simply finds nothing.
-						named ?? '',
-						page,
-						size
-					])
-				: undefined,
+		detail: async (ref, { list: named, page, size }: Window) => {
+			if (ref.type !== 'item' && ref.type !== 'quest' && ref.type !== 'character') return undefined;
+			const found = await ask<ItemDetail | QuestDetail | CharacterDetail>(
+				DETAIL[ref.type],
+				'from game.entity e where e.release_id = $1 and e.entity_type = $2 and e.entity_id = $3',
+				// The name of the list is compared with those there are, so an unknown one simply finds nothing.
+				[ref.type, ref.id, named ?? '', page, size]
+			);
+			return found && withoutErrands(found);
+		},
 		entities: async (refs) => (refs.length > 0 ? list('e.payload', 'w.n', WANTED, typesAndIds(refs)) : []),
 		facts: async (refs) => {
 			// Of the other types there is nothing to know.
-			const wanted = refs.filter((r) => r.type === 'quest' || r.type === 'recipe');
-			if (wanted.length === 0) return [];
+			const known = refs.flatMap((ref) => {
+				const errand = ref.type === 'quest' ? errands.get(ref.id) : undefined;
+				return errand === undefined ? [] : [{ ref, errand, output: null }];
+			});
+			const wanted = refs.filter((r) => r.type === 'recipe' || (r.type === 'quest' && !errands.has(r.id)));
+			if (wanted.length === 0) return known;
 			const facts = `jsonb_build_object('ref', ${refOf('e')}, 'errand', e.errand_group is not null, 'output', e.output_ref)`;
-			return list(facts, 'w.n', WANTED, typesAndIds(wanted));
+			return [...known, ...(await list<EntityFacts>(facts, 'w.n', WANTED, typesAndIds(wanted)))];
 		},
 		resultFacts: async (refs) =>
 			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],

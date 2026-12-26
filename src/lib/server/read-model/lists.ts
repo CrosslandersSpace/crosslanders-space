@@ -11,8 +11,8 @@ import {
 	type WebQuest,
 	type WebShop
 } from '../../contracts/web.ts';
-import type { CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
-import type { Cut, ItemDetail, ProgressionOutline, QuestDetail, Window } from './source.ts';
+import type { BacklinkGroups, CharacterPage, CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
+import { BACKLINKS, type Backlink, type BacklinkKind, type Backlinks, type CharacterDetail, type Cut, type ItemDetail, type ProgressionOutline, type QuestDetail, type Window } from './source.ts';
 
 /* How lists are ordered, grouped and cut into pages, wherever the records come from. */
 
@@ -171,9 +171,47 @@ export function cutQuest({ objectives, ...rest }: WebQuest, window: Window): Que
 	};
 }
 
+/** All that names an entity, one page of each kind. */
+export const cutBacklinks = (all: Partial<Record<BacklinkKind, Backlink[]>>, window: Window): Backlinks['backlinks'] =>
+	Object.fromEntries(Object.entries(all).map(([kind, rows]) => [kind, cut(rows, `in-${kind}`, window)]));
+
+/** null: there is no such page. `named`: the list of the address is one of these. */
+function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Window): (BacklinkGroups & { named: boolean }) | null {
+	const groups = BACKLINKS.flatMap((kind) => {
+		const found = backlinks[kind];
+		if (!found || found.total === 0) return [];
+		const key = `in-${kind}`;
+		const paging = pagingOf(found.total, pageIn(key, window), window.size);
+		const rows = found.rows.map(({ ref, state, at }) => ({ ref, state, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
+		return [paging && { key, kind, total: found.total, rows, paging }];
+	});
+	if (groups.includes(null)) return null;
+	return { backlinks: groups.filter((g) => g !== null), shops: shopPlaces(shops), named: groups.some((g) => g?.key === window.list) };
+}
+/** On which page of the list of all shops those of one merchant are. */
+function shopPlaces(outline: NonNullable<Backlinks['shops']>): BacklinkGroups['shops'] {
+	const all = outline.map((s) => ({ ...s, stock: { length: s.offers } }));
+	const places: BacklinkGroups['shops'] = [];
+	if (!all.some((s) => s.own)) return places;
+	for (let page = 1; ; page++) {
+		const found = sliceShops(all, page);
+		if (!found) return places;
+		places.push(...found.rows.filter((s) => s.own).map(({ position, offers }) => ({ position, offers, page })));
+	}
+}
+
+/** null: the address names a list or a page that is not there. The quests a character gives are not among these. */
+export function characterPage({ rest, ...links }: CharacterDetail, window: Window): CharacterPage | null {
+	const found = backlinkGroups(links, window);
+	if (!found || (window.list === null ? window.page !== 1 : !found.named && window.list !== 'quests')) return null;
+	return { ...rest, backlinks: found.backlinks, shops: found.shops };
+}
+
 /** null: the address names a list or a page that the quest does not have. */
-export function questPage({ rest, objectives }: QuestDetail, window: Window): QuestPage | null {
-	let known = window.list === null && window.page === 1;
+export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window): QuestPage | null {
+	const found = backlinkGroups(links, window);
+	if (!found) return null;
+	let known = found.named || (window.list === null && window.page === 1);
 	const goals: GoalPage[] = [];
 	for (const { goal, matches } of objectives) {
 		const key = keyOfGoal(goal.position);
@@ -182,11 +220,11 @@ export function questPage({ rest, objectives }: QuestDetail, window: Window): Qu
 		if (matches && key === window.list) known = true;
 		goals.push({ ...goal, matches: matches && paging && { key, kind: 'goal', ...matches, paging } });
 	}
-	return known ? { ...rest, objectives: goals } : null;
+	return known ? { ...rest, objectives: goals, backlinks: found.backlinks, shops: found.shops } : null;
 }
 
 /** null: the address names a list or a page that the item does not have. */
-export function itemPage({ rest, acquisition, uses }: ItemDetail, window: Window): ItemPage | null {
+export function itemPage({ rest, acquisition, uses, ...links }: ItemDetail, window: Window): ItemPage | null {
 	const group = <Kind extends string, Row>(prefix: string, kinds: readonly Kind[], cuts: Partial<Record<Kind, Cut<Row>>>) =>
 		kinds.flatMap((kind): (RelationGroup<Kind, Row> | null)[] => {
 			const found = cuts[kind];
@@ -198,9 +236,16 @@ export function itemPage({ rest, acquisition, uses }: ItemDetail, window: Window
 	const got = group('get', ACQUISITION_METHODS, acquisition);
 	const used = group('use', USES, uses);
 	const groups = [...got, ...used];
-	if (groups.includes(null)) return null;
-	if (window.list === null ? window.page !== 1 : !groups.some((g) => g?.key === window.list)) return null;
-	return { ...rest, acquisition: got.filter((g) => g !== null), uses: used.filter((g) => g !== null) };
+	const found = backlinkGroups(links, window);
+	if (!found || groups.includes(null)) return null;
+	if (window.list === null ? window.page !== 1 : !found.named && !groups.some((g) => g?.key === window.list)) return null;
+	return {
+		...rest,
+		acquisition: got.filter((g) => g !== null),
+		uses: used.filter((g) => g !== null),
+		backlinks: found.backlinks,
+		shops: found.shops
+	};
 }
 
 export const groupMatches = (quest: WebQuest, list: string | null, page: number, size = RELATIONS_PER_PAGE) =>

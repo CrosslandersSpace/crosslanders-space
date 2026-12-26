@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
-import type { ItemSystems } from '../../contracts/systems.ts';
+import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
 import type {
 	Acquisition,
 	EntityRef,
@@ -8,6 +8,7 @@ import type {
 	LabelRef,
 	Objective,
 	Target,
+	WebCharacter,
 	WebEntity,
 	WebItem,
 	WebProgression,
@@ -22,14 +23,29 @@ import type { NameSearch } from './search.ts';
 export type Window = { list: string | null; page: number; size: number };
 /** One page of a list, empty if there is no such page, and the length of the whole list. */
 export type Cut<Row> = { total: number; rows: Row[] };
-export type ItemDetail = {
+/**
+ * What names an entity in the data and is not in its own record. `quest`: in an objective; `completion`: as
+ * a quest that completion refers to; `harvest`: as the tool. A name that is alike is never a reason.
+ */
+export const BACKLINKS = ['quest', 'completion', 'offering', 'harvest', 'tournament', 'collection', 'collection_reward'] as const;
+export type BacklinkKind = (typeof BACKLINKS)[number];
+/** `state`: of the claim that names the entity; null: it is no claim. `at`: place in the list of a type without own pages. */
+export type Backlink = { ref: EntityRef; state: ClaimState | null; at: number | null };
+export type Backlinks = {
+	/** Kinds that cannot be are left out. */
+	backlinks?: Partial<Record<BacklinkKind, Cut<Backlink>>>;
+	/** Of a merchant: all shops in order, because a page of the list ends by their offers. Else empty. */
+	shops?: { position: number; offers: number; own: boolean }[];
+};
+export type CharacterDetail = Backlinks & { type: 'character'; rest: WebCharacter };
+export type ItemDetail = Backlinks & {
 	type: 'item';
 	rest: Omit<WebItem, 'acquisition' | 'uses'>;
 	/** Only kinds that the item has. */
 	acquisition: Partial<Record<Acquisition['method'], Cut<Acquisition>>>;
 	uses: Partial<Record<ItemUse['use'], Cut<ItemUse>>>;
 };
-export type QuestDetail = {
+export type QuestDetail = Backlinks & {
 	type: 'quest';
 	rest: Omit<WebQuest, 'objectives'>;
 	objectives: { goal: Omit<Objective, 'targetMatches'>; matches: Cut<Target> | null }[];
@@ -70,8 +86,8 @@ export interface PageSource {
 	/** Finds by name, in the release of this source. */
 	readonly search: NameSearch;
 	resultFacts(refs: EntityRef[]): Promise<ResultFacts[]>;
-	/** Of items and quests, whose lists can be long. */
-	detail(ref: EntityRef, window: Window): Promise<ItemDetail | QuestDetail | undefined>;
+	/** Of items, quests and characters, whose lists can be long. */
+	detail(ref: EntityRef, window: Window): Promise<ItemDetail | QuestDetail | CharacterDetail | undefined>;
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;
 	facts(refs: EntityRef[]): Promise<EntityFacts[]>;
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;

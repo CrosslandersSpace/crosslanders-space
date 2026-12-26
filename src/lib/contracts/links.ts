@@ -23,6 +23,12 @@ export function entityPath(ref: EntityRef, locale: Locale, errand = false): stri
 /** The heading of a progression on the page that shows it. */
 export const progressionAnchor = (id: string) => `progression-${id}`;
 
+/** The headings of records that have no page of their own, on the page of their list. */
+export const collectionAnchor = (id: string) => `collection-${id}`;
+export const shopAnchor = (position: number) => `shop-${position}`;
+export const listedPath = (view: ViewId, page: number, anchor: string, locale: Locale) =>
+	`/${locale}/${viewById(view).path}${page > 1 ? `?page=${page}` : ''}#${anchor}`;
+
 export function placePath(
 	place: { progression: string; view: ViewId; entityId: string | null; page: number },
 	locale: Locale

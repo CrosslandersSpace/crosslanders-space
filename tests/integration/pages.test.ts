@@ -23,7 +23,7 @@ import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/syst
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { SiteSearchContent } from '../../src/lib/server/read-model/site-search.ts';
-import type { PageSource, SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
+import { BACKLINKS, type PageSource, type SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { load as loadView } from '../../src/routes/[locale]/[...path]/+page.server.ts';
 import { load as loadSearch } from '../../src/routes/[locale]/search/+page.server.ts';
@@ -170,6 +170,7 @@ function large(): WebProjection {
 }
 
 const sectionsSeen = new Set<string>();
+const backlinksSeen = new Set<string>();
 /** Compares every page there is, and one behind each end. Returns how many exist. */
 async function compare(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
 	const expected = createMemorySource(projection);
@@ -177,6 +178,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 	const ids = [...new Set([...projection.entities.map((e) => e.id), '999999'])];
 	let pages = 0;
 	sectionsSeen.clear();
+	backlinksSeen.clear();
 	await reader.read(async (stored) => {
 		expect(stored.release).toEqual(projection.release);
 		const both = async <T>(what: string, read: (source: PageSource) => Promise<T>): Promise<T> => {
@@ -204,8 +206,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 								kinds?: { key: string }[];
 								entity?: Record<string, unknown>;
 							};
-							const groups = [entity?.uses, entity?.acquisition].flatMap((g) => (g ?? []) as { key: string }[]);
+							const groups = [entity?.uses, entity?.acquisition, entity?.backlinks].flatMap((g) => (g ?? []) as { key: string }[]);
 							const goals = ((entity?.objectives ?? []) as { position: number }[]).map((o) => `goal-${o.position}`);
+							for (const { key } of groups) if (key.startsWith('in-')) backlinksSeen.add(key);
 							const keys = [...currencies, ...kinds, ...groups].map((g) => g.key);
 							const beside = sections.flatMap((s) => s.key ?? []);
 							for (const key of beside) sectionsSeen.add(key);
@@ -246,6 +249,7 @@ describe('the store and the memory give the same pages', () => {
 		const projection = large();
 		await publish(projection);
 		expect(await compare(projection, ['ja', 'fr'])).toBeGreaterThan(1000);
+		expect([...backlinksSeen].sort()).toEqual(BACKLINKS.map((kind) => `in-${kind}`).sort());
 	}, 300_000);
 });
 

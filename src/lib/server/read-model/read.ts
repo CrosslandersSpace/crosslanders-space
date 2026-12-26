@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { ClaimState } from '../../contracts/systems.ts';
 import type { View } from '../../contracts/views.ts';
 import type {
 	Acquisition,
@@ -13,6 +14,7 @@ import type {
 	Target,
 	TemplateRow,
 	TextRow,
+	WebCharacter,
 	WebCollection,
 	WebEntity,
 	WebItem,
@@ -22,6 +24,7 @@ import type {
 	WebShop
 } from '../../contracts/web.ts';
 import {
+	characterPage,
 	currencyLists,
 	ERRANDS_PER_PAGE,
 	itemPage,
@@ -39,7 +42,7 @@ import {
 } from './lists.ts';
 import { createMemorySource } from './memory.ts';
 import { sample } from './sample.ts';
-import type { PageSource } from './source.ts';
+import type { BacklinkKind, PageSource } from './source.ts';
 import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 /** `fallback` is set when the text is not in the requested language. */
@@ -100,7 +103,14 @@ export type RelationGroup<Kind, Row> = {
 	paging: Paging;
 	rows: Row[];
 };
-export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
+/** What names the entity of a page elsewhere. `page`: of the list that shows it, if it has no page of its own. */
+export type BacklinkGroups = {
+	backlinks: RelationGroup<BacklinkKind, { ref: EntityRef; state: ClaimState | null; page: number | null }>[];
+	/** Of a merchant. `position` names the shop on that page of the list of all shops. */
+	shops: { position: number; offers: number; page: number }[];
+};
+export type CharacterPage = WebCharacter & BacklinkGroups;
+export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & {
 	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
 	uses: RelationGroup<ItemUse['use'], ItemUse>[];
 };
@@ -122,9 +132,12 @@ export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number
 export type GoalPage = Omit<Objective, 'targetMatches'> & {
 	matches: RelationGroup<'goal', Target> | null;
 };
-export type QuestPage = Omit<WebQuest, 'objectives'> & { objectives: GoalPage[] };
-export type PageEntity = Exclude<WebEntity, WebItem | WebQuest> | ItemPage | QuestPage;
-export type ListRecord = WebCollection | WebProgression | WebRecipe | WebShop;
+export type QuestPage = Omit<WebQuest, 'objectives'> & BacklinkGroups & { objectives: GoalPage[] };
+type WithDetail = WebItem | WebQuest | WebCharacter;
+export type PageEntity = Exclude<WebEntity, WithDetail> | ItemPage | QuestPage | CharacterPage;
+/** `position`: among all shops, whatever the list is limited to. */
+export type ListedShop = WebShop & { position: number };
+export type ListRecord = WebCollection | WebProgression | WebRecipe | ListedShop;
 
 /** What the ID in the address of a detail page stands for. */
 const DETAILS: Partial<Record<View['id'], EntityType>> = {
@@ -193,19 +206,20 @@ async function readEntity(
 	let entity: PageEntity | null | undefined;
 	let given: GivenQuests | null = null;
 	let progressions: WebProgression[] = [];
-	if (ref.type === 'item' || ref.type === 'quest') {
+	if (ref.type === 'item' || ref.type === 'quest' || ref.type === 'character') {
 		const window = { list, page, size: RELATIONS_PER_PAGE };
 		const found = await source.detail(ref, window);
-		entity = found && (found.type === 'item' ? itemPage(found, window) : questPage(found, window));
+		if (!found) return null;
+		entity =
+			found.type === 'item' ? itemPage(found, window) : found.type === 'quest' ? questPage(found, window) : characterPage(found, window);
 	} else {
-		if (list !== (ref.type === 'character' && list === 'quests' ? 'quests' : null) || (list === null && page !== 1))
-			return null;
+		if (list !== null || page !== 1) return null;
 		const [found] = await source.entities([ref]);
-		entity = found as Exclude<WebEntity, WebItem | WebQuest> | undefined;
+		entity = found as Exclude<WebEntity, WithDetail> | undefined;
 	}
 	if (!entity) return null;
 	if (entity.type === 'character') {
-		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, page);
+		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, list === 'quests' ? page : 1);
 		if (!quests) return null;
 		const { total, unnamed, refs, paging } = quests;
 		given = { key: 'quests', kind: 'quests', total, unnamed, rows: refs, paging };
@@ -229,7 +243,8 @@ async function readShops(source: PageSource, locale: Locale, page: number, list:
 	if (list !== null && !selected) return null;
 	const found = sliceShops(selected ? shopsWith(outline, selected.key) : outline, page);
 	if (!found) return null;
-	const records = await source.shops(found.rows.map((s) => s.position));
+	const positions = found.rows.map((s) => s.position);
+	const records = (await source.shops(positions)).map((shop, i) => ({ ...shop, position: positions[i]! }));
 	const texts = await textsOf(source, [records, currencies], [], locale);
 	return { kind: 'records', records, currencies, selected, paging: found.paging, texts };
 }

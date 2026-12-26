@@ -11,7 +11,8 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../contracts/web.ts';
-import { cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
+import { indexBacklinks } from './backlinks.ts';
+import { cutBacklinks, cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
 import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
@@ -69,6 +70,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		};
 	};
 
+	let backlinks: ReturnType<typeof indexBacklinks> | undefined;
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -90,7 +92,13 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			}),
 		detail: async (ref, window) => {
 			const e = entityOf(ref);
-			return e?.type === 'item' ? cutItem(e, window) : e?.type === 'quest' ? cutQuest(e, window) : undefined;
+			if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
+			const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
+			const more = {
+				backlinks: cutBacklinks((backlinks ??= indexBacklinks(published.entities)).get(entityKey(e)) ?? {}, window),
+				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]! })) : []
+			};
+			return { ...(e.type === 'item' ? cutItem(e, window) : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
 		},
 		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
 		facts: async (refs) => facts(refs),
