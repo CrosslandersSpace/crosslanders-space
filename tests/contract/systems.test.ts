@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
+import { assertPublic } from '../../tools/importer/guard.ts';
+import { importPackage } from '../../tools/importer/import.ts';
+import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
+import { claim, withSystems } from '../fixtures/systems.ts';
+
+async function load(change: (f: Fixture) => void = () => {}, prepare = withSystems) {
+	const f = fixture();
+	prepare(f);
+	change(f);
+	const { report, projection } = await withPackage(f, (root) => importPackage(root));
+	const systemsOf = (id: string): ItemSystems | undefined => {
+		const item = projection?.entities.find((e) => e.type === 'item' && e.id === id);
+		return item?.type === 'item' ? item.systems : undefined;
+	};
+	return { report, projection, systemsOf, codes: report.issues.map((i) => i.code).filter((c) => c !== 'missing_locale') };
+}
+const item = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } });
+const label = { state: 'resolved', label: expect.any(Number) };
+const given = (value: number) => ({ state: 'given', value });
+/** The claim that a test changes, found by its path. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const at = (f: Fixture, dataset: string, index: number): any => f.datasets[dataset]![index];
+
+describe('game systems', () => {
+	it('are read without a warning, and nothing internal is left', async () => {
+		const { report, projection, codes } = await load();
+		expect(report.status).toBe('accepted');
+		expect(codes).toEqual(['manifest_not_compared_with_an_approved_hash']);
+		expect(JSON.stringify(projection)).not.toMatch(/int_|Int[A-Z]|7001/);
+	});
+
+	it('keep materials, their options and their gaps', async () => {
+		const [kit] = (await load()).systemsOf('13')!.building!;
+		expect(kit).toMatchObject({ settings: 1, nameState: 'confirmed_source', materials: { state: 'confirmed_source' } });
+		expect(kit!.materials!.value).toEqual([
+			[
+				{ kind: 'target', target: item('11'), conditional: false, tags: [], quantity: given(6) },
+				{ kind: 'condition', tags: [{ role: 'all', ...label }], matches: null, quantity: given(2) }
+			],
+			[{ kind: 'choice', options: 2, items: [item('11'), { state: 'unavailable' }], quantity: { state: 'not_given' } }]
+		]);
+		expect(kit!.placement).toMatchObject({ state: 'candidate', value: [{ surface: null, surfaceState: 'not_read' }] });
+	});
+
+	it('keep placement and footprint as candidates, and zero as a value', async () => {
+		const { systemsOf } = await load();
+		expect(systemsOf('12')).toMatchObject({
+			placement: {
+				state: 'candidate',
+				value: [{ tags: [label, { state: 'no_text' }], surface: 'wall', surfaceState: 'inferred', settings: 1 }]
+			},
+			footprint: {
+				state: 'candidate',
+				value: { axisBasis: 'inferred_from_originals', sizes: [{ depth: 0, width: 3, height: 2, settings: 1 }] }
+			}
+		});
+		expect(systemsOf('15')).toEqual({
+			placement: { state: 'not_applicable', value: null, reasons: ['surface_material'] },
+			footprint: { state: 'not_applicable', value: null, reasons: ['surface_material'] }
+		});
+	});
+
+	it('keep both sides of a conflict', async () => {
+		const { systemsOf } = await load((f) => {
+			const { placement } = at(f, 'items', 1);
+			Object.assign(placement, { state: 'conflict', reasons: ['surface_tag_and_code_disagree'] });
+			Object.assign(placement.conditions[0], { surface: null, surface_state: 'disputed' });
+		});
+		expect(systemsOf('12')!.placement).toMatchObject({
+			state: 'conflict',
+			reasons: ['surface_tag_and_code_disagree'],
+			value: [{ surface: null, surfaceState: 'disputed', surfaceByTag: ['wall'] }]
+		});
+	});
+
+	it('keep the ways to get an emote, and that none is known', async () => {
+		const own = (await load()).systemsOf('14')!;
+		expect(own.emote).toMatchObject([
+			{
+				settings: 2,
+				appearance: { state: 'candidate', value: ['icon', 'emote_definition'] },
+				acquisition: {
+					state: 'candidate',
+					reasons: ['reward_table_grantor_not_found'],
+					value: [
+						{ method: 'level_unlock', viaKind: 'progression', via: { ref: { type: 'progression', id: '51' } }, level: 2, quantity: { state: 'not_given' } },
+						{ method: 'reward_table', viaKind: 'reward_table', via: { state: 'unresolved' }, level: null, quantity: given(1) }
+					]
+				}
+			}
+		]);
+		expect(own.mount![0]!.acquisition).toEqual({ state: 'not_observed', value: null, reasons: ['no_acquisition_in_client_config'] });
+	});
+
+	it('do not make up the number of a house', async () => {
+		const [house] = (await load()).systemsOf('13')!.house!;
+		expect(house!.value).toMatchObject({ number: { state: 'not_given' }, purchase: [[{ quantity: given(40) }]] });
+	});
+
+	it('attach a festival to its progression, with raw numbers', async () => {
+		const { projection } = await load();
+		const progression = projection!.entities.find((e) => e.type === 'progression');
+		expect(progression).toMatchObject({
+			festival: {
+				levels: { state: 'confirmed_source', value: 2 },
+				rewards: { value: [{ level: 2, entries: [{ target: item('12'), quantity: given(700) }] }] }
+			}
+		});
+	});
+
+	it('keep the variants of a resource apart, and the season as a candidate', async () => {
+		expect((await load()).systemsOf('11')!.resource).toMatchObject([
+			{
+				settings: 1,
+				classes: { state: 'confirmed_source', value: [{ group: 'family', ...label }, { group: 'unknown', state: 'no_text' }] },
+				season: { state: 'candidate', value: [label] },
+				rarity: { state: 'conflict', reasons: ['several_rarity_tags'] }
+			},
+			{ settings: 3, season: { state: 'not_observed', value: null }, rarity: { state: 'not_observed', value: null } }
+		]);
+	});
+
+	it('keep the tool with the thing that is harvested', async () => {
+		expect((await load()).systemsOf('11')!.harvestSource).toEqual([
+			{ settings: 1, tool: { state: 'confirmed_source', value: item('12'), reasons: ['tool_step_meaning_unverified'] } },
+			{ settings: 1, tool: { state: 'not_observed', value: null, reasons: [] } }
+		]);
+	});
+
+	it('keep the three numbers of an offering apart', async () => {
+		expect((await load()).systemsOf('12')!.offering).toMatchObject([
+			{
+				recipients: {
+					state: 'confirmed_source',
+					value: {
+						kinds: ['npc', 'spirit', 'unknown'],
+						recipients: [{ ref: { type: 'character', id: '21' } }, item('11'), { state: 'unavailable' }]
+					}
+				},
+				suitability: { value: { preferences: [{ preferences: ['favorite'] }], minLevel: 5, maxLevel: null } },
+				cost: { state: 'candidate', value: [[{ quantity: given(30) }]] },
+				contribution: { state: 'candidate', value: { amount: 70, rewards: [{ quantity: given(900) }] } }
+			}
+		]);
+	});
+});
+
+describe('texts of game systems', () => {
+	it('of a role with gaps are templates, never texts', async () => {
+		const { projection } = await load();
+		const role = { type: 'guild_role', id: '71' };
+		expect(projection!.entities).toContainEqual({
+			...role,
+			role: { state: 'confirmed_source', value: { name: true, description: true, permissions: false }, reasons: [] }
+		});
+		const own = <T extends { ref: object; locale: string }>(rows: T[]) => rows.filter((t) => 'type' in t.ref && t.ref.type === 'guild_role' && t.locale === 'en');
+		expect(own(projection!.texts)).toEqual([{ ref: role, part: null, field: 'name', locale: 'en', text: 'Gardener' }]);
+		expect(own(projection!.templates)).toEqual([
+			{ ref: role, part: null, field: 'description', locale: 'en', segments: ['A ', null, ' tends ', null, ' beds.'] }
+		]);
+	});
+
+	it('use the name of a festival once, and never two names for one progression', async () => {
+		const names = async (change: (f: Fixture) => void) => {
+			const { projection, codes } = await load(change);
+			return {
+				codes,
+				names: projection!.texts.filter((t) => t.ref.type === 'progression' && t.field === 'name' && t.locale === 'en').map((t) => t.text)
+			};
+		};
+		const own = (text: string) => (f: Fixture) =>
+			// Behind the name of the festival: the order in the file does not matter.
+			f.datasets['localization/en']!.push({ dataset: 'progressions', id: 'int_progression', field: 'name', key: 'IntKey_7', text });
+		expect((await names(() => {})).names).toEqual(['Lantern Night']);
+		expect(await names(own('Lantern Night'))).toMatchObject({ names: ['Lantern Night'], codes: ['manifest_not_compared_with_an_approved_hash'] });
+		const other = await names(own('Lantern Path'));
+		expect(other.names).toEqual(['Lantern Path']);
+		expect(other.codes).toContain('festival_name_differs');
+	});
+});
+
+describe('a package', () => {
+	it('of an older schema is complete without the systems', async () => {
+		const { report, projection } = await load(() => {}, withStates);
+		expect(report.status).toBe('accepted');
+		expect(JSON.stringify(projection)).not.toMatch(/"systems"|"festival"|guild_role/);
+	});
+
+	it('of schema 55 is not', async () => {
+		const { report } = await load((f) => delete f.datasets.offerings);
+		expect(report.issues[0]).toMatchObject({ level: 'rejected', code: 'missing_dataset', where: 'offerings' });
+	});
+
+	it.each<[string, (f: Fixture) => void]>([
+		['a state', (f) => (at(f, 'items', 1).placement.state = 'int_new')],
+		['a value that was not recorded', (f) => (at(f, 'resources', 0).variants[1].season.state = 'not_recorded')],
+		['a surface', (f) => (at(f, 'items', 1).placement.conditions[0].surface = 'int_new')],
+		['a way to get something', (f) => (at(f, 'items', 3).emote[0].acquisition.ways[0].relation = 'int_new')],
+		['a kind of recipient', (f) => (at(f, 'offerings', 0).variants[0].recipients.kinds[0] = 'int_new')],
+		['a use of the season', (f) => (at(f, 'resources', 0).states.season_use = 'int_new')],
+		['a unit of the contribution', (f) => (at(f, 'offerings', 0).variants[0].contribution.amount_unit = 'int_new')]
+	])('with %s that nobody knows is held', async (_, change) => {
+		const { report, projection } = await load(change);
+		expect(report.status).toBe('held');
+		expect(projection).toBeNull();
+		expect(report.issues.filter((i) => i.level === 'held').map((i) => i.code)).toEqual(['unknown_value']);
+		expect(JSON.stringify(report)).not.toContain('int_new');
+	});
+
+	it.each<[string, (f: Fixture) => void]>([
+		['footprint', (f) => (at(f, 'items', 1).footprint.state = 'confirmed_source')],
+		['season', (f) => (at(f, 'resources', 0).variants[0].season.state = 'confirmed_source')],
+		['offering cost', (f) => (at(f, 'offerings', 0).variants[0].offering_cost.state = 'confirmed_source')],
+		['contribution', (f) => (at(f, 'offerings', 0).variants[0].contribution.state = 'confirmed_observation')],
+		['look', (f) => (at(f, 'items', 3).emote[0].appearance.state = 'confirmed_source')]
+	])('that calls an inferred %s confirmed is held', async (_, change) => {
+		const { report } = await load(change);
+		expect(report.status).toBe('held');
+		expect(report.issues.map((i) => i.code)).toContain('candidate_stated_as_confirmed');
+	});
+
+	it('may confirm a footprint that was checked in the game', async () => {
+		const { report, systemsOf } = await load((f) =>
+			Object.assign(at(f, 'items', 1).footprint, { state: 'confirmed_observation', axis_basis: 'checked_in_game', reasons: [] })
+		);
+		expect(report.status).toBe('accepted');
+		expect(systemsOf('12')!.footprint).toMatchObject({ state: 'confirmed_observation', value: { axisBasis: 'checked_in_game' } });
+	});
+
+	it('with a new reason is accepted, and the reason is not passed on', async () => {
+		const { report, systemsOf, codes } = await load((f) => at(f, 'items', 1).placement.reasons.push('int_new'));
+		expect(report.status).toBe('accepted');
+		expect(codes).toContain('unknown_reason');
+		expect(systemsOf('12')!.placement!.reasons).toEqual([]);
+	});
+
+	it.each<[string, string, (f: Fixture) => void]>([
+		['a value in a state without one', 'value_contradicts_its_state', (f) => (at(f, 'resources', 0).variants[0].season.state = 'unknown')],
+		['no value in a state with one', 'value_contradicts_its_state', (f) => (at(f, 'resources', 0).variants[1].season.state = 'candidate')],
+		['a resolved reference without an ID', 'reference_contradicts_its_state', (f) => (at(f, 'harvest_sources', 0).variants[0].tool_setting.tool.item_id = null)],
+		['an ID without a state', 'reference_contradicts_its_state', (f) => (at(f, 'items', 2).building[0].materials.options[0][0].reference_state = null)],
+		['a resolved reference to nothing', 'resolved_reference_is_missing', (f) => (at(f, 'offerings', 0).variants[0].recipients.recipients[0].recipient_id = 999)],
+		['a tool that is no item', 'reference_to_wrong_type', (f) => (at(f, 'harvest_sources', 0).variants[0].tool_setting.tool.item_id = 21)],
+		['a tag without a text', 'resolved_reference_is_missing', (f) => (at(f, 'resources', 0).variants[0].season.tag_refs[0].tag = 'int_other')],
+		['a number of a house that is not given', 'quantity_contradicts_its_state', (f) => (at(f, 'items', 2).house[0].number = 1)],
+		['a resource that is no item', 'record_without_its_item', (f) => (at(f, 'resources', 0).id = 21)],
+		['a festival without its progression', 'record_without_its_progression', (f) => (at(f, 'festivals', 0).progression_id = 999)],
+		['one ID for two things', 'id_used_twice', (f) => (at(f, 'guild_roles', 0).id = 11)],
+		['an entry that names two things', 'entry_names_two_things', (f) => (at(f, 'items', 2).building[0].materials.options[1][0].tag_refs = [{ role: 'all', tag: 'int_tag', reference_state: 'resolved' }])]
+	])('with %s is rejected', async (_, code, change) => {
+		const { report } = await load(change);
+		expect(report.issues[0]).toMatchObject({ level: 'rejected', code });
+	});
+});
+
+it('the guard refuses an internal name inside a claim', async () => {
+	const { projection } = await load();
+	const role = projection!.entities.find((e) => e.type === 'guild_role')!;
+	Object.assign(role, { role: claim('confirmed_source', { value: 'int_role' }) });
+	expect(() => assertPublic(projection!)).toThrow('internal_text_in_projection');
+});

@@ -1,4 +1,5 @@
 import { isLocale } from '../../src/lib/contracts/locales.ts';
+import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { Rejected } from './problems.ts';
 
@@ -22,6 +23,15 @@ const WORDS = new Set<string>([
 	...web.TEXT_PARTS,
 	...web.TEXT_STATES,
 	...web.DISPLAY_STATES,
+	...systems.CLAIM_STATES,
+	...systems.EMPTY_CLAIM_STATES,
+	...systems.CLAIM_REASONS,
+	...systems.SURFACES,
+	...systems.SURFACE_STATES,
+	...systems.AXIS_BASES,
+	...systems.ASSET_KINDS,
+	...systems.RESOURCE_GROUPS,
+	...systems.RECIPIENT_KINDS,
 	'shop',
 	'inferred',
 	'resolved',

@@ -33,6 +33,7 @@ import {
 	type SourceText,
 	type TagRefs
 } from './source.ts';
+import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
 const KEY_PROBLEM = {
@@ -130,6 +131,7 @@ export function project(
 	register('recipe', source.recipes, 'recipes');
 	register('progression', source.progressions, 'progressions');
 	register('collection', source.collections, 'collections');
+	register('guild_role', source.guild_roles, 'guild_roles');
 
 	/** For fields without a stated reference state: derived from the ID and the package only. */
 	const byId = (
@@ -334,9 +336,20 @@ export function project(
 		return publicItems(ids, where);
 	};
 
-	const entities: WebEntity[] = [];
+	const systems = projectSystems(source, {
+		target: (state, id, where, ...allowed) => {
+			if (state === null && id !== null) throw new Rejected('reference_contradicts_its_state', where);
+			return byIdState(state, id, false, where, ...allowed);
+		},
+		label: labelRef,
+		typeOf: (id) => types.get(id),
+		problems
+	});
 
-	for (const item of source.items)
+	const entities: WebEntity[] = [...systems.guildRoles];
+
+	for (const item of source.items) {
+		const own = systems.item(item.id, item);
 		entities.push({
 			type: 'item',
 			id: String(item.id),
@@ -382,8 +395,10 @@ export function project(
 					purchaseQuantity: quantity(u.purchase_quantity),
 					preference: u.preference ?? 'not_given'
 				};
-			})
+			}),
+			...(own && { systems: own })
 		});
+	}
 
 	for (const character of source.characters) {
 		for (const name of character.progressions)
@@ -495,6 +510,7 @@ export function project(
 			progressionsWithoutId++;
 			continue;
 		}
+		const festival = systems.festival(p.id);
 		entities.push({
 			type: 'progression',
 			id: String(p.id),
@@ -515,7 +531,8 @@ export function project(
 				quests: (l.quest_refs ?? []).map((q) =>
 					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
 				)
-			}))
+			})),
+			...(festival && { festival })
 		});
 	}
 
@@ -574,6 +591,7 @@ export function project(
 		if (p.id === undefined) continue;
 		const ref: EntityRef = { type: 'progression', id: String(p.id) };
 		own('progressions', p.name, ref);
+		own('festivals', String(p.id), ref);
 		for (const l of p.levels)
 			own('progression_levels', `${p.name}#${l.level}`, ref, { kind: 'level', position: l.level });
 	}
@@ -596,7 +614,9 @@ export function project(
 		collections: { name: 'name' },
 		progressions: { name: 'name' },
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
-		objectives: { hint: 'hint' }
+		objectives: { hint: 'hint' },
+		festivals: { name: 'name' },
+		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' }
 	};
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.
 	const internalKeys = new Set<string>();
@@ -622,8 +642,11 @@ export function project(
 	const rows: TextRow[] = [];
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+	/** Names of progressions so far, by ID and language; null: withheld. */
+	const named = new Map<string, string | null>();
 	for (const [locale, list] of texts)
-		for (const t of list) {
+		// A festival is known by its progression, and the progression's own name comes first.
+		for (const t of [...list].sort((a, b) => Number(a.dataset === 'festivals') - Number(b.dataset === 'festivals'))) {
 			const word = t.dataset === 'glossary' && t.id.startsWith(KIND_KEY) ? t.id.slice(KIND_KEY.length) : '';
 			// Only of kinds that a quest here has: a name alone could tell of something not published.
 			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
@@ -633,8 +656,8 @@ export function project(
 			}
 			const clean = plainText(t.text);
 			const gaps = splitGaps(clean);
-			// Hints keep their gaps as positions; what is left between them is checked like any text.
-			const isTemplate = t.dataset === 'objectives' && gaps.length > 1;
+			// Hints and descriptions of roles keep their gaps; what is left between them is checked like any text.
+			const isTemplate = (t.dataset === 'objectives' || t.dataset === 'guild_roles') && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
 			const textState = t.text_state ?? null;
 			const displayState =
@@ -673,6 +696,16 @@ export function project(
 			if (!targets) {
 				withhold('owner_not_published');
 				continue;
+			}
+			if (t.dataset === 'progressions' || t.dataset === 'festivals') {
+				const key = `${targets[0]!.ref.id}|${locale}`;
+				const known = named.get(key);
+				if (known !== undefined) {
+					if (known !== clean && !problem) problems.warn('festival_name_differs', `localization/${locale}`);
+					withhold('name_of_the_progression_is_used');
+					continue;
+				}
+				named.set(key, problem ? null : clean);
 			}
 			if (problem) {
 				withhold(problem);

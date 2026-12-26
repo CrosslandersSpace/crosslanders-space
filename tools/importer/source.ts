@@ -32,6 +32,7 @@ import {
 	type Decoded,
 	type Decoder
 } from './decode.ts';
+import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
@@ -125,7 +126,8 @@ const items = object({
 			character_id: optional(nullable(id)),
 			preference: optional(oneOf(PREFERENCES))
 		})
-	)
+	),
+	...itemSystems
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -429,14 +431,22 @@ export const DATASETS = {
 	collections,
 	reward_tables: rewardTables,
 	shops,
-	glossary
+	glossary,
+	...systemDatasets
 };
 export type DatasetName = keyof typeof DATASETS;
 
 /** Datasets that newer schemas add. Older packages are complete without them. */
-export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = { collections: 47 };
+export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
+	collections: 47,
+	festivals: SYSTEMS_SCHEMA,
+	resources: SYSTEMS_SCHEMA,
+	harvest_sources: SYSTEMS_SCHEMA,
+	offerings: SYSTEMS_SCHEMA,
+	guild_roles: SYSTEMS_SCHEMA
+};
 /** The newest schema whose export was checked against these definitions. */
-export const VERIFIED_SCHEMA = 47;
+export const VERIFIED_SCHEMA = 55;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
@@ -449,5 +459,6 @@ export function recordKey(name: DatasetName, record: Source[DatasetName][number]
 	if (name === 'glossary') return (record as Source['glossary'][number]).key;
 	if (name === 'reward_tables' || name === 'shops' || name === 'progressions')
 		return (record as { name: string }).name;
+	if (name === 'festivals') return String((record as Source['festivals'][number]).progression_id);
 	return String((record as { id: number }).id);
 }

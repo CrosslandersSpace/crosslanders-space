@@ -5,8 +5,9 @@
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
 import type { Locale } from './locales.ts';
+import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 9;
+export const PROJECTION_VERSION = 10;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -14,7 +15,8 @@ export const ENTITY_TYPES = [
 	'quest',
 	'recipe',
 	'progression',
-	'collection'
+	'collection',
+	'guild_role'
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -156,6 +158,8 @@ export type WebItem = {
 	/** What selling gives: one list per sale option. */
 	sell: Slot[][];
 	uses: ItemUse[];
+	/** What it is in systems of the game. Absent: the export says nothing about that. */
+	systems?: ItemSystems;
 };
 
 export type GiftRule = {
@@ -290,6 +294,8 @@ export type WebProgression = {
 	progressionKind: ProgressionKind | 'unknown' | 'not_given';
 	character: Target | { state: 'several' };
 	levels: ProgressionLevel[];
+	/** Only of a festival, and only if the export describes it. */
+	festival?: Festival;
 };
 
 export const COLLECTION_KINDS = ['set', 'group', 'category'] as const;
@@ -322,9 +328,10 @@ export type WebEntity =
 	| WebQuest
 	| WebRecipe
 	| WebProgression
-	| WebCollection;
+	| WebCollection
+	| WebGuildRole;
 
-export const TEXT_FIELDS = ['name', 'description', 'bio', 'gift_hint', 'hint', 'title'] as const;
+export const TEXT_FIELDS = ['name', 'description', 'bio', 'gift_hint', 'hint', 'title', 'permissions'] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
 export const TEXT_PARTS = ['objective', 'level'] as const;
 

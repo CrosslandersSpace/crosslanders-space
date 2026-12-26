@@ -1,0 +1,152 @@
+/**
+ * What the website may know about systems of the game: buildings, placement, festivals, gathering,
+ * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
+ */
+import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
+
+/** With a value. A candidate is not proven; in a conflict the game files disagree. */
+export const CLAIM_STATES = ['confirmed_source', 'confirmed_observation', 'candidate', 'conflict'] as const;
+/** Without a value. `not_observed`: the game files say nothing, which does not mean "none". */
+export const EMPTY_CLAIM_STATES = ['unknown', 'not_observed', 'not_applicable'] as const;
+export type ClaimState = (typeof CLAIM_STATES)[number] | (typeof EMPTY_CLAIM_STATES)[number];
+
+/** Why a claim has its state, where a page says it. Codes that a page does not need are left out. */
+export const CLAIM_REASONS = [
+	'surface_material',
+	'no_placeable_tag',
+	'surface_tag_and_code_disagree',
+	'surface_code_not_understood',
+	'only_on_item_without_placeable_tag',
+	'no_craft_for',
+	'no_acquisition_in_client_config',
+	'reward_table_grantor_not_found',
+	'tool_step_meaning_unverified',
+	'no_recipient_in_config',
+	'not_a_beacon_offering',
+	'server_award_unverified',
+	'several_season_tags',
+	'several_rarity_tags'
+] as const;
+export type ClaimReason = (typeof CLAIM_REASONS)[number];
+
+/** A value never leaves its state: whoever shows one has the other at hand. */
+export type Claim<T> = { reasons: ClaimReason[] } & (
+	| { state: (typeof CLAIM_STATES)[number]; value: T }
+	| { state: (typeof EMPTY_CLAIM_STATES)[number]; value: null }
+);
+
+export const SURFACES = ['wall', 'ceiling'] as const;
+export type Surface = (typeof SURFACES)[number];
+export const SURFACE_STATES = ['inferred', 'not_told_apart', 'unknown', 'disputed', 'not_read'] as const;
+export type Placement = {
+	/** Tags of the things and places it can be put on. */
+	tags: LabelRef[];
+	surface: Surface | null;
+	/** `not_told_apart`: on the floor or on furniture. `disputed`: `surfaceByTag` is one of two sides. */
+	surfaceState: (typeof SURFACE_STATES)[number];
+	surfaceByTag: Surface[];
+	/** For how many settings of the item this holds. */
+	settings: number;
+};
+
+export const AXIS_BASES = ['inferred_from_originals', 'checked_in_game'] as const;
+/** Cells of the placement grid, not the size of the model. 0 is a value. */
+export type Footprint = {
+	/** Unless checked in the game, which number is which direction is inferred. */
+	axisBasis: (typeof AXIS_BASES)[number];
+	sizes: { depth: number; width: number; height: number; settings: number }[];
+};
+
+export type Building = {
+	settings: number;
+	nameState: ClaimState;
+	/** Several options are alternatives. */
+	materials: Claim<Slot[][]> | null;
+	placement: Claim<Placement[]> | null;
+};
+
+export const ASSET_KINDS = ['icon', 'emote_definition', 'exchange', 'blueprint', 'blueprint_class'] as const;
+export type Way = {
+	method: AcquisitionMethod;
+	viaKind: ViaKind | 'not_given';
+	via: Target;
+	quantity: Quantity;
+	level: number | null;
+};
+/** A mount or an emote. */
+export type Gained = {
+	settings: number;
+	nameState: ClaimState;
+	/** The kinds of asset that are named. What they show was not read. */
+	appearance: Claim<(typeof ASSET_KINDS)[number][]> | null;
+	acquisition: Claim<Way[]> | null;
+};
+
+/** `number` is a raw number of the game files. A missing one is not 1. */
+export type House = Claim<{ number: Quantity; purchase: Slot[][] }> & { settings: number };
+
+export const RESOURCE_GROUPS = ['category', 'family', 'type', 'tier'] as const;
+export type Resource = {
+	settings: number;
+	classes: Claim<(LabelRef & { group: (typeof RESOURCE_GROUPS)[number] | 'unknown' })[]>;
+	/** A tag that sorts the resource. Never a period in which it can be had. */
+	season: Claim<LabelRef[]> | null;
+	rarity: Claim<LabelRef[]> | null;
+}[];
+
+/** `tool`: a setting of the thing that is harvested. Which resources it gives is not known. */
+export type HarvestSource = { settings: number; tool: Claim<Target> }[];
+
+export const RECIPIENT_KINDS = ['beacon', 'npc', 'npc_onboarding', 'player', 'spirit'] as const;
+/** Cost, amount and rewards are three different things: never add or convert them. */
+export type Offering = {
+	settings: number;
+	recipients: Claim<{ kinds: ((typeof RECIPIENT_KINDS)[number] | 'unknown')[]; recipients: Target[] }>;
+	suitability: Claim<{
+		preferences: { recipient: Target; preferences: Preference[] }[];
+		minLevel: number | null;
+		maxLevel: number | null;
+	}> | null;
+	cost: Claim<Slot[][]> | null;
+	/** The unit of the amount is unknown. In `rewards` the quantity is the raw number of the entry. */
+	contribution: Claim<{ amount: number | null; rewards: Slot[] | null }> | null;
+}[];
+
+/** What an item is in systems of the game. A missing field: this export does not say it is that. */
+export type ItemSystems = {
+	building?: Building[];
+	placement?: Claim<Placement[]>;
+	footprint?: Claim<Footprint>;
+	mount?: Gained[];
+	emote?: Gained[];
+	house?: House[];
+	resource?: Resource;
+	harvestSource?: HarvestSource;
+	offering?: Offering;
+};
+export const ITEM_SYSTEMS = [
+	'building',
+	'placement',
+	'footprint',
+	'mount',
+	'emote',
+	'house',
+	'resource',
+	'harvestSource',
+	'offering'
+] as const satisfies readonly (keyof ItemSystems)[];
+
+/** What a progression of a festival is for. There are no dates in the export. */
+export type Festival = {
+	nameState: ClaimState;
+	levels: Claim<number> | null;
+	/** The quantity is the raw number of the entry, not the amount a player gets. */
+	rewards: Claim<{ level: number; entries: Slot[] }[]> | null;
+};
+
+/** Which texts of a role the game files name. The texts themselves are in the text rows. */
+export type WebGuildRole = {
+	type: 'guild_role';
+	id: string;
+	role: Claim<{ name: boolean; description: boolean; permissions: boolean }>;
+};
