@@ -156,6 +156,12 @@ describe('the page of an item', () => {
 		expect(other).toContain(`(${m.level} 4)`);
 		expect(other).toContain(`(${m.level} 5)`);
 	});
+	it('says once that no movement is stated, however many settings the mount has', () => {
+		const movement = claim('not_observed', null, ['no_movement_value_per_mount_in_files']);
+		const { mount: [one] } = mount(claim('not_observed', null, ['no_acquisition_in_client_config'])) as { mount: [object] };
+		const text = textOf(words({ acquisition: [], systems: { mount: [{ ...one, movement }, { ...one, movement }] } as ItemSystems }));
+		for (const once of [m.systems.reason.no_movement_value_per_mount_in_files, m.systems.movementOpen]) expect(times(text, once), once).toBe(1);
+	});
 	it('gives the preferences once if gifts and offering have the same, and both if not', () => {
 		const suitability = claim('confirmed_source', { preferences: [{ recipient: item('9'), preferences: ['like'] }], minLevel: 3, maxLevel: null });
 		const systems = { offering: [{ settings: 1, recipients: claim('unknown', null), suitability, cost: null, contribution: null }] } as unknown as ItemSystems;

@@ -94,7 +94,7 @@ export type Gained = {
 	acquisition: Claim<Way[]> | null;
 };
 
-/** `movement` never has a value: no file states one for a single mount. Absent: the export has no such field. */
+/** `movement` never has a value: no file states one for a single mount. Absent: the export says nothing about it. */
 export type Mount = Gained & { movement?: Claim<never> };
 
 /** `number` is a raw number of the game files. A missing one is not 1. */

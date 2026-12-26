@@ -101,11 +101,15 @@ const gained = {
 			})
 		)
 };
-/** How a mount moves. The files name no value, so a value or a state with one is news: it holds the package. */
+/**
+ * How a mount moves. The files name no value, so a value or a state with one is news: it holds the
+ * package. That was read for certain mounts of one game version; for any other the export says
+ * `not_recorded`, which is as if the field were not there.
+ */
 const movement = object({
-	state: oneOf(EMPTY_CLAIM_STATES),
+	state: oneOf([...EMPTY_CLAIM_STATES, 'not_recorded']),
 	reasons: list(key),
-	references: oneOf(['not_applicable']),
+	references: nullable(oneOf(['not_applicable'])),
 	values: (v, at, ctx) => {
 		if (v !== null) ctx.problems.hold('unknown_value', at);
 		return null;

@@ -176,8 +176,10 @@ describe('on the page', () => {
 	it.each(['en', 'ja'] as const)('that no file states how a mount moves is said in %s, and not that all are equal', async (language) => {
 		const own = MESSAGES[language].systems;
 		const { text } = await item('1', language);
-		const said = [own.reason.no_movement_value_per_mount_in_files, own.notNone].join(own.space);
-		expect(text).toContain(`${own.movement}: ${said} ${own.movementOpen}`);
+		const said = [own.reason.no_movement_value_per_mount_in_files, own.movementOpen].join(own.space);
+		expect(text).toContain(`${own.movement}: ${said}`);
+		// The general caveat would come a second time, and say less.
+		expect(text).not.toContain(`${own.reason.no_movement_value_per_mount_in_files}${own.space}${own.notNone}`);
 		// An export without the field says nothing about it.
 		const { movement, ...older } = sampleSystems['1'].mount![0]!;
 		expect(movement!.value).toBeNull();

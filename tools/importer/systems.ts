@@ -100,11 +100,12 @@ export function projectSystems(
 	const mounts = (list: SourceOf<'mount'>, where: string): Mount[] =>
 		gained(list, where).map((g, i) => {
 			const { movement } = list[i]!;
-			if (!movement) return g;
+			if (!movement || movement.state === 'not_recorded') return g;
+			const { state, reasons } = movement;
 			const at = `${where}[].movement`;
 			return {
 				...g,
-				movement: claim<never>(movement, [movement.values], at, () => {
+				movement: claim<never>({ state, reasons }, [movement.values], at, () => {
 					throw new Rejected('value_contradicts_its_state', at);
 				})
 			};

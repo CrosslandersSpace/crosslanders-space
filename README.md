@@ -93,7 +93,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - A reason that the site has no words for is reported and dropped; the state stays.
 - A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
 - A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
-- No file states how a single mount moves (`mount[].movement`). The page says so, and that it is not confirmed whether they differ; never read the gap as "all the same". A value there would be news and holds the package.
+- No file states how a single mount moves (`mount[].movement`). The page says so, and that it is not confirmed whether they differ; never read the gap as "all the same". `not_recorded` is a mount or a version that nobody looked at, and is shown as nothing. A value there would be news and holds the package.
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
@@ -146,7 +146,7 @@ Still to be decided, because no setting in this repository controls it:
 ## Rules of reading from the store
 
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
-- A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first.
+- A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.

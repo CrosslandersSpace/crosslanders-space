@@ -2,7 +2,7 @@
 import { withStates, type Fixture } from './package.ts';
 
 type Row = Record<string, unknown>;
-export const claim = (state: string, value: Row, reasons: string[] = [], references = 'not_applicable'): Row => ({
+export const claim = (state: string, value: Row, reasons: string[] = [], references: string | null = 'not_applicable'): Row => ({
 	state,
 	reasons,
 	references,

@@ -101,9 +101,17 @@ describe('game systems', () => {
 		expect(systemsOf('14')!.emote![0]).not.toHaveProperty('movement');
 		expect(codes).not.toContain('unknown_reason');
 
-		const older = await load((f) => delete at(f, 'items', 3).mount[0].movement);
-		expect(older.report.status).toBe('accepted');
-		expect(older.systemsOf('14')!.mount![0]).not.toHaveProperty('movement');
+		// The second: the originals were not read for this mount, or not in this version of the game.
+		const absent: ((f: Fixture) => void)[] = [
+			(f) => delete at(f, 'items', 3).mount[0].movement,
+			(f) => (at(f, 'items', 3).mount[0].movement = claim('not_recorded', { values: null }, [], null))
+		];
+		for (const change of absent) {
+			const other = await load(change);
+			expect(other.report.status).toBe('accepted');
+			expect(other.codes).toEqual(codes);
+			expect(other.systemsOf('14')!.mount![0]).not.toHaveProperty('movement');
+		}
 	});
 
 	it('do not make up the number of a house', async () => {
@@ -212,7 +220,7 @@ describe('a package', () => {
 	it.each<[string, (f: Fixture) => void]>([
 		['a state', (f) => (at(f, 'items', 1).placement.state = 'int_new')],
 		['a value that was not recorded', (f) => (at(f, 'resources', 0).variants[1].season.state = 'not_recorded')],
-		['a movement that was not recorded', (f) => (at(f, 'items', 3).mount[0].movement.state = 'not_recorded')],
+		['a value of a movement that was not recorded', (f) => Object.assign(at(f, 'items', 3).mount[0].movement, { state: 'not_recorded', values: [{ int_new: 1 }] })],
 		['a movement that has a state for a value', (f) => (at(f, 'items', 3).mount[0].movement.state = 'candidate')],
 		['a value of a movement', (f) => (at(f, 'items', 3).mount[0].movement.values = [{ int_new: 1 }])],
 		['a surface', (f) => (at(f, 'items', 1).placement.conditions[0].surface = 'int_new')],
