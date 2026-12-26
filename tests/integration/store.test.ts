@@ -226,6 +226,49 @@ describe('a broken load', () => {
 	);
 });
 
+describe('the statistics of a new release', () => {
+	/** Nothing else makes them here: PGlite has no autovacuum. -1 is a table that was never analyzed. */
+	const missing = async (store: PGlite) =>
+		(
+			await store.query<{ relname: string }>(
+				`select relname from pg_class where relnamespace = 'game'::regnamespace and relkind = 'r'
+					and reltuples < 0 and relname <> 'release' order by relname`
+			)
+		).rows.map((r) => r.relname);
+
+	it('are made by the load, with an owner that is no superuser', async () => {
+		const store = await openDatabase('plain_owner');
+		const { rows } = await store.query(
+			`select r.rolname, r.rolsuper from pg_proc p join pg_roles r on r.oid = p.proowner
+				where p.oid = 'ops.promote_release(bigint, integer)'::regprocedure`
+		);
+		expect(rows).toEqual([{ rolname: 'plain_owner', rolsuper: false }]);
+		expect(await missing(store)).toContain('search_entry');
+		await as(store, 'space_importer');
+		await loadRelease(store, await imported());
+		await asOwner(store);
+		expect(await missing(store)).toEqual([]);
+		await store.close();
+	}, 60_000);
+
+	it('are skipped without the right to make them, and the load still succeeds', async () => {
+		const store = await openDatabase();
+		// All other rights, but neither owner nor allowed to maintain the tables.
+		await store.exec(`create role other_owner bypassrls;
+			grant usage, create on schema ops, staging, game to other_owner;
+			grant execute on all functions in schema ops to other_owner;
+			grant execute on all functions in schema game to other_owner;
+			grant select, insert, update, delete on all tables in schema ops, staging, game to other_owner;
+			alter function ops.promote_release(bigint, integer) owner to other_owner`);
+		await as(store, 'space_importer');
+		const loaded = await loadRelease(store, await imported());
+		await asOwner(store);
+		expect((await store.query('select state from ops.release where id = $1', [loaded.release])).rows).toEqual([{ state: 'ready' }]);
+		expect(await missing(store)).toContain('search_entry');
+		await store.close();
+	}, 60_000);
+});
+
 describe('two loads at once', () => {
 	it('of different releases: one wins, the other is refused', async () => {
 		const inputs = [await imported(), await imported('Stone')];

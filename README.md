@@ -89,6 +89,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - The same fingerprint again writes nothing and switches nothing. A failed load leaves the active release alone and can be repeated.
 - A switch names the generation it replaces. If somebody else was faster, it is refused.
 - There are two pointers. The importer moves `preview`; only the operator approves a release and moves `public`. Visitors (`anon`) read the release that `public` points to and nothing else.
+- Loading makes fresh planner statistics (`ops.promote_release`): without them a search over a full release does not finish in minutes. That function runs with the rights of its owner, the role that runs the migrations. This role must own the tables of `game`, or have `MAINTAIN` on them; otherwise PostgreSQL skips the tables, the load succeeds and searches stay slow until the server analyzes on its own.
 - Going back to a kept release is a separate, explicit act of the operator.
 - Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
