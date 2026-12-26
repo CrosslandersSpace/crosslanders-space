@@ -30,6 +30,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <h2>{m.search.results}{#if !content.tooLong}: {m.search.count(content.total)}{/if}</h2>
+{#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.tooLong}
 	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>

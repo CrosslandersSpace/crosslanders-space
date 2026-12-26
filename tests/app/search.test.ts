@@ -132,7 +132,7 @@ describe('the item search', () => {
 	});
 
 	it('narrows by categories and by the way to get an item', async () => {
-		expect((await search.categories()).map((c) => c.key)).toEqual([
+		expect((await search.categories()).categories.map((c) => c.key)).toEqual([
 			'rarity:plain', 'rarity:fine-work', 'series:shore~岸の揃い', 'series:shore~浜の揃い'
 		]);
 		expect(await ids('', { categories: ['rarity:plain'] })).toEqual(['12', '30']);
@@ -215,7 +215,7 @@ describe('the conditions in an address', () => {
 
 describe('the page of items', () => {
 	const read = (query: string, page = 1, locale: Locale = 'en') =>
-		readItems(readConditions(new URLSearchParams(query)), locale, page);
+		readItems(readConditions(new URLSearchParams(query)), locale, { page, release: null });
 
 	it('shows all items without a condition, and names only', async () => {
 		const content = (await read(''))!;
@@ -299,7 +299,7 @@ describe('the common search', () => {
 	});
 
 	const read = (query: string, page = 1, locale: Locale = 'en') =>
-		readSiteSearch(readSiteConditions(new URLSearchParams(query)), locale, page);
+		readSiteSearch(readSiteConditions(new URLSearchParams(query)), locale, { page, release: null });
 
 	it('answers for the page, with the errands marked and names only', async () => {
 		const content = (await read('q=sample'))!;

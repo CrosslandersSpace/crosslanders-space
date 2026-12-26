@@ -37,7 +37,7 @@
 		conditional
 		types
 		clear={here}
-		hrefOf={(n) => here + siteQuery(conditions, n)}
+		hrefOf={(n) => here + siteQuery(conditions, n, content.release)}
 		{page}
 	/>
 {/if}

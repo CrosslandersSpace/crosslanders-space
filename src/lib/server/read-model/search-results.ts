@@ -6,10 +6,10 @@ import {
 	type Target,
 	type WebQuest
 } from '../../contracts/web.ts';
-import type { ReadConditions } from '../../search-address.ts';
+import type { Place, ReadConditions } from '../../search-address.ts';
 import { entityOf, published, type PageTexts, type Paging } from './read.ts';
 import { sample } from './sample.ts';
-import { createNameSearch, type NameHit, type NameQuery, type NameSearch } from './search.ts';
+import { createNameSearch, type Found, type NameHit, type NameQuery, type NameSearch } from './search.ts';
 
 /** One line of a result, with what tells it apart from others of the same name. */
 export type SearchResult = NameHit & {
@@ -28,6 +28,9 @@ export type ResultPage = Pick<ReadConditions, 'tooLong' | 'ignored'> & {
 	total: number;
 	results: SearchResult[];
 	paging: Paging;
+	release: string;
+	/** A later page of another release was asked for. This is the first one of the present release. */
+	restarted: boolean;
 	texts: PageTexts;
 };
 const RESULTS_PER_PAGE = 50;
@@ -54,12 +57,30 @@ function resultOf(hit: NameHit): SearchResult {
 export async function readResults(
 	query: Omit<NameQuery, 'locale' | 'offset' | 'limit'> | null,
 	locale: Locale,
-	page: number,
+	place: Place,
 	search: NameSearch
-): Promise<Pick<ResultPage, 'total' | 'results' | 'paging'> | null> {
-	const { total, hits } = query
-		? await search.find({ ...query, locale, offset: (page - 1) * RESULTS_PER_PAGE, limit: RESULTS_PER_PAGE })
-		: { total: 0, hits: [] };
+): Promise<Pick<ResultPage, 'total' | 'results' | 'paging' | 'release' | 'restarted'> | null> {
+	let { page } = place;
+	const find = async (): Promise<Found> =>
+		query
+			? search.find({ ...query, locale, offset: (page - 1) * RESULTS_PER_PAGE, limit: RESULTS_PER_PAGE })
+			: { release: place.release ?? '', total: 0, hits: [] };
+	let found = await find();
+	// In another release everything can be on another page: going on would repeat or skip results.
+	const restarted = page > 1 && place.release !== null && place.release !== found.release;
+	if (restarted) {
+		page = 1;
+		found = await find();
+	}
+	const { release, total, hits } = found;
 	const pages = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
-	return page > pages ? null : { total, results: hits.map(resultOf), paging: { page, pages } };
+	return page > pages
+		? null
+		: {
+				release,
+				restarted,
+				total,
+				results: hits.map(resultOf),
+				paging: { page, pages }
+			};
 }

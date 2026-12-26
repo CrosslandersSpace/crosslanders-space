@@ -36,6 +36,25 @@ function readText(params: URLSearchParams): { text: string; tooLong: boolean } {
 	return { text: characters.slice(0, MAX_TEXT).join(''), tooLong };
 }
 
+/** Which page, and the release its list began with; null: the address does not say. */
+export type Place = { page: number; release: string | null };
+
+/** null: there cannot be such a page. */
+export function readPlace(params: URLSearchParams): Place | null {
+	const page = params.get('page') ?? '1';
+	return /^[1-9][0-9]{0,4}$/.test(page) ? { page: Number(page), release: params.get('release') || null } : null;
+}
+
+/** The first page is always one of the present release, so it names none. */
+function withPlace(params: URLSearchParams, page: number, release: string): string {
+	if (page > 1) {
+		params.set('page', String(page));
+		if (release) params.set('release', release);
+	}
+	const query = params.toString();
+	return query && `?${query}`;
+}
+
 /** Accepts any address. An empty value is what an untouched field of the form sends. */
 export function readConditions(params: URLSearchParams): ReadConditions {
 	const named = params.getAll('category').filter((c) => c !== '');
@@ -53,14 +72,12 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method }: Conditions, page = 1): string {
+export function searchQuery({ text, categories, method }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	for (const category of categories) params.append('category', category);
 	if (method) params.set('method', method);
-	if (page > 1) params.set('page', String(page));
-	const query = params.toString();
-	return query && `?${query}`;
+	return withPlace(params, page, release);
 }
 
 export type SiteConditions = { text: string; type: SearchType | null };
@@ -73,11 +90,9 @@ export function readSiteConditions(
 	return { ...readText(params), type, ignored: type !== wanted };
 }
 
-export function siteQuery({ text, type }: SiteConditions, page = 1): string {
+export function siteQuery({ text, type }: SiteConditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	if (type) params.set('type', type);
-	if (page > 1) params.set('page', String(page));
-	const query = params.toString();
-	return query && `?${query}`;
+	return withPlace(params, page, release);
 }

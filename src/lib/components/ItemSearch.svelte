@@ -92,5 +92,5 @@
 	</ul>
 {/if}
 
-<SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n)} {page} />
+<SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
 {#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
