@@ -2,6 +2,7 @@
 	import { nothingProven, numberText, objectiveLines, type ObjectiveLine } from '../display.ts';
 	import type { Objective } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -30,7 +31,7 @@
 		<p>
 			{nameOf(line)}:
 			{#if 'number' in line}
-				{numberText(line.number, m)}
+				<Digits text={numberText(line.number, m)} {page} />
 			{:else}
 				{#each line.things as thing, k (k)}
 					{k > 0 ? ' / ' : ''}{#if 'label' in thing}<GameText word={page.labelOf(thing.label)} {page} />{:else}<TargetLink
@@ -42,8 +43,5 @@
 		</p>
 	{/each}
 {/each}
-<!-- A list says once, above it, how far these conditions go. -->
-{#if !listed}
-	{#if groups.length > 0}<p class="note">{m.objectiveOpen}</p>
-	{:else if nothingProven(objective)}<p class="note">{m.objectiveNothing}</p>{/if}
-{/if}
+<!-- How far these conditions go, and what this mark means, is said once above all objectives. -->
+{#if nothingProven(objective)}<span class="unknown">({m.objectiveNothingMark})</span>{/if}

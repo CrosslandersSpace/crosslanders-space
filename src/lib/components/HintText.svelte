@@ -26,10 +26,10 @@
 				>{:else}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span
 				>{/if}{/each}
 		{#if fallback}<small>[{fallback}]</small>{/if}
+		<!-- In words, not only by the underline, so that everyone gets it. ObjectiveNotes explains them. -->
+		{#if inferred}<span class="unknown">({page.m.inferredMark})</span>{/if}
+		{#if !hint.complete}<span class="unknown">({page.m.incompleteMark})</span>{/if}
 	</p>
-	<!-- In words, not only by the underline, so that everyone gets it. -->
-	{#if inferred}<p class="note">{page.m.inferredHint}</p>{/if}
-	{#if !hint.complete}<p class="note">{page.m.incompleteHint}</p>{/if}
 {:else}
 	<p class="unknown">{page.m.unknown}</p>
 {/if}

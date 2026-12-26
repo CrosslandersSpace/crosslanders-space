@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
+	import { hasGaps, textsShown } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
@@ -17,6 +18,7 @@
 </script>
 
 <p class="note">{page.m.systems.basis}</p>
+{#if hasGaps(page, textsShown(record, false, page))}<p class="note">{page.m.systems.template}</p>{/if}
 {#if 'nameState' in record && record.nameState !== 'confirmed_source'}
 	<p>{page.m.systems.name}: <ClaimState claim={{ state: record.nameState, reasons: [] }} {page} /></p>
 {/if}

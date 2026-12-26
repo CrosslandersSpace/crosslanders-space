@@ -5,6 +5,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { OfferingRow } from '../server/read-model/systems.ts';
 	import ClaimState from './ClaimState.svelte';
+	import Digits from './Digits.svelte';
 	import ItemSystemsFacts from './ItemSystems.svelte';
 	import Labels from './Labels.svelte';
 	import Slots from './Slots.svelte';
@@ -40,7 +41,11 @@
 	<div>
 		<TargetLink target={{ state: 'resolved', ref: of }} {page} />
 		<!-- Several entries without a name, or with the same, would look like one. -->
-		{#if nameless || twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
+		{#if nameless && page.pathOf(of)}
+			<!-- Without a name there is no link above, but there is a page. -->
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+			<a href={page.pathOf(of)}>{m.numberHere(of.id)}</a>
+		{:else if nameless || twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
 		{#each resource as r, i (i)}
 			<p>
 				{#if resource.length > 1}{m.variant(i + 1)}:{/if}
@@ -79,7 +84,7 @@
 			{#if o.contribution?.value}
 				<p>
 					{m.contribution}:
-					{#if o.contribution.value.amount !== null}{o.contribution.value.amount}{/if}
+					{#if o.contribution.value.amount !== null}<Digits text={String(o.contribution.value.amount)} {page} />{/if}
 					<ClaimState claim={o.contribution} {said} {page} />
 				</p>
 				{#if o.contribution.value.rewards}<Slots slots={o.contribution.value.rewards} raw {page} />{/if}

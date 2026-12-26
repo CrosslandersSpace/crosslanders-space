@@ -4,18 +4,25 @@
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
+	import Digits from './Digits.svelte';
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
 	import PlacementFacts from './PlacementFacts.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `listed`: one of many on a page that has the title, the note and `said` for all of them. */
+	/**
+	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
+	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
+	 * `giftsBelow`: the address of the gifts on this page, if an offering has the same preferences.
+	 */
 	let {
 		systems,
 		listed = false,
 		said = [],
+		waysListed = false,
+		giftsBelow = null,
 		page
-	}: { systems: ItemSystems; listed?: boolean; said?: Sureness[]; page: PageContext } = $props();
+	}: { systems: ItemSystems; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const footprint = $derived(systems.footprint);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
@@ -93,13 +100,13 @@
 		{#each systems[system]! as g, i (i)}
 			{@render which(systems[system]!, i)}
 			{@render name(g.nameState)}
-			{#if g.acquisition}
+			{#if g.acquisition && !waysListed}
 				<p>
 					{#if listed || waysOf(g).length > 0}{m.acquisition}:{/if}
 					{#each waysOf(g) as way, j (j)}
 						{j > 0 ? ' / ' : ''}{page.m.method[way.method]}: <TargetLink target={way.via} {page} />
 						{#if way.level !== null}({page.m.level} {way.level}){/if}
-						{#if way.quantity.state === 'given'}{m.raw(way.quantity.value)}{/if}
+						{#if way.quantity.state === 'given'}<Digits text={m.raw(way.quantity.value)} {page} />{/if}
 					{:else}{#if listed && g.acquisition.reasons.includes('reward_table_grantor_not_found')}{m.inRewardList}{/if}{/each}
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
@@ -145,7 +152,7 @@
 	{:else if system === 'offering'}
 		{#each systems.offering! as o, i (i)}
 			{@render which(systems.offering!, i)}
-			<OfferingFacts offering={o} {page} />
+			<OfferingFacts offering={o} {giftsBelow} {page} />
 		{/each}
 	{/if}
 	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}

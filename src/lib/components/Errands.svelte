@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { aimsAtCondition, nothingProven, objectiveLines, onlyValues, quantityText } from '../display.ts';
+	import { listsTwice } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
+	import Aim from './Aim.svelte';
 	import GameText from './GameText.svelte';
+	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
 	import Slots from './Slots.svelte';
-	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { lists, page }: { lists: ErrandList[]; page: PageContext } = $props();
@@ -14,8 +15,8 @@
 </script>
 
 <p>{m.errandNote}</p>
-{#if objectives.some((o) => objectiveLines(o).length > 0)}<p class="note">{m.objectiveOpen}</p>{/if}
-{#if objectives.some(nothingProven)}<p class="note">{m.systems.nothingProven}</p>{/if}
+<ObjectiveNotes {objectives} {page} />
+{#if lists.some((l) => l.errands.some((e) => e.rewards.some(listsTwice)))}<p class="note">{m.listedTwice}</p>{/if}
 {#each lists as { list, errands }, i (i)}
 	<h2><GameText word={page.labelOf(list)} {page} /></h2>
 	{#each errands as errand (errand.ref.id)}
@@ -27,13 +28,7 @@
 				{#each errand.objectives as o (o.position)}
 					<li>
 						{m.objectiveKind[o.kind]}:
-						{#if !onlyValues(o) && o.target.state === 'not_given' && o.quantity.state === 'not_given' && !aimsAtCondition(o)}
-							<span class="unknown">{m.systems.aimUnknown}</span>
-						{:else if !onlyValues(o)}
-							{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
-							{quantityText(o.quantity, m)}
-						{/if}
-						<Tags tags={o.targetTags} {page} />
+						<Aim objective={o} {page} />
 						<ObjectiveValues objective={o} {page} listed />
 					</li>
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}

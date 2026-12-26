@@ -2,7 +2,7 @@
 	import type { Hint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 
-	/** A text with gaps. The gaps stay visible, and the page says that this is no finished text. */
+	/** A text with gaps. The gaps stay visible, and the page says once what they are. */
 	let { template, page }: { template: Hint; page: PageContext } = $props();
 	const fallback = $derived(template.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null));
 </script>
@@ -15,4 +15,3 @@
 			>{/if}{/each}
 	{#if fallback}<small>[{fallback}]</small>{/if}
 </p>
-<p class="note">{page.m.systems.template}</p>

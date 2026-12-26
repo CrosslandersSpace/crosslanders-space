@@ -1,23 +1,29 @@
 <script lang="ts">
 	import { TAG_ROLES, type Tags, type Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
-	import GameText from './GameText.svelte';
+	import Labels from './Labels.svelte';
 	import Matches from './Matches.svelte';
 
-	/** `matches` undefined: the caller has no such list. null: the export does not give it. */
-	let { tags, matches, page }: { tags: Tags; matches?: Target[] | null; page: PageContext } =
-		$props();
-	const labels = $derived((tags ?? []).map((t) => ({ role: t.role, ...page.labelOf(t) })));
+	/**
+	 * `matches` undefined: the caller has no such list. null: the export does not give it.
+	 * `inline`: goes on in the line of what must meet the condition.
+	 */
+	let {
+		tags,
+		matches,
+		inline = false,
+		page
+	}: { tags: Tags; matches?: Target[] | null; inline?: boolean; page: PageContext } = $props();
+	const roles = $derived(
+		TAG_ROLES.map((role) => ({ role, labels: (tags ?? []).filter((t) => t.role === role) })).filter((r) => r.labels.length > 0)
+	);
 </script>
 
-{#each TAG_ROLES as role (role)}
-	{#if labels.some((l) => l.role === role)}
-		<p>
-			{page.m.role[role]}:
-			{#each labels.filter((l) => l.role === role) as l, i (i)}
-				{i > 0 ? ' / ' : ''}<GameText word={l} {page} />
-			{/each}
-		</p>
+{#each roles as { role, labels } (role)}
+	{#if inline}
+		· {page.m.role[role]}: <Labels {labels} {page} />
+	{:else}
+		<p>{page.m.role[role]}: <Labels {labels} {page} /></p>
 	{/if}
 {/each}
 {#if matches}

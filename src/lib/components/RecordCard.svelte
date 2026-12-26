@@ -3,6 +3,7 @@
 	import type { ListRecord } from '../server/read-model/read.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
@@ -34,7 +35,7 @@
 					{#each record.stock as offer, i (i)}
 						<li>
 							<TargetLink target={offer.target} {page} />
-							{quantityText(offer.quantity, m)}
+							<Digits text={quantityText(offer.quantity, m)} {page} />
 							<p class="part">{m.costs}</p>
 							<Slots slots={offer.costs} {page} />
 						</li>

@@ -1,24 +1,23 @@
 <script lang="ts">
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { WebProgression } from '../contracts/web.ts';
+	import { isUnplaced, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
+	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `listed`: on a page for one kind, where what has no known kind needs a word of explanation. */
+	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. */
 	let {
 		progression,
 		listed = false,
+		note = null,
 		page
-	}: { progression: WebProgression; listed?: boolean; page: PageContext } = $props();
-	const unplaced = $derived(listed && !['festival', 'guild', 'house'].includes(progression.progressionKind));
+	}: { progression: WebProgression; listed?: boolean; note?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const festival = $derived(progression.festival);
-	/** The festival states its rewards itself; other progressions have those of their levels. */
-	const rewardsOf = (l: WebProgression['levels'][number]) =>
-		festival?.rewards?.value?.find((r) => r.level === l.level)?.entries ?? l.rewards;
 	/** Several levels of one progression can have the same name. */
 	const repeated = (level: number) => {
 		const name = textOf('name', level)?.text;
@@ -32,12 +31,12 @@
 <h2 id={progressionAnchor(progression.id)}>
 	{#if !listed || !festival}{m.progression}:{/if}
 	<GameText word={page.wordOf(progression)} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
+	{#if listed && !page.wordOf(progression)}{m.systems.numberHere(progression.id)}{/if}
 </h2>
-{#if !listed || unplaced}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
+{#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
 	<p>{m.progressionCharacter}: <TargetLink target={progression.character} {page} /></p>
 {/if}
-{#if unplaced}<p class="note">{m.unplaced}</p>{/if}
 {#if festival}
 	{#if festival.nameState !== 'confirmed_source'}
 		<p>{m.systems.name}: <ClaimState claim={{ state: festival.nameState, reasons: [] }} {page} /></p>
@@ -51,11 +50,7 @@
 		{/if}
 	{/if}
 {/if}
-<p class="note">
-	{[festival ? m.systems.festivalNote : '', m.pointsNote, progression.levels.some(rewardsOf) ? m.systems.rawNote : '']
-		.filter((w) => w !== '')
-		.join(m.systems.space)}
-</p>
+{#if note}<p class="note">{note}</p>{/if}
 <ul>
 	{#each progression.levels as l (l.level)}
 		<li>
@@ -63,11 +58,11 @@
 			{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
 			{#if repeated(l.level)}({m.level} {l.level}){/if}
 			<p>
-				{m.systems.levelPoints}: {l.points.state === 'given' ? l.points.value : m.unknown}
-				{#if rewardsOf(l)}· {m.rewards}:{/if}
+				{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
+				{#if rewardsOf(progression, l)}· {m.rewards}:{/if}
 			</p>
-			{#if rewardsOf(l)}
-				<Slots slots={rewardsOf(l) ?? []} raw {page} />
+			{#if rewardsOf(progression, l)}
+				<Slots slots={rewardsOf(progression, l) ?? []} raw {page} />
 			{/if}
 			{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
 				{#if group.targets.length > 0}

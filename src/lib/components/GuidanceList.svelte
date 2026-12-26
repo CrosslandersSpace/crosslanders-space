@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { legendOf } from '../claims.ts';
+	import { hasGaps, textsShown } from '../gaps.ts';
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Legend from './Legend.svelte';
@@ -30,6 +31,7 @@
 	<p class="note">{m.button}</p>
 	{#if texts}<Legend titles={[m.texts]} claim={texts} {page} />{/if}
 {/if}
+{#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<p class="note">{page.m.systems.template}</p>{/if}
 {#each entry as claim (claim.state)}<Legend titles={[m.entry]} {claim} {page} />{/each}
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
 {#if type === 'landmark'}

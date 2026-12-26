@@ -71,6 +71,8 @@ export const systemsEn = {
 	numberHere: (id: string) => `(number ${id} on this site)`,
 	name: 'Name',
 	nav: 'Parts of this page',
+	/** Links to the entries of the page that is open. */
+	onThisPage: 'Entries on this page',
 	/** What a view shows besides these lists. */
 	base: { G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
 	sections: {
@@ -164,11 +166,9 @@ export const systemsEn = {
 	levelPoints: 'Points',
 	/** For an objective of which neither is known. */
 	aimUnknown: 'target and quantity not confirmed',
-	/** Once for a page of errands. */
-	nothingProven: 'For some of these objectives no condition is confirmed. This does not mean that there is none.',
 	festivalLevels: 'Number of levels',
 	festivalRewards: 'Rewards of the levels',
-	festivalNote: 'When the festival takes place is not in the game files.',
+	festivalNote: 'When a festival takes place is not in the game files.',
 	rolePermissions: 'Permissions',
 	rolePermissionsNote: 'What the role is allowed to do was not read.',
 	gap: 'filled in by the game',
@@ -241,6 +241,7 @@ export const systemsJa: SystemsMessages = {
 	numberHere: (id) => `(このサイトでの番号: ${id})`,
 	name: '名称',
 	nav: 'このページの内容',
+	onThisPage: 'このページに載っているもの',
 	base: { G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
 	sections: {
 		resources: '資源',
@@ -328,7 +329,6 @@ export const systemsJa: SystemsMessages = {
 	rawNote: '報酬の数値はゲームデータの値です。実際にもらえる数は未確認です。',
 	levelPoints: 'ポイント',
 	aimUnknown: '対象と数量は未確認',
-	nothingProven: '条件を確認できていない目標があります。条件がないという意味ではありません。',
 	festivalLevels: '段階の数',
 	festivalRewards: '段階の報酬',
 	festivalNote: '開催時期はゲームデータにありません。',
