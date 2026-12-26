@@ -30,15 +30,20 @@ export class StoreError extends Error {
 /** Refusals of the functions in supabase/migrations. */
 const REFUSED = 'CS001';
 
+export function toStoreError(error: unknown): StoreError {
+	if (error instanceof StoreError) return error;
+	const { code, message } = error as { code?: unknown; message?: unknown };
+	if (code === REFUSED) return new StoreError(String(message), error);
+	if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return new StoreError(`database_${code}`, error);
+	return new StoreError('database_not_available', error);
+}
+
 async function call<Row>(db: Database, sql: string, parameters: unknown[]): Promise<Row> {
 	try {
 		const { rows } = await db.query<Row>(sql, parameters);
 		return rows[0]!;
 	} catch (error) {
-		const { code, message } = error as { code?: unknown; message?: unknown };
-		if (code === REFUSED) throw new StoreError(String(message), error);
-		if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) throw new StoreError(`database_${code}`, error);
-		throw new StoreError('database_not_available', error);
+		throw toStoreError(error);
 	}
 }
 

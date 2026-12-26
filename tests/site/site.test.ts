@@ -1,0 +1,308 @@
+/**
+ * The site as it is built for a store (`npm run build -- --mode store`), in the local Workers runtime and
+ * asked over HTTP. Runs only with TEST_SITE, because it needs that build. The store is the server in
+ * TEST_POSTGRES, or else PGlite behind an imitation of a pooler.
+ */
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { entityPath } from '../../src/lib/contracts/links.ts';
+import { VIEWS } from '../../src/lib/contracts/views.ts';
+import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { importPackage } from '../../tools/importer/import.ts';
+import { done, KEY } from '../fixtures/commands.ts';
+import { listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fixtures/database.ts';
+import { withGuidance } from '../fixtures/guidance.ts';
+import { fixture, withPackage, withValues } from '../fixtures/package.ts';
+import { openPooler, type Pooler } from '../fixtures/pooler.ts';
+
+const run = promisify(execFile);
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** The service of the CI job that runs the server, to stop it for real at the end. */
+const SERVICE = process.env.TEST_POSTGRES_SERVICE || null;
+const LANGUAGES = ['ja', 'en'] as const;
+/** Of every answer that is not a file. */
+const HEADERS = {
+	'content-security-policy':
+		"default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+	'x-content-type-options': 'nosniff',
+	'x-frame-options': 'DENY',
+	'referrer-policy': 'no-referrer',
+	'cache-control': 'no-store',
+	'x-robots-tag': 'noindex, nofollow'
+};
+
+/** Stands between the site and its store, so that a test can take the store away. */
+async function openWay(to: string) {
+	const { hostname, port } = new URL(to);
+	const sockets = new Set<Socket>();
+	let silent = false;
+	const server: Server = createServer((client) => {
+		sockets.add(client);
+		client.on('error', () => {});
+		client.on('close', () => sockets.delete(client));
+		if (silent) return;
+		const store = connect(Number(port), hostname);
+		store.on('error', () => client.destroy());
+		store.on('close', () => client.destroy());
+		client.on('close', () => store.destroy());
+		client.pipe(store).pipe(client);
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const url = new URL(to);
+	url.port = String((server.address() as AddressInfo).port);
+	const drop = () => sockets.forEach((s) => s.destroy());
+	return {
+		url: url.href,
+		/** Connections are taken, and nobody answers. */
+		silence: () => ((silent = true), drop()),
+		/** Connections go to the store again. */
+		restore: () => ((silent = false), drop()),
+		close: async () => {
+			const closed = new Promise((resolve) => server.close(resolve));
+			drop();
+			await closed;
+		}
+	};
+}
+
+async function freePort(): Promise<number> {
+	const server = createServer();
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address() as AddressInfo;
+	await new Promise((resolve) => server.close(resolve));
+	return port;
+}
+
+describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a build and TEST_SITE)', () => {
+	let db: TestDatabase;
+	let pooler: Pooler | undefined;
+	let stopListening: (() => Promise<unknown>) | undefined;
+	let way: Awaited<ReturnType<typeof openWay>>;
+	let preview: ChildProcess | undefined;
+	let origin: string;
+	let log = '';
+	let projection: WebProjection;
+	let release: string;
+	let operator: string;
+
+	beforeAll(async () => {
+		// The local runtime would read it, and ask another store.
+		if (existsSync(`${ROOT}.dev.vars`)) throw new Error('move .dev.vars away for this test');
+		db = await openDatabase();
+		const f = fixture();
+		withGuidance(f);
+		const { schema_version } = f.manifest;
+		withValues(f);
+		f.manifest.schema_version = schema_version;
+		f.datasets['localization/en']![1]!.text = '[TEMP] int_lamp';
+		if (!NATIVE) {
+			const { url, stop } = await listen(db);
+			stopListening = stop;
+			pooler = await openPooler(url);
+		}
+		const importer = pooler?.url ?? (await loginFor(db, 'space_importer'));
+		operator = pooler?.url ?? (await loginFor(db, 'space_operator'));
+		// The commands themselves, in the order of the README.
+		await withPackage(f, async (root) => {
+			projection = (await importPackage(root)).projection!;
+			await done(null, 'check', root);
+			({ release } = (await done<{ loaded: { release: string } }>(importer, 'load', root)).loaded);
+			await done(importer, 'compare', release, '--package', root);
+		});
+		await done(operator, 'approve', release, '--key', KEY);
+		await done(operator, 'publish', release, '--channel', 'public', '--generation', '0', '--key', KEY);
+
+		way = await openWay(pooler ? pooler.url : await loginFor(db, 'anon'));
+		const port = await freePort();
+		origin = `http://127.0.0.1:${port}`;
+		preview = spawn(
+			process.execPath,
+			['node_modules/vite/bin/vite.js', 'preview', '--mode', 'store', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+			// A group of its own on Linux: the runtime is a process of the process.
+			{ cwd: ROOT, env: { ...process.env, SPACE_DATABASE: way.url, VITEST: undefined }, detached: process.platform !== 'win32' }
+		);
+		for (const stream of [preview.stdout!, preview.stderr!]) stream.on('data', (data) => (log += data));
+		for (let tries = 0; ; tries++) {
+			// An address without data: the store is asked for nothing yet.
+			const ready = await fetch(`${origin}/nowhere/x`).then((r) => r.status === 404, () => false);
+			if (ready) break;
+			if (tries === 120 || preview.exitCode !== null) throw new Error(`the site does not start:\n${log}`);
+			await sleep(500);
+		}
+	}, 120_000);
+
+	afterAll(async () => {
+		if (preview?.pid && preview.exitCode === null) {
+			const gone = new Promise((resolve) => preview!.once('exit', resolve));
+			if (process.platform === 'win32') await run('taskkill', ['/F', '/T', '/PID', String(preview.pid)]);
+			else process.kill(-preview.pid, 'SIGTERM');
+			await gone;
+		}
+		await way?.close();
+		await pooler?.close();
+		await stopListening?.();
+		// A server that was stopped has nothing to clean up.
+		await db?.close().catch((error) => {
+			if (!SERVICE) throw error;
+		});
+	}, 60_000);
+
+	/** Asks for one page and holds what is true for every answer. */
+	async function ask(path: string, status: number, language: string) {
+		const response = await fetch(origin + path, { redirect: 'manual' });
+		const html = await response.text();
+		expect(response.status, `${path}\n${log.slice(-2000)}`).toBe(status);
+		expect(html, path).toMatch(new RegExp(`<html lang="${language}">`));
+		expect(Object.fromEntries(response.headers), path).toMatchObject({
+			'content-type': expect.stringMatching(/^text\/html/),
+			...HEADERS
+		});
+		expect(response.headers.has('set-cookie'), path).toBe(false);
+		// What the policy forbids would be missing on the page.
+		expect(html, path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
+		// Nothing internal: names of the package, words of the database, addresses, places in the code.
+		const all = html + JSON.stringify([...response.headers].filter(([name]) => name !== 'keep-alive'));
+		expect(all, path).not.toMatch(/int_|\bInt[A-Z]|unlock_secret|TEMP/);
+		expect(all, path).not.toMatch(/postgres|login_|throwaway|space_test|127\.0\.0\.1|localhost|SQLSTATE|ECONN|visible_release|CS001|timeout/i);
+		expect(all, path).not.toMatch(/node_modules|\.[jt]s:\d|\bat \S+ \(|\bError:|not available: /);
+		return html;
+	}
+	const nameOf = (type: string, id: string) =>
+		projection.texts.find((t) => t.ref.type === type && t.ref.id === id && t.field === 'name' && t.part === null && t.locale === 'en')?.text;
+	const failure = async (path: string, language: (typeof LANGUAGES)[number], outage: 'withdrawn' | 'failed') =>
+		expect(await ask(path, 503, language)).toContain(MESSAGES[language].outage[outage]);
+
+	/** Of the site only. The pooler of PGlite has its own list. */
+	async function connections(): Promise<{ open: number; inTransaction: number }> {
+		if (pooler) return { open: pooler.clients(), inTransaction: pooler.abandoned };
+		const { rows } = await db.query<{ open: number; inTransaction: number }>(
+			`select count(*)::integer as open,
+				(count(*) filter (where state like 'idle in transaction%'))::integer as "inTransaction"
+			from pg_stat_activity where datname = current_database() and usename = 'login_anon'`
+		);
+		return rows[0]!;
+	}
+	/** The site closes them behind its answer. */
+	async function allClosed(): Promise<void> {
+		for (let tries = 0; tries < 50 && (await connections()).open > 0; tries++) await sleep(100);
+		expect(await connections()).toEqual({ open: 0, inTransaction: 0 });
+	}
+
+	it('sends every view, and a record of each type', async () => {
+		for (const language of LANGUAGES) {
+			for (const view of VIEWS) if (view.entityId !== 'required') await ask(`/${language}/${view.path}`, 200, language);
+			const seen = new Set<string>();
+			for (const entity of projection.entities) {
+				const { type, id } = entity;
+				const errand = entity.type === 'quest' && entity.errandGroup !== null;
+				const path = entityPath({ type, id }, language, errand);
+				const page = `${type} ${errand}`;
+				if (!path || seen.has(page) || !nameOf(type, id)) continue;
+				seen.add(page);
+				const html = await ask(path, 200, language);
+				if (language === 'en') expect(html, path).toContain(nameOf(type, id));
+			}
+			expect([...seen]).toEqual(expect.arrayContaining(['item false', 'quest true', 'character false']));
+			await ask(`/${language}`, 200, language);
+		}
+		await allClosed();
+	}, 120_000);
+
+	it('leads from the list of quests to the errand that a quest is, with the same headers', async () => {
+		const errand = projection.entities.find((e) => e.type === 'quest' && e.errandGroup !== null)!;
+		const response = await fetch(origin + entityPath({ type: 'quest', id: errand.id }, 'ja'), { redirect: 'manual' });
+		expect(response.status).toBe(307);
+		expect(response.headers.get('location')).toBe(entityPath({ type: 'quest', id: errand.id }, 'ja', true));
+		expect(Object.fromEntries(response.headers)).toMatchObject(HEADERS);
+		await allClosed();
+	});
+
+	it('searches', async () => {
+		const name = nameOf('item', '11')!;
+		for (const language of LANGUAGES)
+			for (const path of ['items', 'search']) {
+				const link = `href="/${language}/items/11"`;
+				expect(await ask(`/${language}/${path}?q=${encodeURIComponent(name)}`, 200, language), path).toContain(link);
+				expect(await ask(`/${language}/${path}?q=zzzzqq`, 200, language), path).not.toContain(link);
+			}
+		await allClosed();
+	}, 60_000);
+
+	it('says that an address leads to nothing', async () => {
+		for (const language of LANGUAGES)
+			for (const path of ['items/999999', 'guide/quests/999999', 'nowhere', 'items?page=0', 'items?page=999', 'guide/quests?page=999', 'search?q=a&page=x'])
+				expect(await ask(`/${language}/${path}`, 404, language), path).toContain(MESSAGES[language].notFound);
+		// Without a language the page is in English.
+		for (const path of ['/xx/items', '/xx', '/nowhere/items/11']) expect(await ask(path, 404, 'en'), path).toContain(MESSAGES.en.notFound);
+		await allClosed();
+	}, 60_000);
+
+	it('sends its style sheet with the right type', async () => {
+		const [, sheet] = /<link href="([^"]+\.css)"/.exec(await ask('/en', 200, 'en'))!;
+		const response = await fetch(new URL(sheet!, `${origin}/en`));
+		expect(response.status).toBe(200);
+		expect(Object.fromEntries(response.headers)).toMatchObject({
+			'content-type': expect.stringMatching(/^text\/css/),
+			'x-content-type-options': 'nosniff'
+		});
+	});
+
+	it('leaves no connection open after 50 requests, 10 at a time', async () => {
+		const paths = ['/en/items', '/ja/guide/quests', '/en/items/11', '/ja/search?q=a', '/en/items/999999'];
+		let most = 0;
+		for (let round = 0; round < 5; round++) {
+			let asking = true;
+			const answers = Promise.all(
+				Array.from({ length: 10 }, (_, i) => paths[i % paths.length]!).map((path) =>
+					ask(path, path.endsWith('999999') ? 404 : 200, path.slice(1, 3))
+				)
+			).finally(() => (asking = false));
+			answers.catch(() => {});
+			while (asking) {
+				most = Math.max(most, (await connections()).open);
+				await sleep(10);
+			}
+			await answers;
+		}
+		// Else the count would prove nothing.
+		expect(most).toBeGreaterThan(0);
+		await allClosed();
+	}, 120_000);
+
+	it('says that the store does not answer, within its time limit, and is there again afterwards', async () => {
+		way.silence();
+		for (const language of LANGUAGES) {
+			const start = performance.now();
+			await failure(`/${language}/items/11`, language, 'failed');
+			// connect.ts gives a connection 5 seconds.
+			expect(performance.now() - start).toBeLessThan(9_000);
+		}
+		way.restore();
+		await ask('/en/items/11', 200, 'en');
+		await allClosed();
+	}, 60_000);
+
+	it('shows nothing of a release that was withdrawn', async () => {
+		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
+		for (const language of LANGUAGES)
+			for (const path of ['items', 'items/11', 'guide/quests', 'search?q=a']) await failure(`/${language}/${path}`, language, 'withdrawn');
+		await allClosed();
+	}, 60_000);
+
+	it('says that the store is gone when its server is stopped', async () => {
+		if (SERVICE) await run('docker', ['stop', '--time', '5', SERVICE]);
+		else await way.close();
+		for (const language of LANGUAGES) {
+			const start = performance.now();
+			await failure(`/${language}/items/11`, language, 'failed');
+			expect(performance.now() - start).toBeLessThan(9_000);
+		}
+		expect(log).toContain('store not available: ');
+	}, 60_000);
+});

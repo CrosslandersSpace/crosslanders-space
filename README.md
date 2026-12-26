@@ -11,7 +11,7 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | --- | --- | --- |
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
-| V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented; tested in an in-process PostgreSQL and, in the CI, on a PostgreSQL 17 server. Not tested: Supabase itself. No project exists, and nothing loads into one yet |
+| V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented; tested in an in-process PostgreSQL and, in the CI, on a PostgreSQL 17 server. Not tested: Supabase itself. No project exists, and nothing has been loaded into one. The commands for a release run against throwaway databases only |
 | V0-D | Pages from the store | all pages and both searches can read a published release; tested like V0-C, with real parallel connections and logins. Not tested: Supabase and its pooler, the connection from Cloudflare Workers (Hyperdrive). Open: shared caching |
 | V0-E–F | Integration and update verification | not started |
 
@@ -29,9 +29,10 @@ npm run lint
 npm test
 npm run build
 npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
+npm run release    # loading and publishing: shows its commands
 ```
 
-`import:check` reads a private export package and prints a report. It writes no records. Exit code 0 is accepted, 1 rejected, 2 held for a decision. Do not commit its input or output.
+`import:check` reads a private export package and prints a report as JSON. It writes no records. Exit code 0 is accepted, 1 rejected, 2 held for a decision. Do not commit its input or output. `npm run release` is described under “A release, step by step”.
 
 ## Layout
 
@@ -115,7 +116,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 
 ## Rules of the store
 
-- `loadRelease` in `tools/importer/store.ts` writes an accepted projection as a new release. The database checks counts, references and texts, then the preview pointer moves in one transaction. There is no command for it yet: the caller brings the connection.
+- `loadRelease` in `tools/importer/store.ts` writes an accepted projection as a new release. The database checks counts, references and texts, then the preview pointer moves in one transaction. The caller brings the connection; `tools/importer/cli.ts` is the command.
 - Rows are written only by the functions in `supabase/migrations/`. No role can write a table, and a checked release never changes.
 - The same fingerprint again writes nothing and switches nothing. A failed load leaves the active release alone and can be repeated.
 - A switch names the generation it replaces. If somebody else was faster, it is refused.
@@ -128,7 +129,33 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - `npm test` uses PGlite: a PostgreSQL in the test process, with one connection. It covers interleaved loads, not the locks between parallel connections.
 - With `TEST_POSTGRES` set, the tests in `tests/integration/` run on a server instead, each file in databases of its own, and `native.test.ts` is no longer skipped: parallel loads and switches, visitors during a switch or a withdrawal, row security with separate logins, statistics and query plans of a large release, and requests that share one connection in turn. The job `store` of the CI does this with a throwaway server of the official image. The variable takes only a server on the same machine, because the tests make and drop databases and leave their roles behind: never name one that holds anything else.
+- `tests/site/` asks the built site over HTTP, in the local Workers runtime: every view, records, both searches, wrong addresses, a withdrawn release and a store that is gone, with their headers and without anything internal, and that no connection stays open. The release is loaded, compared, published and withdrawn with the commands. It runs with `TEST_SITE=1` after `npm run build -- --mode store`, without a `.dev.vars`. The job `store` does it against its server; here it takes PGlite.
 - A server does not have everything of Supabase: the tests make the role `anon` themselves, and nothing checks its extensions, its other roles or its pooler. `tests/fixtures/pooler.ts` only imitates what a pooler in transaction mode does with a connection.
+
+## A release, step by step
+
+`npm run release` works on a store that has the migrations. **There is none, and making one, naming it here and each step marked with “Owner” need the approval of the Owner first.** Nothing here deploys the site.
+
+**The address** is read from `SPACE_RELEASE_DATABASE` and nowhere else. An argument with an address is refused, and no message shows any part of it. Set the variable so that it does not get into the history of the shell (`read -rs SPACE_RELEASE_DATABASE && export SPACE_RELEASE_DATABASE`), and never in a file of this repository.
+
+- A server that is not on this machine is refused unless `SPACE_RELEASE_HOST` has exactly its name, and the address `sslmode=verify-full`. `sslrootcert=<file>` names the certificate of a server that has its own authority.
+- The login needs no right but to take a role: `space_importer` for `load` and for `publish --channel preview`, `space_operator` for the decisions, either of them for `list` and `compare`. Use two logins (`create login ... noinherit`, then `grant space_importer to ...`), so that who loads cannot publish. Each statement takes the role for its own transaction only, so a pooler in transaction mode is no problem.
+
+| Step | Command (`npm run release -- …`) | |
+| --- | --- | --- |
+| 1. Check | `check <package> --manifest-sha256 <hash>` | Says why a package is held or rejected, with counts. What is held is a decision for a person, not an error to work around |
+| 2. Load | `load <package> --manifest-sha256 <hash>` | Writes a new release and shows it in `preview`, which no visitor reads. **Owner**, if the store is not on this machine |
+| 3. Look | `list`, `compare <number> --package <package>` | The release has what the package has, and this differs from the public one: per type what was added, changed and removed; `--ids` lists the IDs |
+| 4. Approve | `approve <number> --key <release key>` | **Owner** |
+| 5. Publish | `publish <number> --channel public`, then again with `--generation <n> --key <release key>` | **Owner**. Visitors of a site with this store see it at once |
+| If it was wrong | `rollback <number> --channel public …` | **Owner**. Back to a release that was public before |
+| If it must go | `withdraw <number> --reason <words> --key <release key>` | **Owner**. Final. If it was public, the site shows an outage until step 5 or a rollback |
+
+- Steps 4 and later change nothing without `--key`: they show what would change. The key is the release key of the package, or the fingerprint if it names none; `list` shows it. The generation is the one that was looked at; if the channel was switched since, the command is refused.
+- A load that fails or is killed leaves both channels alone. `list` shows it as incomplete or failed; the same command again starts it anew. If only the last step was missing, nothing is written a second time.
+- `compare` reads records with their texts and the words of their labels. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
+- The reason of a withdrawal is kept in the log of the store: no private words.
+- `--json` gives the result as data. It has IDs and counts, no texts.
 
 ## Before a deployment
 
@@ -149,6 +176,7 @@ Still to be decided, because no setting in this repository controls it:
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
+- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, `no-store`. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
 - A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.

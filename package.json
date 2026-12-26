@@ -14,7 +14,8 @@
 		"lint": "eslint .",
 		"pretest": "svelte-kit sync",
 		"test": "vitest run",
-		"import:check": "node tools/importer/cli.ts"
+		"import:check": "node tools/importer/cli.ts check --json",
+		"release": "node tools/importer/cli.ts"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "^0.6.4",
