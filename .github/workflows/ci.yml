@@ -64,3 +64,10 @@ jobs:
       - run: npm test -- tests/integration --testTimeout=30000 --hookTimeout=60000
         env:
           TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+      # The built site in the local Workers runtime, against the same server. Its last test stops the server.
+      - run: npm run build -- --mode store
+      - run: npm test -- tests/site --testTimeout=60000
+        env:
+          TEST_SITE: 1
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+          TEST_POSTGRES_SERVICE: ${{ job.services.postgres.id }}

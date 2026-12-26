@@ -40,6 +40,8 @@ export type Pooler = {
 	url: string;
 	/** Clients that left in the middle of a transaction: a real pooler throws the connection away then. */
 	abandoned: number;
+	/** Clients that are connected now. */
+	clients(): number;
 	/** Times the connection went from one client to another. */
 	turns: number;
 	/** Names of prepared statements, which the next client would find or miss. */
@@ -108,6 +110,7 @@ export async function openPooler(address: string): Promise<Pooler> {
 	const { port } = listener.address() as AddressInfo;
 	const pooler: Pooler = {
 		url: `postgresql://visitor@127.0.0.1:${port}/pooled`,
+		clients: () => clients.size,
 		abandoned: 0,
 		turns: 0,
 		prepared: [],

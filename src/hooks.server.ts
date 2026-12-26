@@ -1,8 +1,10 @@
+import { dev } from '$app/env';
 import { SPACE_DATABASE } from '$app/env/private';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
 import { connectTo } from './lib/server/connect.ts';
+import { setHeaders } from './lib/server/headers.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
 
@@ -18,8 +20,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const response = await resolve(event, {
 			transformPageChunk: ({ html }) => html.replace('%lang%', lang)
 		});
-		// Internal shell: nothing here is approved for publication yet.
-		response.headers.set('x-robots-tag', 'noindex, nofollow');
+		setHeaders(response.headers, { dev });
 		return response;
 	} finally {
 		// It takes the database two answers, for which the reader does not have to wait.

@@ -42,6 +42,10 @@ describe('workflows', () => {
 		// Without the variable of tests/fixtures/database.ts these tests would be skipped and the job pass.
 		const store = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  store:$/m)[1];
 		expect(store).toMatch(/run: npm test -- tests\/integration .*\n\s+env:\n\s+TEST_POSTGRES: postgresql:\S+@127\.0\.0\.1:5432\/postgres\n/);
+		// The same for tests/site: it needs the build and all three variables, and has to be the last.
+		expect(store).toMatch(
+			/run: npm run build -- --mode store\n\s+- run: npm test -- tests\/site .*\n\s+env:\n\s+TEST_SITE: 1\n\s+TEST_POSTGRES: \S+\n\s+TEST_POSTGRES_SERVICE: \$\{\{ job\.services\.postgres\.id \}\}\n$/
+		);
 	});
 });
 
