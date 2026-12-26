@@ -81,7 +81,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 
 ## Rules of reading from the store
 
-- `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
+- `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run it goes into `.dev.vars` (ignored); `cloudflare.config.ts` declares its name only, because the local runtime silently drops what is not declared there. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - With a store the searches say that nothing is connected, because they still read the sample.
