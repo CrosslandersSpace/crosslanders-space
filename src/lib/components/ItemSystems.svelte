@@ -43,6 +43,12 @@
 	/** That it is in a list of rewards is the reason of the claim, and that list has no name to show. */
 	const waysOf = ({ acquisition }: Gained) =>
 		(acquisition?.value ?? []).filter((w) => w.via.state === 'resolved' || acquisition!.reasons.length === 0);
+	/** Said once for all settings of the mount: none of them has a value. */
+	const movements = $derived(
+		(systems.mount ?? [])
+			.flatMap((g) => g.movement ?? [])
+			.filter((c, i, all) => c.state !== 'not_applicable' && all.findIndex((o) => sameSureness(o, c)) === i)
+	);
 	/** A general note is for something that is there. */
 	const noteOf = (system: (typeof ITEM_SYSTEMS)[number]) => {
 		if ((system === 'placement' || system === 'footprint') && !systems[system]?.value) return null;
@@ -111,6 +117,12 @@
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
 			{/if}
+		{/each}
+		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}
+			<!-- Without "this does not mean there is none": what the gap leaves open is said more exactly here. -->
+			<p class="claim" data-state={state}>
+				{m.movement}: {[...(reasons.length > 0 ? reasons.map((r) => m.reason[r]) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)}
+			</p>
 		{/each}
 	{:else if system === 'house'}
 		{#each systems.house! as h, i (i)}

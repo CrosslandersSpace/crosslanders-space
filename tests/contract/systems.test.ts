@@ -94,6 +94,26 @@ describe('game systems', () => {
 		expect(own.mount![0]!.acquisition).toEqual({ state: 'not_observed', value: null, reasons: ['no_acquisition_in_client_config'] });
 	});
 
+	it('keep that no file states how a mount moves, and invent nothing for an export without the field', async () => {
+		const movement = { state: 'not_observed', value: null, reasons: ['no_movement_value_per_mount_in_files'] };
+		const { systemsOf, codes } = await load();
+		expect(systemsOf('14')!.mount).toMatchObject([{ movement }]);
+		expect(systemsOf('14')!.emote![0]).not.toHaveProperty('movement');
+		expect(codes).not.toContain('unknown_reason');
+
+		// The second: the originals were not read for this mount, or not in this version of the game.
+		const absent: ((f: Fixture) => void)[] = [
+			(f) => delete at(f, 'items', 3).mount[0].movement,
+			(f) => (at(f, 'items', 3).mount[0].movement = claim('not_recorded', { values: null }, [], null))
+		];
+		for (const change of absent) {
+			const other = await load(change);
+			expect(other.report.status).toBe('accepted');
+			expect(other.codes).toEqual(codes);
+			expect(other.systemsOf('14')!.mount![0]).not.toHaveProperty('movement');
+		}
+	});
+
 	it('do not make up the number of a house', async () => {
 		const [house] = (await load()).systemsOf('13')!.house!;
 		expect(house!.value).toMatchObject({ number: { state: 'not_given' }, purchase: [[{ quantity: given(40) }]] });
@@ -200,6 +220,9 @@ describe('a package', () => {
 	it.each<[string, (f: Fixture) => void]>([
 		['a state', (f) => (at(f, 'items', 1).placement.state = 'int_new')],
 		['a value that was not recorded', (f) => (at(f, 'resources', 0).variants[1].season.state = 'not_recorded')],
+		['a value of a movement that was not recorded', (f) => Object.assign(at(f, 'items', 3).mount[0].movement, { state: 'not_recorded', values: [{ int_new: 1 }] })],
+		['a movement that has a state for a value', (f) => (at(f, 'items', 3).mount[0].movement.state = 'candidate')],
+		['a value of a movement', (f) => (at(f, 'items', 3).mount[0].movement.values = [{ int_new: 1 }])],
 		['a surface', (f) => (at(f, 'items', 1).placement.conditions[0].surface = 'int_new')],
 		['a way to get something', (f) => (at(f, 'items', 3).emote[0].acquisition.ways[0].relation = 'int_new')],
 		['a kind of recipient', (f) => (at(f, 'offerings', 0).variants[0].recipients.kinds[0] = 'int_new')],

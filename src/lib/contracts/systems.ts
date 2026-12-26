@@ -36,7 +36,8 @@ export const CLAIM_REASONS = [
 	'target_without_crosslanders_id',
 	'description_and_hint_not_told_apart',
 	'condition_types_not_understood',
-	'no_condition'
+	'no_condition',
+	'no_movement_value_per_mount_in_files'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -93,6 +94,9 @@ export type Gained = {
 	acquisition: Claim<Way[]> | null;
 };
 
+/** `movement` never has a value: no file states one for a single mount. Absent: the export says nothing about it. */
+export type Mount = Gained & { movement?: Claim<never> };
+
 /** `number` is a raw number of the game files. A missing one is not 1. */
 export type House = Claim<{ number: Quantity; purchase: Slot[][] }> & { settings: number };
 
@@ -128,7 +132,7 @@ export type ItemSystems = {
 	building?: Building[];
 	placement?: Claim<Placement[]>;
 	footprint?: Claim<Footprint>;
-	mount?: Gained[];
+	mount?: Mount[];
 	emote?: Gained[];
 	house?: House[];
 	resource?: Resource;

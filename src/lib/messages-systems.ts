@@ -60,7 +60,8 @@ export const systemsEn = {
 		target_without_crosslanders_id: 'Something is named that this site does not know.',
 		description_and_hint_not_told_apart: 'The game files do not say which text describes and which one is a hint.',
 		condition_types_not_understood: 'There are conditions, but what they mean is not understood.',
-		no_condition: 'No condition is stated.'
+		no_condition: 'No condition is stated.',
+		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.'
 	},
 	/** In a line of its own a gap gets the full sentence, behind a title this short one. */
 	notStated: 'Not stated in the game files.',
@@ -137,6 +138,9 @@ export const systemsEn = {
 	axesInferred: 'Which number is the depth, the width or the height was inferred.',
 	acquisition: 'How to get it',
 	inRewardList: 'in a list of rewards',
+	movement: 'Movement',
+	/** Behind the missing value, which must not read as "all the same". */
+	movementOpen: 'Whether mounts differ in how fast they move is not confirmed.',
 	houseNumber: 'Number in the game files',
 	purchase: 'Price',
 	groups: { category: 'Category', family: 'Family', type: 'Type', tier: 'Tier', unknown: 'Class' },
@@ -232,7 +236,8 @@ export const systemsJa: SystemsMessages = {
 		target_without_crosslanders_id: 'このサイトで把握していないものが指定されています。',
 		description_and_hint_not_told_apart: 'どの文章が説明でどれがヒントかは、ゲームデータでは区別できません。',
 		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
-		no_condition: '条件の記載がありません。'
+		no_condition: '条件の記載がありません。',
+		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。'
 	},
 	notStated: 'ゲームデータに記載がありません。',
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
@@ -301,6 +306,8 @@ export const systemsJa: SystemsMessages = {
 	axesInferred: 'どの数値が奥行・幅・高さにあたるかは推定です。',
 	acquisition: '入手方法',
 	inRewardList: '報酬の一覧にある',
+	movement: '移動',
+	movementOpen: '乗り物によって速さが違うかどうかは未確認です。',
 	houseNumber: 'ゲームデータ上の番号',
 	purchase: '費用',
 	groups: { category: '区分', family: '系統', type: '種別', tier: 'ティア', unknown: '分類' },

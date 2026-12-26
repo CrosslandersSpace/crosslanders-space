@@ -173,6 +173,22 @@ describe('on the page', () => {
 		expect((await item('2', 'ja')).text).toContain(MESSAGES.ja.systems.state.conflict);
 	});
 
+	it.each(['en', 'ja'] as const)('that no file states how a mount moves is said in %s, and not that all are equal', async (language) => {
+		const own = MESSAGES[language].systems;
+		const { text } = await item('1', language);
+		const said = [own.reason.no_movement_value_per_mount_in_files, own.movementOpen].join(own.space);
+		expect(text).toContain(`${own.movement}: ${said}`);
+		// The general caveat would come a second time, and say less.
+		expect(text).not.toContain(`${own.reason.no_movement_value_per_mount_in_files}${own.space}${own.notNone}`);
+		// An export without the field says nothing about it.
+		const { movement, ...older } = sampleSystems['1'].mount![0]!;
+		expect(movement!.value).toBeNull();
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] }, language);
+		const shown = (await words('ItemSystems', { systems: { mount: [older] }, page })).text;
+		expect(shown).toContain(own.titles.mount);
+		for (const words of [`${own.movement}:`, own.movementOpen]) expect(shown).not.toContain(words);
+	});
+
 	it('a footprint is in cells, not verified, and not the size of the model', async () => {
 		const { text } = await item('2');
 		expect(text).toContain('Depth 0, width 3, height 2 (cells)');

@@ -1,4 +1,5 @@
 /** What only a server can answer: PGlite has one connection, another planner and no logins. */
+import pg from 'pg';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EntityRef, Target, TextRow, WebEntity, WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
@@ -19,7 +20,14 @@ import {
 	withdrawRelease,
 	type Database
 } from '../../tools/importer/store.ts';
+import { openPooler, type Pooler } from '../fixtures/pooler.ts';
 import { connectAs, emptyDatabase, loginFor, NATIVE, openDatabase, type Role, type TestDatabase } from '../fixtures/database.ts';
+
+const connectAsClient = async (connectionString: string) => {
+	const client = new pg.Client({ connectionString });
+	await client.connect();
+	return client;
+};
 
 let count = 0;
 /** What a load takes. Each call is another release, also of the same projection. */
@@ -364,6 +372,106 @@ describe.skipIf(!NATIVE)('with parallel connections (needs a server in TEST_POST
 			for (const table of game) for (const visitor of [anon, other]) expect(await releases(visitor, table), table).toEqual([]);
 		}, 60_000);
 	});
+});
+
+describe.skipIf(!NATIVE)('behind a pooler in transaction mode (needs a server in TEST_POSTGRES)', () => {
+	let db: TestDatabase;
+	let pooler: Pooler;
+	let before: unknown;
+	const page = async (between: (n: number) => void = () => {}) => {
+		let n = 0;
+		const reader = createStoreReader(async () => {
+			const connection = await connectTo(pooler.url)();
+			return {
+				close: connection.close,
+				query: async <Row>(sql: string, parameters?: unknown[]) => {
+					between(n++);
+					return connection.query<Row>(sql, parameters);
+				}
+			};
+		});
+		try {
+			return await reader.read(read);
+		} finally {
+			await reader.close();
+		}
+	};
+	/** What the next one finds on the connection of the server. */
+	async function state(): Promise<unknown> {
+		const next = await connectTo(pooler.url)();
+		try {
+			const { rows } = await next.query(
+				`select pg_backend_pid() as pid, current_user::text as role, session_user::text as login,
+					(select jsonb_object_agg(name, setting) from pg_settings) as settings,
+					(select count(*)::integer from pg_prepared_statements) as prepared,
+					(select count(*)::integer from pg_cursors where name <> '') as cursors,
+					(select count(*)::integer from pg_locks where pid = pg_backend_pid() and locktype = 'advisory') as locks`
+			);
+			return rows[0];
+		} finally {
+			await next.close();
+		}
+	}
+	const clean = async () => {
+		expect(await state()).toEqual(before);
+		expect(pooler).toMatchObject({ abandoned: 0, prepared: [] });
+	};
+
+	beforeAll(async () => {
+		db = await openDatabase();
+		const { release } = await loadRelease(db, input(version('1.0')));
+		await approveRelease(db, release);
+		await publishRelease(db, release, '0');
+	}, 60_000);
+	beforeEach(async () => {
+		pooler = await openPooler(await loginFor(db, 'anon'));
+		before = await state();
+	});
+	afterEach(() => pooler?.close());
+	afterAll(() => db?.close());
+
+	it('a request leaves no role, setting or prepared statement behind', async () => {
+		expect(before).toMatchObject({ role: 'login_anon', login: 'login_anon', prepared: 0, settings: { statement_timeout: '0' } });
+		expect(await page()).toEqual(await read(createMemorySource(version('1.0'))));
+		await clean();
+	}, 30_000);
+
+	it('neither does one that ends in an error', async () => {
+		for (const step of [1, 2, 4]) {
+			const failing = page((n) => {
+				if (n === step) throw new Error('given up');
+			});
+			await expect(failing, String(step)).rejects.toMatchObject({ outage: 'failed' });
+			await clean();
+		}
+		// An error of the server leaves a transaction that only its end can clean up.
+		const connection = await connectTo(pooler.url)();
+		await connection.query('begin transaction isolation level read committed read only');
+		await connection.query(`select set_config('role', 'anon', true), set_config('statement_timeout', '9000', true)`);
+		await expect(connection.query('select 1 / 0')).rejects.toMatchObject({ code: '22012' });
+		await connection.close();
+		await clean();
+	}, 30_000);
+
+	it('requests at the same time take turns on one connection and get their own answers', async () => {
+		const wanted = await read(createMemorySource(version('1.0')));
+		const turns = pooler.turns;
+		for (const found of await Promise.all(Array.from({ length: 4 }, () => page()))) expect(found).toEqual(wanted);
+		expect(pooler.turns - turns).toBeGreaterThanOrEqual(4);
+		await clean();
+	}, 30_000);
+
+	it('the pooler of this test notices what it is there for', async () => {
+		const careless = await connectAsClient(pooler.url);
+		await careless.query({ name: 'kept', text: 'select 1' });
+		await careless.query(`set statement_timeout = '9s'`);
+		expect(await state()).not.toEqual(before);
+		expect(pooler.prepared).toEqual(['kept']);
+		await careless.query('begin');
+		await careless.end();
+		await state();
+		expect(pooler.abandoned).toBe(1);
+	}, 30_000);
 });
 
 const none = { state: 'not_given' } as const;
