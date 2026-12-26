@@ -30,7 +30,7 @@ export function placePath(
 
 /** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
 export function targetDisplay(
-	target: Target | { state: 'several' },
+	target: Target | LabelGap,
 	nameOf: (ref: EntityRef) => string | null,
 	pathOf: (ref: EntityRef) => string | null
 ): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {

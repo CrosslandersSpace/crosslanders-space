@@ -6,6 +6,7 @@ import type {
 	HintArg,
 	LabelRef,
 	LabelRow,
+	ObjectiveThing,
 	KindRow,
 	Preference,
 	Quantity,
@@ -31,7 +32,8 @@ import {
 	type ReferenceState,
 	type Source,
 	type SourceText,
-	type TagRefs
+	type TagRefs,
+	type ValueTargetSource
 } from './source.ts';
 import { projectSystems } from './systems.ts';
 
@@ -253,26 +255,50 @@ export function project(
 		quests: 'quest',
 		collections: 'collection'
 	};
-	const hintArg = ({ reference_state: state, ref }: HintArgSource): HintArg => {
-		const where = 'quests[].objectives[].hint_args[]';
-		if (state !== 'resolved') return { state };
+	/** The thing or label that a resolved reference to a text names; null: not one this site knows. */
+	const referenced = (ref: HintArgSource['ref'], where: string): LabelRef | Target | null => {
 		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
 			throw new Rejected('resolved_reference_is_missing', where);
-		// Inferred whether or not the export says so; see HintArg.
-		const inferred = <T extends LabelRef | Target>(found: T) =>
-			found.state === 'resolved' ? { ...found, basis: 'inferred' as const } : found;
-		if (ref.dataset === 'tags' && ref.field === 'name')
-			return inferred(labelRef(state, ref.id, where)) as HintArg;
+		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef('resolved', ref.id, where);
 		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
 		const target =
 			ref.dataset === 'progressions'
 				? progressionTarget(ref.id, where)
-				: type && stated(state, Number(ref.id), where, type);
-		if (target === undefined || ref.field !== 'name') {
-			problems.hold('unknown_value', `${where}.ref`);
-			return { state: 'unknown' };
+				: type && stated('resolved', Number(ref.id), where, type);
+		if (target !== undefined && ref.field === 'name') return target;
+		problems.hold('unknown_value', `${where}.ref`);
+		return null;
+	};
+	const hintArg = ({ reference_state: state, ref, value, unit_state: unit }: HintArgSource): HintArg => {
+		const where = 'quests[].objectives[].hint_args[]';
+		if (value !== undefined || unit !== undefined) {
+			if (state !== 'resolved' || ref !== null || value === undefined || unit === undefined)
+				throw new Rejected('number_contradicts_its_state', where);
+			return { state, value, unit, basis: 'inferred' };
 		}
-		return inferred(target) as HintArg;
+		if (state !== 'resolved') return { state };
+		const found = referenced(ref, where);
+		if (found === null) return { state: 'unknown' };
+		// Inferred whether or not the export says so; see HintArg.
+		return found.state === 'resolved' ? { ...found, basis: 'inferred' } : found;
+	};
+	const subjectOf = (subject: number | null, expected: boolean, where: string) => {
+		if ((subject !== null) !== expected) throw new Rejected('subject_contradicts_its_slot', where);
+		return subject;
+	};
+	const objectiveThing = ({ slot, subject, relation, reference_state: state, ref }: ValueTargetSource): ObjectiveThing => {
+		const where = 'quests[].objectives[].value_targets[]';
+		if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
+		const about = { slot, subject: subjectOf(subject, slot === 'subject', where) };
+		const found = state === 'resolved' ? referenced(ref, where) : { state };
+		const isTag = relation !== 'is' && relation !== 'one_of';
+		// A held package is not published, so this value is never seen.
+		if (found === null) return { ...about, relation: 'is', target: { state: 'unresolved' } };
+		if (found.state === 'resolved' && 'label' in found !== isTag)
+			throw new Rejected('reference_to_wrong_type', where);
+		return isTag
+			? { ...about, relation, label: found as LabelRef }
+			: { ...about, relation, target: found as Target | { state: 'no_text' } };
 	};
 
 	const slot = (c: Cost, where: string): Slot => {
@@ -463,6 +489,14 @@ export function project(
 				targetTags: tagList(o.target_tag_refs, null, 'quests[].objectives[].target_tag_refs[]'),
 				targetMatches: objectiveMatches(o.target_matches, o.target_match_state),
 				hintArgs: o.hint_args?.map(hintArg) ?? null,
+				things: o.value_targets?.map(objectiveThing) ?? null,
+				numbers:
+					o.value_numbers?.map((n) => ({
+						slot: n.slot,
+						subject: n.subject,
+						quantity: statedQuantity(n.value, n.state, 'quests[].objectives[].value_numbers[]'),
+						unit: n.unit_state
+					})) ?? null,
 				target:
 					o.target_item !== null || o.target_item_id !== null
 						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')

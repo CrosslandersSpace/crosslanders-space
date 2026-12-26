@@ -25,13 +25,16 @@ const text = (
 	...(ja === null ? [] : [{ ref: { type, id }, part, field, locale: 'ja' as const, text: ja }])
 ];
 
+const noTarget = { stage: 0, order: 1, target: unknown, targetTags: [], targetMatches: null, level: null, quantity: unknown };
+
 const hint = (
+	quest: string,
 	position: number,
 	en: TemplateRow['segments'],
 	ja: TemplateRow['segments']
 ): TemplateRow[] =>
 	(['en', 'ja'] as const).map((locale) => ({
-		ref: { type: 'quest', id: '4' },
+		ref: { type: 'quest', id: quest },
 		part: { kind: 'objective', position },
 		field: 'hint',
 		locale,
@@ -152,8 +155,8 @@ export const sample: WebProjection = {
 			repeatRule: 'unknown',
 			errandGroup: { state: 'resolved', label: 2 },
 			objectives: [
-				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '1' } }], target: to('item', '1'), level: null, quantity: amount(6) },
-				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], target: { state: 'unresolved' }, level: null, quantity: unknown }
+				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '1' } }], things: null, numbers: null, target: to('item', '1'), level: null, quantity: amount(6) },
+				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], things: null, numbers: null, target: { state: 'unresolved' }, level: null, quantity: unknown }
 			],
 			completionRequires: [{ stage: 1, target: to('quest', '5'), conditional: false, tags: null, quantity: amount(1) }],
 			progressions: [],
@@ -167,7 +170,29 @@ export const sample: WebProjection = {
 			acceptCondition: 'unknown',
 			repeatRule: 'unknown',
 			errandGroup: null,
-			objectives: [],
+			objectives: [
+				{
+					...noTarget, position: 0, kind: 'take_photo', hintArgs: null,
+					things: [
+						{ slot: 'subject', subject: 0, relation: 'is', target: to('character', '3') },
+						{ slot: 'subject', subject: 0, relation: 'all', label: { state: 'resolved', label: 2 } },
+						{ slot: 'subject', subject: 0, relation: 'all', label: { state: 'no_text' } },
+						{ slot: 'subject', subject: 1, relation: 'one_of', target: to('item', '1') },
+						{ slot: 'subject', subject: 1, relation: 'one_of', target: { state: 'unavailable' } }
+					],
+					numbers: [
+						{ slot: 'quantity', subject: 0, quantity: unknown, unit: 'not_applicable' },
+						{ slot: 'quantity', subject: 1, quantity: amount(2), unit: 'not_applicable' }
+					]
+				},
+				{
+					...noTarget, position: 1, kind: 'deliver', target: to('item', '1'), quantity: amount(1),
+					hintArgs: [{ state: 'resolved', basis: 'inferred', value: 250, unit: 'unknown' }],
+					things: [],
+					numbers: [{ slot: 'quality', subject: null, quantity: amount(250), unit: 'unknown' }]
+				},
+				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [] }
+			],
 			completionRequires: null,
 			progressions: [],
 			rewards: []
@@ -277,8 +302,9 @@ export const sample: WebProjection = {
 		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜')
 	],
 	templates: [
-		...hint(0, ['Gather ', 0, '.'], [0, 'を集める。']),
-		...hint(1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
+		...hint('4', 0, ['Gather ', 0, '.'], [0, 'を集める。']),
+		...hint('4', 1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
+		...hint('5', 1, ['Bring a reed of ', 0, '.'], [0, 'の葦を届ける。']),
 		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: ['Tends ', null, ' beds.'] },
 		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] }
 	],

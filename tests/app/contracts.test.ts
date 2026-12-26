@@ -3,7 +3,7 @@ import { entityPath, targetDisplay } from '../../src/lib/contracts/links.ts';
 import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
-import { aimsAtCondition, quantityText, slotText } from '../../src/lib/display.ts';
+import { aimsAtCondition, nothingProven, numberText, objectiveLines, onlyValues, quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -121,6 +121,57 @@ describe('hints', () => {
 		expect(hints('ja').map((h) => h.complete)).toEqual([true, false]);
 		expect(hints('ja')[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
 		expect(hints('de')[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
+	});
+});
+
+describe('values of objectives', () => {
+	const read = (locale: 'ja' | 'en') => {
+		const content = readPage(resolveView('guide/quests/5')!.view, '5', locale);
+		if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
+		return { quest: content.entity, page: pageContext(locale, MESSAGES[locale], content.texts) };
+	};
+	it('are one line for each relation, by subject of the photo', () => {
+		const [photo, brought, song] = read('en').quest.objectives;
+		const groups = objectiveLines(photo!).map(({ subject, lines }) => [
+			subject,
+			...lines.map((l) => ('number' in l ? [l.slot, l.number.quantity.state] : [l.slot, l.relation, l.things.length]))
+		]);
+		expect(groups).toEqual([
+			[0, ['subject', 'is', 1], ['subject', 'all', 2], ['quantity', 'not_given']],
+			[1, ['subject', 'one_of', 2], ['quantity', 'given']]
+		]);
+		expect(objectiveLines(brought!)).toMatchObject([{ subject: null, lines: [{ slot: 'quality', number: { unit: 'unknown' } }] }]);
+		expect(objectiveLines(song!)).toEqual([]);
+	});
+	it('never join plain things, as nothing says how they combine', () => {
+		const thing = { slot: 'subject', subject: 0, relation: 'is', target: { state: 'unresolved' } } as const;
+		expect(objectiveLines({ things: [thing, thing], numbers: null })[0]!.lines).toHaveLength(2);
+	});
+	it('show a number with an unknown unit bare, and a missing one never as 1', () => {
+		const { quest, page } = read('en');
+		const [first, second] = quest.objectives[0]!.numbers!;
+		expect(numberText(quest.objectives[1]!.numbers![0]!, page.m)).toBe('250 (unit not confirmed)');
+		expect(numberText(first!, page.m)).toBe(MESSAGES.en.quantityUnknown);
+		expect(numberText(second!, page.m)).toBe('×2');
+	});
+	it('take the place of a target only when nothing is said about it', () => {
+		expect(read('en').quest.objectives.map(onlyValues)).toEqual([true, false, false]);
+	});
+	it('tell nothing proven from a field that is not there', () => {
+		const empty = { kind: 'serenade', things: [], numbers: [] } as const;
+		const open = { things: [...empty.things], numbers: [...empty.numbers] };
+		expect(nothingProven({ kind: 'serenade', ...open })).toBe(true);
+		expect(nothingProven({ kind: 'talk', ...open })).toBe(false);
+		expect(nothingProven({ kind: 'serenade', things: null, numbers: null })).toBe(false);
+	});
+	it('put a number into the hint without a unit and marked as inferred', () => {
+		for (const [locale, words] of [['en', 'Bring a reed of 250.'], ['ja', '250の葦を届ける。']] as const) {
+			const { quest, page } = read(locale);
+			const hint = page.hintOf(quest, quest.objectives[1]!)!;
+			expect(hint.complete).toBe(true);
+			expect(hint.parts.map((p) => ('text' in p ? p.text : '?')).join('')).toBe(words);
+			expect(hint.parts.filter((p) => 'text' in p && p.inferred)).toEqual([{ text: '250', fallback: null, inferred: true }]);
+		}
 	});
 });
 

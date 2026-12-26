@@ -28,6 +28,22 @@ export const cost = (over: Row = {}): Row => ({
 	...over
 });
 
+const objective = (name: string, over: Row): Row => ({
+	name,
+	type: 1,
+	hint_key: 'IntHintKey',
+	stage: 0,
+	order: 1,
+	quantity: null,
+	character: null,
+	character_id: null,
+	target_item: null,
+	target_item_id: null,
+	progression: null,
+	level: null,
+	...over
+});
+
 export function fixture(): Fixture {
 	const item = (id: number, name: string): Row => ({
 		id,
@@ -85,21 +101,6 @@ export function fixture(): Fixture {
 	const rule = (items: Row[], matches: number[], any_tags: string[] = []) => [
 		{ items, matches, all_tags: [], any_tags, no_tags: [] }
 	];
-	const objective = (name: string, over: Row): Row => ({
-		name,
-		type: 1,
-		hint_key: 'IntHintKey',
-		stage: 0,
-		order: 1,
-		quantity: null,
-		character: null,
-		character_id: null,
-		target_item: null,
-		target_item_id: null,
-		progression: null,
-		level: null,
-		...over
-	});
 	const collection = (id: number, kind: string, over: Row): Row => ({
 		id,
 		name: `int_collection_${id}`,
@@ -427,5 +428,63 @@ export function withStates(f: Fixture): void {
 		position: 1,
 		matches: [11],
 		tag_refs: [tag]
+	});
+}
+
+/** Adds number arguments and the values of objectives, in every state, to quest 32. */
+export function withValues(f: Fixture): void {
+	withStates(f);
+	for (const o of f.datasets.quests![0]!.objectives) Object.assign(o, { value_targets: [], value_numbers: [] });
+	const ref = (dataset: string, id: number | string) => ({ dataset, id, field: 'name' });
+	const target = (slot: string, relation: string, reference_state: string, r: Row | null = null, subject: number | null = null) =>
+		({ slot, subject, relation, reference_state, ref: r });
+	const number = (slot: string, value: number | null, unit_state = 'not_applicable', subject: number | null = null) =>
+		({ slot, subject, state: value === null ? 'not_given' : 'given', value, unit_state });
+	const goal = (n: number, type_name: string, rest: Row) =>
+		objective(`int_value_${n}`, {
+			order: n,
+			type_name,
+			target_tag_refs: [],
+			target_matches: null,
+			target_item_reference_state: null,
+			target_match_state: null,
+			hint_args: null,
+			value_targets: [],
+			value_numbers: [],
+			...rest
+		});
+	const amount = (name: string, value: number, unit_state: string) =>
+		({ name, source: 'quantity', basis: 'inferred', reference_state: 'resolved', ref: null, value, unit_state });
+	f.datasets.quests![1]!.objectives = [
+		goal(1, 'Stat', {
+			hint_args: [amount('int_count', 25, 'not_applicable'), amount('int_weight', 350, 'unknown')],
+			value_targets: [target('place', 'is', 'unresolved')],
+			value_numbers: [number('quantity', 25), number('quality', 350, 'unknown')]
+		}),
+		goal(2, 'Serenade', {
+			value_targets: [
+				target('counterpart', 'is', 'resolved', ref('characters', 21)),
+				target('song', 'one_of', 'resolved', ref('items', 11)),
+				target('song', 'one_of', 'unavailable'),
+				target('emote', 'all', 'resolved', ref('tags', 'int_tag'))
+			]
+		}),
+		goal(3, 'TakePhoto', {
+			value_targets: [
+				target('subject', 'is', 'no_text', null, 0),
+				target('subject', 'any', 'no_text', null, 1),
+				target('subject', 'no', 'unavailable', null, 1),
+				target('subject', 'no', 'unresolved', null, 1)
+			],
+			value_numbers: [number('quantity', null, 'not_applicable', 0), number('quantity', 2, 'not_applicable', 1)]
+		}),
+		goal(4, 'GiveOffering', {})
+	];
+	f.datasets['localization/en']!.push({
+		dataset: 'objectives',
+		id: 'IntQuest_Two/int_value_1',
+		field: 'hint',
+		key: 'IntKey_20',
+		text: 'Gather {int_count} heavier than {int_weight}'
 	});
 }

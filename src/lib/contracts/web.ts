@@ -7,7 +7,7 @@
 import type { Locale } from './locales.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 10;
+export const PROJECTION_VERSION = 11;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -58,13 +58,17 @@ export type Tag = LabelRef & { role: (typeof TAG_ROLES)[number] };
 /** null: this export does not describe the condition. An empty list: there is none. */
 export type Tags = Tag[] | null;
 
+/** `unknown`: the source has a bare number. It must never be shown as if its unit were known. */
+export const UNIT_STATES = ['not_applicable', 'unknown'] as const;
+export type UnitState = (typeof UNIT_STATES)[number];
+
 /**
- * What fills a gap in a hint: the name of an entity, a label, or a stated reason why not.
+ * What fills a gap in a hint: the name of an entity, a label, a number, or a stated reason why not.
  * No export says what the game itself fills in, so everything here is inferred. There is no word
  * for a confirmed one until somebody defines how it is confirmed.
  */
 export type HintArg =
-	| (({ ref: EntityRef } | { label: number }) & { state: 'resolved'; basis: 'inferred' })
+	| (({ ref: EntityRef } | { label: number } | { value: number; unit: UnitState }) & { state: 'resolved'; basis: 'inferred' })
 	| LabelGap;
 
 /** A missing quantity is unknown: never 0 and never 1. */
@@ -212,6 +216,22 @@ export const OBJECTIVE_KINDS = [
 	'open_mail'
 ] as const;
 
+/** What a value of an objective is about. `place`: the thing where it happens or is measured. */
+export const THING_SLOTS = ['song', 'emote', 'counterpart', 'place', 'receiver', 'offered', 'offered_condition', 'subject'] as const;
+export const NUMBER_SLOTS = ['quantity', 'quality'] as const;
+export const THING_RELATIONS = ['is', 'one_of'] as const;
+/** `subject`: number of the subject of a photo, from 0; null if the value is not about one. */
+export type ObjectiveThing = { slot: (typeof THING_SLOTS)[number]; subject: number | null } & (
+	| { relation: (typeof THING_RELATIONS)[number]; target: Target | { state: 'no_text' } }
+	| { relation: (typeof TAG_ROLES)[number]; label: LabelRef }
+);
+export type ObjectiveNumber = {
+	slot: (typeof NUMBER_SLOTS)[number];
+	subject: number | null;
+	quantity: Quantity;
+	unit: UnitState;
+};
+
 export const QUEST_KINDS = [
 	'campaign',
 	'friendship_arc',
@@ -238,6 +258,12 @@ export type Objective = {
 	targetMatches: Target[] | null;
 	/** What the gaps of a hint template stand for. null: not given, or there is no hint. */
 	hintArgs: HintArg[] | null;
+	/**
+	 * What the objective says beyond its target, as far as it is proven. An empty list means that
+	 * nothing is proven, not that there is no further condition. null: the export has no such field.
+	 */
+	things: ObjectiveThing[] | null;
+	numbers: ObjectiveNumber[] | null;
 	/** Level of a progression target. */
 	level: number | null;
 	quantity: Quantity;

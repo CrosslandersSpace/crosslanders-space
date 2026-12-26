@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EntityType, WebEntity, WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
-import { fixture, withPackage, withReferences, type Fixture } from '../fixtures/package.ts';
+import { fixture, withPackage, withReferences, withValues, type Fixture } from '../fixtures/package.ts';
 
 async function load(change: (f: Fixture) => void = () => {}) {
 	const f = fixture();
@@ -174,4 +174,98 @@ it('recipe output follows its state', async () => {
 it('no internal name is in the projection', async () => {
 	const json = JSON.stringify(await accepted());
 	expect(json).not.toMatch(/\bint_|\bInt[A-Z]|unlock_secret|thingName|kindName|gap[a-f]/);
+});
+
+describe('values of objectives', () => {
+	const load = (change: (f: Fixture) => void = () => {}) => {
+		const f = fixture();
+		withValues(f);
+		change(f);
+		return withPackage(f, (root) => importPackage(root));
+	};
+	const goals = async () => {
+		const { report, projection } = await load();
+		expect(report.status).toBe('accepted');
+		expect(report.issues.map((i) => i.code)).toEqual(expect.not.arrayContaining(['unknown_field', 'unknown_value']));
+		assertPublic(projection!);
+		return { projection: projection!, objectives: get(projection!, 'quest', '32').objectives };
+	};
+	const given = (value: number) => ({ state: 'given', value });
+
+	it('put numbers into a hint, inferred, and keep an unknown unit apart', async () => {
+		const { projection, objectives } = await goals();
+		expect(objectives[0]!.hintArgs).toEqual([
+			{ state: 'resolved', basis: 'inferred', value: 25, unit: 'not_applicable' },
+			{ state: 'resolved', basis: 'inferred', value: 350, unit: 'unknown' }
+		]);
+		expect(projection.templates.find((t) => t.ref.id === '32')!.segments).toEqual(['Gather ', 0, ' heavier than ', 1]);
+	});
+
+	it('keep every state, relation and subject', async () => {
+		const { projection, objectives } = await goals();
+		const [stat, serenade, photo, offering] = objectives;
+		const whole = { subject: null };
+		expect(stat).toMatchObject({
+			things: [{ slot: 'place', ...whole, relation: 'is', target: { state: 'unresolved' } }],
+			numbers: [
+				{ slot: 'quantity', ...whole, quantity: given(25), unit: 'not_applicable' },
+				{ slot: 'quality', ...whole, quantity: given(350), unit: 'unknown' }
+			]
+		});
+		expect(serenade!.things).toEqual([
+			{ slot: 'counterpart', ...whole, relation: 'is', target: { state: 'resolved', ref: { type: 'character', id: '21' } } },
+			{ slot: 'song', ...whole, relation: 'one_of', target: item('11') },
+			{ slot: 'song', ...whole, relation: 'one_of', target: { state: 'unavailable' } },
+			{ slot: 'emote', ...whole, relation: 'all', label: label(projection) }
+		]);
+		expect(photo!.things).toEqual([
+			{ slot: 'subject', subject: 0, relation: 'is', target: { state: 'no_text' } },
+			{ slot: 'subject', subject: 1, relation: 'any', label: { state: 'no_text' } },
+			{ slot: 'subject', subject: 1, relation: 'no', label: { state: 'unavailable' } },
+			{ slot: 'subject', subject: 1, relation: 'no', label: { state: 'unresolved' } }
+		]);
+		expect(photo!.numbers!.map((n) => n.quantity)).toEqual([{ state: 'not_given' }, given(2)]);
+		expect(offering).toMatchObject({ things: [], numbers: [] });
+		expect(JSON.stringify(projection)).not.toMatch(/int_|IntKey/);
+	});
+
+	it('are null, not empty, for a package without the fields', async () => {
+		for (const o of get(await accepted(), 'quest', '31').objectives) expect(o).toMatchObject({ things: null, numbers: null });
+	});
+
+	const goal = (f: Fixture, n: number) => f.datasets.quests![1]!.objectives[n];
+	const reject: [string, string, (f: Fixture) => void][] = [
+		['an argument with neither text nor number', 'resolved_reference_is_missing', (f) => {
+			delete goal(f, 0).hint_args[0].value;
+			delete goal(f, 0).hint_args[0].unit_state;
+		}],
+		['a number without its unit state', 'number_contradicts_its_state', (f) => delete goal(f, 0).hint_args[0].unit_state],
+		['a unit state without a number', 'number_contradicts_its_state', (f) => delete goal(f, 0).hint_args[0].value],
+		['a number with a text', 'number_contradicts_its_state', (f) => (goal(f, 0).hint_args[0].ref = { dataset: 'items', id: 11, field: 'name' })],
+		['a number that is not resolved', 'number_contradicts_its_state', (f) => (goal(f, 0).hint_args[0].reference_state = 'unknown')],
+		['a number that is null', 'invalid_field', (f) => (goal(f, 0).hint_args[0].value = null)],
+		['a fraction', 'invalid_field', (f) => (goal(f, 0).hint_args[0].value = 2.5)],
+		['a resolved value without a text', 'reference_contradicts_its_state', (f) => (goal(f, 1).value_targets[0].ref = null)],
+		['an unavailable value with a text', 'reference_contradicts_its_state', (f) => (goal(f, 1).value_targets[0].reference_state = 'unavailable')],
+		['a value that is not in the package', 'resolved_reference_is_missing', (f) => (goal(f, 1).value_targets[0].ref.id = 998)],
+		['a tag as a thing', 'reference_to_wrong_type', (f) => (goal(f, 1).value_targets[3].relation = 'is')],
+		['a thing as a tag', 'reference_to_wrong_type', (f) => (goal(f, 1).value_targets[0].relation = 'any')],
+		['a photo subject without its number', 'subject_contradicts_its_slot', (f) => (goal(f, 2).value_targets[0].subject = null)],
+		['a subject outside of a photo', 'subject_contradicts_its_slot', (f) => (goal(f, 1).value_targets[0].subject = 0)],
+		['a given quantity without a number', 'quantity_contradicts_its_state', (f) => (goal(f, 2).value_numbers[1].value = null)],
+		['a number that is not given', 'quantity_contradicts_its_state', (f) => (goal(f, 2).value_numbers[0].value = 1)]
+	];
+	it.each(reject)('reject %s', async (_name, code, change) => {
+		const { report } = await load(change);
+		expect(report.issues[0]).toMatchObject({ level: 'rejected', code });
+	});
+
+	it.each([
+		['slot', (f: Fixture) => (goal(f, 1).value_targets[0].slot = 'moon')],
+		['relation', (f: Fixture) => (goal(f, 1).value_targets[0].relation = 'near')],
+		['unit', (f: Fixture) => (goal(f, 0).value_numbers[1].unit_state = 'kilograms')],
+		['state', (f: Fixture) => (goal(f, 1).value_targets[2].reference_state = 'maybe')]
+	])('hold a %s nobody defined', async (_name, change) => {
+		expect((await load(change)).report.status).toBe('held');
+	});
 });

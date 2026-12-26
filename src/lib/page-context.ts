@@ -58,6 +58,8 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
 		if (!template) return null;
 		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
+			// Only the number: nothing says what its unit is, or that it has none.
+			if ('value' in arg) return { text: String(arg.value), fallback: null };
 			if ('ref' in arg) return textOf(arg.ref, 'name');
 			const label = labelOf({ state: 'resolved', label: arg.label });
 			return 'text' in label ? label : null;

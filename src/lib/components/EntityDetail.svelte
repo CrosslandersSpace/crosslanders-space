@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { LabelRef } from '../contracts/web.ts';
-	import { aimsAtCondition, quantityText } from '../display.ts';
+	import { aimsAtCondition, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import GameText from './GameText.svelte';
 	import HintText from './HintText.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import Matches from './Matches.svelte';
+	import ObjectiveValues from './ObjectiveValues.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
@@ -113,12 +114,15 @@
 		<section class="card">
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
-			<p>
-				{m.target}:
-				{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
-				{quantityText(o.quantity, m)}
-			</p>
+			{#if !onlyValues(o)}
+				<p>
+					{m.target}:
+					{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
+					{quantityText(o.quantity, m)}
+				</p>
+			{/if}
 			<Tags tags={o.targetTags} {page} />
+			<ObjectiveValues objective={o} {page} />
 			{#if o.matches && o.matches.total > 0}
 				<h4 id={o.matches.key}>{m.matches} ({o.matches.total})</h4>
 				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
