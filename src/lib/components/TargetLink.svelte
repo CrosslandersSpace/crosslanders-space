@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { targetDisplay } from '../contracts/links.ts';
-	import type { Target } from '../contracts/web.ts';
+	import type { LabelGap, Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import WordText from './WordText.svelte';
 
-	let { target, page }: { target: Target | { state: 'several' }; page: PageContext } = $props();
+	let { target, page }: { target: Target | LabelGap; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
 	const word = $derived(target.state === 'resolved' ? page.wordOf(target.ref) : null);
 </script>

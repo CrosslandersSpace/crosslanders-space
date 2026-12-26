@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { GAME_VERSION, type EntityRef, type WebRelease } from '../../contracts/web.ts';
-import { SourceUnavailable, type PageSource, type Window } from './source.ts';
+import { SourceUnavailable, type Cut, type PageSource, type Window } from './source.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
@@ -182,6 +182,19 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	const list = async <T>(of: string, order: string, from: string, parameters: unknown[] = []) =>
 		(await ask<T[]>(array(of, order), from, parameters)) ?? [];
 
+	/** One page of the records of a type. */
+	const recordsOf = async <T>(type: EntityRef['type'], offset: number, limit: number): Promise<Cut<T>> =>
+		(await ask(
+			`jsonb_build_object(
+				'total', (select count(*) from game.entity where release_id = $1 and entity_type = $2),
+				'rows', (select ${array('p.payload', 'p.position')} from (
+					select payload, position from game.entity where release_id = $1 and entity_type = $2
+					order by position limit $4 offset $3
+				) p))`,
+			'',
+			[type, offset, limit]
+		))!;
+
 	return {
 		release,
 		close,
@@ -248,17 +261,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 					where release_id = $1 and entity_type = 'quest' group by quest_kind
 				) k`
 			))!,
-		records: async (type, offset, limit) =>
-			(await ask(
-				`jsonb_build_object(
-					'total', (select count(*) from game.entity where release_id = $1 and entity_type = $2),
-					'rows', (select ${array('p.payload', 'p.position')} from (
-						select payload, position from game.entity where release_id = $1 and entity_type = $2
-						order by position limit $4 offset $3
-					) p))`,
-				'',
-				[type, offset, limit]
-			))!,
+		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(
 				`jsonb_build_object('id', entity_id, 'progressionKind', progression_kind, 'character', progression_character)`,
@@ -277,7 +280,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 					'objectives', (
 						select ${array(
 							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
-								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity')`,
+								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
+								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')`,
 							'o.n'
 						)}
 						from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)
@@ -286,6 +290,18 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				WANTED,
 				[ids.map(() => 'quest'), ids]
 			),
+		systemItems: async (system, offset, limit) =>
+			(await ask(
+				`jsonb_build_object(
+					'total', (select count(*) from game.entity where release_id = $1 and systems ? $2),
+					'rows', (select ${array(`jsonb_build_object('id', p.id, 'systems', jsonb_build_object($2::text, p.own))`, 'p.position')} from (
+						select entity_id as id, payload #> array['systems', $2] as own, position
+						from game.entity where release_id = $1 and systems ? $2
+						order by position limit $4 offset $3
+					) p))`,
+				'',
+				[system, offset, limit]
+			))!,
 		shopOutline: () =>
 			list(
 				`jsonb_build_object('position', position, 'currencies', currencies, 'stock', jsonb_build_object('length', offers))`,

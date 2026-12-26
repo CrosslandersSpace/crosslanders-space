@@ -2,6 +2,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HintText from '../../src/lib/components/HintText.svelte';
+import ObjectiveValues from '../../src/lib/components/ObjectiveValues.svelte';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
@@ -10,6 +11,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageTexts } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import type { Section } from '../../src/lib/server/read-model/systems.ts';
 import type { Outage } from '../../src/lib/server/read-model/source.ts';
 import { csr } from '../../src/routes/+layout.ts';
 import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fixtures/html.ts';
@@ -55,6 +57,19 @@ describe('styles', () => {
 });
 
 /** One of every kind of page, in a language with and one without its own interface. */
+const LISTS: Record<Section, string> = {
+	resources: 'guide/crafting',
+	harvest: 'guide/crafting',
+	buildings: 'guide/living',
+	houses: 'guide/living',
+	roles: 'guide/guild',
+	offerings: 'guide/guild',
+	emotes: 'guide/social',
+	tournaments: 'guide/activities',
+	landmarks: 'guide/explore',
+	tutorials: 'guide/help',
+	announcements: 'guide/news'
+};
 const ADDRESSES = [
 	'/',
 	'/xx',
@@ -63,6 +78,7 @@ const ADDRESSES = [
 			'',
 			...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${v.path}`),
 			...sample.entities.flatMap((e) => entityPath(e, locale as Locale, isErrand(e))?.slice(3) ?? []),
+			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
 			'/items?q=a&method=craft',
 			`/items?q=${'x'.repeat(101)}`,
@@ -147,10 +163,30 @@ describe.each([...ADDRESSES, ...LONG, 'none /ja/items', 'withdrawn /de/search?q=
 		const { body, data } = await open(address);
 		const main = elements(body, 'main')[0]!;
 		const { texts } = (data.content ?? {}) as { texts?: PageTexts };
-		const known = new Map((texts?.texts ?? []).map((t) => [t.text, t.fallback ?? data.locale]));
+		const known = new Map([...(texts?.texts ?? []), ...(texts?.labels ?? [])].map((t) => [t.text, t.fallback ?? data.locale]));
+		for (const { segments, fallback } of texts?.templates ?? [])
+			for (const s of segments) if (typeof s === 'string' && s.trim()) known.set(s.trim(), fallback ?? data.locale);
 		for (const { text, parent } of textNodes(main))
 			for (const [name, language] of known) if (text.trim() === name || text.includes(`: ${name}`)) expect(languageOf(parent), text).toBe(language);
 	});
+});
+
+it.each(Object.entries(LISTS))('the list %s is what its address shows', async (list, path) => {
+	const { data } = await open(`/de/${path}?list=${list}`);
+	expect(data.content).toMatchObject({ kind: 'section', section: list });
+});
+
+it('the subjects of a photo are headings on the page of a quest, and none in a list of errands', () => {
+	const objective = {
+		kind: 'take_photo' as const,
+		things: [],
+		numbers: [{ slot: 'quantity' as const, subject: 0, unit: 'unknown' as const, quantity: { state: 'given' as const, value: 1 } }]
+	};
+	const page = pageContext('ja', MESSAGES.ja, NO_TEXTS);
+	const show = (heading?: 'p') => readHtml(render(ObjectiveValues, { props: { objective, page, heading } }).body);
+	expect(elements(show(), 'h4')).toHaveLength(1);
+	expect(elements(show('p'), ...HEADINGS)).toHaveLength(0);
+	expect(elements(show('p'), 'p')[0]!.attributes.class).toBe('part');
 });
 
 describe('a list of several pages', () => {

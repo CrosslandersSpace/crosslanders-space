@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { aimsAtCondition, quantityText } from '../display.ts';
+	import { aimsAtCondition, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
 	import GameText from './GameText.svelte';
+	import ObjectiveValues from './ObjectiveValues.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -23,9 +24,12 @@
 				{#each errand.objectives as o (o.position)}
 					<li>
 						{m.objectiveKind[o.kind]}:
-						{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
-						{quantityText(o.quantity, m)}
+						{#if !onlyValues(o)}
+							{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
+							{quantityText(o.quantity, m)}
+						{/if}
 						<Tags tags={o.targetTags} {page} />
+						<ObjectiveValues objective={o} {page} heading="p" />
 					</li>
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}
 			</ul>

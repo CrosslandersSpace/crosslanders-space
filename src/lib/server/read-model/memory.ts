@@ -1,21 +1,20 @@
 import { conceal } from '../../contracts/conceal.ts';
 import type { Locale } from '../../contracts/locales.ts';
+import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
 	KindRow,
 	LabelRef,
 	LabelRow,
 	TemplateRow,
-	WebCollection,
 	WebEntity,
 	WebProjection,
-	WebQuest,
-	WebRecipe
+	WebQuest
 } from '../../contracts/web.ts';
 import { cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { EntityFacts, PageSource, Words, WordsWanted } from './source.ts';
+import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -113,8 +112,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			for (const { questKind } of quests) counts[questKind] = (counts[questKind] ?? 0) + 1;
 			return counts;
 		},
-		records: async (type, offset, limit) => {
-			const all = published.entities.filter((e): e is WebRecipe | WebCollection => e.type === type);
+		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
+			const all = published.entities.filter((e): e is Extract<WebEntity, { type: T }> => e.type === type);
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
 		progressions: async () => progressions,
@@ -128,17 +127,26 @@ export function createMemorySource(projection: WebProjection): PageSource {
 					{
 						ref: { type: 'quest', id },
 						questKind,
-						objectives: objectives.map(({ position, kind, target, targetTags, quantity }) => ({
+						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers }) => ({
 							position,
 							kind,
 							target,
 							targetTags,
-							quantity
+							quantity,
+							things,
+							numbers
 						})),
 						rewards
 					}
 				];
 			}),
+		systemItems: async (system, offset, limit) => {
+			const all = published.entities.flatMap((e) => {
+				const own = e.type === 'item' ? e.systems?.[system] : undefined;
+				return own === undefined ? [] : [{ id: e.id, systems: { [system]: own } as ItemSystems }];
+			});
+			return { total: all.length, rows: all.slice(offset, offset + limit) };
+		},
 		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
 	};

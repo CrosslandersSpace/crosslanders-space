@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import * as web from '../../src/lib/contracts/web.ts';
+import { sampleGuidance } from '../../src/lib/server/read-model/sample-guidance.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { searchKey } from '../../tools/importer/search-key.ts';
 import {
@@ -198,6 +199,20 @@ describe('a broken load', () => {
 		// The repaired projection has the same fingerprint and can be loaded.
 		expect(await loadRelease(db, await imported('Stone'))).toMatchObject({ outcome: 'activated', generation: '2' });
 		expect(await pebble()).toEqual(['Pebble', 'Stone']);
+	});
+
+	it('is found when a text names a message that its tutorial does not have', async () => {
+		const load = async (positions: number[]) => {
+			const { report, projection } = await imported();
+			projection!.entities.push(...sampleGuidance.filter((e) => e.type === 'tutorial'));
+			report.projectedRecords.tutorial = 1;
+			for (const position of positions)
+				projection!.texts.push({ ref: { type: 'tutorial', id: '18' }, part: { kind: 'message', position }, field: 'message_default', locale: 'en', text: 'x' });
+			return loadRelease(db, { report, projection });
+		};
+		// The messages are counted across the steps: the second one is in another step.
+		await expect(load([0, 1, 2])).rejects.toMatchObject({ code: 'text_without_part' });
+		expect(await load([0, 1])).toMatchObject({ outcome: 'activated' });
 	});
 
 	it('is found when rows are lost on the way', async () => {
@@ -461,7 +476,8 @@ describe('the schema', () => {
 		const lists = await rows<{ definition: string }>(
 			`select pg_get_constraintdef(oid) as definition from pg_constraint where contype = 'c'`
 		);
-		for (const words of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES])
+		for (const all of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES]) {
+			const words = all;
 			expect(
 				lists.some(({ definition }) => {
 					const found = [...definition.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
@@ -469,6 +485,7 @@ describe('the schema', () => {
 				}),
 				words.join()
 			).toBe(true);
+		}
 	});
 
 	it('stays out of the website', async () => {

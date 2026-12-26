@@ -10,10 +10,14 @@ import {
 	DISPLAY_STATES,
 	LABEL_GAPS,
 	MATCHES,
+	NUMBER_SLOTS,
 	PREFERENCES,
 	PROGRESSION_KINDS,
 	TAG_ROLES,
 	TEXT_STATES,
+	THING_RELATIONS,
+	THING_SLOTS,
+	UNIT_STATES,
 	USES,
 	VIA_KINDS,
 	type OBJECTIVE_KINDS
@@ -22,6 +26,7 @@ import {
 	count,
 	id,
 	ignored,
+	int,
 	key,
 	list,
 	nullable,
@@ -32,6 +37,8 @@ import {
 	type Decoded,
 	type Decoder
 } from './decode.ts';
+import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
+import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
@@ -125,7 +132,8 @@ const items = object({
 			character_id: optional(nullable(id)),
 			preference: optional(oneOf(PREFERENCES))
 		})
-	)
+	),
+	...itemSystems
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -202,13 +210,33 @@ const questKind: Decoder<QuestKind | 'unknown'> = (v, at, ctx) => {
 	return 'unknown';
 };
 
+const textRef = object({ dataset: key, id: (v, at, ctx) => ownerId(v, at, ctx), field: key });
+
 const hintArg = object({
 	name: key,
 	source: ignored,
 	/** Absent in older exports. Another word than this is held: it could claim a confirmation. */
 	basis: optional(nullable(oneOf(['inferred']))),
 	reference_state: labelState,
-	ref: nullable(object({ dataset: key, id: (v, at, ctx) => ownerId(v, at, ctx), field: key }))
+	ref: nullable(textRef),
+	/** Only a number has these two, and it has no `ref`. */
+	value: optional(int),
+	unit_state: optional(oneOf(UNIT_STATES))
+});
+
+const valueTarget = object({
+	slot: oneOf(THING_SLOTS),
+	subject: nullable(count),
+	relation: oneOf([...THING_RELATIONS, ...TAG_ROLES]),
+	reference_state: oneOf([...REFERENCE_STATES, 'no_text']),
+	ref: nullable(textRef)
+});
+const valueNumber = object({
+	slot: oneOf(NUMBER_SLOTS),
+	subject: nullable(count),
+	state: quantityState,
+	value: nullable(int),
+	unit_state: oneOf(UNIT_STATES)
 });
 
 const quests = object({
@@ -237,6 +265,9 @@ const quests = object({
 			/** What the list leaves out. Only checked: the website does not tell the cases apart. */
 			target_match_state: optional(nullable(oneOf(MATCH_STATES))),
 			hint_args: optional(nullable(list(hintArg))),
+			/** Absent in older exports. */
+			value_targets: optional(list(valueTarget)),
+			value_numbers: optional(list(valueNumber)),
 			hint_key: ignored,
 			stage: count,
 			order: count,
@@ -429,19 +460,33 @@ export const DATASETS = {
 	collections,
 	reward_tables: rewardTables,
 	shops,
-	glossary
+	glossary,
+	...systemDatasets,
+	...guidanceDatasets
 };
 export type DatasetName = keyof typeof DATASETS;
 
 /** Datasets that newer schemas add. Older packages are complete without them. */
-export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = { collections: 47 };
+export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
+	collections: 47,
+	festivals: SYSTEMS_SCHEMA,
+	resources: SYSTEMS_SCHEMA,
+	harvest_sources: SYSTEMS_SCHEMA,
+	offerings: SYSTEMS_SCHEMA,
+	guild_roles: SYSTEMS_SCHEMA,
+	landmarks: GUIDANCE_SCHEMA,
+	tournaments: GUIDANCE_SCHEMA,
+	tutorials: GUIDANCE_SCHEMA,
+	announcements: GUIDANCE_SCHEMA
+};
 /** The newest schema whose export was checked against these definitions. */
-export const VERIFIED_SCHEMA = 47;
+export const VERIFIED_SCHEMA = 57;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
 export type TagRefs = Decoded<typeof tagRefs>;
 export type HintArgSource = Decoded<typeof hintArg>;
+export type ValueTargetSource = Decoded<typeof valueTarget>;
 export type Cost = Decoded<typeof cost>;
 export type ReferenceState = (typeof REFERENCE_STATES)[number];
 
@@ -449,5 +494,6 @@ export function recordKey(name: DatasetName, record: Source[DatasetName][number]
 	if (name === 'glossary') return (record as Source['glossary'][number]).key;
 	if (name === 'reward_tables' || name === 'shops' || name === 'progressions')
 		return (record as { name: string }).name;
+	if (name === 'festivals') return String((record as Source['festivals'][number]).progression_id);
 	return String((record as { id: number }).id);
 }

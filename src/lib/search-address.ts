@@ -1,7 +1,7 @@
 import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, type AcquisitionMethod, type EntityType } from './contracts/web.ts';
 
-/** What the common search finds: everything with a page of its own. */
-export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe'] as const satisfies EntityType[];
+/** What the common search finds: everything with a page of its own and a name that somebody may look for. */
+export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe', 'landmark', 'tournament'] as const satisfies EntityType[];
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 /** What a reader searches for. It is all in the address, so a result can be shared and reopened. */

@@ -6,6 +6,7 @@ import type {
 	HintArg,
 	LabelRef,
 	LabelRow,
+	ObjectiveThing,
 	KindRow,
 	Preference,
 	Quantity,
@@ -21,6 +22,8 @@ import type {
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
+import { projectGuidance } from './guidance.ts';
+import { hasClientMarkup, plainText } from './markup.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
 	isQuestKindWord,
@@ -31,8 +34,11 @@ import {
 	type ReferenceState,
 	type Source,
 	type SourceText,
-	type TagRefs
+	type TagRefs,
+	type ValueTargetSource
 } from './source.ts';
+import type { Resolver } from './claims.ts';
+import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
 const KEY_PROBLEM = {
@@ -89,14 +95,10 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 	if (hasUnfinishedMarker(text)) return 'marked_unfinished';
 	if (/\[DO NOT TRANSLATE\]/i.test(text) || internal.has(digest(text))) return 'marked_internal';
 	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
+	if (hasClientMarkup(text)) return 'damaged_markup';
 	// The export does not say what fills a placeholder; its name is internal.
 	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
 	return null;
-}
-
-/** Formatting and inline images are the game's own markup; only the words are kept. */
-export function plainText(text: string): string {
-	return text.replace(/<\/?[A-Za-z][^<>]*>|<\/>/g, '').trim();
 }
 
 type TextTarget = { ref: EntityRef; part: TextRow['part'] };
@@ -130,6 +132,11 @@ export function project(
 	register('recipe', source.recipes, 'recipes');
 	register('progression', source.progressions, 'progressions');
 	register('collection', source.collections, 'collections');
+	register('guild_role', source.guild_roles, 'guild_roles');
+	register('landmark', source.landmarks, 'landmarks');
+	register('tournament', source.tournaments, 'tournaments');
+	register('tutorial', source.tutorials, 'tutorials');
+	register('announcement', source.announcements, 'announcements');
 
 	/** For fields without a stated reference state: derived from the ID and the package only. */
 	const byId = (
@@ -251,26 +258,50 @@ export function project(
 		quests: 'quest',
 		collections: 'collection'
 	};
-	const hintArg = ({ reference_state: state, ref }: HintArgSource): HintArg => {
-		const where = 'quests[].objectives[].hint_args[]';
-		if (state !== 'resolved') return { state };
+	/** The thing or label that a resolved reference to a text names; null: not one this site knows. */
+	const referenced = (ref: HintArgSource['ref'], where: string): LabelRef | Target | null => {
 		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
 			throw new Rejected('resolved_reference_is_missing', where);
-		// Inferred whether or not the export says so; see HintArg.
-		const inferred = <T extends LabelRef | Target>(found: T) =>
-			found.state === 'resolved' ? { ...found, basis: 'inferred' as const } : found;
-		if (ref.dataset === 'tags' && ref.field === 'name')
-			return inferred(labelRef(state, ref.id, where)) as HintArg;
+		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef('resolved', ref.id, where);
 		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
 		const target =
 			ref.dataset === 'progressions'
 				? progressionTarget(ref.id, where)
-				: type && stated(state, Number(ref.id), where, type);
-		if (target === undefined || ref.field !== 'name') {
-			problems.hold('unknown_value', `${where}.ref`);
-			return { state: 'unknown' };
+				: type && stated('resolved', Number(ref.id), where, type);
+		if (target !== undefined && ref.field === 'name') return target;
+		problems.hold('unknown_value', `${where}.ref`);
+		return null;
+	};
+	const hintArg = ({ reference_state: state, ref, value, unit_state: unit }: HintArgSource): HintArg => {
+		const where = 'quests[].objectives[].hint_args[]';
+		if (value !== undefined || unit !== undefined) {
+			if (state !== 'resolved' || ref !== null || value === undefined || unit === undefined)
+				throw new Rejected('number_contradicts_its_state', where);
+			return { state, value, unit, basis: 'inferred' };
 		}
-		return inferred(target) as HintArg;
+		if (state !== 'resolved') return { state };
+		const found = referenced(ref, where);
+		if (found === null) return { state: 'unknown' };
+		// Inferred whether or not the export says so; see HintArg.
+		return found.state === 'resolved' ? { ...found, basis: 'inferred' } : found;
+	};
+	const subjectOf = (subject: number | null, expected: boolean, where: string) => {
+		if ((subject !== null) !== expected) throw new Rejected('subject_contradicts_its_slot', where);
+		return subject;
+	};
+	const objectiveThing = ({ slot, subject, relation, reference_state: state, ref }: ValueTargetSource): ObjectiveThing => {
+		const where = 'quests[].objectives[].value_targets[]';
+		if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
+		const about = { slot, subject: subjectOf(subject, slot === 'subject', where) };
+		const found = state === 'resolved' ? referenced(ref, where) : { state };
+		const isTag = relation !== 'is' && relation !== 'one_of';
+		// A held package is not published, so this value is never seen.
+		if (found === null) return { ...about, relation: 'is', target: { state: 'unresolved' } };
+		if (found.state === 'resolved' && 'label' in found !== isTag)
+			throw new Rejected('reference_to_wrong_type', where);
+		return isTag
+			? { ...about, relation, label: found as LabelRef }
+			: { ...about, relation, target: found as Target | { state: 'no_text' } };
 	};
 
 	const slot = (c: Cost, where: string): Slot => {
@@ -334,9 +365,22 @@ export function project(
 		return publicItems(ids, where);
 	};
 
-	const entities: WebEntity[] = [];
+	const resolver: Resolver = {
+		target: (state, id, where, ...allowed) => {
+			if (state === null && id !== null) throw new Rejected('reference_contradicts_its_state', where);
+			return byIdState(state, id, false, where, ...allowed);
+		},
+		label: labelRef,
+		typeOf: (id) => types.get(id),
+		problems
+	};
+	const systems = projectSystems(source, resolver);
+	const guidance = projectGuidance(source, resolver);
 
-	for (const item of source.items)
+	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
+
+	for (const item of source.items) {
+		const own = systems.item(item.id, item);
 		entities.push({
 			type: 'item',
 			id: String(item.id),
@@ -382,8 +426,10 @@ export function project(
 					purchaseQuantity: quantity(u.purchase_quantity),
 					preference: u.preference ?? 'not_given'
 				};
-			})
+			}),
+			...(own && { systems: own })
 		});
+	}
 
 	for (const character of source.characters) {
 		for (const name of character.progressions)
@@ -448,6 +494,14 @@ export function project(
 				targetTags: tagList(o.target_tag_refs, null, 'quests[].objectives[].target_tag_refs[]'),
 				targetMatches: objectiveMatches(o.target_matches, o.target_match_state),
 				hintArgs: o.hint_args?.map(hintArg) ?? null,
+				things: o.value_targets?.map(objectiveThing) ?? null,
+				numbers:
+					o.value_numbers?.map((n) => ({
+						slot: n.slot,
+						subject: n.subject,
+						quantity: statedQuantity(n.value, n.state, 'quests[].objectives[].value_numbers[]'),
+						unit: n.unit_state
+					})) ?? null,
 				target:
 					o.target_item !== null || o.target_item_id !== null
 						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')
@@ -495,6 +549,7 @@ export function project(
 			progressionsWithoutId++;
 			continue;
 		}
+		const festival = systems.festival(p.id);
 		entities.push({
 			type: 'progression',
 			id: String(p.id),
@@ -515,7 +570,8 @@ export function project(
 				quests: (l.quest_refs ?? []).map((q) =>
 					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
 				)
-			}))
+			})),
+			...(festival && { festival })
 		});
 	}
 
@@ -574,6 +630,7 @@ export function project(
 		if (p.id === undefined) continue;
 		const ref: EntityRef = { type: 'progression', id: String(p.id) };
 		own('progressions', p.name, ref);
+		own('festivals', String(p.id), ref);
 		for (const l of p.levels)
 			own('progression_levels', `${p.name}#${l.level}`, ref, { kind: 'level', position: l.level });
 	}
@@ -596,8 +653,15 @@ export function project(
 		collections: { name: 'name' },
 		progressions: { name: 'name' },
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
-		objectives: { hint: 'hint' }
+		objectives: { hint: 'hint' },
+		festivals: { name: 'name' },
+		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' },
+		landmarks: { name: 'name' },
+		tournaments: { name: 'name', description: 'description' },
+		announcements: { title: 'title', description: 'description', button: 'button' }
 	};
+	/** Datasets whose texts may keep gaps that nobody can fill here. A name never does. */
+	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.
 	const internalKeys = new Set<string>();
 	for (const list of texts.values())
@@ -622,8 +686,11 @@ export function project(
 	const rows: TextRow[] = [];
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+	/** Names of progressions so far, by ID and language; null: withheld. */
+	const named = new Map<string, string | null>();
 	for (const [locale, list] of texts)
-		for (const t of list) {
+		// A festival is known by its progression, and the progression's own name comes first.
+		for (const t of [...list].sort((a, b) => Number(a.dataset === 'festivals') - Number(b.dataset === 'festivals'))) {
 			const word = t.dataset === 'glossary' && t.id.startsWith(KIND_KEY) ? t.id.slice(KIND_KEY.length) : '';
 			// Only of kinds that a quest here has: a name alone could tell of something not published.
 			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
@@ -631,10 +698,11 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const clean = plainText(t.text);
+			const clean = plainText(t.text, locale);
 			const gaps = splitGaps(clean);
-			// Hints keep their gaps as positions; what is left between them is checked like any text.
-			const isTemplate = t.dataset === 'objectives' && gaps.length > 1;
+			// Hints, texts of roles and of the guidance records keep their gaps; what is left between them is checked like any text.
+			const isTemplate =
+				(t.dataset === 'objectives' || t.dataset === 'guild_roles' || (withGaps.has(t.dataset) && t.field !== 'name')) && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
 			const textState = t.text_state ?? null;
 			const displayState =
@@ -663,16 +731,28 @@ export function project(
 				else labels.push({ label, locale, text: clean });
 				continue;
 			}
-			const field = Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined;
+			const message = t.dataset === 'tutorials' ? guidance.message(t.id, t.field) : undefined;
+			const field = message?.field ?? (Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined);
 			if (field === undefined) {
 				withhold('unknown_field');
 				problems.hold('unknown_text_field', `localization/${locale}`);
 				continue;
 			}
-			const targets = owners.get(`${t.dataset}|${t.id}`);
+			const owned = owners.get(`${t.dataset}|${t.id}`);
+			const targets = message ? owned?.map((o) => ({ ...o, part: message.part })) : owned;
 			if (!targets) {
 				withhold('owner_not_published');
 				continue;
+			}
+			if (t.dataset === 'progressions' || t.dataset === 'festivals') {
+				const key = `${targets[0]!.ref.id}|${locale}`;
+				const known = named.get(key);
+				if (known !== undefined) {
+					if (known !== clean && !problem) problems.warn('festival_name_differs', `localization/${locale}`);
+					withhold('name_of_the_progression_is_used');
+					continue;
+				}
+				named.set(key, problem ? null : clean);
 			}
 			if (problem) {
 				withhold(problem);

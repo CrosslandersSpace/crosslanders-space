@@ -1,5 +1,8 @@
+import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
+import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
+import { hasClientMarkup } from './markup.ts';
 import { Rejected } from './problems.ts';
 
 const WORDS = new Set<string>([
@@ -14,6 +17,10 @@ const WORDS = new Set<string>([
 	...web.LABEL_GAPS,
 	...web.TAG_ROLES,
 	...web.OBJECTIVE_KINDS,
+	...web.UNIT_STATES,
+	...web.THING_SLOTS,
+	...web.THING_RELATIONS,
+	...web.NUMBER_SLOTS,
 	...web.QUEST_KINDS,
 	...web.PROGRESSION_KINDS,
 	...web.ACCEPT_CONDITIONS,
@@ -22,6 +29,19 @@ const WORDS = new Set<string>([
 	...web.TEXT_PARTS,
 	...web.TEXT_STATES,
 	...web.DISPLAY_STATES,
+	...systems.CLAIM_STATES,
+	...systems.EMPTY_CLAIM_STATES,
+	...systems.CLAIM_REASONS,
+	...systems.SURFACES,
+	...systems.SURFACE_STATES,
+	...systems.AXIS_BASES,
+	...systems.ASSET_KINDS,
+	...systems.RESOURCE_GROUPS,
+	...systems.RECIPIENT_KINDS,
+	...guidance.PLACE_KINDS,
+	...guidance.DIFFERENCES,
+	...guidance.INPUTS,
+	...guidance.GUIDANCE_STATES,
 	'shop',
 	'inferred',
 	'resolved',
@@ -43,10 +63,10 @@ function check(value: unknown, where: string): void {
 		for (const [name, v] of Object.entries(value)) check(v, `${where}.${name}`);
 }
 
-/** No text may still have a named gap: the name is internal and the text is unfinished. */
+/** No text may still have a named gap, an element of the game or a path: they are internal and unfinished. */
 function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
 	check(rest, where);
-	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w)))
+	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w) || hasClientMarkup(w)))
 		throw new Rejected('invalid_text_row', where);
 }
 

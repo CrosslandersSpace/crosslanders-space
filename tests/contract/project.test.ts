@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { EntityType, WebEntity, WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
-import { plainText, textProblem } from '../../tools/importer/project.ts';
+import { plainText } from '../../tools/importer/markup.ts';
+import { textProblem } from '../../tools/importer/project.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
 
 async function load(change: (f: Fixture) => void = () => {}) {
@@ -157,8 +158,8 @@ describe('internal names', () => {
 
 describe('texts', () => {
 	it('lose game markup and keep their words', () => {
-		expect(plainText('A <I>bright</> <B>lamp</> <Image.Star />')).toBe('A bright lamp');
-		expect(plainText('3 < 5')).toBe('3 < 5');
+		expect(plainText('A <I>bright</> <B>lamp</> <Image.Star />', 'en')).toBe('A bright lamp');
+		expect(plainText('3 < 5', 'en')).toBe('3 < 5');
 	});
 	it.each([
 		['', 'empty'],

@@ -112,7 +112,7 @@ export type ErrandList = {
 	errands: {
 		ref: EntityRef;
 		questKind: WebQuest['questKind'];
-		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity'>[];
+		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>[];
 		rewards: Slot[][];
 	}[];
 };
@@ -133,6 +133,10 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 	G04: 'quest',
 	G05: 'character',
 	G07: 'recipe',
+	G10: 'tournament',
+	G11: 'landmark',
+	G13: 'tutorial',
+	G15: 'announcement',
 	I01V: 'item',
 	I02V: 'item'
 };

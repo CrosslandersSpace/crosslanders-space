@@ -1,0 +1,82 @@
+/**
+ * What the website may know about landmarks, tournaments, tutorials and announcements. Each record is
+ * a definition in the game files: not a tournament that is held, and not a message somebody was shown.
+ * The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
+ */
+import type { Claim, ClaimState } from './systems.ts';
+import type { Slot, Target, TextField } from './web.ts';
+
+/** `not_read`: the game files may say something, and nobody has read it. Never the same as "none". */
+export type WebLandmark = {
+	type: 'landmark';
+	id: string;
+	nameState: ClaimState;
+	location: 'not_read';
+	discovery: 'not_read';
+	facilities: 'not_read';
+};
+
+/** What a number of a place counts is inferred. `top_percent`: the best so many percent. */
+export const PLACE_KINDS = ['rank', 'top_percent'] as const;
+export type Place = {
+	placeKind: (typeof PLACE_KINDS)[number];
+	number: number;
+	/** Quantities are the raw numbers of the entries. null: the list of rewards was not found. */
+	rewards: Slot[] | null;
+};
+/** What tells tournaments with the same title apart. An empty list: nothing in the export does. */
+export const DIFFERENCES = ['description', 'entry', 'rewards'] as const;
+export type SameTitle = { target: Target; differsIn: (typeof DIFFERENCES)[number][] };
+export type WebTournament = {
+	type: 'tournament';
+	id: string;
+	nameState: ClaimState;
+	/** Whether the game files name a description. The text itself is in the text rows. */
+	described: boolean;
+	/** A condition on what is handed in, not on the player. */
+	entry: Claim<Slot>;
+	rewards: Claim<Place[]>;
+	sameTitle: SameTitle[];
+	schedule: 'not_read';
+	limits: 'not_read';
+	playerRequirements: 'not_read';
+};
+
+/** For which device a text is meant, as inferred from the name of its key. */
+export const INPUTS = ['default', 'gamepad', 'keyboard', 'touch'] as const;
+export type Input = (typeof INPUTS)[number];
+export const messageField = (input: Input) => `message_${input}` as const satisfies TextField;
+/** `position` counts the messages of all steps and names the part of the text rows. `step` is from 0. */
+export type TutorialMessage = { position: number; inputs: Input[] };
+export type WebTutorial = {
+	type: 'tutorial';
+	id: string;
+	/** Which text describes and which one is a hint cannot be told apart. */
+	texts: Claim<{ step: number; messages: TutorialMessage[] }[]>;
+	hint: Claim<never>;
+	/** That there are conditions, never what they are. */
+	conditions: Claim<'given_not_understood'>;
+	inputKinds: 'inferred_from_key_names';
+	playerGroup: 'not_given';
+};
+
+/** A text in the client. Nothing says whether, where or when it is or was shown. */
+export type WebAnnouncement = {
+	type: 'announcement';
+	id: string;
+	/** Which texts the game files name. */
+	text: Claim<{ title: boolean; description: boolean; button: boolean }>;
+	origin: 'client_definition';
+	region: 'not_given';
+	period: 'not_given';
+	currentlyShown: 'not_given';
+};
+
+export type GuidanceEntity = WebLandmark | WebTournament | WebTutorial | WebAnnouncement;
+export const GUIDANCE_TYPES = ['landmark', 'tournament', 'tutorial', 'announcement'] as const satisfies readonly GuidanceEntity['type'][];
+export type GuidanceType = (typeof GUIDANCE_TYPES)[number];
+export const isGuidance = <E extends { type: string }>(e: E): e is Extract<E, { type: GuidanceType }> =>
+	(GUIDANCE_TYPES as readonly string[]).includes(e.type);
+
+/** Words of these records that stand for a state and nothing else. */
+export const GUIDANCE_STATES = ['not_read', 'given_not_understood', 'inferred_from_key_names', 'client_definition'] as const;

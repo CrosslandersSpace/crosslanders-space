@@ -50,7 +50,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
-- The common search covers what has a page of its own: items, quests, people and recipes. A recipe is found by the name of its product.
+- The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
 - `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
@@ -75,10 +75,39 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
 - A missing quantity is not confirmed. It is never 0 or 1.
 - Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
+- `things` and `numbers` of an objective are only what is proven: an empty list is no statement that there is no further condition. A number whose unit is `unknown` is shown without one.
 - A hint with gaps is a template, not a text. Only `fillTemplate` completes it, and an incomplete hint is marked.
 - A localization key whose English text has an unfinished marker is hidden in every language. Its state and the state of each language's own text are kept apart, without the text. Both are read anew on every import.
 - Labels of tags are numbered per release. The number is not an ID.
 - Internal names stay in `tools/importer/`. The guard refuses a projection with any text outside the text rows that is not an ID or a word of the contract.
+
+## Game systems
+
+Buildings, placement, footprints, mounts, emotes, houses, resources, places to gather and offerings are facts about an item (`WebItem.systems`), a festival is one about its progression. Only a guild role is an entity of its own. The code is in the files named `systems`, the lists in `src/lib/server/read-model/systems.ts`.
+
+- Every value is a `Claim`: a value with its state, or a state without a value. A page shows a candidate and a conflict in words.
+- What the export only infers (footprint, season, look, cost and contribution of an offering) holds the package if it comes as confirmed.
+- A reason that the site has no words for is reported and dropped; the state stays.
+- A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
+- A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
+- The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
+- The description of a role has gaps that nobody can fill: it is a template, and the page says so.
+- The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
+
+## Landmarks, tournaments, tutorials and announcements
+
+Entities of their own, in the files named `guidance`. They are definitions in the game files: not a tournament that is held, and not a message that somebody was shown. Exports need them from schema 58 on.
+
+| Type | View | Said on the page |
+| --- | --- | --- |
+| tournament | G10 | Entry and rewards are candidates, quantities raw, the kind of a place inferred. Same titles are told apart by number and by what differs |
+| landmark | G11 | Location, discovery and facilities were not read |
+| tutorial | G13 | Texts by step and input. Description and hint cannot be told apart; there are conditions that nobody understands |
+| announcement | G15 | Texts of the client, not the current announcements of the official site. No region and no period |
+
+- The symbol of a button in a text (any element whose name ends in `icon`) becomes a marker such as `[button]` in the language of the text (`tools/importer/markup.ts`). It never names the button, and its path is dropped. Styles and other pictures leave nothing. A text with a damaged element is withheld, and the guard refuses any element or path.
+- A text with a gap is a template. A name with a gap is withheld.
+- A text part `message` counts the messages of all steps of its tutorial.
 
 ## Rules of the store
 

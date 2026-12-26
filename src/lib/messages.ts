@@ -1,4 +1,6 @@
 import type { Locale } from './contracts/locales.ts';
+import { guidanceEn, guidanceJa } from './messages-guidance.ts';
+import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
 	site: "Crosslanders' Space",
@@ -29,14 +31,31 @@ const en = {
 	condition: 'anything that meets a condition',
 	conditional: 'a condition is named too; how it applies is not confirmed',
 	candidate: 'possible through a condition',
+	systems: systemsEn,
+	guidance: guidanceEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
 		type: 'Type',
 		allTypes: 'All types',
 		/** Of one result. An errand is a quest with a page of its own kind. */
-		types: { item: 'Item', quest: 'Quest', errand: 'Errand', character: 'Person', recipe: 'Recipe' },
-		typeFilter: { item: 'Items', quest: 'Quests and errands', character: 'People', recipe: 'Recipes' },
+		types: {
+			item: 'Item',
+			quest: 'Quest',
+			errand: 'Errand',
+			character: 'Person',
+			recipe: 'Recipe',
+			landmark: 'Landmark',
+			tournament: 'Tournament'
+		},
+		typeFilter: {
+			item: 'Items',
+			quest: 'Quests and errands',
+			character: 'People',
+			recipe: 'Recipes',
+			landmark: 'Landmarks',
+			tournament: 'Tournaments'
+		},
 		enter: 'Enter a name or part of a name.',
 		items: 'Search items',
 		text: 'Name or part of a name, in any language of the game',
@@ -118,6 +137,23 @@ const en = {
 	repeat: 'Repeatable',
 	acceptNotRead: 'The quest has a condition that has not been interpreted. It may not be about accepting.',
 	role: { all: 'All of', any: 'Any of', no: 'None of' },
+	valueSlot: {
+		song: 'Song',
+		emote: 'Emote',
+		counterpart: 'With or for',
+		place: 'Where',
+		receiver: 'Receiver',
+		offered: 'Offering',
+		offered_condition: 'Condition for the offering',
+		subject: 'Shown in the photo',
+		quantity: 'Number',
+		quality: 'Quality'
+	},
+	oneOf: 'One of',
+	photoSubject: (n: number) => `Photo subject ${n}`,
+	unitUnknown: 'unit not confirmed',
+	objectiveOpen: 'Only confirmed conditions are listed. There may be more.',
+	objectiveNothing: 'No further condition is confirmed. This does not mean that there is none.',
 	gap: {
 		no_text: 'name not confirmed',
 		unavailable: 'Not confirmed',
@@ -243,13 +279,30 @@ const ja: Messages = {
 	condition: '条件に合うもの',
 	conditional: '条件も指定されています。適用のしかたは未確認です',
 	candidate: '条件による候補',
+	systems: systemsJa,
+	guidance: guidanceJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',
 		type: '種類',
 		allTypes: 'すべての種類',
-		types: { item: 'アイテム', quest: 'クエスト', errand: 'お使い', character: '人物', recipe: 'レシピ' },
-		typeFilter: { item: 'アイテム', quest: 'クエスト・お使い', character: '人物', recipe: 'レシピ' },
+		types: {
+			item: 'アイテム',
+			quest: 'クエスト',
+			errand: 'お使い',
+			character: '人物',
+			recipe: 'レシピ',
+			landmark: 'ランドマーク',
+			tournament: '大会'
+		},
+		typeFilter: {
+			item: 'アイテム',
+			quest: 'クエスト・お使い',
+			character: '人物',
+			recipe: 'レシピ',
+			landmark: 'ランドマーク',
+			tournament: '大会'
+		},
 		enter: '名称またはその一部を入力してください。',
 		items: 'アイテムを検索',
 		text: '名称またはその一部(ゲームのどの言語でも可)',
@@ -330,6 +383,23 @@ const ja: Messages = {
 	repeat: '反復条件',
 	acceptNotRead: '内容を解釈できていない条件があります。受注条件とは限りません。',
 	role: { all: 'すべて満たす', any: 'いずれかを満たす', no: 'いずれも該当しない' },
+	valueSlot: {
+		song: '曲',
+		emote: 'エモート',
+		counterpart: '相手',
+		place: '場所',
+		receiver: '供える相手',
+		offered: '供物',
+		offered_condition: '供物の条件',
+		subject: '写すもの',
+		quantity: '数',
+		quality: '品質'
+	},
+	oneOf: 'いずれか',
+	photoSubject: (n) => `被写体${n}`,
+	unitUnknown: '単位は未確認',
+	objectiveOpen: '確認できた条件だけを示しています。ほかにも条件があるかもしれません。',
+	objectiveNothing: 'ほかの条件は確認できていません。条件がないという意味ではありません。',
 	gap: {
 		no_text: '名称未確認',
 		unavailable: '未確認',

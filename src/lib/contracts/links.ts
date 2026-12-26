@@ -7,7 +7,11 @@ const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
 	item: 'I02V',
 	quest: 'G03',
 	character: 'G05',
-	recipe: 'G07'
+	recipe: 'G07',
+	tournament: 'G10',
+	landmark: 'G11',
+	tutorial: 'G13',
+	announcement: 'G15'
 };
 
 /** `errand`: a quest of an errand list. Its one page belongs to the errands, not to the quests. */
@@ -30,7 +34,7 @@ export function placePath(
 
 /** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
 export function targetDisplay(
-	target: Target | { state: 'several' },
+	target: Target | LabelGap,
 	nameOf: (ref: EntityRef) => string | null,
 	pathOf: (ref: EntityRef) => string | null
 ): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {

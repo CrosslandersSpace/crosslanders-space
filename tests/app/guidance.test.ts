@@ -1,0 +1,187 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import type { Component } from 'svelte';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isGuidance } from '../../src/lib/contracts/guidance.ts';
+import { entityPath } from '../../src/lib/contracts/links.ts';
+import { resolveView, VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
+import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
+import { readSiteConditions } from '../../src/lib/search-address.ts';
+import { readPage, sampleSource } from '../../src/lib/server/read-model/read.ts';
+import { readSiteSearch } from '../../src/lib/server/read-model/site-search.ts';
+import { readWithSections } from '../../src/lib/server/read-model/systems.ts';
+
+type Language = 'en' | 'ja' | 'de';
+const view = (id: ViewId) => VIEWS.find((v) => v.id === id)!;
+const read = (id: ViewId, list: string | null = null, page = 1, locale: Language = 'en') =>
+	readWithSections(sampleSource, view(id), locale, page, list);
+const m = MESSAGES.en.guidance;
+
+describe('the views', () => {
+	it('show these lists, beside the festivals or in place of nothing', async () => {
+		const shown = async (id: ViewId, list: string | null = null) => {
+			const { content, sections } = await read(id, list);
+			return [content?.kind === 'section' ? content.section : content?.kind, sections.map((s) => [s.key, s.count])];
+		};
+		expect(await shown('G10')).toEqual(['records', [[null, null], ['tournaments', 2]]]);
+		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', [[null, null], ['tournaments', 2]]]);
+		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1]]]);
+		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1]]]);
+		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
+		expect((await read('G11', 'tournaments')).content).toBeNull();
+		expect((await read('G13', null, 2)).content).toBeNull();
+	});
+	it('have a page for each record, under the address of its own view only', async () => {
+		for (const [type, id, path] of [
+			['tournament', '16', 'guide/activities'],
+			['landmark', '15', 'guide/explore'],
+			['tutorial', '18', 'guide/help'],
+			['announcement', '19', 'guide/news']
+		] as const) {
+			expect(entityPath({ type, id }, 'ja')).toBe(`/ja/${path}/${id}`);
+			const found = resolveView(`${path}/${id}`)!;
+			expect(await readPage(sampleSource, found.view, found.entityId, 'en')).toMatchObject({ kind: 'entity', entity: { type, id } });
+			expect(await readPage(sampleSource, found.view, '1', 'en')).toBeNull();
+			expect(await readPage(sampleSource, found.view, id, 'en', 2)).toBeNull();
+		}
+	});
+});
+
+describe('the search', () => {
+	const find = async (address: string) => {
+		const found = await readSiteSearch(sampleSource, readSiteConditions(new URLSearchParams(address)), 'en', { page: 1, release: null });
+		return found!.results.map((r) => [r.ref.type, r.ref.id, r.twin]);
+	};
+	it('finds landmarks and tournaments, and says that two have one name', async () => {
+		expect(await find('q=sample+mill')).toEqual([['landmark', '15', false]]);
+		expect(await find('q=凧大会&type=tournament')).toEqual([['tournament', '16', true], ['tournament', '17', true]]);
+	});
+	it('does not find tutorials and announcements, which have no name', async () => {
+		expect(await find('q=notice')).toEqual([]);
+		expect(await find('q=glide')).toEqual([]);
+		expect(readSiteConditions(new URLSearchParams('type=tutorial'))).toMatchObject({ type: null, ignored: true });
+	});
+});
+
+it('the words are translated completely', () => {
+	const keys = (value: object): string[] =>
+		Object.entries(value).flatMap(([k, v]) => (typeof v === 'object' ? keys(v).map((x) => `${k}.${x}`) : [k]));
+	expect(keys(MESSAGES.ja.guidance)).toEqual(keys(MESSAGES.en.guidance));
+	for (const [key, text] of Object.entries(MESSAGES.ja.guidance)) if (typeof text === 'string') expect(text, key).toMatch(/[ぁ-んァ-ヶ一-龠]/);
+});
+
+describe('on the page', () => {
+	let server: ViteDevServer;
+	beforeAll(async () => {
+		server = await createServer({
+			configFile: false,
+			logLevel: 'error',
+			plugins: [svelte({ configFile: false })],
+			appType: 'custom',
+			optimizeDeps: { noDiscovery: true },
+			server: { middlewareMode: true, hmr: false, ws: false, watch: null }
+		});
+	}, 60_000);
+	afterAll(() => server.close());
+
+	/** What is there without JavaScript. */
+	async function render(name: string, props: Record<string, unknown>) {
+		const { default: component } = (await server.ssrLoadModule(`/src/lib/components/${name}.svelte`)) as { default: Component };
+		const { render } = (await server.ssrLoadModule('svelte/server')) as typeof import('svelte/server');
+		const html = render(component, { props }).body.replace(/<!--.*?-->/gs, '');
+		return { html, text: html.replace(/<[^>]+>/g, ' ').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replace(/\s+/g, ' ') };
+	}
+	const contextOf = (texts: Parameters<typeof pageContext>[2], locale: Language) => pageContext(locale, messagesFor(locale).messages, texts);
+	async function record(id: ViewId, entity: string, locale: Language = 'en') {
+		const content = await readPage(sampleSource, view(id), entity, locale);
+		if (content?.kind !== 'entity' || !isGuidance(content.entity)) throw new Error('no such record');
+		const page = contextOf(content.texts, locale);
+		return { page, record: content.entity, ...(await render('GuidanceRecord', { record: content.entity, page })) };
+	}
+	async function list(id: ViewId, key: string, locale: Language = 'en') {
+		const { content } = await read(id, key, 1, locale);
+		if (content?.kind !== 'section') throw new Error('not a section');
+		return render('SectionList', { content, page: contextOf(content.texts, locale) });
+	}
+
+	it('a landmark says three times that something was not read, never that there is none', async () => {
+		const { text } = await record('G11', '15');
+		for (const title of [m.location, m.discovery, m.facilities]) expect(text).toContain(`${title} ${m.notRead}`);
+		expect((await list('G11', 'landmarks')).text).toContain(m.landmarks);
+	});
+
+	it('a tournament tells itself from one with the same title, in the list and on its page', async () => {
+		const { text, html } = await record('G10', '16');
+		expect(text).toContain(`${m.number('17')}`);
+		expect(text).toMatch(/differs in: rewards/);
+		expect(html).toContain('href="/en/guide/activities/17"');
+		const shown = await list('G10', 'tournaments');
+		expect(shown.text).toContain(`${m.number('16')}. ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(m.places(2));
+		expect(shown.text).toContain(m.places(1));
+	});
+
+	it('entry and rewards are candidates, with raw numbers and inferred places', async () => {
+		const { text } = await record('G10', '16');
+		expect(text.split(MESSAGES.en.systems.state.candidate)).toHaveLength(3);
+		// Once, whether or not the export gives it as a reason.
+		expect(text.split(m.placesInferred)).toHaveLength(2);
+		expect(text).toContain(MESSAGES.en.systems.raw(800));
+		expect(text).not.toContain('×800');
+		expect(text).toContain(m.placeKind.top_percent(10));
+		expect(text).toContain(m.rewardsNotFound);
+		for (const title of [m.schedule, m.limits, m.playerRequirements]) expect(text).toContain(`${title} ${m.notRead}`);
+		expect(text).toContain(m.tournaments);
+	});
+
+	it('a tutorial has its texts by step and input, and no hint and no condition in words', async () => {
+		const { text, page, record: tutorial } = await record('G13', '18');
+		expect(page.wordOf(tutorial)).toEqual({ text: 'Tutorial 18', fallback: null, ours: true });
+		expect(text).toMatch(/Step 1 General You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
+		expect(text).toContain(m.button);
+		const { state, reason } = MESSAGES.en.systems;
+		expect(text).toContain(`${m.hint} ${state.unknown} ${reason.description_and_hint_not_told_apart}`);
+		expect(text).toContain(`${m.conditions} ${state.candidate} ${reason.condition_types_not_understood}`);
+	});
+
+	it('announcements are texts of the client, and the page says that they are not the current ones', async () => {
+		for (const [locale, words] of [['en', 'not the current announcements of the official site'], ['ja', '公式サイトの現在の告知ではありません']] as const) {
+			expect((await list('G15', 'announcements', locale)).text).toContain(words);
+			const { text } = await record('G15', '19', locale);
+			expect(text).toContain(words);
+			const own = MESSAGES[locale];
+			for (const title of [own.guidance.region, own.guidance.period, own.guidance.currentlyShown])
+				expect(text).toContain(`${title} ${own.systems.state.not_observed}`);
+		}
+	});
+
+	it('a title with a gap is a template, and the announcement is called by its number', async () => {
+		const { text, page, record: announcement } = await record('G15', '20');
+		expect(page.nameOf(announcement)).toBe('Announcement 20');
+		expect(text).toMatch(/News from \[ ?filled in by the game ?\]/);
+		expect(text).not.toMatch(/[{}]/);
+	});
+
+	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
+		const german = await list('G13', 'tutorials', 'de');
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">Tutorial 18<\/a>/);
+		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
+	});
+
+	it.each([
+		['G10', 'tournaments'],
+		['G11', 'landmarks'],
+		['G13', 'tutorials'],
+		['G15', 'announcements']
+	] as const)('%s %s links each record and has headings without a gap', async (id, key) => {
+		const { html } = await list(id, key);
+		expect(html).toMatch(new RegExp(`href="/en/${view(id).path}/\\d+"`));
+		const records = { G10: '16', G11: '15', G13: '18', G15: '19' };
+		for (const own of [html, (await record(id, records[id])).html]) {
+			const levels = [...own.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
+			expect(levels.length).toBeGreaterThan(0);
+			levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
+		}
+	});
+});

@@ -11,4 +11,4 @@
 	const start = $derived(word.text.lastIndexOf(name));
 </script>
 
-{word.text.slice(0, start)}<span lang={word.fallback ?? page.locale}>{name}</span>{word.text.slice(start + name.length)}
+{#if word.ours}{word.text}{:else}{word.text.slice(0, start)}<span lang={word.fallback ?? page.locale}>{name}</span>{word.text.slice(start + name.length)}{/if}

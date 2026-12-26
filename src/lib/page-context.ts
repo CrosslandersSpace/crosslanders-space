@@ -17,7 +17,10 @@ export type PageContext = {
 	locale: Locale;
 	m: Messages;
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
-	/** A name with the language it is in. A recipe has none of its own and is called by its product. */
+	/**
+	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
+	 * announcement by its title, and a tutorial by its number.
+	 */
 	wordOf: (ref: EntityRef) => Word | null;
 	nameOf: (ref: EntityRef) => string | null;
 	/** null: a type without a page of its own. A progression leads to the page that shows it. */
@@ -27,6 +30,8 @@ export type PageContext = {
 	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
 	/** null: the export gives no hint that can be shown. */
 	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
+	/** A text of an entity with gaps that nobody can fill here. It is never plain text. */
+	templateOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => Hint | null;
 };
 
 export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products, places }: PageTexts): PageContext {
@@ -37,7 +42,11 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		byKey.get(keyOf(ref, field, part)) ?? null;
 	const wordOf: PageContext['wordOf'] = (ref) => {
 		const own = textOf(ref, 'name');
-		if (own || ref.type !== 'recipe') return own;
+		if (own) return own;
+		if (ref.type === 'announcement')
+			return textOf(ref, 'title') ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
+		if (ref.type === 'tutorial') return { text: m.guidance.tutorial(ref.id), fallback: null, ours: true };
+		if (ref.type !== 'recipe') return null;
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
 		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : null;
@@ -56,10 +65,17 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
 		if (!template) return null;
 		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
+			// Only the number: nothing says what its unit is, or that it has none.
+			if ('value' in arg) return { text: String(arg.value), fallback: null };
 			if ('ref' in arg) return textOf(arg.ref, 'name');
 			const label = labelOf({ state: 'resolved', label: arg.label });
 			return 'text' in label ? label : null;
 		});
+	};
+	const templateOf: PageContext['templateOf'] = (ref, field, part = null) => {
+		const wanted = keyOf(ref, field, part);
+		const found = templates.find((t) => keyOf(t.ref, t.field, t.part) === wanted);
+		return found ? fillTemplate(found.segments, null, found.fallback, () => null) : null;
 	};
 	return {
 		locale,
@@ -73,6 +89,7 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		},
 		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,
-		hintOf
+		hintOf,
+		templateOf
 	};
 }

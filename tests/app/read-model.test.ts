@@ -50,7 +50,7 @@ describe('read model', () => {
 	it('shows every progression on one page, and links lead there', async () => {
 		expect(await page('G08')).toEqual({ kind: 'not_connected' });
 		expect(await page('G09')).toMatchObject({ kind: 'records', records: [{ id: '9', progressionKind: 'guild' }] });
-		expect(await page('G10')).toMatchObject({ kind: 'records', records: [{ id: '10', progressionKind: 'unknown' }] });
+		expect(await page('G10')).toMatchObject({ kind: 'records', records: [{ id: '14', progressionKind: 'festival' }, { id: '10', progressionKind: 'unknown' }] });
 		const character = await page('G05', '3');
 		if (character?.kind !== 'entity') throw new Error('not an entity');
 		const { pathOf } = pageContext('en', MESSAGES.en, character.texts);

@@ -4,13 +4,17 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import Progression from '../../../lib/components/Progression.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
+	import SectionList from '../../../lib/components/SectionList.svelte';
+	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
+	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -32,13 +36,18 @@
 	/** The title is read out after every step, so it says when another page of a list has opened. */
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	const part = $derived(
-		(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
+		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
+			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
 	/** The part of the address that keeps the chosen currency or kind while turning pages. */
 	const list = $derived(
-		(content.kind === 'records' || content.kind === 'links') && content.selected ? `list=${content.selected.key}&` : ''
+		content.kind === 'section'
+			? `list=${content.section}&`
+			: (content.kind === 'records' || content.kind === 'links') && content.selected
+				? `list=${content.selected.key}&`
+				: ''
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
@@ -53,7 +62,9 @@
 		<p>{m.notConnected}</p>
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
-		{#if content.kind === 'entity'}
+		{#if content.kind === 'entity' && isGuidance(content.entity)}
+			<GuidanceRecord record={content.entity} {page} />
+		{:else if content.kind === 'entity'}
 			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
 			{#each content.progressions as progression (progression.id)}
 				<Progression {progression} {page} />
@@ -61,7 +72,18 @@
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
 		{:else}
-			{#if content.kind === 'links'}
+			{#if data.sections.length > 1}
+				<Sections
+					sections={data.sections}
+					selected={content.kind === 'section' ? content.section : null}
+					view={data.view.id}
+					{here}
+					{page}
+				/>
+			{/if}
+			{#if content.kind === 'section'}
+				<SectionList {content} {page} />
+			{:else if content.kind === 'links'}
 				{#if content.kinds.length > 0}
 					<KindFilter lists={content.kinds} selected={content.selected} {here} {page} />
 				{/if}
