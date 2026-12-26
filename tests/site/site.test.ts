@@ -15,8 +15,8 @@ import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { importPackage } from '../../tools/importer/import.ts';
-import { approveRelease, loadRelease, publishRelease, withdrawRelease } from '../../tools/importer/store.ts';
-import { as, asOwner, listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fixtures/database.ts';
+import { done, KEY } from '../fixtures/commands.ts';
+import { listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fixtures/database.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { fixture, withPackage, withValues } from '../fixtures/package.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
@@ -89,6 +89,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 	let log = '';
 	let projection: WebProjection;
 	let release: string;
+	let operator: string;
 
 	beforeAll(async () => {
 		// The local runtime would read it, and ask another store.
@@ -100,26 +101,23 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		withValues(f);
 		f.manifest.schema_version = schema_version;
 		f.datasets['localization/en']![1]!.text = '[TEMP] int_lamp';
-		const imported = await withPackage(f, async (root) => {
-			// The command itself, as a person would run it. It has no part that loads.
-			const { stdout } = await run(process.execPath, ['tools/importer/cli.ts', root], { cwd: ROOT });
-			const result = await importPackage(root);
-			expect(JSON.parse(stdout)).toEqual(JSON.parse(JSON.stringify(result.report)));
-			return result;
-		});
-		projection = imported.projection!;
-		await as(db, 'space_importer');
-		({ release } = await loadRelease(db, imported));
-		await as(db, 'space_operator');
-		await approveRelease(db, release);
-		await publishRelease(db, release, '0');
-		await asOwner(db);
-
 		if (!NATIVE) {
 			const { url, stop } = await listen(db);
 			stopListening = stop;
 			pooler = await openPooler(url);
 		}
+		const importer = pooler?.url ?? (await loginFor(db, 'space_importer'));
+		operator = pooler?.url ?? (await loginFor(db, 'space_operator'));
+		// The commands themselves, in the order of the README.
+		await withPackage(f, async (root) => {
+			projection = (await importPackage(root)).projection!;
+			await done(null, 'check', root);
+			({ release } = (await done<{ loaded: { release: string } }>(importer, 'load', root)).loaded);
+			await done(importer, 'compare', release, '--package', root);
+		});
+		await done(operator, 'approve', release, '--key', KEY);
+		await done(operator, 'publish', release, '--channel', 'public', '--generation', '0', '--key', KEY);
+
 		way = await openWay(pooler ? pooler.url : await loginFor(db, 'anon'));
 		const port = await freePort();
 		origin = `http://127.0.0.1:${port}`;
@@ -291,9 +289,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 	}, 60_000);
 
 	it('shows nothing of a release that was withdrawn', async () => {
-		await as(db, 'space_operator');
-		await withdrawRelease(db, release, 'test');
-		await asOwner(db);
+		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)
 			for (const path of ['items', 'items/11', 'guide/quests', 'search?q=a']) await failure(`/${language}/${path}`, language, 'withdrawn');
 		await allClosed();
