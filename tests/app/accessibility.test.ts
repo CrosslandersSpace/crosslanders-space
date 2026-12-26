@@ -1,5 +1,22 @@
 import { globSync, readFileSync } from 'node:fs';
+import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import HintText from '../../src/lib/components/HintText.svelte';
+import { entityPath } from '../../src/lib/contracts/links.ts';
+import type { Locale } from '../../src/lib/contracts/locales.ts';
+import { VIEWS } from '../../src/lib/contracts/views.ts';
+import type { WebEntity } from '../../src/lib/contracts/web.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
+import type { PageTexts } from '../../src/lib/server/read-model/read.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import type { Outage } from '../../src/lib/server/read-model/source.ts';
+import { csr } from '../../src/routes/+layout.ts';
+import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fixtures/html.ts';
+import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
+
+const isErrand = (e: WebEntity) => e.type === 'quest' && e.errandGroup !== null;
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] };
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const css = read('src/app.css');
@@ -37,12 +54,157 @@ describe('styles', () => {
 	});
 });
 
-describe('every page', () => {
-	const root = new URL('../../', import.meta.url);
-	const files = globSync('src/routes/**/+{page,error}.svelte', { cwd: root });
-	it('has a title', () => {
-		expect(files.length).toBeGreaterThanOrEqual(5);
-		expect(read('src/lib/components/Failure.svelte')).toContain('<title>');
-		for (const file of files) expect(read(file.replaceAll('\\', '/')), file).toMatch(/<title>|<Failure /);
+/** One of every kind of page, in a language with and one without its own interface. */
+const ADDRESSES = [
+	'/',
+	'/xx',
+	...['ja', 'de'].flatMap((locale) =>
+		[
+			'',
+			...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${v.path}`),
+			...sample.entities.flatMap((e) => entityPath(e, locale as Locale, isErrand(e))?.slice(3) ?? []),
+			'/guide/economy?list=unknown',
+			'/items?q=a&method=craft',
+			`/items?q=${'x'.repeat(101)}`,
+			'/items?q=nothing-has-this-name',
+			'/search',
+			'/search?q=a',
+			`/search?q=${'x'.repeat(101)}`,
+			'/guide/people/999999'
+		].map((path) => `/${locale}${path}`)
+	)
+];
+const open = async (address: string) => {
+	const outage = /^(none|withdrawn|failed) /.exec(address)?.[1] as Outage | undefined;
+	const at = address.replace(/^\w+ /, '');
+	const data = outage ? withoutData(outage) : address.startsWith('long ') ? longReader() : undefined;
+	return { at, ...(await openPage(at, data)) };
+};
+/** Lists of several pages. The last one asks for a page of a release that is gone. */
+const LONG = [
+	'long /ja/guide/quests?page=2',
+	'long /de/items?page=2',
+	'long /de/items/1000',
+	'long /ja/guide/people/3?list=quests&page=2',
+	'long /ja/search?q=long&page=3',
+	'long /ja/items?q=long&page=2&release=gone'
+];
+const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
+const FIELDS = ['input', 'select', 'textarea'];
+
+describe.each([...ADDRESSES, ...LONG, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /'])('the page %s', (address) => {
+	it('has a title, one main heading, and headings in order that are not repeated in lists', async () => {
+		const { title, body } = await open(address);
+		expect(title.trim()).not.toBe('');
+		const headings = elements(body, ...HEADINGS);
+		const levels = headings.map((h) => Number(h.name[1]));
+		expect(levels[0]).toBe(1);
+		expect(levels.filter((l) => l === 1)).toHaveLength(1);
+		levels.forEach((level, i) => expect(level, textOf(headings[i]!)).toBeLessThanOrEqual((levels[i - 1] ?? 0) + 1));
+		for (const h of headings) {
+			expect(textOf(h)).toMatch(/\p{L}/u);
+			expect(within(h, 'li'), textOf(h)).toBe(false);
+		}
 	});
+	it('has its landmarks, and those of one kind have different names', async () => {
+		const { at, body } = await open(address);
+		expect(elements(body, 'main')).toHaveLength(1);
+		if (/^\/\w\w(-\w+)?(\/|$|\?)/.test(at) && at !== '/xx') {
+			expect(elements(body, 'header')).toHaveLength(1);
+			expect(elements(body, 'footer')).toHaveLength(1);
+			// The first thing the keyboard reaches leads to the content, which can take the focus.
+			const skip = elements(body, 'a', 'button', 'summary', ...FIELDS)[0]!;
+			const target = elements(body).find((e) => `#${e.attributes.id}` === skip.attributes.href);
+			expect(target).toMatchObject({ name: 'main', attributes: { tabindex: '-1' } });
+		}
+		const ids = new Map(elements(body).map((e) => [e.attributes.id, e]));
+		for (const kind of ['nav', 'form']) {
+			const names = elements(body, kind).map((e) => {
+				const by = ids.get(e.attributes['aria-labelledby'] ?? '-');
+				return e.attributes['aria-label'] ?? (by && textOf(by));
+			});
+			expect(names.every(Boolean), kind).toBe(true);
+			expect(new Set(names).size).toBe(names.length);
+		}
+	});
+	it('names its controls and leads the focus only to what is there', async () => {
+		const { at, body } = await open(address);
+		const all = elements(body);
+		const ids = all.flatMap((e) => e.attributes.id ?? []);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const e of elements(body, 'a', 'button', 'summary')) expect(e.attributes['aria-label'] ?? textOf(e)).not.toBe('');
+		const labels = elements(body, 'label').map((l) => l.attributes.for);
+		for (const e of elements(body, ...FIELDS))
+			if (e.attributes.type !== 'hidden') expect(labels).toContain(e.attributes.id);
+		for (const e of all) {
+			for (const id of (e.attributes['aria-describedby'] ?? '').split(' ').filter(Boolean)) expect(ids).toContain(id);
+			expect(Number(e.attributes.tabindex ?? -1), 'the order of the page is the order of the focus').toBeLessThanOrEqual(0);
+			const [path, id] = (e.attributes.href ?? '').split('#');
+			if (id && (path === '' || path!.split('?')[0] === at.split('?')[0])) expect(ids).toContain(id);
+		}
+	});
+	it('says in which language each name of the game is', async () => {
+		const { body, data } = await open(address);
+		const main = elements(body, 'main')[0]!;
+		const { texts } = (data.content ?? {}) as { texts?: PageTexts };
+		const known = new Map((texts?.texts ?? []).map((t) => [t.text, t.fallback ?? data.locale]));
+		for (const { text, parent } of textNodes(main))
+			for (const [name, language] of known) if (text.trim() === name || text.includes(`: ${name}`)) expect(languageOf(parent), text).toBe(language);
+	});
+});
+
+describe('a list of several pages', () => {
+	it.each(LONG.slice(0, -1))('has named steps and says where the reader is: %s', async (address) => {
+		const { body, title } = await open(address);
+		const paging = elements(body, 'nav').filter((n) => n.attributes.class === 'paging');
+		expect(paging).toHaveLength(1);
+		const here = elements(paging[0]!).filter((e) => e.attributes['aria-current'] === 'page');
+		expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		const [, number] = /[?&]page=(\d)/.exec(address) ?? [];
+		if (number) expect(title).toContain(number);
+	});
+	it('says that it started again as a status', async () => {
+		const { body } = await open(LONG.at(-1)!);
+		const [notice] = elements(body).filter((e) => e.attributes.role === 'status');
+		expect(textOf(notice!)).toBe(MESSAGES.ja.search.restarted);
+	});
+});
+
+it.each(['/ja/search?q=a&page=999', 'failed /ja/search?q=a', '/ja/guide/people/999999'])('an error page still has the search: %s', async (address) => {
+	const { body, status } = await open(address);
+	expect(status).toBeGreaterThanOrEqual(404);
+	expect(elements(body, 'form')).toHaveLength(1);
+	expect(textOf(elements(body, 'h1')[0]!)).toBe(MESSAGES.ja.failure[status === 404 ? 'notFound' : 'noData']);
+});
+
+describe('the names of the game', () => {
+	it('are checked in every kind of place, also as a part of the name of a recipe', async () => {
+		const { body } = await open('/de/guide/crafting/7');
+		const [title] = elements(body, 'h1');
+		const [name] = elements(title!, 'span');
+		expect(textOf(title!)).toBe(`Recipe: ${textOf(name!)}`);
+		expect([languageOf(title!), languageOf(name!)]).toEqual(['en', name!.attributes.lang]);
+		expect(name!.attributes.lang).toMatch(/^(ja|en)$/);
+	});
+	it('keep their own language in every part of a hint', () => {
+		const page = { ...pageContext('de', MESSAGES.en, NO_TEXTS), hintOf: () => ({
+			complete: false,
+			parts: [
+				{ text: 'Bring ', fallback: 'en' as const, inferred: false },
+				{ text: 'ランプ', fallback: 'ja' as const, inferred: true },
+				{ text: 'Lampe', fallback: null, inferred: true },
+				{ gap: 'no_text' as const }
+			]
+		}) };
+		const { body } = render(HintText, { props: { quest: { type: 'quest', id: '1' }, objective: { position: 0, hintArgs: null }, page } });
+		const parts = elements(elements(readHtml(body), 'p')[0]!, 'span').map((e) => [e.attributes.lang, textOf(e)]);
+		expect(parts).toEqual([['en', 'Bring'], ['ja', 'ランプ'], ['de', 'Lampe'], [undefined, `[${MESSAGES.en.gap.no_text}]`]]);
+	});
+});
+
+it('pages load no scripts', () => {
+	expect(csr).toBe(false);
+	const root = new URL('../../', import.meta.url);
+	for (const file of globSync('src/**/*.svelte', { cwd: root }))
+		expect(read(file.replaceAll('\\', '/')), file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 });

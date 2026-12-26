@@ -40,7 +40,7 @@ export async function readItems(
 		ignored: ignored || conditions.categories.length < read.categories.length,
 		categories,
 		...found,
-		unnamed: free ? (await source.names({ type: 'item' }, locale, 0, 0)).total - found.total : 0,
+		unnamed: free ? (await source.count('item')) - found.total : 0,
 		texts: await textsOf(source, [found.results, categories], [], locale)
 	};
 }

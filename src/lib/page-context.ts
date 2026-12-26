@@ -40,7 +40,7 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		if (own || ref.type !== 'recipe') return own;
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
-		return word ? { text: m.recipeOf(word.text), fallback: word.fallback } : null;
+		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : null;
 	};
 	const labelOf: PageContext['labelOf'] = (l) =>
 		l.state === 'resolved'

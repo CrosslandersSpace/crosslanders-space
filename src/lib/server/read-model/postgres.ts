@@ -238,6 +238,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				parameters
 			))!;
 		},
+		count: async (type) =>
+			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
 		questKinds: async () =>
 			(await ask(
 				`coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}')`,

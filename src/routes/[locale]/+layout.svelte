@@ -12,8 +12,8 @@
 	const m = $derived(text.messages);
 	const path = $derived(page.params.path ?? '');
 	const searching = $derived(page.route.id === '/[locale]/search');
-	/** The home page and the search page have the whole form. */
-	const compact = $derived(!searching && page.route.id !== '/[locale]');
+	/** The home page and the search page have the whole form, but not when there is an error instead. */
+	const compact = $derived(page.status !== 200 || (!searching && page.route.id !== '/[locale]'));
 </script>
 
 <div lang={text.language}>
@@ -24,7 +24,7 @@
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
 		<nav aria-label={m.language}>
 		<details>
-			<summary>{m.language}: {LOCALE_NAMES[data.locale]}</summary>
+			<summary>{m.language}: <span lang={data.locale}>{LOCALE_NAMES[data.locale]}</span></summary>
 			<ul>
 				{#each LOCALES as locale (locale)}
 					<li>
@@ -37,8 +37,7 @@
 									? resolve('/[locale]/[...path]', { locale, path })
 									: resolve('/[locale]', { locale })) + page.url.search}
 							lang={locale}
-							aria-current={locale === data.locale ? 'true' : undefined}
-							data-sveltekit-reload>{LOCALE_NAMES[locale]}</a
+							aria-current={locale === data.locale ? 'true' : undefined}>{LOCALE_NAMES[locale]}</a
 						>
 					</li>
 				{/each}

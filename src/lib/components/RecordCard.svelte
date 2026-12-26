@@ -35,7 +35,7 @@
 						<li>
 							<TargetLink target={offer.target} {page} />
 							{quantityText(offer.quantity, m)}
-							<h3>{m.costs}</h3>
+							<p class="part">{m.costs}</p>
 							<Slots slots={offer.costs} {page} />
 						</li>
 					{/each}

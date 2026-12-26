@@ -16,6 +16,8 @@ const en = {
 	noInformation: 'No confirmed information. This does not mean there is none.',
 	notFound: 'No published information was found for this address.',
 	failed: 'This page cannot be shown right now.',
+	/** Headings of the error pages. */
+	failure: { notFound: 'Page not found', failed: 'Page not available', noData: 'No game data available' },
 	/** Why there is no game data at all. */
 	outage: {
 		none: 'No game data has been published yet.',
@@ -230,6 +232,7 @@ const ja: Messages = {
 	noInformation: '確認できた情報がありません。「存在しない」という意味ではありません。',
 	notFound: 'このアドレスで公開されている情報は見つかりませんでした。',
 	failed: '現在このページを表示できません。',
+	failure: { notFound: 'ページが見つかりません', failed: 'ページを表示できません', noData: 'ゲームデータを表示できません' },
 	outage: {
 		none: 'ゲームデータはまだ公開されていません。',
 		withdrawn: '公開していたゲームデータは取り下げられました。代わりのデータはまだありません。',

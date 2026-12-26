@@ -10,6 +10,7 @@
 	import Progression from '../../../lib/components/Progression.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
+	import WordText from '../../../lib/components/WordText.svelte';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -42,18 +43,12 @@
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
-	/** The name of a recipe is partly a word of the interface. */
-	const lang = $derived(
-		word && content.kind === 'entity' && content.entity.type !== 'recipe'
-			? (word.fallback ?? data.locale)
-			: undefined
-	);
 </script>
 
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	<h1 {lang}>{title}</h1>
+	<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>
 	{#if content.kind === 'not_connected'}
 		<p>{m.notConnected}</p>
 	{:else}

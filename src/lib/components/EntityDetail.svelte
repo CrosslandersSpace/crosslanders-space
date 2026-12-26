@@ -68,7 +68,7 @@
 					{quantityText(a.quantity, m)}
 					{#if a.match === 'tags'}({m.candidate}){/if}
 					{#if a.costs}
-						<h4>{m.costs}</h4>
+						<p class="part">{m.costs}</p>
 						<Slots slots={a.costs} {page} />
 					{/if}
 				</li>

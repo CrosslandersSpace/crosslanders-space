@@ -80,6 +80,8 @@ export interface PageSource {
 		offset: number,
 		limit: number
 	): Promise<{ total: number; named: number; ids: string[] }>;
+	/** All of a type, with or without a name. */
+	count(type: EntityRef['type']): Promise<number>;
 	questKinds(): Promise<Partial<Record<WebQuest['questKind'], number>>>;
 	records(type: 'recipe' | 'collection', offset: number, limit: number): Promise<Cut<WebRecipe | WebCollection>>;
 	progressions(): Promise<ProgressionOutline[]>;

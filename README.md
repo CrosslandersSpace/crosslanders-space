@@ -55,6 +55,18 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
+## Rules of the pages
+
+The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
+
+- Pages load no script (`src/routes/+layout.ts`). Forms, links and `details` do the work. A page that needs a script sets `csr = true` for itself and says why.
+- Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
+- One `h1`, no level left out, and no heading inside a list entry: the title of a part of an entry is a `p` with the class `part`. A heading says something in words, not only a number.
+- Each `nav` and `form` of a page has its own name. An address with `#…` leads to an ID that is there. The order of the page is the order of the focus; nothing has a positive `tabindex`.
+- What is chosen or open now has `aria-current`. What went wrong or changed is said in words, in the page and not only by a colour or a line.
+- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high.
+- Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
+
 ## Rules of the import
 
 - **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.
@@ -104,3 +116,15 @@ Still to be decided, because no setting in this repository controls it:
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
 - A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.
 - Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.
+
+### Before pages are cached
+
+No page is cached between requests yet. All pages of one release are the same for everyone, so they could be, but only when all of this is true:
+
+- **The release is in the key**, together with the build, the whole path with the language, and the query. `PageSource` knows the release only after it has asked the store. That question has to remain: it is what makes a withdrawn or replaced release disappear at once, and a cache that answers before it would go on showing the old one.
+- **The answer is complete and from one release.** Store it only after the page was made without `ReleaseChanged`, and only with status 200. Error pages, the pages of an outage and the invented sample are never stored; their answers say `no-store`.
+- **What readers search for is not stored.** Pages with `q` stay out of the cache, because its keys would be a record of the searches, and their number has no limit.
+- **Only known addresses are stored.** Unknown parameters are ignored by the pages, so they must not make new entries: build the key from the values that were read, not from the raw address.
+- **Browsers ask again.** The address does not name the release, so a browser or another cache in between may keep a page only if it checks it each time (`no-cache` with an `ETag` of the release and the build).
+- **Nothing depends on the reader.** As soon as a page shows something of an account, it is `private` and leaves the cache.
+- **Withdrawing is tested**: a stored page of a withdrawn release must not be reachable, also not while the store is down.

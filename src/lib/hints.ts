@@ -1,6 +1,7 @@
 import type { HintArg, LabelGap, TemplateRow } from './contracts/web.ts';
 
-export type Word = { text: string; fallback: 'ja' | 'en' | null };
+/** `name`: the part that is of the game, when the interface has put a word of its own next to it. */
+export type Word = { text: string; fallback: 'ja' | 'en' | null; name?: string };
 /** `inferred`: words that this site put into a gap, not words of the original text. */
 export type HintPart = (Word & { inferred: boolean }) | { gap: LabelGap['state'] };
 

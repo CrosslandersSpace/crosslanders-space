@@ -107,6 +107,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
 			return { total: all.length, named: named.length, ids: named.slice(offset, offset + limit).map((e) => e.id) };
 		},
+		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questKinds: async () => {
 			const counts: Partial<Record<WebQuest['questKind'], number>> = {};
 			for (const { questKind } of quests) counts[questKind] = (counts[questKind] ?? 0) + 1;
