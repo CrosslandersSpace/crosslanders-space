@@ -630,8 +630,8 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 				expect((await search.find(query)).total).toBeGreaterThan(1000);
 			});
 			expect(wholeTables(found), outline(found)).toEqual([]);
-			// The names in their own language, in the order of the entities.
-			expect(indexes(found)).toContain('search_entry_own');
+			// In the order of the entities, with all that is compared.
+			expect(indexes(found)).toContain('search_entry_by_entity');
 		}
 	}, 60_000);
 
