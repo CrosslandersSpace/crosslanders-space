@@ -41,5 +41,5 @@
 	</nav>
 {/if}
 {#each progressions as progression, i (progression.id)}
-	<Progression {progression} {listed} note={!listed && i === 0 ? notes : null} {page} />
+	<Progression {progression} {listed} closed={listed && progressions.length > 1} note={!listed && i === 0 ? notes : null} {page} />
 {/each}

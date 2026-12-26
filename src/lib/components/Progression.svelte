@@ -9,14 +9,16 @@
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. */
+	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. */
 	let {
 		progression,
 		listed = false,
 		note = null,
+		closed = false,
 		page
-	}: { progression: WebProgression; listed?: boolean; note?: string | null; page: PageContext } = $props();
+	}: { progression: WebProgression; listed?: boolean; note?: string | null; closed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
 	/** Several levels of one progression can have the same name. */
 	const repeated = (level: number) => {
@@ -51,27 +53,38 @@
 	{/if}
 {/if}
 {#if note}<p class="note">{note}</p>{/if}
-<ul>
-	{#each progression.levels as l (l.level)}
-		<li>
-			<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
-			{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
-			{#if repeated(l.level)}({m.level} {l.level}){/if}
-			<p>
-				{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
-				{#if rewardsOf(progression, l)}· {m.rewards}:{/if}
-			</p>
-			{#if rewardsOf(progression, l)}
-				<Slots slots={rewardsOf(progression, l) ?? []} raw {page} />
-			{/if}
-			{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
-				{#if group.targets.length > 0}
-					<p>{group.title}:</p>
-					<ul class="links">
-						{#each group.targets as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
-					</ul>
+{#snippet levels()}
+	<ul>
+		{#each progression.levels as l (l.level)}
+			<li>
+				<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
+				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
+				{#if repeated(l.level)}({m.level} {l.level}){/if}
+				<p>
+					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
+					{#if rewardsOf(progression, l)}· {m.rewards}:{/if}
+				</p>
+				{#if rewardsOf(progression, l)}
+					<Slots slots={rewardsOf(progression, l) ?? []} raw {page} />
 				{/if}
-			{/each}
-		</li>
-	{/each}
-</ul>
+				{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
+					{#if group.targets.length > 0}
+						<p>{group.title}:</p>
+						<ul class="links">
+							{#each group.targets as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
+						</ul>
+					{/if}
+				{/each}
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+<!-- Its heading stays in view for the links that lead to it. -->
+{#if closed && progression.levels.length > OPEN_LIMIT}
+	<details>
+		<summary>{m.levels(progression.levels.length)}</summary>
+		{@render levels()}
+	</details>
+{:else}
+	{@render levels()}
+{/if}

@@ -75,6 +75,27 @@ export const timesBefore = (slots: Slot[], i: number) => {
 };
 export const listsTwice = (slots: Slot[]) => slots.some((_, i) => timesBefore(slots, i) > 0);
 
+/** `number`: of a list on its page. Only the `first` entry with it shows its things; the others refer to that one. */
+export type ListMark = { number: number; first: boolean };
+/** Long lists of things that stand for several entries of a page, for each entry. null: nothing repeats. */
+export function listMarks(entries: Slot[][]): (ListMark | null)[][] {
+	const keyOf = (slot: Slot) => {
+		const things = slot.kind === 'condition' ? slot.matches : slot.kind === 'choice' ? slot.items : null;
+		return things && things.length > 1 ? JSON.stringify(things) : null;
+	};
+	const uses = Map.groupBy(entries.flat().map(keyOf), (key) => key);
+	const numbers = new Map<string, number>();
+	return entries.map((slots) =>
+		slots.map((slot) => {
+			const key = keyOf(slot);
+			if (key === null || uses.get(key)!.length < 2) return null;
+			const first = !numbers.has(key);
+			if (first) numbers.set(key, numbers.size + 1);
+			return { number: numbers.get(key)!, first };
+		})
+	);
+}
+
 export type ObjectiveLine =
 	| { slot: ObjectiveThing['slot']; relation: ObjectiveThing['relation']; things: ObjectiveThing[] }
 	| { slot: ObjectiveNumber['slot']; number: ObjectiveNumber };

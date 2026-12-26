@@ -54,7 +54,7 @@ const SYSTEM = {
 const ROWS_PER_PAGE = 50;
 /** Entries that take many lines each, so that a page stays readable on a phone. */
 const LONG_ROWS_PER_PAGE = 20;
-const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials'];
+const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials', 'announcements'];
 
 /** An offering can have dozens of recipients: a list counts them, the page of the item names them. */
 export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & {

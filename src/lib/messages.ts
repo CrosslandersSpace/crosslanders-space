@@ -143,6 +143,22 @@ const en = {
 	noMatches: 'The target is not confirmed.',
 	offers: (n: number) => `Offers: ${n}`,
 	more: (n: number) => `${n} more`,
+	/** A list of things that several entries of a page share. */
+	listNumber: (n: number) => `List ${n}`,
+	asList: (n: number, things: number) => `The same ${things} as in list ${n}`,
+	levels: (n: number) => `Levels: ${n}`,
+	/** What names the thing of a page on another page. */
+	backlinksTitle: 'Named on other pages',
+	backlinks: {
+		quest: 'In the objectives of these quests',
+		completion: 'Quests whose completion refers to this one',
+		offering: 'Recipient of these offerings',
+		harvest: 'Set as the tool for gathering',
+		tournament: 'Reward in these tournaments',
+		collection: 'In these collections',
+		collection_reward: 'Reward of these collections'
+	},
+	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
 		'Errands found in the game files, by errand list. When a list changes and which errands can be taken now are not confirmed.',
@@ -398,6 +414,20 @@ const ja: Messages = {
 	noMatches: '対象は未確認です。',
 	offers: (n) => `取扱品: ${n}件`,
 	more: (n) => `ほか${n}件`,
+	listNumber: (n) => `リスト${n}`,
+	asList: (n, things) => `リスト${n}と同じ${things}件`,
+	levels: (n) => `レベル: ${n}件`,
+	backlinksTitle: 'ほかのページでの記載',
+	backlinks: {
+		quest: '目標に出てくるクエスト',
+		completion: '完了条件でこのクエストを参照するクエスト',
+		offering: '受け取り先になっている供物',
+		harvest: '採取道具として設定されている採取元',
+		tournament: '報酬になっている大会',
+		collection: '含まれているコレクション',
+		collection_reward: '報酬になっているコレクション'
+	},
+	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:
 		'ゲームデータにあるお使いを一覧ごとに示します。更新の時期と、現在受けられるかどうかは未確認です。',

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
 	import type { EntityRef, Target } from '../contracts/web.ts';
-	import { aimUnknown, joinNameless, listsTwice, onlyValues, quantityText } from '../display.ts';
+	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
+	import Backlinks from './Backlinks.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -64,6 +65,13 @@
 			? gained.filter((g, i) => (g.state !== 'confirmed_source' || g.reasons.length > 0) && gained.findIndex((o) => sameSureness(o, g)) === i)
 			: []
 	);
+	/** The ways as they are shown. What many of them cost can be the same long list of things. */
+	const ways = $derived.by(() => {
+		if (entity.type !== 'item') return [];
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via', nameOf) }));
+		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
+		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
+	});
 	/** An offering has the preferences that the list of gifts has: they are said once, there. */
 	const giftsBelow = $derived.by(() => {
 		if (entity.type !== 'item' || entity.systems?.offering?.length !== 1) return null;
@@ -131,10 +139,10 @@
 	{#if entity.systems}<ItemSystems systems={entity.systems} {waysListed} {giftsBelow} {page} />{/if}
 	{#if entity.acquisition.length > 0 || waysClaims.length > 0}<h2>{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
-	{#each entity.acquisition as group (group.key)}
+	{#each ways as { group, rows } (group.key)}
 		{@render heading(group, m.method[group.kind])}
 		<ul>
-			{#each joinNameless(group.rows, 'via', nameOf) as { row: a, count }, i (i)}
+			{#each rows as { row: a, count, marks }, i (i)}
 				<li>
 					<TargetLink target={a.via} {page} />
 					{#if a.level !== null}({m.level} {a.level}){/if}
@@ -143,7 +151,7 @@
 					{#if count > 1}{m.sameEntries(count)}{/if}
 					{#if a.costs}
 						<p class="part">{m.costs}</p>
-						<Slots slots={a.costs} {page} />
+						<Slots slots={a.costs} {marks} {page} />
 					{/if}
 				</li>
 			{/each}
@@ -241,4 +249,5 @@
 		{/if}
 	{/each}
 {/if}
+{#if 'backlinks' in entity}<Backlinks {entity} {pages} {heading} {page} />{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}

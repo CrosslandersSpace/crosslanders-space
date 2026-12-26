@@ -9,17 +9,19 @@ import { progressionAnchor } from '../../src/lib/contracts/links.ts';
 import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts';
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { viewById } from '../../src/lib/contracts/views.ts';
-import type { Objective, Slot, Target, WebItem, WebProgression, WebQuest } from '../../src/lib/contracts/web.ts';
-import { groupDigits, joinNameless, listsTwice, timesBefore } from '../../src/lib/display.ts';
+import type { Objective, Slot, Target, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import { groupDigits, joinNameless, listMarks, listsTwice, timesBefore } from '../../src/lib/display.ts';
 import type { Hint } from '../../src/lib/hints.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
+import { indexBacklinks } from '../../src/lib/server/read-model/backlinks.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { groupRelations } from '../../src/lib/server/read-model/lists.ts';
 import type { PageTexts, QuestPage } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { readWithSections } from '../../src/lib/server/read-model/systems.ts';
 import { elements, readHtml, textOf } from '../fixtures/html.ts';
+import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
 const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] };
@@ -98,7 +100,9 @@ describe('the page of a quest', () => {
 		...sample.entities.find((e): e is WebQuest => e.type === 'quest')!,
 		objectives: objectives.map((goal) => ({ ...goal, matches: null })),
 		completionRequires: null,
-		rewards
+		rewards,
+		backlinks: [],
+		shops: []
 	});
 	const hints: Hint[] = [
 		{ complete: true, parts: [{ text: 'Bring ', fallback: null, inferred: false }, { text: 'Lamp', fallback: null, inferred: true }] },
@@ -198,18 +202,20 @@ describe('long lists', () => {
 	const ids = Array.from({ length: 45 }, (_, i) => String(1000 + i));
 	const [errand] = sample.entities.filter((e): e is WebQuest => e.type === 'quest' && e.errandGroup !== null);
 	const [tutorial] = sample.entities.filter((e) => e.type === 'tutorial');
+	const [announcement] = sample.entities.filter((e) => e.type === 'announcement');
 	const [lamp] = sample.entities.filter((e): e is WebItem => e.type === 'item');
 	const source = createMemorySource({
 		...sample,
 		entities: [
 			...ids.map((id): WebItem => ({ ...lamp!, id, systems: { building: sampleSystems['1'].building ?? [], emote: sampleSystems['1'].emote } as ItemSystems })),
 			...ids.map((id) => ({ ...errand!, id: `2${id}` })),
-			...ids.map((id) => ({ ...tutorial!, id: `3${id}` }))
+			...ids.map((id) => ({ ...tutorial!, id: `3${id}` })),
+			...ids.map((id) => ({ ...announcement!, id: `4${id}` }))
 		],
 		// Every third one has no name.
 		texts: ids.filter((_, i) => i % 3 > 0).map((id) => ({ ref: { type: 'item', id }, part: null, field: 'name', locale: 'en', text: `Item ${id}` }))
 	});
-	const pagesOf = async (view: 'G04' | 'G08' | 'G12' | 'G13') => {
+	const pagesOf = async (view: 'G04' | 'G08' | 'G12' | 'G13' | 'G15') => {
 		const pages: string[][] = [];
 		for (let n = 1; ; n++) {
 			const { content } = await readWithSections(source, viewById(view), 'ja', n, null);
@@ -227,7 +233,7 @@ describe('long lists', () => {
 			);
 		}
 	};
-	it.each([['G04', '2'], ['G08', ''], ['G13', '3']] as const)('have 20 entries on a page of %s, and each entry once', async (view, prefix) => {
+	it.each([['G04', '2'], ['G08', ''], ['G13', '3'], ['G15', '4']] as const)('have 20 entries on a page of %s, and each entry once', async (view, prefix) => {
 		const pages = await pagesOf(view);
 		expect(pages.map((p) => p.length)).toEqual([20, 20, 5]);
 		expect(pages.flat()).toEqual(ids.map((id) => prefix + id));
@@ -235,5 +241,103 @@ describe('long lists', () => {
 	it('have the emotes without a name at the end, in the order of the data', async () => {
 		const pages = await pagesOf('G12');
 		expect(pages.flat()).toEqual([...ids.filter((_, i) => i % 3 > 0), ...ids.filter((_, i) => i % 3 === 0)]);
+	});
+});
+
+describe('a list of things that several entries share', () => {
+	const costs = (ids: string[], label = 1): Slot[] => [
+		{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label }], matches: ids.map(item), quantity: given(2) }
+	];
+	const [long, other] = [['1', '2', '3'], ['4', '5']];
+	it('has a number, and only its first entry shows it', () => {
+		const choice: Slot = { kind: 'choice', options: 2, items: other!.map(item), quantity: given(1) };
+		const marks = listMarks([costs(long!), [entry('1'), choice], costs(long!, 2), costs(other!), costs(['6', '7']), costs(['1']), costs(['1']), costs([])]);
+		expect(marks).toEqual([
+			[{ number: 1, first: true }],
+			[null, { number: 2, first: true }],
+			[{ number: 1, first: false }],
+			[{ number: 2, first: false }],
+			[null],
+			[null],
+			[null],
+			[null]
+		]);
+	});
+	it('is on the page of an item once, and the others lead to it', () => {
+		const lamp = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
+		const via = (id: string) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(1), costs: costs(long!) }) as const;
+		const named = { ...page, nameOf: (ref: { id: string }) => `Name ${ref.id}`, wordOf: (ref: { id: string }) => ({ text: `Name ${ref.id}`, fallback: null }) };
+		const entity = groupRelations({ ...lamp, systems: undefined, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
+		const html = show(EntityDetail, { entity, given: null, here: '/en/items/1', page: named });
+		expect(elements(html, 'a').filter((a) => a.attributes.href === '/en/items/2')).toHaveLength(1);
+		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);
+		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map(textOf)).toEqual([m.asList(1, 3), m.asList(1, 3)]);
+		// What each of them costs stays with it.
+		expect(times(textOf(html), '×2')).toBe(3);
+	});
+});
+
+it('festivals with many levels wait to be opened below a heading that stays, unless there is only one', () => {
+	const festival = (id: string, count: number) =>
+		({
+			type: 'progression', id, progressionKind: 'festival', character: { state: 'not_given' },
+			levels: Array.from({ length: count }, (_, i) => ({ level: i + 1, points: given(1), rewards: null, unlocks: [], quests: [] }))
+		}) as WebProgression;
+	const html = show(ProgressionList, { progressions: [festival('8', 6), festival('9', 5)], listed: true, page });
+	const [closed, ...more] = elements(html, 'details');
+	expect([more.length, closed!.attributes.open, elements(closed!, 'h2').length]).toEqual([0, undefined, 0]);
+	expect(textOf(elements(closed!, 'summary')[0]!)).toBe(m.levels(6));
+	expect(textOf(closed!)).toContain(`${m.level} 6`);
+	expect(elements(show(ProgressionList, { progressions: [festival('8', 6)], listed: true, page }), 'details')).toHaveLength(0);
+});
+
+describe('what names a thing on another page', () => {
+	const to = (type: 'item' | 'character' | 'quest', id: string): Target => ({ state: 'resolved', ref: { type, id } });
+	const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '5')!;
+	const goal = { ...quest.objectives[0]!, things: [], target: { state: 'not_given' } } as Objective;
+	const kindsOf = (entities: WebProjection['entities'], key: string) => {
+		const found = indexBacklinks(entities).get(key) ?? {};
+		return Object.entries(found).map(([kind, rows]) => [kind, rows.map((r) => r.ref.id)]);
+	};
+	it('is each record once, and nothing that the page has already', () => {
+		const at = (id: string, change: Partial<Objective>, giver: Target = { state: 'not_given' }) => ({ ...quest, id, giver, objectives: [{ ...goal, ...change }, { ...goal, ...change }] });
+		const song = (target: Target) => ({ things: [{ slot: 'song', subject: null, relation: 'is', target }] }) as Partial<Objective>;
+		const entities = [
+			at('20', { target: to('character', '3') }),
+			at('21', { target: to('character', '3') }, to('character', '3')),
+			at('22', { target: to('item', '1') }),
+			at('23', song(to('item', '1'))),
+			at('24', { target: { state: 'unresolved' } }),
+			{ ...at('25', {}), completionRequires: [{ stage: 0, target: to('quest', '20'), conditional: false, tags: null, quantity: given(1) }] }
+		];
+		expect(kindsOf(entities, 'character|3')).toEqual([['quest', ['20']]]);
+		// That a quest aims at an item is one of the uses of the item.
+		expect(kindsOf(entities, 'item|1')).toEqual([['quest', ['23']]]);
+		expect(kindsOf(entities, 'quest|20')).toEqual([['completion', ['25']]]);
+		expect(kindsOf(entities, 'quest|25')).toEqual([]);
+	});
+	it('is linked, also where it has no page of its own', async () => {
+		const linksOf = async (address: string) => elements((await openPage(address)).body, 'a').map((a) => a.attributes.href ?? '');
+		const lists = (await linksOf('/en/items/1')).filter((href) => /#(shop|collection)-/.test(href));
+		expect(lists).toContain('/en/items/collection#collection-6');
+		const shops = (await linksOf('/en/guide/people/3')).filter((href) => href.includes('#shop-'));
+		expect(shops).toEqual(['/en/guide/economy#shop-0']);
+		for (const href of [...lists, ...shops]) {
+			const [address, id] = href.split('#');
+			const { body } = await openPage(address!);
+			expect(elements(body, 'h2').filter((h) => h.attributes.id === id), href).toHaveLength(1);
+		}
+		expect(await linksOf('/en/guide/quests/5')).toContain('/en/guide/tasks/4');
+	});
+	it('says how sure it is, and counts what has no name', () => {
+		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
+		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, page: null }));
+		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
+		const wordOf = ({ id }: { id: string }) => (id === '12' ? null : { text: `Cup ${id}`, fallback: null });
+		const known = { ...page, wordOf, nameOf: (ref: { id: string }) => wordOf(ref)?.text ?? null };
+		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known }));
+		expect(times(text, m.systems.state.candidate)).toBe(1);
+		expect(text).toContain(m.unnamed(1));
+		expect(text).toContain('Cup 11');
 	});
 });
