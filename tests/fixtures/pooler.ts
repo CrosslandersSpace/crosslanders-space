@@ -109,7 +109,7 @@ export async function openPooler(address: string): Promise<Pooler> {
 	await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
 	const { port } = listener.address() as AddressInfo;
 	const pooler: Pooler = {
-		url: `postgresql://visitor@127.0.0.1:${port}/pooled`,
+		url: `postgresql://pooled_login@127.0.0.1:${port}/pooled`,
 		clients: () => clients.size,
 		abandoned: 0,
 		turns: 0,
