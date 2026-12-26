@@ -63,7 +63,7 @@ export function searchRows(texts: TextRow[]): SearchRow[] {
 		[...names.values()].flatMap((own) => {
 			const t = own.get(locale) ?? own.get('en') ?? own.get('ja');
 			return t
-				? [{ ref: t.ref, locale, name: t.text, writtenIn: t.locale, key: searchKey(t.text) }]
+				? [{ ref: t.ref, locale, name: t.text, writtenIn: t.locale, key: searchKey(t.text, t.locale) }]
 				: [];
 		})
 	);

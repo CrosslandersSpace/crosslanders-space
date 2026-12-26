@@ -1,0 +1,54 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Locale } from '../contracts/locales.ts';
+	import type { Messages } from '../messages.ts';
+	import { MAX_TEXT, SEARCH_TYPES, type SiteConditions } from '../search-address.ts';
+
+	/**
+	 * The form of the common search: a plain form that works without scripts. `compact`: for the header
+	 * of every page, without the choice of a type.
+	 */
+	let {
+		locale,
+		m,
+		compact = false,
+		conditions = { text: '', type: null },
+		tooLong = false
+	}: {
+		locale: Locale;
+		m: Messages;
+		compact?: boolean;
+		conditions?: SiteConditions;
+		tooLong?: boolean;
+	} = $props();
+</script>
+
+<form
+	class={compact ? 'search compact' : 'search'}
+	role="search"
+	aria-label={m.search.site}
+	action={resolve('/[locale]/search', { locale })}
+	method="get"
+>
+	<label for="site-search">{compact ? m.search.site : m.search.text}</label>
+	<input
+		id="site-search"
+		type="search"
+		name="q"
+		value={conditions.text}
+		maxlength={MAX_TEXT}
+		autocomplete="off"
+		aria-describedby={tooLong ? 'search-problem' : undefined}
+		aria-invalid={tooLong ? 'true' : undefined}
+	/>
+	{#if !compact}
+		<label for="site-search-type">{m.search.type}</label>
+		<select id="site-search-type" name="type">
+			<option value="">{m.search.allTypes}</option>
+			{#each SEARCH_TYPES as type (type)}
+				<option value={type} selected={type === conditions.type}>{m.search.typeFilter[type]}</option>
+			{/each}
+		</select>
+	{/if}
+	<button type="submit">{m.search.submit}</button>
+</form>

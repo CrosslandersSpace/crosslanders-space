@@ -12,7 +12,7 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
 | V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented and tested in a local in-process PostgreSQL only; no Supabase project exists, and nothing loads into one yet |
-| V0-D | Pages from the store | first part: all pages except the item search can read a published release; tested against a local in-process PostgreSQL only. Open: item search in the store, shared caching, a real Supabase or Hyperdrive connection |
+| V0-D | Pages from the store | first part: all pages except the two searches can read a published release; tested against a local in-process PostgreSQL only. Open: search in the store, shared caching, a real Supabase or Hyperdrive connection |
 | V0-E–F | Integration and update verification | not started |
 
 The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
@@ -44,12 +44,13 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
-## Item search
+## Search
 
-`src/lib/server/read-model/search.ts` is the only place that knows how items are found. The pages use its interface `ItemSearch`, so a database can take the place of the index in memory.
+`src/lib/server/read-model/search.ts` is the only place that knows how items are found. The common search and the items page use its interface `NameSearch`, so a database can take the place of the index in memory.
 
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
+- The common search covers what has a page of its own: items, quests, people and recipes. A recipe is found by the name of its product.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
 ## Rules of the import
@@ -75,7 +76,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Going back to a kept release is a separate, explicit act of the operator.
 - Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
-- `searchKey` levels width, case and spacing only. Names and queries must both go through it.
+- `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - Tests use PGlite, which has one connection. They cover interleaved loads, not the locks between real parallel connections.
 
 ## Rules of reading from the store
@@ -83,5 +84,5 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
-- With a store the item search says that nothing is connected, because it still reads the sample.
+- With a store the searches say that nothing is connected, because they still read the sample.
 - Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.
