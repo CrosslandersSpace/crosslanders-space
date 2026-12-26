@@ -223,7 +223,7 @@ describe('on the page', () => {
 		const { content } = await read('G10');
 		if (content?.kind !== 'records') throw new Error('no records');
 		const festival = content.records[0];
-		const shown = (await words('Progression', { progression: festival, listed: true, page: contextOf(content.texts) })).text;
+		const shown = (await words('ProgressionList', { progressions: [festival], listed: true, page: contextOf(content.texts) })).text;
 		expect(shown).toContain('Sample Lantern Night');
 		expect(shown).toContain(m.festivalNote);
 		expect(shown).toContain(m.raw(700));
@@ -305,7 +305,7 @@ describe('on the page', () => {
 		expect(text).toContain('250 (unit not confirmed)');
 		// How far the conditions go is said once for the page, not in every entry.
 		expect(text.split(MESSAGES.en.objectiveOpen)).toHaveLength(2);
-		expect(text.split(m.nothingProven)).toHaveLength(2);
+		expect(text.split(MESSAGES.en.objectiveNothing)).toHaveLength(2);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		expect(Math.max(...levels)).toBe(3);
 		expect(html).toMatch(/<p class="part">/);

@@ -4,10 +4,16 @@
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
+	import Digits from './Digits.svelte';
 	import Matches from './Matches.svelte';
 	import Slots from './Slots.svelte';
 
-	let { offering: o, page }: { offering: Offering[number]; page: PageContext } = $props();
+	/** `giftsBelow`: where the same preferences stand on this page already. */
+	let {
+		offering: o,
+		giftsBelow = null,
+		page
+	}: { offering: Offering[number]; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const between = $derived(page.m.search.between);
 	const stated = $derived(o.suitability?.value?.preferences ?? []);
@@ -46,8 +52,10 @@
 	{#if o.suitability.value}
 		{#if o.suitability.value.minLevel !== null}<p>{m.minLevel(o.suitability.value.minLevel)}</p>{/if}
 		{#if o.suitability.value.maxLevel !== null}<p>{m.maxLevel(o.suitability.value.maxLevel)}</p>{/if}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on this page -->
+		{#if giftsBelow}<p><a href={giftsBelow}>{page.m.sameAsGifts}</a></p>{/if}
 		{#each groups as { title, targets } (title)}
-			{#if targets.length > 0}
+			{#if targets.length > 0 && (!giftsBelow || title === m.noPreference)}
 				<h4>{title}</h4>
 				<Matches {targets} {page} />
 			{/if}
@@ -65,7 +73,7 @@
 {#if o.contribution && o.contribution.state !== 'not_observed'}
 	<h3>{m.contribution}</h3>
 	{#if o.contribution.value}
-		{#if o.contribution.value.amount !== null}<p>{m.amount(o.contribution.value.amount)}</p>{/if}
+		{#if o.contribution.value.amount !== null}<p><Digits text={m.amount(o.contribution.value.amount)} {page} /></p>{/if}
 		{#if o.contribution.value.rewards}
 			<h4>{page.m.rewards}</h4>
 			<Slots slots={o.contribution.value.rewards} raw {page} />

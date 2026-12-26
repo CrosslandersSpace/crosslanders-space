@@ -20,7 +20,8 @@ export const LINKS_PER_PAGE = 50;
 export const RECORDS_PER_PAGE = 10;
 const OFFERS_PER_PAGE = 100;
 export const RELATIONS_PER_PAGE = 50;
-export const ERRANDS_PER_PAGE = 50;
+/** An errand takes many lines. */
+export const ERRANDS_PER_PAGE = 20;
 /** Progressions that belong to no character. */
 const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 

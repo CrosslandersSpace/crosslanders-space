@@ -2,6 +2,7 @@
 	import type { View } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionLink } from '../server/read-model/systems.ts';
+	import Digits from './Digits.svelte';
 
 	/** The lists of a view. `selected` null: what the view shows besides them. */
 	let {
@@ -21,7 +22,7 @@
 		{#each sections as s (s.key)}
 			<li>
 				<a href={s.key === null ? here : `${here}?list=${s.key}`} aria-current={s.key === selected ? 'page' : undefined}>
-					{s.key === null ? (m.base[view] ?? m.nav) : `${m.sections[s.key]} (${s.count})`}
+					<Digits text={s.key === null ? (m.base[view] ?? m.nav) : `${m.sections[s.key]} (${s.count})`} {page} />
 				</a>
 			</li>
 		{/each}

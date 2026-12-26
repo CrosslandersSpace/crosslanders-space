@@ -35,16 +35,25 @@ const contrast = (a: string, b: string) => {
 };
 
 describe('styles', () => {
-	it('keep text readable on the only background there is', () => {
+	const [light, dark] = css.split('@media (prefers-color-scheme: dark)');
+	const coloursOf = (part: string) =>
+		new Map([...part.matchAll(/--([a-z]+): #([0-9a-f]{6});/g)].map(([, name, colour]) => [name!, colour!]));
+	it('have every colour in both schemes, and none that belongs to only one', () => {
 		expect(contrast('000000', 'ffffff')).toBeCloseTo(21);
-		expect(css.match(/background[a-z-]*:/g)).toHaveLength(1);
-		expect(css).toContain('background: #fff;');
-		// The page asks for a light scheme, so a dark system does not change half of the colours.
-		expect(css).toContain('color-scheme: light;');
-		for (const name of ['text', 'quiet', 'link']) {
-			const colour = new RegExp(`--${name}: #([0-9a-f]{6});`).exec(css)?.[1];
-			expect(contrast(colour!, 'ffffff'), name).toBeGreaterThanOrEqual(4.5);
-		}
+		expect([...coloursOf(dark!).keys()].sort()).toEqual([...coloursOf(light!).keys()].sort());
+		// Without this the browser would draw its own parts for the other scheme.
+		expect(css).toContain('color-scheme: light dark;');
+		// Colours have a name, and only the names are used.
+		expect(css.replace(/--[a-z]+: #[0-9a-f]{6};/g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl|color:(?! var\()/);
+		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--page)', 'background: var(--button)']);
+	});
+	it.each([['light', light!], ['dark', dark!]])('keep text and controls readable in the %s scheme', (_, part) => {
+		const colours = coloursOf(part);
+		const on = (name: string, ground: string) => contrast(colours.get(name)!, colours.get(ground)!);
+		for (const name of ['text', 'quiet', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(4.5);
+		expect(on('text', 'button')).toBeGreaterThanOrEqual(4.5);
+		// The edge of a field, and the outline of what has the focus.
+		for (const name of ['control', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(3);
 	});
 	it('contain no motion', () => {
 		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
@@ -235,7 +244,9 @@ describe('the names of the game', () => {
 		}) };
 		const { body } = render(HintText, { props: { quest: { type: 'quest', id: '1' }, objective: { position: 0, hintArgs: null }, page } });
 		const parts = elements(elements(readHtml(body), 'p')[0]!, 'span').map((e) => [e.attributes.lang, textOf(e)]);
-		expect(parts).toEqual([['en', 'Bring'], ['ja', 'ランプ'], ['de', 'Lampe'], [undefined, `[${MESSAGES.en.gap.no_text}]`]]);
+		expect(parts).toEqual([['en', 'Bring'], ['ja', 'ランプ'], ['de', 'Lampe'], [undefined, `[${MESSAGES.en.gap.no_text}]`],
+			// Our own marks, not in a language of the game.
+			[undefined, `(${MESSAGES.en.inferredMark})`], [undefined, `(${MESSAGES.en.incompleteMark})`]]);
 	});
 });
 

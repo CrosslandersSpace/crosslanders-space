@@ -52,6 +52,9 @@ const SYSTEM = {
 	emotes: 'emote'
 } as const satisfies Record<ItemSection, keyof ItemSystems>;
 const ROWS_PER_PAGE = 50;
+/** Entries that take many lines each, so that a page stays readable on a phone. */
+const LONG_ROWS_PER_PAGE = 20;
+const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials'];
 
 /** An offering can have dozens of recipients: a list counts them, the page of the item names them. */
 export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & {
@@ -80,6 +83,20 @@ export const offeringRow = (o: Offering[number]): OfferingRow => ({
 	suitability: o.suitability && mapClaim(o.suitability, ({ minLevel, maxLevel }) => ({ minLevel, maxLevel }))
 });
 
+/**
+ * One page of the items with this system, those without a name after all others, and otherwise in the
+ * order of the export. For a system of which there are few.
+ */
+async function namedFirst(source: PageSource, system: keyof ItemSystems, locale: Locale, offset: number, size: number) {
+	const { total } = await source.systemItems(system, 0, 0);
+	const { rows } = await source.systemItems(system, 0, total);
+	const refs = rows.map(({ id }) => ({ type: 'item' as const, id }));
+	const { texts } = await source.words({ own: [], named: refs, labels: [], kinds: [] }, locale);
+	const named = new Set(texts.map((t) => t.ref.id));
+	const ordered = [...rows.filter((r) => named.has(r.id)), ...rows.filter((r) => !named.has(r.id))];
+	return { total, rows: ordered.slice(offset, offset + size) };
+}
+
 async function readSection(
 	source: PageSource,
 	section: Section,
@@ -102,7 +119,9 @@ async function readSection(
 		const own = rows.map(({ type, id }) => ({ type, id }));
 		return { kind: 'section', section, records: rows, paging, texts: await textsOf(source, rows, own, locale) };
 	}
-	const { total, rows } = await source.systemItems(SYSTEM[section], offset, size);
+	const { total, rows } = await (section === 'emotes'
+		? namedFirst(source, SYSTEM[section], locale, offset, size)
+		: source.systemItems(SYSTEM[section], offset, size));
 	const paging = pagingOf(total, page, size);
 	if (!paging) return null;
 	const found = rows.map(({ id, systems }) => ({ ref: { type: 'item' as const, id }, systems }));
@@ -123,7 +142,7 @@ export async function readWithSections(
 	locale: Locale,
 	page: number,
 	list: string | null,
-	size = ROWS_PER_PAGE
+	size?: number
 ): Promise<{ content: PageContent | SectionContent | null; sections: SectionLink[] }> {
 	const offered: { key: Section; count: number }[] = [];
 	for (const key of VIEW_SECTIONS[view.id] ?? []) {
@@ -139,6 +158,6 @@ export async function readWithSections(
 	if (offered.length === 0) return { content: own, sections: [] };
 	const hasOwn = (own ?? (await readPage(source, view, null, locale)))?.kind !== 'not_connected';
 	const chosen = named ?? (list === null && !hasOwn ? offered[0] : undefined);
-	const content = chosen ? await readSection(source, chosen.key, locale, page, size) : own;
+	const content = chosen ? await readSection(source, chosen.key, locale, page, size ?? (LONG_ROWS.includes(chosen.key) ? LONG_ROWS_PER_PAGE : ROWS_PER_PAGE)) : own;
 	return { content, sections: [...(hasOwn ? [{ key: null, count: null }] : []), ...offered] };
 }

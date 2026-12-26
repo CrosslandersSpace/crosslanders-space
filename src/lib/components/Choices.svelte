@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 
 	/** Links to parts of a list. `key` names the part in the address, null is the whole list. */
@@ -30,7 +31,7 @@
 			{#each choices as c (c.key)}
 				<li>
 					<a href="{here}?list={c.key}" aria-current={c.key === selected ? 'page' : undefined}
-						><GameText word={c.word} otherwise={c.otherwise} {page} /> ({c.count})</a
+						><GameText word={c.word} otherwise={c.otherwise} {page} /> <Digits text={`(${c.count})`} {page} /></a
 					>
 				</li>
 			{/each}

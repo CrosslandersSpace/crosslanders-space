@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { legendOf, sameSureness, type Sureness } from '../claims.ts';
+	import { hasGaps } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
 	import GuidanceList from './GuidanceList.svelte';
@@ -70,7 +71,10 @@
 				all.some((v) => v.contribution?.value?.rewards) ? m.rawNote : ''
 			];
 		}
-		if (content.section === 'roles') return [m.rolePermissionsNote];
+		if (content.section === 'roles') {
+			const shown = content.roles.flatMap((r) => [[r, 'description'] as const, ...(r.role.value?.permissions ? [[r, 'permissions'] as const] : [])]);
+			return [m.rolePermissionsNote, hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : ''];
+		}
 		if (content.section === 'resources')
 			return [
 				content.rows.some((r) => r.systems.resource?.some((s) => s.classes.value?.some((c) => 'gap' in page.labelOf(c)))) ? m.namelessClass : ''

@@ -2,6 +2,7 @@
 	import type { WebRecipe } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Digits from './Digits.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -11,7 +12,7 @@
 	const several = $derived(recipe.options.length > 1);
 </script>
 
-<p>{m.output}: <TargetLink target={recipe.output} {page} /> {quantityText(recipe.outputQuantity, m)}</p>
+<p>{m.output}: <TargetLink target={recipe.output} {page} /> <Digits text={quantityText(recipe.outputQuantity, m)} {page} /></p>
 {#if several}<p>{m.recipeWays(recipe.options.length)}</p>{/if}
 {#each recipe.options as option, i (option.option)}
 	<svelte:element this={`h${level}`}>{m.costs}{several ? ` (${i + 1})` : ''}</svelte:element>

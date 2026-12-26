@@ -3,6 +3,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
+	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -29,7 +30,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-<h2>{m.search.results}{#if !content.tooLong}: {m.search.count(content.total)}{/if}</h2>
+<h2>{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
 {#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.tooLong}

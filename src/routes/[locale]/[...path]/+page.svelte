@@ -8,7 +8,7 @@
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
-	import Progression from '../../../lib/components/Progression.svelte';
+	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
@@ -66,9 +66,7 @@
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
 			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
-			{#each content.progressions as progression (progression.id)}
-				<Progression {progression} {page} />
-			{/each}
+			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
 		{:else}
@@ -99,12 +97,10 @@
 				{#if content.currencies.length > 0}
 					<Currencies lists={content.currencies} selected={content.selected} {here} {page} />
 				{/if}
-				{#each content.records as record, i (`${content.paging.page}/${i}`)}
-					{#if record.type === 'progression'}
-						<Progression progression={record} listed {page} />
-					{:else}
-						<RecordCard {record} {page} />
-					{/if}
+				<!-- A list has one type of record. -->
+				<ProgressionList progressions={content.records.filter((r) => r.type === 'progression')} listed {page} />
+				{#each content.records.filter((r) => r.type !== 'progression') as record, i (`${content.paging.page}/${i}`)}
+					<RecordCard {record} {page} />
 				{/each}
 			{/if}
 			<PageLinks paging={content.paging} label={title} hrefOf={(n) => `${here}?${list}page=${n}`} {m} />
