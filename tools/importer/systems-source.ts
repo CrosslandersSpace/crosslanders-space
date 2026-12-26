@@ -30,7 +30,7 @@ import { Rejected } from './problems.ts';
  * A value with its state. `not_recorded` is not among the states: it holds the package. The fields
  * of the value are all null when there is none; `systems.ts` checks that.
  */
-const claimed = <S extends Record<string, Decoder<unknown>>>(shape: S) =>
+export const claimed = <S extends Record<string, Decoder<unknown>>>(shape: S) =>
 	object({
 		state: oneOf([...CLAIM_STATES, ...EMPTY_CLAIM_STATES]),
 		reasons: list(key),
@@ -44,21 +44,21 @@ const flag: Decoder<boolean> = (v, at, ctx) => {
 	return v;
 };
 
-const referenceState = oneOf(['resolved', 'unavailable', 'unresolved']);
+export const referenceState = oneOf(['resolved', 'unavailable', 'unresolved']);
 const itemRef = object({ item_id: nullable(id), reference_state: referenceState });
 const recipientRef = { recipient_id: nullable(id), reference_state: referenceState };
 const tagState = oneOf(['resolved', ...LABEL_GAPS]);
 const tag = { reference_state: tagState, tag: nullable(key) };
 const tagRefs = nullable(list(object(tag)));
 
-const thing = {
+export const thing = {
 	item_id: nullable(id),
 	reference_state: nullable(referenceState),
 	choice: nullable(list(itemRef)),
 	tag_refs: list(object({ role: oneOf(TAG_ROLES), ...tag }))
 };
 const cost = object({ ...thing, quantity: nullable(count) });
-const entry = object({ ...thing, entry_quantity: nullable(count) });
+export const entry = object({ ...thing, entry_quantity: nullable(count) });
 const options = nullable(list(list(cost)));
 
 const name = claimed({ name_key: nullable(key) });
@@ -213,8 +213,8 @@ export const systemDatasets = {
 	})
 };
 export type SystemDataset = keyof typeof systemDatasets;
-/** Older packages are complete without these. */
-export const SYSTEMS_SCHEMA = 55;
+/** Older packages are complete without these. The checker of the export has the same limit. */
+export const SYSTEMS_SCHEMA = 58;
 
 export type CostSource = Decoded<typeof cost>;
 export type EntrySource = Decoded<typeof entry>;

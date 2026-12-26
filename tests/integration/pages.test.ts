@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import { isGuidance } from '../../src/lib/contracts/guidance.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type {
 	EntityRef,
@@ -13,6 +14,7 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../src/lib/contracts/web.ts';
+import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
@@ -31,7 +33,7 @@ import { importPackage, type ImportReport } from '../../tools/importer/import.ts
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
-import { withSystems } from '../fixtures/systems.ts';
+import { withGuidance } from '../fixtures/guidance.ts';
 
 let db: PGlite;
 beforeAll(async () => {
@@ -77,8 +79,10 @@ async function imported(change: (f: Fixture) => void = withStates): Promise<WebP
 }
 /** With the systems, the values of objectives, and an errand that has them too. */
 const complete = (f: Fixture) => {
-	withSystems(f);
+	withGuidance(f);
+	const { schema_version } = f.manifest;
 	withValues(f);
+	f.manifest.schema_version = schema_version;
 	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
 };
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
@@ -141,6 +145,14 @@ function large(): WebProjection {
 	for (const { id } of roles)
 		for (const t of sample.texts)
 			if (t.ref.type === 'guild_role' && t.ref.id === role.id) texts.push({ ...t, ref: { type: 'guild_role', id } });
+	for (const e of sample.entities) {
+		if (!isGuidance(e)) continue;
+		for (const n of many(60, (i) => i)) {
+			const id = `9${e.id}${100 + n}`;
+			extra.push({ ...e, id });
+			texts.push(...sample.texts.filter((t) => t.ref.type === e.type && t.ref.id === e.id && n % 5).map((t) => ({ ...t, ref: { type: e.type, id } })));
+		}
+	}
 	extra.push(...roles, ...offered);
 	return {
 		...sample,
@@ -374,7 +386,7 @@ describe('the searches', () => {
 		const addresses = [
 			...['', ...q, ...conditions, ...conditions.map((c) => `q=2&${c}`)].map((query) => `items?${query}`),
 			...['', ...q, 'q=e&type=nonsense'].map((query) => `search?${query}`),
-			...['item', 'quest', 'character', 'recipe'].flatMap((type) => ['', 'q=e', 'q=2'].map((t) => `search?${t}&type=${type}`))
+			...SEARCH_TYPES.flatMap((type) => ['', 'q=e', 'q=2'].map((t) => `search?${t}&type=${type}`))
 		];
 		let pages = 0;
 		for (const locale of locales)
@@ -525,7 +537,7 @@ describe('the searches', () => {
 describe('the lists of game systems', () => {
 	const addresses = [
 		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/en/${v.path}`),
-		...VIEWS.filter((v) => ['G07', 'G08', 'G09', 'G12'].includes(v.id)).flatMap((v) => SECTIONS.map((s) => `/en/${v.path}?list=${s}`))
+		...VIEWS.filter((v) => ['G07', 'G08', 'G09', 'G10', 'G11', 'G12', 'G13', 'G15'].includes(v.id)).flatMap((v) => SECTIONS.map((s) => `/en/${v.path}?list=${s}`))
 	];
 	type Shown = { sections: { key: string | null }[]; content: unknown };
 	const shown = async (address: string) =>

@@ -133,6 +133,10 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 	G04: 'quest',
 	G05: 'character',
 	G07: 'recipe',
+	G10: 'tournament',
+	G11: 'landmark',
+	G13: 'tutorial',
+	G15: 'announcement',
 	I01V: 'item',
 	I02V: 'item'
 };

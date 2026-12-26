@@ -4,6 +4,7 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -12,6 +13,7 @@
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
+	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -51,7 +53,7 @@
 	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
 	/** The name of a recipe is partly a word of the interface. */
 	const lang = $derived(
-		word && content.kind === 'entity' && content.entity.type !== 'recipe'
+		word && content.kind === 'entity' && content.entity.type !== 'recipe' && !word.ours
 			? (word.fallback ?? data.locale)
 			: undefined
 	);
@@ -65,7 +67,9 @@
 		<p>{m.notConnected}</p>
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
-		{#if content.kind === 'entity'}
+		{#if content.kind === 'entity' && isGuidance(content.entity)}
+			<GuidanceRecord record={content.entity} {page} />
+		{:else if content.kind === 'entity'}
 			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
 			{#each content.progressions as progression (progression.id)}
 				<Progression {progression} {page} />

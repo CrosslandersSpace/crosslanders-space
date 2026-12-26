@@ -22,6 +22,8 @@ import type {
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
+import { projectGuidance } from './guidance.ts';
+import { hasClientMarkup, plainText } from './markup.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
 	isQuestKindWord,
@@ -35,6 +37,7 @@ import {
 	type TagRefs,
 	type ValueTargetSource
 } from './source.ts';
+import type { Resolver } from './claims.ts';
 import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
@@ -92,14 +95,10 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 	if (hasUnfinishedMarker(text)) return 'marked_unfinished';
 	if (/\[DO NOT TRANSLATE\]/i.test(text) || internal.has(digest(text))) return 'marked_internal';
 	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
+	if (hasClientMarkup(text)) return 'damaged_markup';
 	// The export does not say what fills a placeholder; its name is internal.
 	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
 	return null;
-}
-
-/** Formatting and inline images are the game's own markup; only the words are kept. */
-export function plainText(text: string): string {
-	return text.replace(/<\/?[A-Za-z][^<>]*>|<\/>/g, '').trim();
 }
 
 type TextTarget = { ref: EntityRef; part: TextRow['part'] };
@@ -134,6 +133,10 @@ export function project(
 	register('progression', source.progressions, 'progressions');
 	register('collection', source.collections, 'collections');
 	register('guild_role', source.guild_roles, 'guild_roles');
+	register('landmark', source.landmarks, 'landmarks');
+	register('tournament', source.tournaments, 'tournaments');
+	register('tutorial', source.tutorials, 'tutorials');
+	register('announcement', source.announcements, 'announcements');
 
 	/** For fields without a stated reference state: derived from the ID and the package only. */
 	const byId = (
@@ -362,7 +365,7 @@ export function project(
 		return publicItems(ids, where);
 	};
 
-	const systems = projectSystems(source, {
+	const resolver: Resolver = {
 		target: (state, id, where, ...allowed) => {
 			if (state === null && id !== null) throw new Rejected('reference_contradicts_its_state', where);
 			return byIdState(state, id, false, where, ...allowed);
@@ -370,9 +373,11 @@ export function project(
 		label: labelRef,
 		typeOf: (id) => types.get(id),
 		problems
-	});
+	};
+	const systems = projectSystems(source, resolver);
+	const guidance = projectGuidance(source, resolver);
 
-	const entities: WebEntity[] = [...systems.guildRoles];
+	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
 
 	for (const item of source.items) {
 		const own = systems.item(item.id, item);
@@ -650,8 +655,13 @@ export function project(
 		progression_levels: { name: 'name', title: 'title', description: 'description' },
 		objectives: { hint: 'hint' },
 		festivals: { name: 'name' },
-		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' }
+		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' },
+		landmarks: { name: 'name' },
+		tournaments: { name: 'name', description: 'description' },
+		announcements: { title: 'title', description: 'description', button: 'button' }
 	};
+	/** Datasets whose texts may keep gaps that nobody can fill here. A name never does. */
+	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.
 	const internalKeys = new Set<string>();
 	for (const list of texts.values())
@@ -688,10 +698,11 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const clean = plainText(t.text);
+			const clean = plainText(t.text, locale);
 			const gaps = splitGaps(clean);
-			// Hints and descriptions of roles keep their gaps; what is left between them is checked like any text.
-			const isTemplate = (t.dataset === 'objectives' || t.dataset === 'guild_roles') && gaps.length > 1;
+			// Hints, texts of roles and of the guidance records keep their gaps; what is left between them is checked like any text.
+			const isTemplate =
+				(t.dataset === 'objectives' || t.dataset === 'guild_roles' || (withGaps.has(t.dataset) && t.field !== 'name')) && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
 			const textState = t.text_state ?? null;
 			const displayState =
@@ -720,13 +731,15 @@ export function project(
 				else labels.push({ label, locale, text: clean });
 				continue;
 			}
-			const field = Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined;
+			const message = t.dataset === 'tutorials' ? guidance.message(t.id, t.field) : undefined;
+			const field = message?.field ?? (Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined);
 			if (field === undefined) {
 				withhold('unknown_field');
 				problems.hold('unknown_text_field', `localization/${locale}`);
 				continue;
 			}
-			const targets = owners.get(`${t.dataset}|${t.id}`);
+			const owned = owners.get(`${t.dataset}|${t.id}`);
+			const targets = message ? owned?.map((o) => ({ ...o, part: message.part })) : owned;
 			if (!targets) {
 				withhold('owner_not_published');
 				continue;

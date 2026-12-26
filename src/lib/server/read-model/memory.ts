@@ -7,16 +7,14 @@ import type {
 	LabelRef,
 	LabelRow,
 	TemplateRow,
-	WebCollection,
 	WebEntity,
 	WebProjection,
-	WebQuest,
-	WebRecipe
+	WebQuest
 } from '../../contracts/web.ts';
 import { cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { EntityFacts, PageSource, Words, WordsWanted } from './source.ts';
+import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -113,8 +111,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			for (const { questKind } of quests) counts[questKind] = (counts[questKind] ?? 0) + 1;
 			return counts;
 		},
-		records: async (type, offset, limit) => {
-			const all = published.entities.filter((e): e is WebRecipe | WebCollection => e.type === type);
+		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
+			const all = published.entities.filter((e): e is Extract<WebEntity, { type: T }> => e.type === type);
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
 		progressions: async () => progressions,
@@ -146,10 +144,6 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				const own = e.type === 'item' ? e.systems?.[system] : undefined;
 				return own === undefined ? [] : [{ id: e.id, systems: { [system]: own } as ItemSystems }];
 			});
-			return { total: all.length, rows: all.slice(offset, offset + limit) };
-		},
-		guildRoles: async (offset, limit) => {
-			const all = published.entities.filter((e) => e.type === 'guild_role');
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
 		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),

@@ -307,7 +307,7 @@ describe('the common search', () => {
 	it('answers for the page, with the errands marked and names only', async () => {
 		const content = (await read('q=sample'))!;
 		expect(content.results.map((r) => `${r.ref.type} ${r.ref.id}`)).toEqual([
-			'item 1', 'item 2', 'character 3', 'quest 4', 'quest 5', 'recipe 7'
+			'item 1', 'item 2', 'character 3', 'quest 4', 'quest 5', 'recipe 7', 'landmark 15', 'tournament 16', 'tournament 17'
 		]);
 		expect(content.texts.errands).toEqual(['4']);
 		expect(content.results.find((r) => r.ref.id === '4')).toMatchObject({ quest: { questKind: 'errand', giver: null } });
@@ -324,7 +324,7 @@ describe('the common search', () => {
 			expect(await read(query, 2), query).toBeNull();
 		}
 		expect(await read('q=zzz')).toMatchObject({ total: 0, tooLong: false, ignored: false });
-		expect(await read('q=sample&type=progression')).toMatchObject({ total: 6, ignored: true, conditions: { type: null } });
+		expect(await read('q=sample&type=progression')).toMatchObject({ total: 9, ignored: true, conditions: { type: null } });
 	});
 
 	it('keeps its conditions in the address', () => {

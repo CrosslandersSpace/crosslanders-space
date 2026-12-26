@@ -24,7 +24,18 @@ export const systemsEn = {
 		not_a_beacon_offering: 'It is not an offering for a beacon.',
 		server_award_unverified: 'What the game really gives is not confirmed.',
 		several_season_tags: 'It has several season tags.',
-		several_rarity_tags: 'It has several rarities.'
+		several_rarity_tags: 'It has several rarities.',
+		condition_on_submitted_item_inferred: 'That this is a condition on what is handed in was inferred.',
+		condition_set_not_resolved: 'How the conditions combine was not worked out.',
+		other_requirements_not_read: 'There may be other requirements that were not read.',
+		no_condition_given: 'No condition is stated.',
+		place_meaning_inferred: 'Whether a number is a place or a share of the participants was inferred.',
+		no_rewards_given: 'No rewards are stated.',
+		reward_table_not_in_config: 'A list of rewards is named but was not found.',
+		target_without_crosslanders_id: 'Something is named that this site does not know.',
+		description_and_hint_not_told_apart: 'The game files do not say which text describes and which one is a hint.',
+		condition_types_not_understood: 'There are conditions, but what they mean is not understood.',
+		no_condition: 'No condition is stated.'
 	},
 	/** In a line of its own a gap gets the full sentence, behind a title this short one. */
 	notStated: 'Not stated in the game files.',
@@ -34,7 +45,7 @@ export const systemsEn = {
 	name: 'Name',
 	nav: 'Parts of this page',
 	/** What a view shows besides these lists. */
-	base: { G07: 'Recipes', G08: 'Levels', G09: 'Levels' } as Record<string, string>,
+	base: { G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
 	sections: {
 		resources: 'Resources',
 		harvest: 'Places to gather',
@@ -42,7 +53,11 @@ export const systemsEn = {
 		houses: 'House expansions',
 		roles: 'Guild roles',
 		offerings: 'Offerings',
-		emotes: 'Emotes'
+		emotes: 'Emotes',
+		tournaments: 'Tournaments',
+		landmarks: 'Landmarks',
+		tutorials: 'Tutorials',
+		announcements: 'Texts of announcements'
 	},
 	titles: {
 		building: 'Building',
@@ -157,7 +172,18 @@ export const systemsJa: SystemsMessages = {
 		not_a_beacon_offering: 'ビーコンへの供物ではありません。',
 		server_award_unverified: '実際に得られるものは未確認です。',
 		several_season_tags: '季節の分類が複数あります。',
-		several_rarity_tags: 'レア度が複数あります。'
+		several_rarity_tags: 'レア度が複数あります。',
+		condition_on_submitted_item_inferred: '提出物に対する条件であることは推定です。',
+		condition_set_not_resolved: '条件の組み合わせ方は解釈できていません。',
+		other_requirements_not_read: 'ほかに読み取っていない条件がある可能性があります。',
+		no_condition_given: '条件の記載がありません。',
+		place_meaning_inferred: '数値が順位と参加者に対する割合のどちらを表すかは推定です。',
+		no_rewards_given: '報酬の記載がありません。',
+		reward_table_not_in_config: '報酬の一覧が指定されていますが、見つかっていません。',
+		target_without_crosslanders_id: 'このサイトで把握していないものが指定されています。',
+		description_and_hint_not_told_apart: 'どの文章が説明でどれがヒントかは、ゲームデータでは区別できません。',
+		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
+		no_condition: '条件の記載がありません。'
 	},
 	notStated: 'ゲームデータに記載がありません。',
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
@@ -165,7 +191,7 @@ export const systemsJa: SystemsMessages = {
 	settings: (n) => `ゲームデータの${n}件の設定で共通です。`,
 	name: '名称',
 	nav: 'このページの内容',
-	base: { G07: 'レシピ', G08: '段階', G09: '段階' },
+	base: { G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
 	sections: {
 		resources: '資源',
 		harvest: '採取元',
@@ -173,7 +199,11 @@ export const systemsJa: SystemsMessages = {
 		houses: '家の拡張',
 		roles: 'ギルドの役職',
 		offerings: '供物',
-		emotes: 'エモート'
+		emotes: 'エモート',
+		tournaments: '大会',
+		landmarks: 'ランドマーク',
+		tutorials: 'チュートリアル',
+		announcements: '告知の文面'
 	},
 	titles: {
 		building: '建築',

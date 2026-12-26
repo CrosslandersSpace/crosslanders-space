@@ -37,6 +37,7 @@ import {
 	type Decoded,
 	type Decoder
 } from './decode.ts';
+import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
@@ -460,7 +461,8 @@ export const DATASETS = {
 	reward_tables: rewardTables,
 	shops,
 	glossary,
-	...systemDatasets
+	...systemDatasets,
+	...guidanceDatasets
 };
 export type DatasetName = keyof typeof DATASETS;
 
@@ -471,10 +473,14 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	resources: SYSTEMS_SCHEMA,
 	harvest_sources: SYSTEMS_SCHEMA,
 	offerings: SYSTEMS_SCHEMA,
-	guild_roles: SYSTEMS_SCHEMA
+	guild_roles: SYSTEMS_SCHEMA,
+	landmarks: GUIDANCE_SCHEMA,
+	tournaments: GUIDANCE_SCHEMA,
+	tutorials: GUIDANCE_SCHEMA,
+	announcements: GUIDANCE_SCHEMA
 };
 /** The newest schema whose export was checked against these definitions. */
-export const VERIFIED_SCHEMA = 55;
+export const VERIFIED_SCHEMA = 57;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

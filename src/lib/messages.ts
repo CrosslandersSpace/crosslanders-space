@@ -1,4 +1,5 @@
 import type { Locale } from './contracts/locales.ts';
+import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
@@ -29,14 +30,30 @@ const en = {
 	conditional: 'a condition is named too; how it applies is not confirmed',
 	candidate: 'possible through a condition',
 	systems: systemsEn,
+	guidance: guidanceEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
 		type: 'Type',
 		allTypes: 'All types',
 		/** Of one result. An errand is a quest with a page of its own kind. */
-		types: { item: 'Item', quest: 'Quest', errand: 'Errand', character: 'Person', recipe: 'Recipe' },
-		typeFilter: { item: 'Items', quest: 'Quests and errands', character: 'People', recipe: 'Recipes' },
+		types: {
+			item: 'Item',
+			quest: 'Quest',
+			errand: 'Errand',
+			character: 'Person',
+			recipe: 'Recipe',
+			landmark: 'Landmark',
+			tournament: 'Tournament'
+		},
+		typeFilter: {
+			item: 'Items',
+			quest: 'Quests and errands',
+			character: 'People',
+			recipe: 'Recipes',
+			landmark: 'Landmarks',
+			tournament: 'Tournaments'
+		},
 		enter: 'Enter a name or part of a name.',
 		items: 'Search items',
 		text: 'Name or part of a name, in any language of the game',
@@ -260,13 +277,29 @@ const ja: Messages = {
 	conditional: '条件も指定されています。適用のしかたは未確認です',
 	candidate: '条件による候補',
 	systems: systemsJa,
+	guidance: guidanceJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',
 		type: '種類',
 		allTypes: 'すべての種類',
-		types: { item: 'アイテム', quest: 'クエスト', errand: 'お使い', character: '人物', recipe: 'レシピ' },
-		typeFilter: { item: 'アイテム', quest: 'クエスト・お使い', character: '人物', recipe: 'レシピ' },
+		types: {
+			item: 'アイテム',
+			quest: 'クエスト',
+			errand: 'お使い',
+			character: '人物',
+			recipe: 'レシピ',
+			landmark: 'ランドマーク',
+			tournament: '大会'
+		},
+		typeFilter: {
+			item: 'アイテム',
+			quest: 'クエスト・お使い',
+			character: '人物',
+			recipe: 'レシピ',
+			landmark: 'ランドマーク',
+			tournament: '大会'
+		},
 		enter: '名称またはその一部を入力してください。',
 		items: 'アイテムを検索',
 		text: '名称またはその一部(ゲームのどの言語でも可)',

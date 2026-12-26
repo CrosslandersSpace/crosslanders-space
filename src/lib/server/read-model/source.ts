@@ -1,5 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
-import type { ItemSystems, WebGuildRole } from '../../contracts/systems.ts';
+import type { GuidanceType } from '../../contracts/guidance.ts';
+import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	Acquisition,
 	EntityRef,
@@ -7,12 +8,10 @@ import type {
 	LabelRef,
 	Objective,
 	Target,
-	WebCollection,
 	WebEntity,
 	WebItem,
 	WebProgression,
 	WebQuest,
-	WebRecipe,
 	WebRelease,
 	WebShop
 } from '../../contracts/web.ts';
@@ -53,6 +52,8 @@ export type ResultFacts = {
 	quest: Pick<WebQuest, 'questKind' | 'giver'> | null;
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
+/** Types whose records a list shows in full. */
+export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
 export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
 /** `own`: all their texts. `named`: only their names. */
 export type WordsWanted = { own: EntityRef[]; named: EntityRef[]; labels: number[]; kinds: string[] };
@@ -82,13 +83,12 @@ export interface PageSource {
 		limit: number
 	): Promise<{ total: number; named: number; ids: string[] }>;
 	questKinds(): Promise<Partial<Record<WebQuest['questKind'], number>>>;
-	records(type: 'recipe' | 'collection', offset: number, limit: number): Promise<Cut<WebRecipe | WebCollection>>;
+	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
 	errandOutline(): Promise<{ id: string; list: LabelRef }[]>;
 	errands(ids: string[]): Promise<ErrandList['errands']>;
 	/** Items that have this system, each with this one only. */
 	systemItems(system: keyof ItemSystems, offset: number, limit: number): Promise<Cut<{ id: string; systems: ItemSystems }>>;
-	guildRoles(offset: number, limit: number): Promise<Cut<WebGuildRole>>;
 	shopOutline(): Promise<ShopOutline[]>;
 	shops(positions: number[]): Promise<WebShop[]>;
 }

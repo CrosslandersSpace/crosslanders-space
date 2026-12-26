@@ -25,7 +25,18 @@ export const CLAIM_REASONS = [
 	'not_a_beacon_offering',
 	'server_award_unverified',
 	'several_season_tags',
-	'several_rarity_tags'
+	'several_rarity_tags',
+	'condition_on_submitted_item_inferred',
+	'condition_set_not_resolved',
+	'other_requirements_not_read',
+	'no_condition_given',
+	'place_meaning_inferred',
+	'no_rewards_given',
+	'reward_table_not_in_config',
+	'target_without_crosslanders_id',
+	'description_and_hint_not_told_apart',
+	'condition_types_not_understood',
+	'no_condition'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 

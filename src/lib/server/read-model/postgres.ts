@@ -300,7 +300,6 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'',
 				[system, offset, limit]
 			))!,
-		guildRoles: (offset, limit) => recordsOf('guild_role', offset, limit),
 		shopOutline: () =>
 			list(
 				`jsonb_build_object('position', position, 'currencies', currencies, 'stock', jsonb_build_object('length', offers))`,

@@ -188,8 +188,12 @@ describe('a package', () => {
 		expect(JSON.stringify(projection)).not.toMatch(/"systems"|"festival"|guild_role/);
 	});
 
-	it('of schema 55 is not', async () => {
-		const { report } = await load((f) => delete f.datasets.offerings);
+	it('of a schema before 58 may lack one of them, and of schema 58 not', async () => {
+		expect((await load((f) => delete f.datasets.offerings)).report.status).toBe('accepted');
+		const { report } = await load((f) => {
+			f.manifest.schema_version = 58;
+			delete f.datasets.offerings;
+		});
 		expect(report.issues[0]).toMatchObject({ level: 'rejected', code: 'missing_dataset', where: 'offerings' });
 	});
 

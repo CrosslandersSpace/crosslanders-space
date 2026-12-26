@@ -4,10 +4,11 @@
  * Every string in a record is an ID made of digits or a word of a closed list below. Text for
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
+import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 12;
+export const PROJECTION_VERSION = 13;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -16,7 +17,11 @@ export const ENTITY_TYPES = [
 	'recipe',
 	'progression',
 	'collection',
-	'guild_role'
+	'guild_role',
+	'landmark',
+	'tournament',
+	'tutorial',
+	'announcement'
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -355,11 +360,27 @@ export type WebEntity =
 	| WebRecipe
 	| WebProgression
 	| WebCollection
-	| WebGuildRole;
+	| WebGuildRole
+	| GuidanceEntity;
 
-export const TEXT_FIELDS = ['name', 'description', 'bio', 'gift_hint', 'hint', 'title', 'permissions'] as const;
+export const TEXT_FIELDS = [
+	'name',
+	'description',
+	'bio',
+	'gift_hint',
+	'hint',
+	'title',
+	'permissions',
+	/** What is written on the button of an announcement. */
+	'button',
+	/** One message of a tutorial, for each kind of input. */
+	'message_default',
+	'message_gamepad',
+	'message_keyboard',
+	'message_touch'
+] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
-export const TEXT_PARTS = ['objective', 'level'] as const;
+export const TEXT_PARTS = ['objective', 'level', 'message'] as const;
 
 export type TextRow = {
 	ref: EntityRef;

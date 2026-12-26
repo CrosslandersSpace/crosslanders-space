@@ -7,7 +7,11 @@ const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
 	item: 'I02V',
 	quest: 'G03',
 	character: 'G05',
-	recipe: 'G07'
+	recipe: 'G07',
+	tournament: 'G10',
+	landmark: 'G11',
+	tutorial: 'G13',
+	announcement: 'G15'
 };
 
 /** `errand`: a quest of an errand list. Its one page belongs to the errands, not to the quests. */

@@ -6,6 +6,7 @@ import type {
 	TextRow,
 	WebProjection
 } from '../../contracts/web.ts';
+import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
 
 /** Invented records that show every state in the shell. Replaced by the read model later. */
@@ -267,7 +268,8 @@ export const sample: WebProjection = {
 			character: { state: 'not_given' },
 			levels: [{ level: 1, points: amount(20), rewards: null, unlocks: [], quests: [] }],
 			festival: sampleFestival
-		}
+		},
+		...sampleGuidance
 	],
 	shops: [
 		{
@@ -299,14 +301,16 @@ export const sample: WebProjection = {
 		...text('progression', '8', 'title', 'Good neighbour', 'よき隣人', { kind: 'level', position: 2 }),
 		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット'),
 		...text('guild_role', '13', 'name', 'Sample Gardener', 'サンプルの庭師'),
-		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜')
+		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜'),
+		...sampleGuidanceTexts
 	],
 	templates: [
 		...hint('4', 0, ['Gather ', 0, '.'], [0, 'を集める。']),
 		...hint('4', 1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
 		...hint('5', 1, ['Bring a reed of ', 0, '.'], [0, 'の葦を届ける。']),
 		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: ['Tends ', null, ' beds.'] },
-		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] }
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] },
+		...sampleGuidanceTemplates
 	],
 	labels: [
 		{ label: 1, locale: 'en', text: 'Sample grade' },

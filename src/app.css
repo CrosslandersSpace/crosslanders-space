@@ -132,6 +132,9 @@ main > ul {
 	padding: 0 1rem 0.75rem;
 	margin: 1rem 0;
 }
+article dt {
+	font-weight: bold;
+}
 .paging {
 	display: flex;
 	flex-wrap: wrap;

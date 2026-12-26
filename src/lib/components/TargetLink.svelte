@@ -5,12 +5,11 @@
 
 	let { target, page }: { target: Target | LabelGap; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
-	const fallback = $derived(
-		target.state === 'resolved' ? page.wordOf(target.ref)?.fallback : null
-	);
+	const word = $derived(target.state === 'resolved' ? page.wordOf(target.ref) : null);
+	const fallback = $derived(word?.fallback);
 	/** The name of a recipe is partly a word of the interface. */
 	const lang = $derived(
-		target.state === 'resolved' && target.ref.type !== 'recipe' ? (fallback ?? page.locale) : undefined
+		target.state === 'resolved' && target.ref.type !== 'recipe' && !word?.ours ? (fallback ?? page.locale) : undefined
 	);
 </script>
 

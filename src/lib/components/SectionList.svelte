@@ -2,6 +2,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { OfferingRow, SectionContent } from '../server/read-model/systems.ts';
 	import ClaimState from './ClaimState.svelte';
+	import GuidanceList from './GuidanceList.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import RoleCard from './RoleCard.svelte';
 	import Slots from './Slots.svelte';
@@ -16,7 +17,11 @@
 		houses: 'house',
 		offerings: 'offering',
 		emotes: 'emote',
-		roles: null
+		roles: null,
+		tournaments: null,
+		landmarks: null,
+		tutorials: null,
+		announcements: null
 	} as const;
 	const levelsOf = ({ suitability }: OfferingRow) => {
 		const { minLevel = null, maxLevel = null } = suitability?.value ?? {};
@@ -27,8 +32,11 @@
 
 <h2>{m.sections[content.section]}</h2>
 <p class="note">{m.basis}</p>
-<p>{note ? m.notes[note] : m.rolePermissionsNote}</p>
-{#if content.section === 'roles'}
+{#if note}<p>{m.notes[note]}</p>{/if}
+{#if 'records' in content}
+	<GuidanceList records={content.records} {page} />
+{:else if content.section === 'roles'}
+	<p>{m.rolePermissionsNote}</p>
 	{#each content.roles as role (role.id)}<RoleCard {role} {page} />{/each}
 {:else if content.section === 'offerings'}
 	{#each content.offerings as o (o.ref.id)}
