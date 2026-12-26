@@ -13,12 +13,24 @@ export const connectTo =
 		// A lost connection also fails the query that is running; without a listener it would end the process.
 		client.on('error', () => {});
 		await client.connect();
+		let answers = true;
 		return {
+			// Never with a name: behind a pooler a prepared statement would stay for others, or be missing.
 			query: async <Row>(sql: string, parameters: unknown[] = []) => {
-				const { rows } = await client.query(sql, parameters);
-				return { rows: rows as Row[] };
+				try {
+					const { rows } = await client.query(sql, parameters);
+					return { rows: rows as Row[] };
+				} catch (error) {
+					// Without an answer the statement may still run, and the next one would wait behind it.
+					if (!(error instanceof pg.DatabaseError)) answers = false;
+					throw error;
+				}
 			},
-			// Closing ends the transaction. Nothing was written.
-			close: () => client.end()
+			// Nothing was written. A pooler gives the connection to the next request only when the
+			// transaction has ended, and with it the role and the settings; else it throws it away.
+			close: async () => {
+				if (answers) await client.query('rollback').catch(() => {});
+				await client.end();
+			}
 		};
 	};

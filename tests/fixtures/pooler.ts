@@ -1,0 +1,121 @@
+/**
+ * What a pooler in transaction mode does, over one connection of the server: whoever has a transaction
+ * open has the connection, and at its end the next one gets it as it is. Nothing is cleaned up between
+ * them. It speaks the protocol of PostgreSQL, so the real driver runs against it.
+ */
+import pg from 'pg';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
+
+/** Message to a client: the type, the length with itself, the content. */
+function message(type: string, content: Buffer): Buffer {
+	const head = Buffer.alloc(5);
+	head.write(type, 'latin1');
+	head.writeInt32BE(content.length + 4, 1);
+	return Buffer.concat([head, content]);
+}
+const READY = message('Z', Buffer.from('I'));
+const AUTHENTICATED = message('R', Buffer.alloc(4));
+
+/** Cuts a stream into whole messages. The first one of a client has no type. */
+function messages(startup: boolean, each: (type: string, whole: Buffer) => void): (data: Buffer) => void {
+	let rest: Buffer = Buffer.alloc(0);
+	return (data) => {
+		rest = Buffer.concat([rest, data]);
+		for (;;) {
+			const at = startup ? 0 : 1;
+			if (rest.length < at + 4) return;
+			const size = at + rest.readInt32BE(at);
+			if (rest.length < size) return;
+			const whole = rest.subarray(0, size);
+			rest = rest.subarray(size);
+			const type = startup ? '' : String.fromCharCode(whole[0]!);
+			startup = false;
+			each(type, whole);
+		}
+	};
+}
+
+export type Pooler = {
+	/** For the driver. The pooler asks for no password. */
+	url: string;
+	/** Clients that left in the middle of a transaction: a real pooler throws the connection away then. */
+	abandoned: number;
+	/** Times the connection went from one client to another. */
+	turns: number;
+	/** Names of prepared statements, which the next client would find or miss. */
+	prepared: string[];
+	close(): Promise<void>;
+};
+
+/** `address`: of the login that holds the one connection. */
+export async function openPooler(address: string): Promise<Pooler> {
+	const client = new pg.Client({ connectionString: address });
+	client.on('error', () => {});
+	await client.connect();
+	// The driver has done the login; from here on the connection belongs to the pooler.
+	const { stream: server } = (client as unknown as { connection: { stream: Socket } }).connection;
+	server.removeAllListeners('data');
+
+	let owner: Socket | null = null;
+	let last: Socket | null = null;
+	const queue: { client: Socket; data: Buffer }[] = [];
+	const serve = () => {
+		for (;;) {
+			const next = queue.findIndex((q) => owner === null || q.client === owner);
+			if (next < 0) return;
+			const [{ client, data }] = queue.splice(next, 1) as [(typeof queue)[number]];
+			if (last !== client) pooler.turns++;
+			owner = last = client;
+			server.write(data);
+		}
+	};
+	server.on(
+		'data',
+		messages(false, (type, whole) => {
+			const to = owner;
+			// Ready, and in no transaction: the next one's turn.
+			if (type === 'Z' && whole[5] === 'I'.charCodeAt(0)) owner = null;
+			to?.write(whole);
+			if (owner === null) serve();
+		})
+	);
+
+	const clients = new Set<Socket>();
+	const listener = createServer((client) => {
+		clients.add(client);
+		client.on('error', () => {});
+		client.on('close', () => {
+			clients.delete(client);
+			if (owner !== client) return;
+			pooler.abandoned++;
+			// Give the connection back to the server, which answers with the end of the transaction.
+			server.write(message('Q', Buffer.from('rollback\0')));
+		});
+		client.on(
+			'data',
+			messages(true, (type, data) => {
+				if (type === '') client.write(Buffer.concat([AUTHENTICATED, READY]));
+				else if (type === 'X') client.end();
+				else {
+					if (type === 'P' && data[5] !== 0) pooler.prepared.push(data.toString('utf8', 5, data.indexOf(0, 5)));
+					queue.push({ client, data });
+					serve();
+				}
+			})
+		);
+	});
+	await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
+	const { port } = listener.address() as AddressInfo;
+	const pooler: Pooler = {
+		url: `postgresql://visitor@127.0.0.1:${port}/pooled`,
+		abandoned: 0,
+		turns: 0,
+		prepared: [],
+		close: async () => {
+			for (const client of clients) client.destroy();
+			await new Promise((resolve) => listener.close(resolve));
+			server.destroy();
+		}
+	};
+	return pooler;
+}
