@@ -95,6 +95,11 @@ allowed as materialized (
 			)
 		))
 ),
+-- What the reader sees, read once: a common letter would look up thousands of names one by one.
+shown as materialized (
+	select s.entity_type::text as type, s.entity_id::text as id, s.search_key, s.written_in
+	from game.search_entry s where s.${OF_RELEASE} and s.locale = $4::text
+),
 target as (
 	select type, id, type as name_type, id as name_id
 	from best
@@ -110,8 +115,7 @@ hit as materialized (
 			when strpos(s.search_key, w.key) > 0 then 2 else 3 end as shown_rank
 	from target t
 	join best b on b.type = t.name_type and b.id = t.name_id
-	join game.search_entry s
-		on s.${OF_RELEASE} and s.locale = $4::text and s.entity_type = t.name_type and s.entity_id = t.name_id
+	join shown s on s.type = t.name_type and s.id = t.name_id
 	cross join lateral (select case when s.written_in = 'tr' then $2::text else $1::text end as key) w
 ),
 page as (
