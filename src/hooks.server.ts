@@ -3,11 +3,15 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { isLocale } from './lib/contracts/locales.ts';
 import { connectTo } from './lib/server/connect.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
+import type { CategoryCache } from './lib/server/read-model/store-search.ts';
+
+/** Kept between requests. Only label numbers and keys, and used only while their release is published. */
+const categories: CategoryCache = {};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const locale = event.params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
-	const data = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE)) : sampleReader;
+	const data = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
 	event.locals.data = data;
 	try {
 		const response = await resolve(event, {

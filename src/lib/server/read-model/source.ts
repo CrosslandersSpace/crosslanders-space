@@ -16,6 +16,7 @@ import type {
 	WebShop
 } from '../../contracts/web.ts';
 import type { ErrandList, PageTexts } from './read.ts';
+import type { NameSearch } from './search.ts';
 
 /** `list` names the relation list that `page` counts in; all others show their first page. */
 export type Window = { list: string | null; page: number; size: number };
@@ -41,6 +42,15 @@ export type EntityFacts = {
 	/** What a recipe makes. */
 	output: EntityRef | null;
 };
+/** What a line of a search result says besides the name. Whole records can be very long. */
+export type ResultFacts = {
+	ref: EntityRef;
+	/** Of an item: the ones with a label. */
+	categories: LabelRef[];
+	/** Of an item: each once, in any order. */
+	methods: Acquisition['method'][];
+	quest: Pick<WebQuest, 'questKind' | 'giver'> | null;
+};
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
 /** `own`: all their texts. `named`: only their names. */
@@ -55,6 +65,9 @@ export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds'>;
 export interface PageSource {
 	/** null: invented sample data. */
 	readonly release: WebRelease | null;
+	/** Finds by name, in the release of this source. */
+	readonly search: NameSearch;
+	resultFacts(refs: EntityRef[]): Promise<ResultFacts[]>;
 	/** Of items and quests, whose lists can be long. */
 	detail(ref: EntityRef, window: Window): Promise<ItemDetail | QuestDetail | undefined>;
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;

@@ -4,6 +4,7 @@ import {
 	CLASSIFICATION_KINDS,
 	type AcquisitionMethod,
 	type EntityRef,
+	type LabelRow,
 	type WebEntity,
 	type WebItem,
 	type WebProjection
@@ -30,16 +31,19 @@ export type Category = {
 	kind: WebItem['classification'][number]['kind'];
 	label: number;
 };
+export type Found = { total: number; hits: NameHit[] };
 /**
  * The search as the pages see it. A database can take the place of the index in memory: it has to
- * keep the order (exact, beginning, part, then ID) and to answer from one release.
+ * keep the order (exact, beginning, part, then ID).
  */
 export interface NameSearch {
+	/** The one release of all answers. Only good to tell whether two searches are in the same one. */
+	readonly release: string;
 	/**
 	 * `total` counts all hits. The order is complete, because no two types share an ID, so offsets
-	 * neither repeat nor skip anything. A recipe has no name of its own: it is found by its product.
+	 * neither repeat nor skip anything within one release. A recipe has no name of its own: it is found by its product.
 	 */
-	find(query: NameQuery): Promise<{ total: number; hits: NameHit[] }>;
+	find(query: NameQuery): Promise<Found>;
 	/** Of the items. */
 	categories(): Promise<Category[]>;
 }
@@ -73,7 +77,11 @@ function rank(keys: string, wanted: string): number {
 	return keys.includes(`\n${wanted}\n`) ? 0 : 1;
 }
 
-function categoriesOf({ entities, labels }: Pick<WebProjection, 'entities' | 'labels'>) {
+/**
+ * The categories in the order they are offered, and the key of each `<kind>|<label>`. `used` has the
+ * categories of the items in the order of the export, as often as they come.
+ */
+export function categoriesOf(used: Iterable<Omit<Category, 'key'>>, labels: LabelRow[]) {
 	const texts = new Map<number, Map<Locale, string>>();
 	for (const { label, locale, text } of labels) {
 		const known = texts.get(label) ?? new Map<Locale, string>();
@@ -81,11 +89,7 @@ function categoriesOf({ entities, labels }: Pick<WebProjection, 'entities' | 'la
 	}
 	const slug = (text: string | undefined) => (text === undefined ? '' : searchKey(text).replaceAll(' ', '-'));
 	const found = new Map<string, Omit<Category, 'key'>>();
-	for (const e of entities)
-		if (e.type === 'item')
-			for (const { kind, label } of e.classification)
-				if (label.state === 'resolved' && texts.has(label.label))
-					found.set(`${kind}|${label.label}`, { kind, label: label.label });
+	for (const { kind, label } of used) if (texts.has(label)) found.set(`${kind}|${label}`, { kind, label });
 	const namedAlike = Map.groupBy(found.values(), ({ kind, label }) => {
 		const words = texts.get(label)!;
 		return `${kind}:${slug(words.get('en') ?? LOCALES.map((l) => words.get(l)).find((t) => t !== undefined))}`;
@@ -95,12 +99,17 @@ function categoriesOf({ entities, labels }: Pick<WebProjection, 'entities' | 'la
 		for (const { kind, label } of group)
 			// Two of one kind with the same name are told apart by their name in another language.
 			keys.set(`${kind}|${label}`, group.length > 1 ? `${key}~${slug(texts.get(label)!.get('ja'))}` : key);
-	return { found, keys };
+	const categories = [...found]
+		.map(([id, category]) => ({ key: keys.get(id)!, ...category }))
+		.filter(({ key }, i, all) => all.findIndex((c) => c.key === key) === i)
+		.sort((a, b) => CLASSIFICATION_KINDS.indexOf(a.kind) - CLASSIFICATION_KINDS.indexOf(b.kind) || a.label - b.label);
+	return { categories, keys };
 }
 
 /** Reads all names once. Only what the projection has as a name can be found, so no withheld text. */
 export function createNameSearch(
-	projection: Pick<WebProjection, 'entities' | 'texts' | 'labels'>
+	projection: Pick<WebProjection, 'entities' | 'texts' | 'labels'>,
+	release = 'sample'
 ): NameSearch {
 	const names = new Map<string, Map<Locale, Name>>();
 	for (const { ref, part, field, locale, text } of projection.texts) {
@@ -112,7 +121,16 @@ export function createNameSearch(
 	}
 	const namesOf = (e: Searched) =>
 		names.get(e.type !== 'recipe' ? keyOf(e) : e.output.state === 'resolved' ? keyOf(e.output.ref) : '');
-	const { found, keys } = categoriesOf(projection);
+	const { categories, keys } = categoriesOf(
+		projection.entities.flatMap((e) =>
+			e.type === 'item'
+				? e.classification.flatMap(({ kind, label }) =>
+						label.state === 'resolved' ? { kind, label: label.label } : []
+					)
+				: []
+		),
+		projection.labels
+	);
 	const entries: Entry[] = [];
 	for (const e of projection.entities) {
 		if (!isSearched(e)) continue;
@@ -166,11 +184,6 @@ export function createNameSearch(
 		return result;
 	};
 
-	const categories = [...found]
-		.map(([id, category]) => ({ key: keys.get(id)!, ...category }))
-		.filter(({ key }, i, all) => all.findIndex((c) => c.key === key) === i)
-		.sort((a, b) => CLASSIFICATION_KINDS.indexOf(a.kind) - CLASSIFICATION_KINDS.indexOf(b.kind) || a.label - b.label);
-
 	const find = ({ text, types, categories: wanted, method, locale, offset, limit }: NameQuery) => {
 		const key = searchKey(text);
 		// Names in Turkish are compared by the Turkish key, all others by the general one.
@@ -198,6 +211,7 @@ export function createNameSearch(
 		};
 	};
 	return {
+		release,
 		find: async (query) => find(query),
 		categories: async () => categories
 	};

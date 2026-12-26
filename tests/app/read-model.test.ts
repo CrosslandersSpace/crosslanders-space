@@ -19,7 +19,7 @@ import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
-const { source } = model.sampleData;
+const source = model.sampleSource;
 const readPage = (...address: Parameters<typeof model.readPage> extends [unknown, ...infer Rest] ? Rest : never) =>
 	model.readPage(source, ...address);
 const viewOf = (id: Parameters<typeof model.viewOf>[1], entity: string) => model.viewOf(source, id, entity);
@@ -128,7 +128,7 @@ describe('read model', () => {
 			giver: i === 119 ? { state: 'unresolved' } : quest.giver
 		}));
 		const named = (id: string) => ({ ref: { type: 'quest', id }, part: null, field: 'name', locale: 'en', text: id }) as const;
-		const { source: many } = createMemorySource({
+		const many = createMemorySource({
 			...sample,
 			entities: [...sample.entities.filter((e) => e.type !== 'quest'), ...quests],
 			texts: quests.filter((q) => q.id !== '101').map((q) => named(q.id))

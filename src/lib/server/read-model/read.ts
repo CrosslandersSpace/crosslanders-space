@@ -150,7 +150,7 @@ const RECORDS: Partial<Record<View['id'], 'shop' | 'recipe' | 'collection'>> = {
 const PROGRESSION_VIEWS = new Set<View['id']>(['G08', 'G09', 'G10']);
 
 /** Only what the page shows: all texts of its own entities, and names and labels they refer to. */
-async function textsOf(source: PageSource, content: unknown, own: EntityRef[], locale: Locale): Promise<PageTexts> {
+export async function textsOf(source: PageSource, content: unknown, own: EntityRef[], locale: Locale): Promise<PageTexts> {
 	const mentions = mentionsIn(content, own);
 	const facts = factsByKey(await source.facts(allMentioned(mentions)));
 	const wanted = wordsWanted(mentions, facts);
@@ -292,7 +292,5 @@ export async function readPage(
 	return { kind: 'records', records, currencies: [], selected: null, paging, texts };
 }
 
-/** The invented data that the site shows until a store is connected. */
-export const sampleData = createMemorySource(sample);
-/** For the item search, which reads only the sample so far. */
-export const { published, entityOf, textsFor } = sampleData;
+/** The invented data that the site shows without a store. */
+export const sampleSource = createMemorySource(sample);

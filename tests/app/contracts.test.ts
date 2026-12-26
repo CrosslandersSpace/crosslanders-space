@@ -5,7 +5,7 @@ import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
 import { aimsAtCondition, quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
-import { readPage, sampleData } from '../../src/lib/server/read-model/read.ts';
+import { readPage, sampleSource } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
@@ -112,7 +112,7 @@ describe('hints', () => {
 	});
 	it('reach the page in the language of the reader or are marked', async () => {
 		const hints = async (locale: 'ja' | 'de') => {
-			const content = await readPage(sampleData.source, resolveView('guide/quests/4')!.view, '4', locale);
+			const content = await readPage(sampleSource, resolveView('guide/quests/4')!.view, '4', locale);
 			if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
 			const { entity, texts } = content;
 			const page = pageContext(locale, MESSAGES.en, texts);

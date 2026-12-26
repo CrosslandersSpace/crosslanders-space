@@ -15,12 +15,17 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
+import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
-import { createStoreReader, sampleReader } from '../../src/lib/server/read-model/reader.ts';
+import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import type { SiteSearchContent } from '../../src/lib/server/read-model/site-search.ts';
 import type { PageSource, SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
+import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
+import { load as loadView } from '../../src/routes/[locale]/[...path]/+page.server.ts';
+import { load as loadSearch } from '../../src/routes/[locale]/search/+page.server.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
@@ -140,7 +145,7 @@ function large(): WebProjection {
 
 /** Compares every page there is, and one behind each end. Returns how many exist. */
 async function compare(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
-	const { source: expected } = createMemorySource(projection);
+	const expected = createMemorySource(projection);
 	const reader = createStoreReader(async () => visitor(db));
 	const ids = [...new Set([...projection.entities.map((e) => e.id), '999999'])];
 	let pages = 0;
@@ -224,7 +229,7 @@ describe('one page', () => {
 
 	it('comes from one release, wherever another one is published during the request', async () => {
 		const [before, after] = await Promise.all(
-			[smallSample('1.0'), other()].map((p) => read(createMemorySource(p).source))
+			[smallSample('1.0'), other()].map((p) => read(createMemorySource(p)))
 		);
 		expect(before).not.toEqual(after);
 		let steps = 1;
@@ -290,6 +295,198 @@ describe('one page', () => {
 		expect([opened, closed]).toEqual([1, 1]);
 		expect(statements.length).toBeLessThanOrEqual(8);
 	});
+});
+
+type SearchPage = {
+	release: unknown;
+	content: SiteSearchContent | SearchContent;
+};
+type Refusal = { status: number; body: { outage?: string } };
+/** An address of a search, answered by its route. */
+async function open(data: Reader, address: string): Promise<SearchPage> {
+	const url = new URL(address, 'http://localhost');
+	const [locale, ...path] = url.pathname.slice(1).split('/');
+	const event = { params: { locale, path: path.join('/') }, url, locals: { data } } as never;
+	try {
+		return (await (path[0] === 'search' ? loadSearch(event) : loadView(event))) as unknown as SearchPage;
+	} finally {
+		await data.close();
+	}
+}
+const store = (between?: (sql: string) => void | Promise<void>, cache?: CategoryCache) =>
+	createStoreReader(async () => visitor(db, between), cache);
+const memory = (projection: WebProjection): Reader => {
+	const source = createMemorySource(projection);
+	return { read: (use) => use(source), close: async () => {} };
+};
+const pageOf = (address: string, page: number, release: string) =>
+	`${address}${address.includes('?') ? '&' : '?'}page=${page}&release=${release}`;
+
+describe('the searches', () => {
+	/** Follows every search to its end and one page further. Returns how many pages exist. */
+	async function compareSearches(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
+		const id = await publish(projection);
+		const expected = memory(projection);
+		const cache: CategoryCache = {};
+		const { categories } = (await open(expected, '/en/items')).content as SearchContent;
+		expect(categories.length).toBeGreaterThan(0);
+		const texts = ['', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
+		const q = texts.map((text) => `q=${encodeURIComponent(text)}`);
+		const conditions = [
+			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),
+			...['craft', 'buy', 'nonsense'].map((method) => `method=${method}`),
+			`category=${encodeURIComponent(categories[0]!.key)}&method=craft`,
+			'category=rarity:nothing'
+		];
+		const addresses = [
+			...['', ...q, ...conditions, ...conditions.map((c) => `q=2&${c}`)].map((query) => `items?${query}`),
+			...['', ...q, 'q=e&type=nonsense'].map((query) => `search?${query}`),
+			...['item', 'quest', 'character', 'recipe'].flatMap((type) => ['', 'q=e', 'q=2'].map((t) => `search?${t}&type=${type}`))
+		];
+		let pages = 0;
+		for (const locale of locales)
+			for (const address of addresses.map((a) => `/${locale}/${a}`))
+				for (let page = 1; ; page++) {
+					const wanted = await open(expected, pageOf(address, page, 'sample')).catch((e: Refusal) => e.status);
+					const found = await open(store(undefined, cache), pageOf(address, page, id)).catch((e: Refusal) => e.status);
+					if (typeof wanted === 'number' || typeof found === 'number') {
+						expect([address, page, found]).toEqual([address, page, wanted]);
+						expect(found).toBe(404);
+						break;
+					}
+					expect(found.content.release).toBe(id);
+					expect(JSON.stringify(found)).not.toContain('unavailable');
+					expect({ ...found, content: { ...found.content, release: '' } }, `${address} ${page}`).toEqual({
+						...wanted,
+						content: { ...wanted.content, release: '' }
+					});
+					pages++;
+				}
+		return pages;
+	}
+	it('give the same pages of the sample in every language', async () => {
+		expect(await compareSearches(smallSample('1.0'), LOCALES)).toBeGreaterThan(500);
+	}, 180_000);
+	it('give the same pages of an imported package', async () => {
+		expect(await compareSearches(await imported(), ['en', 'ja', 'tr'])).toBeGreaterThan(100);
+	}, 120_000);
+	it('give the same pages of long lists', async () => {
+		expect(await compareSearches(large(), ['ja', 'fr'])).toBeGreaterThan(100);
+	}, 180_000);
+
+	const category = encodeURIComponent('rarity:sample-grade');
+	const ADDRESSES = [`/en/items?category=${category}`, '/en/items', '/en/search?q=sample'];
+	/** The same categories and entities under other numbers and names. */
+	const next = (): WebProjection => {
+		const projection = smallSample('2.0');
+		const moved = <T>(value: T): T =>
+			JSON.parse(JSON.stringify(value), (key, v: unknown) => (key === 'label' && typeof v === 'number' ? v + 100 : v)) as T;
+		return {
+			...projection,
+			entities: moved(projection.entities),
+			shops: moved(projection.shops),
+			labels: moved(projection.labels),
+			texts: projection.texts.map((t) => ({ ...t, text: `New ${t.text}` }))
+		};
+	};
+
+	it('never mix two releases, wherever another one is published during the request', async () => {
+		for (const address of ADDRESSES) {
+			const versions = [smallSample('1.0'), next()];
+			const wanted = await Promise.all(versions.map((p) => open(memory(p), address)));
+			let steps = 1;
+			const seen = new Set<string>();
+			for (let step = 0; step <= steps; step++) {
+				await emptyDatabase(db);
+				const ids = [await publish(versions[0]!)];
+				let n = 0;
+				const cache: CategoryCache = {};
+				await open(store(undefined, cache), address);
+				const found = await open(
+					store(async () => {
+						if (n++ === step) ids.push(await publish(versions[1]!));
+					}, cache),
+					address
+				);
+				steps = Math.max(steps, n);
+				const which = ids.indexOf(found.content.release);
+				expect({ ...found, content: { ...found.content, release: 'sample' } }, `${address} ${step}`).toEqual(wanted[which]);
+				expect(found.content.restarted).toBe(false);
+				seen.add(String(which));
+			}
+			expect(steps).toBeGreaterThan(5);
+			expect([...seen].sort()).toEqual(['0', '1']);
+		}
+	}, 120_000);
+
+	it('start again with a notice when the release changed between two pages, also during the second request', async () => {
+		const before = large();
+		const after = { ...before, release: { gameVersion: '1.3' } };
+		for (const address of ['/ja/items', '/ja/search?q=2']) {
+			for (const during of [false, true]) {
+				await emptyDatabase(db);
+				await publish(before);
+				const first = await open(store(), address);
+				expect(first.content.paging.pages).toBeGreaterThan(1);
+				const second = pageOf(address, 2, first.content.release);
+				expect((await open(store(), second)).content).toMatchObject({ restarted: false, paging: { page: 2 } });
+				let id = during ? '' : await publish(after);
+				const found = await open(
+					store(async (sql) => {
+						if (!id && sql.includes('visible_release') && !sql.includes('release_state')) id = await publish(after);
+					}),
+					second
+				);
+				expect(found.content).toMatchObject({ release: id, restarted: true, paging: { page: 1 } });
+				expect(found.release).toEqual({ gameVersion: '1.3' });
+			}
+		}
+	}, 120_000);
+
+	it('show the three outages, and nothing of a withdrawn release', async () => {
+		const outageOf = async (address: string, data: Reader) => {
+			const { status, body } = await open(data, address).then(
+				() => ({ status: 200, body: {} }) as Refusal,
+				(e: Refusal) => e
+			);
+			return [status, body.outage];
+		};
+		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+		for (const address of ADDRESSES) {
+			await emptyDatabase(db);
+			const cache: CategoryCache = {};
+			expect(await outageOf(address, store(undefined, cache))).toEqual([503, 'none']);
+			let release = await publish(smallSample('1.0'));
+			expect(await outageOf(address, store(undefined, cache))).toEqual([200, undefined]);
+			await withdraw(release);
+			expect(await outageOf(address, store(undefined, cache))).toEqual([503, 'withdrawn']);
+			expect(cache.current).toBeUndefined();
+			// With the categories already known, and withdrawn after each of the statements.
+			for (let step = 3; ; step++) {
+				release = await publish(smallSample('1.0'));
+				await open(store(undefined, cache), address);
+				let n = 0;
+				let gone = false;
+				const found = await outageOf(
+					address,
+					store(async () => {
+						if (n++ !== step) return;
+						gone = true;
+						await withdraw(release);
+					}, cache)
+				);
+				if (!gone) {
+					expect(step).toBeGreaterThan(5);
+					break;
+				}
+				expect(found, `${address} ${step}`).toEqual([503, 'withdrawn']);
+			}
+			expect(await outageOf(address, createStoreReader(() => Promise.reject(new Error('sample'))))).toEqual([503, 'failed']);
+		}
+		// What was searched for is not in the log.
+		expect(JSON.stringify(log.mock.calls)).not.toContain('sample');
+		log.mockRestore();
+	}, 120_000);
 });
 
 describe('without data', () => {
@@ -359,7 +556,7 @@ describe('the reader', () => {
 		await server.start();
 		const url = `postgresql://postgres@127.0.0.1:${await listening}/postgres`;
 		const reader = createStoreReader(connectTo(url));
-		expect(await reader.read(read)).toEqual(await read(createMemorySource(smallSample('1.0')).source));
+		expect(await reader.read(read)).toEqual(await read(createMemorySource(smallSample('1.0'))));
 		await reader.close();
 		await server.stop();
 		expect(await outage(connectTo(url))).toBe('failed');

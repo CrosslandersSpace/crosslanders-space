@@ -1,9 +1,10 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { LabelRef } from '../../contracts/web.ts';
-import type { Conditions, ReadConditions } from '../../search-address.ts';
-import { published, textsFor } from './read.ts';
-import { nameSearch, readResults, type ResultPage } from './search-results.ts';
-import type { Category, NameSearch } from './search.ts';
+import type { Conditions, Place, ReadConditions } from '../../search-address.ts';
+import { textsOf } from './read.ts';
+import { readResults, type ResultPage } from './search-results.ts';
+import type { Category } from './search.ts';
+import type { PageSource } from './source.ts';
 
 export type CategoryChoice = { key: string; kind: Category['kind']; name: LabelRef };
 export type SearchContent = ResultPage & {
@@ -17,23 +18,20 @@ export type SearchContent = ResultPage & {
 
 /** null: there is no such page of results. */
 export async function readItems(
+	source: PageSource,
 	{ tooLong, ignored, ...read }: ReadConditions,
 	locale: Locale,
-	page: number,
-	search: NameSearch = nameSearch()
+	place: Place
 ): Promise<SearchContent | null> {
-	const known = await search.categories();
+	const known = await source.search.categories();
+	const conditions = { ...read, categories: read.categories.filter((c) => known.some(({ key }) => key === c)) };
+	const found = await readResults(source, tooLong ? null : { ...conditions, types: ['item'] }, locale, place);
+	if (!found) return null;
 	const categories = known.map(({ key, kind, label }): CategoryChoice => ({
 		key,
 		kind,
 		name: { state: 'resolved', label }
 	}));
-	const conditions = {
-		...read,
-		categories: read.categories.filter((c) => known.some(({ key }) => key === c))
-	};
-	const found = await readResults(tooLong ? null : { ...conditions, types: ['item'] }, locale, page, search);
-	if (!found) return null;
 	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method;
 	return {
 		kind: 'search',
@@ -42,7 +40,7 @@ export async function readItems(
 		ignored: ignored || conditions.categories.length < read.categories.length,
 		categories,
 		...found,
-		unnamed: free ? published.entities.filter((e) => e.type === 'item').length - found.total : 0,
-		texts: textsFor([found.results, categories], [], locale)
+		unnamed: free ? (await source.names({ type: 'item' }, locale, 0, 0)).total - found.total : 0,
+		texts: await textsOf(source, [found.results, categories], [], locale)
 	};
 }

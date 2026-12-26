@@ -12,10 +12,10 @@ import type {
 	WebQuest,
 	WebRecipe
 } from '../../contracts/web.ts';
-import { cutItem, cutQuest, entityKey, inLocale, placesOf, textKey } from './lists.ts';
-import type { ErrandList, InLocale, PageText, PageTexts } from './read.ts';
+import { cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
+import type { ErrandList, InLocale, PageText } from './read.ts';
+import { createNameSearch, type NameSearch } from './search.ts';
 import type { EntityFacts, PageSource, Words, WordsWanted } from './source.ts';
-import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -30,12 +30,11 @@ const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: Labe
 const isName = (t: PageText) => t.field === 'name' && t.part === null;
 
 /** A whole projection, kept in memory. For the sample, and to compare other sources with. */
-export function createMemorySource(projection: WebProjection) {
+export function createMemorySource(projection: WebProjection): PageSource {
 	const published = conceal({ entities: projection.entities, shops: projection.shops });
 	const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 	const entityOf = (ref: EntityRef) => entities.get(entityKey(ref));
 	const progressions = published.entities.filter((e) => e.type === 'progression');
-	const places = placesOf(progressions);
 	const quests = published.entities.filter((e) => e.type === 'quest');
 
 	const indexes = new Map<Locale, Index>();
@@ -71,8 +70,25 @@ export function createMemorySource(projection: WebProjection) {
 		};
 	};
 
-	const source: PageSource = {
+	let search: NameSearch | undefined;
+	return {
 		release: projection.release,
+		/** Made with the first search and kept. */
+		get search() {
+			return (search ??= createNameSearch({ ...projection, entities: published.entities }));
+		},
+		resultFacts: async (refs) =>
+			refs.flatMap(({ type, id }) => {
+				const e = entityOf({ type, id });
+				if (!e) return [];
+				const item = e.type === 'item' ? e : null;
+				return {
+					ref: { type, id },
+					categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
+					methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
+					quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
+				};
+			}),
 		detail: async (ref, window) => {
 			const e = entityOf(ref);
 			return e?.type === 'item' ? cutItem(e, window) : e?.type === 'quest' ? cutQuest(e, window) : undefined;
@@ -125,12 +141,4 @@ export function createMemorySource(projection: WebProjection) {
 		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
 	};
-	/** Only what the page shows: all texts of its own entities, and names and labels they refer to. */
-	const textsFor = (content: unknown, own: EntityRef[], locale: Locale): PageTexts => {
-		const mentions = mentionsIn(content, own);
-		const known = factsByKey(facts(allMentioned(mentions)));
-		const wanted = wordsWanted(mentions, known);
-		return pageTexts(mentions, known, wanted, words(wanted, locale), places);
-	};
-	return { source, published, entityOf, textsFor };
 }

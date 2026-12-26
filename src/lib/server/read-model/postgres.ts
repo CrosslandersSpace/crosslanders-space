@@ -1,6 +1,7 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { GAME_VERSION, type EntityRef, type WebRelease } from '../../contracts/web.ts';
 import { SourceUnavailable, type PageSource, type Window } from './source.ts';
+import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
 export type Connection = {
@@ -104,6 +105,19 @@ const WORDS = `jsonb_build_object(
 const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
 	join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id`;
 
+const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
+	'categories', (
+		select ${array(`c.value -> 'label'`, 'c.n')}
+		from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
+		where c.value #>> '{label,state}' = 'resolved'
+	),
+	'methods', (
+		select coalesce(jsonb_agg(distinct a.value -> 'method'), '[]')
+		from jsonb_array_elements(e.payload -> 'acquisition') a (value)
+	),
+	'quest', case when e.entity_type = 'quest'
+		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
+
 /** The language asked for, then English, then Japanese, as on every page. */
 const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
@@ -118,7 +132,7 @@ export type OpenSource = PageSource & { close(): Promise<void> };
  * If it is not the fixed one any more, the answer is thrown away: so a page never mixes releases, and
  * a withdrawn release is gone at once, even for requests that began before.
  */
-export async function openPostgresSource(connect: Connect): Promise<OpenSource> {
+export async function openPostgresSource(connect: Connect, categories: CategoryCache = {}): Promise<OpenSource> {
 	let connection: Connection;
 	try {
 		connection = await connect();
@@ -138,7 +152,11 @@ export async function openPostgresSource(connect: Connect): Promise<OpenSource> 
 			`select game.release_state() as state, game.visible_release()::text as id,
 				(select game_version from game.release) as game_version`
 		);
-		if (found?.state === 'none' || found?.state === 'withdrawn') throw new SourceUnavailable(found.state);
+		if (found?.state === 'none' || found?.state === 'withdrawn') {
+			// Nothing of a withdrawn release is kept.
+			delete categories.current;
+			throw new SourceUnavailable(found.state);
+		}
 		if (!found?.id) throw new SourceUnavailable('failed');
 		id = found.id;
 		const version = found.game_version;
@@ -148,14 +166,17 @@ export async function openPostgresSource(connect: Connect): Promise<OpenSource> 
 		throw error;
 	}
 
+	const askRow: Ask = async <Row extends { release: string | null }>(sql: string, parameters: unknown[]) => {
+		const [row] = await run<Row>(connection, sql, parameters);
+		if (row?.release !== id) throw new ReleaseChanged();
+		return row;
+	};
 	/** `result` is one JSON value. $1 is always the release. */
 	const ask = async <T>(result: string, from = '', parameters: unknown[] = []): Promise<T | undefined> => {
-		const [row] = await run<{ release: string | null; result: T | null }>(
-			connection,
+		const row = await askRow<{ release: string | null; result: T | null }>(
 			`select game.visible_release()::text as release, (select ${result} ${from}) as result where $1::bigint is not null`,
 			[id, ...parameters]
 		);
-		if (row?.release !== id) throw new ReleaseChanged();
 		return row.result ?? undefined;
 	};
 	const list = async <T>(of: string, order: string, from: string, parameters: unknown[] = []) =>
@@ -164,6 +185,7 @@ export async function openPostgresSource(connect: Connect): Promise<OpenSource> 
 	return {
 		release,
 		close,
+		search: createStoreNameSearch(askRow, id, categories),
 		detail: async (ref, { list: named, page, size }: Window) =>
 			ref.type === 'item' || ref.type === 'quest'
 				? ask(DETAIL[ref.type], 'from game.entity e where e.release_id = $1 and e.entity_type = $2 and e.entity_id = $3', [
@@ -183,6 +205,8 @@ export async function openPostgresSource(connect: Connect): Promise<OpenSource> 
 			const facts = `jsonb_build_object('ref', ${refOf('e')}, 'errand', e.errand_group is not null, 'output', e.output_ref)`;
 			return list(facts, 'w.n', WANTED, typesAndIds(wanted));
 		},
+		resultFacts: async (refs) =>
+			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
 		words: async ({ own, named, labels, kinds }, locale) => {
 			const refs = [...own, ...named];
 			if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
