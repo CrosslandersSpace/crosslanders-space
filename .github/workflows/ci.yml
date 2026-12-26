@@ -31,3 +31,36 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # The same tests of the store as above, but on a server, and those that need parallel connections.
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        # The official image, of the major version that Supabase documents as its newer one.
+        image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+        env:
+          # Not a secret: the server exists only during this job and holds invented data.
+          POSTGRES_PASSWORD: throwaway
+        ports:
+          - 5432:5432
+        # Asked over TCP, because the image first starts a server for its setup that has none.
+        options: >-
+          --shm-size 256m
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- tests/integration --testTimeout=30000 --hookTimeout=60000
+        env:
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres

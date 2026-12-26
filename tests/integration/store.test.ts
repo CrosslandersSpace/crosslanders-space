@@ -1,4 +1,3 @@
-import type { PGlite } from '@electric-sql/pglite';
 import { readdir, readFile } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
@@ -16,10 +15,10 @@ import {
 	withdrawRelease,
 	type Database
 } from '../../tools/importer/store.ts';
-import { as, asOwner, emptyDatabase, openDatabase, type Role } from '../fixtures/database.ts';
+import { as, asOwner, createRole, emptyDatabase, openDatabase, type Role, type TestDatabase } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates } from '../fixtures/package.ts';
 
-let db: PGlite;
+let db: TestDatabase;
 beforeAll(async () => {
 	db = await openDatabase();
 }, 60_000);
@@ -242,8 +241,8 @@ describe('a broken load', () => {
 });
 
 describe('the statistics of a new release', () => {
-	/** Nothing else makes them here: PGlite has no autovacuum. -1 is a table that was never analyzed. */
-	const missing = async (store: PGlite) =>
+	/** Nothing else makes them here: the tests run without autovacuum. -1 is a table that was never analyzed. */
+	const missing = async (store: TestDatabase) =>
 		(
 			await store.query<{ relname: string }>(
 				`select relname from pg_class where relnamespace = 'game'::regnamespace and relkind = 'r'
@@ -269,7 +268,7 @@ describe('the statistics of a new release', () => {
 	it('are skipped without the right to make them, and the load still succeeds', async () => {
 		const store = await openDatabase();
 		// All other rights, but neither owner nor allowed to maintain the tables.
-		await store.exec(`create role other_owner bypassrls;
+		await store.exec(`${createRole('other_owner', 'bypassrls')}
 			grant usage, create on schema ops, staging, game to other_owner;
 			grant execute on all functions in schema ops to other_owner;
 			grant execute on all functions in schema game to other_owner;
