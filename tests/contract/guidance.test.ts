@@ -5,6 +5,7 @@ import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { BUTTON_MARKER, hasClientMarkup, plainText } from '../../tools/importer/markup.ts';
 import { textProblem } from '../../tools/importer/project.ts';
+import { VERIFIED_SCHEMA } from '../../tools/importer/source.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
 import { withSystems } from '../fixtures/systems.ts';
@@ -32,8 +33,9 @@ describe('landmarks, tournaments, tutorials and announcements', () => {
 	it('are read, and nothing internal is left', async () => {
 		const { report, projection, codes } = await load();
 		expect(report.status).toBe('accepted');
-		// The fixture has the newest schema, which no real export was checked with yet.
-		expect(codes.sort()).toEqual([same, 'schema_newer_than_verified']);
+		expect(codes).toEqual([same]);
+		// Only a schema that no real export was checked with is reported.
+		expect((await load((f) => (f.manifest.schema_version = VERIFIED_SCHEMA + 1))).codes).toContain('schema_newer_than_verified');
 		expect(JSON.stringify(projection)).not.toMatch(/\bint_|Int[A-Z]|\/Game\//);
 		expect(report.projectedRecords).toMatchObject({ landmark: 1, tournament: 2, tutorial: 1, announcement: 1 });
 	});
