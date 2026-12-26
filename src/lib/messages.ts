@@ -3,6 +3,8 @@ import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
+	/** The language of these words, as in `lang`. */
+	tag: 'en',
 	site: "Crosslanders' Space",
 	unofficial: 'Unofficial fan project. Internal development shell.',
 	language: 'Language',
@@ -98,6 +100,13 @@ const en = {
 	uses: 'Uses',
 	sell: 'Selling gives',
 	costs: 'Cost',
+	/** Behind an entry that stands in the same list before. */
+	entryNumber: (n: number) => `(entry ${n})`,
+	listedTwice: 'A reward that stands here twice is listed twice in the game files. Whether a player gets both is not confirmed.',
+	/** Behind an entry that stands for several with nothing to tell them apart. */
+	sameEntries: (n: number) => `(${n} entries, all the same here)`,
+	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. This does not mean there is none.`,
+	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
 	byKind: 'Quests by kind',
 	allQuests: 'All quests',
@@ -125,7 +134,10 @@ const en = {
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
 	contents: 'Contents',
-	incompleteHint: 'Incomplete: part of this hint is not confirmed.',
+	/** In the hint; the two sentences below are said once for all of them. */
+	incompleteMark: 'incomplete',
+	inferredMark: 'inferred',
+	incompleteHint: 'Incomplete: part of the hint is not confirmed.',
 	inferredHint: 'Inferred: the underlined words were filled in by this site and not checked in the game.',
 	matches: 'Items listed here that meet it (the list may be incomplete)',
 	noMatches: 'The target is not confirmed.',
@@ -153,7 +165,8 @@ const en = {
 	photoSubject: (n: number) => `Photo subject ${n}`,
 	unitUnknown: 'unit not confirmed',
 	objectiveOpen: 'Only confirmed conditions are listed. There may be more.',
-	objectiveNothing: 'No further condition is confirmed. This does not mean that there is none.',
+	objectiveNothingMark: 'no further condition confirmed',
+	objectiveNothing: 'No further condition confirmed: this does not mean that there is none.',
 	gap: {
 		no_text: 'name not confirmed',
 		unavailable: 'Not confirmed',
@@ -212,7 +225,7 @@ const en = {
 		not_given: 'Not confirmed'
 	},
 	progressionCharacter: 'Character',
-	unplaced: 'What these levels belong to is not confirmed. They are listed here only so that they can be found.',
+	unplaced: 'What levels of an unconfirmed kind belong to is not known. They are listed here only so that they can be found.',
 	level: 'Level',
 	points: 'Points for this level',
 	pointsNote: 'Points are per level, not a running total. Their unit is not confirmed.',
@@ -253,6 +266,7 @@ const en = {
 export type Messages = typeof en;
 
 const ja: Messages = {
+	tag: 'ja',
 	site: 'Crosslanders’ Space',
 	unofficial: '非公式のファンプロジェクトです。内部開発用の画面です。',
 	language: '言語',
@@ -345,6 +359,11 @@ const ja: Messages = {
 	uses: '用途',
 	sell: '売却で得られるもの',
 	costs: '必要なもの',
+	entryNumber: (n) => `(${n}件目)`,
+	listedTwice: '同じ報酬が2回出てくる場合は、ゲームデータに2回登録されています。両方もらえるかどうかは未確認です。',
+	sameEntries: (n) => `(${n}件。ここでは違いが分かりません)`,
+	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。「存在しない」という意味ではありません。`,
+	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
 	byKind: '種類別のクエスト',
 	allQuests: 'すべてのクエスト',
@@ -371,7 +390,9 @@ const ja: Messages = {
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
 	contents: '内容',
-	incompleteHint: '未完成: このヒントには未確認の部分があります。',
+	incompleteMark: '未完成',
+	inferredMark: '推定',
+	incompleteHint: '未完成: ヒントに未確認の部分があります。',
 	inferredHint: '推定: 下線の語はこのサイトが補ったもので、ゲーム内では確認していません。',
 	matches: 'このサイトに掲載中で条件に合うもの(すべてとは限りません)',
 	noMatches: '対象は未確認です。',
@@ -399,7 +420,8 @@ const ja: Messages = {
 	photoSubject: (n) => `被写体${n}`,
 	unitUnknown: '単位は未確認',
 	objectiveOpen: '確認できた条件だけを示しています。ほかにも条件があるかもしれません。',
-	objectiveNothing: 'ほかの条件は確認できていません。条件がないという意味ではありません。',
+	objectiveNothingMark: 'ほかの条件は未確認',
+	objectiveNothing: 'ほかの条件は未確認: 条件がないという意味ではありません。',
 	gap: {
 		no_text: '名称未確認',
 		unavailable: '未確認',
@@ -457,7 +479,7 @@ const ja: Messages = {
 		not_given: '未確認'
 	},
 	progressionCharacter: '人物',
-	unplaced: 'この段階が何に属するかは未確認です。見つけられるように、ここに載せています。',
+	unplaced: '種類が未確認の段階は、何に属するか分かっていません。見つけられるように、ここに載せています。',
 	level: 'レベル',
 	points: 'この段階のポイント',
 	pointsNote: 'ポイントは段階ごとの値で、累計ではありません。単位は未確認です。',

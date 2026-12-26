@@ -1,13 +1,51 @@
-import type { Objective, ObjectiveNumber, ObjectiveThing, Quantity, Slot } from './contracts/web.ts';
+import type { Objective, ObjectiveNumber, ObjectiveThing, Quantity, Slot, Target } from './contracts/web.ts';
 import type { Messages } from './messages.ts';
 
 export function quantityText(quantity: Quantity, m: Messages): string {
 	return quantity.state === 'given' ? `×${quantity.value}` : m.quantityUnknown;
 }
 
+/**
+ * Splits words at their numbers. `grouped`: how a large number is written in this language; null for
+ * everything else. Never for numbers that are an ID or belong to a text of the game.
+ */
+export function groupDigits(text: string, language: string): { text: string; grouped: string | null }[] {
+	const format = new Intl.NumberFormat(language, { maximumFractionDigits: 20, numberingSystem: 'latn' });
+	return text
+		.split(/(\d{4,}(?:\.\d+)?)/)
+		.filter((part) => part !== '')
+		.map((part) => {
+			const grouped = /^\d{4}/.test(part) && Number.isSafeInteger(Math.trunc(Number(part))) ? format.format(Number(part)) : part;
+			return { text: part, grouped: grouped === part ? null : grouped };
+		});
+}
+
 /** The goal is anything that meets the condition: no thing is named, and the condition is stated. */
 export const aimsAtCondition = (o: Pick<Objective, 'target' | 'targetTags'>) =>
 	o.target.state === 'not_given' && (o.targetTags ?? []).length > 0;
+
+/** Neither what nor how many: one phrase says both. */
+export const aimUnknown = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity'>) =>
+	o.target.state === 'not_given' && !aimsAtCondition(o) && o.quantity.state === 'not_given';
+
+/**
+ * Entries that would read word for word the same, because nothing names what they lead to, as one
+ * entry with their number. An entry with a name always stands alone: its link leads somewhere else.
+ */
+export function joinNameless<Key extends string, Row extends Record<Key, Target>>(
+	rows: Row[],
+	key: Key,
+	nameOf: (target: Target) => string | null
+): { row: Row; count: number }[] {
+	const joined = new Map<string, { row: Row; count: number }>();
+	rows.forEach((row, i) => {
+		const same = nameOf(row[key]) === null ? JSON.stringify({ ...row, [key]: row[key].state }) : String(i);
+		const found = joined.get(same);
+		if (found) found.count++;
+		else joined.set(same, { row, count: 1 });
+	});
+	return [...joined.values()];
+}
 
 /** A number without a known unit is shown bare and with the words that say so. Its line has a title already. */
 export const numberText = ({ quantity, unit }: ObjectiveNumber, m: Messages): string =>
@@ -29,6 +67,13 @@ const WITH_VALUES: readonly Objective['kind'][] = ['serenade', 'statistic', 'tak
 /** The export looked for values and proved none. Not the same as: there are none. */
 export const nothingProven = (o: Pick<Objective, 'kind' | 'things' | 'numbers'>) =>
 	WITH_VALUES.includes(o.kind) && o.things?.length === 0 && o.numbers?.length === 0;
+
+/** How often the same entry stands before this one in its list. */
+export const timesBefore = (slots: Slot[], i: number) => {
+	const same = JSON.stringify(slots[i]);
+	return slots.slice(0, i).filter((s) => JSON.stringify(s) === same).length;
+};
+export const listsTwice = (slots: Slot[]) => slots.some((_, i) => timesBefore(slots, i) > 0);
 
 export type ObjectiveLine =
 	| { slot: ObjectiveThing['slot']; relation: ObjectiveThing['relation']; things: ObjectiveThing[] }

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Slot } from '../contracts/web.ts';
-	import { quantityText, slotText } from '../display.ts';
+	import { quantityText, slotText, timesBefore } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Digits from './Digits.svelte';
 	import Matches from './Matches.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -21,15 +22,12 @@
 			{:else}
 				{slotText(slot, page.m)}
 			{/if}
-			{amount(slot)}
-			{#if slot.kind === 'choice' && slot.items}<Matches targets={slot.items} {page} />{/if}
+			<Digits text={amount(slot)} {page} />
+			<!-- The game files can list the same thing twice. It stays twice, and does not look like a mistake. -->
+			{#if timesBefore(slots, i) > 0}{page.m.entryNumber(timesBefore(slots, i) + 1)}{/if}
 			{#if slot.kind !== 'choice'}
-				<Tags
-					tags={slot.tags}
-					matches={slot.kind === 'condition' ? slot.matches : undefined}
-					{page}
-				/>
-			{/if}
+				<Tags tags={slot.tags} inline matches={slot.kind === 'condition' ? slot.matches : undefined} {page} />
+			{:else if slot.items}<Matches targets={slot.items} {page} />{/if}
 		</li>
 	{/each}
 </ul>
