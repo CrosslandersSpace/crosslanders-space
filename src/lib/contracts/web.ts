@@ -1,0 +1,439 @@
+/**
+ * What the website may know about game data.
+ *
+ * Every string in a record is an ID made of digits or a word of a closed list below. Text for
+ * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
+ */
+import type { GuidanceEntity } from './guidance.ts';
+import type { Locale } from './locales.ts';
+import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
+
+export const PROJECTION_VERSION = 13;
+
+export const ENTITY_TYPES = [
+	'item',
+	'character',
+	'quest',
+	'recipe',
+	'progression',
+	'collection',
+	'guild_role',
+	'landmark',
+	'tournament',
+	'tutorial',
+	'announcement'
+] as const;
+export type EntityType = (typeof ENTITY_TYPES)[number];
+
+/** IDs are strings: they are identifiers, not numbers to calculate with. */
+export type EntityRef = { type: EntityType; id: string };
+
+/** Only `resolved` has a ref, so no other state can become a link. */
+export type Target =
+	| { state: 'resolved'; ref: EntityRef }
+	/** The source names something without an ID. */
+	| { state: 'unresolved' }
+	/** The target exists but is not published. */
+	| { state: 'unavailable' }
+	/** The source says nothing. */
+	| { state: 'not_given' };
+
+/**
+ * Words that have no public ID, such as tags. The number finds the text in `labels` of the same
+ * release. It is not an ID: never store it, link it or compare it between releases.
+ */
+export const LABEL_GAPS = [
+	/** The thing is known, but no language has a text for it. */
+	'no_text',
+	'unavailable',
+	'unresolved',
+	/** Several things fit and the export does not say how to word them. */
+	'several',
+	'not_given',
+	/** The export looked and could not tell. */
+	'unknown'
+] as const;
+export type LabelGap = { state: (typeof LABEL_GAPS)[number] };
+export type LabelRef = { state: 'resolved'; label: number } | LabelGap;
+
+export const TAG_ROLES = ['all', 'any', 'no'] as const;
+/** One part of a condition: the thing must have all / any / none of the labels with this role. */
+export type Tag = LabelRef & { role: (typeof TAG_ROLES)[number] };
+
+/** null: this export does not describe the condition. An empty list: there is none. */
+export type Tags = Tag[] | null;
+
+/** `unknown`: the source has a bare number. It must never be shown as if its unit were known. */
+export const UNIT_STATES = ['not_applicable', 'unknown'] as const;
+export type UnitState = (typeof UNIT_STATES)[number];
+
+/**
+ * What fills a gap in a hint: the name of an entity, a label, a number, or a stated reason why not.
+ * No export says what the game itself fills in, so everything here is inferred. There is no word
+ * for a confirmed one until somebody defines how it is confirmed.
+ */
+export type HintArg =
+	| (({ ref: EntityRef } | { label: number } | { value: number; unit: UnitState }) & { state: 'resolved'; basis: 'inferred' })
+	| LabelGap;
+
+/** A missing quantity is unknown: never 0 and never 1. */
+export type Quantity = { state: 'given'; value: number } | { state: 'not_given' };
+
+/** One line of a price, material list or reward. */
+export type Slot =
+	/** `conditional`: a condition is named too. How it combines with the target is not confirmed. */
+	| { kind: 'target'; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }
+	/** One of several things. `items` null: the export only gives their number. */
+	| { kind: 'choice'; options: number; items: Target[] | null; quantity: Quantity }
+	/**
+	 * Anything that meets a condition. `matches` are the published items that do: null is not given,
+	 * an empty list means no published item, not that nothing in the game does.
+	 */
+	| { kind: 'condition'; tags: Tags; matches: Target[] | null; quantity: Quantity };
+
+export const ACQUISITION_METHODS = [
+	'buy',
+	'reward_table',
+	'craft',
+	'level_reward',
+	'recipe_bundle',
+	'quest_reward',
+	'level_unlock'
+] as const;
+export type AcquisitionMethod = (typeof ACQUISITION_METHODS)[number];
+
+export const VIA_KINDS = [
+	'merchant',
+	'reward_table',
+	'recipe',
+	'progression',
+	'bundle',
+	'quest'
+] as const;
+export type ViaKind = (typeof VIA_KINDS)[number];
+
+/** `tags`: a candidate through a condition, not a confirmed direct relation. */
+export const MATCHES = ['item', 'items', 'tags'] as const;
+export type Match = (typeof MATCHES)[number];
+
+export type Acquisition = {
+	method: AcquisitionMethod;
+	viaKind: ViaKind | 'not_given';
+	via: Target;
+	match: Match | 'not_given';
+	level: number | null;
+	/** Pieces given by one purchase, craft or reward. Costs are for all of them. */
+	quantity: Quantity;
+	costs: Slot[] | null;
+};
+
+export const USES = ['quest', 'craft', 'buy', 'gift'] as const;
+export const PREFERENCES = ['favorite', 'like', 'dislike'] as const;
+export type Preference = (typeof PREFERENCES)[number];
+
+export type ItemUse = {
+	use: (typeof USES)[number];
+	match: Match | 'not_given';
+	/** The quest, the product made or bought, or the character. */
+	target: Target;
+	merchant: Target;
+	quantity: Quantity;
+	purchaseQuantity: Quantity;
+	preference: Preference | 'not_given';
+};
+
+export const CLASSIFICATION_KINDS = [
+	'rarity',
+	'clothing_part',
+	'clothing_style',
+	'craft_or_sell',
+	'series',
+	'decor_category',
+	'decor_size',
+	'decor_style',
+	'decor_utility',
+	'tier',
+	'resource_family',
+	'dye_quality',
+	'food'
+] as const;
+
+export type WebItem = {
+	type: 'item';
+	id: string;
+	maxStack: Quantity;
+	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
+	acquisition: Acquisition[];
+	/** What selling gives: one list per sale option. */
+	sell: Slot[][];
+	uses: ItemUse[];
+	/** What it is in systems of the game. Absent: the export says nothing about that. */
+	systems?: ItemSystems;
+};
+
+export type GiftRule = {
+	preference: Preference;
+	direct: Target[];
+	/** Items that currently meet the condition. Not a promise that a gift is accepted. */
+	candidates: Target[];
+	conditional: boolean;
+	tags: Tags;
+};
+
+/**
+ * What a gift must be for a character to take it, apart from what the character likes. `conditional`
+ * with `tags` null: there is a condition, and this export does not describe it.
+ */
+export type GiftAccept = Pick<GiftRule, 'direct' | 'conditional' | 'tags'>;
+
+export type WebCharacter = {
+	type: 'character';
+	id: string;
+	/** null: no gift information. */
+	giftAccept: GiftAccept | null;
+	/** null: no gift information. Not the same as "likes nothing". */
+	gifts: GiftRule[] | null;
+	progressions: Target[];
+};
+
+export const OBJECTIVE_KINDS = [
+	'harvest',
+	'talk',
+	'deliver',
+	'serenade',
+	'contribute',
+	'craft',
+	'buy',
+	'level_up',
+	'interact',
+	'own_item',
+	'event',
+	'minigame',
+	'place_decor',
+	'statistic',
+	'finish_quest',
+	'give_offering',
+	'take_photo',
+	'special_condition',
+	'remove_item',
+	'dye',
+	'open_view',
+	'open_mail'
+] as const;
+
+/** What a value of an objective is about. `place`: the thing where it happens or is measured. */
+export const THING_SLOTS = ['song', 'emote', 'counterpart', 'place', 'receiver', 'offered', 'offered_condition', 'subject'] as const;
+export const NUMBER_SLOTS = ['quantity', 'quality'] as const;
+export const THING_RELATIONS = ['is', 'one_of'] as const;
+/** `subject`: number of the subject of a photo, from 0; null if the value is not about one. */
+export type ObjectiveThing = { slot: (typeof THING_SLOTS)[number]; subject: number | null } & (
+	| { relation: (typeof THING_RELATIONS)[number]; target: Target | { state: 'no_text' } }
+	| { relation: (typeof TAG_ROLES)[number]; label: LabelRef }
+);
+export type ObjectiveNumber = {
+	slot: (typeof NUMBER_SLOTS)[number];
+	subject: number | null;
+	quantity: Quantity;
+	unit: UnitState;
+};
+
+export const QUEST_KINDS = [
+	'campaign',
+	'friendship_arc',
+	'side_quest',
+	'errand',
+	'errand_teaching',
+	'errand_bounty'
+] as const;
+export type QuestKind = (typeof QUEST_KINDS)[number];
+
+/** `not_read`: there is an expression that nobody interpreted, perhaps not even about accepting. */
+export const ACCEPT_CONDITIONS = ['unknown', 'not_read', 'not_given'] as const;
+export const REPEAT_RULES = ['unknown', 'not_given'] as const;
+
+export type Objective = {
+	position: number;
+	stage: number;
+	order: number;
+	/** `unknown`: a code nobody has named. `not_given`: the export has no such field. */
+	kind: (typeof OBJECTIVE_KINDS)[number] | 'unknown' | 'not_given';
+	target: Target;
+	targetTags: Tags;
+	/** Published items that meet `targetTags`; null if not given. */
+	targetMatches: Target[] | null;
+	/** What the gaps of a hint template stand for. null: not given, or there is no hint. */
+	hintArgs: HintArg[] | null;
+	/**
+	 * What the objective says beyond its target, as far as it is proven. An empty list means that
+	 * nothing is proven, not that there is no further condition. null: the export has no such field.
+	 */
+	things: ObjectiveThing[] | null;
+	numbers: ObjectiveNumber[] | null;
+	/** Level of a progression target. */
+	level: number | null;
+	quantity: Quantity;
+};
+
+export type WebQuest = {
+	type: 'quest';
+	id: string;
+	/** `unknown`: none, or one this site does not know. `not_given`: the export has no such field. */
+	questKind: QuestKind | 'unknown' | 'not_given';
+	giver: Target;
+	acceptCondition: (typeof ACCEPT_CONDITIONS)[number];
+	repeatRule: (typeof REPEAT_RULES)[number];
+	/** The errand list the quest is in; null: in none. */
+	errandGroup: LabelRef | null;
+	objectives: Objective[];
+	/**
+	 * Quests referred to by the completion of a stage. This says nothing about accepting the quest.
+	 * null: not given.
+	 */
+	completionRequires:
+		| { stage: number; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }[]
+		| null;
+	progressions: { target: Target; level: number }[];
+	/** One list per reward table; how the tables combine is not given. */
+	rewards: Slot[][];
+};
+
+export type WebRecipe = {
+	type: 'recipe';
+	id: string;
+	output: Target;
+	outputQuantity: Quantity;
+	options: { option: number; station: Target; costs: Slot[] }[];
+};
+
+export type ProgressionLevel = {
+	level: number;
+	/** Points of this level, not a running total. The unit is unknown. */
+	points: Quantity;
+	rewards: Slot[] | null;
+	unlocks: Target[];
+	quests: Target[];
+};
+
+/** What a progression belongs to. */
+export const PROGRESSION_KINDS = ['character', 'festival', 'guild', 'house'] as const;
+export type ProgressionKind = (typeof PROGRESSION_KINDS)[number];
+
+export type WebProgression = {
+	type: 'progression';
+	id: string;
+	/** `unknown`: none stated, several stated, or one this site does not know. `not_given`: no such field. */
+	progressionKind: ProgressionKind | 'unknown' | 'not_given';
+	character: Target | { state: 'several' };
+	levels: ProgressionLevel[];
+	/** Only of a festival, and only if the export describes it. */
+	festival?: Festival;
+};
+
+export const COLLECTION_KINDS = ['set', 'group', 'category'] as const;
+
+export type WebCollection = {
+	type: 'collection';
+	id: string;
+	kind: (typeof COLLECTION_KINDS)[number];
+	/** null: this kind of collection has no such field. */
+	categories: Target[] | null;
+	groups: Target[] | null;
+	members: Target[] | null;
+	items: Target[] | null;
+	rewards: { target: Target; quantity: Quantity }[] | null;
+	/** When a reward is granted. */
+	grantCondition: 'not_given';
+};
+
+/** Shops have no ID in the export, so they are information about a merchant, not an entity. */
+export type WebShop = {
+	type: 'shop';
+	merchant: Target;
+	currencies: Target[];
+	stock: { target: Target; option: number; quantity: Quantity; costs: Slot[] }[];
+};
+
+export type WebEntity =
+	| WebItem
+	| WebCharacter
+	| WebQuest
+	| WebRecipe
+	| WebProgression
+	| WebCollection
+	| WebGuildRole
+	| GuidanceEntity;
+
+export const TEXT_FIELDS = [
+	'name',
+	'description',
+	'bio',
+	'gift_hint',
+	'hint',
+	'title',
+	'permissions',
+	/** What is written on the button of an announcement. */
+	'button',
+	/** One message of a tutorial, for each kind of input. */
+	'message_default',
+	'message_gamepad',
+	'message_keyboard',
+	'message_touch'
+] as const;
+export type TextField = (typeof TEXT_FIELDS)[number];
+export const TEXT_PARTS = ['objective', 'level', 'message'] as const;
+
+export type TextRow = {
+	ref: EntityRef;
+	/** null: the text belongs to the entity itself. */
+	part: { kind: (typeof TEXT_PARTS)[number]; position: number } | null;
+	field: TextField;
+	locale: Locale;
+	text: string;
+};
+
+/** What the original shows about one text in one language. */
+export const TEXT_STATES = ['unfinished', 'internal_text', 'internal_name'] as const;
+/** What holds for a text in all languages, because its English original is marked. */
+export const DISPLAY_STATES = ['unfinished', 'internal_text'] as const;
+
+/**
+ * A text that exists and is not shown. The two states answer different questions: a translation can
+ * be complete (`textState` null) while its key is unfinished. The text itself stays in the export.
+ * For checks on the server only: a page treats it like any missing text.
+ */
+export type TextStateRow = Omit<TextRow, 'text'> & {
+	textState: (typeof TEXT_STATES)[number] | null;
+	displayState: (typeof DISPLAY_STATES)[number] | null;
+};
+
+/**
+ * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
+ * position in `hintArgs`; null is a gap the export says nothing about.
+ */
+export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number | null)[] };
+
+export type LabelRow = { label: number; locale: Locale; text: string };
+
+/** Digits and dots, as in a version number. Anything else is not shown. */
+export const GAME_VERSION = /^\d+(\.\d+){1,3}$/;
+
+export type WebRelease = {
+	/** The game version the data was read from; null: not known. */
+	gameVersion: string | null;
+};
+
+/** What the game itself calls a kind of quest. */
+export type KindRow = { questKind: QuestKind; locale: Locale; text: string };
+
+export type WebProjection = {
+	/** null: invented sample data, not a release. */
+	release: WebRelease | null;
+	entities: WebEntity[];
+	shops: WebShop[];
+	texts: TextRow[];
+	templates: TemplateRow[];
+	labels: LabelRow[];
+	kinds: KindRow[];
+	/** No row here has a row in `texts` or `templates`. */
+	textStates: TextStateRow[];
+};

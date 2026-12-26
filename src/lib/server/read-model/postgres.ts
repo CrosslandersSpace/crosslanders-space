@@ -1,0 +1,320 @@
+import type { Locale } from '../../contracts/locales.ts';
+import { GAME_VERSION, type EntityRef, type WebRelease } from '../../contracts/web.ts';
+import { SourceUnavailable, type Cut, type PageSource, type Window } from './source.ts';
+import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
+
+/** One connection for one request. `query` takes one statement. */
+export type Connection = {
+	query<Row>(sql: string, parameters?: unknown[]): Promise<{ rows: Row[] }>;
+	close(): Promise<void>;
+};
+export type Connect = () => Promise<Connection>;
+
+/** Another release was published, or this one withdrawn, since the request began. */
+export class ReleaseChanged extends Error {}
+
+const MAX_MILLISECONDS = 10_000;
+
+async function run<Row>(connection: Connection, sql: string, parameters: unknown[] = []): Promise<Row[]> {
+	try {
+		return (await connection.query<Row>(sql, parameters)).rows;
+	} catch (error) {
+		throw new SourceUnavailable('failed', error);
+	}
+}
+
+const array = (of: string, order: string) => `coalesce(jsonb_agg(${of} order by ${order}), '[]')`;
+/** One page of each kind of relation in a list of the record. */
+const cuts = (field: string, kind: string, prefix: string) => `(
+	select coalesce(jsonb_object_agg(kind, jsonb_build_object('total', total, 'rows', rows)), '{}')
+	from (
+		select kind, count(*) as total,
+			coalesce(jsonb_agg(value order by n) filter (where k > (page - 1) * $6 and k <= page * $6), '[]') as rows
+		from (
+			select r.value, r.n, r.value ->> '${kind}' as kind,
+				row_number() over (partition by r.value ->> '${kind}' order by r.n) as k,
+				case when '${prefix}-' || (r.value ->> '${kind}') = $4 then $5::bigint else 1 end as page
+			from jsonb_array_elements(e.payload -> '${field}') with ordinality r (value, n)
+		) numbered
+		group by kind
+	) grouped
+)`;
+const GOALS = `(
+	select ${array(
+		`jsonb_build_object('goal', o.value - 'targetMatches', 'matches',
+			case when jsonb_typeof(o.value -> 'targetMatches') = 'array' then jsonb_build_object(
+				'total', jsonb_array_length(o.value -> 'targetMatches'),
+				'rows', (
+					select ${array('m.value', 'm.n')}
+					from jsonb_array_elements(o.value -> 'targetMatches') with ordinality m (value, n)
+					cross join lateral (
+						select case when 'goal-' || (o.value ->> 'position') = $4 then $5::bigint else 1 end as page
+					) p
+					where m.n > (p.page - 1) * $6 and m.n <= p.page * $6
+				)
+			) end)`,
+		'o.n'
+	)}
+	from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)
+)`;
+const DETAIL = {
+	item: `jsonb_build_object('type', 'item', 'rest', e.payload - 'acquisition' - 'uses',
+		'acquisition', ${cuts('acquisition', 'method', 'get')}, 'uses', ${cuts('uses', 'use', 'use')})`,
+	quest: `jsonb_build_object('type', 'quest', 'rest', e.payload - 'objectives', 'objectives', ${GOALS})`
+};
+
+const refOf = (table: string) => `jsonb_build_object('type', ${table}.entity_type, 'id', ${table}.entity_id)`;
+/** Rows of a table with the texts of entities: each in the first language of $5 that it has. */
+const ownTexts = (table: string, column: string) => `(
+	select ${array(
+		`jsonb_build_object('ref', ${refOf('x')}, 'field', x.field, '${column}', x.${column},
+			'part', case when x.part_kind is not null
+				then jsonb_build_object('kind', x.part_kind, 'position', x.part_position) end,
+			'fallback', nullif(x.locale::text, ($5::text[])[1]))`,
+		'x.entity_id'
+	)}
+	from unnest($2::text[], $3::text[], $4::boolean[]) w (type, id, own)
+	-- Entity by entity: as a plain join the planner reads the texts of the whole release.
+	cross join lateral (
+		select distinct on (t.part_kind, t.part_position, t.field) t.*
+		from game.${table} t
+		where t.release_id = $1 and t.entity_type = w.type and t.entity_id = w.id
+			and t.locale = any ($5::text[]) and (w.own or (t.field = 'name' and t.part_kind is null))
+		order by t.part_kind, t.part_position, t.field, array_position($5::text[], t.locale::text)
+	) x
+)`;
+const listTexts = (table: string, column: string, name: string, wanted: string) => `(
+	select ${array(
+		`jsonb_build_object('${name}', x.${column}, 'text', x.text, 'fallback', nullif(x.locale::text, ($5::text[])[1]))`,
+		`x.${column}`
+	)}
+	from (
+		select distinct on (t.${column}) t.*
+		from game.${table} t
+		where t.release_id = $1 and t.${column} = any (${wanted}) and t.locale = any ($5::text[])
+		order by t.${column}, array_position($5::text[], t.locale::text)
+	) x
+)`;
+const WORDS = `jsonb_build_object(
+	'texts', ${ownTexts('localized_text', 'text')},
+	'templates', ${ownTexts('text_template', 'segments')},
+	'labels', ${listTexts('label', 'label', 'label', '$6::integer[]')},
+	'kinds', ${listTexts('quest_kind', 'quest_kind', 'questKind', '$7::text[]')}
+)`;
+/** The entities of the lists $2 and $3, in that order. */
+const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
+	join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id`;
+
+const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
+	'categories', (
+		select ${array(`c.value -> 'label'`, 'c.n')}
+		from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
+		where c.value #>> '{label,state}' = 'resolved'
+	),
+	'methods', (
+		select coalesce(jsonb_agg(distinct a.value -> 'method'), '[]')
+		from jsonb_array_elements(e.payload -> 'acquisition') a (value)
+	),
+	'quest', case when e.entity_type = 'quest'
+		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
+
+/** The language asked for, then English, then Japanese, as on every page. */
+const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
+const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
+
+export type OpenSource = PageSource & { close(): Promise<void> };
+
+/**
+ * Reads the published release over one connection, with the rights of a visitor.
+ *
+ * The release is fixed when the source is opened. Every later query returns its answer together with
+ * the release that is published at that very moment, which is one consistent view within a statement.
+ * If it is not the fixed one any more, the answer is thrown away: so a page never mixes releases, and
+ * a withdrawn release is gone at once, even for requests that began before.
+ */
+export async function openPostgresSource(connect: Connect, categories: CategoryCache = {}): Promise<OpenSource> {
+	let connection: Connection;
+	try {
+		connection = await connect();
+	} catch (error) {
+		throw new SourceUnavailable('failed', error);
+	}
+	const close = () => connection.close().catch(() => {});
+	let id: string;
+	let release: WebRelease;
+	try {
+		await run(connection, 'begin transaction isolation level read committed read only');
+		await run(connection, `select set_config('role', 'anon', true), set_config('statement_timeout', $1, true)`, [
+			String(MAX_MILLISECONDS)
+		]);
+		const [found] = await run<{ state: string; id: string | null; game_version: string | null }>(
+			connection,
+			`select game.release_state() as state, game.visible_release()::text as id,
+				(select game_version from game.release) as game_version`
+		);
+		if (found?.state === 'none' || found?.state === 'withdrawn') {
+			// Nothing of a withdrawn release is kept.
+			delete categories.current;
+			throw new SourceUnavailable(found.state);
+		}
+		if (!found?.id) throw new SourceUnavailable('failed');
+		id = found.id;
+		const version = found.game_version;
+		release = { gameVersion: version !== null && GAME_VERSION.test(version) ? version : null };
+	} catch (error) {
+		await close();
+		throw error;
+	}
+
+	const askRow: Ask = async <Row extends { release: string | null }>(sql: string, parameters: unknown[]) => {
+		const [row] = await run<Row>(connection, sql, parameters);
+		if (row?.release !== id) throw new ReleaseChanged();
+		return row;
+	};
+	/** `result` is one JSON value. $1 is always the release. */
+	const ask = async <T>(result: string, from = '', parameters: unknown[] = []): Promise<T | undefined> => {
+		const row = await askRow<{ release: string | null; result: T | null }>(
+			`select game.visible_release()::text as release, (select ${result} ${from}) as result where $1::bigint is not null`,
+			[id, ...parameters]
+		);
+		return row.result ?? undefined;
+	};
+	const list = async <T>(of: string, order: string, from: string, parameters: unknown[] = []) =>
+		(await ask<T[]>(array(of, order), from, parameters)) ?? [];
+
+	/** One page of the records of a type. */
+	const recordsOf = async <T>(type: EntityRef['type'], offset: number, limit: number): Promise<Cut<T>> =>
+		(await ask(
+			`jsonb_build_object(
+				'total', (select count(*) from game.entity where release_id = $1 and entity_type = $2),
+				'rows', (select ${array('p.payload', 'p.position')} from (
+					select payload, position from game.entity where release_id = $1 and entity_type = $2
+					order by position limit $4 offset $3
+				) p))`,
+			'',
+			[type, offset, limit]
+		))!;
+
+	return {
+		release,
+		close,
+		search: createStoreNameSearch(askRow, id, categories),
+		detail: async (ref, { list: named, page, size }: Window) =>
+			ref.type === 'item' || ref.type === 'quest'
+				? ask(DETAIL[ref.type], 'from game.entity e where e.release_id = $1 and e.entity_type = $2 and e.entity_id = $3', [
+						ref.type,
+						ref.id,
+						// Compared with the names of the lists, so an unknown one simply finds nothing.
+						named ?? '',
+						page,
+						size
+					])
+				: undefined,
+		entities: async (refs) => (refs.length > 0 ? list('e.payload', 'w.n', WANTED, typesAndIds(refs)) : []),
+		facts: async (refs) => {
+			// Of the other types there is nothing to know.
+			const wanted = refs.filter((r) => r.type === 'quest' || r.type === 'recipe');
+			if (wanted.length === 0) return [];
+			const facts = `jsonb_build_object('ref', ${refOf('e')}, 'errand', e.errand_group is not null, 'output', e.output_ref)`;
+			return list(facts, 'w.n', WANTED, typesAndIds(wanted));
+		},
+		resultFacts: async (refs) =>
+			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
+		words: async ({ own, named, labels, kinds }, locale) => {
+			const refs = [...own, ...named];
+			if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
+			const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languages(locale), labels, kinds];
+			return (await ask(WORDS, '', parameters))!;
+		},
+		names: async ({ type, questKind, giver }, locale, offset, limit) => {
+			// Only the conditions that apply, so that each form of the query can use its index.
+			const parameters: unknown[] = [type, languages(locale), offset, limit];
+			const also = (column: string, value: string | undefined) =>
+				value === undefined ? '' : `and e.${column} = $${parameters.push(value) + 1}`;
+			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)}`;
+			return (await ask(
+				`jsonb_build_object('total', count(*), 'named', count(*) filter (where f.named),
+					'ids', coalesce(jsonb_agg(f.entity_id order by f.position)
+						filter (where f.named and f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
+				`from (
+					select n.*, count(*) filter (where n.named) over (order by n.position) as k
+					from (
+						select e.entity_id, e.position, exists (
+							select from game.localized_text t
+							where t.release_id = $1 and t.entity_type = $2 and t.entity_id = e.entity_id
+								and t.part_kind is null and t.field = 'name'
+								and t.locale = any ($3::text[])
+						) as named
+						from game.entity e where e.release_id = $1 and e.entity_type = $2 ${where}
+					) n
+				) f`,
+				parameters
+			))!;
+		},
+		count: async (type) =>
+			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
+		questKinds: async () =>
+			(await ask(
+				`coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}')`,
+				`from (
+					select quest_kind, count(*) as n from game.entity
+					where release_id = $1 and entity_type = 'quest' group by quest_kind
+				) k`
+			))!,
+		records: (type, offset, limit) => recordsOf(type, offset, limit),
+		progressions: () =>
+			list(
+				`jsonb_build_object('id', entity_id, 'progressionKind', progression_kind, 'character', progression_character)`,
+				'position',
+				`from game.entity where release_id = $1 and entity_type = 'progression'`
+			),
+		errandOutline: () =>
+			list(
+				`jsonb_build_object('id', entity_id, 'list', errand_group)`,
+				'position',
+				'from game.entity where release_id = $1 and errand_group is not null'
+			),
+		errands: (ids) =>
+			list(
+				`jsonb_build_object('ref', ${refOf('e')}, 'questKind', e.quest_kind, 'rewards', e.payload -> 'rewards',
+					'objectives', (
+						select ${array(
+							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
+								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
+								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')`,
+							'o.n'
+						)}
+						from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)
+					))`,
+				'w.n',
+				WANTED,
+				[ids.map(() => 'quest'), ids]
+			),
+		systemItems: async (system, offset, limit) =>
+			(await ask(
+				`jsonb_build_object(
+					'total', (select count(*) from game.entity where release_id = $1 and systems ? $2),
+					'rows', (select ${array(`jsonb_build_object('id', p.id, 'systems', jsonb_build_object($2::text, p.own))`, 'p.position')} from (
+						select entity_id as id, payload #> array['systems', $2] as own, position
+						from game.entity where release_id = $1 and systems ? $2
+						order by position limit $4 offset $3
+					) p))`,
+				'',
+				[system, offset, limit]
+			))!,
+		shopOutline: () =>
+			list(
+				`jsonb_build_object('position', position, 'currencies', currencies, 'stock', jsonb_build_object('length', offers))`,
+				'position',
+				'from game.shop where release_id = $1'
+			),
+		shops: (positions) =>
+			list(
+				's.payload',
+				'w.n',
+				`from unnest($2::integer[]) with ordinality w (position, n)
+				join game.shop s on s.release_id = $1 and s.position = w.position`,
+				[positions]
+			)
+	};
+}

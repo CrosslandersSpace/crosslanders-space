@@ -1,0 +1,300 @@
+import type { Locale } from '../../contracts/locales.ts';
+import type { View } from '../../contracts/views.ts';
+import type {
+	Acquisition,
+	EntityRef,
+	EntityType,
+	ItemUse,
+	KindRow,
+	LabelRef,
+	LabelRow,
+	Objective,
+	Slot,
+	Target,
+	TemplateRow,
+	TextRow,
+	WebCollection,
+	WebEntity,
+	WebItem,
+	WebProgression,
+	WebQuest,
+	WebRecipe,
+	WebShop
+} from '../../contracts/web.ts';
+import {
+	currencyLists,
+	ERRANDS_PER_PAGE,
+	itemPage,
+	kindLists,
+	LINKS_PER_PAGE,
+	pagingOf,
+	placesOf,
+	progressionLists,
+	questPage,
+	RECORDS_PER_PAGE,
+	RELATIONS_PER_PAGE,
+	shopsWith,
+	slice,
+	sliceShops
+} from './lists.ts';
+import { createMemorySource } from './memory.ts';
+import { sample } from './sample.ts';
+import type { PageSource } from './source.ts';
+import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
+
+/** `fallback` is set when the text is not in the requested language. */
+export type InLocale<Row> = Omit<Row, 'locale'> & { fallback: 'ja' | 'en' | null };
+export type PageText = InLocale<TextRow>;
+export type PageTexts = {
+	texts: PageText[];
+	templates: InLocale<TemplateRow>[];
+	labels: InLocale<LabelRow>[];
+	kinds: InLocale<KindRow>[];
+	/** IDs of the quests named here that are in an errand list: their page is another one. */
+	errands: string[];
+	/** What the recipes named here make. */
+	products: { recipe: string; output: EntityRef }[];
+	/** Where the progressions named here are shown. */
+	places: Place[];
+};
+/** A progression has no page of its own: it is on its character's page or in the list of a view. */
+export type Place = { progression: string; view: View['id']; entityId: string | null; page: number };
+export type Paging = { page: number; pages: number };
+export type PageContent =
+	| { kind: 'not_connected' }
+	/** Names that lead to a page of their own. */
+	| {
+			kind: 'links';
+			refs: EntityRef[];
+			unnamed: number;
+			/** Only for quests: the kinds there are, and which of them the page is limited to. */
+			kinds: KindList[];
+			selected: KindList | null;
+			paging: Paging;
+			texts: PageTexts;
+	  }
+	/** Records without a page of their own, shown in full. */
+	| {
+			kind: 'records';
+			records: ListRecord[];
+			/** Only for shops: the currencies they state, and which of them the page is limited to. */
+			currencies: CurrencyList[];
+			selected: CurrencyList | null;
+			paging: Paging;
+			texts: PageTexts;
+	  }
+	/** Quests of the errand lists, list by list. */
+	| { kind: 'errands'; lists: ErrandList[]; paging: Paging; texts: PageTexts }
+	| {
+			kind: 'entity';
+			entity: PageEntity;
+			progressions: WebProgression[];
+			given: GivenQuests | null;
+			texts: PageTexts;
+	  };
+/** Relations of one kind, one page of them. `key` names the list in the address. */
+export type RelationGroup<Kind, Row> = {
+	key: string;
+	kind: Kind;
+	total: number;
+	paging: Paging;
+	rows: Row[];
+};
+export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & {
+	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
+	uses: RelationGroup<ItemUse['use'], ItemUse>[];
+};
+/** `key` names the list in the address: the ID of the currency, or why there is none. */
+export type CurrencyList = { key: string; currency: Target; shops: number };
+export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
+export type ErrandList = {
+	list: LabelRef;
+	errands: {
+		ref: EntityRef;
+		questKind: WebQuest['questKind'];
+		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>[];
+		rewards: Slot[][];
+	}[];
+};
+/** Quests that name a character as their giver. null on a page: the entity is no character. */
+export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number };
+/** What meets the condition of a goal can be a thousand items, so they come page by page. */
+export type GoalPage = Omit<Objective, 'targetMatches'> & {
+	matches: RelationGroup<'goal', Target> | null;
+};
+export type QuestPage = Omit<WebQuest, 'objectives'> & { objectives: GoalPage[] };
+export type PageEntity = Exclude<WebEntity, WebItem | WebQuest> | ItemPage | QuestPage;
+export type ListRecord = WebCollection | WebProgression | WebRecipe | WebShop;
+
+/** What the ID in the address of a detail page stands for. */
+const DETAILS: Partial<Record<View['id'], EntityType>> = {
+	G02: 'quest',
+	G03: 'quest',
+	G04: 'quest',
+	G05: 'character',
+	G07: 'recipe',
+	G10: 'tournament',
+	G11: 'landmark',
+	G13: 'tutorial',
+	G15: 'announcement',
+	I01V: 'item',
+	I02V: 'item'
+};
+/** Lists with a source so far; the items are in item-page.ts. The other views say that nothing is connected. */
+const LINKS: Partial<Record<View['id'], EntityType>> = {
+	G02: 'quest',
+	G03: 'quest',
+	G05: 'character'
+};
+const RECORDS: Partial<Record<View['id'], 'shop' | 'recipe' | 'collection'>> = {
+	G06: 'shop',
+	G07: 'recipe',
+	I03V: 'collection'
+};
+const PROGRESSION_VIEWS = new Set<View['id']>(['G08', 'G09', 'G10']);
+
+/** Only what the page shows: all texts of its own entities, and names and labels they refer to. */
+export async function textsOf(source: PageSource, content: unknown, own: EntityRef[], locale: Locale): Promise<PageTexts> {
+	const mentions = mentionsIn(content, own);
+	const facts = factsByKey(await source.facts(allMentioned(mentions)));
+	const wanted = wordsWanted(mentions, facts);
+	const words = await source.words(wanted, locale);
+	const placed = [...mentions.refs.values()].some((ref) => ref.type === 'progression');
+	return pageTexts(mentions, facts, wanted, words, placed ? placesOf(await source.progressions()) : new Map());
+}
+
+/** A quest has one page: the errands' if it is in an errand list, otherwise the quests'. */
+export async function viewOf(source: PageSource, view: View['id'], entityId: string): Promise<View['id']> {
+	if (DETAILS[view] !== 'quest') return view;
+	const [quest] = await source.facts([{ type: 'quest', id: entityId }]);
+	return quest ? (quest.errand ? 'G04' : 'G03') : view;
+}
+
+/** One page of the names that lead to a page of their own. null: there is no such page. */
+async function namesPage(
+	source: PageSource,
+	filter: Parameters<PageSource['names']>[0],
+	locale: Locale,
+	page: number
+) {
+	const { total, named, ids } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
+	const paging = pagingOf(named, page, LINKS_PER_PAGE);
+	const refs = ids.map((id): EntityRef => ({ type: filter.type, id }));
+	return paging && { total, named, unnamed: total - named, refs, paging };
+}
+
+async function readEntity(
+	source: PageSource,
+	ref: EntityRef,
+	locale: Locale,
+	page: number,
+	list: string | null
+): Promise<PageContent | null> {
+	let entity: PageEntity | null | undefined;
+	let given: GivenQuests | null = null;
+	let progressions: WebProgression[] = [];
+	if (ref.type === 'item' || ref.type === 'quest') {
+		const window = { list, page, size: RELATIONS_PER_PAGE };
+		const found = await source.detail(ref, window);
+		entity = found && (found.type === 'item' ? itemPage(found, window) : questPage(found, window));
+	} else {
+		if (list !== (ref.type === 'character' && list === 'quests' ? 'quests' : null) || (list === null && page !== 1))
+			return null;
+		const [found] = await source.entities([ref]);
+		entity = found as Exclude<WebEntity, WebItem | WebQuest> | undefined;
+	}
+	if (!entity) return null;
+	if (entity.type === 'character') {
+		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, page);
+		if (!quests) return null;
+		const { total, unnamed, refs, paging } = quests;
+		given = { key: 'quests', kind: 'quests', total, unnamed, rows: refs, paging };
+		const refsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref] : []));
+		progressions = (await source.entities(refsOfLevels)).filter((e) => e.type === 'progression');
+	}
+	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
+	return {
+		kind: 'entity',
+		entity,
+		progressions,
+		given,
+		texts: await textsOf(source, [entity, progressions, given?.rows.map((ref) => ({ ref }))], own, locale)
+	};
+}
+
+async function readShops(source: PageSource, locale: Locale, page: number, list: string | null): Promise<PageContent | null> {
+	const outline = await source.shopOutline();
+	const currencies = currencyLists(outline);
+	const selected = currencies.find((c) => c.key === list) ?? null;
+	if (list !== null && !selected) return null;
+	const found = sliceShops(selected ? shopsWith(outline, selected.key) : outline, page);
+	if (!found) return null;
+	const records = await source.shops(found.rows.map((s) => s.position));
+	const texts = await textsOf(source, [records, currencies], [], locale);
+	return { kind: 'records', records, currencies, selected, paging: found.paging, texts };
+}
+
+async function readErrands(source: PageSource, locale: Locale, page: number): Promise<PageContent | null> {
+	const lists = Map.groupBy(await source.errandOutline(), (q) => JSON.stringify(q.list));
+	const found = slice([...lists.values()].flat(), page, ERRANDS_PER_PAGE);
+	if (!found) return null;
+	const errands = new Map((await source.errands(found.rows.map((q) => q.id))).map((e) => [e.ref.id, e]));
+	const shown = [...Map.groupBy(found.rows, (q) => JSON.stringify(q.list)).values()].map(
+		(quests): ErrandList => ({ list: quests[0]!.list, errands: quests.map((q) => errands.get(q.id)!) })
+	);
+	return { kind: 'errands', lists: shown, paging: found.paging, texts: await textsOf(source, shown, [], locale) };
+}
+
+/**
+ * Returns null when the ID is not published or the page does not exist. `list` says which of the
+ * lists on a detail page `page` counts in; the other lists stay at their first page.
+ */
+export async function readPage(
+	source: PageSource,
+	view: View,
+	entityId: string | null,
+	locale: Locale,
+	page = 1,
+	list: string | null = null
+): Promise<PageContent | null> {
+	if (entityId !== null) {
+		const type = DETAILS[view.id];
+		return type ? readEntity(source, { type, id: entityId }, locale, page, list) : null;
+	}
+	const recordType = RECORDS[view.id];
+	if (recordType === 'shop') return readShops(source, locale, page, list);
+
+	const linkType = LINKS[view.id];
+	const kinds = linkType === 'quest' ? kindLists(await source.questKinds()) : [];
+	const kind = kinds.find((k) => k.key === list) ?? null;
+	if (list !== null && !kind) return null;
+	if (linkType) {
+		const found = await namesPage(source, { type: linkType, ...(kind && { questKind: kind.questKind }) }, locale, page);
+		if (!found) return null;
+		const { refs, unnamed, paging } = found;
+		const texts = await textsOf(source, [refs.map((ref) => ({ ref })), kinds], [], locale);
+		return { kind: 'links', refs, unnamed, kinds, selected: kind, paging, texts };
+	}
+	if (view.id === 'G04') return readErrands(source, locale, page);
+
+	let records: ListRecord[];
+	let paging: Paging | null;
+	if (recordType) {
+		const found = await source.records(recordType, (page - 1) * RECORDS_PER_PAGE, RECORDS_PER_PAGE);
+		records = found.rows;
+		paging = pagingOf(found.total, page, RECORDS_PER_PAGE);
+	} else {
+		const listed = PROGRESSION_VIEWS.has(view.id) && progressionLists(await source.progressions()).get(view.id);
+		if (!listed) return page === 1 ? { kind: 'not_connected' } : null;
+		const found = slice(listed, page, RECORDS_PER_PAGE);
+		records = found ? (await source.entities(found.rows.map(({ id }) => ({ type: 'progression', id })))) as WebProgression[] : [];
+		paging = found && found.paging;
+	}
+	if (!paging) return null;
+	const own = records.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
+	const texts = await textsOf(source, [records, []], own, locale);
+	return { kind: 'records', records, currencies: [], selected: null, paging, texts };
+}
+
+/** The invented data that the site shows without a store. */
+export const sampleSource = createMemorySource(sample);

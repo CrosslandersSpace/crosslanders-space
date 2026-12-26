@@ -1,0 +1,94 @@
+import * as guidance from '../../src/lib/contracts/guidance.ts';
+import { isLocale } from '../../src/lib/contracts/locales.ts';
+import * as systems from '../../src/lib/contracts/systems.ts';
+import * as web from '../../src/lib/contracts/web.ts';
+import { hasClientMarkup } from './markup.ts';
+import { Rejected } from './problems.ts';
+
+const WORDS = new Set<string>([
+	...web.ENTITY_TYPES,
+	...web.ACQUISITION_METHODS,
+	...web.VIA_KINDS,
+	...web.MATCHES,
+	...web.USES,
+	...web.PREFERENCES,
+	...web.CLASSIFICATION_KINDS,
+	...web.COLLECTION_KINDS,
+	...web.LABEL_GAPS,
+	...web.TAG_ROLES,
+	...web.OBJECTIVE_KINDS,
+	...web.UNIT_STATES,
+	...web.THING_SLOTS,
+	...web.THING_RELATIONS,
+	...web.NUMBER_SLOTS,
+	...web.QUEST_KINDS,
+	...web.PROGRESSION_KINDS,
+	...web.ACCEPT_CONDITIONS,
+	...web.REPEAT_RULES,
+	...web.TEXT_FIELDS,
+	...web.TEXT_PARTS,
+	...web.TEXT_STATES,
+	...web.DISPLAY_STATES,
+	...systems.CLAIM_STATES,
+	...systems.EMPTY_CLAIM_STATES,
+	...systems.CLAIM_REASONS,
+	...systems.SURFACES,
+	...systems.SURFACE_STATES,
+	...systems.AXIS_BASES,
+	...systems.ASSET_KINDS,
+	...systems.RESOURCE_GROUPS,
+	...systems.RECIPIENT_KINDS,
+	...guidance.PLACE_KINDS,
+	...guidance.DIFFERENCES,
+	...guidance.INPUTS,
+	...guidance.GUIDANCE_STATES,
+	'shop',
+	'inferred',
+	'resolved',
+	'unresolved',
+	'unavailable',
+	'not_given',
+	'given',
+	'target',
+	'choice',
+	'condition'
+]);
+const ID = /^[1-9][0-9]*$/;
+
+function check(value: unknown, where: string): void {
+	if (typeof value === 'string') {
+		if (!ID.test(value) && !WORDS.has(value)) throw new Rejected('internal_text_in_projection', where);
+	} else if (Array.isArray(value)) for (const v of value) check(v, where);
+	else if (typeof value === 'object' && value !== null)
+		for (const [name, v] of Object.entries(value)) check(v, `${where}.${name}`);
+}
+
+/** No text may still have a named gap, an element of the game or a path: they are internal and unfinished. */
+function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
+	check(rest, where);
+	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w) || hasClientMarkup(w)))
+		throw new Rejected('invalid_text_row', where);
+}
+
+/**
+ * Last check before anything leaves the importer: outside the texts for readers only IDs and words of the
+ * contract are possible, whatever a change in the projection does.
+ */
+export function assertPublic(projection: web.WebProjection): void {
+	const version = projection.release?.gameVersion;
+	if (version != null && !web.GAME_VERSION.test(version))
+		throw new Rejected('internal_text_in_projection', 'release');
+	check(projection.entities, 'entities');
+	check(projection.shops, 'shops');
+	const keyOf = ({ ref, part, field, locale }: Omit<web.TextRow, 'text'>) =>
+		JSON.stringify([ref.type, ref.id, part?.kind, part?.position, field, locale]);
+	const hidden = new Set(projection.textStates.map(keyOf));
+	for (const t of [...projection.texts, ...projection.templates])
+		if (hidden.has(keyOf(t))) throw new Rejected('hidden_text_in_projection', 'texts');
+	for (const { locale, ...rest } of projection.textStates) row(rest, locale, [], 'textStates');
+	for (const { text, locale, ...rest } of projection.texts) row(rest, locale, [text], 'texts');
+	for (const { text, locale, ...rest } of projection.labels) row(rest, locale, [text], 'labels');
+	for (const { text, locale, ...rest } of projection.kinds) row(rest, locale, [text], 'kinds');
+	for (const { segments, locale, ...rest } of projection.templates)
+		row(rest, locale, segments.filter((s) => typeof s !== 'number' && s !== null), 'templates');
+}

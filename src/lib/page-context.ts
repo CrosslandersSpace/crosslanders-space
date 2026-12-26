@@ -1,0 +1,95 @@
+import { entityPath, placePath } from './contracts/links.ts';
+import type { Locale } from './contracts/locales.ts';
+import type {
+	EntityRef,
+	LabelGap,
+	LabelRef,
+	Objective,
+	TextField,
+	TextRow,
+	WebQuest
+} from './contracts/web.ts';
+import { fillTemplate, type Hint, type Word } from './hints.ts';
+import type { Messages } from './messages.ts';
+import type { PageTexts, PageText } from './server/read-model/read.ts';
+
+export type PageContext = {
+	locale: Locale;
+	m: Messages;
+	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
+	/**
+	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
+	 * announcement by its title, and a tutorial by its number.
+	 */
+	wordOf: (ref: EntityRef) => Word | null;
+	nameOf: (ref: EntityRef) => string | null;
+	/** null: a type without a page of its own. A progression leads to the page that shows it. */
+	pathOf: (ref: EntityRef) => string | null;
+	/** What the game calls a kind of quest; null: it says nothing, so the interface needs its own word. */
+	kindOf: (kind: WebQuest['questKind']) => Word | null;
+	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
+	/** null: the export gives no hint that can be shown. */
+	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
+	/** A text of an entity with gaps that nobody can fill here. It is never plain text. */
+	templateOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => Hint | null;
+};
+
+export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products, places }: PageTexts): PageContext {
+	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
+		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
+	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
+	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
+		byKey.get(keyOf(ref, field, part)) ?? null;
+	const wordOf: PageContext['wordOf'] = (ref) => {
+		const own = textOf(ref, 'name');
+		if (own) return own;
+		if (ref.type === 'announcement')
+			return textOf(ref, 'title') ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
+		if (ref.type === 'tutorial') return { text: m.guidance.tutorial(ref.id), fallback: null, ours: true };
+		if (ref.type !== 'recipe') return null;
+		const product = products.find((p) => p.recipe === ref.id);
+		const word = product && textOf(product.output, 'name');
+		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : null;
+	};
+	const labelOf: PageContext['labelOf'] = (l) =>
+		l.state === 'resolved'
+			? (labels.find((row) => row.label === l.label) ?? { gap: 'no_text' })
+			: { gap: l.state };
+	const hintOf: PageContext['hintOf'] = (quest, { position, hintArgs }) => {
+		const finished = textOf(quest, 'hint', { kind: 'objective', position });
+		const template = templates.find(
+			(t) => t.ref.id === quest.id && t.part?.kind === 'objective' && t.part.position === position
+		);
+		// A finished hint in the reader's language, or failing that whichever language exists.
+		if (finished && (!finished.fallback || !template))
+			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
+		if (!template) return null;
+		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
+			// Only the number: nothing says what its unit is, or that it has none.
+			if ('value' in arg) return { text: String(arg.value), fallback: null };
+			if ('ref' in arg) return textOf(arg.ref, 'name');
+			const label = labelOf({ state: 'resolved', label: arg.label });
+			return 'text' in label ? label : null;
+		});
+	};
+	const templateOf: PageContext['templateOf'] = (ref, field, part = null) => {
+		const wanted = keyOf(ref, field, part);
+		const found = templates.find((t) => keyOf(t.ref, t.field, t.part) === wanted);
+		return found ? fillTemplate(found.segments, null, found.fallback, () => null) : null;
+	};
+	return {
+		locale,
+		m,
+		textOf,
+		wordOf,
+		nameOf: (ref) => wordOf(ref)?.text ?? null,
+		pathOf: (ref) => {
+			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
+			return place ? placePath(place, locale) : entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
+		},
+		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
+		labelOf,
+		hintOf,
+		templateOf
+	};
+}

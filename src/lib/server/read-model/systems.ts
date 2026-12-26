@@ -1,0 +1,144 @@
+import type { GuidanceEntity, GuidanceType } from '../../contracts/guidance.ts';
+import type { Claim, ItemSystems, Offering, WebGuildRole } from '../../contracts/systems.ts';
+import type { Locale } from '../../contracts/locales.ts';
+import type { View } from '../../contracts/views.ts';
+import type { EntityRef } from '../../contracts/web.ts';
+import { pagingOf } from './lists.ts';
+import { readPage, textsOf, type PageContent, type PageTexts, type Paging } from './read.ts';
+import type { PageSource } from './source.ts';
+
+/** Lists that a view shows beside what it has already. The key is in the address. */
+export const SECTIONS = [
+	'resources',
+	'harvest',
+	'buildings',
+	'houses',
+	'roles',
+	'offerings',
+	'emotes',
+	'tournaments',
+	'landmarks',
+	'tutorials',
+	'announcements'
+] as const;
+export type Section = (typeof SECTIONS)[number];
+/** Lists of records with a page of their own. */
+const GUIDANCE = {
+	tournaments: 'tournament',
+	landmarks: 'landmark',
+	tutorials: 'tutorial',
+	announcements: 'announcement'
+} as const satisfies Partial<Record<Section, GuidanceType>>;
+export type GuidanceSection = keyof typeof GUIDANCE;
+const isGuidanceSection = (s: Section): s is GuidanceSection => Object.hasOwn(GUIDANCE, s);
+type ItemSection = Exclude<Section, 'roles' | GuidanceSection>;
+
+const VIEW_SECTIONS: Partial<Record<View['id'], readonly Section[]>> = {
+	G07: ['resources', 'harvest'],
+	G08: ['buildings', 'houses'],
+	G09: ['roles', 'offerings'],
+	G10: ['tournaments'],
+	G11: ['landmarks'],
+	G12: ['emotes'],
+	G13: ['tutorials'],
+	G15: ['announcements']
+};
+const SYSTEM = {
+	resources: 'resource',
+	harvest: 'harvestSource',
+	buildings: 'building',
+	houses: 'house',
+	offerings: 'offering',
+	emotes: 'emote'
+} as const satisfies Record<ItemSection, keyof ItemSystems>;
+const ROWS_PER_PAGE = 50;
+
+/** An offering can have dozens of recipients: a list counts them, the page of the item names them. */
+export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & {
+	recipients: Claim<{ kinds: NonNullable<Offering[number]['recipients']['value']>['kinds']; count: number }>;
+	suitability: Claim<{ minLevel: number | null; maxLevel: number | null }> | null;
+};
+export type SectionContent = { kind: 'section'; paging: Paging; texts: PageTexts } & (
+	| { section: Exclude<ItemSection, 'offerings'>; rows: { ref: EntityRef; systems: ItemSystems }[] }
+	| { section: 'offerings'; offerings: { ref: EntityRef; variants: OfferingRow[] }[] }
+	| { section: 'roles'; roles: WebGuildRole[] }
+	| { section: GuidanceSection; records: GuidanceEntity[] }
+);
+/** null: what the view shows besides these lists. */
+export type SectionLink = { key: Section | null; count: number | null };
+
+/** The value changes, its state never does. */
+function mapClaim<A, B>(claim: Claim<A>, change: (value: A) => B): Claim<B> {
+	return claim.value === null
+		? { state: claim.state as 'unknown', value: null, reasons: claim.reasons }
+		: { state: claim.state as 'candidate', value: change(claim.value), reasons: claim.reasons };
+}
+export const offeringRow = (o: Offering[number]): OfferingRow => ({
+	settings: o.settings,
+	contribution: o.contribution,
+	recipients: mapClaim(o.recipients, ({ kinds, recipients }) => ({ kinds, count: recipients.length })),
+	suitability: o.suitability && mapClaim(o.suitability, ({ minLevel, maxLevel }) => ({ minLevel, maxLevel }))
+});
+
+async function readSection(
+	source: PageSource,
+	section: Section,
+	locale: Locale,
+	page: number,
+	size: number
+): Promise<SectionContent | null> {
+	const offset = (page - 1) * size;
+	if (section === 'roles') {
+		const { total, rows } = await source.records('guild_role', offset, size);
+		const paging = pagingOf(total, page, size);
+		if (!paging) return null;
+		const own = rows.map(({ type, id }) => ({ type, id }));
+		return { kind: 'section', section, roles: rows, paging, texts: await textsOf(source, rows, own, locale) };
+	}
+	if (isGuidanceSection(section)) {
+		const { total, rows } = await source.records(GUIDANCE[section], offset, size);
+		const paging = pagingOf(total, page, size);
+		if (!paging) return null;
+		const own = rows.map(({ type, id }) => ({ type, id }));
+		return { kind: 'section', section, records: rows, paging, texts: await textsOf(source, rows, own, locale) };
+	}
+	const { total, rows } = await source.systemItems(SYSTEM[section], offset, size);
+	const paging = pagingOf(total, page, size);
+	if (!paging) return null;
+	const found = rows.map(({ id, systems }) => ({ ref: { type: 'item' as const, id }, systems }));
+	if (section === 'offerings') {
+		const offerings = found.map(({ ref, systems }) => ({ ref, variants: systems.offering!.map(offeringRow) }));
+		return { kind: 'section', section, offerings, paging, texts: await textsOf(source, offerings, [], locale) };
+	}
+	return { kind: 'section', section, rows: found, paging, texts: await textsOf(source, found, [], locale) };
+}
+
+/**
+ * A list of a view with the lists beside it, all from one source. If the view shows nothing by itself
+ * yet, the first of these lists takes its place. null: there is no such list or page.
+ */
+export async function readWithSections(
+	source: PageSource,
+	view: View,
+	locale: Locale,
+	page: number,
+	list: string | null,
+	size = ROWS_PER_PAGE
+): Promise<{ content: PageContent | SectionContent | null; sections: SectionLink[] }> {
+	const offered: { key: Section; count: number }[] = [];
+	for (const key of VIEW_SECTIONS[view.id] ?? []) {
+		const { total } = await (key === 'roles'
+			? source.records('guild_role', 0, 0)
+			: isGuidanceSection(key)
+				? source.records(GUIDANCE[key], 0, 0)
+				: source.systemItems(SYSTEM[key], 0, 0));
+		if (total > 0) offered.push({ key, count: total });
+	}
+	const named = offered.find((o) => o.key === list);
+	const own = named ? null : await readPage(source, view, null, locale, page, list);
+	if (offered.length === 0) return { content: own, sections: [] };
+	const hasOwn = (own ?? (await readPage(source, view, null, locale)))?.kind !== 'not_connected';
+	const chosen = named ?? (list === null && !hasOwn ? offered[0] : undefined);
+	const content = chosen ? await readSection(source, chosen.key, locale, page, size) : own;
+	return { content, sections: [...(hasOwn ? [{ key: null, count: null }] : []), ...offered] };
+}

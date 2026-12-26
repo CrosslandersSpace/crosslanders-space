@@ -1,0 +1,153 @@
+import { conceal } from '../../contracts/conceal.ts';
+import type { Locale } from '../../contracts/locales.ts';
+import type { ItemSystems } from '../../contracts/systems.ts';
+import type {
+	EntityRef,
+	KindRow,
+	LabelRef,
+	LabelRow,
+	TemplateRow,
+	WebEntity,
+	WebProjection,
+	WebQuest
+} from '../../contracts/web.ts';
+import { cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
+import type { ErrandList, InLocale, PageText } from './read.ts';
+import { createNameSearch, type NameSearch } from './search.ts';
+import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
+
+type Index = {
+	texts: Map<string, PageText[]>;
+	templates: Map<string, InLocale<TemplateRow>[]>;
+	labels: Map<string, InLocale<LabelRow>>;
+	kinds: Map<string, InLocale<KindRow>>;
+};
+
+/** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
+const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
+	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
+const isName = (t: PageText) => t.field === 'name' && t.part === null;
+
+/** A whole projection, kept in memory. For the sample, and to compare other sources with. */
+export function createMemorySource(projection: WebProjection): PageSource {
+	const published = conceal({ entities: projection.entities, shops: projection.shops });
+	const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
+	const entityOf = (ref: EntityRef) => entities.get(entityKey(ref));
+	const progressions = published.entities.filter((e) => e.type === 'progression');
+	const quests = published.entities.filter((e) => e.type === 'quest');
+
+	const indexes = new Map<Locale, Index>();
+	const indexOf = (locale: Locale): Index => {
+		let index = indexes.get(locale);
+		if (!index) {
+			index = {
+				texts: Map.groupBy(inLocale(projection.texts, locale, textKey).values(), (t) => entityKey(t.ref)),
+				templates: Map.groupBy(inLocale(projection.templates, locale, textKey).values(), (t) => entityKey(t.ref)),
+				labels: inLocale(projection.labels, locale, (row) => String(row.label)),
+				kinds: inLocale(projection.kinds, locale, (row) => row.questKind)
+			};
+			indexes.set(locale, index);
+		}
+		return index;
+	};
+	const facts = (refs: EntityRef[]): EntityFacts[] =>
+		refs.flatMap(({ type, id }) => {
+			const e = entityOf({ type, id });
+			const output = e?.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref : null;
+			return e ? [{ ref: { type, id }, errand: isErrand(e), output }] : [];
+		});
+	const words = ({ own, named, labels, kinds }: WordsWanted, locale: Locale): Words => {
+		const index = indexOf(locale);
+		return {
+			texts: [
+				...own.flatMap((ref) => index.texts.get(entityKey(ref)) ?? []),
+				...named.flatMap((ref) => index.texts.get(entityKey(ref))?.filter(isName) ?? [])
+			],
+			templates: own.flatMap((ref) => index.templates.get(entityKey(ref)) ?? []),
+			labels: labels.flatMap((label) => index.labels.get(String(label)) ?? []),
+			kinds: kinds.flatMap((kind) => index.kinds.get(kind) ?? [])
+		};
+	};
+
+	let search: NameSearch | undefined;
+	return {
+		release: projection.release,
+		/** Made with the first search and kept. */
+		get search() {
+			return (search ??= createNameSearch({ ...projection, entities: published.entities }));
+		},
+		resultFacts: async (refs) =>
+			refs.flatMap(({ type, id }) => {
+				const e = entityOf({ type, id });
+				if (!e) return [];
+				const item = e.type === 'item' ? e : null;
+				return {
+					ref: { type, id },
+					categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
+					methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
+					quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
+				};
+			}),
+		detail: async (ref, window) => {
+			const e = entityOf(ref);
+			return e?.type === 'item' ? cutItem(e, window) : e?.type === 'quest' ? cutQuest(e, window) : undefined;
+		},
+		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
+		facts: async (refs) => facts(refs),
+		words: async (wanted, locale) => words(wanted, locale),
+		names: async ({ type, questKind, giver }, locale, offset, limit) => {
+			const all = published.entities.filter(
+				(e) =>
+					e.type === type &&
+					(questKind === undefined || (e.type === 'quest' && e.questKind === questKind)) &&
+					(giver === undefined || (e.type === 'quest' && e.giver.state === 'resolved' && e.giver.ref.id === giver))
+			);
+			const { texts } = indexOf(locale);
+			const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
+			return { total: all.length, named: named.length, ids: named.slice(offset, offset + limit).map((e) => e.id) };
+		},
+		count: async (type) => published.entities.filter((e) => e.type === type).length,
+		questKinds: async () => {
+			const counts: Partial<Record<WebQuest['questKind'], number>> = {};
+			for (const { questKind } of quests) counts[questKind] = (counts[questKind] ?? 0) + 1;
+			return counts;
+		},
+		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
+			const all = published.entities.filter((e): e is Extract<WebEntity, { type: T }> => e.type === type);
+			return { total: all.length, rows: all.slice(offset, offset + limit) };
+		},
+		progressions: async () => progressions,
+		errandOutline: async () => quests.filter(isErrand).map(({ id, errandGroup }) => ({ id, list: errandGroup })),
+		errands: async (ids) =>
+			ids.flatMap((id): ErrandList['errands'] => {
+				const quest = entityOf({ type: 'quest', id });
+				if (quest?.type !== 'quest') return [];
+				const { questKind, objectives, rewards } = quest;
+				return [
+					{
+						ref: { type: 'quest', id },
+						questKind,
+						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers }) => ({
+							position,
+							kind,
+							target,
+							targetTags,
+							quantity,
+							things,
+							numbers
+						})),
+						rewards
+					}
+				];
+			}),
+		systemItems: async (system, offset, limit) => {
+			const all = published.entities.flatMap((e) => {
+				const own = e.type === 'item' ? e.systems?.[system] : undefined;
+				return own === undefined ? [] : [{ id: e.id, systems: { [system]: own } as ItemSystems }];
+			});
+			return { total: all.length, rows: all.slice(offset, offset + limit) };
+		},
+		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),
+		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
+	};
+}

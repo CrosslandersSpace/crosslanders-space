@@ -1,0 +1,794 @@
+import { createHash } from 'node:crypto';
+import type { Locale } from '../../src/lib/contracts/locales.ts';
+import type {
+	EntityRef,
+	EntityType,
+	HintArg,
+	LabelRef,
+	LabelRow,
+	ObjectiveThing,
+	KindRow,
+	Preference,
+	Quantity,
+	Slot,
+	Tags,
+	Target,
+	TemplateRow,
+	TextField,
+	TextRow,
+	TextStateRow,
+	WebEntity,
+	WebProgression,
+	WebProjection,
+	WebShop
+} from '../../src/lib/contracts/web.ts';
+import { projectGuidance } from './guidance.ts';
+import { hasClientMarkup, plainText } from './markup.ts';
+import { Rejected, type Problems } from './problems.ts';
+import {
+	isQuestKindWord,
+	OBJECTIVE_WORDS,
+	QUEST_KIND_WORDS,
+	type Cost,
+	type HintArgSource,
+	type ReferenceState,
+	type Source,
+	type SourceText,
+	type TagRefs,
+	type ValueTargetSource
+} from './source.ts';
+import type { Resolver } from './claims.ts';
+import { projectSystems } from './systems.ts';
+
+/** Why a text is withheld that has no problem of its own. */
+const KEY_PROBLEM = {
+	unfinished: 'key_unfinished_in_english',
+	internal_text: 'key_internal_in_english'
+} as const satisfies Record<NonNullable<TextStateRow['displayState']>, string>;
+
+/** Before the export's word for a kind of quest: the key of what the game calls it. */
+const KIND_KEY = 'UI_QuestType_';
+
+const NOT_GIVEN: Target = { state: 'not_given' };
+
+export function quantity(value: number | null | undefined): Quantity {
+	return value == null ? { state: 'not_given' } : { state: 'given', value };
+}
+
+function statedQuantity(
+	value: number | null,
+	state: 'given' | 'not_given',
+	where: string
+): Quantity {
+	if ((state === 'given') !== (value !== null))
+		throw new Rejected('quantity_contradicts_its_state', where);
+	return quantity(value);
+}
+
+/** Splits a text at its named gaps: even positions are words, odd positions are names. */
+const splitGaps = (text: string) => text.split(/\{([^{}]*)\}/);
+
+/**
+ * The game's marks for a text that is not finished, by the rule of the export. Capitals and whole
+ * words only: Temple, temporary, temperature or "TEMP FOR HIRE" are ordinary words.
+ */
+export const hasUnfinishedMarker = (text: string) =>
+	text.includes('[TEMP]') ||
+	/^\s*TEMP(?: FOR [0-9][0-9.]*)?\s*$/.test(text) ||
+	/(?<![\p{L}\p{N}])TEMP PLACEHOLDER(?![\p{L}\p{N}])/u.test(text);
+
+/** SHA-256 of a text, whatever its case and spacing. */
+export const digest = (text: string) =>
+	createHash('sha256').update(text.trim().replace(/\s+/g, ' ').toUpperCase()).digest('hex');
+
+/**
+ * Whole texts of the game that are not meant for players, for packages that do not state it.
+ * Only digests: the texts are unpublished and must not be written down in this repository.
+ */
+const INTERNAL_TEXTS: ReadonlySet<string> = new Set([
+	'e535081d48469d5b3c3a29cce804a5a498307e91d35ddd601306f323b3eca5db'
+]);
+
+/** Why a text is not shown, or null when it can be. */
+export function textProblem(text: string, internal = INTERNAL_TEXTS): string | null {
+	if (text.trim() === '') return 'empty';
+	if (hasUnfinishedMarker(text)) return 'marked_unfinished';
+	if (/\[DO NOT TRANSLATE\]/i.test(text) || internal.has(digest(text))) return 'marked_internal';
+	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
+	if (hasClientMarkup(text)) return 'damaged_markup';
+	// The export does not say what fills a placeholder; its name is internal.
+	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
+	return null;
+}
+
+type TextTarget = { ref: EntityRef; part: TextRow['part'] };
+
+/**
+ * Turns verified source records into web records. Every output field is written out here, so a
+ * field that nobody mapped cannot appear. Internal names are only used to join records.
+ */
+export function project(
+	source: Source,
+	texts: Map<Locale, SourceText[]>,
+	problems: Problems
+): {
+	projection: Omit<WebProjection, 'release'>;
+	/** Localization keys that are unfinished in all languages. */
+	unfinishedKeys: number;
+	/** Localization keys that are internal in all languages. */
+	internalKeys: number;
+	withheldTexts: Record<string, number>; withheldRecords: Record<string, number> } {
+	const types = new Map<number, EntityType>();
+	const register = (type: EntityType, records: { id?: number | undefined }[], dataset: string) => {
+		for (const { id } of records) {
+			if (id === undefined) continue;
+			if (types.has(id)) throw new Rejected('id_used_twice', dataset);
+			types.set(id, type);
+		}
+	};
+	register('item', source.items, 'items');
+	register('character', source.characters, 'characters');
+	register('quest', source.quests, 'quests');
+	register('recipe', source.recipes, 'recipes');
+	register('progression', source.progressions, 'progressions');
+	register('collection', source.collections, 'collections');
+	register('guild_role', source.guild_roles, 'guild_roles');
+	register('landmark', source.landmarks, 'landmarks');
+	register('tournament', source.tournaments, 'tournaments');
+	register('tutorial', source.tutorials, 'tutorials');
+	register('announcement', source.announcements, 'announcements');
+
+	/** For fields without a stated reference state: derived from the ID and the package only. */
+	const byId = (
+		id: number | null | undefined,
+		named: boolean,
+		where: string,
+		...allowed: EntityType[]
+	): Target => {
+		if (id == null) return named ? { state: 'unresolved' } : NOT_GIVEN;
+		const type = types.get(id);
+		if (type === undefined) return { state: 'unavailable' };
+		if (!allowed.includes(type)) throw new Rejected('reference_to_wrong_type', where);
+		return { state: 'resolved', ref: { type, id: String(id) } };
+	};
+
+	/** For fields that state it: `resolved` must be true, and nothing else may gain an ID. */
+	const stated = (
+		state: ReferenceState,
+		id: number | null,
+		where: string,
+		type: EntityType
+	): Target => {
+		if (state !== 'resolved') return { state };
+		const target = byId(id, true, where, type);
+		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
+		return target;
+	};
+
+	/** For fields that state it only in newer exports. The state and the ID must agree. */
+	const byIdState = (
+		state: ReferenceState | null | undefined,
+		id: number | null,
+		named: boolean,
+		where: string,
+		...allowed: EntityType[]
+	): Target => {
+		if (state == null) return byId(id, named, where, ...allowed);
+		if ((state === 'resolved') !== (id !== null))
+			throw new Rejected('reference_contradicts_its_state', where);
+		if (state !== 'resolved') return { state };
+		const target = byId(id, named, where, ...allowed);
+		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
+		return target;
+	};
+
+	const linked = ({
+		reference_state: state,
+		character_id
+	}: {
+		reference_state: ReferenceState | 'several';
+		character_id: number | null;
+	}): WebProgression['character'] => {
+		const where = 'progressions[].character_ref';
+		if (state !== 'several') return byIdState(state, character_id, true, where, 'character');
+		if (character_id !== null) throw new Rejected('reference_contradicts_its_state', where);
+		return { state };
+	};
+
+	const progressionByName = new Map(source.progressions.map((p) => [p.name, p]));
+	const progressionTarget = (name: string | null, where: string): Target => {
+		if (name === null) return NOT_GIVEN;
+		const found = progressionByName.get(name);
+		return found?.id === undefined
+			? { state: 'unresolved' }
+			: byId(found.id, true, where, 'progression');
+	};
+
+	type SourceProgression = Source['progressions'][number];
+	/** The export's own link; packages without it have only the older field, which knows fewer. */
+	const characterOf = (p: SourceProgression | undefined) =>
+		p?.character_ref === undefined ? p?.character_id : p.character_ref?.character_id;
+	const progressionKind = (p: SourceProgression): WebProgression['progressionKind'] => {
+		if (p.kind === undefined || p.kind_state === undefined) return 'not_given';
+		if ((p.kind_state === 'given') !== (p.kind !== null) || (p.kind !== null && !p.kind_sources?.length))
+			throw new Rejected('kind_contradicts_its_state', 'progressions[].kind');
+		if (p.kind_state === 'conflicting') problems.warn('conflicting_progression_kind', 'progressions[].kind');
+		return p.kind ?? 'unknown';
+	};
+
+	const publicItems = (ids: number[] | null | undefined, where: string) =>
+		ids == null ? null : ids.map((id) => stated('resolved', id, where, 'item'));
+
+	const available = new Set<string>();
+	for (const list of texts.values())
+		for (const t of list) available.add(`${t.dataset}|${t.id}|${t.field}`);
+
+	/** Internal tag → number of its label in this release. */
+	const labelNumbers = new Map<string, number>();
+	const labelRef = (state: LabelRef['state'], tag: string | null, where: string): LabelRef => {
+		if (state !== 'resolved') return { state };
+		if (tag === null || !available.has(`tags|${tag}|name`))
+			throw new Rejected('resolved_reference_is_missing', where);
+		let label = labelNumbers.get(tag);
+		if (label === undefined) labelNumbers.set(tag, (label = labelNumbers.size + 1));
+		return { state, label };
+	};
+
+	const tagList = (refs: TagRefs, expected: string[][] | null, where: string): Tags => {
+		if (refs == null) return null;
+		// Losing one part of a condition would widen it, so the references must cover every tag.
+		if (
+			expected &&
+			refs.map((r) => r.role).join() !==
+				expected.flatMap((tags, i) => tags.map(() => (['all', 'any', 'no'] as const)[i])).join()
+		)
+			throw new Rejected('tag_references_do_not_match_tags', where);
+		return refs.map((r) => ({ role: r.role, ...labelRef(r.reference_state, r.tag, where) }));
+	};
+	const isConditional = (c: { all_tags: string[]; any_tags: string[]; no_tags: string[] }) =>
+		c.all_tags.length + c.any_tags.length + c.no_tags.length > 0;
+	const conditionTags = (
+		c: { all_tags: string[]; any_tags: string[]; no_tags: string[]; tag_refs: TagRefs },
+		where: string
+	) => tagList(c.tag_refs, [c.all_tags, c.any_tags, c.no_tags], where);
+
+	const NAMED: Record<string, EntityType> = {
+		items: 'item',
+		characters: 'character',
+		quests: 'quest',
+		collections: 'collection'
+	};
+	/** The thing or label that a resolved reference to a text names; null: not one this site knows. */
+	const referenced = (ref: HintArgSource['ref'], where: string): LabelRef | Target | null => {
+		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
+			throw new Rejected('resolved_reference_is_missing', where);
+		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef('resolved', ref.id, where);
+		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
+		const target =
+			ref.dataset === 'progressions'
+				? progressionTarget(ref.id, where)
+				: type && stated('resolved', Number(ref.id), where, type);
+		if (target !== undefined && ref.field === 'name') return target;
+		problems.hold('unknown_value', `${where}.ref`);
+		return null;
+	};
+	const hintArg = ({ reference_state: state, ref, value, unit_state: unit }: HintArgSource): HintArg => {
+		const where = 'quests[].objectives[].hint_args[]';
+		if (value !== undefined || unit !== undefined) {
+			if (state !== 'resolved' || ref !== null || value === undefined || unit === undefined)
+				throw new Rejected('number_contradicts_its_state', where);
+			return { state, value, unit, basis: 'inferred' };
+		}
+		if (state !== 'resolved') return { state };
+		const found = referenced(ref, where);
+		if (found === null) return { state: 'unknown' };
+		// Inferred whether or not the export says so; see HintArg.
+		return found.state === 'resolved' ? { ...found, basis: 'inferred' } : found;
+	};
+	const subjectOf = (subject: number | null, expected: boolean, where: string) => {
+		if ((subject !== null) !== expected) throw new Rejected('subject_contradicts_its_slot', where);
+		return subject;
+	};
+	const objectiveThing = ({ slot, subject, relation, reference_state: state, ref }: ValueTargetSource): ObjectiveThing => {
+		const where = 'quests[].objectives[].value_targets[]';
+		if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
+		const about = { slot, subject: subjectOf(subject, slot === 'subject', where) };
+		const found = state === 'resolved' ? referenced(ref, where) : { state };
+		const isTag = relation !== 'is' && relation !== 'one_of';
+		// A held package is not published, so this value is never seen.
+		if (found === null) return { ...about, relation: 'is', target: { state: 'unresolved' } };
+		if (found.state === 'resolved' && 'label' in found !== isTag)
+			throw new Rejected('reference_to_wrong_type', where);
+		return isTag
+			? { ...about, relation, label: found as LabelRef }
+			: { ...about, relation, target: found as Target | { state: 'no_text' } };
+	};
+
+	const slot = (c: Cost, where: string): Slot => {
+		const conditional = isConditional(c);
+		const amount = quantity(c.quantity);
+		const tags = conditionTags(c, where);
+		if (c.item !== null || c.item_id !== null)
+			return {
+				kind: 'target',
+				target: byIdState(c.item_reference_state, c.item_id, true, where, 'item'),
+				conditional,
+				tags,
+				quantity: amount
+			};
+		if (c.items !== null) {
+			if (c.item_refs && c.item_refs.length !== c.items.length)
+				throw new Rejected('item_references_do_not_match_items', where);
+			const items =
+				c.item_refs?.map((r) =>
+					// An item without any text has no name to show and gets no link either.
+					r.reference_state === 'no_text'
+						? ({ state: 'unresolved' } as const)
+						: byIdState(r.reference_state, r.item_id, true, where, 'item')
+				) ?? null;
+			return { kind: 'choice', options: c.items.length, items, quantity: amount };
+		}
+		return conditional
+			? { kind: 'condition', tags, matches: publicItems(c.matches, where), quantity: amount }
+			: { kind: 'target', target: NOT_GIVEN, conditional, tags, quantity: amount };
+	};
+
+	const rewardTables = new Map(source.reward_tables.map((t) => [t.name, t]));
+	const rewards = (name: string, where: string): Slot[] => {
+		const table = rewardTables.get(name);
+		if (!table) throw new Rejected('reward_table_is_missing', where);
+		return [...table.entries]
+			.sort((a, b) => a.position - b.position)
+			.map((e) => {
+				// Older packages name items here that they do not have. Then the list is not used at all.
+				const usable = e.tag_refs != null && e.matches?.every((id) => types.get(id) === 'item');
+				return slot(
+					{
+						...e,
+						item_reference_state: undefined,
+						item_refs: undefined,
+						matches: usable ? e.matches : undefined
+					},
+					'reward_tables[].entries[]'
+				);
+			});
+	};
+
+	/** Why a list is empty or short stays here: it would tell what is not published. */
+	const objectiveMatches = (ids: number[] | null | undefined, state: string | null | undefined) => {
+		const where = 'quests[].objectives[].target_matches[]';
+		if (state != null || (state === null && ids != null)) {
+			const listed = state === 'published' || state === 'partly_published';
+			if (state === null || ids == null || listed !== ids.length > 0)
+				throw new Rejected('matches_contradict_their_state', where);
+		}
+		return publicItems(ids, where);
+	};
+
+	const resolver: Resolver = {
+		target: (state, id, where, ...allowed) => {
+			if (state === null && id !== null) throw new Rejected('reference_contradicts_its_state', where);
+			return byIdState(state, id, false, where, ...allowed);
+		},
+		label: labelRef,
+		typeOf: (id) => types.get(id),
+		problems
+	};
+	const systems = projectSystems(source, resolver);
+	const guidance = projectGuidance(source, resolver);
+
+	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
+
+	for (const item of source.items) {
+		const own = systems.item(item.id, item);
+		entities.push({
+			type: 'item',
+			id: String(item.id),
+			maxStack: quantity(item.max_stack),
+			classification: item.classification.map((c) => ({
+				kind: c.kind,
+				label: labelRef(
+					c.name_key !== null && available.has(`tags|${c.tag}|name`) ? 'resolved' : 'no_text',
+					c.tag,
+					'items[].classification[]'
+				)
+			})),
+			acquisition: item.acquisition.map((a) => {
+				const where = 'items[].acquisition[]';
+				return {
+					method: a.method,
+					viaKind: a.via_kind ?? 'not_given',
+					via:
+						a.via_kind === 'progression'
+							? progressionTarget(a.via, where)
+							: byIdState(a.via_reference_state, a.via_id, a.via !== null, where, 'character', 'item', 'recipe', 'quest'),
+					match: a.match ?? 'not_given',
+					level: a.level,
+					quantity: quantity(a.quantity),
+					costs: a.costs?.map((c) => slot(c, `${where}.costs[]`)) ?? null
+				};
+			}),
+			sell: item.sell.map((s) => s.costs.map((c) => slot(c, 'items[].sell[].costs[]'))),
+			uses: item.used_in.map((u) => {
+				const where = 'items[].used_in[]';
+				const target =
+					u.use === 'quest'
+						? byId(u.quest_id, u.quest != null, where, 'quest')
+						: u.use === 'gift'
+							? byId(u.character_id, u.character != null, where, 'character')
+							: byId(u.item_id, u.item != null, where, 'item');
+				return {
+					use: u.use,
+					match: u.match ?? 'not_given',
+					target,
+					merchant: byId(u.merchant_id, u.merchant != null, where, 'character', 'item'),
+					quantity: quantity(u.quantity),
+					purchaseQuantity: quantity(u.purchase_quantity),
+					preference: u.preference ?? 'not_given'
+				};
+			}),
+			...(own && { systems: own })
+		});
+	}
+
+	for (const character of source.characters) {
+		for (const name of character.progressions)
+			if (characterOf(progressionByName.get(name)) !== character.id)
+				problems.warn('progression_does_not_name_character', 'characters[].progressions');
+		const gifts = character.gifts;
+		const rules = (preference: Preference) =>
+			gifts![preference].map((r) => ({
+				preference,
+				direct: r.items.map((i) => byId(i.item_id, true, 'characters[].gifts', 'item')),
+				candidates: r.matches.map((m) => byId(m, true, 'characters[].gifts', 'item')),
+				conditional: isConditional(r),
+				tags: conditionTags(r, 'characters[].gifts')
+			}));
+		entities.push({
+			type: 'character',
+			id: String(character.id),
+			giftAccept: gifts && {
+				direct: gifts.accept.items.map((i) => byId(i.item_id, true, 'characters[].gifts.accept', 'item')),
+				conditional: isConditional(gifts.accept),
+				tags: conditionTags(gifts.accept, 'characters[].gifts.accept')
+			},
+			gifts: gifts && [...rules('favorite'), ...rules('like'), ...rules('dislike')],
+			progressions: source.progressions
+				.filter(
+					(p) =>
+						characterOf(p) === character.id &&
+						// With the older field both sides must name each other: it could attach a wrong one.
+						(p.character_ref !== undefined || character.progressions.includes(p.name))
+				)
+				.map((p) => progressionTarget(p.name, 'progressions[].character_ref'))
+		});
+	}
+
+	for (const quest of source.quests)
+		entities.push({
+			type: 'quest',
+			id: String(quest.id),
+			questKind: quest.kind_name ?? 'not_given',
+			giver: byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'),
+			acceptCondition: quest.states?.accept_condition ?? 'not_given',
+			repeatRule: quest.states?.repeat_rule ?? 'not_given',
+			errandGroup:
+				quest.errand_group_ref === undefined
+					? { state: 'not_given' }
+					: quest.errand_group_ref &&
+						labelRef(
+							quest.errand_group_ref.reference_state,
+							quest.errand_group_ref.tag,
+							'quests[].errand_group_ref'
+						),
+			objectives: quest.objectives.map((o, position) => ({
+				position,
+				stage: o.stage,
+				order: o.order,
+				kind:
+					o.type_name === undefined
+						? ('not_given' as const)
+						: o.type_name === null
+							? ('unknown' as const)
+							: OBJECTIVE_WORDS[o.type_name],
+				targetTags: tagList(o.target_tag_refs, null, 'quests[].objectives[].target_tag_refs[]'),
+				targetMatches: objectiveMatches(o.target_matches, o.target_match_state),
+				hintArgs: o.hint_args?.map(hintArg) ?? null,
+				things: o.value_targets?.map(objectiveThing) ?? null,
+				numbers:
+					o.value_numbers?.map((n) => ({
+						slot: n.slot,
+						subject: n.subject,
+						quantity: statedQuantity(n.value, n.state, 'quests[].objectives[].value_numbers[]'),
+						unit: n.unit_state
+					})) ?? null,
+				target:
+					o.target_item !== null || o.target_item_id !== null
+						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')
+						: o.character !== null || o.character_id !== null
+							? byId(o.character_id, true, 'quests[].objectives[]', 'character')
+							: progressionTarget(o.progression, 'quests[].objectives[]'),
+				level: o.level,
+				quantity: quantity(o.quantity)
+			})),
+			completionRequires:
+				quest.completion_requires?.map((r) => ({
+					stage: r.stage,
+					target: byId(r.quest_id, r.quest != null, 'quests[].completion_requires[]', 'quest'),
+					conditional: (r.quest_tags?.length ?? 0) > 0,
+					tags: tagList(r.quest_tag_refs, null, 'quests[].completion_requires[].quest_tag_refs[]'),
+					quantity: quantity(r.quantity)
+				})) ?? null,
+			progressions: quest.progressions.map((p) => ({
+				target: progressionTarget(p.progression, 'quests[].progressions[]'),
+				level: p.level
+			})),
+			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
+		});
+
+	for (const recipe of source.recipes)
+		entities.push({
+			type: 'recipe',
+			id: String(recipe.id),
+			output: byId(recipe.output_id, true, 'recipes[].output_id', 'item'),
+			outputQuantity: statedQuantity(
+				recipe.output_quantity ?? null,
+				recipe.output_quantity_state ?? 'not_given',
+				'recipes[].output_quantity'
+			),
+			options: recipe.options.map((o) => ({
+				option: o.option,
+				station: o.station === null ? NOT_GIVEN : { state: 'unresolved' },
+				costs: o.costs.map((c) => slot(c, 'recipes[].options[].costs[]'))
+			}))
+		});
+
+	let progressionsWithoutId = 0;
+	for (const p of source.progressions) {
+		if (p.id === undefined) {
+			progressionsWithoutId++;
+			continue;
+		}
+		const festival = systems.festival(p.id);
+		entities.push({
+			type: 'progression',
+			id: String(p.id),
+			progressionKind: progressionKind(p),
+			character:
+				p.character_ref === undefined
+					? byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character')
+					: p.character_ref === null
+						? NOT_GIVEN
+						: linked(p.character_ref),
+			levels: p.levels.map((l) => ({
+				level: l.level,
+				points: quantity(l.points),
+				rewards: l.reward_table === null ? null : rewards(l.reward_table, 'progressions[].levels[]'),
+				unlocks: (l.unlock_refs ?? []).map((u) =>
+					stated(u.reference_state, u.item_id, 'progressions[].levels[].unlock_refs[]', 'item')
+				),
+				quests: (l.quest_refs ?? []).map((q) =>
+					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
+				)
+			})),
+			...(festival && { festival })
+		});
+	}
+
+	for (const c of source.collections) {
+		const refs = (list: { collection_id: number | null; reference_state?: ReferenceState | undefined }[] | null) =>
+			list &&
+			list.map((r) =>
+				r.reference_state === undefined
+					? byId(r.collection_id, true, 'collections[]', 'collection')
+					: stated(r.reference_state, r.collection_id, 'collections[]', 'collection')
+			);
+		entities.push({
+			type: 'collection',
+			id: String(c.id),
+			kind: c.kind,
+			categories: refs(c.categories),
+			groups: refs(c.groups),
+			members: refs(c.members),
+			items:
+				c.items &&
+				c.items.map((i) => stated(i.reference_state, i.item_id, 'collections[].items[]', 'item')),
+			rewards:
+				c.rewards &&
+				c.rewards.map((r) => ({
+					target: stated(r.reference_state, r.item_id, 'collections[].rewards[]', 'item'),
+					quantity: statedQuantity(r.quantity, r.quantity_state, 'collections[].rewards[]')
+				})),
+			grantCondition: c.states.grant_condition
+		});
+	}
+
+	const shops: WebShop[] = source.shops.map((s) => ({
+		type: 'shop',
+		merchant: byId(s.character_id ?? s.item_id, true, 'shops[]', 'character', 'item'),
+		currencies: s.currencies.map((c) => byId(c.item_id, c.item !== null, 'shops[].currencies[]', 'item')),
+		stock: s.stock.map((o) => ({
+			target: byId(o.item_id, o.item !== null, 'shops[].stock[]', 'item'),
+			option: o.option,
+			quantity: quantity(o.quantity),
+			costs: o.costs.map((c) => slot(c, 'shops[].stock[].costs[]'))
+		}))
+	}));
+
+	// Texts: internal keys are replaced by the public owner, or the text is withheld.
+	const owners = new Map<string, TextTarget[]>();
+	const own = (dataset: string, id: string, ref: EntityRef, part: TextRow['part'] = null) => {
+		const key = `${dataset}|${id}`;
+		const known = owners.get(key);
+		if (known) known.push({ ref, part });
+		else owners.set(key, [{ ref, part }]);
+	};
+	const internalNames = new Set<string>();
+	for (const [id, type] of types) if (type !== 'progression') own(`${type}s`, String(id), { type, id: String(id) });
+	for (const p of source.progressions) {
+		internalNames.add(p.name);
+		if (p.id === undefined) continue;
+		const ref: EntityRef = { type: 'progression', id: String(p.id) };
+		own('progressions', p.name, ref);
+		own('festivals', String(p.id), ref);
+		for (const l of p.levels)
+			own('progression_levels', `${p.name}#${l.level}`, ref, { kind: 'level', position: l.level });
+	}
+	for (const q of source.quests)
+		q.objectives.forEach((o, position) =>
+			own('objectives', `${q.name}/${o.name}`, { type: 'quest', id: String(q.id) }, { kind: 'objective', position })
+		);
+	const hintNames = new Map<string, string[]>();
+	for (const q of source.quests)
+		for (const o of q.objectives)
+			if (o.hint_args) hintNames.set(`${q.name}/${o.name}`, o.hint_args.map((a) => a.name));
+	for (const i of source.items) for (const name of i.config_names) internalNames.add(name);
+	for (const list of [source.characters, source.quests, source.recipes, source.collections, source.reward_tables, source.shops])
+		for (const record of list) internalNames.add(record.name);
+
+	const fields: Record<string, Record<string, TextField>> = {
+		items: { name: 'name', description: 'description' },
+		characters: { name: 'name', bio: 'bio', gift_hint: 'gift_hint' },
+		quests: { name: 'name', description: 'description' },
+		collections: { name: 'name' },
+		progressions: { name: 'name' },
+		progression_levels: { name: 'name', title: 'title', description: 'description' },
+		objectives: { hint: 'hint' },
+		festivals: { name: 'name' },
+		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' },
+		landmarks: { name: 'name' },
+		tournaments: { name: 'name', description: 'description' },
+		announcements: { title: 'title', description: 'description', button: 'button' }
+	};
+	/** Datasets whose texts may keep gaps that nobody can fill here. A name never does. */
+	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
+	// Only the export says that a key is internal: an internal text alone does not hide its translations.
+	const internalKeys = new Set<string>();
+	for (const list of texts.values())
+		for (const t of list) if (t.key !== null && t.display_state === 'internal_text') internalKeys.add(t.key);
+	// A key is unfinished in every language if the export says so or its English text is marked. The
+	// second part covers packages without the field. Nothing is remembered between imports.
+	const unfinishedKeys = new Set<string>();
+	for (const [locale, list] of texts)
+		for (const t of list)
+			if (
+				t.key !== null &&
+				(t.display_state === 'unfinished' ||
+					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(t.text))))
+			)
+				unfinishedKeys.add(t.key);
+
+	const textStates: TextStateRow[] = [];
+	const labels: LabelRow[] = [];
+	const kinds: KindRow[] = [];
+	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
+	const templates: TemplateRow[] = [];
+	const rows: TextRow[] = [];
+	const withheldTexts: Record<string, number> = {};
+	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+	/** Names of progressions so far, by ID and language; null: withheld. */
+	const named = new Map<string, string | null>();
+	for (const [locale, list] of texts)
+		// A festival is known by its progression, and the progression's own name comes first.
+		for (const t of [...list].sort((a, b) => Number(a.dataset === 'festivals') - Number(b.dataset === 'festivals'))) {
+			const word = t.dataset === 'glossary' && t.id.startsWith(KIND_KEY) ? t.id.slice(KIND_KEY.length) : '';
+			// Only of kinds that a quest here has: a name alone could tell of something not published.
+			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
+			if (t.dataset === 'glossary' && !questKind) {
+				withhold('glossary_has_no_public_id');
+				continue;
+			}
+			const clean = plainText(t.text, locale);
+			const gaps = splitGaps(clean);
+			// Hints, texts of roles and of the guidance records keep their gaps; what is left between them is checked like any text.
+			const isTemplate =
+				(t.dataset === 'objectives' || t.dataset === 'guild_roles' || (withGaps.has(t.dataset) && t.field !== 'name')) && gaps.length > 1;
+			// The export's own word first; the rest also covers packages without it.
+			const textState = t.text_state ?? null;
+			const displayState =
+				t.display_state ??
+				(t.key === null
+					? null
+					: internalKeys.has(t.key)
+						? ('internal_text' as const)
+						: unfinishedKeys.has(t.key)
+							? ('unfinished' as const)
+							: null);
+			const ownProblem = textState ?? (isTemplate
+				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
+				: (textProblem(clean) ??
+					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
+			const problem = ownProblem ?? (displayState && KEY_PROBLEM[displayState]);
+			if (questKind) {
+				if (problem) withhold(problem);
+				else kinds.push({ questKind, locale, text: clean });
+				continue;
+			}
+			if (t.dataset === 'tags' && t.field === 'name') {
+				const label = labelNumbers.get(t.id);
+				if (label === undefined) withhold('owner_not_published');
+				else if (problem) withhold(problem);
+				else labels.push({ label, locale, text: clean });
+				continue;
+			}
+			const message = t.dataset === 'tutorials' ? guidance.message(t.id, t.field) : undefined;
+			const field = message?.field ?? (Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined);
+			if (field === undefined) {
+				withhold('unknown_field');
+				problems.hold('unknown_text_field', `localization/${locale}`);
+				continue;
+			}
+			const owned = owners.get(`${t.dataset}|${t.id}`);
+			const targets = message ? owned?.map((o) => ({ ...o, part: message.part })) : owned;
+			if (!targets) {
+				withhold('owner_not_published');
+				continue;
+			}
+			if (t.dataset === 'progressions' || t.dataset === 'festivals') {
+				const key = `${targets[0]!.ref.id}|${locale}`;
+				const known = named.get(key);
+				if (known !== undefined) {
+					if (known !== clean && !problem) problems.warn('festival_name_differs', `localization/${locale}`);
+					withhold('name_of_the_progression_is_used');
+					continue;
+				}
+				named.set(key, problem ? null : clean);
+			}
+			if (problem) {
+				withhold(problem);
+				if (textState || displayState)
+					for (const target of targets)
+						textStates.push({ ...target, field, locale, textState, displayState });
+				continue;
+			}
+			if (isTemplate) {
+				const names = hintNames.get(t.id);
+				const segments = gaps.flatMap((s, i): (string | number | null)[] => {
+					if (i % 2 === 0) return s === '' ? [] : [s];
+					const position = names?.indexOf(s) ?? -1;
+					if (names && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
+					return [position < 0 ? null : position];
+				});
+				for (const target of targets) templates.push({ ...target, field, locale, segments });
+				continue;
+			}
+			for (const target of targets) rows.push({ ...target, field, locale, text: clean });
+		}
+
+	const unused = new Set(rewardTables.keys());
+	for (const q of source.quests) for (const name of q.reward_tables) unused.delete(name);
+	for (const p of source.progressions)
+		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
+
+	return {
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
+		unfinishedKeys: unfinishedKeys.size,
+		internalKeys: internalKeys.size,
+		withheldTexts,
+		withheldRecords: {
+			glossary: source.glossary.length,
+			progressions: progressionsWithoutId,
+			reward_tables_without_a_public_owner: unused.size
+		}
+	};
+}

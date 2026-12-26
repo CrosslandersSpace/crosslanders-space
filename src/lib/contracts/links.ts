@@ -1,0 +1,44 @@
+import type { Locale } from './locales.ts';
+import { viewById, type ViewId } from './views.ts';
+import type { EntityRef, EntityType, LabelGap, Target } from './web.ts';
+
+/** Types with a page of their own. The others are shown inside a related page. Errands: see `errand`. */
+const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
+	item: 'I02V',
+	quest: 'G03',
+	character: 'G05',
+	recipe: 'G07',
+	tournament: 'G10',
+	landmark: 'G11',
+	tutorial: 'G13',
+	announcement: 'G15'
+};
+
+/** `errand`: a quest of an errand list. Its one page belongs to the errands, not to the quests. */
+export function entityPath(ref: EntityRef, locale: Locale, errand = false): string | null {
+	const view = errand ? 'G04' : DETAIL_VIEW[ref.type];
+	return view ? `/${locale}/${viewById(view).path}/${ref.id}` : null;
+}
+
+/** The heading of a progression on the page that shows it. */
+export const progressionAnchor = (id: string) => `progression-${id}`;
+
+export function placePath(
+	place: { progression: string; view: ViewId; entityId: string | null; page: number },
+	locale: Locale
+): string {
+	const id = place.entityId === null ? '' : `/${place.entityId}`;
+	const page = place.page > 1 ? `?page=${place.page}` : '';
+	return `/${locale}/${viewById(place.view).path}${id}${page}#${progressionAnchor(place.progression)}`;
+}
+
+/** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
+export function targetDisplay(
+	target: Target | LabelGap,
+	nameOf: (ref: EntityRef) => string | null,
+	pathOf: (ref: EntityRef) => string | null
+): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {
+	if (target.state !== 'resolved') return { known: false, state: target.state };
+	const name = nameOf(target.ref);
+	return name === null ? { known: false, state: 'no_text' } : { known: true, name, href: pathOf(target.ref) };
+}

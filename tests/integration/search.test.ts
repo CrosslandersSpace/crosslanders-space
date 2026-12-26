@@ -1,0 +1,319 @@
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import {
+	ACQUISITION_METHODS,
+	type EntityRef,
+	type LabelRow,
+	type Target,
+	type TextRow,
+	type WebEntity,
+	type WebProjection
+} from '../../src/lib/contracts/web.ts';
+import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
+import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
+import { openPostgresSource } from '../../src/lib/server/read-model/postgres.ts';
+import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
+import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
+import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
+import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
+import { as, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
+import { fixture, withPackage, withStates } from '../fixtures/package.ts';
+
+let db: PGlite;
+let accepted: ImportReport;
+beforeAll(async () => {
+	db = await openDatabase();
+	accepted = (await withPackage(fixture(), (root) => importPackage(root))).report;
+}, 60_000);
+beforeEach(() => emptyDatabase(db));
+afterAll(() => db.close());
+
+/** The same numbers in every run. */
+function numbers(seed: number) {
+	return (below: number) => {
+		seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+		return (seed >> 8) % below;
+	};
+}
+const none = { state: 'not_given' } as const;
+const to = (type: EntityRef['type'], id: string): Target => ({ state: 'resolved', ref: { type, id } });
+
+const WORDS: Record<Locale, string[]> = {
+	en: ['Lamp', 'lamplight', 'Reed', 'Straw 100%', 'a_b', 'C:\\Moss', "Baker's", 'A', 'Ab', '"Oak"'],
+	ja: ['ランプ', 'ﾗﾝﾌﾟ', '灯', '葦の', 'ＡＢ', 'らんぷ', 'が', 'か\u3099'],
+	de: ['Straße', 'STRASSE', 'Lampe', 'Größe'],
+	es: ['Lámpara', 'Caña'],
+	'es-ES': ['Lámpara', 'Farol'],
+	fr: ['Été', 'Lampe\u00a0:', 'Œuf'],
+	it: ['Lampada', 'È'],
+	ko: ['등불', '갈대'],
+	pl: ['Żółty', 'Lampa'],
+	'pt-BR': ['Lâmpada', 'Junco'],
+	tr: ['IŞIK', 'İni', 'ışık', 'Lamp', 'ISI'],
+	'zh-Hans': ['灯', '芦苇'],
+	'zh-Hant': ['燈', '蘆葦🏮']
+};
+
+/** Many entities with invented names: often alike, often missing in a language. */
+function invented(seed: number, size: number): WebProjection {
+	const next = numbers(seed);
+	const entities: WebEntity[] = [];
+	const texts: TextRow[] = [];
+	const name = (ref: EntityRef) => {
+		for (const locale of LOCALES) {
+			if (next(3) === 0) continue;
+			const words = Array.from({ length: 1 + next(2) }, () => WORDS[locale][next(WORDS[locale].length)]!);
+			texts.push({ ref, part: null, field: 'name', locale, text: words.join(' ') });
+		}
+		texts.push({ ref, part: null, field: 'description', locale: 'en', text: 'Words outside of names' });
+	};
+	for (let n = 0; n < size; n++) {
+		// Not in the order of the numbers, and with different lengths.
+		const id = String(((n * 37) % size) + (n % 2 ? 995 : 5) * 2);
+		if (entities.some((e) => e.id === id)) continue;
+		const type = (['item', 'item', 'item', 'quest', 'character', 'recipe', 'progression'] as const)[next(7)]!;
+		const items = entities.filter((e) => e.type === 'item');
+		if (type === 'item')
+			entities.push({
+				type,
+				id,
+				maxStack: none,
+				classification: Array.from({ length: next(4) }, () => {
+					const label = 1 + next(6);
+					return next(5) === 0
+						? { kind: 'series', label: { state: 'unavailable' } }
+						: { kind: label < 4 ? 'rarity' : 'series', label: { state: 'resolved', label } };
+				}),
+				acquisition: Array.from({ length: next(3) }, () => ({
+					method: ACQUISITION_METHODS[next(3)]!,
+					viaKind: 'not_given',
+					via: none,
+					match: 'not_given',
+					level: null,
+					quantity: none,
+					costs: null
+				})),
+				sell: [],
+				uses: []
+			});
+		else if (type === 'quest')
+			entities.push({
+				type, id, questKind: 'errand', giver: none, acceptCondition: 'unknown', repeatRule: 'unknown',
+				errandGroup: null, objectives: [], completionRequires: null, progressions: [], rewards: []
+			});
+		else if (type === 'character') entities.push({ type, id, giftAccept: null, gifts: null, progressions: [] });
+		else if (type === 'recipe')
+			entities.push({
+				type,
+				id,
+				output: items.length && next(6) ? to('item', items[next(items.length)]!.id) : { state: 'unresolved' },
+				outputQuantity: none,
+				options: []
+			});
+		else entities.push({ type, id, progressionKind: 'guild', character: none, levels: [] });
+		if (type !== 'recipe' && next(12)) name({ type, id });
+	}
+	const used = new Set(
+		entities.flatMap((e) =>
+			e.type === 'item' ? e.classification.flatMap(({ label }) => (label.state === 'resolved' ? label.label : [])) : []
+		)
+	);
+	const label = (n: number, en: string | null, ja: string): LabelRow[] => [
+		...(en === null ? [] : [{ label: n, locale: 'en' as const, text: en }]),
+		{ label: n, locale: 'ja', text: ja }
+	];
+	const labels = [
+		...label(1, 'Common', '並'),
+		...label(2, 'Rare Find', '珍品'),
+		...label(3, null, '逸品'),
+		// Two of one name, told apart by the Japanese one; the last two cannot be told apart.
+		...label(4, 'Set', '月の組'),
+		...label(5, 'Set', '星の組'),
+		...label(6, 'Set', '星の組')
+	].filter((l) => used.has(l.label));
+	return {
+		release: { gameVersion: '0.0' },
+		entities,
+		shops: [],
+		texts,
+		templates: [],
+		labels,
+		kinds: [],
+		textStates: []
+	};
+}
+
+async function load(projection: WebProjection, fingerprint: string): Promise<string> {
+	const projectedRecords: Record<string, number> = {};
+	for (const { type } of projection.entities) projectedRecords[type] = (projectedRecords[type] ?? 0) + 1;
+	await as(db, 'space_importer');
+	const report = { ...accepted, fingerprint: fingerprint.repeat(64), projectedRecords };
+	return (await loadRelease(db, { report, projection })).release;
+}
+async function publish(release: string) {
+	await as(db, 'space_operator');
+	await approveRelease(db, release);
+	await publishRelease(db, release, (await readPointer(db, 'public')).generation);
+	await as(db, 'anon');
+}
+
+const ALL: NameQuery = { types: SEARCH_TYPES, text: '', categories: [], method: null, locale: 'en', offset: 0, limit: 50 };
+/** Of the release that is published now. */
+const openSearch = async () => (await openPostgresSource(async () => visitor(db))).search;
+
+describe('the search in the store', () => {
+	it('answers as the index in memory in every language', async () => {
+		const projection = invented(7, 160);
+		await publish(await load(projection, 'a'));
+		const memory = createNameSearch(projection);
+		const store = await openSearch();
+		const categories = await store.categories();
+		expect(categories).toEqual(await memory.categories());
+		expect(categories.map((c) => c.key)).toContain('series:set~星の組');
+
+		const next = numbers(11);
+		const names = projection.texts.filter((t) => t.field === 'name');
+		const parts = Array.from({ length: 25 }, () => {
+			const letters = [...names[next(names.length)]!.text];
+			const start = next(letters.length);
+			return letters.slice(start, start + 1 + next(6)).join('');
+		});
+		const texts = [
+			...['', ' ', 'lamp', 'LAMP', 'ｌａｍｐ', 'lamp lamp', 'ランプ', 'ﾗﾝﾌﾟ', 'らんぷ', '灯', '燈', 'が', 'ab', 'a', 'strasse', 'straße'],
+			...['i', 'I', 'ı', 'İ', 'ışık', 'IŞIK', 'isi', 'été', 'ete', 'lampe :', '등불', '🏮', 'œ', 'zzz', 'a '.repeat(50)],
+			...['%', '_', '\\', '\\\\', '%%', 'a_', 'l%p', '100%', 'c:\\m', '\\%', "'", "'; select 1 --", '"', '$1', '?', '.*', '[a-z]', '\n'],
+			...parts,
+			...parts.map((p) => p.toUpperCase())
+		];
+		let found = 0;
+		const same = async (query: NameQuery) => {
+			const expected = await memory.find(query);
+			found += expected.hits.length;
+			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
+		};
+		for (const text of texts) for (const locale of LOCALES) await same({ ...ALL, text, locale });
+		expect(found).toBeGreaterThan(5000);
+
+		const pairs = categories.flatMap((a) => [[a.key], ...categories.map((b) => [a.key, b.key])]);
+		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
+			for (const method of [null, 'buy', 'craft'] as const)
+				await same({ ...ALL, types: ['item'], categories: wanted, method, text: next(2) ? '' : 'a', locale: 'ja' });
+		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
+		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
+			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });
+	}, 120_000);
+
+	it('has pages without repeats or gaps', async () => {
+		const projection = invented(3, 160);
+		await publish(await load(projection, 'a'));
+		const store = await openSearch();
+		const whole = await store.find({ ...ALL, text: 'a', limit: 1000 });
+		const pages = [];
+		for (let offset = 0; offset < whole.total + 7; offset += 7)
+			pages.push(await store.find({ ...ALL, text: 'a', offset, limit: 7 }));
+		expect(pages.length).toBeGreaterThan(5);
+		expect(pages.flatMap((p) => p.hits)).toEqual(whole.hits);
+		expect(new Set(whole.hits.map((h) => h.ref.id)).size).toBe(whole.total);
+		// Behind the last page the total is still there.
+		expect(pages.at(-1)).toEqual({ total: whole.total, hits: [] });
+	});
+
+	it('finds only what is published now', async () => {
+		// Shared by all requests, as in the server.
+		const cache: CategoryCache = {};
+		const find = async (text: string) => {
+			const reader = createStoreReader(async () => visitor(db), cache);
+			try {
+				return await reader.read(async ({ search }) => {
+					await search.categories();
+					return { release: search.release, ...(await search.find({ ...ALL, text })) };
+				});
+			} finally {
+				await reader.close();
+			}
+		};
+		await expect(find('')).rejects.toMatchObject({ outage: 'none' });
+
+		const one = (text: string): WebProjection => {
+			const projection = invented(5, 40);
+			const person = projection.entities.find((e) => e.type === 'character')!;
+			const ref = { type: 'character' as const, id: person.id };
+			const others = projection.texts.filter((t) => t.ref.id !== person.id);
+			return { ...projection, texts: [...others, { ref, part: null, field: 'name', locale: 'en', text }] };
+		};
+		const first = await load(one('Quillwort'), 'a');
+		await expect(find('quillwort')).rejects.toMatchObject({ outage: 'none' });
+		await publish(first);
+		expect(await find('quillwort')).toMatchObject({ release: first, total: 1, hits: [{ twin: false }] });
+
+		// In the preview only: neither found nor counted as another one of the same name.
+		const second = await load(one('Quillwort Major'), 'b');
+		expect((await find('major')).total).toBe(0);
+		expect(await find('quillwort')).toMatchObject({ total: 1, hits: [{ twin: false }] });
+
+		await publish(second);
+		expect(await find('quillwort')).toMatchObject({ release: second, total: 1 });
+		expect(cache.current).toMatchObject({ release: second });
+		await as(db, 'space_operator');
+		await withdrawRelease(db, second, 'test');
+		await expect(find('quillwort')).rejects.toMatchObject({ outage: 'withdrawn' });
+		// Not even remembered.
+		expect(cache.current).toBeUndefined();
+	});
+
+	it('never finds a withheld text', async () => {
+		const f = fixture();
+		withStates(f);
+		f.datasets['localization/en']![1]!.text = '[TEMP] int_lamp';
+		const result = await withPackage(f, (root) => importPackage(root));
+		expect(result.projection!.textStates).not.toEqual([]);
+		await as(db, 'space_importer');
+		await publish((await loadRelease(db, result)).release);
+		const search = await openSearch();
+		expect((await search.find(ALL)).total).toBeGreaterThan(0);
+		for (const locale of LOCALES)
+			for (const text of ['int_lamp', 'temp', '[', '_'])
+				expect((await search.find({ ...ALL, text, locale })).total, text).toBe(0);
+		for (const { ref } of (await search.find({ ...ALL, limit: 1000 })).hits)
+			expect(result.projection!.entities.some((e) => e.type === ref.type && e.id === ref.id)).toBe(true);
+	});
+
+	it('uses the labels of the release it answers from', async () => {
+		const before = invented(7, 160);
+		// The same categories under other numbers.
+		const moved = (n: number) => (n % 6) + 1;
+		const after: WebProjection = {
+			...before,
+			entities: before.entities.map((e) =>
+				e.type === 'item'
+					? {
+							...e,
+							classification: e.classification.map((c) =>
+								c.label.state === 'resolved' ? { ...c, label: { ...c.label, label: moved(c.label.label) } } : c
+							)
+						}
+					: e
+			),
+			labels: before.labels.map((l) => ({ ...l, label: moved(l.label) }))
+		};
+		const old = await load(before, 'a');
+		const present = await load(after, 'b');
+		await publish(old);
+		const query: NameQuery = { ...ALL, types: ['item'], categories: ['rarity:common'] };
+		const expected = await createNameSearch(after).find(query);
+		expect(expected.total).toBeGreaterThan(0);
+
+		let asked = 0;
+		const reader = createStoreReader(async () =>
+			visitor(db, async (sql) => {
+				// After the question for the categories, before the one for the names.
+				if (sql.includes('fitting as') && ++asked === 1) await publish(present);
+			})
+		);
+		const found = await reader.read(async ({ search }) => ({ release: search.release, ...(await search.find(query)) }));
+		await reader.close();
+		expect(found).toEqual({ release: present, ...expected });
+		expect(asked).toBe(2);
+	});
+});

@@ -1,15 +1,159 @@
 # Crosslanders’ Space
 
-Web application development — V0-A bootstrap.
-
-Approved architecture: CG-D067. SvelteKit / TypeScript / Cloudflare Workers / Supabase PostgreSQL. CDB is the sole game-data construction pipeline.
+Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Workers / Supabase PostgreSQL. CDB is the sole game-data construction pipeline: this repository checks and projects its export and never interprets original game files.
 
 ## Development boundaries
 
 - Synthetic fixtures only in this public repository. No game originals, private exports, credentials or unapproved assets.
 - No deployment, DNS changes or paid cloud resources until separately approved.
-- V0-A: application shell, locale routing, view registry, checks and build.
-- V0-B: manifest and typed import contract.
-- V0-C–F: staging, read models, integration and update verification.
 
-Status: repository initialized; application build and acceptance checks not yet implemented.
+| Step | Content | State |
+| --- | --- | --- |
+| V0-A | Application shell, locale routing, view registry, checks and build | implemented |
+| V0-B | Manifest and typed import contract | implemented |
+| V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented and tested in a local in-process PostgreSQL only; no Supabase project exists, and nothing loads into one yet |
+| V0-D | Pages from the store | all pages and both searches can read a published release; tested against a local in-process PostgreSQL only. Open: shared caching, a real Supabase or Hyperdrive connection |
+| V0-E–F | Integration and update verification | not started |
+
+The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
+
+## Commands
+
+Node 24 or newer.
+
+```
+npm ci
+npm run dev
+npm run check      # types
+npm run lint
+npm test
+npm run build
+npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
+```
+
+`import:check` reads a private export package and prints a report. It writes no records. Exit code 0 is accepted, 1 rejected, 2 held for a decision. Do not commit its input or output.
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
+| `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
+| `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
+| `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
+| `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
+| `tests/` | Tests and the fixture builder, with invented names and numbers |
+
+## Search
+
+`src/lib/server/read-model/search.ts` is the only place that knows how items are found. The common search and the items page use its interface `NameSearch`, so a database can take the place of the index in memory.
+
+- Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
+- Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
+- The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
+- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
+- Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
+- Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
+
+## Rules of the pages
+
+The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
+
+- Pages load no script (`src/routes/+layout.ts`). Forms, links and `details` do the work. A page that needs a script sets `csr = true` for itself and says why.
+- Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
+- One `h1`, no level left out, and no heading inside a list entry: the title of a part of an entry is a `p` with the class `part`. A heading says something in words, not only a number.
+- Each `nav` and `form` of a page has its own name. An address with `#…` leads to an ID that is there. The order of the page is the order of the focus; nothing has a positive `tabindex`.
+- What is chosen or open now has `aria-current`. What went wrong or changed is said in words, in the page and not only by a colour or a line.
+- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high.
+- Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
+
+## Rules of the import
+
+- **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.
+- **Held**: unknown dataset, format, version, language or value; delta packages; empty datasets; exceeded limits. Nothing is projected.
+- Unknown fields are reported and dropped. A field reaches the website only if `project.ts` writes it.
+- Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
+- A missing quantity is not confirmed. It is never 0 or 1.
+- Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
+- `things` and `numbers` of an objective are only what is proven: an empty list is no statement that there is no further condition. A number whose unit is `unknown` is shown without one.
+- A hint with gaps is a template, not a text. Only `fillTemplate` completes it, and an incomplete hint is marked.
+- A localization key whose English text has an unfinished marker is hidden in every language. Its state and the state of each language's own text are kept apart, without the text. Both are read anew on every import.
+- Labels of tags are numbered per release. The number is not an ID.
+- Internal names stay in `tools/importer/`. The guard refuses a projection with any text outside the text rows that is not an ID or a word of the contract.
+
+## Game systems
+
+Buildings, placement, footprints, mounts, emotes, houses, resources, places to gather and offerings are facts about an item (`WebItem.systems`), a festival is one about its progression. Only a guild role is an entity of its own. The code is in the files named `systems`, the lists in `src/lib/server/read-model/systems.ts`.
+
+- Every value is a `Claim`: a value with its state, or a state without a value. A page shows a candidate and a conflict in words.
+- What the export only infers (footprint, season, look, cost and contribution of an offering) holds the package if it comes as confirmed.
+- A reason that the site has no words for is reported and dropped; the state stays.
+- A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
+- A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
+- The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
+- The description of a role has gaps that nobody can fill: it is a template, and the page says so.
+- The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
+
+## Landmarks, tournaments, tutorials and announcements
+
+Entities of their own, in the files named `guidance`. They are definitions in the game files: not a tournament that is held, and not a message that somebody was shown. Exports need them from schema 58 on.
+
+| Type | View | Said on the page |
+| --- | --- | --- |
+| tournament | G10 | Entry and rewards are candidates, quantities raw, the kind of a place inferred. Same titles are told apart by number and by what differs |
+| landmark | G11 | Location, discovery and facilities were not read |
+| tutorial | G13 | Texts by step and input. Description and hint cannot be told apart; there are conditions that nobody understands |
+| announcement | G15 | Texts of the client, not the current announcements of the official site. No region and no period |
+
+- The symbol of a button in a text (any element whose name ends in `icon`) becomes a marker such as `[button]` in the language of the text (`tools/importer/markup.ts`). It never names the button, and its path is dropped. Styles and other pictures leave nothing. A text with a damaged element is withheld, and the guard refuses any element or path.
+- A text with a gap is a template. A name with a gap is withheld.
+- A text part `message` counts the messages of all steps of its tutorial.
+
+## Rules of the store
+
+- `loadRelease` in `tools/importer/store.ts` writes an accepted projection as a new release. The database checks counts, references and texts, then the preview pointer moves in one transaction. There is no command for it yet: the caller brings the connection.
+- Rows are written only by the functions in `supabase/migrations/`. No role can write a table, and a checked release never changes.
+- The same fingerprint again writes nothing and switches nothing. A failed load leaves the active release alone and can be repeated.
+- A switch names the generation it replaces. If somebody else was faster, it is refused.
+- There are two pointers. The importer moves `preview`; only the operator approves a release and moves `public`. Visitors (`anon`) read the release that `public` points to and nothing else.
+- Loading makes fresh planner statistics (`ops.promote_release`): without them a search over a full release does not finish in minutes. That function runs with the rights of its owner, the role that runs the migrations. This role must own the tables of `game`, or have `MAINTAIN` on them; otherwise PostgreSQL skips the tables, the load succeeds and searches stay slow until the server analyzes on its own.
+- Going back to a kept release is a separate, explicit act of the operator.
+- Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
+- `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
+- `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
+- Tests use PGlite, which has one connection. They cover interleaved loads, not the locks between real parallel connections.
+
+## Before a deployment
+
+Nothing is deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
+
+- **The store.** A declared secret is a required one: Cloudflare refuses a deployment without it. The usual build therefore declares none and works without a store. A build in the mode `store` declares it, so such a site cannot go out without its store and show the sample instead.
+- **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself logs only the error code of the store.
+
+Still to be decided, because no setting in this repository controls it:
+
+- who may open real-time logs (`wrangler tail` and the dashboard): they can show addresses while somebody watches, and their documentation names no redaction;
+- logs, analytics and Logpush of the zone in front of the Worker, and any web analytics;
+- the statement and parameter logs of the database, which receives the text as a parameter;
+- how errors are noticed at all while the logs are off.
+
+## Rules of reading from the store
+
+- `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
+- A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
+- No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
+- The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
+- A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.
+- Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.
+
+### Before pages are cached
+
+No page is cached between requests yet. All pages of one release are the same for everyone, so they could be, but only when all of this is true:
+
+- **The release is in the key**, together with the build, the whole path with the language, and the query. `PageSource` knows the release only after it has asked the store. That question has to remain: it is what makes a withdrawn or replaced release disappear at once, and a cache that answers before it would go on showing the old one.
+- **The answer is complete and from one release.** Store it only after the page was made without `ReleaseChanged`, and only with status 200. Error pages, the pages of an outage and the invented sample are never stored; their answers say `no-store`.
+- **What readers search for is not stored.** Pages with `q` stay out of the cache, because its keys would be a record of the searches, and their number has no limit.
+- **Only known addresses are stored.** Unknown parameters are ignored by the pages, so they must not make new entries: build the key from the values that were read, not from the raw address.
+- **Browsers ask again.** The address does not name the release, so a browser or another cache in between may keep a page only if it checks it each time (`no-cache` with an `ETag` of the release and the build).
+- **Nothing depends on the reader.** As soon as a page shows something of an account, it is `private` and leaves the cache.
+- **Withdrawing is tested**: a stored page of a withdrawn release must not be reachable, also not while the store is down.
