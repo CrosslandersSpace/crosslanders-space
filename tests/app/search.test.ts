@@ -5,6 +5,7 @@ import type { AcquisitionMethod, LabelRow, TextRow, WebItem } from '../../src/li
 import {
 	MAX_TEXT,
 	readConditions,
+	readPlace,
 	readSiteConditions,
 	SEARCH_TYPES,
 	searchQuery,
@@ -15,7 +16,7 @@ import { readSiteSearch } from '../../src/lib/server/read-model/site-search.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { searchRows } from '../../tools/importer/store.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
-import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
+import { createNameSearch, type NameQuery, type NameSearch } from '../../src/lib/server/read-model/search.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
 
@@ -326,5 +327,57 @@ describe('the common search', () => {
 		const conditions = { text: '灯 & lamp', type: 'quest' } as const;
 		expect(readSiteConditions(new URLSearchParams(siteQuery(conditions, 2)))).toEqual({ ...conditions, tooLong: false, ignored: false });
 		expect(siteQuery({ text: '', type: null })).toBe('');
+	});
+});
+
+describe('a list over a change of release', () => {
+	/** 120 results; the numbers only say which place of the list was asked for. */
+	const asked: number[] = [];
+	const searchOf = (release: string, total = 120): NameSearch => ({
+		find: async ({ offset }) => {
+			asked.push(offset);
+			return { release, total, hits: [{ ref: { type: 'item', id: offset === 0 ? '1' : '2' }, match: null, twin: false }] };
+		},
+		categories: async () => ({ release, categories: [] })
+	});
+	const open = (query: string, search: NameSearch) => {
+		const params = new URLSearchParams(query);
+		return readSiteSearch(readSiteConditions(params), 'en', readPlace(params)!, search);
+	};
+
+	it('goes on within the release', async () => {
+		const first = (await open('q=lamp', searchOf('1')))!;
+		expect(first).toMatchObject({ release: '1', restarted: false, paging: { page: 1, pages: 3 } });
+		const next = siteQuery(first.conditions, 2, first.release);
+		expect(next).toBe('?q=lamp&page=2&release=1');
+		expect(await open(next, searchOf('1'))).toMatchObject({ restarted: false, paging: { page: 2 }, results: [{ ref: { id: '2' } }] });
+	});
+
+	it('starts again and says so in another release, even if that has fewer pages', async () => {
+		for (const total of [120, 1]) {
+			asked.length = 0;
+			const content = await open('q=lamp&page=3&release=1', searchOf('2', total));
+			expect(content).toMatchObject({ release: '2', restarted: true, paging: { page: 1 }, results: [{ ref: { id: '1' } }] });
+			expect(asked).toEqual([100, 0]);
+		}
+		const params = new URLSearchParams('page=2&release=1');
+		expect(await readItems(readConditions(params), 'en', readPlace(params)!, searchOf('2'))).toMatchObject({ restarted: true });
+	});
+
+	it('is a usual first page or a missing page otherwise', async () => {
+		expect(await open('q=lamp&release=1', searchOf('2'))).toMatchObject({ restarted: false });
+		expect(await open('q=lamp&page=4&release=2', searchOf('2'))).toBeNull();
+		expect(siteQuery({ text: 'lamp', type: null }, 1, '2')).toBe('?q=lamp');
+		for (const page of ['0', '-1', '1.5', 'x', '123456']) expect(readPlace(new URLSearchParams({ page }))).toBeNull();
+	});
+
+	it('does not mix categories of one release with results of another', async () => {
+		let times = 0;
+		const late: NameSearch = {
+			...searchOf('2'),
+			categories: async () => ({ release: ++times === 1 ? '1' : '2', categories: [] })
+		};
+		expect(await readItems(readConditions(new URLSearchParams()), 'en', { page: 1, release: null }, late)).toMatchObject({ release: '2' });
+		expect(times).toBe(2);
 	});
 });

@@ -50,6 +50,8 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
 - The common search covers what has a page of its own: items, quests, people and recipes. A recipe is found by the name of its product.
+- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The pages do not use it yet. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
+- Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
 ## Rules of the import
