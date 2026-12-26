@@ -1,5 +1,6 @@
 import { SPACE_DATABASE } from '$app/env/private';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
 import { connectTo } from './lib/server/connect.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
@@ -21,6 +22,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.set('x-robots-tag', 'noindex, nofollow');
 		return response;
 	} finally {
-		await data.close();
+		// It takes the database two answers, for which the reader does not have to wait.
+		if (SPACE_DATABASE) waitUntil(data.close());
 	}
 };
