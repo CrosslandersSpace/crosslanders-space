@@ -349,7 +349,7 @@ const ja: Messages = {
 			decor_size: '飾りの大きさ',
 			decor_style: '飾りの系統',
 			decor_utility: '飾りの用途',
-			tier: '段階',
+			tier: 'ティア',
 			resource_family: '素材の種類',
 			dye_quality: '染料の品質',
 			food: '食べ物'
