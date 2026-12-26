@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { AXES, VIEWS } from '../../lib/contracts/views.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { PageProps } from './$types';
@@ -11,6 +12,7 @@
 <svelte:head><title>{text.messages.site}</title></svelte:head>
 
 <h1>{text.messages.home}</h1>
+<SiteSearch locale={data.locale} m={text.messages} />
 {#each AXES as axis (axis)}
 	<nav aria-labelledby={axis}>
 		<h2 id={axis}>{text.messages.axes[axis]}</h2>

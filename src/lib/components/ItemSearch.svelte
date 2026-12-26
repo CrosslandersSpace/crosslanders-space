@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT, searchQuery, type Conditions } from '../search-address.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS } from '../contracts/web.ts';
 	import GameText from './GameText.svelte';
-	import PageLinks from './PageLinks.svelte';
-	import TargetLink from './TargetLink.svelte';
+	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
 	let { content, here, page }: { content: SearchContent; here: string; page: PageContext } = $props();
@@ -94,44 +92,5 @@
 	</ul>
 {/if}
 
-<h2>{m.search.results}{#if !content.tooLong}: {m.search.count(content.total)}{/if}</h2>
-{#if content.ignored}<p>{m.search.ignored}</p>{/if}
-{#if content.tooLong}
-	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
-{:else if content.total === 0}
-	<p>{m.search.nothing}</p>
-	{#if any}<p>{m.search.nothingAdvice}</p>{/if}
-{:else}
-	<ul class="results">
-		{#each content.results as result (result.ref.id)}
-			<li>
-				<TargetLink target={{ state: 'resolved', ref: result.ref }} {page} />
-				{#if result.match}
-					<p>
-						{m.search.foundAs(LOCALE_NAMES[result.match.locale])}
-						<span lang={result.match.locale}>{result.match.text}</span>
-					</p>
-				{/if}
-				{#if result.categories.length > 0}
-					<ul class="tags note" aria-label={m.search.categories}>
-						{#each result.categories as label, i (i)}<li><GameText word={page.labelOf(label)} {page} /></li>{/each}
-					</ul>
-				{/if}
-				{#if result.methods}
-					<p class="note">
-						{m.search.sameName(result.ref.id)}
-						{m.search.method}: {result.methods.map((k) => m.method[k]).join(m.search.between) || m.unknown}
-					</p>
-				{/if}
-			</li>
-		{/each}
-	</ul>
-{/if}
-{#if any}<p><a href={here}>{m.search.clear}</a></p>{/if}
+<SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n)} {page} />
 {#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
-<PageLinks
-	paging={content.paging}
-	label={m.search.results}
-	hrefOf={(n) => here + searchQuery(conditions, n)}
-	{m}
-/>
