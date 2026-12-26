@@ -19,21 +19,23 @@
 		<section class="card">
 			<h3><TargetLink target={{ state: 'resolved', ref: errand.ref }} {page} /></h3>
 			<p>{m.questKind}: <GameText word={page.kindOf(errand.questKind)} otherwise={m.questKinds[errand.questKind]} {page} /></p>
-			<h4>{m.objectives}</h4>
+			<p class="part">{m.objectives}</p>
 			<ul>
 				{#each errand.objectives as o (o.position)}
 					<li>
 						{m.objectiveKind[o.kind]}:
-						{#if !onlyValues(o)}
+						{#if !onlyValues(o) && o.target.state === 'not_given' && o.quantity.state === 'not_given' && !aimsAtCondition(o)}
+							<span class="unknown">{m.systems.aimUnknown}</span>
+						{:else if !onlyValues(o)}
 							{#if aimsAtCondition(o)}{m.condition}{:else}<TargetLink target={o.target} {page} />{/if}
 							{quantityText(o.quantity, m)}
 						{/if}
 						<Tags tags={o.targetTags} {page} />
-						<ObjectiveValues objective={o} {page} heading="h5" />
+						<ObjectiveValues objective={o} {page} listed />
 					</li>
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}
 			</ul>
-			<h4>{m.rewards}</h4>
+			<p class="part">{m.rewards}</p>
 			{#each errand.rewards as slots, j (j)}<Slots {slots} {page} />{:else}
 				<p class="unknown">{m.noInformation}</p>
 			{/each}

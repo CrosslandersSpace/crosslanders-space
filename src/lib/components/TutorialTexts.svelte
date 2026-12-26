@@ -1,26 +1,50 @@
 <script lang="ts">
-	import { messageField, type WebTutorial } from '../contracts/guidance.ts';
+	import type { Sureness } from '../claims.ts';
+	import { messageField, type Input, type WebTutorial } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
 
-	/** `level`: of the heading of a step. */
-	let { record, level, page }: { record: WebTutorial; level: 3 | 4; page: PageContext } = $props();
+	/** `listed`: in a list, where a step is no heading. `said`: what the list has explained; it is not marked here again. */
+	let {
+		record,
+		listed = false,
+		said = null,
+		page
+	}: { record: WebTutorial; listed?: boolean; said?: Sureness | null; page: PageContext } = $props();
 	const m = $derived(page.m.guidance);
 	const steps = $derived(record.texts.value ?? []);
+
+	/** Kinds of input with word for word the same text stand together. */
+	const together = (position: number, inputs: Input[]) => {
+		const wordsOf = (input: Input) => {
+			const at = [record, messageField(input), { kind: 'message', position }] as const;
+			const shown = [page.textOf(...at), page.templateOf(...at)];
+			// Two texts that cannot be shown are not the same text.
+			return shown.every((s) => s === null) ? input : JSON.stringify(shown, (key, value) => (key === 'field' ? undefined : value));
+		};
+		return inputs
+			.filter((input, i) => inputs.findIndex((other) => wordsOf(other) === wordsOf(input)) === i)
+			.map((input) => inputs.filter((other) => wordsOf(other) === wordsOf(input)));
+	};
 </script>
 
-<ClaimState block claim={record.texts} {page} />
+{#if !said}<ClaimState block claim={record.texts} {page} />{/if}
 {#each steps as { step, messages } (step)}
-	<svelte:element this={`h${level}`}>{m.step(step + 1)}</svelte:element>
+	<!-- A single step needs no number. -->
+	{#if steps.length > 1 || step > 0}
+		{#if listed}<p class="part">{m.step(step + 1)}</p>{:else}<h3>{m.step(step + 1)}</h3>{/if}
+	{/if}
 	{#each messages as message, n (message.position)}
 		{#if messages.length > 1}<p>{m.message(n + 1)}</p>{/if}
-		{#if message.inputs.length > 0}
+		{#if message.inputs.join() === 'default'}
+			<RecordText of={record} field={messageField('default')} part={{ kind: 'message', position: message.position }} {page} />
+		{:else if message.inputs.length > 0}
 			<dl>
-				{#each message.inputs as input (input)}
-					<dt>{m.input[input]}</dt>
+				{#each together(message.position, message.inputs) as inputs (inputs[0])}
+					<dt>{inputs.map((i) => m.input[i]).join(' / ')}</dt>
 					<dd>
-						<RecordText of={record} field={messageField(input)} part={{ kind: 'message', position: message.position }} {page} />
+						<RecordText of={record} field={messageField(inputs[0]!)} part={{ kind: 'message', position: message.position }} {page} />
 					</dd>
 				{/each}
 			</dl>

@@ -2,6 +2,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import type { Component } from 'svelte';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { legendOf, mergeRarities } from '../../src/lib/claims.ts';
 import { CLAIM_REASONS, type ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
@@ -105,6 +106,33 @@ describe('the words for a state', () => {
 	});
 });
 
+describe('what a list says once', () => {
+	const claim = (state: 'candidate' | 'confirmed_source' | 'not_observed', ...reasons: (typeof CLAIM_REASONS)[number][]) => ({ state, reasons });
+	it('is what several rows share, and never a state with different explanations', () => {
+		expect(legendOf([claim('candidate'), claim('candidate'), claim('confirmed_source'), null])).toEqual([claim('candidate')]);
+		expect(legendOf([claim('candidate'), claim('confirmed_source')])).toEqual([]);
+		expect(legendOf([claim('candidate'), claim('candidate', 'several_season_tags'), claim('not_observed'), claim('not_observed')])).toEqual([
+			claim('not_observed')
+		]);
+	});
+	it('joins a resource that differs in its rarity alone', () => {
+		const read = { state: 'confirmed_source' as const, reasons: [] };
+		const one = (rarity: number, season = 1) => ({
+			settings: 1,
+			classes: { ...read, value: [] },
+			season: { ...read, value: [{ state: 'resolved' as const, label: season }] },
+			rarity: { ...read, value: [{ state: 'resolved' as const, label: rarity }] }
+		});
+		const { resource, merged } = mergeRarities([one(7), one(8)]);
+		expect(merged).toBe(true);
+		expect(resource).toHaveLength(1);
+		expect(resource[0]!.rarity!.value).toEqual([7, 8].map((label) => ({ state: 'resolved', label })));
+		expect(mergeRarities([one(7), one(8, 2)]).merged).toBe(false);
+		const candidate = { ...one(8), rarity: { ...one(8).rarity, state: 'candidate' as const } };
+		expect(mergeRarities([one(7), candidate]).merged).toBe(false);
+	});
+});
+
 describe('on the page', () => {
 	let server: ViteDevServer;
 	beforeAll(async () => {
@@ -148,7 +176,7 @@ describe('on the page', () => {
 	it('a footprint is in cells, not verified, and not the size of the model', async () => {
 		const { text } = await item('2');
 		expect(text).toContain('Depth 0, width 3, height 2 (cells)');
-		expect(text).toContain('Not verified in the game');
+		expect(text).toContain(m.axesInferred);
 		expect(text).toContain('not the size of the model');
 		const checked: ItemSystems = {
 			footprint: {
@@ -159,7 +187,7 @@ describe('on the page', () => {
 		};
 		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
 		const shown = (await words('ItemSystems', { systems: checked, page })).text;
-		expect(shown).not.toContain('Not verified in the game');
+		expect(shown).not.toContain(m.axesInferred);
 		expect(shown).toContain(m.state.confirmed_observation);
 	});
 
@@ -186,6 +214,40 @@ describe('on the page', () => {
 		expect(shown).toContain(m.festivalNote);
 		expect(shown).toContain(m.raw(700));
 		expect(shown).not.toContain('×700');
+		// On the page for festivals the heading is the name alone.
+		expect(shown).not.toContain(`${MESSAGES.en.progression}:`);
+	});
+
+	it('entries with the same name, or with none, have a number', async () => {
+		const emote = sampleSystems['1'].emote!;
+		const rows = ['101', '102', '103', '104'].map((id) => ({ ref: { type: 'item' as const, id }, systems: { emote } }));
+		const texts = [['101', 'Sample wave'], ['102', 'Sample wave'], ['103', 'Sample bow']].map(([id, text]) => ({
+			ref: { type: 'item' as const, id: id! }, part: null, field: 'name' as const, text: text!, fallback: null
+		}));
+		const page = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const { text } = await words('SectionList', { content: { kind: 'section', section: 'emotes', rows, paging: { page: 1, pages: 1 } }, page });
+		for (const id of ['101', '102', '104']) expect(text).toContain(m.numberHere(id));
+		expect(text).not.toContain(m.numberHere('103'));
+	});
+
+	it('an offering to nobody that is stated has no count of 0', async () => {
+		const [offering] = sampleSystems['2'].offering!;
+		const none = { state: 'candidate' as const, value: { kinds: ['player' as const], count: 0 }, reasons: ['no_recipient_in_config' as const] };
+		const offerings = [{ ref: { type: 'item' as const, id: '101' }, variants: [{ ...offeringRow(offering!), recipients: none }] }];
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const { text } = await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page });
+		expect(text).toContain(m.recipientKinds.player);
+		expect(text).toContain(m.reason.no_recipient_in_config);
+		expect(text).not.toContain(m.recipientCount(0));
+	});
+
+	it('placement and cells that do not apply for one reason are said once', async () => {
+		const no = { state: 'not_applicable' as const, value: null, reasons: ['surface_material' as const] };
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const { text, html } = await words('ItemSystems', { systems: { placement: no, footprint: no }, page });
+		expect(html.match(/<h2/g)).toHaveLength(1);
+		expect(text.split(m.reason.surface_material)).toHaveLength(2);
+		expect(text).not.toContain(m.notes.footprint);
 	});
 
 	it.each(['en', 'ja', 'de'] as const)('a text with gaps is a template in %s', async (locale) => {
@@ -207,13 +269,16 @@ describe('on the page', () => {
 	] as const)('%s %s has a link for each row and headings without a gap', async (id, list) => {
 		const content = await section(id, list);
 		const { html } = await words('SectionList', { content, page: contextOf(content.texts) });
-		expect(html).toMatch(/<h3><!--.*?--><a href="\/en\/items\/\d+"|<h3>.*?<a href="\/en\/items\/\d+"/s);
+		const rows = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : [];
+		for (const { ref } of rows) expect(html).toContain(`<a href="/en/items/${ref.id}"`);
+		// The words for a part of an entry are no heading, which would come up for every entry.
+		expect(html).not.toMatch(/<h4/);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		// The page itself has the first level.
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
 	});
 
-	it('an errand shows the values of its objectives, under headings that follow each other', async () => {
+	it('an errand shows the values of its objectives, without a heading inside its entry', async () => {
 		const errands = await readPage(sampleSource, view('G04'), null, 'en');
 		const quest = await readPage(sampleSource, view('G03'), '5', 'en');
 		if (errands?.kind !== 'errands' || quest?.kind !== 'entity' || quest.entity.type !== 'quest') throw new Error('no quests');
@@ -224,7 +289,7 @@ describe('on the page', () => {
 		expect(text).toContain(MESSAGES.en.objectiveOpen);
 		expect(text).toContain(MESSAGES.en.objectiveNothing);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
-		expect(levels).toContain(5);
+		expect(Math.max(...levels)).toBe(3);
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
 	});
 

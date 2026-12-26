@@ -1,0 +1,89 @@
+<script lang="ts">
+	import { mergeRarities, type Sureness } from '../claims.ts';
+	import type { ItemSystems, Resource } from '../contracts/systems.ts';
+	import type { EntityRef } from '../contracts/web.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { OfferingRow } from '../server/read-model/systems.ts';
+	import ClaimState from './ClaimState.svelte';
+	import ItemSystemsFacts from './ItemSystems.svelte';
+	import Labels from './Labels.svelte';
+	import Slots from './Slots.svelte';
+	import TargetLink from './TargetLink.svelte';
+
+	/**
+	 * One entry of a long list: its name and what sets it apart from the others, in few lines. What is
+	 * the same for all is said above the list. `twin`: another entry has the same name.
+	 */
+	let {
+		of,
+		systems = {},
+		offering = [],
+		said,
+		twin = false,
+		page
+	}: { of: EntityRef; systems?: ItemSystems; offering?: OfferingRow[]; said: Sureness[]; twin?: boolean; page: PageContext } = $props();
+	const READ: Sureness = { state: 'confirmed_source', reasons: [] };
+	const m = $derived(page.m.systems);
+	const resource = $derived(mergeRarities(systems.resource ?? []).resource);
+	/** What is known of a resource, in one line. A class without a name is left to the note of the list. */
+	const factsOf = (r: Resource[number]) => [
+		...(r.classes.value ?? []).filter((c) => 'text' in page.labelOf(c)).map((c) => ({ title: m.groups[c.group], labels: [c], claim: READ })),
+		...(r.classes.state === 'confirmed_source' ? [] : [{ title: m.groups.unknown, labels: null, claim: r.classes }]),
+		...[{ title: m.season, claim: r.season }, { title: m.rarity, claim: r.rarity }].flatMap(({ title, claim }) =>
+			claim ? [{ title, labels: claim.value, claim }] : []
+		)
+	];
+	const nameless = $derived(page.nameOf(of) === null);
+</script>
+
+<li>
+	<div>
+		<TargetLink target={{ state: 'resolved', ref: of }} {page} />
+		<!-- Several entries without a name, or with the same, would look like one. -->
+		{#if nameless || twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
+		{#each resource as r, i (i)}
+			<p>
+				{#if resource.length > 1}{m.variant(i + 1)}:{/if}
+				{#each factsOf(r) as { title, labels, claim }, j (j)}
+					{j > 0 ? ' · ' : ''}{title}:
+					{#if labels}<Labels {labels} {page} />{/if}
+					<ClaimState {claim} {said} {page} />
+				{/each}
+			</p>
+		{/each}
+		{#each systems.harvestSource ?? [] as h, i (i)}
+			<p>
+				{#if systems.harvestSource!.length > 1}{m.variant(i + 1)}:{/if}
+				{m.tool}:
+				{#if h.tool.value}<TargetLink target={h.tool.value} {page} />{/if}
+				<ClaimState claim={h.tool} {said} {page} />
+			</p>
+		{/each}
+		{#if systems.emote}<ItemSystemsFacts systems={{ emote: systems.emote }} listed {said} {page} />{/if}
+		{#each offering as o, i (i)}
+			{#if offering.length > 1}<p>{m.variant(i + 1)}:</p>{/if}
+			<p>
+				{#if o.recipients.value}
+					{[
+						o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(page.m.search.between),
+						o.recipients.value.count > 0 ? m.recipientCount(o.recipients.value.count) : ''
+					]
+						.filter((w) => w !== '')
+						.join(' · ') || page.m.gap.not_given}
+				{:else}{m.recipients}:{/if}
+				<ClaimState claim={o.recipients} {said} {page} />
+				{#if o.suitability?.value && o.suitability.value.minLevel !== null}· {m.minLevel(o.suitability.value.minLevel)}{/if}
+				{#if o.suitability?.value && o.suitability.value.maxLevel !== null}· {m.maxLevel(o.suitability.value.maxLevel)}{/if}
+				{#if o.suitability && o.suitability.state !== 'not_observed'}<ClaimState claim={o.suitability} {said} {page} />{/if}
+			</p>
+			{#if o.contribution?.value}
+				<p>
+					{m.contribution}:
+					{#if o.contribution.value.amount !== null}{o.contribution.value.amount}{/if}
+					<ClaimState claim={o.contribution} {said} {page} />
+				</p>
+				{#if o.contribution.value.rewards}<Slots slots={o.contribution.value.rewards} raw {page} />{/if}
+			{/if}
+		{/each}
+	</div>
+</li>

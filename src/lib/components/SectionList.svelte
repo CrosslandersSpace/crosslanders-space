@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { legendOf, sameSureness, type Sureness } from '../claims.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { OfferingRow, SectionContent } from '../server/read-model/systems.ts';
-	import ClaimState from './ClaimState.svelte';
+	import type { SectionContent } from '../server/read-model/systems.ts';
 	import GuidanceList from './GuidanceList.svelte';
 	import ItemSystems from './ItemSystems.svelte';
+	import Legend from './Legend.svelte';
 	import RoleCard from './RoleCard.svelte';
-	import Slots from './Slots.svelte';
+	import SystemRow from './SystemRow.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { content, page }: { content: SectionContent; page: PageContext } = $props();
@@ -15,7 +16,7 @@
 		harvest: 'harvestSource',
 		buildings: 'building',
 		houses: 'house',
-		offerings: 'offering',
+		offerings: null,
 		emotes: 'emote',
 		roles: null,
 		tournaments: null,
@@ -23,55 +24,87 @@
 		tutorials: null,
 		announcements: null
 	} as const;
-	const levelsOf = ({ suitability }: OfferingRow) => {
-		const { minLevel = null, maxLevel = null } = suitability?.value ?? {};
-		return [minLevel === null ? '' : m.minLevel(minLevel), maxLevel === null ? '' : m.maxLevel(maxLevel)].join(' ').trim();
-	};
 	const note = $derived(NOTES[content.section]);
+	/** What many rows of this page have in common, for each thing that the rows say. */
+	const legends = $derived.by((): { title: string; said: Sureness[] }[] => {
+		if (content.section === 'offerings') {
+			const all = content.offerings.flatMap((o) => o.variants);
+			return [
+				{ title: m.recipients, said: legendOf(all.map((v) => v.recipients)) },
+				{ title: m.contribution, said: legendOf(all.map((v) => (v.contribution?.value ? v.contribution : null))) }
+			];
+		}
+		if (!('rows' in content)) return [];
+		const all = content.rows.map((r) => r.systems);
+		const building = all.flatMap((s) => s.building ?? []);
+		const resource = all.flatMap((s) => s.resource ?? []);
+		return [
+			{ title: m.materials, said: legendOf(building.map((b) => b.materials)) },
+			{ title: m.putOn, said: legendOf(building.map((b) => b.placement)) },
+			{ title: m.season, said: legendOf(resource.map((r) => r.season)) },
+			{ title: m.rarity, said: legendOf(resource.map((r) => r.rarity)) },
+			{ title: m.tool, said: legendOf(all.flatMap((s) => s.harvestSource ?? []).map((h) => h.tool)) },
+			{ title: m.acquisition, said: legendOf(all.flatMap((s) => s.emote ?? []).map((e) => e.acquisition)) }
+		];
+	});
+	/** Names that several rows of this page have. */
+	const twins = $derived.by(() => {
+		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : [];
+		const names = refs.map((r) => page.nameOf(r.ref));
+		return new Set(names.filter((n, i) => n !== null && names.indexOf(n) !== i));
+	});
+	const said = $derived(legends.flatMap((l) => l.said));
+	/** One line for each explanation, whatever it is about. */
+	const lines = $derived(
+		said
+			.filter((claim, i) => said.findIndex((s) => sameSureness(s, claim)) === i)
+			.map((claim) => ({ claim, titles: legends.filter((l) => l.said.some((s) => sameSureness(s, claim))).map((l) => l.title) }))
+	);
+	/** Further notes, only where a row of this page gives a reason for them. */
+	const more = $derived.by(() => {
+		if (content.section === 'offerings') {
+			const all = content.offerings.flatMap((o) => o.variants);
+			return [
+				all.some((v) => v.recipients.value?.kinds.includes('beacon') || v.contribution?.value?.rewards) ? m.notes.offering : '',
+				all.some((v) => v.contribution?.value) ? m.contributionUnit : '',
+				all.some((v) => v.contribution?.value?.rewards) ? m.rawNote : ''
+			];
+		}
+		if (content.section === 'roles') return [m.rolePermissionsNote];
+		if (content.section === 'resources')
+			return [
+				content.rows.some((r) => r.systems.resource?.some((s) => s.classes.value?.some((c) => 'gap' in page.labelOf(c)))) ? m.namelessClass : ''
+			];
+		if (content.section === 'buildings')
+			return [
+				content.rows.some((r) => r.systems.building?.some((b) => b.placement?.value?.some((p) => p.surfaceState === 'not_read'))) ? m.surfaceNotRead : ''
+			];
+		return [];
+	});
 </script>
 
 <h2>{m.sections[content.section]}</h2>
 <p class="note">{m.basis}</p>
-{#if note}<p>{m.notes[note]}</p>{/if}
+{#if note}<p class="note">{m.notes[note]}</p>{/if}
+{#each more.filter((w) => w !== '') as words (words)}<p class="note">{words}</p>{/each}
+{#each lines as line, i (i)}<Legend {...line} {page} />{/each}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
 {:else if content.section === 'roles'}
-	<p>{m.rolePermissionsNote}</p>
 	{#each content.roles as role (role.id)}<RoleCard {role} {page} />{/each}
 {:else if content.section === 'offerings'}
-	{#each content.offerings as o (o.ref.id)}
-		<section class="card">
-			<h3><TargetLink target={{ state: 'resolved', ref: o.ref }} {page} /></h3>
-			{#each o.variants as v, i (i)}
-				{#if o.variants.length > 1}<h4>{m.variant(i + 1)}</h4>{/if}
-				<p>
-					{#if v.recipients.value}
-						{m.kinds}: {v.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(', ') || page.m.gap.not_given}.
-						{m.recipientCount(v.recipients.value.count)}
-					{:else}{m.recipients}:{/if}
-					<ClaimState claim={v.recipients} {page} />
-				</p>
-				{#if v.suitability && levelsOf(v)}
-					<p>{levelsOf(v)} <ClaimState claim={v.suitability} {page} /></p>
-				{/if}
-				{#if v.contribution?.value}
-					<p>
-						{m.contribution}: {v.contribution.value.amount === null ? '' : m.amount(v.contribution.value.amount)}
-						<ClaimState claim={v.contribution} {page} />
-					</p>
-					{#if v.contribution.value.rewards}
-						<p>{m.rawNote}</p>
-						<Slots slots={v.contribution.value.rewards} raw {page} />
-					{/if}
-				{/if}
-			{/each}
-		</section>
-	{/each}
-{:else}
+	<ul class="links">
+		{#each content.offerings as o (o.ref.id)}<SystemRow of={o.ref} twin={twins.has(page.nameOf(o.ref))} offering={o.variants} {said} {page} />{/each}
+	</ul>
+{:else if content.section === 'buildings' || content.section === 'houses'}
 	{#each content.rows as row (row.ref.id)}
 		<section class="card">
 			<h3><TargetLink target={{ state: 'resolved', ref: row.ref }} {page} /></h3>
-			<ItemSystems systems={row.systems} listed {page} />
+			<ItemSystems systems={row.systems} listed {said} {page} />
 		</section>
 	{/each}
+{:else}
+	<ul class="links">
+		{#each content.rows as row (row.ref.id)}<SystemRow of={row.ref} twin={twins.has(page.nameOf(row.ref))} systems={row.systems} {said} {page} />{/each}
+	</ul>
 {/if}

@@ -105,9 +105,11 @@ describe('on the page', () => {
 		return render('SectionList', { content, page: contextOf(content.texts, locale) });
 	}
 
-	it('a landmark says three times that something was not read, never that there is none', async () => {
-		const { text } = await record('G11', '15');
-		for (const title of [m.location, m.discovery, m.facilities]) expect(text).toContain(`${title} ${m.notRead}`);
+	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
+		const { text, html } = await record('G11', '15');
+		expect(text).toContain(m.notRead([m.location, m.discovery, m.facilities].join(', ')));
+		expect(html).toContain(`<a href="/en/guide/explore">${m.all.landmark}</a>`);
+		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
 		expect((await list('G11', 'landmarks')).text).toContain(m.landmarks);
 	});
 
@@ -117,7 +119,7 @@ describe('on the page', () => {
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')}. ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`${m.number('16')} ${m.sameTitleCount(1)} rewards`);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});
@@ -131,17 +133,19 @@ describe('on the page', () => {
 		expect(text).not.toContain('×800');
 		expect(text).toContain(m.placeKind.top_percent(10));
 		expect(text).toContain(m.rewardsNotFound);
-		for (const title of [m.schedule, m.limits, m.playerRequirements]) expect(text).toContain(`${title} ${m.notRead}`);
+		expect(text).toContain(m.notRead([m.schedule, m.limits, m.playerRequirements].join(', ')));
 		expect(text).toContain(m.tournaments);
 	});
 
 	it('a tutorial has its texts by step and input, and no hint and no condition in words', async () => {
 		const { text, page, record: tutorial } = await record('G13', '18');
 		expect(page.wordOf(tutorial)).toEqual({ text: 'Tutorial 18', fallback: null, ours: true });
-		expect(text).toMatch(/Step 1 General You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
+		expect(text).toMatch(/Step 1 You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
 		expect(text).toContain(m.button);
 		const { state, reason } = MESSAGES.en.systems;
-		expect(text).toContain(`${m.hint} ${state.unknown} ${reason.description_and_hint_not_told_apart}`);
+		// Once, not under a heading for a hint again.
+		expect(text.split(reason.description_and_hint_not_told_apart)).toHaveLength(2);
+		expect(text).toContain(MESSAGES.en.systems.silent(m.playerGroup));
 		expect(text).toContain(`${m.conditions} ${state.candidate} ${reason.condition_types_not_understood}`);
 	});
 
@@ -151,8 +155,9 @@ describe('on the page', () => {
 			const { text } = await record('G15', '19', locale);
 			expect(text).toContain(words);
 			const own = MESSAGES[locale];
-			for (const title of [own.guidance.region, own.guidance.period, own.guidance.currentlyShown])
-				expect(text).toContain(`${title} ${own.systems.state.not_observed}`);
+			// Region, period and whether it is shown now, in one sentence and without empty headings.
+			expect(text).toContain(own.guidance.announcements);
+			expect(own.guidance.announcements).toMatch(locale === 'en' ? /region, the period, or whether/ : /地域・期間・現在表示/);
 		}
 	});
 
@@ -161,6 +166,32 @@ describe('on the page', () => {
 		expect(page.nameOf(announcement)).toBe('Announcement 20');
 		expect(text).toMatch(/News from \[ ?filled in by the game ?\]/);
 		expect(text).not.toMatch(/[{}]/);
+	});
+
+	it('what holds for a whole list is said once, and each row keeps a mark', async () => {
+		const { text } = await list('G10', 'tournaments');
+		const { reason, mark } = MESSAGES.en.systems;
+		expect(text.split(reason.condition_on_submitted_item_inferred)).toHaveLength(2);
+		expect(text.split(`(${mark.candidate})`).length).toBeGreaterThan(4);
+	});
+
+	it('one text for several kinds of input is there once, and different ones stay apart', async () => {
+		const { page, record: tutorial } = await record('G13', '18');
+		if (tutorial.type !== 'tutorial') throw new Error('no tutorial');
+		const texts = (['gamepad', 'keyboard', 'touch'] as const).map((input) => ({
+			ref: { type: 'tutorial' as const, id: '18' },
+			part: { kind: 'message' as const, position: 0 },
+			field: `message_${input}` as const,
+			text: input === 'touch' ? 'Tap to wave.' : 'Press to wave.',
+			fallback: null
+		}));
+		const own = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [] }, 'en');
+		const one = { ...tutorial, texts: { ...tutorial.texts, value: [{ step: 0, messages: [{ position: 0, inputs: ['gamepad', 'keyboard', 'touch'] }] }] } };
+		const { text } = await render('TutorialTexts', { record: one, page: own });
+		expect(text).toContain('Controller / Keyboard and mouse Press to wave. Touch screen Tap to wave.');
+		// A single step needs no number.
+		expect(text).not.toContain(m.step(1));
+		expect(page.locale).toBe('en');
 	});
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
@@ -180,7 +211,8 @@ describe('on the page', () => {
 		const records = { G10: '16', G11: '15', G13: '18', G15: '19' };
 		for (const own of [html, (await record(id, records[id])).html]) {
 			const levels = [...own.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
-			expect(levels.length).toBeGreaterThan(0);
+			// A landmark has nothing to say under a heading of its own; the page has the first level.
+			if (own === html) expect(levels.length).toBeGreaterThan(0);
 			levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
 		}
 	});

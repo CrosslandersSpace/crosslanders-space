@@ -1,0 +1,39 @@
+import type { Claim, ClaimReason, ClaimState, Resource } from './contracts/systems.ts';
+
+export type Sureness = { state: ClaimState; reasons: ClaimReason[] };
+
+export const sameSureness = (a: Sureness, b: Sureness) =>
+	a.state === b.state && a.reasons.join() === b.reasons.join();
+
+/**
+ * What a list says once above its rows, which then need only a short mark. A mark names the state
+ * alone, so a state that has several explanations in the list is not said once: those rows say it all.
+ */
+export function legendOf(claims: (Sureness | null | undefined)[]): Sureness[] {
+	const byState = new Map<ClaimState, Sureness[]>();
+	for (const claim of claims)
+		if (claim && claim.state !== 'confirmed_source') byState.set(claim.state, [...(byState.get(claim.state) ?? []), claim]);
+	return [...byState.values()]
+		.filter((all) => all.length > 1 && all.every((c) => sameSureness(c, all[0]!)))
+		.map((all) => ({ state: all[0]!.state, reasons: all[0]!.reasons }));
+}
+
+/**
+ * One resource that the game files have once for each rarity, as one with several rarities. Anything
+ * else that differs, or a rarity that is not simply read, keeps the variants apart.
+ */
+export function mergeRarities(resource: Resource): { resource: Resource; merged: boolean } {
+	const [first] = resource;
+	const rest = (r: Resource[number]) => JSON.stringify([r.classes, r.season]);
+	if (
+		resource.length < 2 ||
+		!resource.every((r) => r.rarity?.state === 'confirmed_source' && r.rarity.reasons.length === 0 && rest(r) === rest(first!))
+	)
+		return { resource, merged: false };
+	const rarity: Claim<NonNullable<NonNullable<Resource[number]['rarity']>['value']>> = {
+		state: 'confirmed_source',
+		value: resource.flatMap((r) => r.rarity!.value ?? []),
+		reasons: []
+	};
+	return { resource: [{ ...first!, settings: 1, rarity }], merged: true };
+}

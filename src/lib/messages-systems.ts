@@ -10,6 +10,31 @@ export const systemsEn = {
 		not_observed: 'The game files say nothing about this. This does not mean there is none.',
 		not_applicable: 'Does not apply.'
 	},
+	/** Instead of all these words in the rows of a list that explains the mark above them. */
+	mark: {
+		confirmed_source: 'read from the game files',
+		confirmed_observation: 'checked in the game',
+		candidate: 'candidate',
+		conflict: 'conflict',
+		unknown: 'not confirmed',
+		not_observed: 'not stated',
+		not_applicable: 'does not apply'
+	},
+	/** What such a mark means. */
+	meaning: {
+		confirmed_source: 'This was read from the game files.',
+		confirmed_observation: 'This was checked in the game.',
+		candidate: 'This is not proven.',
+		conflict: 'The game files contradict each other.',
+		unknown: 'This is not confirmed.',
+		not_observed: 'The game files say nothing about this. This does not mean there is none.',
+		not_applicable: 'This does not exist for these entries.'
+	},
+	/** Behind a reason that says already what is missing. */
+	notNone: 'This does not mean there is none.',
+	/** Between two sentences. */
+	space: ' ',
+	silent: (titles: string) => `The game files say nothing about: ${titles}. This does not mean there is none.`,
 	reason: {
 		surface_material: 'It is a material for floors, walls, ceilings or roofs.',
 		no_placeable_tag: 'The game files do not say what it can be put on.',
@@ -29,7 +54,7 @@ export const systemsEn = {
 		condition_set_not_resolved: 'How the conditions combine was not worked out.',
 		other_requirements_not_read: 'There may be other requirements that were not read.',
 		no_condition_given: 'No condition is stated.',
-		place_meaning_inferred: 'Whether a number is a place or a share of the participants was inferred.',
+		place_meaning_inferred: 'Whether a number is a rank or a share of the participants was inferred.',
 		no_rewards_given: 'No rewards are stated.',
 		reward_table_not_in_config: 'A list of rewards is named but was not found.',
 		target_without_crosslanders_id: 'Something is named that this site does not know.',
@@ -41,7 +66,9 @@ export const systemsEn = {
 	notStated: 'Not stated in the game files.',
 	basis: 'Read from the game files. Nothing here was checked in the game unless it says so.',
 	variant: (n: number) => `Variant ${n}`,
-	settings: (n: number) => `The same in ${n} settings of the game files.`,
+	severalValues: 'The game files give several values for this item. Which one holds when is not confirmed.',
+	/** Behind an entry without a name. */
+	numberHere: (id: string) => `(number ${id} on this site)`,
 	name: 'Name',
 	nav: 'Parts of this page',
 	/** What a view shows besides these lists. */
@@ -74,15 +101,19 @@ export const systemsEn = {
 		building: 'Whether it can be built now is not confirmed.',
 		placement: 'Other limits, such as a number per place, are not confirmed.',
 		footprint: 'Counted in cells of the placement grid. This is not the size of the model. Shape and rotation are not confirmed.',
-		mount: 'What it looks like was not read.',
-		emote: 'What it looks like was not read.',
-		house: 'What has to be done before is not confirmed.',
+		mount: 'What it looks like is not known here.',
+		emote: 'What it looks like is not known here.',
+		house: 'What a player has to do before is not confirmed.',
 		resource: 'The season is only a way to sort resources. It is not the period in which a resource can be had.',
 		harvestSource:
-			'The tool is a setting of the thing that is harvested. Which resources it gives, and which tool a resource needs, are not confirmed.',
+			'The tool is the one stated for the thing that is harvested. Which resources it gives, and which tool a resource needs, are not confirmed.',
 		offering:
 			'Cost, amount and rewards are different numbers. They are not added up here, and the total that a beacon needs is not in the game files.'
 	},
+	namelessClass: 'Many resources also belong to a type whose name is not known. It is shown on the page of the resource.',
+	eachRarity: 'The game files have one entry for each of these rarities.',
+	surfaceNotRead: 'The surfaces that they can be put on were not read yet.',
+	contributionUnit: 'What the number of a contribution counts is not confirmed.',
 	materials: 'Materials',
 	option: (n: number) => `Option ${n}`,
 	optionsNote: 'Each option is a different way.',
@@ -101,22 +132,15 @@ export const systemsEn = {
 	},
 	disputed: (surface: string) => `One setting says "${surface}", another one does not agree.`,
 	cells: (depth: number, width: number, height: number) => `Depth ${depth}, width ${width}, height ${height} (cells)`,
-	axesInferred: 'Not verified in the game: which number is the depth, the width or the height was inferred.',
-	named: 'Named in the game files',
-	asset: {
-		icon: 'an icon',
-		emote_definition: 'an emote definition',
-		exchange: 'an exchange definition',
-		blueprint: 'a blueprint',
-		blueprint_class: 'a blueprint class'
-	},
+	axesInferred: 'Which number is the depth, the width or the height was inferred.',
 	acquisition: 'How to get it',
+	inRewardList: 'in a list of rewards',
 	houseNumber: 'Number in the game files',
 	purchase: 'Price',
 	groups: { category: 'Category', family: 'Family', type: 'Type', tier: 'Tier', unknown: 'Class' },
 	season: 'Season (classification)',
 	rarity: 'Rarity',
-	tool: 'Tool that is set',
+	tool: 'Tool',
 	recipientKinds: {
 		beacon: 'for a beacon',
 		npc: 'for characters',
@@ -135,16 +159,18 @@ export const systemsEn = {
 	offeringCost: 'Cost of the offering',
 	contribution: 'Contribution',
 	amount: (n: number) => `Number in the game files: ${n}. Its unit is not confirmed.`,
-	raw: (n: number) => `(number in the game files: ${n})`,
-	rawNote: 'Numbers of rewards are those of the game files. They are not the amount a player gets.',
+	raw: (n: number) => `(game files: ${n})`,
+	rawNote: 'The numbers of rewards are those of the game files. How many a player really gets is not confirmed.',
+	levelPoints: 'Points',
+	/** For an objective of which neither is known. */
+	aimUnknown: 'target and quantity not confirmed',
 	festivalLevels: 'Number of levels',
 	festivalRewards: 'Rewards of the levels',
 	festivalNote: 'When the festival takes place is not in the game files.',
-	roleDescription: 'Description',
 	rolePermissions: 'Permissions',
 	rolePermissionsNote: 'What the role is allowed to do was not read.',
 	gap: 'filled in by the game',
-	template: 'Template, not a finished text: the values in square brackets are not known here.'
+	template: 'Square brackets: the game fills in a value here that this site does not know.'
 };
 export type SystemsMessages = typeof systemsEn;
 
@@ -158,6 +184,27 @@ export const systemsJa: SystemsMessages = {
 		not_observed: 'ゲームデータに記載がありません。「存在しない」という意味ではありません。',
 		not_applicable: '対象外です。'
 	},
+	mark: {
+		confirmed_source: 'ゲームデータの値',
+		confirmed_observation: 'ゲーム内で確認済み',
+		candidate: '候補',
+		conflict: '不一致',
+		unknown: '未確認',
+		not_observed: '記載なし',
+		not_applicable: '対象外'
+	},
+	meaning: {
+		confirmed_source: 'ゲームデータから読み取った内容です。',
+		confirmed_observation: 'ゲーム内で確認済みです。',
+		candidate: '確定していません。',
+		conflict: 'ゲームデータの中で内容が食い違っています。',
+		unknown: '未確認です。',
+		not_observed: 'ゲームデータに記載がありません。「存在しない」という意味ではありません。',
+		not_applicable: 'これらには当てはまりません。'
+	},
+	notNone: '「存在しない」という意味ではありません。',
+	space: '',
+	silent: (titles) => `ゲームデータに記載がない項目: ${titles}。「存在しない」という意味ではありません。`,
 	reason: {
 		surface_material: '床・壁・天井・屋根の素材です。',
 		no_placeable_tag: '置ける場所の設定がありません。',
@@ -188,7 +235,8 @@ export const systemsJa: SystemsMessages = {
 	notStated: 'ゲームデータに記載がありません。',
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
 	variant: (n) => `種類${n}`,
-	settings: (n) => `ゲームデータの${n}件の設定で共通です。`,
+	severalValues: 'このアイテムには、ゲームデータに複数の値があります。どの値がいつ当てはまるかは未確認です。',
+	numberHere: (id) => `(このサイトでの番号: ${id})`,
 	name: '名称',
 	nav: 'このページの内容',
 	base: { G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
@@ -213,21 +261,25 @@ export const systemsJa: SystemsMessages = {
 		emote: 'エモート',
 		house: '家の拡張',
 		resource: '資源としての分類',
-		harvestSource: '採取元としての設定',
-		offering: '供物としての設定'
+		harvestSource: '採取元として',
+		offering: '供物として'
 	},
 	notes: {
 		building: '現在建てられるかどうかは未確認です。',
 		placement: '設置数の上限など、ほかの制限は未確認です。',
 		footprint: '設置用のマス目で数えた値で、モデルの大きさではありません。形と回転は未確認です。',
-		mount: '見た目は読み取っていません。',
-		emote: '見た目は読み取っていません。',
+		mount: '見た目は、このサイトでは分かっていません。',
+		emote: '見た目は、このサイトでは分かっていません。',
 		house: '事前に必要な条件は未確認です。',
 		resource: '季節は資源を分けるための分類です。入手できる期間ではありません。',
-		harvestSource: '道具は採取元の設定です。得られる資源と、資源ごとに必要な道具は未確認です。',
+		harvestSource: '道具は、採取元に対して記載されているものです。得られる資源と、資源ごとに必要な道具は未確認です。',
 		offering:
 			'費用・貢献の値・報酬は別々の数値です。ここでは合計していません。ビーコンに必要な合計はゲームデータにありません。'
 	},
+	namelessClass: '多くの資源には、名称が分からない種別もあります。種別は資源のページに表示しています。',
+	eachRarity: 'ゲームデータには、レア度ごとに1件ずつ登録されています。',
+	surfaceNotRead: '設置できる面は、まだ読み取っていません。',
+	contributionUnit: '貢献の数値が何を数えたものかは未確認です。',
 	materials: '材料',
 	option: (n) => `方法${n}`,
 	optionsNote: 'それぞれ別の方法です。',
@@ -239,26 +291,19 @@ export const systemsJa: SystemsMessages = {
 		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
 		unknown: '未確認',
 		disputed: '不一致',
-		not_read: '未読取'
+		not_read: 'まだ読み取っていません'
 	},
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
-	axesInferred: 'ゲーム内では未確認: どの数値が奥行・幅・高さにあたるかは推定です。',
-	named: 'ゲームデータにあるもの',
-	asset: {
-		icon: 'アイコン',
-		emote_definition: 'エモートの定義',
-		exchange: 'やり取りの定義',
-		blueprint: 'ブループリント',
-		blueprint_class: 'ブループリントのクラス'
-	},
+	axesInferred: 'どの数値が奥行・幅・高さにあたるかは推定です。',
 	acquisition: '入手方法',
+	inRewardList: '報酬の一覧にある',
 	houseNumber: 'ゲームデータ上の番号',
 	purchase: '費用',
-	groups: { category: '区分', family: '系統', type: '種別', tier: '段階', unknown: '分類' },
+	groups: { category: '区分', family: '系統', type: '種別', tier: 'ティア', unknown: '分類' },
 	season: '季節(分類)',
 	rarity: 'レア度',
-	tool: '設定されている道具',
+	tool: '道具',
 	recipientKinds: {
 		beacon: 'ビーコン向け',
 		npc: '人物向け',
@@ -269,7 +314,7 @@ export const systemsJa: SystemsMessages = {
 	},
 	kinds: '供物の種類',
 	recipients: '相手',
-	recipientCount: (n) => `相手: ${n}件`,
+	recipientCount: (n) => `相手の数: ${n}`,
 	suitability: '好みとレベル',
 	noPreference: '好みの記載なし',
 	minLevel: (n) => `レベル${n}以上`,
@@ -277,14 +322,15 @@ export const systemsJa: SystemsMessages = {
 	offeringCost: '供物の費用',
 	contribution: '貢献',
 	amount: (n) => `ゲームデータ上の数値: ${n}。単位は未確認です。`,
-	raw: (n) => `(ゲームデータ上の数値: ${n})`,
-	rawNote: '報酬の数値はゲームデータの値です。実際にもらえる数ではありません。',
+	raw: (n) => `(ゲームデータ: ${n})`,
+	rawNote: '報酬の数値はゲームデータの値です。実際にもらえる数は未確認です。',
+	levelPoints: 'ポイント',
+	aimUnknown: '対象と数量は未確認',
 	festivalLevels: '段階の数',
 	festivalRewards: '段階の報酬',
 	festivalNote: '開催時期はゲームデータにありません。',
-	roleDescription: '説明',
 	rolePermissions: '権限',
 	rolePermissionsNote: '役職ごとにできることは読み取っていません。',
 	gap: 'ゲームが補う値',
-	template: 'ひな形です。完成した文章ではありません。角括弧の部分の値は、ここでは分かりません。'
+	template: '角括弧の部分には、ゲームが値を補います。その値は、このサイトでは分かりません。'
 };

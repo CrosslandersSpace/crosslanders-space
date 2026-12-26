@@ -5,12 +5,12 @@
 	import GameText from './GameText.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** What the objective says beyond its target. Nothing is shown for an export without these fields. */
+	/** What the objective says beyond its target. Nothing is shown for an export without these fields. `listed`: in a list, where a part is no heading. */
 	let {
 		objective,
 		page,
-		heading = 'h4'
-	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers'>; page: PageContext; heading?: 'h4' | 'h5' } = $props();
+		listed = false
+	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers'>; page: PageContext; listed?: boolean } = $props();
 	const m = $derived(page.m);
 	/** What the line is about, and how its things combine. */
 	const nameOf = (line: ObjectiveLine) => {
@@ -22,7 +22,9 @@
 </script>
 
 {#each groups as { subject, lines } (subject)}
-	{#if subject !== null}<svelte:element this={heading}>{m.photoSubject(subject + 1)}</svelte:element>{/if}
+	{#if subject !== null}
+		{#if listed}<p class="part">{m.photoSubject(subject + 1)}</p>{:else}<h4>{m.photoSubject(subject + 1)}</h4>{/if}
+	{/if}
 	{#each lines as line, i (i)}
 		<p>
 			{nameOf(line)}:

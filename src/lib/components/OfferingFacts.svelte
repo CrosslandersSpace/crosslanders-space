@@ -9,6 +9,7 @@
 
 	let { offering: o, page }: { offering: Offering[number]; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
+	const between = $derived(page.m.search.between);
 	const stated = $derived(o.suitability?.value?.preferences ?? []);
 	const groups = $derived([
 		...PREFERENCES.map((word) => ({
@@ -17,19 +18,31 @@
 		})),
 		{ title: m.noPreference, targets: stated.filter((p) => p.preferences.length === 0).map((p) => p.recipient) }
 	]);
+	/** One sentence for all of which the game files say nothing, instead of a heading for each. */
+	const silent = $derived(
+		(
+			[
+				[m.recipients, o.recipients],
+				[m.suitability, o.suitability],
+				[m.offeringCost, o.cost],
+				[m.contribution, o.contribution]
+			] as const
+		)
+			.filter(([, claim]) => claim?.state === 'not_observed')
+			.map(([title]) => title)
+	);
 </script>
 
-<h3>{m.recipients}</h3>
-<ClaimState block claim={o.recipients} {page} />
-{#if o.recipients.value}
-	<p>
-		{m.kinds}: {o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(', ') || page.m.gap.not_given}
-	</p>
-	{#if o.recipients.value.recipients.length > 0}<Matches targets={o.recipients.value.recipients} {page} />{/if}
+{#if o.recipients.state !== 'not_observed'}
+	<h3>{m.recipients}</h3>
+	{#if o.recipients.value}
+		<p>{m.kinds}: {o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(between) || page.m.gap.not_given}</p>
+		{#if o.recipients.value.recipients.length > 0}<Matches targets={o.recipients.value.recipients} {page} />{/if}
+	{/if}
+	<ClaimState block claim={o.recipients} {page} />
 {/if}
-{#if o.suitability}
+{#if o.suitability && o.suitability.state !== 'not_observed'}
 	<h3>{m.suitability}</h3>
-	<ClaimState block claim={o.suitability} {page} />
 	{#if o.suitability.value}
 		{#if o.suitability.value.minLevel !== null}<p>{m.minLevel(o.suitability.value.minLevel)}</p>{/if}
 		{#if o.suitability.value.maxLevel !== null}<p>{m.maxLevel(o.suitability.value.maxLevel)}</p>{/if}
@@ -40,21 +53,25 @@
 			{/if}
 		{/each}
 	{/if}
+	<ClaimState block claim={o.suitability} {page} />
 {/if}
-{#if o.cost}
+{#if o.cost?.state === 'not_applicable'}
+	<p>{m.offeringCost}: <ClaimState claim={o.cost} {page} /></p>
+{:else if o.cost && o.cost.state !== 'not_observed'}
 	<h3>{m.offeringCost}</h3>
-	<ClaimState block claim={o.cost} {page} />
 	{#if o.cost.value}<CostOptions options={o.cost.value} {page} />{/if}
+	<ClaimState block claim={o.cost} {page} />
 {/if}
-{#if o.contribution}
+{#if o.contribution && o.contribution.state !== 'not_observed'}
 	<h3>{m.contribution}</h3>
-	<ClaimState block claim={o.contribution} {page} />
 	{#if o.contribution.value}
 		{#if o.contribution.value.amount !== null}<p>{m.amount(o.contribution.value.amount)}</p>{/if}
 		{#if o.contribution.value.rewards}
 			<h4>{page.m.rewards}</h4>
-			<p>{m.rawNote}</p>
 			<Slots slots={o.contribution.value.rewards} raw {page} />
+			<p class="note">{m.rawNote}</p>
 		{/if}
 	{/if}
+	<ClaimState block claim={o.contribution} {page} />
 {/if}
+{#if silent.length > 0}<p class="claim" data-state="not_observed">{m.silent(silent.join(between))}</p>{/if}

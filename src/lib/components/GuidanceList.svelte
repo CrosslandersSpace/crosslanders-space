@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { legendOf } from '../claims.ts';
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
@@ -11,10 +13,25 @@
 	const m = $derived(page.m.guidance);
 	const type = $derived(records[0]?.type);
 	const targetOf = ({ type, id }: GuidanceEntity) => ({ state: 'resolved', ref: { type, id } }) as const;
+	const tournaments = $derived(records.filter((r) => r.type === 'tournament'));
+	const entry = $derived(legendOf(tournaments.map((r) => r.entry)));
+	const rewards = $derived(legendOf(tournaments.map((r) => r.rewards)));
+	/** Only if it holds for all of them: a text has no room for a mark. */
+	const texts = $derived.by(() => {
+		const tutorials = records.filter((r) => r.type === 'tutorial');
+		const [one, ...others] = legendOf(tutorials.map((r) => r.texts));
+		return one && others.length === 0 && tutorials.every((r) => r.texts.state === one.state) ? one : null;
+	});
 </script>
 
-{#if type}<p>{m[`${type}s`]}</p>{/if}
-{#if type === 'tutorial'}<p class="note">{m.button}</p>{/if}
+{#if type}<p class="note">{m[`${type}s`]}</p>{/if}
+{#if type === 'tutorial'}
+	<p class="note">{m.untitled}</p>
+	<p class="note">{m.button}</p>
+	{#if texts}<Legend titles={[m.texts]} claim={texts} {page} />{/if}
+{/if}
+{#each entry as claim (claim.state)}<Legend titles={[m.entry]} {claim} {page} />{/each}
+{#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
 {#if type === 'landmark'}
 	<ul class="links">
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
@@ -24,9 +41,9 @@
 		<section class="card">
 			<h3><TargetLink target={targetOf(record)} {page} /></h3>
 			{#if record.type === 'tournament'}
-				<TournamentFacts {record} listed {page} />
+				<TournamentFacts {record} listed said={[...entry, ...rewards]} {page} />
 			{:else if record.type === 'tutorial'}
-				<TutorialTexts {record} level={4} {page} />
+				<TutorialTexts {record} listed said={texts} {page} />
 			{:else if record.type === 'announcement'}
 				<RecordText of={record} field="description" named={record.text.value?.description ?? false} {page} />
 			{/if}

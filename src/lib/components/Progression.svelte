@@ -19,18 +19,26 @@
 	/** The festival states its rewards itself; other progressions have those of their levels. */
 	const rewardsOf = (l: WebProgression['levels'][number]) =>
 		festival?.rewards?.value?.find((r) => r.level === l.level)?.entries ?? l.rewards;
+	/** Several levels of one progression can have the same name. */
+	const repeated = (level: number) => {
+		const name = textOf('name', level)?.text;
+		return name !== undefined && progression.levels.filter((l) => textOf('name', l.level)?.text === name).length > 1;
+	};
 	const textOf = (field: 'name' | 'title', level: number) =>
 		page.textOf(progression, field, { kind: 'level', position: level });
 </script>
 
-<h2 id={progressionAnchor(progression.id)}>{m.progression}: <GameText word={page.wordOf(progression)} {page} /></h2>
-<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>
+<!-- On a page for its kind a progression needs neither the word for it nor its kind again. -->
+<h2 id={progressionAnchor(progression.id)}>
+	{#if !listed || !festival}{m.progression}:{/if}
+	<GameText word={page.wordOf(progression)} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
+</h2>
+{#if !listed || unplaced}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
 	<p>{m.progressionCharacter}: <TargetLink target={progression.character} {page} /></p>
 {/if}
 {#if unplaced}<p class="note">{m.unplaced}</p>{/if}
 {#if festival}
-	<p class="note">{m.systems.festivalNote}</p>
 	{#if festival.nameState !== 'confirmed_source'}
 		<p>{m.systems.name}: <ClaimState claim={{ state: festival.nameState, reasons: [] }} {page} /></p>
 	{/if}
@@ -43,24 +51,32 @@
 		{/if}
 	{/if}
 {/if}
-<p>{m.pointsNote}</p>
-{#if progression.levels.some(rewardsOf)}<p>{m.systems.rawNote}</p>{/if}
-{#each progression.levels as l (l.level)}
-	<section class="card">
-		<h3><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></h3>
-		{#if textOf('title', l.level)}<p><GameText word={textOf('title', l.level)} {page} /></p>{/if}
-		<p>{m.points}: {l.points.state === 'given' ? l.points.value : m.unknown}</p>
-		{#if rewardsOf(l)}
-			<h4>{m.rewards}</h4>
-			<Slots slots={rewardsOf(l) ?? []} raw {page} />
-		{/if}
-		{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
-			{#if group.targets.length > 0}
-				<h4>{group.title}</h4>
-				<ul class="links">
-					{#each group.targets as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
-				</ul>
+<p class="note">
+	{[festival ? m.systems.festivalNote : '', m.pointsNote, progression.levels.some(rewardsOf) ? m.systems.rawNote : '']
+		.filter((w) => w !== '')
+		.join(m.systems.space)}
+</p>
+<ul>
+	{#each progression.levels as l (l.level)}
+		<li>
+			<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
+			{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
+			{#if repeated(l.level)}({m.level} {l.level}){/if}
+			<p>
+				{m.systems.levelPoints}: {l.points.state === 'given' ? l.points.value : m.unknown}
+				{#if rewardsOf(l)}· {m.rewards}:{/if}
+			</p>
+			{#if rewardsOf(l)}
+				<Slots slots={rewardsOf(l) ?? []} raw {page} />
 			{/if}
-		{/each}
-	</section>
-{/each}
+			{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
+				{#if group.targets.length > 0}
+					<p>{group.title}:</p>
+					<ul class="links">
+						{#each group.targets as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
+					</ul>
+				{/if}
+			{/each}
+		</li>
+	{/each}
+</ul>

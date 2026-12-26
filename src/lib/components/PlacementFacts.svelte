@@ -1,10 +1,17 @@
 <script lang="ts">
+	import type { Sureness } from '../claims.ts';
 	import type { Claim, Placement } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Labels from './Labels.svelte';
 
-	let { placement, page }: { placement: Claim<Placement[]>; page: PageContext } = $props();
+	/** `listed`: in a list, which says once that surfaces were not read. */
+	let {
+		placement,
+		listed = false,
+		said = [],
+		page
+	}: { placement: Claim<Placement[]>; listed?: boolean; said?: Sureness[]; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const surfaceOf = (p: Placement) =>
 		p.surfaceState === 'disputed' && p.surfaceByTag.length > 0
@@ -14,9 +21,12 @@
 				: m.surfaceState[p.surfaceState];
 </script>
 
-<ClaimState block claim={placement} {page} />
 {#each placement.value ?? [] as p, i (i)}
-	<p>{m.putOn}: <Labels labels={p.tags} {page} /></p>
-	<p>{m.surfaceLabel}: {surfaceOf(p)}</p>
-	{#if placement.value!.length > 1}<p class="note">{m.settings(p.settings)}</p>{/if}
+	<p>
+		{m.putOn}: <Labels labels={p.tags} {page} />
+		{#if listed}<ClaimState claim={placement} {said} {page} />{/if}
+	</p>
+	{#if !listed || p.surfaceState !== 'not_read'}<p>{m.surfaceLabel}: {surfaceOf(p)}</p>{/if}
 {/each}
+{#if !listed || !placement.value?.length}<ClaimState block claim={placement} {said} {page} />{/if}
+{#if (placement.value?.length ?? 0) > 1}<p class="note">{m.severalValues}</p>{/if}
