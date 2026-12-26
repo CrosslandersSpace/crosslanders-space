@@ -1,4 +1,3 @@
-import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
@@ -17,10 +16,10 @@ import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
-import { as, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
+import { as, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates } from '../fixtures/package.ts';
 
-let db: PGlite;
+let db: TestDatabase;
 let accepted: ImportReport;
 beforeAll(async () => {
 	db = await openDatabase();

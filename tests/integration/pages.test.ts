@@ -1,5 +1,3 @@
-import { PGlite } from '@electric-sql/pglite';
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { isGuidance } from '../../src/lib/contracts/guidance.ts';
@@ -31,11 +29,11 @@ import { load as loadView } from '../../src/routes/[locale]/[...path]/+page.serv
 import { load as loadSearch } from '../../src/routes/[locale]/search/+page.server.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
-import { as, asOwner, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
+import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 
-let db: PGlite;
+let db: TestDatabase;
 beforeAll(async () => {
 	db = await openDatabase();
 }, 60_000);
@@ -666,16 +664,11 @@ describe('the reader', () => {
 
 	it('works over the driver, and a server that is gone is a failure', async () => {
 		await publish(smallSample('1.0'));
-		const server = new PGLiteSocketServer({ db, host: '127.0.0.1', port: 0 });
-		const listening = new Promise<number>((resolve) =>
-			server.addEventListener('listening', (event) => resolve((event as CustomEvent<{ port: number }>).detail.port))
-		);
-		await server.start();
-		const url = `postgresql://postgres@127.0.0.1:${await listening}/postgres`;
+		const { url, stop } = await listen(db);
 		const reader = createStoreReader(connectTo(url));
 		expect(await reader.read(read)).toEqual(await read(createMemorySource(smallSample('1.0'))));
 		await reader.close();
-		await server.stop();
+		await stop();
 		expect(await outage(connectTo(url))).toBe('failed');
 	}, 30_000);
 });
