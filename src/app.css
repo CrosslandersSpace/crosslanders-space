@@ -138,7 +138,8 @@ main > ul a {
 /* Not flex: that would remove the marker that shows it can be opened. */
 summary {
 	cursor: pointer;
-	padding-block: 0.6rem;
+	/* A target of 44 px with the smaller words of the footer too. */
+	padding-block: 0.7rem;
 }
 .links li {
 	min-height: 2.75rem;
