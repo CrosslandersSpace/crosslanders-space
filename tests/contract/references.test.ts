@@ -229,6 +229,30 @@ describe('values of objectives', () => {
 		expect(JSON.stringify(projection)).not.toMatch(/int_|IntKey/);
 	});
 
+	it('come out as often as they go in, and in their order, even twice the same', async () => {
+		const f = fixture();
+		withValues(f);
+		const song = f.datasets.quests![1]!.objectives[1].value_targets;
+		song.push({ ...song[1] });
+		const { projection } = await withPackage(f, (root) => importPackage(root));
+		let entries = 0;
+		for (const quest of f.datasets.quests!) {
+			const { objectives } = get(projection!, 'quest', String(quest.id));
+			expect(objectives).toHaveLength(quest.objectives.length);
+			for (const [i, o] of quest.objectives.entries()) {
+				const { things, numbers } = objectives[i]!;
+				expect(things!.map((t) => [t.slot, t.subject, t.relation, ('label' in t ? t.label : t.target).state])).toEqual(
+					o.value_targets.map((t: Record<string, unknown>) => [t.slot, t.subject, t.relation, t.reference_state])
+				);
+				expect(numbers!.map((n) => [n.slot, n.subject, n.quantity.state, n.unit])).toEqual(
+					o.value_numbers.map((n: Record<string, unknown>) => [n.slot, n.subject, n.state, n.unit_state])
+				);
+				entries += things!.length + numbers!.length;
+			}
+		}
+		expect(entries).toBe(14);
+	});
+
 	it('are null, not empty, for a package without the fields', async () => {
 		for (const o of get(await accepted(), 'quest', '31').objectives) expect(o).toMatchObject({ things: null, numbers: null });
 	});
