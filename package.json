@@ -17,6 +17,7 @@
 		"import:check": "node tools/importer/cli.ts"
 	},
 	"devDependencies": {
+		"@electric-sql/pglite": "^0.6.4",
 		"@sveltejs/adapter-cloudflare": "^10.1.0",
 		"@sveltejs/kit": "^3.7.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
