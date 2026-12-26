@@ -213,6 +213,21 @@ describe('on the page', () => {
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
 	});
 
+	it('an errand shows the values of its objectives, under headings that follow each other', async () => {
+		const errands = await readPage(sampleSource, view('G04'), null, 'en');
+		const quest = await readPage(sampleSource, view('G03'), '5', 'en');
+		if (errands?.kind !== 'errands' || quest?.kind !== 'entity' || quest.entity.type !== 'quest') throw new Error('no quests');
+		const { objectives } = quest.entity;
+		const lists = errands.lists.map((l) => ({ ...l, errands: l.errands.map((e) => ({ ...e, objectives })) }));
+		const { html, text } = await words('Errands', { lists, page: contextOf(quest.texts) });
+		expect(text).toContain('250 (unit not confirmed)');
+		expect(text).toContain(MESSAGES.en.objectiveOpen);
+		expect(text).toContain(MESSAGES.en.objectiveNothing);
+		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
+		expect(levels).toContain(5);
+		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
+	});
+
 	it('the lists of a view are links that say which one is open', async () => {
 		const { sections } = await read('G07');
 		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
