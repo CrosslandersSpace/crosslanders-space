@@ -21,6 +21,14 @@ function violations(source: string): string[] {
 	for (const line of lines)
 		if (/\buses\b/.test(line) && !/^\s*(- )?uses: actions\/[a-z-]+@[0-9a-f]{40}\s*$/.test(line))
 			found.push('uses an action that is not from GitHub or not pinned to a commit');
+	// A service of a job is a container. Nothing else needs one.
+	const images = text.match(/\bimage\b/g)?.length ?? 0;
+	if (images !== lines.filter((l) => /^\s*image: postgres:\d+\.\d+@sha256:[0-9a-f]{64}\s*$/.test(l)).length)
+		found.push('uses an image other than the official one of PostgreSQL, or one that is not pinned');
+	if (/\bcontainer\b/.test(text)) found.push('runs a job in a container');
+	if (/artifact/i.test(text)) found.push('keeps files of a run');
+	if (lines.filter((l) => /^    timeout-minutes: (\d|1[0-5])\s*$/.test(l)).length !== runners)
+		found.push('has a job without a short time limit');
 	return found;
 }
 
@@ -30,10 +38,26 @@ describe('workflows', () => {
 	it.each(files)('%s runs only on GitHub-hosted runners without privileges', (name) => {
 		expect(violations(readFileSync(new URL(name, directory), 'utf8'))).toEqual([]);
 	});
+	it('run the tests of the store on a server too', () => {
+		// Without the variable of tests/fixtures/database.ts these tests would be skipped and the job pass.
+		const store = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  store:$/m)[1];
+		expect(store).toMatch(/run: npm test -- tests\/integration .*\n\s+env:\n\s+TEST_POSTGRES: postgresql:\S+@127\.0\.0\.1:5432\/postgres\n/);
+	});
 });
 
 describe('the workflow check notices', () => {
 	const good = readFileSync(new URL('ci.yml', directory), 'utf8');
+	const second = (from: string, to: string) => {
+		const at = good.lastIndexOf(from);
+		expect(at).toBeGreaterThan(good.indexOf(from));
+		return good.slice(0, at) + to + good.slice(at + from.length);
+	};
+	it('a self-hosted runner, or no time limit, in the second job', () => {
+		expect(violations(second('runs-on: ubuntu-latest', 'runs-on: self-hosted'))).not.toEqual([]);
+		expect(violations(second('runs-on: ubuntu-latest', 'runs-on: windows'))).not.toEqual([]);
+		expect(violations(second('    timeout-minutes: ', '    # timeout-minutes: '))).not.toEqual([]);
+	});
+
 	it.each([
 		['a self-hosted runner', 'runs-on: ubuntu-latest', 'runs-on: self-hosted'],
 		['a list of labels', 'runs-on: ubuntu-latest', 'runs-on: [windows, grove-ci]'],
@@ -43,7 +67,13 @@ describe('the workflow check notices', () => {
 		['write access', 'contents: read', 'contents: write'],
 		['a secret', 'run: npm ci', 'run: echo ${{ secrets.X }}'],
 		['an action by tag', /@[0-9a-f]{40}/, '@v7'],
-		['another workflow', 'steps:', 'uses: ./.github/workflows/other.yml']
+		['another workflow', 'steps:', 'uses: ./.github/workflows/other.yml'],
+		['an image by tag', /@sha256:[0-9a-f]{64}/, ''],
+		['an image of somebody else', 'image: postgres:', 'image: somebody/postgres:'],
+		['an image in another notation', 'image: postgres:', '"image": postgres:'],
+		['a container', 'steps:', 'container: node:24\n    steps:'],
+		['a file that is kept', 'run: npm ci', 'uses: actions/upload-artifact@3d3c42e5aac5ba805825da76410c181273ba90b1'],
+		['a long time limit', 'timeout-minutes: 10', 'timeout-minutes: 100']
 	])('%s', (_name, from, to) => {
 		expect(violations(good.replace(from, to))).not.toEqual([]);
 	});

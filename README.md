@@ -121,7 +121,9 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
-- Tests use PGlite, which has one connection. They cover interleaved loads, not the locks between real parallel connections.
+- `npm test` uses PGlite: a PostgreSQL in the test process, with one connection. It covers interleaved loads, not the locks between parallel connections.
+- With `TEST_POSTGRES` set, the tests in `tests/integration/` run on a server instead, each file in databases of its own, and `native.test.ts` is no longer skipped: parallel loads and switches, visitors during a switch or a withdrawal, row security with separate logins, statistics and query plans of a large release. The job `store` of the CI does this with a throwaway server of the official image. The variable takes only a server on the same machine, because the tests make and drop databases and leave their roles behind: never name one that holds anything else.
+- A server does not have everything of Supabase: the tests make the role `anon` themselves, and nothing checks its extensions, its pooler or its other roles.
 
 ## Before a deployment
 
