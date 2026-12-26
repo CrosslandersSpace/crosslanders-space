@@ -329,7 +329,7 @@ describe('access', () => {
 	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
 	const OPS = ['active_release', 'import_event', 'release', 'text_state'].map((t) => `ops.${t}`);
 	const MATRIX: Record<Role, { read: string[]; execute: string[] }> = {
-		anon: { read: GAME, execute: ['game.visible_release'] },
+		anon: { read: GAME, execute: ['game.release_state', 'game.visible_release'] },
 		space_importer: {
 			read: [...GAME, ...OPS],
 			execute: ['ops.activate_preview', 'ops.begin_release', 'ops.fail_release', 'ops.promote_release', 'ops.stage_rows']

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { conceal } from '../../src/lib/contracts/conceal.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
 	PROJECTION_VERSION,
@@ -68,26 +69,6 @@ export function searchRows(texts: TextRow[]): SearchRow[] {
 	);
 }
 
-/**
- * Visitors can query the read models directly, so they must not tell that something exists and is
- * not published. The number of changed states is kept in the result of the load.
- */
-function concealed(projection: WebProjection) {
-	let count = 0;
-	const conceal = <T>(value: T): T => {
-		if (Array.isArray(value)) return value.map(conceal) as T;
-		if (typeof value !== 'object' || value === null) return value;
-		return Object.fromEntries(
-			Object.entries(value).map(([name, inner]) => {
-				if (name !== 'state' || inner !== 'unavailable') return [name, conceal(inner)];
-				count++;
-				return [name, 'unresolved'];
-			})
-		) as T;
-	};
-	return { entities: conceal(projection.entities), shops: conceal(projection.shops), count };
-}
-
 /** Rows are sent in parts of about this many characters. */
 const PART_SIZE = 1_000_000;
 
@@ -155,7 +136,9 @@ export async function loadRelease(
 
 	// The switch below replaces what is active now, not what may be active by then.
 	const before = await readPointer(db, 'preview');
-	const open = concealed(projection);
+	// Visitors can query the read models directly, so they hold the same words as the pages.
+	let concealed = 0;
+	const open = conceal({ entities: projection.entities, shops: projection.shops }, () => concealed++);
 	const kinds: Record<string, unknown[]> = {
 		entity: open.entities,
 		shop: open.shops,
@@ -188,7 +171,7 @@ export async function loadRelease(
 		]
 	);
 	const { release, attempt } = begun;
-	const result = { release, rows, concealed: open.count };
+	const result = { release, rows, concealed };
 	if (begun.previewed) {
 		const { release: active, generation } = await readPointer(db, 'preview');
 		return { ...result, outcome: 'unchanged', generation, active: active === release };

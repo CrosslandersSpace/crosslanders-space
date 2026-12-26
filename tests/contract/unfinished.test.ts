@@ -3,7 +3,7 @@ import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
-import { inLocale, textKey } from '../../src/lib/server/read-model/read.ts';
+import { inLocale, textKey } from '../../src/lib/server/read-model/lists.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { hasUnfinishedMarker, textProblem } from '../../tools/importer/project.ts';

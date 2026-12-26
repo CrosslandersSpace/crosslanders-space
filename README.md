@@ -12,9 +12,10 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
 | V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented and tested in a local in-process PostgreSQL only; no Supabase project exists, and nothing loads into one yet |
-| V0-D–F | Pages from the store, integration and update verification | not started |
+| V0-D | Pages from the store | first part: all pages except the item search can read a published release; tested against a local in-process PostgreSQL only. Open: item search in the store, shared caching, a real Supabase or Hyperdrive connection |
+| V0-E–F | Integration and update verification | not started |
 
-The shell shows invented sample data only. Pages without a source say so.
+The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
 
 ## Commands
 
@@ -37,7 +38,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 | Path | Content |
 | --- | --- |
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
-| `src/lib/server/read-model/` | Data for the pages; currently the sample |
+| `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
@@ -76,3 +77,11 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
 - `searchKey` levels width, case and spacing only. Names and queries must both go through it.
 - Tests use PGlite, which has one connection. They cover interleaved loads, not the locks between real parallel connections.
+
+## Rules of reading from the store
+
+- `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
+- A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
+- No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
+- With a store the item search says that nothing is connected, because it still reads the sample.
+- Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.

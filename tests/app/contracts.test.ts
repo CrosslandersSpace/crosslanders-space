@@ -5,7 +5,7 @@ import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
 import { aimsAtCondition, quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
-import { readPage } from '../../src/lib/server/read-model/read.ts';
+import { readPage, sampleData } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
@@ -110,17 +110,17 @@ describe('hints', () => {
 		for (const [segment, args] of [[null, []], [0, null], [3, [lamp]]] as const)
 			expect(fillTemplate([segment], args && [...args], null, name).parts).toEqual([{ gap: 'not_given' }]);
 	});
-	it('reach the page in the language of the reader or are marked', () => {
-		const hints = (locale: 'ja' | 'de') => {
-			const content = readPage(resolveView('guide/quests/4')!.view, '4', locale);
+	it('reach the page in the language of the reader or are marked', async () => {
+		const hints = async (locale: 'ja' | 'de') => {
+			const content = await readPage(sampleData.source, resolveView('guide/quests/4')!.view, '4', locale);
 			if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
 			const { entity, texts } = content;
 			const page = pageContext(locale, MESSAGES.en, texts);
 			return entity.objectives.map((o) => page.hintOf(entity, o)!);
 		};
-		expect(hints('ja').map((h) => h.complete)).toEqual([true, false]);
-		expect(hints('ja')[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
-		expect(hints('de')[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
+		expect((await hints('ja')).map((h) => h.complete)).toEqual([true, false]);
+		expect((await hints('ja'))[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
+		expect((await hints('de'))[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
 	});
 });
 

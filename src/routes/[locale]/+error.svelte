@@ -7,4 +7,4 @@
 	const m = $derived(messagesFor(isLocale(page.params.locale) ? page.params.locale : 'en').messages);
 </script>
 
-<Failure status={page.status} {m} />
+<Failure status={page.status} outage={page.error?.outage} {m} />

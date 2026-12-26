@@ -6,6 +6,7 @@ build/
 dist/
 .env*
 !.env.example
+.dev.vars*
 *.log
 
 # Product exports, databases and originals never belong in this public repository.
