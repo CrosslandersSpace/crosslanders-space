@@ -144,7 +144,10 @@ export function withSystems(f: Fixture): void {
 				'unresolved'
 			)
 		),
-		mount: gained(['blueprint'], claim('not_observed', { ways: null }, ['no_acquisition_in_client_config']))
+		mount: gained(['blueprint'], claim('not_observed', { ways: null }, ['no_acquisition_in_client_config'])).map((m) => ({
+			...m,
+			movement: claim('not_observed', { values: null }, ['no_movement_value_per_mount_in_files'])
+		}))
 	});
 
 	Object.assign(f.datasets, {

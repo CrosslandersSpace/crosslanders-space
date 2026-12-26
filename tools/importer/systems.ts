@@ -7,6 +7,7 @@ import {
 	type Gained,
 	type House,
 	type ItemSystems,
+	type Mount,
 	type Placement,
 	type WebGuildRole
 } from '../../src/lib/contracts/systems.ts';
@@ -94,6 +95,18 @@ export function projectSystems(
 							}))
 						)
 					: null
+			};
+		});
+	const mounts = (list: SourceOf<'mount'>, where: string): Mount[] =>
+		gained(list, where).map((g, i) => {
+			const { movement } = list[i]!;
+			if (!movement) return g;
+			const at = `${where}[].movement`;
+			return {
+				...g,
+				movement: claim<never>(movement, [movement.values], at, () => {
+					throw new Rejected('value_contradicts_its_state', at);
+				})
 			};
 		});
 	const house = (list: SourceOf<'house'>, where: string): House[] =>
@@ -210,7 +223,7 @@ export function projectSystems(
 				building: own.building && building(own.building, at('building')),
 				placement: own.placement && placement(own.placement, at('placement')),
 				footprint: own.footprint && footprint(own.footprint, at('footprint')),
-				mount: own.mount && gained(own.mount, at('mount')),
+				mount: own.mount && mounts(own.mount, at('mount')),
 				emote: own.emote && gained(own.emote, at('emote')),
 				house: own.house && house(own.house, at('house')),
 				resource: resource(id),

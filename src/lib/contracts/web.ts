@@ -8,7 +8,7 @@ import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 13;
+export const PROJECTION_VERSION = 14;
 
 export const ENTITY_TYPES = [
 	'item',

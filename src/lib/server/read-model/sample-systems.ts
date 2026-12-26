@@ -55,7 +55,8 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 				settings: 1,
 				nameState: 'candidate',
 				appearance: { state: 'candidate', value: ['blueprint'], reasons: [] },
-				acquisition: { state: 'not_observed', value: null, reasons: ['no_acquisition_in_client_config'] }
+				acquisition: { state: 'not_observed', value: null, reasons: ['no_acquisition_in_client_config'] },
+				movement: { state: 'not_observed', value: null, reasons: ['no_movement_value_per_mount_in_files'] }
 			}
 		]
 	},

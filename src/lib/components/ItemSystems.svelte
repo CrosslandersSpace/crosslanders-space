@@ -104,6 +104,9 @@
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
 			{/if}
+			{#if 'movement' in g && g.movement}
+				<p>{m.movement}: <ClaimState claim={g.movement} {page} />{m.space}{m.movementOpen}</p>
+			{/if}
 		{/each}
 	{:else if system === 'house'}
 		{#each systems.house! as h, i (i)}

@@ -79,8 +79,7 @@ const placement = claimed({
 	surface_basis: nullable(oneOf(['inferred_from_originals'])),
 	limits_state: nullable(oneOf(['unknown']))
 });
-const gained = list(
-	object({
+const gained = {
 		config_items: count,
 		name,
 		appearance: optional(claimed({ named_assets: nullable(list(oneOf(ASSET_KINDS))) })),
@@ -101,8 +100,17 @@ const gained = list(
 				)
 			})
 		)
-	})
-);
+};
+/** How a mount moves. The files name no value, so a value or a state with one is news: it holds the package. */
+const movement = object({
+	state: oneOf(EMPTY_CLAIM_STATES),
+	reasons: list(key),
+	references: oneOf(['not_applicable']),
+	values: (v, at, ctx) => {
+		if (v !== null) ctx.problems.hold('unknown_value', at);
+		return null;
+	}
+});
 
 export const itemSystems = {
 	building: optional(
@@ -128,8 +136,8 @@ export const itemSystems = {
 			rotation_state: nullable(oneOf(['unknown']))
 		})
 	),
-	mount: optional(gained),
-	emote: optional(gained),
+	mount: optional(list(object({ ...gained, movement: optional(movement) }))),
+	emote: optional(list(object(gained))),
 	house: optional(
 		list(
 			claimed({
