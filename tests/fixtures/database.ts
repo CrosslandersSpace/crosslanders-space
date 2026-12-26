@@ -6,9 +6,15 @@ import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 const MIGRATIONS = new URL('../../supabase/migrations/', import.meta.url);
 export type Role = 'anon' | 'space_importer' | 'space_operator';
 
-export async function openDatabase(): Promise<PGlite> {
+/** `owner`: a role without special rights that runs the migrations, as on a hosted server. */
+export async function openDatabase(owner?: string): Promise<PGlite> {
 	const db = await PGlite.create();
+	if (owner)
+		await db.exec(`create role ${owner} createrole;
+			do $$ begin execute format('grant create on database %I to ${owner}', current_database()); end $$;
+			set role ${owner}`);
 	for (const file of (await readdir(MIGRATIONS)).sort()) await db.exec(await readFile(new URL(file, MIGRATIONS), 'utf8'));
+	await db.exec('reset role');
 	return db;
 }
 
