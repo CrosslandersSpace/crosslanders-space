@@ -8,8 +8,9 @@
 	/** What the objective says beyond its target. Nothing is shown for an export without these fields. */
 	let {
 		objective,
-		page
-	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers'>; page: PageContext } = $props();
+		page,
+		heading = 'h4'
+	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers'>; page: PageContext; heading?: 'h4' | 'h5' } = $props();
 	const m = $derived(page.m);
 	/** What the line is about, and how its things combine. */
 	const nameOf = (line: ObjectiveLine) => {
@@ -21,7 +22,7 @@
 </script>
 
 {#each groups as { subject, lines } (subject)}
-	{#if subject !== null}<h4>{m.photoSubject(subject + 1)}</h4>{/if}
+	{#if subject !== null}<svelte:element this={heading}>{m.photoSubject(subject + 1)}</svelte:element>{/if}
 	{#each lines as line, i (i)}
 		<p>
 			{nameOf(line)}:

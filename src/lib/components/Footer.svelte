@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { WebRelease } from '../contracts/web.ts';
 	import type { Messages } from '../messages.ts';
+	import type { Outage } from '../server/read-model/source.ts';
 
 	/** Order and wording follow the notices of the product specification. */
-	let { m, release }: { m: Messages; release: WebRelease | null } = $props();
+	let { m, release, outage }: { m: Messages; release: WebRelease | null; outage: Outage | null } = $props();
 	const f = $derived(m.footer);
 </script>
 
@@ -13,7 +14,7 @@
 		<div><dt>{f.lastUpdated}</dt><dd>{f.unknown}</dd></div>
 		<div><dt>{f.gameVersion}</dt><dd>{release?.gameVersion ?? f.unknown}</dd></div>
 		<div><dt>{f.updates}</dt><dd>{f.unknown}</dd></div>
-		<div><dt>{f.sources}</dt><dd>{release ? f.gameFiles : m.sampleData}</dd></div>
+		<div><dt>{f.sources}</dt><dd>{outage ? f.unknown : release ? f.gameFiles : m.sampleData}</dd></div>
 	</dl>
 	<details>
 		<summary>{f.about}</summary>

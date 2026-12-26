@@ -30,6 +30,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <h2>{m.search.results}{#if !content.tooLong}: {m.search.count(content.total)}{/if}</h2>
+{#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.tooLong}
 	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
@@ -50,7 +51,7 @@
 				{#if types || categories.length > 0}
 					<ul class="tags note" aria-label={types ? m.search.type : m.search.categories}>
 						{#if types}<li>{typeOf(ref)}</li>{/if}
-						{#if quest && page.kindOf(quest.kind)}<li><GameText word={page.kindOf(quest.kind)} {page} /></li>{/if}
+						{#if quest && page.kindOf(quest.questKind)}<li><GameText word={page.kindOf(quest.questKind)} {page} /></li>{/if}
 						{#each categories as label, i (i)}<li><GameText word={page.labelOf(label)} {page} /></li>{/each}
 					</ul>
 				{/if}

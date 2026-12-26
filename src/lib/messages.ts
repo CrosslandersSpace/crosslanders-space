@@ -17,6 +17,12 @@ const en = {
 	noInformation: 'No confirmed information. This does not mean there is none.',
 	notFound: 'No published information was found for this address.',
 	failed: 'This page cannot be shown right now.',
+	/** Why there is no game data at all. */
+	outage: {
+		none: 'No game data has been published yet.',
+		withdrawn: 'The published game data was withdrawn. There is no replacement yet.',
+		failed: 'The game data cannot be reached right now. This says nothing about its content. Please try again later.'
+	},
 	choice: (n: number) => `one of ${n} options (not listed yet)`,
 	choiceOf: (n: number) => `one of these ${n}`,
 	condition: 'anything that meets a condition',
@@ -49,6 +55,7 @@ const en = {
 		nothingAdvice: 'Check the spelling, use a shorter part of the name, or remove a condition.',
 		tooLong: (n: number) => `The text is too long to search for. Use at most ${n} characters.`,
 		ignored: 'Part of the address is not a condition this site knows. It was left out.',
+		restarted: 'The data of this site has changed since this list was opened. It starts again from the first page.',
 		foundAs: (language: string) => `Found by its name in another language (${language}):`,
 		sameName: (id: string) => `Another one of the same type has the same name. This is number ${id} on this site.`,
 		between: ', ',
@@ -242,6 +249,11 @@ const ja: Messages = {
 	noInformation: '確認できた情報がありません。「存在しない」という意味ではありません。',
 	notFound: 'このアドレスで公開されている情報は見つかりませんでした。',
 	failed: '現在このページを表示できません。',
+	outage: {
+		none: 'ゲームデータはまだ公開されていません。',
+		withdrawn: '公開していたゲームデータは取り下げられました。代わりのデータはまだありません。',
+		failed: '現在ゲームデータを取得できません。データの内容とは関係ありません。時間をおいてもう一度お試しください。'
+	},
 	choice: (n) => `${n}種類のうちいずれか(内訳は未掲載)`,
 	choiceOf: (n) => `次の${n}種類のうちいずれか`,
 	condition: '条件に合うもの',
@@ -273,6 +285,7 @@ const ja: Messages = {
 		nothingAdvice: '表記を確かめる、名称を短くする、条件を外す、のいずれかを試してください。',
 		tooLong: (n) => `検索する文字が長すぎます。${n}文字以内で入力してください。`,
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
+		restarted: 'この一覧を開いたあとにサイトのデータが更新されたため、最初のページから表示し直しています。',
 		foundAs: (language) => `別の言語の名称で一致(${language}):`,
 		sameName: (id) => `同じ種類・同じ名称のものがほかにもあります。このサイトでの番号は${id}です。`,
 		between: '、',

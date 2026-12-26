@@ -12,6 +12,7 @@
 <svelte:head><title>{text.messages.site}</title></svelte:head>
 
 <h1>{text.messages.home}</h1>
+{#if data.outage}<p class="note">{text.messages.outage[data.outage]}</p>{/if}
 <SiteSearch locale={data.locale} m={text.messages} />
 {#each AXES as axis (axis)}
 	<nav aria-labelledby={axis}>

@@ -48,5 +48,6 @@
 		{#if compact}<SiteSearch locale={data.locale} {m} compact />{/if}
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
-	<Footer {m} release={data.release} />
+	<!-- A page brings the release of its own content. -->
+	<Footer {m} release={page.data.release} outage={page.data.outage} />
 </div>

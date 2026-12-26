@@ -5,7 +5,7 @@ import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
 import { aimsAtCondition, nothingProven, numberText, objectiveLines, onlyValues, quantityText, slotText } from '../../src/lib/display.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
-import { readPage } from '../../src/lib/server/read-model/read.ts';
+import { readPage, sampleSource } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
@@ -110,28 +110,28 @@ describe('hints', () => {
 		for (const [segment, args] of [[null, []], [0, null], [3, [lamp]]] as const)
 			expect(fillTemplate([segment], args && [...args], null, name).parts).toEqual([{ gap: 'not_given' }]);
 	});
-	it('reach the page in the language of the reader or are marked', () => {
-		const hints = (locale: 'ja' | 'de') => {
-			const content = readPage(resolveView('guide/quests/4')!.view, '4', locale);
+	it('reach the page in the language of the reader or are marked', async () => {
+		const hints = async (locale: 'ja' | 'de') => {
+			const content = await readPage(sampleSource, resolveView('guide/quests/4')!.view, '4', locale);
 			if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
 			const { entity, texts } = content;
 			const page = pageContext(locale, MESSAGES.en, texts);
 			return entity.objectives.map((o) => page.hintOf(entity, o)!);
 		};
-		expect(hints('ja').map((h) => h.complete)).toEqual([true, false]);
-		expect(hints('ja')[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
-		expect(hints('de')[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
+		expect((await hints('ja')).map((h) => h.complete)).toEqual([true, false]);
+		expect((await hints('ja'))[0]!.parts.every((p) => 'text' in p && p.fallback === null)).toBe(true);
+		expect((await hints('de'))[0]!.parts.every((p) => 'text' in p && p.fallback === 'en')).toBe(true);
 	});
 });
 
 describe('values of objectives', () => {
-	const read = (locale: 'ja' | 'en') => {
-		const content = readPage(resolveView('guide/quests/5')!.view, '5', locale);
+	const read = async (locale: 'ja' | 'en') => {
+		const content = await readPage(sampleSource, resolveView('guide/quests/5')!.view, '5', locale);
 		if (content?.kind !== 'entity' || content.entity.type !== 'quest') throw new Error('no quest');
 		return { quest: content.entity, page: pageContext(locale, MESSAGES[locale], content.texts) };
 	};
-	it('are one line for each relation, by subject of the photo', () => {
-		const [photo, brought, song] = read('en').quest.objectives;
+	it('are one line for each relation, by subject of the photo', async () => {
+		const [photo, brought, song] = (await read('en')).quest.objectives;
 		const groups = objectiveLines(photo!).map(({ subject, lines }) => [
 			subject,
 			...lines.map((l) => ('number' in l ? [l.slot, l.number.quantity.state] : [l.slot, l.relation, l.things.length]))
@@ -147,15 +147,15 @@ describe('values of objectives', () => {
 		const thing = { slot: 'subject', subject: 0, relation: 'is', target: { state: 'unresolved' } } as const;
 		expect(objectiveLines({ things: [thing, thing], numbers: null })[0]!.lines).toHaveLength(2);
 	});
-	it('show a number with an unknown unit bare, and a missing one never as 1', () => {
-		const { quest, page } = read('en');
+	it('show a number with an unknown unit bare, and a missing one never as 1', async () => {
+		const { quest, page } = await read('en');
 		const [first, second] = quest.objectives[0]!.numbers!;
 		expect(numberText(quest.objectives[1]!.numbers![0]!, page.m)).toBe('250 (unit not confirmed)');
 		expect(numberText(first!, page.m)).toBe(MESSAGES.en.quantityUnknown);
 		expect(numberText(second!, page.m)).toBe('×2');
 	});
-	it('take the place of a target only when nothing is said about it', () => {
-		expect(read('en').quest.objectives.map(onlyValues)).toEqual([true, false, false]);
+	it('take the place of a target only when nothing is said about it', async () => {
+		expect((await read('en')).quest.objectives.map(onlyValues)).toEqual([true, false, false]);
 	});
 	it('tell nothing proven from a field that is not there', () => {
 		const empty = { kind: 'serenade', things: [], numbers: [] } as const;
@@ -164,9 +164,9 @@ describe('values of objectives', () => {
 		expect(nothingProven({ kind: 'talk', ...open })).toBe(false);
 		expect(nothingProven({ kind: 'serenade', things: null, numbers: null })).toBe(false);
 	});
-	it('put a number into the hint without a unit and marked as inferred', () => {
+	it('put a number into the hint without a unit and marked as inferred', async () => {
 		for (const [locale, words] of [['en', 'Bring a reed of 250.'], ['ja', '250の葦を届ける。']] as const) {
-			const { quest, page } = read(locale);
+			const { quest, page } = await read(locale);
 			const hint = page.hintOf(quest, quest.objectives[1]!)!;
 			expect(hint.complete).toBe(true);
 			expect(hint.parts.map((p) => ('text' in p ? p.text : '?')).join('')).toBe(words);

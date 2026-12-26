@@ -6,18 +6,17 @@ import { CLAIM_REASONS, type ItemSystems } from '../../src/lib/contracts/systems
 import { VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
-import { readPage } from '../../src/lib/server/read-model/read.ts';
+import { readPage, sampleSource } from '../../src/lib/server/read-model/read.ts';
 import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts';
+import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import {
 	offeringRow,
-	readWithSections,
-	sampleSystemsSource,
-	type SystemsSource
+	readWithSections
 } from '../../src/lib/server/read-model/systems.ts';
 
 const view = (id: ViewId) => VIEWS.find((v) => v.id === id)!;
 const read = (id: ViewId, list: string | null = null, page = 1, locale: 'en' | 'ja' | 'de' = 'en') =>
-	readWithSections(id, locale, page, list, (n, l) => readPage(view(id), null, locale, n, l));
+	readWithSections(sampleSource, view(id), locale, page, list);
 const section = async (...asked: Parameters<typeof read>) => {
 	const { content } = await read(...asked);
 	if (content?.kind !== 'section') throw new Error('not a section');
@@ -51,16 +50,16 @@ describe('the lists of game systems', () => {
 
 	it('reach every row once', async () => {
 		const ids = Array.from({ length: 7 }, (_, i) => String(100 + i));
-		const source: SystemsSource = {
-			...sampleSystemsSource,
-			items: async (system, offset, limit) => ({
+		const source: PageSource = {
+			...sampleSource,
+			systemItems: async (system, offset, limit) => ({
 				total: system === 'emote' ? ids.length : 0,
-				rows: ids.slice(offset, offset + limit).map((id) => ({ id, systems: sampleSystems['1'] }))
+				rows: ids.slice(offset, offset + limit).map((id) => ({ id, systems: { emote: sampleSystems['1'].emote } as ItemSystems }))
 			})
 		};
 		const seen: string[] = [];
 		for (let page = 1; page <= 3; page++) {
-			const { content } = await readWithSections('G12', 'en', page, null, () => ({ kind: 'not_connected' }), { source, size: 3 });
+			const { content } = await readWithSections(source, view('G12'), 'en', page, null, 3);
 			if (content?.kind !== 'section' || content.section !== 'emotes') throw new Error('no emotes');
 			expect(content.paging).toEqual({ page, pages: 3 });
 			// Only the system that the list is about.
@@ -131,7 +130,7 @@ describe('on the page', () => {
 	const contextOf = (texts: Parameters<typeof pageContext>[2], locale: 'en' | 'ja' | 'de' = 'en') =>
 		pageContext(locale, messagesFor(locale).messages, texts);
 	async function item(id: '1' | '2', locale: 'en' | 'ja' = 'en') {
-		const content = readPage(view('I02V'), id, locale);
+		const content = await readPage(sampleSource, view('I02V'), id, locale);
 		if (content?.kind !== 'entity' || content.entity.type !== 'item') throw new Error('not an item');
 		return words('ItemSystems', { systems: content.entity.systems, page: contextOf(content.texts, locale) });
 	}

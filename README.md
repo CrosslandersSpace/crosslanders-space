@@ -12,9 +12,10 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
 | V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented and tested in a local in-process PostgreSQL only; no Supabase project exists, and nothing loads into one yet |
-| V0-D–F | Pages from the store, integration and update verification | not started |
+| V0-D | Pages from the store | all pages and both searches can read a published release; tested against a local in-process PostgreSQL only. Open: shared caching, a real Supabase or Hyperdrive connection |
+| V0-E–F | Integration and update verification | not started |
 
-The shell shows invented sample data only. Pages without a source say so.
+The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
 
 ## Commands
 
@@ -37,7 +38,7 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 | Path | Content |
 | --- | --- |
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
-| `src/lib/server/read-model/` | Data for the pages; currently the sample |
+| `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
@@ -50,6 +51,8 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
 - The common search covers what has a page of its own: items, quests, people and recipes. A recipe is found by the name of its product.
+- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
+- Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
 ## Rules of the import
@@ -77,7 +80,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
-- The store does not know the entity type `guild_role` and the text field `permissions` yet, so it refuses a release that has them.
+- The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
 
 ## Rules of the store
 
@@ -91,3 +94,26 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - Tests use PGlite, which has one connection. They cover interleaved loads, not the locks between real parallel connections.
+
+## Before a deployment
+
+Nothing is deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
+
+- **The store.** A declared secret is a required one: Cloudflare refuses a deployment without it. The usual build therefore declares none and works without a store. A build in the mode `store` declares it, so such a site cannot go out without its store and show the sample instead.
+- **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself logs only the error code of the store.
+
+Still to be decided, because no setting in this repository controls it:
+
+- who may open real-time logs (`wrangler tail` and the dashboard): they can show addresses while somebody watches, and their documentation names no redaction;
+- logs, analytics and Logpush of the zone in front of the Worker, and any web analytics;
+- the statement and parameter logs of the database, which receives the text as a parameter;
+- how errors are noticed at all while the logs are off.
+
+## Rules of reading from the store
+
+- `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
+- A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
+- No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
+- The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
+- A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.
+- Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.

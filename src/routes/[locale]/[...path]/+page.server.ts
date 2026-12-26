@@ -2,29 +2,34 @@ import { error, redirect } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
-import { readConditions } from '../../../lib/search-address.ts';
+import { readConditions, readPlace } from '../../../lib/search-address.ts';
+import { readContent } from '../../../lib/server/load.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
 import { readPage, viewOf } from '../../../lib/server/read-model/read.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = async ({ params, url, locals: { data } }) => {
 	const found = resolveView(params.path);
-	const page = url.searchParams.get('page') ?? '1';
-	if (!found || !isLocale(params.locale) || !/^[1-9][0-9]{0,4}$/.test(page)) error(404);
-	const { view, entityId } = found;
-	const owner = entityId && viewOf(view.id, entityId);
-	if (owner && owner !== view.id)
-		redirect(307, entityPath({ type: 'quest', id: entityId }, params.locale, owner === 'G04')! + url.search);
+	const place = readPlace(url.searchParams);
 	const { locale } = params;
-	const read = (page: number, list: string | null) => readPage(view, entityId, locale, page, list);
-	const list = url.searchParams.get('list');
-	const { content, sections } =
-		view.id === 'I01V'
-			? { content: await readItems(readConditions(url.searchParams), locale, Number(page)), sections: [] }
-			: entityId !== null
-				? { content: read(Number(page), list), sections: [] }
-				: await readWithSections(view.id, locale, Number(page), list, read);
+	if (!found || !isLocale(locale) || !place) error(404);
+	const { view, entityId } = found;
+	const { release, owner, content, sections } = await readContent(data, async (source) => {
+		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [] };
+		const list = url.searchParams.get('list');
+		const { content, sections } =
+			view.id === 'I01V'
+				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				: entityId !== null
+					? { content: await readPage(source, view, entityId, locale, place.page, list), sections: [] }
+					: await readWithSections(source, view, locale, place.page, list);
+		return { release: source.release, owner, content, sections };
+	});
+	if (entityId !== null && owner !== view.id)
+		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
 	if (!content) error(404);
-	return { view, content, sections };
+	// The release of this content: it takes the place of the one the frame was loaded with.
+	return { view, content, sections, release, outage: null };
 };
