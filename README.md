@@ -11,8 +11,8 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | --- | --- | --- |
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
-| V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented and tested in a local in-process PostgreSQL only; no Supabase project exists, and nothing loads into one yet |
-| V0-D | Pages from the store | all pages and both searches can read a published release; tested against a local in-process PostgreSQL only. Open: shared caching, a real Supabase or Hyperdrive connection |
+| V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented; tested in an in-process PostgreSQL and, in the CI, on a PostgreSQL 17 server. Not tested: Supabase itself. No project exists, and nothing loads into one yet |
+| V0-D | Pages from the store | all pages and both searches can read a published release; tested like V0-C, with real parallel connections and logins. Not tested: Supabase and its pooler, the connection from Cloudflare Workers (Hyperdrive). Open: shared caching |
 | V0-E–F | Integration and update verification | not started |
 
 The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
@@ -90,6 +90,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - A reason that the site has no words for is reported and dropped; the state stays.
 - A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
 - A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
+- No file states how a single mount moves (`mount[].movement`). The page says so, and that it is not confirmed whether they differ; never read the gap as "all the same". A value there would be news and holds the package.
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
@@ -122,8 +123,8 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - `npm test` uses PGlite: a PostgreSQL in the test process, with one connection. It covers interleaved loads, not the locks between parallel connections.
-- With `TEST_POSTGRES` set, the tests in `tests/integration/` run on a server instead, each file in databases of its own, and `native.test.ts` is no longer skipped: parallel loads and switches, visitors during a switch or a withdrawal, row security with separate logins, statistics and query plans of a large release. The job `store` of the CI does this with a throwaway server of the official image. The variable takes only a server on the same machine, because the tests make and drop databases and leave their roles behind: never name one that holds anything else.
-- A server does not have everything of Supabase: the tests make the role `anon` themselves, and nothing checks its extensions, its pooler or its other roles.
+- With `TEST_POSTGRES` set, the tests in `tests/integration/` run on a server instead, each file in databases of its own, and `native.test.ts` is no longer skipped: parallel loads and switches, visitors during a switch or a withdrawal, row security with separate logins, statistics and query plans of a large release, and requests that share one connection in turn. The job `store` of the CI does this with a throwaway server of the official image. The variable takes only a server on the same machine, because the tests make and drop databases and leave their roles behind: never name one that holds anything else.
+- A server does not have everything of Supabase: the tests make the role `anon` themselves, and nothing checks its extensions, its other roles or its pooler. `tests/fixtures/pooler.ts` only imitates what a pooler in transaction mode does with a connection.
 
 ## Before a deployment
 
@@ -142,6 +143,7 @@ Still to be decided, because no setting in this repository controls it:
 ## Rules of reading from the store
 
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
+- A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
