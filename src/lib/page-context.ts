@@ -27,6 +27,8 @@ export type PageContext = {
 	labelOf: (label: LabelRef) => Word | { gap: LabelGap['state'] };
 	/** null: the export gives no hint that can be shown. */
 	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
+	/** A text of the entity itself with gaps that nobody can fill here. It is never plain text. */
+	templateOf: (ref: EntityRef, field: TextField) => Hint | null;
 };
 
 export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products, places }: PageTexts): PageContext {
@@ -61,6 +63,12 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 			return 'text' in label ? label : null;
 		});
 	};
+	const templateOf: PageContext['templateOf'] = (ref, field) => {
+		const found = templates.find(
+			(t) => t.part === null && t.field === field && t.ref.type === ref.type && t.ref.id === ref.id
+		);
+		return found ? fillTemplate(found.segments, null, found.fallback, () => null) : null;
+	};
 	return {
 		locale,
 		m,
@@ -73,6 +81,7 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 		},
 		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,
-		hintOf
+		hintOf,
+		templateOf
 	};
 }

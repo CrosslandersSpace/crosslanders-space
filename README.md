@@ -65,6 +65,19 @@ npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 - Labels of tags are numbered per release. The number is not an ID.
 - Internal names stay in `tools/importer/`. The guard refuses a projection with any text outside the text rows that is not an ID or a word of the contract.
 
+## Game systems
+
+Buildings, placement, footprints, mounts, emotes, houses, resources, places to gather and offerings are facts about an item (`WebItem.systems`), a festival is one about its progression. Only a guild role is an entity of its own. The code is in the files named `systems`, the lists in `src/lib/server/read-model/systems.ts`.
+
+- Every value is a `Claim`: a value with its state, or a state without a value. A page shows a candidate and a conflict in words.
+- What the export only infers (footprint, season, look, cost and contribution of an offering) holds the package if it comes as confirmed.
+- A reason that the site has no words for is reported and dropped; the state stays.
+- A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
+- A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
+- The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
+- The description of a role has gaps that nobody can fill: it is a template, and the page says so.
+- The store does not know the entity type `guild_role` and the text field `permissions` yet, so it refuses a release that has them.
+
 ## Rules of the store
 
 - `loadRelease` in `tools/importer/store.ts` writes an accepted projection as a new release. The database checks counts, references and texts, then the preview pointer moves in one transaction. There is no command for it yet: the caller brings the connection.

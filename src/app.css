@@ -151,6 +151,10 @@ small {
 	text-decoration: underline dotted;
 	text-underline-offset: 0.2em;
 }
+/* The line breaks of the game's own text. */
+.template {
+	white-space: pre-line;
+}
 /* One column on every screen. 16 px or more, so that a phone does not zoom into a field. */
 .search {
 	display: grid;

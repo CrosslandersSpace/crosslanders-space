@@ -5,6 +5,7 @@
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import GameText from './GameText.svelte';
 	import HintText from './HintText.svelte';
+	import ItemSystems from './ItemSystems.svelte';
 	import Matches from './Matches.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
@@ -58,6 +59,7 @@
 
 {#if entity.type === 'item'}
 	{#each entity.classification as c, i (i)}{@render label(c.label)}{/each}
+	{#if entity.systems}<ItemSystems systems={entity.systems} {page} />{/if}
 	<h2>{m.acquisition}</h2>
 	{#each entity.acquisition as group (group.key)}
 		{@render heading(group, m.method[group.kind])}

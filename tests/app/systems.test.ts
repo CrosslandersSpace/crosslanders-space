@@ -1,0 +1,226 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import type { Component } from 'svelte';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CLAIM_REASONS, type ItemSystems } from '../../src/lib/contracts/systems.ts';
+import { VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
+import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
+import { readPage } from '../../src/lib/server/read-model/read.ts';
+import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts';
+import {
+	offeringRow,
+	readWithSections,
+	sampleSystemsSource,
+	type SystemsSource
+} from '../../src/lib/server/read-model/systems.ts';
+
+const view = (id: ViewId) => VIEWS.find((v) => v.id === id)!;
+const read = (id: ViewId, list: string | null = null, page = 1, locale: 'en' | 'ja' | 'de' = 'en') =>
+	readWithSections(id, locale, page, list, (n, l) => readPage(view(id), null, locale, n, l));
+const section = async (...asked: Parameters<typeof read>) => {
+	const { content } = await read(...asked);
+	if (content?.kind !== 'section') throw new Error('not a section');
+	return content;
+};
+
+describe('the lists of game systems', () => {
+	it('stand beside what a view shows already, or in its place if that is nothing', async () => {
+		const shown = async (id: ViewId, list: string | null = null) => {
+			const { content, sections } = await read(id, list);
+			return [content?.kind === 'section' ? content.section : content?.kind, sections.map((s) => s.key)];
+		};
+		expect(await shown('G07')).toEqual(['records', [null, 'resources', 'harvest']]);
+		expect(await shown('G07', 'harvest')).toEqual(['harvest', [null, 'resources', 'harvest']]);
+		expect(await shown('G08')).toEqual(['buildings', ['buildings', 'houses']]);
+		expect(await shown('G09', 'offerings')).toEqual(['offerings', [null, 'roles', 'offerings']]);
+		expect(await shown('G12')).toEqual(['emotes', ['emotes']]);
+		expect(await shown('G01')).toEqual(['not_connected', []]);
+	});
+
+	it('have no page behind the last one, and none under the name of another view', async () => {
+		for (const [id, list, page] of [
+			['G07', 'resources', 2],
+			['G08', null, 2],
+			['G08', 'resources', 1],
+			['G07', 'other', 1],
+			['G09', 'roles', 2]
+		] as const)
+			expect((await read(id, list, page)).content, `${id} ${list} ${page}`).toBeNull();
+	});
+
+	it('reach every row once', async () => {
+		const ids = Array.from({ length: 7 }, (_, i) => String(100 + i));
+		const source: SystemsSource = {
+			...sampleSystemsSource,
+			items: async (system, offset, limit) => ({
+				total: system === 'emote' ? ids.length : 0,
+				rows: ids.slice(offset, offset + limit).map((id) => ({ id, systems: sampleSystems['1'] }))
+			})
+		};
+		const seen: string[] = [];
+		for (let page = 1; page <= 3; page++) {
+			const { content } = await readWithSections('G12', 'en', page, null, () => ({ kind: 'not_connected' }), { source, size: 3 });
+			if (content?.kind !== 'section' || content.section !== 'emotes') throw new Error('no emotes');
+			expect(content.paging).toEqual({ page, pages: 3 });
+			// Only the system that the list is about.
+			expect(content.rows.every((r) => Object.keys(r.systems).join() === 'emote')).toBe(true);
+			seen.push(...content.rows.map((r) => r.ref.id));
+		}
+		expect(seen).toEqual(ids);
+	});
+
+	it('count the recipients of an offering without naming them, and keep every state', async () => {
+		const offering = sampleSystems['2'].offering![0]!;
+		expect(offeringRow(offering)).toMatchObject({
+			recipients: { state: 'confirmed_source', value: { count: 2 } },
+			suitability: { state: 'confirmed_source', value: { minLevel: 4 } },
+			contribution: { state: 'candidate' }
+		});
+		const none = { state: 'not_observed', value: null, reasons: ['no_recipient_in_config'] } as const;
+		expect(offeringRow({ ...offering, recipients: { ...none, reasons: [...none.reasons] } }).recipients).toEqual(none);
+		expect(JSON.stringify(await section('G09', 'offerings'))).not.toContain('Sample Neighbour');
+	});
+
+	it('never tell that something exists and is not published', async () => {
+		expect(JSON.stringify(sampleSystems)).toContain('unavailable');
+		for (const [id, list] of [['G07', 'resources'], ['G09', 'offerings'], ['G08', null], ['G12', null]] as const)
+			expect(JSON.stringify(await section(id, list))).not.toContain('unavailable');
+	});
+});
+
+describe('the words for a state', () => {
+	it.each(['en', 'ja'] as const)('exist in %s for everything but what was simply read', (language) => {
+		const m = MESSAGES[language].systems;
+		const { confirmed_source, ...others } = m.state;
+		expect(confirmed_source).toBe('');
+		const words = Object.values(others);
+		expect(words.every((w) => w.length > 0)).toBe(true);
+		expect(new Set(words).size).toBe(words.length);
+		for (const reason of CLAIM_REASONS) expect(m.reason[reason], reason).not.toBe('');
+	});
+	it('are translated completely', () => {
+		const keys = (value: object): string[] =>
+			Object.entries(value).flatMap(([k, v]) => (typeof v === 'object' ? keys(v).map((x) => `${k}.${x}`) : [k]));
+		expect(keys(MESSAGES.ja.systems)).toEqual(keys(MESSAGES.en.systems));
+	});
+});
+
+describe('on the page', () => {
+	let server: ViteDevServer;
+	beforeAll(async () => {
+		server = await createServer({
+			configFile: false,
+			logLevel: 'error',
+			plugins: [svelte({ configFile: false })],
+			appType: 'custom',
+			optimizeDeps: { noDiscovery: true },
+			server: { middlewareMode: true, hmr: false, ws: false, watch: null }
+		});
+	}, 60_000);
+	afterAll(() => server.close());
+
+	/** The words of a component as the server sends them: what is there without JavaScript. */
+	async function words(name: string, props: Record<string, unknown>) {
+		const { default: component } = (await server.ssrLoadModule(`/src/lib/components/${name}.svelte`)) as { default: Component };
+		const { render } = (await server.ssrLoadModule('svelte/server')) as typeof import('svelte/server');
+		const html = render(component, { props }).body;
+		const text = html.replace(/<!--.*?-->/gs, '').replace(/<[^>]+>/g, ' ').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replace(/\s+/g, ' ');
+		return { html, text };
+	}
+	const contextOf = (texts: Parameters<typeof pageContext>[2], locale: 'en' | 'ja' | 'de' = 'en') =>
+		pageContext(locale, messagesFor(locale).messages, texts);
+	async function item(id: '1' | '2', locale: 'en' | 'ja' = 'en') {
+		const content = readPage(view('I02V'), id, locale);
+		if (content?.kind !== 'entity' || content.entity.type !== 'item') throw new Error('not an item');
+		return words('ItemSystems', { systems: content.entity.systems, page: contextOf(content.texts, locale) });
+	}
+	const m = MESSAGES.en.systems;
+
+	it('a candidate and a conflict are called that', async () => {
+		const { html, text } = await item('2');
+		expect(text).toContain(`${m.state.conflict} ${m.reason.surface_tag_and_code_disagree}`);
+		expect(text).toContain(m.disputed(m.surface.wall));
+		expect(text).toContain(m.state.candidate);
+		for (const [, state, inner] of html.matchAll(/data-state="(\w+)"[^>]*>([^<]*)</g)) expect(inner, state).not.toBe('');
+		expect((await item('2', 'ja')).text).toContain(MESSAGES.ja.systems.state.conflict);
+	});
+
+	it('a footprint is in cells, not verified, and not the size of the model', async () => {
+		const { text } = await item('2');
+		expect(text).toContain('Depth 0, width 3, height 2 (cells)');
+		expect(text).toContain('Not verified in the game');
+		expect(text).toContain('not the size of the model');
+		const checked: ItemSystems = {
+			footprint: {
+				state: 'confirmed_observation',
+				value: { axisBasis: 'checked_in_game', sizes: [{ depth: 1, width: 1, height: 1, settings: 1 }] },
+				reasons: []
+			}
+		};
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const shown = (await words('ItemSystems', { systems: checked, page })).text;
+		expect(shown).not.toContain('Not verified in the game');
+		expect(shown).toContain(m.state.confirmed_observation);
+	});
+
+	it('a season is a classification, and a tool belongs to the place', async () => {
+		const { text } = await item('1');
+		expect(text).toContain('Season (classification): Sample kind');
+		expect(text).toContain(m.notes.resource);
+		expect(text).toContain(m.notes.harvestSource);
+		expect(text).toContain(m.notStated);
+	});
+
+	it('raw numbers are not amounts, and nothing is added up', async () => {
+		const { text } = await item('2');
+		expect(text).toContain(m.raw(900));
+		expect(text).not.toContain('×900');
+		expect(text).toContain(m.amount(70));
+		// 30 + 70, 30 + 900, 70 + 900 and all of them.
+		expect(text).not.toMatch(/\b(100|930|970|1000)\b/);
+		const { content } = await read('G10');
+		if (content?.kind !== 'records') throw new Error('no records');
+		const festival = content.records[0];
+		const shown = (await words('Progression', { progression: festival, listed: true, page: contextOf(content.texts) })).text;
+		expect(shown).toContain('Sample Lantern Night');
+		expect(shown).toContain(m.festivalNote);
+		expect(shown).toContain(m.raw(700));
+		expect(shown).not.toContain('×700');
+	});
+
+	it.each(['en', 'ja', 'de'] as const)('a text with gaps is a template in %s', async (locale) => {
+		const content = await section('G09', 'roles', 1, locale);
+		const { text } = await words('SectionList', { content, page: contextOf(content.texts, locale) });
+		const own = messagesFor(locale).messages.systems;
+		expect(text).toContain(own.template);
+		expect(text).toContain(`[ ${own.gap} ]`.replaceAll('[ ', '[').replaceAll(' ]', ']'));
+		expect(text).not.toMatch(/[{}]/);
+	});
+
+	it.each([
+		['G07', 'resources'],
+		['G07', 'harvest'],
+		['G08', 'buildings'],
+		['G08', 'houses'],
+		['G09', 'offerings'],
+		['G12', 'emotes']
+	] as const)('%s %s has a link for each row and headings without a gap', async (id, list) => {
+		const content = await section(id, list);
+		const { html } = await words('SectionList', { content, page: contextOf(content.texts) });
+		expect(html).toMatch(/<h3><!--.*?--><a href="\/en\/items\/\d+"|<h3>.*?<a href="\/en\/items\/\d+"/s);
+		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
+		// The page itself has the first level.
+		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
+	});
+
+	it('the lists of a view are links that say which one is open', async () => {
+		const { sections } = await read('G07');
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const { html } = await words('Sections', { sections, selected: 'harvest', view: 'G07', here: '/en/guide/crafting', page });
+		expect(html).toMatch(/<nav aria-label="[^"]+">/);
+		expect(html).toContain('href="/en/guide/crafting"');
+		expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+		expect(html).toMatch(/href="\/en\/guide\/crafting\?list=harvest" aria-current="page"/);
+	});
+});

@@ -6,7 +6,10 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { slots, page }: { slots: Slot[]; page: PageContext } = $props();
+	/** `raw`: the numbers are those of the entries in the game files, not what a player gets. */
+	let { slots, raw = false, page }: { slots: Slot[]; raw?: boolean; page: PageContext } = $props();
+	const amount = ({ quantity }: Slot) =>
+		raw && quantity.state === 'given' ? page.m.systems.raw(quantity.value) : quantityText(quantity, page.m);
 </script>
 
 <ul>
@@ -18,7 +21,7 @@
 			{:else}
 				{slotText(slot, page.m)}
 			{/if}
-			{quantityText(slot.quantity, page.m)}
+			{amount(slot)}
 			{#if slot.kind === 'choice' && slot.items}<Matches targets={slot.items} {page} />{/if}
 			{#if slot.kind !== 'choice'}
 				<Tags

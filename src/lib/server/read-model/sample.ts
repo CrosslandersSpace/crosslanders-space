@@ -6,6 +6,7 @@ import type {
 	TextRow,
 	WebProjection
 } from '../../contracts/web.ts';
+import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
 
 /** Invented records that show every state in the shell. Replaced by the read model later. */
 const to = (type: EntityRef['type'], id: string): Target => ({ state: 'resolved', ref: { type, id } });
@@ -43,6 +44,7 @@ export const sample: WebProjection = {
 		{
 			type: 'item',
 			id: '1',
+			systems: sampleSystems['1'],
 			maxStack: amount(50),
 			classification: [],
 			acquisition: [],
@@ -62,6 +64,7 @@ export const sample: WebProjection = {
 		{
 			type: 'item',
 			id: '2',
+			systems: sampleSystems['2'],
 			maxStack: unknown,
 			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }],
 			acquisition: [
@@ -230,6 +233,15 @@ export const sample: WebProjection = {
 			progressionKind: 'unknown',
 			character: { state: 'not_given' },
 			levels: [{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] }]
+		},
+		sampleRole,
+		{
+			type: 'progression',
+			id: '14',
+			progressionKind: 'festival',
+			character: { state: 'not_given' },
+			levels: [{ level: 1, points: amount(20), rewards: null, unlocks: [], quests: [] }],
+			festival: sampleFestival
 		}
 	],
 	shops: [
@@ -260,11 +272,15 @@ export const sample: WebProjection = {
 		...text('progression', '8', 'name', 'Sample Friendship', 'サンプルの友情'),
 		...text('progression', '10', 'name', 'Sample Path', 'サンプルの道'),
 		...text('progression', '8', 'title', 'Good neighbour', 'よき隣人', { kind: 'level', position: 2 }),
-		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット')
+		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット'),
+		...text('guild_role', '13', 'name', 'Sample Gardener', 'サンプルの庭師'),
+		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜')
 	],
 	templates: [
 		...hint(0, ['Gather ', 0, '.'], [0, 'を集める。']),
-		...hint(1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。'])
+		...hint(1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: ['Tends ', null, ' beds.'] },
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] }
 	],
 	labels: [
 		{ label: 1, locale: 'en', text: 'Sample grade' },

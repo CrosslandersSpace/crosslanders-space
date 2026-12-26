@@ -1,4 +1,5 @@
 import type { Locale } from './contracts/locales.ts';
+import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
 	site: "Crosslanders' Space",
@@ -21,6 +22,7 @@ const en = {
 	condition: 'anything that meets a condition',
 	conditional: 'a condition is named too; how it applies is not confirmed',
 	candidate: 'possible through a condition',
+	systems: systemsEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
@@ -228,6 +230,7 @@ const ja: Messages = {
 	condition: '条件に合うもの',
 	conditional: '条件も指定されています。適用のしかたは未確認です',
 	candidate: '条件による候補',
+	systems: systemsJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',
