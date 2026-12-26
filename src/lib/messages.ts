@@ -146,7 +146,7 @@ const en = {
 	/** A list of things that several entries of a page share. */
 	listNumber: (n: number) => `List ${n}`,
 	asList: (n: number, things: number) => `The same ${things} as in list ${n}`,
-	levels: (n: number) => `Levels: ${n}`,
+	levels: (n: number) => `List of levels (${n})`,
 	/** What names the thing of a page on another page. */
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
@@ -416,7 +416,7 @@ const ja: Messages = {
 	more: (n) => `ほか${n}件`,
 	listNumber: (n) => `リスト${n}`,
 	asList: (n, things) => `リスト${n}と同じ${things}件`,
-	levels: (n) => `レベル: ${n}件`,
+	levels: (n) => `段階の一覧 (${n}件)`,
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',

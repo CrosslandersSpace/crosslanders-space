@@ -333,11 +333,12 @@ describe('what names a thing on another page', () => {
 		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
 		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, page: null }));
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
-		const wordOf = ({ id }: { id: string }) => (id === '12' ? null : { text: `Cup ${id}`, fallback: null });
+		const wordOf = ({ id }: { id: string }) => (id === '12' ? null : { text: 'Cup', fallback: null });
 		const known = { ...page, wordOf, nameOf: (ref: { id: string }) => wordOf(ref)?.text ?? null };
 		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known }));
 		expect(times(text, m.systems.state.candidate)).toBe(1);
 		expect(text).toContain(m.unnamed(1));
-		expect(text).toContain('Cup 11');
+		// Two with one name do not look like one listed twice.
+		for (const id of ['10', '11']) expect(times(text, `Cup ${m.systems.numberHere(id)}`)).toBe(1);
 	});
 });
