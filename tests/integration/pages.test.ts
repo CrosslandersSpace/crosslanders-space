@@ -19,6 +19,7 @@ import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { SiteSearchContent } from '../../src/lib/server/read-model/site-search.ts';
@@ -29,7 +30,8 @@ import { load as loadSearch } from '../../src/routes/[locale]/search/+page.serve
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor } from '../fixtures/database.ts';
-import { fixture, withPackage, withStates } from '../fixtures/package.ts';
+import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
+import { withSystems } from '../fixtures/systems.ts';
 
 let db: PGlite;
 beforeAll(async () => {
@@ -67,12 +69,18 @@ const withdraw = async (release: string) => {
 	await asOwner(db);
 };
 
-async function imported(): Promise<WebProjection> {
+async function imported(change: (f: Fixture) => void = withStates): Promise<WebProjection> {
 	const f = fixture();
-	withStates(f);
+	change(f);
 	f.datasets['localization/en']![1]!.text = '[TEMP] int_lamp';
 	return (await withPackage(f, (root) => importPackage(root))).projection!;
 }
+/** With the systems, the values of objectives, and an errand that has them too. */
+const complete = (f: Fixture) => {
+	withSystems(f);
+	withValues(f);
+	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
+};
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
 
 /** The sample, with lists that are longer than a page and with every kind of gap in them. */
@@ -104,7 +112,7 @@ function large(): WebProjection {
 		acquisition: i === 1 ? many(120, (n) => ({ ...item.acquisition[0]!, method: 'craft', via: n % 7 ? to('recipe', 4000 + (n % 25)) : gaps[n % 3]! })) : []
 	}));
 	const progressionKinds = ['house', 'guild', 'festival', 'unknown', 'character'] as const;
-	const extra = [
+	const extra: WebProjection['entities'] = [
 		...quests,
 		...things,
 		...many(60, (i): WebCharacter => ({ type: 'character', id: String(3000 + i), giftAccept: null, gifts: null, progressions: i ? [] : [to('progression', 5000)] })),
@@ -126,6 +134,14 @@ function large(): WebProjection {
 					.map((locale) => ({ ref: { type, id }, part: null, field: 'name', locale, text: `${locale} ${id}` }))
 	);
 	const shop = sample.shops[0]!;
+	const role = sample.entities.find((e) => e.type === 'guild_role')!;
+	const { systems } = sample.entities.find((e): e is WebItem => e.type === 'item' && e.systems?.offering !== undefined)!;
+	const roles = many(70, (i) => ({ ...role, id: String(7000 + i) }));
+	const offered = many(120, (i): WebItem => ({ ...item, id: String(8000 + i), uses: [], acquisition: [], systems: i % 2 ? systems! : { offering: systems!.offering! } }));
+	for (const { id } of roles)
+		for (const t of sample.texts)
+			if (t.ref.type === 'guild_role' && t.ref.id === role.id) texts.push({ ...t, ref: { type: 'guild_role', id } });
+	extra.push(...roles, ...offered);
 	return {
 		...sample,
 		release: { gameVersion: '1.2' },
@@ -143,12 +159,14 @@ function large(): WebProjection {
 	};
 }
 
+const sectionsSeen = new Set<string>();
 /** Compares every page there is, and one behind each end. Returns how many exist. */
 async function compare(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
 	const expected = createMemorySource(projection);
 	const reader = createStoreReader(async () => visitor(db));
 	const ids = [...new Set([...projection.entities.map((e) => e.id), '999999'])];
 	let pages = 0;
+	sectionsSeen.clear();
 	await reader.read(async (stored) => {
 		expect(stored.release).toEqual(projection.release);
 		const both = async <T>(what: string, read: (source: PageSource) => Promise<T>): Promise<T> => {
@@ -162,12 +180,16 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 				for (const locale of locales) {
 					const all = async (list: string | null) => {
 						for (let n = 1; ; n++) {
-							const found = await both(`${view.id} ${id} ${locale} ${list} ${n}`, (s) => readPage(s, view, id, locale, n, list));
+							const found = await both(`${view.id} ${id} ${locale} ${list} ${n}`, async (s) => {
+								if (id !== null) return { content: await readPage(s, view, id, locale, n, list), sections: [] };
+								return readWithSections(s, view, locale, n, list);
+							}).then(({ content, sections }) => content && { ...content, sections });
 							if (!found) return;
 							pages++;
 							expect(JSON.stringify(found)).not.toContain('unavailable');
 							if (n > 1 || list !== null) continue;
-							const { currencies = [], kinds = [], entity } = found as unknown as {
+							const { currencies = [], kinds = [], sections, entity } = found as unknown as {
+								sections: { key: string | null }[];
 								currencies?: { key: string }[];
 								kinds?: { key: string }[];
 								entity?: Record<string, unknown>;
@@ -175,7 +197,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 							const groups = [entity?.uses, entity?.acquisition].flatMap((g) => (g ?? []) as { key: string }[]);
 							const goals = ((entity?.objectives ?? []) as { position: number }[]).map((o) => `goal-${o.position}`);
 							const keys = [...currencies, ...kinds, ...groups].map((g) => g.key);
-							for (const key of [...keys, ...goals, 'quests', 'nothing']) await all(key);
+							const beside = sections.flatMap((s) => s.key ?? []);
+							for (const key of beside) sectionsSeen.add(key);
+							for (const key of [...keys, ...beside, ...goals, 'quests', 'nothing']) await all(key);
 						}
 					};
 					await all(null);
@@ -191,6 +215,15 @@ describe('the store and the memory give the same pages', () => {
 		const projection = await imported();
 		await publish(projection);
 		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
+	}, 120_000);
+
+	it('of an imported package with game systems and values of objectives', async () => {
+		const projection = await imported(complete);
+		await publish(projection);
+		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
+		expect([...sectionsSeen].sort()).toEqual([...SECTIONS].sort());
+		const quests = projection.entities.filter((e) => e.type === 'quest');
+		expect(quests.some((q) => q.errandGroup && q.objectives.some((o) => o.things?.length && o.numbers?.length))).toBe(true);
 	}, 120_000);
 
 	it('of the sample, in every language', async () => {
@@ -486,6 +519,78 @@ describe('the searches', () => {
 		// What was searched for is not in the log.
 		expect(JSON.stringify(log.mock.calls)).not.toContain('sample');
 		log.mockRestore();
+	}, 120_000);
+});
+
+describe('the lists of game systems', () => {
+	const addresses = [
+		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/en/${v.path}`),
+		...VIEWS.filter((v) => ['G07', 'G08', 'G09', 'G12'].includes(v.id)).flatMap((v) => SECTIONS.map((s) => `/en/${v.path}?list=${s}`))
+	];
+	type Shown = { sections: { key: string | null }[]; content: unknown };
+	const shown = async (address: string) =>
+		(await open(store(), address).catch((e: Refusal) => e)) as unknown as Shown | Refusal;
+
+	it('of a release without systems are absent, and nothing of the sample takes their place', async () => {
+		const projection = await imported();
+		await publish(projection);
+		const own = new Set(projection.texts.map((t) => t.text));
+		const invented = sample.texts.map((t) => t.text).filter((text) => !own.has(text));
+		const ids = new Set(projection.entities.map((e) => `${e.type}|${e.id}`));
+		let opened = 0;
+		for (const address of addresses) {
+			const found = await shown(address);
+			if ('status' in found) {
+				expect([address, found.status]).toEqual([expect.stringContaining('list='), 404]);
+				continue;
+			}
+			opened++;
+			expect(found.sections, address).toEqual([]);
+			const json = JSON.stringify(found.content);
+			for (const text of invented) expect(json, address).not.toContain(JSON.stringify(text));
+			JSON.parse(json, (_, v: unknown) => {
+				const { ref } = (v ?? {}) as { ref?: EntityRef };
+				if (ref) expect(ids, address).toContain(`${ref.type}|${ref.id}`);
+				return v;
+			});
+		}
+		expect(opened).toBeGreaterThan(10);
+	}, 60_000);
+
+	it('are a failure like every other page when there is no release', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		for (const address of addresses) expect(await shown(address), address).toMatchObject({ status: 503, body: { outage: 'none' } });
+		const release = await publish(smallSample('1.0'));
+		await withdraw(release);
+		for (const address of addresses) expect(await shown(address), address).toMatchObject({ status: 503, body: { outage: 'withdrawn' } });
+		vi.restoreAllMocks();
+	}, 60_000);
+
+	it('come from one release with the page around them, wherever another one is published', async () => {
+		const G09 = VIEWS.find((v) => v.id === 'G09')!;
+		const [one, two] = [smallSample('1.0'), large()];
+		const get = (source: PageSource) => readWithSections(source, G09, 'en', 1, 'offerings');
+		const wanted = new Map(
+			await Promise.all([one, two].map(async (p) => [p.release!.gameVersion, await get(createMemorySource(p))] as const))
+		);
+		let steps = 1;
+		const seen = new Set<string | null>();
+		for (let step = 0; step <= steps; step++) {
+			await emptyDatabase(db);
+			await publish(one);
+			let n = 0;
+			const reader = createStoreReader(async () =>
+				visitor(db, async () => {
+					if (n++ === step) await publish(two);
+				})
+			);
+			const { version, page } = await reader.read(async (s) => ({ version: s.release!.gameVersion, page: await get(s) }));
+			await reader.close();
+			steps = Math.max(steps, n);
+			expect(page).toEqual(wanted.get(version));
+			seen.add(version);
+		}
+		expect([...seen].sort()).toEqual(['1.0', '1.2']);
 	}, 120_000);
 });
 
