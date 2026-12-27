@@ -20,7 +20,7 @@ export const WAYS = {
 	sales: ['name'],
 	buildings: ['name', 'material', 'material_condition'],
 	offerings: ['name', 'recipient'],
-	tournaments: ['name', 'reward', 'reward_condition', 'entry', 'entry_condition'],
+	tournaments: ['name', 'reward', 'reward_condition'],
 	landmarks: ['name'],
 	emotes: ['name'],
 	/** These have no names. */

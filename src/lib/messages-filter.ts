@@ -20,9 +20,7 @@ export const filterEn = {
 		offer: 'Something that is offered',
 		cost: 'Something that an offer costs',
 		cost_condition: 'Something that meets the condition for a cost',
-		recipient: 'A person that is named as a recipient',
-		entry: 'Something to hand in, named itself',
-		entry_condition: 'Something that meets the condition for what is handed in'
+		recipient: 'A person that is named as a recipient'
 	},
 	/** Above what selling gives. */
 	salesNote: 'What an item gives when it is sold, as stated in the game files. What it costs to buy is a different number, and stands with the merchants.',
@@ -67,9 +65,7 @@ export const filterJa: typeof filterEn = {
 		offer: '取り扱いのあるもの',
 		cost: '支払いに使うもの(直接の指定)',
 		cost_condition: '支払いの条件に合うもの',
-		recipient: '受け取り手として指定されている人物',
-		entry: '提出するもの(直接の指定)',
-		entry_condition: '提出するものの条件に合うもの'
+		recipient: '受け取り手として指定されている人物'
 	},
 	salesNote: 'ゲームデータにある、アイテムを売却したときに得られるものです。購入時の費用は別の数値で、商人の一覧にあります。',
 	salesOptions: '複数の選択肢は、それぞれ別の売り方です。異なる通貨は合算していません。',

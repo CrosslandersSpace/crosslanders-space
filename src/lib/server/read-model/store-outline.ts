@@ -193,6 +193,5 @@ export const HOLDERS: Record<Relation, string> = {
 		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
 		where r.release_id = $1 and r.kind = 'offering' and r.to_type = 'character' and r.to_id = any ($2::text[])
 		group by r.from_id`,
-	tournament_reward: entities(OF_TOURNAMENTS, slots('e', '$.rewards.value[*].rewards[*]')),
-	tournament_entry: entities(OF_TOURNAMENTS, slots('e', '$.entry.value'))
+	tournament_reward: entities(OF_TOURNAMENTS, slots('e', '$.rewards.value[*].rewards[*]'))
 };

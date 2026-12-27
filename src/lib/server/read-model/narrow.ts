@@ -40,9 +40,7 @@ const BY: Record<Way, { type: SearchType; relation: Relation | null; named: bool
 	offer: { type: 'item', relation: 'shop_offer', named: true },
 	cost: { type: 'item', relation: 'shop_cost', named: true },
 	cost_condition: { type: 'item', relation: 'shop_cost', named: false },
-	recipient: { type: 'character', relation: 'offering_recipient', named: true },
-	entry: { type: 'item', relation: 'tournament_entry', named: true },
-	entry_condition: { type: 'item', relation: 'tournament_entry', named: false }
+	recipient: { type: 'character', relation: 'offering_recipient', named: true }
 };
 /** The same words for another relation. */
 const OTHER: Partial<Record<FilteredList, Partial<Record<Way, Relation>>>> = {

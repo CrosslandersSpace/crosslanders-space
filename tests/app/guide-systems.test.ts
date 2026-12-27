@@ -72,13 +72,11 @@ describe('G09 guilds and offerings', () => {
 });
 
 describe('G10 activities, festivals and tournaments', () => {
-	it('finds a tournament by name, reward and what is handed in', async () => {
+	it('finds a tournament by its name and by a reward', async () => {
 		const found = (query: string) => entries(`/en/guide/activities?list=tournaments&${query}`);
 		expect(await found('q=parade')).toContain('Reed parade');
 		expect(await found('q=lamp&by=reward')).toEqual(['Reed parade']);
 		expect(await found('q=lamp&by=reward_condition')).toEqual(['Clay contest', 'Red clay']);
-		expect(await found('q=clay&by=entry')).toContain('Clay contest');
-		expect(await found('q=reed&by=entry_condition')).toEqual(['Reed parade']);
 	});
 	it('G10-T: what is defined for good is no round that is held, and nothing is called running', async () => {
 		for (const locale of ['en', 'ja'] as const) {

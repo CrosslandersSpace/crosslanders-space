@@ -25,8 +25,7 @@ export const RELATIONS = [
 	'shop_cost',
 	'building_material',
 	'offering_recipient',
-	'tournament_reward',
-	'tournament_entry'
+	'tournament_reward'
 ] as const;
 export type Relation = (typeof RELATIONS)[number];
 /** `named`: the record names one of the things itself. Else one of them only meets a condition of it. */
@@ -146,7 +145,6 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).map((t): Named[number] => [t, true])) : [];
 	if (relation === 'tournament_reward')
 		return e.type === 'tournament' ? inSlots((e.rewards.value ?? []).flatMap((p) => p.rewards ?? [])) : [];
-	if (relation === 'tournament_entry') return e.type === 'tournament' && e.entry.value ? inSlots([e.entry.value]) : [];
 	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
 	return (e.type === 'character' ? (e.gifts ?? []) : [])
 		.filter((g) => (g.preference === 'dislike') === (relation === 'gift_disliked'))
