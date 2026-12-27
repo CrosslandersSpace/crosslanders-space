@@ -114,6 +114,8 @@ const validationShape = object({
 	claim_references: ignored,
 	/** Records without a public ID, counted by attribute: they are not in the export. Nothing here depends on it. */
 	left_out_records: ignored,
+	/** Values that were left out, counted by reason. Nothing here depends on it: a missing value is never a "no". */
+	left_out_values: ignored,
 	records: (v, at, ctx) => {
 		if (typeof v !== 'object' || v === null || Array.isArray(v))
 			throw new Rejected('invalid_field', at);

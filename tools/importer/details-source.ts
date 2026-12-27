@@ -75,11 +75,11 @@ export const questCandidates = {
 		)
 	),
 	accept_candidate: optional(nullable(claimed({ basis: nullable(oneOf(ACCEPT_BASES)), condition: nothing }))),
-	repeat_rule: optional(nullable(claimed({ basis: nullable(oneOf(['internal_name_label'])), label: period, rule: nothing }))),
+	repeat_rule: optional(nullable(claimed({ basis: nullable(oneOf(['internal_name_label', 'errand_group', 'name_key', 'quest_text'])), label: period, rule: nothing }))),
 	refresh: optional(
 		nullable(
 			claimed({
-				period_labels: nullable(list(object({ basis: oneOf(['errand_group', 'name_key']), label: period }))),
+				period_labels: nullable(list(object({ basis: oneOf(['errand_group', 'name_key', 'quest_text']), label: period }))),
 				refresh_time: nothing
 			})
 		)

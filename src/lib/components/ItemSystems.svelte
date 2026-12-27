@@ -11,6 +11,7 @@
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
 	import PlacementFacts from './PlacementFacts.svelte';
+	import SeenInSets from './SeenInSets.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/**
@@ -122,6 +123,7 @@
 		{/each}
 	{:else if system === 'placement'}
 		<PlacementFacts placement={systems.placement!} {page} />
+		{#if systems.seenOn}<SeenInSets title={m.seenOnTitle} seen={systems.seenOn} words={m.seenOn} {page} />{/if}
 	{:else if system === 'footprint'}
 		{#if footprint?.value}
 			{#each footprint.value.sizes as s, i (i)}<p>{m.cells(s.depth, s.width, s.height)}</p>{/each}
@@ -130,6 +132,7 @@
 		<p>
 			<ClaimState claim={footprintClaim!} {page} />{#if footprint?.value && footprint.value.axisBasis !== 'checked_in_game'}{m.space}{m.axesInferred}{/if}
 		</p>
+		{#if systems.seenAs}<SeenInSets title={m.seenAsTitle} seen={systems.seenAs} words={m.seenAs} said={systems.seenOn ? [systems.seenOn] : []} {page} />{/if}
 	{:else if system === 'mount' || system === 'emote'}
 		{#each systems[system]! as g, i (i)}
 			{@render which(systems[system]!, i)}

@@ -7,6 +7,8 @@ import {
 	PLAYS,
 	RECIPIENT_KINDS,
 	RESOURCE_GROUPS,
+	SEEN_AS,
+	SEEN_ON,
 	SURFACES,
 	SURFACE_STATES
 } from '../../src/lib/contracts/systems.ts';
@@ -39,7 +41,19 @@ export const entry = object({ ...thing, entry_quantity: nullable(count) });
 const options = nullable(list(list(cost)));
 
 const name = claimed({ name_key: nullable(key) });
-const placement = claimed({
+/** Counts of what was seen in set pieces. A name that nobody has worded yet holds the package. */
+const seen = <const K extends string>(names: readonly K[]) =>
+	optional(
+		object({
+			state: oneOf(['candidate']),
+			counts: (v, at, ctx): Map<K, number> => {
+				if (typeof v !== 'object' || v === null || Array.isArray(v) || Object.keys(v).length === 0)
+					throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
+				return new Map(Object.entries(v).map(([name, n]) => [oneOf(names)(name, at, ctx), count(n, at, ctx)]));
+			}
+		})
+	);
+const placementShape = {
 	conditions: nullable(
 		list(
 			object({
@@ -55,7 +69,8 @@ const placement = claimed({
 	),
 	surface_basis: nullable(oneOf(['inferred_from_originals'])),
 	limits_state: nullable(oneOf(['unknown']))
-});
+};
+const placement = claimed(placementShape);
 const seconds: Decoder<number> = (v, at, ctx) => {
 	if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
 	return v;
@@ -121,7 +136,7 @@ export const itemSystems = {
 			})
 		)
 	),
-	placement: optional(placement),
+	placement: optional(claimed({ ...placementShape, stands_on_in_set_pieces: seen(SEEN_ON) })),
 	footprint: optional(
 		claimed({
 			unit: nullable(oneOf(['cell'])),
@@ -131,7 +146,9 @@ export const itemSystems = {
 				list(object({ depth: count, width: count, height: count, config_items: count }))
 			),
 			shape_state: nullable(oneOf(['unknown'])),
-			rotation_state: nullable(oneOf(['unknown']))
+			rotation_state: nullable(oneOf(['unknown'])),
+			/** The last two say whether the number of a turn agrees with the box: a check of the reading, not for readers. */
+			boxes_in_set_pieces: seen([...SEEN_AS, 'turn_agrees', 'turn_contradicts'])
 		})
 	),
 	mount: optional(list(object({ ...gained(mountDefinition), movement: optional(movement) }))),

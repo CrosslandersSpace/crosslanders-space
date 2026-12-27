@@ -167,6 +167,10 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - The states of a guild have to be those of the texts of the same record; otherwise the package is rejected.
 - The box in the settings of a landmark is never called the area of discovery, and its sides have no direction. A text about discovering in general leads to the tutorial that has it.
 - That an objective is named as a check of a membership is a candidate of the quest, and no condition.
+- Whether a character is a person or a spirit is confirmed only by a text of the game; a tag or an internal name gives a candidate. A record with both holds the package, because how to show that is not decided. If the export left it out, the page says nothing.
+- A relation of two characters is one reference and never says what they are to each other. The importer keeps it only if the page of the quest shows the same (`shownByQuests` in `lore.ts`); the rest is counted as `relation_not_on_quest_page`. Others with the same name are only counted.
+- What the export calls connections is on the pages already, so it is only checked.
+- How the game itself has placed furniture in its set pieces is a count and always a candidate. It never reads as a rule or as something that players can do.
 
 ## Narrowing lists
 

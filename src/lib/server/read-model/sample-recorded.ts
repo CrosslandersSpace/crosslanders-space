@@ -16,6 +16,11 @@ const FACTS: Record<string, object> = {
 		respawn: [{ state: 'unknown', value: null, reasons: ['no_respawn_field_in_resource_entry', 'rest_of_config_not_understood'] }]
 	},
 	'2': { purchaseCondition: [{ state: 'unknown', value: null, reasons: ['no_condition_field_in_purchase_options', 'rest_of_config_not_understood'] }] },
+	'3': {
+		nature: { state: 'candidate', value: 'spirit', reasons: ['only_an_unexplained_tag_says_it'] },
+		relations: [{ kind: 'speaks', others: [], withoutId: 1 }],
+		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] }
+	},
 	'4': { memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] } },
 	'9': {
 		beaconStates: {
@@ -60,6 +65,7 @@ const FACTS: Record<string, object> = {
 };
 const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
 	item: ['purchaseCondition', 'tradeMarks', 'cooperation'],
+	character: ['nature', 'relations', 'sameName'],
 	quest: ['memberGate'],
 	progression: ['beaconStates', 'friendLevels'],
 	guild_role: ['items'],

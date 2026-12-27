@@ -2,6 +2,7 @@ import * as details from '../../src/lib/contracts/details.ts';
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
+import * as lore from '../../src/lib/contracts/lore.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
@@ -38,9 +39,13 @@ const WORDS = new Set<string>([
 	...systems.CLAIM_STATES,
 	...systems.EMPTY_CLAIM_STATES,
 	...systems.CLAIM_REASONS,
+	...lore.NATURES,
+	...lore.LORE_RELATIONS,
 	...systems.SURFACES,
 	...systems.SURFACE_STATES,
 	...systems.AXIS_BASES,
+	...systems.SEEN_ON,
+	...systems.SEEN_AS,
 	...systems.ASSET_KINDS,
 	...systems.PLAYS,
 	...systems.PHASES,

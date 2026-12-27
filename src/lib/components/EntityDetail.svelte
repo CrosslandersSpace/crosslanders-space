@@ -9,6 +9,7 @@
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
 	import Backlinks from './Backlinks.svelte';
+	import CharacterRelations from './CharacterRelations.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -150,7 +151,13 @@
 						[m.recorded.purchase, entity.purchaseCondition === undefined && entity.acquisition.some((g) => g.kind === 'buy')],
 						[m.recorded.respawn, entity.respawn === undefined && !!entity.systems?.resource]
 					])
-				: ''
+				: entity.type === 'character'
+					? titlesOf([
+							[m.people.speaksIn, !entity.speakersRead],
+							[m.lore.nature, entity.nature === undefined],
+							[m.lore.relations, entity.relations === undefined]
+						])
+					: ''
 	);
 	const classes = $derived(
 		entity.type === 'item'
@@ -314,6 +321,12 @@
 		</ul>
 	{/if}
 {:else if entity.type === 'character'}
+	{#if entity.nature}
+		<p>
+			{m.lore.nature}: {entity.nature.value ? m.lore.natureOf[entity.nature.value] : ''}
+			{#if entity.nature.state === 'confirmed_source'}– {m.lore.byText}{:else}<ClaimState claim={entity.nature} {page} />{/if}
+		</p>
+	{/if}
 	{#if given && given.total + given.withheld > 0}
 		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
 		{#if given.rows.length > 0}
@@ -328,6 +341,7 @@
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
+	<CharacterRelations character={entity} {page} />
 	{#if giftHint || entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}
 	{#if giftHint}
 		<h3>{m.giftHint}</h3>
@@ -362,7 +376,6 @@
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
 {/if}
-{#if entity.type === 'character' && !entity.speakersRead}<p class="unknown">{m.questMap.notInRelease(m.people.speaksIn)}</p>{/if}
 {#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
 {#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}

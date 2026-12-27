@@ -75,6 +75,8 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 			value: { axisBasis: 'inferred_from_originals', sizes: [{ depth: 0, width: 3, height: 2, settings: 1 }] },
 			reasons: []
 		},
+		seenOn: { state: 'candidate', value: [{ how: 'furniture', times: 2 }, { how: 'no_item', times: 3 }], reasons: ['seen_in_set_pieces_is_no_rule'] },
+		seenAs: { state: 'candidate', value: [{ how: 'as_given', times: 4 }, { how: 'quarter_turn', times: 1 }], reasons: ['seen_in_set_pieces_is_no_rule'] },
 		offering: [
 			{
 				settings: 1,
