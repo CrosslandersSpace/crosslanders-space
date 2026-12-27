@@ -23,7 +23,7 @@ export type PageContext = {
 	/**
 	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
 	 * announcement by its title, and a tutorial by its number. What has no name in any language is called so,
-	 * with its number: it is public all the same. null: it has a name that is not for readers.
+	 * with its number: it is public all the same. A name that is withdrawn is said to be not shown. null: it has a name that is not for readers.
 	 */
 	wordOf: (ref: EntityRef) => Word | null;
 	/** null: it has no name in any language, or none for readers. */
@@ -42,7 +42,7 @@ export type PageContext = {
 export function pageContext(
 	locale: Locale,
 	m: Messages,
-	{ texts, templates, labels, kinds, errands, products, places, withheld }: PageTexts,
+	{ texts, templates, labels, kinds, errands, products, places, withheld, notShown }: PageTexts,
 	back = '',
 	/** On the page of a quest: the way back that the links to other quests take along. */
 	onward = ''
@@ -53,17 +53,20 @@ export function pageContext(
 	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
 		byKey.get(keyOf(ref, field, part)) ?? null;
 	const nameless = ({ id }: EntityRef): Word => ({ text: m.nameless(id), fallback: null, ours: true, nameless: true });
+	const unshown = ({ id }: EntityRef): Word => ({ text: m.notShown.name(id), fallback: null, ours: true, nameless: true });
 	const wordOf: PageContext['wordOf'] = (ref) => {
 		const own = textOf(ref, 'name');
 		if (own) return own;
 		if (ref.type === 'announcement')
-			return textOf(ref, 'title') ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
+			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown(ref) : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
 		if (ref.type === 'tutorial') return { text: m.guidance.tutorial(ref.id), fallback: null, ours: true };
 		if (withheld.includes(ref.id)) return null;
+		if (notShown.names.includes(ref.id)) return unshown(ref);
 		if (ref.type !== 'recipe') return nameless(ref);
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
 		if (!word && product && withheld.includes(product.output.id)) return null;
+		if (!word && product && notShown.names.includes(product.output.id)) return unshown(ref);
 		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : nameless(ref);
 	};
 	const labelOf: PageContext['labelOf'] = (l) => {

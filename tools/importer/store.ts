@@ -38,7 +38,7 @@ export function toStoreError(error: unknown): StoreError {
 	return new StoreError('database_not_available', error);
 }
 
-async function call<Row>(db: Database, sql: string, parameters: unknown[]): Promise<Row> {
+export async function call<Row>(db: Database, sql: string, parameters: unknown[]): Promise<Row> {
 	try {
 		const { rows } = await db.query<Row>(sql, parameters);
 		return rows[0]!;

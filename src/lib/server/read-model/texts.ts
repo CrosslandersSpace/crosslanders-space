@@ -1,5 +1,5 @@
 import type { EntityRef, TextRow } from '../../contracts/web.ts';
-import { entityKey } from './lists.ts';
+import { entityKey, inIdOrder } from './lists.ts';
 import type { PageTexts, Place } from './read.ts';
 import type { EntityFacts, Words, WordsWanted } from './source.ts';
 
@@ -36,7 +36,7 @@ export const allMentioned = ({ own, refs }: Mentions) => [...new Map([...refs, .
 const productsOf = (mentions: Mentions, facts: Facts) =>
 	allMentioned(mentions).flatMap((ref) => {
 		const output = facts.get(entityKey(ref))?.output;
-		return output ? [{ recipe: ref.id, output }] : [];
+		return output && output !== 'not_shown' ? [{ recipe: ref.id, output }] : [];
 	});
 
 export function wordsWanted(mentions: Mentions, facts: Facts): WordsWanted {
@@ -75,6 +75,13 @@ export function pageTexts(
 		labels: wanted.labels.flatMap((label) => words.labels.find((row) => row.label === label) ?? []),
 		kinds: wanted.kinds.flatMap((kind) => words.kinds.find((row) => row.questKind === kind) ?? []),
 		withheld: [...wanted.own, ...wanted.named].flatMap(({ id }) => (words.withheld.includes(id) ? id : [])),
+		notShown: {
+			names: [
+				...words.notShown.flatMap((t) => (t.name ? t.id : [])),
+				...allMentioned(mentions).flatMap((ref) => (facts.get(entityKey(ref))?.output === 'not_shown' ? ref.id : []))
+			].sort(inIdOrder),
+			texts: wanted.own.some(({ id }) => words.notShown.some((t) => t.id === id))
+		},
 		errands: allMentioned(mentions).flatMap((ref) => (facts.get(entityKey(ref))?.errand ? [ref.id] : [])),
 		products: productsOf(mentions, facts),
 		places: [...mentions.refs.values()].flatMap((ref) => (ref.type === 'progression' && places.get(ref.id)) || [])

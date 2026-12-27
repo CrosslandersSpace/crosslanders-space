@@ -7,6 +7,8 @@ declare global {
 		interface Error {
 			/** Why there is no data at all. */
 			outage?: Outage;
+			/** The record is withdrawn. */
+			notShown?: boolean;
 		}
 		interface Locals {
 			data: Reader;

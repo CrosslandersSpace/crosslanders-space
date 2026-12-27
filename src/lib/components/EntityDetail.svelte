@@ -248,6 +248,7 @@
 			</ul>
 		{/if}
 		{#if given.unnamed > 0}<p class="note">{m.unnamed(given.unnamed)}</p>{/if}
+		{#if given.notShown > 0}<p class="note">{m.notShown.names(given.notShown)}</p>{/if}
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}

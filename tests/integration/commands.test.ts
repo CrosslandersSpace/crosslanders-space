@@ -149,6 +149,48 @@ describe('a release', () => {
 		expect((await list()).channels).toEqual({ public: { release: '1', generation: '3' }, preview: { release: '2', generation: '2' } });
 	}, 120_000);
 
+	it('loses one record or text, and gets it back, only with the record as the key', async () => {
+		await load(release('a'));
+		await publish('1', KEY, '0');
+		const marks = async () =>
+			(await db.query<{ entity: number; texts: number }>(`select (select count(*)::integer from game.entity where withdrawn) as entity,
+				(select count(*)::integer from game.localized_text where withdrawn) as texts`)).rows[0]!;
+		const asking = ['withdraw-record', 'item/11', '--reason', 'a test'];
+		const looked = await command(operator, asking);
+		expect(looked.code, looked.err).toBe(0);
+		expect(looked.out).toMatch(/release 1 \(preview, public\): \d+ texts; named by [1-9]\d* other records and shops/);
+		expect(looked.out).toContain('Nothing was changed. To do it, repeat the command with --reason and --key item/11.');
+		// Counts, and no words of the game.
+		const [word] = await name();
+		expect(looked.out).not.toContain(word);
+		expect(await command(operator, [...asking, '--key', 'item/12'])).toMatchObject({ code: 1, err: expect.stringContaining('key_differs') });
+		expect((await command(operator, ['withdraw-record', 'item/11', '--key', 'item/11'])).code).toBe(64);
+		expect(await marks()).toEqual({ entity: 0, texts: 0 });
+
+		expect(await done(operator, ...asking, '--key', 'item/11')).toMatchObject({ done: true, withdrawal: '1' });
+		expect((await marks()).entity).toBe(1);
+		expect(await command(operator, asking)).toMatchObject({ code: 1, out: expect.stringContaining('already_withdrawn') });
+		await done(operator, 'withdraw-record', 'item/11', '--text', 'name', '--reason', 'its name', '--key', 'item/11');
+		const listed = await command(operator, ['withdrawn']);
+		expect(listed.out).toContain('Withdrawal 2: item/11, only its name, in every language\n');
+		expect(listed.out).toMatch(/Withdrawal 1: item\/11\n {2}.* UTC: a test\n/);
+
+		const back = ['restore-record', '1', '--reason', 'it may be shown', '--key', 'item/11'];
+		expect((await command(operator, back.slice(0, 2))).out).toContain('These still hold for the same record:');
+		await done(operator, ...back);
+		expect(await marks()).toEqual({ entity: 0, texts: expect.any(Number) });
+		expect((await marks()).texts).toBeGreaterThan(0);
+		expect(await command(operator, back)).toMatchObject({ code: 1, out: expect.stringContaining('not_withdrawn') });
+		await done(operator, 'restore-record', '2', '--reason', 'it may be shown', '--key', 'item/11');
+		expect(await marks()).toEqual({ entity: 0, texts: 0 });
+		expect((await command(operator, ['withdrawn'])).out.match(/LIFTED/g)).toHaveLength(2);
+
+		expect(await command(operator, ['withdraw-record', 'item/999'])).toMatchObject({ code: 1, out: expect.stringContaining('unknown_record') });
+		expect(await command(operator, ['withdraw-record', 'item/11', '--text', 'bio'])).toMatchObject({ code: 1, out: expect.stringContaining('unknown_text') });
+		for (const wrong of [['item'], ['thing/11'], ['item/011'], ['item/11', '--text', 'nothing'], ['item/11', '--part', 'objective:1'], ['item/11', '--text', 'hint', '--part', 'objective'], ['item/11', '--generation', '1']])
+			expect((await command(operator, ['withdraw-record', ...wrong])).code, wrong.join(' ')).toBe(64);
+	}, 180_000);
+
 	it.runIf(NATIVE)('needs the login for the task', async () => {
 		await load(release('a'));
 		const publishing = await command(importer, ['approve', '1', '--key', KEY]);

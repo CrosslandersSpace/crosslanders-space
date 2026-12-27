@@ -47,6 +47,8 @@ import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { patchy as withoutRelease } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
+import { sourceWithout, textOf, whole, withdrawAll } from '../fixtures/withdrawn.ts';
+import type { Subject } from '../../tools/importer/withdrawals.ts';
 
 let db: TestDatabase;
 beforeAll(async () => {
@@ -191,8 +193,8 @@ function large(): WebProjection {
 const sectionsSeen = new Set<string>();
 const backlinksSeen = new Set<string>();
 /** Compares every page there is, and one behind each end. Returns how many exist. */
-async function compare(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
-	const expected = createMemorySource(projection);
+async function compare(projection: WebProjection, locales: readonly Locale[], withdrawn: Subject[] = []): Promise<number> {
+	const expected = withdrawn.length > 0 ? sourceWithout(projection, withdrawn) : createMemorySource(projection);
 	const reader = createStoreReader(async () => visitor(db));
 	const ids = [...new Set([...projection.entities.map((e) => e.id), '999999'])];
 	let pages = 0;
@@ -253,7 +255,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			for (const quest of [null, ...quests.slice(0, 8), '999999'])
 				for (const only of [null, ...EDGE_KINDS]) {
 					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
-					expect(map === null).toBe(quest === '999999');
+					expect(map === null).toBe(quest === '999999' || withdrawn.some((s) => !s.field && s.ref.type === 'quest' && s.ref.id === quest));
 				}
 			// Things of every type can be named in an article.
 			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
@@ -307,11 +309,57 @@ describe('the store and the memory give the same pages', () => {
 	}, 300_000);
 });
 
+/** Things that others name in every way there is: a merchant and giver, a currency, a tool, a product, a quest, and one of each other kind. */
+function namedOnes({ entities }: WebProjection): Subject[] {
+	const named = new Map<string, number>();
+	JSON.stringify(entities, (key, v: unknown) => {
+		if (key === 'ref') named.set(`${(v as EntityRef).type}/${(v as EntityRef).id}`, (named.get(`${(v as EntityRef).type}/${(v as EntityRef).id}`) ?? 0) + 1);
+		return v;
+	});
+	return ENTITY_TYPES.flatMap((type) => {
+		const all = entities.filter((e) => e.type === type);
+		const most = all.toSorted((a, b) => (named.get(`${type}/${b.id}`) ?? 0) - (named.get(`${type}/${a.id}`) ?? 0));
+		return [...new Set([most[0], ...(type === 'item' ? most.slice(1, 3) : [])])].flatMap((e) => (e ? whole(type, e.id) : []));
+	});
+}
+/** A name, or what stands for it, and another text of a record of each type that has such texts. */
+function someTexts({ entities, texts, templates }: WebProjection, without: Subject[]): Subject[] {
+	const left = (id: string) => !without.some((s) => s.ref.id === id);
+	return entities
+		.filter((e) => left(e.id))
+		.filter((e, _, all) => all.filter((o) => o.type === e.type).indexOf(e) < 2)
+		.flatMap((e, i) => {
+			const own = [...texts, ...templates].filter((t) => t.ref.type === e.type && t.ref.id === e.id);
+			const picked = i % 2 ? own.filter((t) => t.field === 'name' || t.field === 'title') : own.filter((t) => t.field !== 'name');
+			return picked[0] ? [textOf(e.type, e.id, picked[0].field, picked[0].part)] : [];
+		});
+}
+
+describe('what is withdrawn is in no page', () => {
+	it.each([
+		['the sample', () => smallSample('1.0'), LOCALES],
+		['a small world', () => ({ ...guide, release: { gameVersion: '1.0' } }), ['en', 'ja', 'fr']],
+		['long lists', large, ['fr']]
+	] as [string, () => WebProjection, readonly Locale[]][])('of %s: whole records, single texts, and both', async (_name, make, locales) => {
+		const projection = make();
+		await publish(projection);
+		const records = namedOnes(projection);
+		const texts = someTexts(projection, records);
+		expect(records.length).toBeGreaterThan(5);
+		expect(texts.length).toBeGreaterThan(3);
+		await withdrawAll(db, texts);
+		expect(await compare(projection, locales.slice(0, 3), texts)).toBeGreaterThan(100);
+		await withdrawAll(db, records);
+		expect(await compare(projection, locales, [...texts, ...records])).toBeGreaterThan(100);
+	}, 600_000);
+});
+
 describe('the filters of the lists', () => {
 	/** Every condition and every way of every list, to its last page. Returns what was found with each way. */
-	async function compareFilters(projection: WebProjection, locales: readonly Locale[]): Promise<Map<string, number>> {
+	async function compareFilters(projection: WebProjection, locales: readonly Locale[], withdrawn: Subject[] = []): Promise<Map<string, number>> {
 		await publish(projection);
-		const expected = createMemorySource(projection);
+		await withdrawAll(db, withdrawn);
+		const expected = withdrawn.length > 0 ? sourceWithout(projection, withdrawn) : createMemorySource(projection);
 		const reader = createStoreReader(async () => visitor(db));
 		const seen = new Map<string, number>();
 		await reader.read(async (stored) => {
@@ -341,7 +389,9 @@ describe('the filters of the lists', () => {
 							if (filter.text) seen.set(`${list} ${filter.way}`, Math.max(seen.get(`${list} ${filter.way}`) ?? 0, filter.found));
 						}
 			}
-			const ids = projection.entities.filter((e) => e.type === 'item' || e.type === 'character').map((e) => e.id);
+			// They come from the search, which does not find what is withdrawn.
+			const gone = withdrawn.flatMap((s) => (s.field ? [] : [s.ref.id]));
+			const ids = projection.entities.filter((e) => (e.type === 'item' || e.type === 'character') && !gone.includes(e.id)).map((e) => e.id);
 			const inOrder = (rows: { id: string }[]) => [...rows].sort((a, b) => Number(a.id) - Number(b.id));
 			for (const relation of RELATIONS) expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
 		});
@@ -373,6 +423,13 @@ describe('the filters of the lists', () => {
 		await compareFilters(large(), ['ja']);
 		await emptyDatabase(db);
 		await compareFilters(await imported(complete), ['en', 'de']);
+	}, 300_000);
+	it('find nothing that is withdrawn, and by nothing that is', async () => {
+		for (const projection of [guide, large()]) {
+			await emptyDatabase(db);
+			const records = namedOnes(projection);
+			await compareFilters(projection, ['en'], [...records, ...someTexts(projection, records)]);
+		}
 	}, 300_000);
 	it('are asked for once in a release, and anew in the next', async () => {
 		await publish(guide);
@@ -528,10 +585,14 @@ const pageOf = (address: string, page: number, release: string) =>
 
 describe('the searches', () => {
 	/** Follows every search to its end and one page further. Returns how many pages exist. */
-	async function compareSearches(projection: WebProjection, locales: readonly Locale[]): Promise<number> {
+	async function compareSearches(projection: WebProjection, locales: readonly Locale[], withdrawn: Subject[] = []): Promise<number> {
 		const id = await publish(projection);
-		const expected = memory(projection);
 		const cache: CategoryCache = {};
+		// What was known before must not come back.
+		await open(store(undefined, cache), '/en/items');
+		await withdrawAll(db, withdrawn);
+		const without = withdrawn.length > 0 ? sourceWithout(projection, withdrawn) : null;
+		const expected: Reader = without ? { read: (use) => use(without), close: async () => {} } : memory(projection);
 		const { categories } = (await open(expected, '/en/items')).content as SearchContent;
 		expect(categories.length).toBeGreaterThan(0);
 		const texts = ['', '1', '3', '40', '41', '42', '43', 'laterne', 'nachbar', '虚构', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
@@ -580,6 +641,15 @@ describe('the searches', () => {
 	it('give the same pages of long lists', async () => {
 		expect(await compareSearches(large(), ['ja', 'fr'])).toBeGreaterThan(100);
 	}, 180_000);
+
+	it('find nothing that is withdrawn, in no language', async () => {
+		for (const [projection, locales] of [[smallSample('1.0'), LOCALES], [large(), ['ja']]] as const) {
+			await emptyDatabase(db);
+			// The sample has few items: one with a category has to be left.
+			const records = namedOnes(projection).filter((s, i, all) => s.ref.type !== 'item' || all.length > 20 || all.findIndex((o) => o.ref.type === 'item') === i);
+			expect(await compareSearches(projection, locales, [...records, ...someTexts(projection, records)])).toBeGreaterThan(50);
+		}
+	}, 300_000);
 
 	const category = encodeURIComponent('rarity:sample-grade');
 	const ADDRESSES = [`/en/items?category=${category}`, '/en/items', '/en/search?q=sample'];

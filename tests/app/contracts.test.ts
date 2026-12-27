@@ -50,7 +50,7 @@ describe('display', () => {
 	const word = { text: 'Lamp', fallback: null };
 	it('links only a resolved target, with or without a name', () => {
 		expect(targetDisplay({ state: 'resolved', ref }, () => word, path)).toEqual({ known: true, word, href: '/en/items/12' });
-		const none = pageContext('en', m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
+		const none = pageContext('en', m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		expect(targetDisplay({ state: 'resolved', ref }, none.wordOf, path)).toEqual({
 			known: true,
 			word: { text: m.nameless('12'), fallback: null, ours: true, nameless: true },

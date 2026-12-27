@@ -64,6 +64,8 @@ export type PageTexts = {
 	places: Place[];
 	/** IDs of what has a name that readers do not get. */
 	withheld: string[];
+	/** Withdrawn by an operator. `names`: IDs of what is named here without its name. `texts`: some of what this page shows in full. */
+	notShown: { names: string[]; texts: boolean };
 };
 /** A progression has no page of its own: it is on its character's page or in the list of a view. */
 export type Place = { progression: string; view: View['id']; entityId: string | null; page: number };
@@ -76,6 +78,8 @@ export type PageContent =
 			refs: EntityRef[];
 			/** Without a name in any language: at the end of the list. */
 			unnamed: number;
+			/** Without a name because it is withdrawn: also at the end. */
+			notShown: number;
 			/** Not in the list, because their names are not for readers. */
 			withheld: number;
 			filter: Filter | null;
@@ -139,7 +143,7 @@ export type ErrandList = {
 	}[];
 };
 /** Quests that name a character as their giver. null on a page: the entity is no character. */
-export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number; withheld: number };
+export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number; notShown: number; withheld: number };
 /** What meets the condition of a goal can be a thousand items, so they come page by page. */
 export type GoalPage = Omit<Objective, 'targetMatches'> & {
 	matches: RelationGroup<'goal', Target> | null;
@@ -194,6 +198,12 @@ export async function textsOf(source: PageSource, content: unknown, own: EntityR
 	return pageTexts(mentions, facts, wanted, words, placed ? placesOf(await source.progressions()) : new Map());
 }
 
+/** Whether the address is one of a record that an operator has withdrawn. Asked when there is no page. */
+export async function isNotShown(source: PageSource, view: View['id'], entityId: string): Promise<boolean> {
+	const type = DETAILS[view];
+	return type !== undefined && source.notShown({ type, id: entityId });
+}
+
 /** A quest has one page: the errands' if it is in an errand list, otherwise the quests'. */
 export async function viewOf(source: PageSource, view: View['id'], entityId: string): Promise<View['id']> {
 	if (DETAILS[view] !== 'quest') return view;
@@ -208,10 +218,10 @@ export async function namesPage(
 	locale: Locale,
 	page: number
 ) {
-	const { total, named, withheld, ids } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
+	const { total, named, withheld, ids, notShown } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
 	const paging = pagingOf(total, page, LINKS_PER_PAGE);
 	const refs = ids.map((id): EntityRef => ({ type: filter.type, id }));
-	return paging && { total, named, unnamed: total - named, withheld, refs, paging };
+	return paging && { total, named, unnamed: total - named - notShown.length, notShown: notShown.length, withheld, refs, paging };
 }
 
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
@@ -246,8 +256,8 @@ async function readEntity(
 	if (entity.type === 'character') {
 		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, list === 'quests' ? page : 1);
 		if (!quests) return null;
-		const { total, unnamed, withheld, refs, paging } = quests;
-		given = { key: 'quests', kind: 'quests', total, unnamed, withheld, rows: refs, paging };
+		const { total, unnamed, notShown, withheld, refs, paging } = quests;
+		given = { key: 'quests', kind: 'quests', total, unnamed, notShown, withheld, rows: refs, paging };
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
@@ -301,8 +311,9 @@ async function readPeople(source: PageSource, locale: Locale, page: number, read
 	if (!found) return null;
 	const refs = found.rows.map((id): EntityRef => ({ type: 'character', id }));
 	const texts = await textsOf(source, [refs.map((ref) => ({ ref })), filter], [], locale);
-	const unnamed = left.filter((id) => nameless.has(id)).length;
-	return { kind: 'links', refs, unnamed, withheld: ids ? 0 : people.withheld, filter, paging: found.paging, texts };
+	const notShown = left.filter((id) => people.notShown.includes(id)).length;
+	const unnamed = left.filter((id) => nameless.has(id)).length - notShown;
+	return { kind: 'links', refs, unnamed, notShown, withheld: ids ? 0 : people.withheld, filter, paging: found.paging, texts };
 }
 
 async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
@@ -345,9 +356,9 @@ export async function readPage(
 	if (linkType) {
 		const found = await namesPage(source, { type: linkType }, locale, page);
 		if (!found) return null;
-		const { refs, unnamed, withheld, paging } = found;
+		const { refs, unnamed, notShown, withheld, paging } = found;
 		const texts = await textsOf(source, refs.map((ref) => ({ ref })), [], locale);
-		return { kind: 'links', refs, unnamed, withheld, filter: null, paging, texts };
+		return { kind: 'links', refs, unnamed, notShown, withheld, filter: null, paging, texts };
 	}
 	if (view.id === 'G04') return readErrands(source, locale, page, read);
 	if (recordType === 'recipe') return readRecipes(source, locale, page, read);

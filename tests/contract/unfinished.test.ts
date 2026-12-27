@@ -38,7 +38,8 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 		errands: [],
 		products: [],
 		places: [],
-		withheld: []
+		withheld: [],
+		notShown: { names: [], texts: false }
 	}).nameOf({ type: 'item', id });
 const states = (p: WebProjection) =>
 	Object.fromEntries(p.textStates.map((t) => [t.locale, [t.textState, t.displayState]]));
@@ -122,7 +123,7 @@ describe('a key that is internal in English', () => {
 	const WORDS: Words = { en: 'Zorble', de: 'Zorbel', ja: '架空の印' };
 	const level = (p: WebProjection, locale: Locale) =>
 		pageContext(locale, MESSAGES.en, {
-			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: []
+			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false }
 		}).textOf({ type: 'progression', id: '51' }, 'name', { kind: 'level', position: 1 });
 
 	it('is hidden in every language and not found by falling back', async () => {

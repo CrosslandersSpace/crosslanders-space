@@ -14,6 +14,8 @@ export type SearchContent = ResultPage & {
 	categories: CategoryChoice[];
 	/** Items without a name, which come last; only counted while no condition is set. */
 	unnamed: number;
+	/** Items whose name is withdrawn; likewise. */
+	notShown: number;
 	/** Not listed, because their names are not for readers; counted likewise. */
 	withheld: number;
 };
@@ -43,7 +45,8 @@ export async function readItems(
 		ignored: ignored || conditions.categories.length < read.categories.length,
 		categories,
 		...found,
-		unnamed: all ? all.total - all.named : 0,
+		unnamed: all ? all.total - all.named - all.notShown.length : 0,
+		notShown: all?.notShown.length ?? 0,
 		withheld: all?.withheld ?? 0,
 		texts: await textsOf(source, [found.results, categories], [], locale)
 	};

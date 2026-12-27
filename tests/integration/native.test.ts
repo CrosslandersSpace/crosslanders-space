@@ -22,6 +22,8 @@ import {
 	type Database
 } from '../../tools/importer/store.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
+import { whole as record } from '../fixtures/withdrawn.ts';
+import { liftWithdrawal, withdrawRecord } from '../../tools/importer/withdrawals.ts';
 import { connectAs, emptyDatabase, loginFor, NATIVE, openDatabase, type Role, type TestDatabase } from '../fixtures/database.ts';
 
 const connectAsClient = async (connectionString: string) => {
@@ -235,6 +237,43 @@ describe.skipIf(!NATIVE)('with parallel connections (needs a server in TEST_POST
 			expect(await withdrawn).toEqual({ won: [undefined], lost: [] });
 			expect(await readPointer(db, 'public')).toEqual({ release: null, generation: '2' });
 			expect(await page()).toBe('withdrawn');
+		}, 60_000);
+	});
+
+	describe('a record that is withdrawn while a release is loaded', () => {
+		const marked = async () =>
+			(await db.query<{ release: string }>(`select release_id::text as release from game.entity where withdrawn order by release_id`)).rows.map((r) => r.release);
+
+		it('is withdrawn in the new release too, whichever of the two is finished first', async () => {
+			const [old] = await approved('1.0');
+			const [importer, operator] = [await session('space_importer'), await session('space_operator')];
+			await operator.exec('begin');
+			const number = await withdrawRecord(operator, record('item', '1'), 'a test');
+			const late = loadRelease(importer, input(version('1.1')));
+			late.catch(() => {});
+			await waiting(1);
+			await operator.exec('commit');
+			const second = (await late).release;
+			expect(await marked()).toEqual([old, second]);
+			await liftWithdrawal(operator, number, 'a test');
+			expect(await marked()).toEqual([]);
+
+			let withdrawal: Promise<string> | undefined;
+			const loading: Database = {
+				query: async <Row>(sql: string, parameters?: unknown[]) => {
+					if (!sql.includes('promote_release')) return importer.query<Row>(sql, parameters);
+					await importer.exec('begin');
+					const done = await importer.query<Row>(sql, parameters);
+					withdrawal = withdrawRecord(operator, record('item', '1'), 'a test');
+					withdrawal.catch(() => {});
+					await waiting(1);
+					await importer.exec('commit');
+					await withdrawal;
+					return done;
+				}
+			};
+			const third = (await loadRelease(loading, input(version('1.2')))).release;
+			expect(await marked()).toEqual([old, second, third]);
 		}, 60_000);
 	});
 
@@ -657,6 +696,28 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 			expect(found.length, id).toBeGreaterThan(0);
 			expect(wholeTables(found), outline(found)).toEqual([]);
 			expect([...indexes(found)].filter((name) => /^(entity|localized_text)_/.test(name)), id).not.toEqual([]);
+		}
+	}, 60_000);
+
+	it('is read through indexes too while something is withdrawn', async () => {
+		const operator = await connectAs(db, 'space_operator');
+		const numbers = [await withdrawRecord(operator, record('item', '2'), 'a test'), await withdrawRecord(operator, record('character', '20001'), 'a test')];
+		numbers.push(await withdrawRecord(operator, { ref: { type: 'quest', id: '10003' }, field: 'name', part: null }, 'a test'));
+		try {
+			const reads: [string, (source: PageSource) => Promise<unknown>][] = [
+				['item', (source) => readPage(source, view('I02V'), '1', 'de')],
+				['person', (source) => readPage(source, view('G05'), '20000', 'de')],
+				['quests', (source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)],
+				['search', ({ search }) => search.find({ types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale: 'de', offset: 0, limit: 50 })],
+				['withdrawn', (source) => source.notShown({ type: 'item', id: '2' })]
+			];
+			for (const [id, read] of reads) {
+				const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
+				expect(wholeTables(found), `${id}: ${outline(found)}`).toEqual([]);
+			}
+		} finally {
+			for (const number of numbers) await liftWithdrawal(operator, number, 'a test');
+			await operator.close();
 		}
 	}, 60_000);
 });

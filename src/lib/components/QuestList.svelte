@@ -113,6 +113,7 @@
 	</ul>
 {/if}
 {#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n)} {m} />

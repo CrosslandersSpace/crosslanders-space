@@ -203,6 +203,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 | 5. Publish | `publish <number> --channel public`, then again with `--generation <n> --key <release key>` | **Owner**. Visitors of a site with this store see it at once |
 | If it was wrong | `rollback <number> --channel public …` | **Owner**. Back to a release that was public before |
 | If it must go | `withdraw <number> --reason <words> --key <release key>` | **Owner**. Final. If it was public, the site shows an outage until step 5 or a rollback |
+| If one record or text must go | `withdraw-record <type>/<number> --reason <words> --key <type>/<number>`, with `--text <field>` for one text | **Owner**. At once, and in every later release, until `restore-record`. See “One record” |
 
 - Steps 4 and later change nothing without `--key`: they show what would change. The key is the release key of the package, or the fingerprint if it names none; `list` shows it. The generation is the one that was looked at; if the channel was switched since, the command is refused.
 - A load that fails or is killed leaves both channels alone. `list` shows it as incomplete or failed; the same command again starts it anew. If only the last step was missing, nothing is written a second time.
@@ -226,6 +227,14 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 **Going back.** `list` shows the generation, `rollback <number> --channel public` shows what would change, and the same with `--generation` and `--key` does it. No load is needed. The preview does not move with it.
 
 **Withdrawing** is for content that must not be shown any more, not for a mistake: it is final, for this release and for its package. If it is public, publish or go back to another release first, so that there is no outage. Its rows stay in the store until `remove`, and kept pages in their namespace for up to 7 days. No visitor can reach either.
+
+**One record**, or one text of it, can be taken from every reader without a new release, and given back:
+
+- `withdraw-record item/12` shows what it would take away in each release, and how many others name it. With `--reason` and `--key item/12` it does so. `--text description` limits it to one text, in every language; `--part objective:2` to that of one part. `withdrawn` lists all of them with their numbers, when and why (who did it is in the table only, because no command prints a login); `restore-record <number>` gives one back.
+- It is kept by type and ID in `ops.withdrawal`, which only `space_operator` can read. Every release that is loaded later has it too. No row, text or ID is deleted or changed: the rows get the mark `withdrawn`, and row security leaves them out for visitors.
+- The page of the record says that it is **currently not shown**, with status 404 and `no-store`, and gives no reason. “Name not confirmed” is something else (no language has a name), and so is a name that is not for readers (the thing is in no list, and the list says how many are missing). Lists and searches leave the record out and do not say so; whatever names it says “currently not shown”, without a name, a number or a link. If only the name is withdrawn, the record stays, at the end of its lists.
+- Pages that were kept are not used any more after any withdrawal or restoring, and a request that has begun starts again.
+- **Not covered:** its name inside other texts, such as a conversation or an article: look for these and withdraw or rewrite them. A shop has no ID, so it can only lose its merchant. The words of labels and kinds of quests belong to many records and cannot be withdrawn. The words that readers have copied or keep in their own browser are out of reach. There are no pictures yet; they need the same when they come.
 
 **When it stops in the middle.**
 

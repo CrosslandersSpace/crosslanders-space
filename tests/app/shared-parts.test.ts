@@ -24,7 +24,7 @@ import { elements, readHtml, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } };
 const page = pageContext('en', m, NO_TEXTS);
 const times = (text: string, part: string) => text.split(part).length - 1;
 const given = (value: number) => ({ state: 'given' as const, value });

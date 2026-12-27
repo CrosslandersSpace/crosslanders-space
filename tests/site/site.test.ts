@@ -347,6 +347,23 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	}, 60_000);
 
+	it('does not show a record that is withdrawn, and shows it again', async () => {
+		const own = nameOf('item', '11')!;
+		const reason = 'words for the operator';
+		await done(operator, 'withdraw-record', 'item/11', '--reason', reason, '--key', 'item/11');
+		for (const language of LANGUAGES) {
+			// `ask` says that nobody may keep a page with this status.
+			const page = await ask(`/${language}/items/11`, 404, language);
+			expect(page).toContain(MESSAGES[language].notShown.page);
+			for (const word of [own, reason]) expect(page).not.toContain(word);
+			for (const path of ['items', 'guide/economy', 'guide/crafting', `search?q=${encodeURIComponent(own)}`])
+				expect(await ask(`/${language}/${path}`, 200, language), path).not.toContain('/items/11"');
+		}
+		await done(operator, 'restore-record', '1', '--reason', reason, '--key', 'item/11');
+		expect(await ask('/en/items/11', 200, 'en')).toContain(own);
+		await allClosed();
+	}, 60_000);
+
 	it('shows nothing of a release that was withdrawn', async () => {
 		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)

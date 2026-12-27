@@ -33,7 +33,8 @@ export const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 
 /** View → its progressions. What has neither a character nor a known kind comes last on the last view. */
 export function progressionLists<P extends ProgressionOutline>(all: P[]): Map<View['id'], P[]> {
-	const free = all.filter((p) => p.character.state !== 'resolved');
+	// The levels of somebody who is withdrawn are not of an unknown kind: they have no place.
+	const free = all.filter((p) => p.character.state !== 'resolved' && p.character.state !== 'not_shown');
 	const viewOfKind = (p: P) =>
 		Object.hasOwn(PROGRESSION_VIEW, p.progressionKind)
 			? PROGRESSION_VIEW[p.progressionKind as keyof typeof PROGRESSION_VIEW]

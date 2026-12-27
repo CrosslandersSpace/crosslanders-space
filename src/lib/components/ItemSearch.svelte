@@ -95,4 +95,5 @@
 
 <SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
 {#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
