@@ -30,8 +30,7 @@ export const itemLinksEn = {
 	oneKindNote: 'The game files do not say which kind it is.',
 	oneOf: 'One of',
 	/** In a list of the page: what this release has no field for. */
-	sources: 'recycling and handing in as a source, and shop sections',
-	uses: 'what recycling and handing in give, what it dyes and what needs it',
+	field: 'recycling, handing in, what it dyes, what needs it',
 	stations: 'Where it may be made',
 	stationsField: 'where it may be made'
 };
@@ -61,8 +60,7 @@ export const itemLinksJa: typeof itemLinksEn = {
 	oneKind: (n) => `条件に合うアイテムのうち1種類。このサイトで条件に合うものは${n}件です。`,
 	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
 	oneOf: '次のうちのひとつ',
-	sources: 'リサイクル・引き渡しによる入手と、店の売り場の区分',
-	uses: 'リサイクル・引き渡しで得られるもの、染められるもの、これを必要とするもの',
+	field: 'リサイクル、引き渡し、染料としての用途、これを必要とするもの',
 	stations: '制作できる可能性がある場所',
 	stationsField: '制作できる可能性がある場所'
 };

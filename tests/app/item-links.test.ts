@@ -63,8 +63,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			for (const e of copy.entities) for (const field of ['moreSources', 'moreUses', 'stations'] as const) delete (e as unknown as Record<string, unknown>)[field];
 		});
 		const { text } = await main(link, older);
-		expect(text).toContain(l.sources);
-		expect(text).toContain(l.uses);
+		expect(text).toContain(l.field);
 		expect((await main(`/${locale}/guide/crafting/7`, older)).text).toContain(m.questMap.notInRelease(l.stationsField));
 	});
 	it('a recipe has where it may be made as a candidate', async () => {

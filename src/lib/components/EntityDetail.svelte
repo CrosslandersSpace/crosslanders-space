@@ -160,8 +160,7 @@
 						[m.recorded.trade, entity.tradeMarks === undefined],
 						[m.recorded.cooperation, entity.cooperation === undefined],
 						[m.recorded.purchase, entity.purchaseCondition === undefined && entity.acquisition.some((g) => g.kind === 'buy')],
-						[m.itemLinks.sources, entity.moreSources === undefined],
-						[m.itemLinks.uses, entity.moreUses === undefined],
+						[m.itemLinks.field, entity.moreSources === undefined || entity.moreUses === undefined],
 						[m.recorded.respawn, entity.respawn === undefined && !!entity.systems?.resource]
 					])
 				: entity.type === 'character'
