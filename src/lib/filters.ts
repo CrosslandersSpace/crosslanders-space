@@ -1,0 +1,78 @@
+import { CLASSIFICATION_KINDS, type EntityRef, type LabelRef, type WebQuest } from './contracts/web.ts';
+import { listQuery, MAX_TEXT, readText } from './search-address.ts';
+
+/*
+ * How a reader narrows a long list of a guide page: by a text and by marks. It is a plain form, and all
+ * of it is in the address, in words that mean the same in every language and in every release.
+ */
+
+/**
+ * What the text is compared with. `named` ways find only what a record names; a `..._condition` way finds
+ * what merely meets a condition, so that a possibility is never listed among the stated uses.
+ */
+export const WAYS = {
+	recipes: ['name', 'material', 'material_condition'],
+	people: ['name', 'liked', 'liked_condition', 'disliked', 'disliked_condition'],
+	errands: ['name', 'reward', 'reward_condition', 'goal', 'goal_condition'],
+	shops: ['merchant', 'offer', 'cost', 'cost_condition'],
+	resources: ['name'],
+	harvest: ['name'],
+	sales: ['name']
+} as const;
+export type FilteredList = keyof typeof WAYS;
+export type Way = (typeof WAYS)[FilteredList][number];
+
+/** Closed words that a mark can be. What the game names itself is a label or an entity instead. */
+export const PERSON_ROLES = ['gifts', 'levels', 'quests', 'shop'] as const;
+export type PersonRole = (typeof PERSON_ROLES)[number];
+
+/** In the order in which they are offered. One mark of each group can be chosen. */
+export const GROUPS = [
+	'role',
+	'errand_list',
+	'quest_kind',
+	'goal',
+	'station',
+	'tool',
+	'gives',
+	'category',
+	'family',
+	'type',
+	'season',
+	...CLASSIFICATION_KINDS
+] as const;
+export type Group = (typeof GROUPS)[number];
+/** What a mark stands for: a name of the game, a word of this site, or a thing. */
+export type Mark = { key: string; group: Group } & (
+	| { name: LabelRef }
+	| { questKind: WebQuest['questKind'] }
+	| { word: string }
+	| { ref: EntityRef }
+);
+/** `count`: how many it would leave, with all the other conditions as they are. */
+export type FilterOption = Mark & { count: number };
+
+export type FilterConditions = { text: string; way: Way | null; marks: string[] };
+export type ReadFilter = FilterConditions & { tooLong: boolean; ignored: boolean };
+export const NO_FILTER: ReadFilter = { text: '', way: null, marks: [], tooLong: false, ignored: false };
+
+const groupOf = (key: string) => key.slice(0, key.indexOf(':'));
+
+/** Accepts any address. What the list does not know is left out later, because only its data tells. */
+export function readFilter(params: URLSearchParams): ReadFilter {
+	const named = params.getAll('kind').filter((k) => k !== '');
+	const known = named.filter((k) => k.length <= 2 * MAX_TEXT && (GROUPS as readonly string[]).includes(groupOf(k)));
+	const wanted = params.get('by') || null;
+	const way = Object.values(WAYS).flat().find((w) => w === wanted) ?? null;
+	return {
+		...readText(params),
+		way,
+		marks: [...new Map(known.map((k) => [groupOf(k), k])).values()],
+		ignored: known.length < named.length || way !== wanted
+	};
+}
+
+/** `list`: which list of the view it is; null: its first one. */
+export function filterQuery(list: string | null, { text, way, marks }: FilterConditions, page = 1): string {
+	return listQuery([['list', list], ['q', text], ['by', text ? way : null], ...marks.map((k): [string, string] => ['kind', k])], page);
+}

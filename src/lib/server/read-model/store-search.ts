@@ -1,6 +1,8 @@
 import { LOCALES } from '../../contracts/locales.ts';
 import { searchKey } from '../../contracts/search-key.ts';
 import type { LabelRow } from '../../contracts/web.ts';
+import type { FilteredList } from '../../filters.ts';
+import type { OutlineRow } from './outline.ts';
 import { categoriesOf, type Category, type NameHit, type NameSearch } from './search.ts';
 
 /**
@@ -15,6 +17,8 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
  */
 export type CategoryCache = {
 	current?: { release: string; categories: Category[]; options: Map<string, { kind: string; label: number }[]> };
+	/** What the lists can be narrowed by. */
+	outlines?: { release: string; lists: Partial<Record<FilteredList, OutlineRow[]>> };
 };
 
 /*

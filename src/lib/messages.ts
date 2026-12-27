@@ -1,3 +1,4 @@
+import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
@@ -37,6 +38,7 @@ const en = {
 	candidate: 'possible through a condition',
 	systems: systemsEn,
 	guidance: guidanceEn,
+	filter: filterEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -254,6 +256,9 @@ const en = {
 	unplaced: 'What levels of an unconfirmed kind belong to is not known. They are listed here only so that they can be found.',
 	level: 'Level',
 	points: 'Points for this level',
+	/** Our own sum, on the page of a person. */
+	pointsUpTo: (n: string) => `added up to this level: ${n}`,
+	pointsUpToUnknown: 'added up to this level: not confirmed',
 	pointsNote: 'Points are per level, not a running total. Their unit is not confirmed.',
 	unlocks: 'Unlocks',
 	quests: 'Quests',
@@ -321,6 +326,7 @@ const ja: Messages = {
 	candidate: '条件による候補',
 	systems: systemsJa,
 	guidance: guidanceJa,
+	filter: filterJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',
@@ -529,6 +535,8 @@ const ja: Messages = {
 	unplaced: '種類が未確認の段階は、何に属するか分かっていません。見つけられるように、ここに載せています。',
 	level: 'レベル',
 	points: 'この段階のポイント',
+	pointsUpTo: (n) => `この段階までの合計: ${n}`,
+	pointsUpToUnknown: 'この段階までの合計: 未確認',
 	pointsNote: 'ポイントは段階ごとの値で、累計ではありません。単位は未確認です。',
 	unlocks: '解放',
 	quests: 'クエスト',

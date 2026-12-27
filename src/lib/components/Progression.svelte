@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { Target, WebProgression } from '../contracts/web.ts';
-	import { isUnplaced, rewardsOf } from '../progressions.ts';
+	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
@@ -27,6 +27,8 @@
 		const name = textOf('name', level)?.text;
 		return name !== undefined && progression.levels.filter((l) => textOf('name', l.level)?.text === name).length > 1;
 	};
+	/** On the page of a person, where somebody plans the way through all levels. */
+	const sums = $derived(listed ? null : pointsUpTo(progression.levels));
 	const textOf = (field: 'name' | 'title', level: number) =>
 		page.textOf(progression, field, { kind: 'level', position: level });
 </script>
@@ -57,13 +59,16 @@
 {#if note}<p class="note">{note}</p>{/if}
 {#snippet levels()}
 	<ul>
-		{#each progression.levels as l (l.level)}
+		{#each progression.levels as l, i (l.level)}
 			<li>
 				<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
 				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
 				{#if repeated(l.level)}({m.level} {l.level}){/if}
 				<p>
 					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
+					{#if sums && i > 0}
+						· <Digits text={sums[i] === null || sums[i] === undefined ? m.pointsUpToUnknown : m.pointsUpTo(String(sums[i]))} {page} />
+					{/if}
 					{#if rewardsOf(progression, l)}· {m.rewards}:{/if}
 				</p>
 				{#if rewardsOf(progression, l)}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
+	import BackLink from '../../../lib/components/BackLink.svelte';
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
@@ -8,15 +9,21 @@
 	import World from '../../../lib/components/World.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
+	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
+	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
+	import { backTo, readBack } from '../../../lib/back.ts';
+	import { filterQuery } from '../../../lib/filters.ts';
+	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
+	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
@@ -26,34 +33,48 @@
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
 	const content = $derived(data.content);
+	/** The title is read out after every step, so it says when another page of a list has opened. */
+	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
+	/** The chosen currency or part of the view, which stays in the address while turning pages. */
+	const list = $derived(
+		content.kind === 'section'
+			? content.section
+			: content.kind === 'records' && content.selected
+				? content.selected.key
+				: null
+	);
+	const filter = $derived('filter' in content ? content.filter : null);
+	const queryOf = (n: number) => {
+		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
+		if (content.kind === 'quests') return questQuery(content.conditions, n);
+		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
+		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
+	};
+	const from = $derived(readBack(address.url.searchParams));
+	const entityPage = $derived(content.kind === 'entity' || content.kind === 'not_connected');
+	const back = $derived(entityPage ? '' : backTo(data.view.path, queryOf(number)));
 	const page = $derived(
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] } : content.texts
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] } : content.texts,
+			back,
+			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
 	);
 	const here = $derived(
 		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
 	);
-	/** The title is read out after every step, so it says when another page of a list has opened. */
-	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
 			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
+			(filter?.text ? `: ${filter.text}` : '') +
+			(filter?.active && !filter.tooLong ? ` (${m.search.count(filter.found)})` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
-	);
-	/** The part of the address that keeps the chosen currency while turning pages. */
-	const list = $derived(
-		content.kind === 'section'
-			? `list=${content.section}&`
-			: content.kind === 'records' && content.selected
-				? `list=${content.selected.key}&`
-				: ''
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
@@ -68,10 +89,11 @@
 		<p>{m.notConnected}</p>
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
+		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
-			<EntityDetail entity={content.entity} given={content.given} {here} {page} />
+			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {page} />
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
@@ -81,6 +103,7 @@
 			<World {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
+			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'quest_map'}
 			<QuestMap {content} {here} {page} />
 		{:else}
@@ -93,6 +116,7 @@
 					{page}
 				/>
 			{/if}
+			{#if filter}<ListFilter {filter} {list} {here} {page} />{/if}
 			{#if content.kind === 'section'}
 				<SectionList {content} {page} />
 			{:else if content.kind === 'links'}
@@ -106,7 +130,7 @@
 				<Errands lists={content.lists} {page} />
 			{:else}
 				{#if content.currencies.length > 0}
-					<Currencies lists={content.currencies} selected={content.selected} {here} {page} />
+					<Currencies lists={content.currencies} selected={content.selected} {here} keep={filter ? filterQuery(null, { text: filter.text, way: filter.way, marks: [] }).replace('?', '&') : ''} {page} />
 				{/if}
 				<!-- A list has one type of record. -->
 				<ProgressionList progressions={content.records.filter((r) => r.type === 'progression')} listed {page} />
@@ -114,7 +138,8 @@
 					<RecordCard {record} {page} />
 				{/each}
 			{/if}
-			<PageLinks paging={content.paging} label={title} hrefOf={(n) => `${here}?${list}page=${n}`} {m} />
+			<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n)} {m} />
+			<RelatedPages view={data.view} {page} />
 		{/if}
 	{/if}
 </article>

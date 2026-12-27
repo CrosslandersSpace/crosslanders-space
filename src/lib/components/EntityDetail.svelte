@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness } from '../claims.ts';
+	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Target } from '../contracts/web.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -23,13 +24,14 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `here`: the address of this page without a query. */
+	/** `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`. */
 	let {
 		entity,
 		given,
 		here,
+		keep = '',
 		page
-	}: { entity: PageEntity; given: GivenQuests | null; here: string; page: PageContext } = $props();
+	}: { entity: PageEntity; given: GivenQuests | null; here: string; keep?: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	/** Something can be said about accepting: named items, or a condition the export describes. */
 	const acceptKnown = $derived(
@@ -101,6 +103,7 @@
 				[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
 				[m.rewards, entity.rewards.length === 0]
 			);
+		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
 			parts.push([m.givenQuests, given?.total === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
@@ -120,7 +123,7 @@
 	<PageLinks
 		paging={group.paging}
 		label={title}
-		hrefOf={(n) => `${here}?list=${group.key}&page=${n}#${group.key}`}
+		hrefOf={(n) => `${here}?list=${group.key}&page=${n}${keep}#${group.key}`}
 		{m}
 	/>
 {/snippet}
@@ -176,7 +179,10 @@
 		</ul>
 		{@render pages(group, m.use[group.kind])}
 	{/each}
-	{#if entity.sell.length > 0}<h2>{m.sell}</h2>{/if}
+	{#if entity.sell.length > 0}<h2>{m.sell}</h2>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
+	{/if}
 	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{/each}
 {:else if entity.type === 'quest'}
 	<ul>
