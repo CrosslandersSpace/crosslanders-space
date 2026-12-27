@@ -64,12 +64,12 @@ async function openWay(to: string) {
 	const { hostname, port } = new URL(to);
 	const sockets = new Set<Socket>();
 	let silent = false;
-	const server: Server = createServer((client) => {
+	const server: Server = createServer({ noDelay: true }, (client) => {
 		sockets.add(client);
 		client.on('error', () => {});
 		client.on('close', () => sockets.delete(client));
 		if (silent) return;
-		const store = connect(Number(port), hostname);
+		const store = connect({ port: Number(port), host: hostname, noDelay: true });
 		store.on('error', () => client.destroy());
 		store.on('close', () => client.destroy());
 		client.on('close', () => store.destroy());

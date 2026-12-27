@@ -51,8 +51,8 @@ export async function done<T>(address: string | null, ...args: string[]): Promis
 export async function killedAt(address: string, args: string[], statement: string, { nth = 1, arrives = false } = {}): Promise<void> {
 	let child: ChildProcess | undefined;
 	let killed = false;
-	const server = createServer((client) => {
-		const store = connect(Number(new URL(address).port), '127.0.0.1');
+	const server = createServer({ noDelay: true }, (client) => {
+		const store = connect({ port: Number(new URL(address).port), host: '127.0.0.1', noDelay: true });
 		let seen = '';
 		let times = 0;
 		for (const socket of [client, store]) socket.on('error', () => {});
