@@ -206,6 +206,8 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			select giver_id, count(*) as n from game.entity
 			where release_id = $1 and entity_type = 'quest' and giver_id is not null group by giver_id
 		) g
+		-- A thing can give a quest too, and the list is of people.
+		where exists (select from game.entity c where c.release_id = $1 and c.entity_type = 'character' and c.entity_id = g.giver_id)
 	),
 	'links', (
 		select ${array(`jsonb_build_object('kind', r.kind, 'from', r.from_id, 'to', r.to_id)`, 'r.position')}

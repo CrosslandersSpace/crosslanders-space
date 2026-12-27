@@ -3,13 +3,15 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
 
 /**
  * How a record names another one, for the page of the named one. Only what that page does not have in its
- * own record. `quest`: in an objective; `completion`: as a quest that completion refers to; `recipe`: among
- * the materials; `building`: among the materials of what is built; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
+ * own record. `quest`: in an objective; `speaker`: as who speaks in its texts, also if it is who gives it;
+ * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
+ * materials of what is built; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
 export const REFERENCE_KINDS = [
 	'quest',
+	'speaker',
 	'completion',
 	'guide_step',
 	'narrative_transition',
@@ -78,6 +80,7 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 				for (const thing of things ?? [])
 					if ('target' in thing && !isGiver(thing.target)) add('quest', thing.target, ['character', 'item', 'progression']);
 			}
+			for (const target of e.speakers ?? []) add('speaker', target, ['character', 'item']);
 			for (const { target } of e.completionRequires ?? []) add('completion', target, ['quest']);
 			if (e.guideSteps)
 				claimed(e.guideSteps, (stages) => stages.flatMap((s) => s.quests), (t, state) => add('guide_step', t, ['quest'], { state }));

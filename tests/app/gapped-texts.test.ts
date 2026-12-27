@@ -76,3 +76,80 @@ it('a level says that its name and its title are not confirmed', async () => {
 	expect(page).toContain(`${m.level} 1 (${m.gap.no_text}) – ${m.unknown}`);
 	expect(page).not.toContain('Reed');
 });
+
+describe('the description of a level', () => {
+	const m = messagesFor('en').messages;
+	const at = (level: number, texts: Row['texts'], state?: Row['state']): Row => ({ dataset: 'progression_levels', id: `int_progression#${level}`, field: 'description', texts, ...(state && { state }) });
+	const open = async (...rows: Row[]) => openMain('/en/guide/people/21', await load(...rows));
+	/** The entry of a level in the list of levels. */
+	const entry = (root: Element, level: number) => elements(root, 'li').find((li) => textOf(li).trim().startsWith(`${m.level} ${level}`) || textOf(li).trim().startsWith('Good neighbour'))!;
+	const times = (root: Element, words: string) => textOf(root).split(words).length - 1;
+
+	it('stands with its level, and becomes no condition', async () => {
+		const projection = await load(at(1, { en: 'Unlocks invented reeds.' }), at(2, { en: 'Brings invented straw.' }));
+		const progression = projection.entities.find((e) => e.type === 'progression' && e.id === '51')!;
+		expect(JSON.stringify(progression)).not.toContain('nvented');
+		const page = await openMain('/en/guide/people/21', projection);
+		expect(textOf(entry(page, 1))).toContain('Unlocks invented reeds.');
+		expect(textOf(entry(page, 1))).not.toContain('straw');
+		expect(times(page, m.everyLevel)).toBe(0);
+	});
+	it('is said once if all levels have the same, in any language', async () => {
+		const same = { en: 'Grow an invented friendship.' };
+		const page = await open(at(1, same), at(2, same));
+		expect(times(page, same.en)).toBe(1);
+		expect(times(page, m.everyLevel)).toBe(1);
+		// One level without it is not all of them.
+		const some = await open(at(1, same));
+		expect(times(some, m.everyLevel)).toBe(0);
+		expect(textOf(entry(some, 1))).toContain(same.en);
+		// Of the same words in two languages each says its own.
+		const mixed = await open(at(1, same), at(2, { pl: same.en }));
+		expect(times(mixed, m.everyLevel)).toBe(0);
+		expect(times(mixed, same.en)).toBe(2);
+	});
+	it('shows its gap, and the page says once what it is', async () => {
+		const page = await open(at(1, { en: 'Gives {intReward} reeds.' }), at(2, { en: 'Gives {intReward} reeds.' }));
+		expect(times(page, `Gives [${m.systems.gap}] reeds.`)).toBe(1);
+		expect(times(page, m.systems.template)).toBe(1);
+	});
+	it('is not confirmed if no language can show it, which is not the same as none', async () => {
+		const page = await open(at(1, { en: 'Secret reeds.' }, { text_state: 'internal_text' }));
+		expect(textOf(entry(page, 1))).toContain(`${m.description}: ${m.unknown}`);
+		expect(times(page, 'Secret')).toBe(0);
+		expect(textOf(entry(await open(at(1, { en: ' ' })), 1))).not.toContain(m.description);
+	});
+});
+
+describe('the hint about gifts', () => {
+	const at = (texts: Row['texts'], state?: Row['state'], id = 21): Row => ({ dataset: 'characters', id, field: 'gift_hint', texts, ...(state && { state }) });
+	const open = async (row: Row, locale: Locale = 'en', id = 21) => openMain(`/${locale}/guide/people/${id}`, await load(row));
+
+	it.each(['en', 'ja', 'pl'] as const)('stands beside the gifts under its own name in %s, and leads to no item', async (locale) => {
+		const m = messagesFor(locale).messages;
+		const hint = { en: 'Likes an invented lamp.', ja: '架空の灯りが好き。', pl: 'Lubi zmyśloną lampę.' };
+		const page = await open(at(hint), locale);
+		const titles = elements(page, 'h3').map((h) => textOf(h).trim());
+		expect(titles).toContain(m.giftHint);
+		const said = elements(page, 'p').find((p) => textOf(p).includes(hint[locale]))!;
+		expect(elements(said, 'a')).toEqual([]);
+		expect(textOf(page)).toContain(m.giftHintNote);
+	});
+	it('shows its gap, is not confirmed if no language can show it, and is not mentioned if there is none', async () => {
+		const m = messagesFor('en').messages;
+		const gap = textOf(await open(at({ en: 'Likes {intGift}.' })));
+		expect(gap).toContain(`Likes [${m.systems.gap}].`);
+		expect(gap.split(m.systems.template)).toHaveLength(2);
+		const withheld = textOf(await open(at({ en: 'Secret lamp.' }, { text_state: 'internal_text' })));
+		expect(withheld).toContain(m.giftHint);
+		expect(withheld).not.toContain(m.giftHintNote);
+		expect(withheld).not.toContain('Secret');
+		expect(textOf(await open(at({ en: ' ' })))).not.toContain(m.giftHint);
+	});
+	it('is enough for the page not to say that nothing is known about gifts', async () => {
+		const m = messagesFor('en').messages;
+		const last = (root: Element) => textOf(elements(root, 'p').at(-1)!);
+		expect(last(await open(at({ en: ' ' }, undefined, 22), 'en', 22))).toContain(m.gifts);
+		expect(last(await open(at({ en: 'Likes reeds.' }, undefined, 22), 'en', 22))).not.toContain(m.gifts);
+	});
+});

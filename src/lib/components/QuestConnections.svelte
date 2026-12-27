@@ -24,7 +24,7 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
-	const { id, connections, onMap, guideSteps, calendarGuidance } = $derived(quest);
+	const { id, connections, onMap, guideSteps, calendarGuidance, speakers } = $derived(quest);
 	/** What other quests state about this one. */
 	const named = $derived(quest.backlinks.filter((b) => isQuestLink(b.kind)));
 	const days = $derived(calendarGuidance?.value ?? []);
@@ -32,7 +32,8 @@
 	const missing = $derived(
 		[
 			[m.questMap.guidance, guideSteps] as const,
-			[m.questMap.days, calendarGuidance] as const
+			[m.questMap.days, calendarGuidance] as const,
+			[m.people.speakers, speakers] as const
 		].flatMap(([words, value]) => (value === undefined ? [words] : []))
 	);
 	const LIMIT = 10;

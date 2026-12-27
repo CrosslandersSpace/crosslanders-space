@@ -146,7 +146,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			const givers = new Map<string, number>();
 			for (const { questKind, giver } of quests) {
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
-				if (giver.state === 'resolved') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
+				if (giver.state === 'resolved' && giver.ref.type === 'character') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
 			}
 			return {
 				kinds,

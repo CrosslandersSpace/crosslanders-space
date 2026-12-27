@@ -3,6 +3,7 @@ import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { peopleEn, peopleJa } from './messages-people.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
@@ -42,6 +43,7 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	people: peopleEn,
 	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
@@ -137,6 +139,8 @@ const en = {
 	rewards: 'Rewards',
 	givenQuests: 'Quests this person gives',
 	gifts: 'Gifts',
+	giftHint: 'Gift hint',
+	giftHintNote: 'The game says this in its own words. Which item it means is not confirmed.',
 	giftAccept: 'Condition to accept a gift',
 	giftAcceptNote:
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
@@ -155,10 +159,13 @@ const en = {
 	listNumber: (n: number) => `List ${n}`,
 	asList: (n: number, things: number) => `The same ${things} as in list ${n}`,
 	levels: (n: number) => `List of levels (${n})`,
+	/** Above a text that all levels have. */
+	everyLevel: 'On every level:',
 	/** What names the thing of a page on another page. */
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
 		quest: 'In the objectives of these quests',
+		speaker: peopleEn.speaksIn,
 		completion: questsEn.relation.completion_requires.from,
 		guide_step: questsEn.relation.guide_step.from,
 		narrative_transition: questsEn.relation.narrative_transition.to,
@@ -340,6 +347,7 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	people: peopleJa,
 	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
@@ -431,6 +439,8 @@ const ja: Messages = {
 	rewards: '報酬',
 	givenQuests: 'この人物が依頼主のクエスト',
 	gifts: 'ギフト',
+	giftHint: 'ギフトのヒント',
+	giftHintNote: 'ゲーム内の文章です。どのアイテムを指すかは未確認です。',
 	giftAccept: '受取条件',
 	giftAcceptNote:
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
@@ -447,9 +457,11 @@ const ja: Messages = {
 	listNumber: (n) => `リスト${n}`,
 	asList: (n, things) => `リスト${n}と同じ${things}件`,
 	levels: (n) => `段階の一覧 (${n}件)`,
+	everyLevel: '全レベルに共通:',
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
+		speaker: peopleJa.speaksIn,
 		completion: questsJa.relation.completion_requires.from,
 		guide_step: questsJa.relation.guide_step.from,
 		narrative_transition: questsJa.relation.narrative_transition.to,

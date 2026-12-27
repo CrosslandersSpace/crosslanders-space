@@ -4,7 +4,7 @@
 alter table game.reference drop constraint reference_kind_check;
 alter table game.reference add constraint reference_kind_check check (
 	kind in (
-		'quest', 'completion', 'guide_step', 'narrative_transition', 'unknown_relation', 'recipe', 'building', 'offering',
+		'quest', 'speaker', 'completion', 'guide_step', 'narrative_transition', 'unknown_relation', 'recipe', 'building', 'offering',
 		'harvest', 'tournament', 'collection', 'collection_reward', 'sale'
 	)
 );

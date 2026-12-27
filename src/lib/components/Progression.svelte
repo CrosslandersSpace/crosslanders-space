@@ -2,11 +2,13 @@
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { Target, WebProgression } from '../contracts/web.ts';
 	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
+	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import NamingRows from './NamingRows.svelte';
+	import RecordText from './RecordText.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -23,6 +25,9 @@
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
 	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
+	/** Who is the person of the progression already is not said again. */
+	const holders = $derived((progression.holders ?? []).filter((h) => JSON.stringify(h) !== JSON.stringify(progression.character)));
+	const knownHolders = $derived(holders.filter((h) => h.state === 'resolved'));
 	/** Several levels of one progression can have the same name. */
 	const repeated = (level: number) => {
 		const name = textOf('name', level)?.text;
@@ -30,8 +35,10 @@
 	};
 	/** On the page of a person, where somebody plans the way through all levels. */
 	const sums = $derived(listed ? null : pointsUpTo(progression.levels));
-	const textOf = (field: 'name' | 'title', level: number) =>
-		page.textOf(progression, field, { kind: 'level', position: level });
+	const textOf = (field: 'name' | 'title', level: number) => page.textOf(progression, field, levelPart(level));
+	const together = $derived(sameOnAllLevels(progression, page));
+	const isDescribed = (level: number) =>
+		page.textOf(progression, 'description', levelPart(level)) !== null || page.templateOf(progression, 'description', levelPart(level)) !== null;
 </script>
 
 <!-- On a page for its kind a progression needs neither the word for it nor its kind again. -->
@@ -43,6 +50,9 @@
 {#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
 	<p>{m.progressionCharacter}: <TargetLink target={progression.character} {page} /></p>
+{/if}
+{#if holders.length > 0}
+	<p>{m.people.holders}: {#each knownHolders as target, i (i)}{i > 0 ? m.search.between : ''}<TargetLink {target} {page} />{/each}{#if holders.length > knownHolders.length}{knownHolders.length > 0 ? m.search.between : ''}<span class="unknown">{m.people.unknownHolders(holders.length - knownHolders.length)}</span>{/if}</p>
 {/if}
 {#if festival}
 	{#if festival.nameState !== 'confirmed_source'}
@@ -59,6 +69,11 @@
 {/if}
 {#if note}<p class="note">{note}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
+<!-- What a level says about itself is a text of the game and no condition. -->
+{#if together}
+	<p class="part">{m.everyLevel}</p>
+	<RecordText of={progression} field="description" part={levelPart(progression.levels[0]!.level)} {page} />
+{/if}
 {#snippet levels()}
 	<ul>
 		{#each progression.levels as l, i (l.level)}
@@ -67,6 +82,11 @@
 				{#if l.withheld?.includes('name')}<span class="unknown">({m.gap.no_text})</span>{/if}
 				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{:else if l.withheld?.includes('title')}– <span class="unknown">{m.unknown}</span>{/if}
 				{#if repeated(l.level)}({m.level} {l.level}){/if}
+				{#if !together && isDescribed(l.level)}
+					<RecordText of={progression} field="description" part={levelPart(l.level)} {page} />
+				{:else if l.withheld?.includes('description')}
+					<p>{m.description}: <span class="unknown">{m.unknown}</span></p>
+				{/if}
 				<p>
 					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
 					{#if sums && i > 0}

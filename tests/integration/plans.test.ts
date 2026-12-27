@@ -11,7 +11,7 @@ import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer } from '../../tools/importer/store.ts';
 import { as, asOwner, connectAs, loginFor, NATIVE, openDatabase, visitor, type Role, type TestDatabase } from '../fixtures/database.ts';
-import { AIMED, input, whole } from '../fixtures/large.ts';
+import { AIMED, input, LEVELS, SPEAKER, whole } from '../fixtures/large.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
 
@@ -113,6 +113,17 @@ describe('a large release', () => {
 		expect(indexes(found)).toContain('reference_target');
 	}, 60_000);
 
+	it('finds the quests in which a person speaks through an index, on every page of the list', async () => {
+		const found = await plans(async (source) => {
+			const page = await readPage(source, view('G05'), String(SPEAKER), 'de');
+			const speaks = (page as { entity: { backlinks: { kind: string; total: number; paging: { pages: number } }[] } }).entity.backlinks.find((b) => b.kind === 'speaker')!;
+			expect(speaks.total).toBe(1500);
+			expect(await readPage(source, view('G05'), String(SPEAKER), 'de', speaks.paging.pages, 'in-speaker')).toBeTruthy();
+		});
+		expect(wholeTables(found), outline(found)).toEqual([]);
+		expect(indexes(found)).toContain('reference_target');
+	}, 60_000);
+
 	it('looks up the names of a page through indexes, however many it mentions', async () => {
 		for (const mentioned of [5, 50, 500, 1500, 3900]) {
 			const named = Array.from({ length: mentioned }, (_, i) => ({ type: 'item' as const, id: String(1 + i) }));
@@ -145,6 +156,17 @@ describe('a large release', () => {
 				expect(items.length, text).toBeGreaterThan(least);
 			});
 			expect(wholeTables(found), `${text}: ${outline(found)}`).toEqual([]);
+		}
+	}, 60_000);
+
+	it('reads the texts of all levels through indexes', async () => {
+		const described = (texts: { field: string; text: string }[]) => texts.filter((t) => t.field === 'description' && t.text.endsWith(' de'));
+		for (const [id, person] of [['G05', '20000'], ['G08', null]] as const) {
+			const found = await plans(async (source) => {
+				const page = await readPage(source, view(id), person, 'de');
+				expect(described((page as { texts: { texts: { field: string; text: string }[] } }).texts.texts), id).toHaveLength(LEVELS);
+			});
+			expect(wholeTables(found), `${id}: ${outline(found)}`).toEqual([]);
 		}
 	}, 60_000);
 

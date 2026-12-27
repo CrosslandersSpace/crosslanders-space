@@ -23,6 +23,7 @@
 	import PageLinks from './PageLinks.svelte';
 	import RecordText from './RecordText.svelte';
 	import QuestConnections from './QuestConnections.svelte';
+	import QuestSpeakers from './QuestSpeakers.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
@@ -46,6 +47,13 @@
 	const about = $derived(aboutField(entity, page));
 	/** There is one, and no language can show it: that is not the same as none. */
 	const withheld = $derived(!about && 'withheld' in entity && entity.withheld?.some((field) => field === 'description' || field === 'bio'));
+	/** What the game says about the gifts of a person, in its own words. */
+	const giftHint = $derived(
+		entity.type !== 'character' ? null
+		: page.textOf(entity, 'gift_hint') || page.templateOf(entity, 'gift_hint') ? 'shown'
+		: entity.withheld?.includes('gift_hint') ? 'withheld'
+		: null
+	);
 	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
 	/** What a mount or an emote says about how to get it. */
@@ -104,11 +112,12 @@
 			parts.push(
 				[m.objectives, entity.objectives.length === 0],
 				[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
-				[m.rewards, entity.rewards.length === 0]
+				[m.rewards, entity.rewards.length === 0],
+				[m.people.speakers, entity.speakers?.length === 0]
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
-			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
+			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const classes = $derived(
@@ -238,6 +247,7 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
+	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<QuestConnections quest={entity} {pages} {heading} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
@@ -256,7 +266,14 @@
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
-	{#if entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}
+	{#if giftHint || entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}
+	{#if giftHint}
+		<h3>{m.giftHint}</h3>
+		{#if giftHint === 'shown'}
+			<RecordText of={entity} field="gift_hint" {page} />
+			<p class="note">{m.giftHintNote}</p>
+		{:else}<p class="unknown">{m.unknown}</p>{/if}
+	{/if}
 	{#if entity.giftAccept}
 		<h3>{m.giftAccept}</h3>
 		{#if entity.giftAccept.direct.length > 0}
@@ -282,4 +299,5 @@
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
 {/if}
+{#if entity.type === 'character' && !entity.speakersRead}<p class="unknown">{m.questMap.notInRelease(m.people.speaksIn)}</p>{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
