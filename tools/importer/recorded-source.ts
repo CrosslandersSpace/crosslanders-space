@@ -1,5 +1,5 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
-import { MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
+import { LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
 import { count, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, itemRef, referenceState } from './claim-source.ts';
 import { Rejected } from './problems.ts';
@@ -15,7 +15,36 @@ const textRef = object({ text_key: nullable(key), reference_state: oneOf(['resol
 const texts = nullable(list(textRef));
 const open = nullable(oneOf(['unknown']));
 
+/** A field that nobody knows could change what the others mean, so it holds the package here. */
+const exactly = <S extends Record<string, Decoder<unknown>>>(shape: S): ReturnType<typeof object<S>> => {
+	const inner = object(shape);
+	return (v, at, ctx) => {
+		const result = inner(v, at, ctx);
+		if (Object.keys(v as object).some((name) => !Object.hasOwn(shape, name))) ctx.problems.hold('unknown_value', at);
+		return result;
+	};
+};
+const day: Decoder<{ year: number; month: number; day: number }> = (v, at, ctx) => {
+	const [year, month, day] = (/^\d{4}-\d\d-\d\d$/.exec(key(v, at, ctx))?.[0] ?? '').split('-').map(Number);
+	const date = new Date(Date.UTC(year!, month! - 1, day));
+	if (date.getUTCMonth() !== month! - 1 || date.getUTCDate() !== day) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
+	return { year: year!, month: month!, day };
+};
+/** What `max_stack` of the item was seen to be in the running game. */
+const checkedLimit = list(
+	exactly({
+		state: oneOf(LIMIT_STATES),
+		reasons: list(oneOf(LIMIT_REASONS)),
+		references: oneOf(['not_applicable']),
+		meaning: nullable(oneOf(LIMIT_MEANINGS)),
+		config_items: count,
+		/** `by`: a role. Another one may have seen it in another way. It stays here. */
+		observed: list(exactly({ by: oneOf(['Owner']), reported_on: day, value: count, meaning: oneOf(LIMIT_MEANINGS) }))
+	})
+);
+
 export const itemFacts = {
+	max_stack_meaning: optional(checkedLimit),
 	purchase_condition: variants({ condition: nothing }),
 	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))) }),
 	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) }),
@@ -117,6 +146,7 @@ export const questEvent = optional(
 );
 
 export type ItemFactsSource = { [K in keyof typeof itemFacts]: Decoded<(typeof itemFacts)[K]> };
+export type CheckedLimitSource = Decoded<typeof checkedLimit>;
 export type RespawnSource = Decoded<typeof respawn>;
 export type ProgressionFactsSource = { [K in keyof typeof progressionFacts]: Decoded<(typeof progressionFacts)[K]> };
 export type RoleItemsSource = NonNullable<Decoded<typeof roleItems>>;

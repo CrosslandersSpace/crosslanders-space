@@ -19,6 +19,9 @@ export const sampleItemTexts: LabelRow[] = [
 /** By ID. A record that is not here has null: the export says nothing about it. */
 const FACTS: Record<string, object> = {
 	'1': {
+		checkedLimit: [
+			{ state: 'confirmed_observation', reasons: [], meaning: 'holding_limit', seen: [{ meaning: 'holding_limit', value: 50, reported: { year: 2026, month: 1, day: 5 } }] }
+		],
 		howToUse: [
 			{ state: 'candidate', value: { state: 'resolved', label: 31 }, reasons: ['use_only_stated_in_a_text'] },
 			{ state: 'confirmed_source', value: { state: 'resolved', label: 32 }, reasons: [] }

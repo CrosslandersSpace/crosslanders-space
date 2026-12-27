@@ -12,7 +12,24 @@ export type Variant<T> = { settings: number; claim: Claim<T> };
 /** Names of tags. What can be traded, and how, is not known. */
 export const TRADE_MARKS = ['tradable', 'not_tradable'] as const;
 export const COOPERATION_MARKS = ['cooperative_source'] as const;
+/** What a number that belongs to an item was seen to be in the running game. */
+export const LIMIT_MEANINGS = ['holding_limit', 'one_stack'] as const;
+export const LIMIT_STATES = ['confirmed_observation', 'conflict'] as const;
+export const LIMIT_REASONS = ['observed_value_differs', 'observed_meaning_differs'] as const;
+/** `reported`: the day of the report. When it was seen is not known. */
+export type SeenLimit = { meaning: (typeof LIMIT_MEANINGS)[number]; value: number; reported: { year: number; month: number; day: number } };
+export type CheckedLimit = {
+	state: (typeof LIMIT_STATES)[number];
+	reasons: (typeof LIMIT_REASONS)[number][];
+	/** null: what was seen does not agree on it. */
+	meaning: SeenLimit['meaning'] | null;
+	seen: SeenLimit[];
+	/** It is about some of the settings of the item only. Of the others nothing is known. */
+	partly?: true;
+};
 export type ItemFacts = {
+	/** Absent: nobody knows whether `maxStack` is the size of one stack or the most a player can hold. It says nothing about another item. */
+	checkedLimit?: CheckedLimit[];
 	/** Whether buying has a condition. No export has a value. */
 	purchaseCondition?: Claim<never>[] | null;
 	tradeMarks?: Variant<(typeof TRADE_MARKS)[number][]>[] | null;

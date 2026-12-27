@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { beginning } from '../../src/lib/beginning.ts';
+import { conceal } from '../../src/lib/contracts/conceal.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { follow, hrefs, openMain } from '../fixtures/guide-pages.ts';
 import { reading, twineLike } from '../fixtures/reading.ts';
+import { holdersIn } from '../../src/lib/server/read-model/outline.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
@@ -154,5 +156,70 @@ describe('R10 experience for gifts', () => {
 			['Grasses', '7', '25'],
 			['Lights', gap, '30']
 		]);
+	});
+});
+
+describe('an item that an objective names beside its target', () => {
+	const stages = async (projection = reading) => elements(await open('/en/guide/quests/530', projection), 'section').filter((s) => flat(s).startsWith(m.stage));
+	it('has a line, says that handing out is only possible, and is named once', async () => {
+		const [first, second, third, fourth, last] = (await stages()).map(flat);
+		expect(first).toContain(`${m.namedAs.counterpart}: Old gate`);
+		expect(first).toContain(`${m.namedAs.handed_out}: Odd box / Net (${m.meetsCondition})`);
+		// What it is done with is what it is about.
+		for (const words of [m.systems.aimUnknown, m.objectiveNothingMark]) expect(first).not.toContain(words);
+		expect(second).toContain(`${m.namedAs.counterpart}: ${m.withoutPage}`);
+		expect(second).toContain(`${m.namedAs.handed_out}: Fish tray`);
+		expect(third).toContain(`${m.target}: Olda`);
+		// Nobody learns that something is not published.
+		expect(third).toContain(`${m.namedAs.handed_out}: ${m.withoutPage}`);
+		// Named once already, as what is used.
+		expect(fourth).toContain(`${m.valueSlot.item}: Slow nod`);
+		expect(fourth).not.toContain(m.namedAs.counterpart);
+		expect(last).toContain(m.objectiveNothingMark);
+	});
+	it('leads back to the quest, once for each way, and not where its uses do already', async () => {
+		const back = async (id: number) => {
+			const page = await open(`/en/items/${id}`);
+			return elements(page, 'h3').map(flat).filter((h) => h.startsWith(m.backlinks.quest_counterpart) || h.startsWith(m.backlinks.quest_handed_out));
+		};
+		expect(await back(131)).toEqual([]);
+		expect(await back(133)).toEqual([`${m.backlinks.quest_counterpart} (1)`]);
+		expect(await back(132)).toEqual([`${m.backlinks.quest_handed_out} (1)`]);
+		expect(await back(122)).toEqual([`${m.backlinks.quest_handed_out} (1)`]);
+		const net = await open('/en/items/121');
+		expect(follow(net, 'Door and key')).toBe('/en/guide/quests/530');
+		expect(flat(elements(net, 'li').find((li) => flat(li).startsWith('Door and key'))!)).toBe(`Door and key (${m.meetsCondition})`);
+	});
+	it('finds the quest by what it is done with, not by what it may hand out', async () => {
+		const found = (id: string) => holdersIn('quest_goal', [id], conceal(reading)).map((h) => h.id);
+		expect(found('133')).toEqual(['530']);
+		expect(found('132')).toEqual([]);
+	});
+});
+
+describe('R13 quests of a festival with one name', () => {
+	it.each(['en', 'ja'] as const)('%s share a line, stay apart behind it, and lead to their own pages', async (locale) => {
+		const t = MESSAGES[locale];
+		const page = await open(`/${locale}/guide/activities`);
+		const group = elements(page, 'details').find((d) => all(d, 'summary')[0]!.startsWith('One of many'))!;
+		expect(all(group, 'summary')[0]).toContain(t.recorded.sameName(3));
+		expect(hrefs(group).filter((h) => h.includes('/quests/'))).toEqual([540, 541, 542].map((id) => `/${locale}/guide/quests/${id}`));
+		const rows = all(group, 'li');
+		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).toContain(t.systems.numberHere(id));
+		expect(rows[0]).toContain(`${t.giver}: ${locale === 'ja' ? 'オルダ' : 'Olda'}`);
+		expect(rows[1]).toContain(`${t.giver}: ${t.nameless('304')}`);
+		expect(rows[2]).not.toContain(t.giver);
+		const text = flat(page);
+		expect(text.split(t.recorded.sameNameNote)).toHaveLength(2);
+		expect(elements(page, 'li').map(flat).filter((l) => l.startsWith('Alone'))).toHaveLength(1);
+	});
+	it('are still found one by one', async () => {
+		const found = hrefs(await open('/en/guide/quests?q=One+of+many')).filter((h) => /quests\/54\d/.test(h));
+		expect(found).toHaveLength(3);
+	});
+	it('need no words for it if no name is there twice', async () => {
+		const page = flat(await open('/en/guide/activities', change((p) => { p.entities = p.entities.filter((e) => e.id !== '540' && e.id !== '541'); })));
+		expect(page).toContain('One of many');
+		expect(page).not.toContain(m.recorded.sameNameNote);
 	});
 });

@@ -1,4 +1,4 @@
-import type { LabelRef, Slot, Target, TextRow, WebCollection, WebProjection } from '../../src/lib/contracts/web.ts';
+import type { LabelRef, Objective, Slot, Target, TextRow, WebCollection, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { given, item, landmark, names, NONE, pay, person, recipe, shop, silent, to, tutorial, use, world } from './guide.ts';
 
 /*
@@ -32,7 +32,16 @@ export const collections: WebCollection[] = [
 const message = (id: number, text: string, locale: 'en' | 'ja' = 'en'): TextRow => ({
 	ref: { type: 'tutorial', id: String(id) }, part: { kind: 'message', position: 0 }, field: 'message_default', locale, text
 });
+const silentNumber = { state: 'not_given' } as const;
 const gone = { settings: 1, nameState: 'confirmed_source' as const, appearance: null, acquisition: silent };
+
+const quest = (id: number, objectives: Partial<Objective>[]): WebQuest => ({
+	type: 'quest', id: String(id), questKind: 'side_quest', giver: NONE, acceptCondition: 'unknown', repeatRule: 'unknown', errandGroup: null,
+	objectives: objectives.map((o, position) => ({
+		position, stage: position, order: 0, kind: 'interact', target: NONE, targetTags: [], targetMatches: null, level: null, hintArgs: null, things: [], numbers: [], quantity: silentNumber, ...o
+	})),
+	completionRequires: [], progressions: [], rewards: []
+});
 
 export const reading: WebProjection = {
 	...world,
@@ -62,6 +71,7 @@ export const reading: WebProjection = {
 		item(132, {
 			classification: [of(71), of(72), of(73, 'no_text'), of(74, 'no_text'), of(1)].map((label) => ({ kind: 'decor_category' as const, label }))
 		}),
+		item(133),
 		person(305, {
 			giftXp: {
 				state: 'confirmed_source',
@@ -77,6 +87,19 @@ export const reading: WebProjection = {
 			})),
 			completionRequires: [], progressions: [], rewards: []
 		},
+		quest(530, [
+			{ named: [{ as: 'counterpart', target: to('item', 133) }, { as: 'handed_out', target: to('item', 132) }, { as: 'handed_out', target: to('item', 121), listed: true }] },
+			{ target: to('item', 122), quantity: given(1), named: [{ as: 'counterpart', target: { state: 'unresolved' } }, { as: 'handed_out', target: to('item', 122) }] },
+			// Aimed at in the stage before: so only the second of the two is news to its page.
+			{ kind: 'talk', target: to('character', 301), named: [{ as: 'counterpart', target: to('item', 122) }, { as: 'handed_out', target: { state: 'unavailable' } }] },
+			{ things: [{ slot: 'item', subject: null, relation: 'is', target: to('item', 131) }], named: [{ as: 'counterpart', target: to('item', 131) }] },
+			{ named: [{ as: 'handed_out', target: to('item', 132) }] }
+		]),
+		...[540, 541, 542, 543].map((id, i) => ({
+			...quest(id, []),
+			giver: i === 0 ? to('character', 301) : i === 1 ? to('character', 304) : NONE,
+			specialActivity: { state: 'candidate' as const, value: { festival: to('progression', 404) }, reasons: ['festival_by_icon_dates_not_in_config' as const] }
+		})),
 		tutorial(803, ['default']),
 		tutorial(804, ['default']),
 		{ ...landmark(703), found: { state: 'candidate', value: { guidance: [to('tutorial', 803)], box: null, settings: null }, reasons: [] } },
@@ -90,9 +113,9 @@ export const reading: WebProjection = {
 	],
 	texts: [
 		...world.texts,
-		...names('item', { 120: 'Pale twine', 121: 'Net', 122: 'Fish tray', 123: 'Rope ladder', 124: 'Kite', 125: 'Woven rug', 126: 'Woven rug', 127: 'Bowstring', 128: 'Rope bridge', 131: 'Slow nod', 132: 'Odd box' }),
+		...names('item', { 120: 'Pale twine', 121: 'Net', 122: 'Fish tray', 123: 'Rope ladder', 124: 'Kite', 125: 'Woven rug', 126: 'Woven rug', 127: 'Bowstring', 128: 'Rope bridge', 131: 'Slow nod', 132: 'Odd box', 133: 'Old gate' }),
 		...names('collection', { 900: 'Shore finds', 901: 'Cold months', 902: 'Warm months', 920: 'Reeds', 921: 'Clays', 922: 'Benches', 923: 'Spades' }),
-		...names('quest', { 520: 'More reeds' }),
+		...names('quest', { 520: 'More reeds', 530: 'Door and key', 540: 'One of many', 541: 'One of many', 542: 'One of many', 543: 'Alone' }),
 		...names('landmark', { 703: 'Twine tower' }),
 		message(803, 'Look around\nslowly before you climb, and hold on to the rail with both hands.'),
 		message(803, '登る前にゆっくりと周りを見て、両手で手すりにつかまってください。それから上を向いて一歩ずつ進みましょう。', 'ja'),

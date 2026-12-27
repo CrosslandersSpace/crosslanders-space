@@ -10,6 +10,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import FestivalQuests from './FestivalQuests.svelte';
 	import NamingRows from './NamingRows.svelte';
 	import RecordText from './RecordText.svelte';
 	import Slots from './Slots.svelte';
@@ -29,7 +30,7 @@
 	const word = $derived(page.nameOf(progression) === null ? null : page.wordOf(progression));
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
-	const festivalQuests = $derived((progression.festivalQuests ?? []).map(({ ref, state }) => ({ ref, state: state ?? 'confirmed_source', reasons: [] })));
+	const festivalQuests = $derived((progression.festivalQuests ?? []).map(({ ref, state, giver }) => ({ ref, giver, state: state ?? 'confirmed_source', reasons: [] })));
 	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
 	/** Who is the person of the progression already is not said again. */
 	const holders = $derived((progression.holders ?? []).filter((h) => JSON.stringify(h) !== JSON.stringify(progression.character)));
@@ -138,7 +139,7 @@
 	<h3>{m.backlinks.festival_quest}</h3>
 	{#each legendOf(festivalQuests) as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	<p class="note">{m.recorded.festivalQuestsNote}</p>
-	<NamingRows rows={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ref: q.ref } : q))} {page} />
+	<FestivalQuests quests={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ...q, state: null } : q))} {page} />
 {/if}
 {#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}

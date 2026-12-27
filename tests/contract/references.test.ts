@@ -245,6 +245,46 @@ describe('values of objectives', () => {
 			['event', [{ slot: 'event_subject', ...alone, target: { state: 'unavailable' } }], []]
 		]);
 	});
+	const entry = (how: string, item_id: number | null, by: string, reference_state = 'resolved', ...more: string[]) =>
+		({ how, item_id, reference_state, state: 'confirmed_source', reasons: [by, ...more] });
+	const withNamed = (...all: unknown[]) => (f: Fixture) => void (f.datasets.quests![1]!.objectives[0].named_items = all);
+	it('name items beside their target, each in its own way', async () => {
+		const { report, projection } = await load(
+			withNamed(
+				entry('counterpart', 12, 'item_named_by_the_objective'),
+				entry('counterpart', null, 'item_named_by_the_objective', 'unresolved', 'item_without_crosslanders_id'),
+				entry('handed_out', 11, 'item_named_by_reward_entry'),
+				entry('handed_out', 12, 'item_meets_tag_condition_of_reward_entry'),
+				entry('handed_out', null, 'item_named_by_reward_entry', 'unavailable', 'item_not_published')
+			)
+		);
+		expect(report.issues.filter((i) => i.level !== 'warning')).toEqual([]);
+		expect(report.issues.map((i) => i.code)).not.toContain('unknown_field');
+		assertPublic(projection!);
+		const { objectives } = get(projection!, 'quest', '32');
+		expect(objectives[0]!.named).toEqual([
+			{ as: 'counterpart', target: item('12') },
+			{ as: 'counterpart', target: { state: 'unresolved' } },
+			{ as: 'handed_out', target: item('11') },
+			{ as: 'handed_out', target: item('12'), listed: true },
+			{ as: 'handed_out', target: { state: 'unavailable' } }
+		]);
+		// Nothing to say is no list.
+		for (const o of objectives.slice(1)) expect(o).not.toHaveProperty('named');
+	});
+	it.each<[string, string, string, ReturnType<typeof entry>]>([
+		['a new way', 'held', 'unknown_value', entry('lent', 12, 'item_named_by_the_objective')],
+		['a new reason', 'held', 'unknown_value', entry('counterpart', 12, 'item_named_by_the_objective', 'resolved', 'item_guessed')],
+		['another state', 'held', 'unknown_value', { ...entry('counterpart', 12, 'item_named_by_the_objective'), state: 'candidate' }],
+		['an ID that is not resolved', 'rejected', 'reference_contradicts_its_state', entry('counterpart', 12, 'item_named_by_the_objective', 'unresolved', 'item_without_crosslanders_id')],
+		['a state without its reason', 'rejected', 'reference_contradicts_its_state', entry('counterpart', null, 'item_named_by_the_objective', 'unresolved')],
+		['an item that is not there', 'rejected', 'resolved_reference_is_missing', entry('counterpart', 9999, 'item_named_by_the_objective')],
+		['a way that its reason does not have', 'rejected', 'value_contradicts_its_state', entry('counterpart', 12, 'item_named_by_reward_entry')]
+	])('do not let %s of a named item pass', async (_, status, code, wrong) => {
+		const { report } = await load(withNamed(wrong));
+		expect(report.issues.map((i) => i.code)).toContain(code);
+		expect(report.status).toBe(status);
+	});
 	it.each<[string, string, string, (goals: Fixture['datasets'][string]) => void]>([
 		['a new slot', 'held', 'unknown_value', (o) => (o[4]!.value_targets[0].slot = 'colour')],
 		['a new kind of number', 'held', 'unknown_value', (o) => (o[6]!.value_numbers[0].slot = 'minutes')],

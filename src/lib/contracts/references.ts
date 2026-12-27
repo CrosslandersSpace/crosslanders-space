@@ -1,5 +1,5 @@
 import type { Claim, ClaimState } from './systems.ts';
-import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
+import { NAMED_AS, type EntityRef, type Slot, type Tags, type Target, type WebEntity } from './web.ts';
 
 /**
  * How a record names another one, for the page of the named one. Only what that page does not have in its
@@ -8,6 +8,7 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
  * materials of what is built; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
  * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
  * `festival_quest`: as the festival that it is likely for;
+ * `quest_counterpart`: as what an objective is done with; `quest_handed_out`: as what an objective may hand out;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -29,12 +30,14 @@ export const REFERENCE_KINDS = [
 	'collection_reward',
 	'guild_role',
 	'sale',
-	'festival_quest'
+	'festival_quest',
+	'quest_counterpart',
+	'quest_handed_out'
 ] as const;
 export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
 
 /** Why it is not simply this thing: a condition stands beside it, it is one of several, or it only meets a condition. */
-export type ReferenceCondition = { kind: 'target' | 'condition'; tags: Tags } | { kind: 'choice'; options: number };
+export type ReferenceCondition = { kind: 'target' | 'condition'; tags: Tags } | { kind: 'choice'; options: number } | { kind: 'listed' };
 /** A record that names a thing twice in one way has one row for it. */
 export type ReferenceRow = {
 	kind: ReferenceKind;
@@ -87,6 +90,16 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 				for (const thing of things ?? [])
 					if ('target' in thing && !isGiver(thing.target)) add('quest', thing.target, ['character', 'item', 'progression']);
 			}
+			// A quest that aims at an item is among its uses or named above. That it may hand it out is another matter.
+			const aims = new Set(
+				e.objectives
+					.flatMap((o): Named[] => [o.target, ...(o.things ?? []).map((t) => ('target' in t ? t.target : null))])
+					.flatMap((t) => (t && 'ref' in t ? keyOf(t.ref) : []))
+			);
+			for (const as of NAMED_AS)
+				for (const n of e.objectives.flatMap((o) => o.named ?? []))
+					if (n.as === as && (as === 'handed_out' || !('ref' in n.target) || !aims.has(keyOf(n.target.ref))))
+						add(`quest_${as}`, n.target, ['item'], { condition: n.listed ? { kind: 'listed' } : null });
 			for (const target of e.speakers ?? []) add('speaker', target, ['character', 'item']);
 			for (const { target } of e.completionRequires ?? []) add('completion', target, ['quest']);
 			if (e.guideSteps)

@@ -170,6 +170,7 @@ const gifts = (which: string) =>
 const GOALS = [
 	at('e', '$.objectives[*].target', true),
 	at('e', '$.objectives[*].things[*].target', true),
+	at('e', '$.objectives[*].named[*] ? (@.as == "counterpart").target', true),
 	at('e', '$.objectives[*].targetMatches[*]', false)
 ];
 
