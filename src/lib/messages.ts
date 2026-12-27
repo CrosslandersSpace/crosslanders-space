@@ -1,5 +1,6 @@
 import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
+import { articlesEn, articlesJa } from './messages-articles.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
@@ -37,6 +38,7 @@ const en = {
 	systems: systemsEn,
 	guidance: guidanceEn,
 	questMap: questsEn,
+	articles: articlesEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
@@ -320,6 +322,7 @@ const ja: Messages = {
 	systems: systemsJa,
 	guidance: guidanceJa,
 	questMap: questsJa,
+	articles: articlesJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',

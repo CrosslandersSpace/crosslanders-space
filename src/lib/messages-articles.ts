@@ -1,0 +1,109 @@
+import type { FactField, GuidePlace } from './contracts/articles.ts';
+import type { ShownBlock, TranslationState } from './server/editorial/guide.ts';
+
+/** Interface texts around the articles. The articles themselves are written and approved by the editors. */
+type ArticleMessages = {
+	places: Record<GuidePlace, string>;
+	choose: string;
+	chooseNote: string;
+	all: string;
+	before: string;
+	after: string;
+	around: string;
+	topics: string;
+	none: string;
+	sample: string;
+	revision: (n: number) => string;
+	/** `language`: of the words that are shown instead. */
+	translation: Record<TranslationState, (language: string) => string>;
+	inReview: Record<Extract<ShownBlock, { kind: 'in_review' }>['because'], string>;
+	field: Record<FactField, string>;
+	fromData: string;
+	noValue: Record<'unknown' | 'not_read' | 'not_given', string>;
+	story: string;
+	storyNote: string;
+};
+export const articlesEn: ArticleMessages = {
+	places: {
+		first_house: 'The first house',
+		practice: 'The place to practise',
+		arrival: 'The land of arrival',
+		village: 'The village',
+		wilderness: 'The wilderness',
+		station: 'The station',
+		ways_to_play: 'Ways to play'
+	},
+	choose: 'Where are you?',
+	chooseNote: 'Your choice is not saved.',
+	all: 'All places',
+	before: 'Before',
+	after: 'After',
+	around: 'Other places',
+	topics: 'What are you looking for?',
+	none: 'There is no approved article yet.',
+	sample: 'Invented sample article. It says nothing about the game.',
+	revision: (n) => `Revision ${n}`,
+	translation: {
+		original: () => 'Original',
+		translated: () => 'Translated from Japanese',
+		outdated: (language) => `The translation is not up to date yet. Shown in: ${language}`,
+		missing: (language) => `Not translated yet. Shown in: ${language}`
+	},
+	inReview: {
+		changed: 'The game data for this part has changed. The part is being checked.',
+		gone: 'The current data does not have what this part is about. The part is being checked.'
+	},
+	field: {
+		'quest.giver': 'Given by',
+		'quest.accept_condition': 'Conditions to accept',
+		'quest.completion_requires': 'Needed to complete it',
+		'quest.objectives': 'Objectives',
+		'recipe.materials': 'Materials'
+	},
+	fromData: 'From the current game data',
+	noValue: { unknown: 'Not confirmed', not_read: 'There is something, but it is not understood yet', not_given: 'Not stated in the game data' },
+	story: 'The story leads on',
+	storyNote: 'Said by the editors. No condition of the game.'
+};
+export const articlesJa: ArticleMessages = {
+	places: {
+		first_house: '最初の家',
+		practice: '練習の場所',
+		arrival: '到着の地',
+		village: '村',
+		wilderness: '荒野',
+		station: '拠点',
+		ways_to_play: '遊び方いろいろ'
+	},
+	choose: '今どこにいますか',
+	chooseNote: '選んだ場所は保存されません。',
+	all: 'すべての場所',
+	before: '前',
+	after: '後',
+	around: 'ほかの場所',
+	topics: '知りたいことから探す',
+	none: '承認済みの記事はまだありません。',
+	sample: '架空の見本記事です。実際のゲームの内容ではありません。',
+	revision: (n) => `第${n}版`,
+	translation: {
+		original: () => '原文',
+		translated: () => '日本語からの翻訳',
+		outdated: (language) => `翻訳は最新版に未対応です。表示中の言語: ${language}`,
+		missing: (language) => `未翻訳です。表示中の言語: ${language}`
+	},
+	inReview: {
+		changed: 'この部分に関わるゲームデータが変わったため、内容を確認中です。',
+		gone: 'この部分で扱う対象が現在のデータにないため、内容を確認中です。'
+	},
+	field: {
+		'quest.giver': '依頼主',
+		'quest.accept_condition': '受注条件',
+		'quest.completion_requires': '完了に必要なもの',
+		'quest.objectives': '目標',
+		'recipe.materials': '材料'
+	},
+	fromData: '現在のゲームデータより',
+	noValue: { unknown: '未確認', not_read: '記載はありますが、内容は未確認です', not_given: 'ゲームデータに記載がありません' },
+	story: '物語の続き',
+	storyNote: '編集者による案内です。ゲーム内の条件ではありません。'
+};

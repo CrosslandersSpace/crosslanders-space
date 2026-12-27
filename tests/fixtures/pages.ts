@@ -3,6 +3,8 @@ import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import { noArticles, type ArticleSource } from '../../src/lib/server/editorial/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -54,13 +56,17 @@ export function longReader(): Reader {
 export type Rendered = { title: string; body: Element; data: Record<string, unknown>; status: number };
 
 /** Runs the loaders and components of one address as the site does. Redirects are not followed. */
-export async function openPage(address: string, data: Reader = sampleReader): Promise<Rendered> {
+export async function openPage(
+	address: string,
+	data: Reader = sampleReader,
+	articles: ArticleSource = data === sampleReader ? sampleArticleSource : noArticles
+): Promise<Rendered> {
 	const url = new URL(address, 'http://localhost');
 	const [, locale = '', ...rest] = url.pathname.split('/');
 	const path = rest.join('/');
 	const params = { locale, path };
 	const load = async (loader: unknown) =>
-		(await (loader as (event: unknown) => unknown)({ params, url, locals: { data } })) as Record<string, unknown>;
+		(await (loader as (event: unknown) => unknown)({ params, url, locals: { data, articles } })) as Record<string, unknown>;
 	const show = (component: unknown, props: Record<string, unknown>) => render(component as Component, { props });
 	const finish = (output: { head: string; body: string }): Rendered => ({
 		title: /<title>(.*?)<\/title>/s.exec(output.head)?.[1] ?? '',

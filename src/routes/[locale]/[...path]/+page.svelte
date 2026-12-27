@@ -4,6 +4,7 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import Guide from '../../../lib/components/Guide.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -38,6 +39,7 @@
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
+			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
@@ -71,6 +73,8 @@
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
+		{:else if content.kind === 'guide'}
+			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 		{:else if content.kind === 'quest_map'}

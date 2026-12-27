@@ -20,6 +20,10 @@ import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
+import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
+import { readGuide } from '../../src/lib/server/editorial/guide.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import { noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
@@ -243,6 +247,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
 					expect(map === null).toBe(quest === '999999');
 				}
+			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
 	});
 	await reader.close();
@@ -395,7 +400,7 @@ type Refusal = { status: number; body: { outage?: string } };
 async function open(data: Reader, address: string): Promise<SearchPage> {
 	const url = new URL(address, 'http://localhost');
 	const [locale, ...path] = url.pathname.slice(1).split('/');
-	const event = { params: { locale, path: path.join('/') }, url, locals: { data } } as never;
+	const event = { params: { locale, path: path.join('/') }, url, locals: { data, articles: noArticles } } as never;
 	try {
 		return (await (path[0] === 'search' ? loadSearch(event) : loadView(event))) as unknown as SearchPage;
 	} finally {

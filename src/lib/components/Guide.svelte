@@ -1,0 +1,78 @@
+<script lang="ts">
+	import { GUIDE_PLACES } from '../contracts/articles.ts';
+	import { LOCALE_NAMES } from '../contracts/locales.ts';
+	import { viewById } from '../contracts/views.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { GuideContent, ShownArticle } from '../server/editorial/guide.ts';
+	import ArticleBlock from './ArticleBlock.svelte';
+
+	/** The beginner guide: all places with their summaries, or one of them. `here`: its address without a choice. */
+	let { content, here, language, page }: { content: GuideContent; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	const m = $derived(page.m.articles);
+	const at = $derived(content.place === null ? -1 : GUIDE_PLACES.indexOf(content.place));
+	const beside = $derived(
+		at < 0
+			? []
+			: [
+					{ words: m.before, place: GUIDE_PLACES[at - 1] },
+					{ words: m.after, place: GUIDE_PLACES[at + 1] }
+				]
+	);
+	/** Ways in for somebody who looks for one thing. */
+	const TOPICS = ['G13', 'G02', 'I01V', 'G07', 'G06', 'G05'] as const;
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+{#snippet state(article: ShownArticle)}
+	<p class="note">
+		{m.translation[article.translation](LOCALE_NAMES[article.lang])} · {m.revision(article.revision)}
+	</p>
+{/snippet}
+
+{#if content.sample}<p class="note">{m.sample}</p>{/if}
+{#if content.place === null}
+	<h2>{m.choose}</h2>
+	<p class="note">{m.chooseNote}</p>
+	<ol class="results">
+		{#each content.places as { place, articles } (place)}
+			<li>
+				<p class="links"><a href="{here}?place={place}">{m.places[place]}</a></p>
+				{#each articles as article (article.id)}
+					<p class="part" lang={article.lang}>{article.title}</p>
+					<ArticleBlock block={article.summary} lang={article.lang} {page} />
+				{:else}
+					<p class="unknown">{m.none}</p>
+				{/each}
+			</li>
+		{/each}
+	</ol>
+	<h2 id="topics">{m.topics}</h2>
+	<nav aria-labelledby="topics">
+		<ul>
+			{#each TOPICS as id (id)}
+				<li><a href="/{page.locale}/{viewById(id).path}">{viewById(id).title[language]}</a></li>
+			{/each}
+		</ul>
+	</nav>
+{:else}
+	<h2>{m.places[content.place]}</h2>
+	{#each content.places[0]!.articles as article (article.id)}
+		<h3 id={article.id} lang={article.lang}>{article.title}</h3>
+		{@render state(article)}
+		<ArticleBlock block={article.summary} lang={article.lang} {page} />
+		{#each article.sections ?? [] as section (section.id)}
+			<h4 id={section.id} lang={article.lang}>{section.title}</h4>
+			{#each section.blocks as block (block.id)}<ArticleBlock {block} lang={article.lang} {page} />{/each}
+		{/each}
+	{:else}
+		<p class="unknown">{m.none}</p>
+	{/each}
+	<nav aria-label={m.around}>
+		<ul>
+			{#each beside as { words, place } (words)}
+				{#if place}<li><a href="{here}?place={place}">{words}: {m.places[place]}</a></li>{/if}
+			{/each}
+			<li><a href={here}>{m.all}</a></li>
+		</ul>
+	</nav>
+{/if}
