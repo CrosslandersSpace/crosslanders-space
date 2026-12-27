@@ -33,6 +33,21 @@ export type Tab = {
 /** `apart`: as in another browser, with a storage of its own. */
 export type Browser = { tab(options?: { script?: boolean; apart?: boolean }): Promise<Tab>; close(): Promise<void> };
 
+/** A page that hangs answers nothing, so that every wait has an end, long before that of the whole job. */
+const LIMIT = 30_000;
+async function within<T>(task: Promise<T>, what: string): Promise<T> {
+	const stop = new AbortController();
+	const late = sleep(LIMIT, undefined, { signal: stop.signal }).then(() => {
+		throw new Error(`the browser does not answer: ${what}`);
+	});
+	try {
+		return await Promise.race([task, late]);
+	} finally {
+		stop.abort();
+		late.catch(() => {});
+	}
+}
+
 const CODES = { Tab: 9, Enter: 13, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
 
 export async function openBrowser(): Promise<Browser> {
@@ -77,10 +92,13 @@ export async function openBrowser(): Promise<Browser> {
 		else task?.resolve(result);
 	};
 	const send = (method: string, params: Record<string, unknown> = {}, sessionId?: string) =>
-		new Promise<Answer>((resolve, reject) => {
-			waiting.set(++last, { resolve, reject });
-			socket.send(JSON.stringify({ id: last, method, params, sessionId }));
-		});
+		within(
+			new Promise<Answer>((resolve, reject) => {
+				waiting.set(++last, { resolve, reject });
+				socket.send(JSON.stringify({ id: last, method, params, sessionId }));
+			}),
+			method
+		);
 
 	return {
 		async tab({ script = true, apart = false } = {}) {
@@ -110,7 +128,7 @@ export async function openBrowser(): Promise<Browser> {
 				async open(address) {
 					const done = new Promise<void>((resolve) => (loaded = resolve));
 					await own('Page.navigate', { url: address });
-					await done;
+					await within(done, address);
 				},
 				async run<T>(expression: string) {
 					const { result, exceptionDetails } = (await own('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })) as {

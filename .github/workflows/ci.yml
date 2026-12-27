@@ -33,6 +33,7 @@ jobs:
       - run: npm run build
 
   # The reader's own records in the Chrome that the image of the runner has, on the build with the sample data.
+  # It ends with the first test that fails: many of them on a page that hangs would take longer than the job may.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,7 +47,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test -- tests/browser
+      - run: npm test -- tests/browser --bail=1
         env:
           TEST_BROWSER: 1
 
