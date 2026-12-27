@@ -1,10 +1,11 @@
+import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { FileProblem } from './records/backup.ts';
 import type { Field, RecordAxis, RecordType } from './records/model.ts';
 import type { RecordProblem } from './records/store.ts';
 
 /*
  * Interface texts of the reader's own records. The script of these pages brings them along too, so nothing
- * else belongs in here.
+ * else belongs in here than these and the few words for states.
  */
 export const recordsEn = {
 	title: 'My record',
@@ -149,8 +150,8 @@ export const recordsEn = {
 	},
 	recipe: 'Recipe',
 	/** Also on the other pages. */
-	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
-	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
+	nameless: (id: string) => `${capital(statesEn.nameUnknown)} (number ${id} on this site)`,
+	namelessLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	shownIn: 'shown in',
 	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
 	/** The names are not loaded. */
@@ -292,8 +293,8 @@ export const recordsJa: typeof recordsEn = {
 		cancelled: '何も変更しませんでした。'
 	},
 	recipe: 'レシピ',
-	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
-	namelessLabel: (n) => `名称未確認(分類 ${n})`,
+	nameless: (id) => `${statesJa.nameUnknown}(このサイトでの番号: ${id})`,
+	namelessLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	shownIn: '表示言語:',
 	withheldThing: (id) => `番号 ${id} (名称は表示していません)`,
 	number: (id) => `番号 ${id}`,

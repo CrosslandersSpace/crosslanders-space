@@ -76,6 +76,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
 
 - Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
+- One state has one wording. The words for what is not confirmed, not stated, not interpreted, inferred, a candidate, a conflict or not applicable stand in `src/lib/messages-states.ts`, and the other interface texts take them from there. “Not stated” is only for game files that were read: a field that this version of the export does not have is “not confirmed”. `wording.test.ts` looks for second wordings, and for a text that is sure in one language and not in the other.
 - Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
 - Light and dark follow the setting of the device, by `src/app.css` alone. Every colour has a name and a value in both schemes; the test holds the contrast (4.5:1 for text, 3:1 for the edge of a control and the focus).
 - What holds for many entries is said once, above them. Each entry keeps a short mark for its state: a filled-in hint, for example, says so itself.

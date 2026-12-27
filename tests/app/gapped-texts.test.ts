@@ -73,7 +73,7 @@ it('a level says that its name and its title are not confirmed', async () => {
 	expect('levels' in progression && progression.levels.map((l) => l.withheld)).toEqual([['name', 'title'], undefined]);
 	const m = messagesFor('en').messages;
 	const page = textOf(await openMain('/en/guide/people/21', projection));
-	expect(page).toContain(`${m.level} 1 (${m.gap.no_text}) – ${m.unknown}`);
+	expect(page).toContain(`${m.level} 1 (${m.gap.no_text}) – ${m.gap.unknown}`);
 	expect(page).not.toContain('Reed');
 });
 
@@ -115,7 +115,7 @@ describe('the description of a level', () => {
 	});
 	it('is not confirmed if no language can show it, which is not the same as none', async () => {
 		const page = await open(at(1, { en: 'Secret reeds.' }, { text_state: 'internal_text' }));
-		expect(textOf(entry(page, 1))).toContain(`${m.description}: ${m.unknown}`);
+		expect(textOf(entry(page, 1))).toContain(`${m.description}: ${m.gap.unknown}`);
 		expect(times(page, 'Secret')).toBe(0);
 		expect(textOf(entry(await open(at(1, { en: ' ' })), 1))).not.toContain(m.description);
 	});

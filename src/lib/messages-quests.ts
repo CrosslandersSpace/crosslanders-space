@@ -1,3 +1,5 @@
+import { statesEn, statesJa } from './messages-states.ts';
+
 /** Interface texts about the connections of quests and their map. Our own words. */
 export const questsEn = {
 	filter: 'Limit the list',
@@ -20,9 +22,9 @@ export const questsEn = {
 	groups: 'Groups of connected quests',
 	/** Behind the name of one quest of the group. */
 	andOthers: (n: number) => `and ${n} more`,
-	noGroups: 'No quest is known to be connected with another one. This does not mean that none is.',
-	alone: 'No connection of this quest with another one is confirmed. This does not mean that there is none.',
-	aloneInKind: 'No connection of this kind is confirmed for this quest. This does not mean that there is none.',
+	noGroups: `No connection between two quests is confirmed. ${statesEn.notNone}`,
+	alone: `No connection of this quest with another one is confirmed. ${statesEn.notNone}`,
+	aloneInKind: `No connection of this kind is confirmed for this quest. ${statesEn.notNone}`,
 	only: 'Kinds of connections',
 	allKinds: 'All kinds',
 	drawing: 'Drawing',
@@ -33,7 +35,7 @@ export const questsEn = {
 	column: (n: number) => `Column ${n}`,
 	columnNote:
 		'The number of a column is the longest chain of arrows that leads up to it. Quests in one column stand side by side: the lines give them no order.',
-	circle: 'These quests lead back to each other. Where this begins is not known:',
+	circle: 'These quests lead back to each other. Where this begins is not confirmed:',
 	moreOnPage: (n: number) => `${n} more on its page, without a confirmed quest`,
 	chosen: 'chosen',
 	guidance: 'Steps of the guidance',
@@ -71,7 +73,7 @@ export const questsEn = {
 		completion_requires: 'The quest at the arrowhead can only be completed after the other one is.',
 		guide_step: 'The guidance of the other quest points to the one at the ring. The number is the stage. No condition and no order of the two.',
 		narrative_transition: 'The story leads on to the quest at the arrowhead. No condition of the game.',
-		unknown: 'The two are connected in a way that is not confirmed. No direction is known.'
+		unknown: 'The two are connected in a way that is not confirmed. The direction is not confirmed either.'
 	},
 	/** The same, as a choice. */
 	kind: {
@@ -101,9 +103,9 @@ export const questsJa: QuestMessages = {
 	notDrawn: 'クエストが載っているレベルと、日についての文言は図に含みません。クエストの詳細ページに記載しています。',
 	groups: 'つながっているクエストの組',
 	andOthers: (n) => `ほか${n}件`,
-	noGroups: 'クエスト同士のつながりは確認できていません。「存在しない」という意味ではありません。',
-	alone: 'このクエストとほかのクエストのつながりは確認できていません。「存在しない」という意味ではありません。',
-	aloneInKind: 'このクエストには、この種類のつながりは確認できていません。「存在しない」という意味ではありません。',
+	noGroups: `クエスト同士のつながりは確認できていません。${statesJa.notNone}`,
+	alone: `このクエストとほかのクエストのつながりは確認できていません。${statesJa.notNone}`,
+	aloneInKind: `このクエストには、この種類のつながりは確認できていません。${statesJa.notNone}`,
 	only: 'つながりの種類',
 	allKinds: 'すべての種類',
 	drawing: '図',
@@ -113,8 +115,8 @@ export const questsJa: QuestMessages = {
 	asList: '同じ内容の一覧',
 	column: (n) => `${n}列目`,
 	columnNote: '列の番号は、そこへ至る矢印の最も長いつながりの数で決まります。同じ列のクエストは並列で、線は互いの順序を示しません。',
-	circle: '次のクエストは互いにつながって一周しています。どこから始まるかは分かっていません:',
-	moreOnPage: (n) => `クエストを確認できていないつながりがほかに${n}件(詳細ページに記載)`,
+	circle: '次のクエストは互いにつながって一周しています。どこから始まるかは未確認です:',
+	moreOnPage: (n) => `クエストが未確認のつながりがほかに${n}件(詳細ページに記載)`,
 	chosen: '選択中',
 	guidance: '案内の段階',
 	noQuest: 'クエストの指定なし',
@@ -147,7 +149,7 @@ export const questsJa: QuestMessages = {
 		completion_requires: '矢印の先のクエストを完了するには、元のクエストの完了が必要です。',
 		guide_step: '丸印の側のクエストを、もう一方のクエストの案内が指しています。数字は段階です。条件でも、2つの順序でもありません。',
 		narrative_transition: '物語が、矢印の先のクエストへ続きます。ゲーム内の条件ではありません。',
-		unknown: 'つながりの種類は未確認で、向きも分かっていません。'
+		unknown: 'つながりの種類と向きは未確認です。'
 	},
 	kind: {
 		completion_requires: '完了に必要',

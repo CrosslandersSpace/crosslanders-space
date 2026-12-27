@@ -1,9 +1,11 @@
+import { statesEn, statesJa } from './messages-states.ts';
+
 /** Interface texts about landmarks, tournaments, tutorials and announcements. Our own words. */
 export const guidanceEn = {
 	/** What a record without a name is called. */
 	tutorial: (id: string) => `Tutorial ${id}`,
 	announcement: (id: string) => `Announcement ${id}`,
-	notRead: (titles: string) => `Not read from the game files yet: ${titles}. This does not mean that there is none.`,
+	notRead: (titles: string) => `Not read from the game files yet: ${titles}. ${statesEn.notNone}`,
 	/** Above what is still missing on a page. */
 	open: 'Still open',
 	all: { landmark: 'All landmarks', tournament: 'All tournaments', tutorial: 'All tutorials', announcement: 'All announcements' },
@@ -55,7 +57,7 @@ export type GuidanceMessages = typeof guidanceEn;
 export const guidanceJa: GuidanceMessages = {
 	tutorial: (id) => `チュートリアル ${id}`,
 	announcement: (id) => `告知 ${id}`,
-	notRead: (titles) => `ゲームデータからまだ読み取っていない項目: ${titles}。「存在しない」という意味ではありません。`,
+	notRead: (titles) => `ゲームデータからまだ読み取っていない項目: ${titles}。${statesJa.notNone}`,
 	open: '分かっていないこと',
 	all: { landmark: 'ランドマークの一覧', tournament: '大会の一覧', tutorial: 'チュートリアルの一覧', announcement: '告知の一覧' },
 	button:
