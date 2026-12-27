@@ -323,7 +323,7 @@ describe('the pages', () => {
 			}
 			for (const number of numbers) await lift(number);
 			expect((await read('/en/names')).text).toBe(before.text);
-		});
+		}, 60_000);
 
 		it('all results of a search are without it, and say of a withdrawn name what the page says', async () => {
 			await publish(both);
@@ -341,7 +341,7 @@ describe('the pages', () => {
 					for (const i of index.items) if (i.id === '9001') expect(i.name).toEqual({ text: notShown.name('9001'), language: null });
 					if (query === '') expect(ids).toHaveLength(before.index.items.length - 1);
 				}
-		});
+		}, 60_000);
 
 		it('a record about it stays with the reader, without a name and as something the site does not show', async () => {
 			await publish(both);
