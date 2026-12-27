@@ -4,6 +4,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import GameText from './GameText.svelte';
 	import RecordText from './RecordText.svelte';
+	import TargetLink from './TargetLink.svelte';
 
 	let { role, page }: { role: WebGuildRole; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
@@ -18,4 +19,9 @@
 		<p class="part">{m.rolePermissions}</p>
 		<RecordText of={role} field="permissions" {page} />
 	{/if}
+	{#if role.items}
+		<p class="part">{page.m.recorded.roleItems}</p>
+		<ul class="links">{#each role.items.value?.items ?? [] as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+		<ClaimState block claim={role.items} {page} />
+	{:else if role.items === null}<p class="unknown">{page.m.nothingAbout(page.m.recorded.roleItems)}</p>{/if}
 </section>

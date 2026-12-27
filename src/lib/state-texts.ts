@@ -1,4 +1,5 @@
 import type { StateTexts } from './contracts/details.ts';
+import type { ShownIn } from './contracts/recorded.ts';
 import type { LabelRef } from './contracts/web.ts';
 
 type Lists = NonNullable<StateTexts['value']>;
@@ -20,4 +21,15 @@ export function groupStateTexts(lists: Lists): { numbers: number[]; levels: Stat
 		else groups.push({ key, numbers: [i + 1], levels: rows });
 	});
 	return groups.map(({ numbers, levels }) => ({ numbers, levels }));
+}
+
+/** Where a state stands: by list, with levels in a row as one. */
+export function placesInLists(shownIn: ShownIn[]): { list: number | null; from: number; to: number }[] {
+	const places: { list: number | null; from: number; to: number }[] = [];
+	for (const { list, level } of [...shownIn].sort((a, b) => (a.list ?? Infinity) - (b.list ?? Infinity) || a.level - b.level)) {
+		const last = places.at(-1);
+		if (last && last.list === list && last.to === level - 1) last.to = level;
+		else places.push({ list, from: level, to: level });
+	}
+	return places;
 }

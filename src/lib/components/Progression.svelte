@@ -4,6 +4,7 @@
 	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
+	import BeaconStates from './BeaconStates.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -36,6 +37,16 @@
 	};
 	/** On the page of a person, where somebody plans the way through all levels. */
 	const sums = $derived(listed ? null : pointsUpTo(progression.levels));
+	/** What only its own kind can have, and this release has no field for. */
+	const notInRelease = $derived(
+		[
+			festival && festival.period === undefined ? m.recorded.period : '',
+			progression.progressionKind === 'guild' && progression.beaconStates === undefined ? m.recorded.beaconStates : '',
+			isUnplaced(progression) && progression.character.state === 'not_given' && progression.friendLevels === undefined ? m.recorded.friendship : ''
+		]
+			.filter((w) => w !== '')
+			.join(m.search.between)
+	);
 	const textOf = (field: 'name' | 'title', level: number) => page.textOf(progression, field, levelPart(level));
 	const together = $derived(sameOnAllLevels(progression, page));
 	const isDescribed = (level: number) =>
@@ -68,6 +79,14 @@
 		{/if}
 	{/if}
 {/if}
+{#if festival?.period}
+	<p>
+		{m.recorded.period}: {#each festival.period.value ?? [] as { days, statedBy }, i (i)}{i > 0 ? ' / ' : ''}{m.recorded.days(days)} ({statedBy.map((s) => m.recorded.statedBy[s]).join(m.search.between)}){/each}
+		<ClaimState claim={festival.period} {page} />
+	</p>
+{/if}
+{#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
+{#if notInRelease}<p class="unknown">{m.questMap.notInRelease(notInRelease)}</p>{/if}
 {#if note}<p class="note">{note}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
@@ -119,6 +138,7 @@
 {:else}
 	{@render levels()}
 {/if}
+{#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}
 {#if aims.length > 0}
 	<h3>{m.backlinks.quest}</h3>

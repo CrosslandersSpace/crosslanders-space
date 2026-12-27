@@ -1,0 +1,115 @@
+/** The facts that exports got last, on their pages. */
+import { describe, expect, it } from 'vitest';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { placesInLists } from '../../src/lib/state-texts.ts';
+import { elements, textOf } from '../fixtures/html.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
+
+type Reader = Parameters<typeof openPage>[1];
+const main = async (path: string, reader?: Reader) => {
+	const { body } = await openPage(path, reader);
+	return { text: textOf(body).replace(/\s+/g, ' '), hrefs: elements(body, 'a').map((a) => a.attributes.href), lines: elements(body, 'p', 'li').map((e) => textOf(e).replace(/\s+/g, ' ').trim()) };
+};
+const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(`${title}:`)) ?? '';
+/** An export from before all of these. */
+const older = changed((copy) => {
+	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
+		for (const field of ['purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
+		if (e.type === 'guild_role') delete e.items;
+		delete e.festival?.period;
+	}
+});
+
+describe.each(['en', 'ja'] as const)('in %s', (locale) => {
+	const m = MESSAGES[locale];
+	const r = m.recorded;
+	const { reason, state } = m.systems;
+	it('an item has the names of its tags as candidates, and both if its settings differ', async () => {
+		const { lines, text } = await main(`/${locale}/items/1`);
+		const said = line(lines, r.trade);
+		for (const words of [r.tradeMark.tradable, r.tradeMark.not_tradable, state.candidate, reason.name_of_tag_only]) expect(said).toContain(words);
+		expect(text).toContain(r.tradeDiffers);
+		expect(text).toContain(r.tradeOpen);
+		expect(line(lines, r.cooperation)).toContain(reason.effect_not_confirmed);
+		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
+	});
+	it('an item without a mark is not called tradable or not', async () => {
+		const { text, lines } = await main(`/${locale}/items/2`);
+		for (const mark of Object.values(r.tradeMark)) expect(text).not.toContain(mark);
+		expect(text).toContain(r.trade);
+		expect(line(lines, r.purchase)).toContain(reason.no_condition_field_in_purchase_options);
+		expect(text).not.toContain(m.questMap.notInRelease('').slice(0, 12));
+	});
+	it('a guild names its states without the one that holds now', async () => {
+		const { text } = await main(`/${locale}/guide/guild`);
+		for (const words of [r.beaconStates, r.beaconNow, r.inList(1, m.details.stateLevels(1, 2))]) expect(text).toContain(words);
+		const roles = await main(`/${locale}/guide/guild?list=roles`);
+		expect(roles.hrefs.some((h) => h?.startsWith(`/${locale}/items/1?`))).toBe(true);
+		expect(roles.text).toContain(reason.numbers_not_understood);
+	});
+	it('a festival has a length from texts, and no dates', async () => {
+		const { text, lines } = await main(`/${locale}/guide/activities`);
+		const said = line(lines, r.period);
+		for (const words of [r.days(14), r.statedBy.announcement, r.statedBy.progression, reason.length_from_text_only, reason.single_run_not_stated]) expect(said).toContain(words);
+		expect(text).toContain(m.systems.festivalNote);
+		expect(text).toContain(m.systems.silent(r.periodOpen));
+	});
+	it('a tournament and a tutorial say where they tell about the activity', async () => {
+		const cup = await main(`/${locale}/guide/activities/17`);
+		expect(cup.text).toContain(r.activityNote);
+		expect(line(cup.lines, r.activityPart.participation)).toContain(r.seeAbove(m.guidance.entry));
+		expect(line(cup.lines, r.activityPart.rules)).toContain(r.inDescription);
+		expect(line(cup.lines, r.activityPart.rules)).toContain(r.numbers);
+		const tutorial = await main(`/${locale}/guide/help/18`);
+		expect(line(tutorial.lines, r.activityPart.rules)).toContain(r.inMessage(2));
+		expect(tutorial.text).toContain(r.hiddenText);
+		expect(tutorial.text).toContain(m.systems.silent([r.activityPart.participation, r.activityPart.rewards].join(m.search.between)));
+		// The export has the field, and says nothing about this one.
+		const other = await main(`/${locale}/guide/activities/16`);
+		expect(other.text).not.toContain(r.activity);
+	});
+	it('a landmark leads to general guidance, and does not take the box for the place of discovery', async () => {
+		const { text, hrefs } = await main(`/${locale}/guide/explore/15`);
+		for (const words of [r.names(3), reason.condition_not_stated_for_landmark, r.box('24 × 24 × 12'), r.boxOpen]) expect(text).toContain(words);
+		expect(hrefs).toContain(`/${locale}/guide/help/18`);
+	});
+	it('a quest calls the membership a candidate', async () => {
+		const said = line((await main(`/${locale}/guide/tasks/4`)).lines, r.member);
+		for (const words of [r.memberGate.cozy_club_member, r.memberOpen, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
+		expect((await main(`/${locale}/guide/quests/83`)).text).not.toContain(`${r.member}:`);
+	});
+	it('an older release says that it does not have them', async () => {
+		const says = async (path: string, ...titles: string[]) => {
+			const { text } = await main(`/${locale}/${path}`, older);
+			for (const title of titles) expect(text.split(m.questMap.notInRelease('').slice(0, 12)).slice(1).some((s) => s.includes(title)), `${path} ${title}`).toBe(true);
+			return text;
+		};
+		expect(await says('items/1', r.trade, r.cooperation, r.respawn)).not.toContain(r.marks);
+		await says('items/2', r.purchase);
+		await says('guide/tasks/4', r.member);
+		await says('guide/guild', r.beaconStates);
+		await says('guide/guild?list=roles', r.roleItems);
+		await says('guide/activities', r.period, r.friendship);
+		await says('guide/activities/17', r.activity);
+		await says('guide/help/18', r.activity);
+		const landmark = await main(`/${locale}/guide/explore/15`, older);
+		expect(landmark.text).toContain(m.guidance.notRead([m.guidance.location, m.guidance.discovery, m.guidance.facilities].join(m.search.between)));
+		expect((await main(`/${locale}/guide/explore`, older)).text).toContain(m.guidance.landmarks);
+	});
+});
+
+it('levels in a row are one place of a list', () => {
+	expect(placesInLists([{ list: 1, level: 3 }, { list: 0, level: 1 }, { list: 0, level: 0 }, { list: null, level: 4 }, { list: 1, level: 5 }])).toEqual([
+		{ list: 0, from: 0, to: 1 },
+		{ list: 1, from: 3, to: 3 },
+		{ list: 1, from: 5, to: 5 },
+		{ list: null, from: 4, to: 4 }
+	]);
+});
+it('a withdrawn thing that these facts name says only that it is not shown', async () => {
+	const { withoutWithdrawn } = await import('../../src/lib/contracts/conceal.ts');
+	const { sample } = await import('../../src/lib/server/read-model/sample.ts');
+	const left = JSON.stringify(withoutWithdrawn(sample.entities.filter((e) => ['13', '15'].includes(e.id)), [{ type: 'item', id: '1' }, { type: 'tutorial', id: '18' }]));
+	expect(left).not.toMatch(/"id":"1"|"id":"18"/);
+	expect(left.match(/not_shown/g)).toHaveLength(2);
+});

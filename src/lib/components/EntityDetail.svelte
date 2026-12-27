@@ -14,6 +14,7 @@
 	import GameText from './GameText.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
+	import ItemMarks from './ItemMarks.svelte';
 	import ItemParts from './ItemParts.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import ListsWith from './ListsWith.svelte';
@@ -108,7 +109,8 @@
 			parts.push(
 				[m.acquisition, entity.acquisition.length === 0 && waysClaims.length === 0],
 				[m.uses, entity.uses.length === 0],
-				[m.sell, entity.sell.length === 0]
+				[m.sell, entity.sell.length === 0],
+				[m.recorded.trade, entity.tradeMarks === null]
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
@@ -138,9 +140,17 @@
 					[m.questMap.guidance, entity.guideSteps === undefined],
 					[m.questMap.days, entity.calendarGuidance === undefined],
 					[m.people.speakers, entity.speakers === undefined],
-					[m.details.recipes, entity.recipeUnlocks === undefined]
+					[m.details.recipes, entity.recipeUnlocks === undefined],
+					[m.recorded.member, entity.memberGate === undefined]
 				])
-			: ''
+			: entity.type === 'item'
+				? titlesOf([
+						[m.recorded.trade, entity.tradeMarks === undefined],
+						[m.recorded.cooperation, entity.cooperation === undefined],
+						[m.recorded.purchase, entity.purchaseCondition === undefined && entity.acquisition.some((g) => g.kind === 'buy')],
+						[m.recorded.respawn, entity.respawn === undefined && !!entity.systems?.resource]
+					])
+				: ''
 	);
 	const classes = $derived(
 		entity.type === 'item'
@@ -195,11 +205,15 @@
 	{/if}
 	<ItemParts {entity} ways={entity.acquisition.length > 0 || waysClaims.length > 0} {page} />
 	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
-	{#if entity.systems}<ItemSystems systems={entity.systems} {waysListed} {giftsBelow} {page} />{/if}
+	<ItemMarks item={entity} {page} />
+	{#if entity.systems}<ItemSystems systems={entity.systems} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 	{#if entity.acquisition.length > 0 || waysClaims.length > 0}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}
 		{@render heading(group, m.method[group.kind])}
+		{#each group.kind === 'buy' ? (entity.purchaseCondition ?? []) : [] as claim, i (i)}
+			<p>{m.recorded.purchase}: <ClaimState {claim} {page} /></p>
+		{/each}
 		<ul>
 			{#each rows as { row: a, count, marks }, i (i)}
 				<li>
@@ -256,6 +270,12 @@
 			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
 			{#if entity.repeatWords}<QuestWords claim={entity.repeatWords} {page} />{/if}
 		</li>
+		{#if entity.memberGate}
+			<li>
+				{m.recorded.member}: {entity.memberGate.value ? `${m.recorded.memberGate[entity.memberGate.value]}${m.systems.space}${m.recorded.memberOpen}` : ''}
+				<ClaimState claim={entity.memberGate} {page} />
+			</li>
+		{/if}
 		{#if entity.refreshWords}
 			<li>{m.details.refresh}: <span class="unknown">{m.details.refreshOpen}</span> <QuestWords claim={entity.refreshWords} {page} /></li>
 		{/if}

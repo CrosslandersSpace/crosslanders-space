@@ -411,7 +411,7 @@ describe('what names a thing on another page', () => {
 		expect(await linksOf('/en/guide/quests/5')).toContain('/en/guide/tasks/4');
 	});
 	it('says how sure it is, and has what has no name in the list', () => {
-		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
+		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined, tradeMarks: null, cooperation: null }, null, 1)!;
 		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, condition: null, page: null }));
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
 		const wordOf = ({ id }: { id: string }) => (id === '12' ? page.wordOf({ type: 'tournament', id }) : { text: 'Cup', fallback: null });
