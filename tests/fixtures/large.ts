@@ -1,4 +1,5 @@
 /** An invented release of the size of a whole game, and what a load of any projection takes. */
+import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import type { EntityRef, Target, TextRow, WebEntity, WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { ImportReport } from '../../tools/importer/import.ts';
@@ -31,6 +32,8 @@ const PEOPLE = 300;
 export const AIMED = 400;
 /** Speaks in every quest. */
 export const SPEAKER = 20_000 + PEOPLE - 1;
+/** The first person has a progression with so many levels, each with a text about it, and so has the house. */
+export const LEVELS = 29;
 const aim = (i: number): WebQuest['objectives'][number] => ({
 	...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.objectives.length > 0)!.objectives[0]!,
 	target: to('character', 20_000 + (i % PEOPLE && i < AIMED + 2 ? 0 : 1 + (i % (PEOPLE - 1)))),
@@ -77,14 +80,25 @@ export function whole(gameVersion: string): WebProjection {
 			progressions: [],
 			rewards: []
 		})),
-		...many(PEOPLE, (i): WebEntity => ({ type: 'character', id: String(20_000 + i), giftAccept: null, gifts: null, progressions: [] })),
-		...many(RECIPES, (i): WebEntity => ({ type: 'recipe', id: String(30_000 + i), output: to('item', 1 + i), outputQuantity: none, options: [] }))
+		...many(PEOPLE, (i): WebEntity => ({ type: 'character', id: String(20_000 + i), giftAccept: null, gifts: null, progressions: i === 0 ? [to('progression', 40_000)] : [] })),
+		...many(RECIPES, (i): WebEntity => ({ type: 'recipe', id: String(30_000 + i), output: to('item', 1 + i), outputQuantity: none, options: [] })),
+		...(['character', 'house'] as const).map((progressionKind, i): WebEntity => ({
+			type: 'progression',
+			id: String(40_000 + i),
+			progressionKind,
+			character: progressionKind === 'house' ? none : to('character', 20_000),
+			levels: many(LEVELS, (l) => ({ level: l, points: none, rewards: null, unlocks: [], quests: [] }))
+		}))
 	];
 	const WORDS = ['Moss', 'Lamp', 'Reed', 'Straw', 'Oak', 'Clay', 'Bell'];
 	const texts = entities.flatMap(({ type, id }, i): TextRow[] => {
 		if (type === 'recipe' || isWithheld(i)) return [];
 		const ref = { type, id };
 		const name = `${WORDS[i % 7]} ${WORDS[(i >> 3) % 7]} ${i}`;
+		if (type === 'progression')
+			return many(LEVELS, (position) =>
+				LOCALES.map((locale): TextRow => ({ ref, part: { kind: 'level', position }, field: 'description', locale, text: `Words of level ${position} ${locale}` }))
+			).flat();
 		return [
 			...(['en', 'ja', 'de', 'fr'] as const).map((locale) => ({ ref, part: null, field: 'name' as const, locale, text: `${name} ${locale}` })),
 			{ ref, part: null, field: 'description' as const, locale: 'en' as const, text: 'Invented words about it. '.repeat(4) }
