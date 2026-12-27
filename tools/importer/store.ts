@@ -230,6 +230,11 @@ export async function rollbackRelease(
 }
 
 /** Final. Channels that showed the release show nothing until somebody chooses another one. */
+/** Removes the data and keeps the line and the log. `attempt`: of the load that was looked at. */
+export async function removeRelease(db: Database, release: string, attempt: number): Promise<void> {
+	await call(db, 'select ops.remove_release($1, $2)', [release, attempt]);
+}
+
 export async function withdrawRelease(db: Database, release: string, reason: string): Promise<void> {
 	await call(db, 'select ops.withdraw_release($1, $2)', [release, reason]);
 }

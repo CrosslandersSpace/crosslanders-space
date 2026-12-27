@@ -789,11 +789,11 @@ describe('without data', () => {
 		}
 	});
 
-	it('the frame of the page says so too, without details in the log', async () => {
+	it('the frame of the page says so too, and writes nothing itself', async () => {
 		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const reader = createStoreReader(() => Promise.reject(Object.assign(new Error('secret'), { code: 'ECONNREFUSED' })));
 		expect(await readRelease(reader)).toEqual({ release: null, outage: 'failed' });
-		expect(log.mock.calls).toEqual([['store not available: ECONNREFUSED']]);
+		expect(log.mock.calls).toEqual([]);
 		log.mockRestore();
 		expect(await readRelease(sampleReader)).toEqual({ release: null, outage: null });
 	});

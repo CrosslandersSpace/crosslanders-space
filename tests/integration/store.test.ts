@@ -404,14 +404,20 @@ describe('access', () => {
 	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'reference', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
 	const OPS = ['active_release', 'import_event', 'release', 'text_state'].map((t) => `ops.${t}`);
 	const MATRIX: Record<Role, { read: string[]; execute: string[] }> = {
-		anon: { read: GAME, execute: ['game.release_state', 'game.visible_release'] },
+		anon: { read: GAME, execute: ['game.release_mark', 'game.release_state', 'game.visible_release'] },
 		space_importer: {
 			read: [...GAME, ...OPS],
-			execute: ['ops.activate_preview', 'ops.begin_release', 'ops.fail_release', 'ops.promote_release', 'ops.stage_rows']
+			execute: [
+				'ops.activate_preview', 'ops.begin_release', 'ops.fail_release', 'ops.held_rows', 'ops.promote_release',
+				'ops.release_to_return_to', 'ops.stage_rows'
+			]
 		},
 		space_operator: {
 			read: [...GAME, ...OPS],
-			execute: ['ops.approve_release', 'ops.publish_release', 'ops.rollback_release', 'ops.withdraw_release']
+			execute: [
+				'ops.approve_release', 'ops.held_rows', 'ops.publish_release', 'ops.release_to_return_to', 'ops.remove_release',
+				'ops.rollback_release', 'ops.withdraw_release'
+			]
 		}
 	};
 	const OURS = `n.nspname in ('ops', 'staging', 'game')`;
