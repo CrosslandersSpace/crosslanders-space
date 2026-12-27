@@ -25,6 +25,7 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import { projectGuidance } from './guidance.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
+import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
 	isQuestKindWord,
@@ -47,6 +48,9 @@ const KEY_PROBLEM = {
 	unfinished: 'key_unfinished_in_english',
 	internal_text: 'key_internal_in_english'
 } as const satisfies Record<NonNullable<TextStateRow['displayState']>, string>;
+
+/** That a text is not there or that this site cannot read it: no evidence that it is unfinished or internal. */
+const UNREADABLE: ReadonlySet<string> = new Set(['empty', 'damaged_markup', 'unfilled_placeholder']);
 
 /** Before the export's word for a kind of quest: the key of what the game calls it. */
 const KIND_KEY = 'UI_QuestType_';
@@ -99,7 +103,7 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 	if (/^[A-Za-z0-9]+(_[A-Za-z0-9]+)+$/.test(text.trim())) return 'looks_like_internal_name';
 	if (hasClientMarkup(text)) return 'damaged_markup';
 	// The export does not say what fills a placeholder; its name is internal.
-	if (/\{[^{}]*\}/.test(text)) return 'unfilled_placeholder';
+	if (/\{[^{}]*\}/.test(text) || hasFormat(text)) return 'unfilled_placeholder';
 	return null;
 }
 
@@ -737,7 +741,7 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	/** Datasets whose texts may keep gaps that nobody can fill here. A name never does. */
+	/** Datasets whose texts may keep gaps that nobody can fill here. A name with a gap is an ordinary name. */
 	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.
 	const internalKeys = new Set<string>();
@@ -751,7 +755,7 @@ export function project(
 			if (
 				t.key !== null &&
 				(t.display_state === 'unfinished' ||
-					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(t.text))))
+					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(nameOfOne(t.text) ?? t.text))))
 			)
 				unfinishedKeys.add(t.key);
 
@@ -761,7 +765,7 @@ export function project(
 	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
 	const templates: TemplateRow[] = [];
 	const rows: TextRow[] = [];
-	/** Things with a name that is not shown in at least one language. */
+	/** Things with a name that is unfinished or internal in at least one language. That we cannot read one is no such reason. */
 	const namesWithheld = new Set<string>();
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
@@ -777,11 +781,14 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const clean = plainText(t.text, locale);
+			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title');
+			const plain = plainText(t.text, locale);
+			const one = isName ? nameOfOne(plain) : null;
+			const clean = one === null ? plain : showGaps(one, locale);
 			const gaps = splitGaps(clean);
 			// Hints, texts of roles and of the guidance records keep their gaps; what is left between them is checked like any text.
 			const isTemplate =
-				(t.dataset === 'objectives' || t.dataset === 'guild_roles' || (withGaps.has(t.dataset) && t.field !== 'name')) && gaps.length > 1;
+				!isName && (t.dataset === 'objectives' || t.dataset === 'guild_roles' || withGaps.has(t.dataset)) && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
 			const textState = t.text_state ?? null;
 			const displayState =
@@ -795,8 +802,8 @@ export function project(
 							: null);
 			const ownProblem = textState ?? (isTemplate
 				? textProblem(gaps.map((s, i) => (i % 2 ? ' ' : s)).join('') || '-')
-				: (textProblem(clean) ??
-					(internalNames.has(clean) ? 'looks_like_internal_name' : null)));
+				: (textProblem(one === null ? clean : wordsOf(one)) ??
+					(internalNames.has(one === null ? clean : wordsOf(one)) ? 'looks_like_internal_name' : null)));
 			const problem = ownProblem ?? (displayState && KEY_PROBLEM[displayState]);
 			if (questKind) {
 				if (problem) withhold(problem);
@@ -836,7 +843,7 @@ export function project(
 			}
 			if (problem) {
 				withhold(problem);
-				if (field === 'name' && problem !== 'empty')
+				if (field === 'name' && (textState || displayState || !UNREADABLE.has(problem)))
 					for (const { ref, part } of targets) if (part === null) namesWithheld.add(ref.id);
 				if (textState || displayState)
 					for (const target of targets)

@@ -25,6 +25,7 @@
 	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
+	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -90,6 +91,7 @@
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
+		{#if word && hasNameGap(word.text)}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}

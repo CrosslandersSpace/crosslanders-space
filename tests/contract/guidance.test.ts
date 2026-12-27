@@ -126,13 +126,14 @@ describe('landmarks, tournaments, tutorials and announcements', () => {
 		]);
 	});
 
-	it('never have a name with a gap', async () => {
+	it('show the gap in a name, without what the files call it', async () => {
 		const { projection, report } = await load((f) => {
 			for (const t of f.datasets['localization/en']!) if (t.dataset === 'landmarks') t.text = 'Mill of {IntOwner}';
 		});
 		const own = [...projection!.texts, ...projection!.templates].filter((t) => t.ref.type === 'landmark' && t.locale === 'en');
-		expect(own).toEqual([]);
-		expect(report.withheldTexts).toMatchObject({ unfilled_placeholder: 1 });
+		expect(own.map((t) => 'text' in t && t.text)).toEqual(['Mill of [filled in by the game]']);
+		expect(report.withheldTexts).not.toHaveProperty('unfilled_placeholder');
+		expect(JSON.stringify(projection)).not.toContain('IntOwner');
 	});
 });
 
