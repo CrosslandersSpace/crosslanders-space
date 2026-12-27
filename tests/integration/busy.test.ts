@@ -163,4 +163,17 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 		expect(performance.now() - start).toBeLessThan(3_000);
 		await connection.close();
 	}, 30_000);
+
+	it('sends nothing once the time is up, however fast the answer would be, and still ends the transaction', async () => {
+		await pooler.released();
+		const { abandoned } = pooler;
+		const connection = await connectTo(pooler.url, limits)();
+		await connection.query('begin');
+		await new Promise((resolve) => setTimeout(resolve, limits.all + 50));
+		for (let i = 0; i < 200; i++) await expect(connection.query('select 1')).rejects.toThrow('Query read timeout');
+		await connection.close();
+		await pooler.released();
+		expect(pooler.abandoned).toBe(abandoned);
+		expect((await ask(page('item'))).status).toBe(200);
+	}, 30_000);
 });
