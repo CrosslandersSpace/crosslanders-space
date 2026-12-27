@@ -6,6 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import RecordOpen from './RecordOpen.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -17,6 +18,7 @@
 	const uncounted = $derived(
 		new Set((record.type === 'collection' ? record.items ?? [] : []).flatMap((t) => (t.state === 'resolved' && !page.wordOf(t.ref) ? [t.ref.id] : []))).size
 	);
+	const marked = $derived(record.type === 'collection' && (record.items ?? []).some((t) => t.state === 'resolved' && page.wordOf(t.ref)));
 	const OPEN_LIMIT = 5;
 	const marks = $derived(record.type === 'shop' ? listMarks(record.stock.map((offer) => offer.costs)) : []);
 </script>
@@ -66,6 +68,7 @@
 		{#if own && record.items?.length}
 			<!-- What the reader has of it. The whole is known only if every member is. Those whose name is not shown are left out. -->
 			<ul class="note" data-share={record.items.every((t) => t.state === 'resolved') ? 'whole' : 'part'} data-uncounted={uncounted} hidden></ul>
+			{#if marked}<RecordOpen collection={{ id: record.id, uncounted }} {page} />{/if}
 		{/if}
 		{#if record.rewards}
 			<h3>{m.rewards}</h3>

@@ -75,3 +75,13 @@ export const thingsWith = (things: Things, axis: RecordAxis, { type, category }:
 	[...things.values()]
 		.filter((t) => !t.withheld && t.axes.includes(axis) && (type === null || t.ref.type === type) && (category === null || t.categories.includes(category)))
 		.map((t) => t.ref);
+
+/** Two lists that are never one: what the reader has said no to, and what nothing is noted about. */
+export type Open = { no: RecordRef[]; none: RecordRef[] };
+/** Of these things, each once and in their order. */
+export function openOf(records: readonly OwnRecord[], axis: RecordAxis, things: readonly RecordRef[]): Open {
+	const known = new Map(records.map((r) => [keyOf(r), r]));
+	const unique = [...new Map(things.map((ref) => [keyOf(ref), ref])).values()];
+	const answered = (answer: boolean | undefined) => unique.filter((ref) => known.get(keyOf(ref))?.[axis] === answer);
+	return { no: answered(false), none: answered(undefined) };
+}

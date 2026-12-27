@@ -58,6 +58,20 @@ export const recordsEn = {
 	/** Between two sentences. */
 	stop: '. ',
 	under: (percent: string) => `under ${percent}`,
+	open: {
+		title: 'Noted as “no”, and nothing noted',
+		question: 'Question',
+		note: 'How a thing can be obtained, as far as it is known, is on its page. That a thing stands here does not mean that it can be obtained.',
+		no: (answer: string) => `Noted by you: ${answer}`,
+		none: (axis: string) => `Nothing noted about: ${axis}`,
+		noneNote: 'You have not answered this question for these things. The site does not know whether you have them.',
+		count: (n: number) => (n === 1 ? '1 thing' : `${n} things`),
+		/** Of everything, because nothing is said about their categories. */
+		withheld: (n: number) => `In neither list, whatever the category, because the name is not shown on this site: ${n}`,
+		withheldHere: (n: number) => `In neither list, because the name is not shown on this site: ${n}`,
+		gone: (n: number) => `Noted as “no”, but not in the present game data: ${n}. You find them among your records.`,
+		noNames: 'The names cannot be loaded right now, and without them there is no list of all things. Close this and open it again to try once more.'
+	},
 	overview: {
 		title: 'What I have noted',
 		loading: 'The names are being loaded.',
@@ -178,6 +192,19 @@ export const recordsJa: typeof recordsEn = {
 	notCounted: (n) => `名称を表示していないため、数えていないもの: ${n}件`,
 	stop: '。',
 	under: (percent) => `${percent}未満`,
+	open: {
+		title: '「いいえ」と記録したものと、未入力のもの',
+		question: '項目',
+		note: '入手方法は、分かっている範囲で各ページにあります。ここにあるものが入手できるとは限りません。',
+		no: (answer) => `自分で記録した内容: ${answer}`,
+		none: (axis) => `未入力の項目: ${axis}`,
+		noneNote: 'この項目にまだ答えていない対象です。持っているかどうかは、このサイトには分かりません。',
+		count: (n) => `${n}件`,
+		withheld: (n) => `このサイトで名称を表示していないため、分類にかかわらず、どちらの一覧にも含めていないもの: ${n}件`,
+		withheldHere: (n) => `このサイトで名称を表示していないため、どちらの一覧にも含めていないもの: ${n}件`,
+		gone: (n) => `「いいえ」と記録していて、現在のゲームデータにないもの: ${n}件。記録の一覧で確認できます。`,
+		noNames: '現在、名称を読み込めないため、一覧を表示できません。いったん閉じて開き直すと、もう一度読み込みます。'
+	},
 	overview: {
 		title: '記録した内容',
 		loading: '名称を読み込んでいます。',
