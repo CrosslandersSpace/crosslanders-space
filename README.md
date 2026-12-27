@@ -104,7 +104,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 ## Articles
 
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
-- `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
+- `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided, see “Where articles are kept”. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
 - Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
 - A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. Labels are compared by their English word, because their numbers change with every release; a fact with a label that has none cannot be compared, and its text is not shown. `blocksToReview` lists such blocks for the editors, see below.
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
@@ -112,7 +112,36 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
 - An article about the world and the story (`/guide/world`) can have steps, in an order and a number of its own. A section of a step is on the page only if the reader has chosen that step or a later one. What is not chosen is not looked up, so it is in no part of the answer; the articles are in no search. The title and the summary of an article, its sections without a step and the names of its steps are seen by everybody, and their editors have to keep them free of spoilers. IDs are seen too.
 - The pages make no chapter and no order of the story out of the data.
-- `npm run articles:review -- <package directory> [articles.json]` lists the parts of articles that an export changes. It prints IDs and codes only, and writes nothing.
+- `npm run articles:review -- <package directory> [articles.json | folder]` lists the parts of articles that an export changes. It prints IDs and codes only, and writes nothing.
+
+### Where articles are kept
+
+The place where approved articles are stored for good is a choice of the Owner. What does not depend on it is here: `server/editorial/stored.ts` has the contract of such a place (`ArticleStore`) and the rules for what readers see of it. **The site uses none yet**: `src/hooks.server.ts` still has `noArticles` beside a release.
+
+A store only gives back everything that is in it: for each article its revisions, each with a structure and the words of its languages, and its decisions in the order in which they were made. The rules are the same for every store:
+
+- Two decisions are needed, and neither stands for the other: the **approval** of the words in one language, and the **publication** of the revision. A decision is about one content, which it names by a digest (`contentOf`). If something is changed afterwards, the decision is not one about that.
+- The newest revision that was ever published is shown, with the languages that are approved. The published one stays while the next one is written and approved.
+- The approval of a translation is one of the structure, the original and the translation together. A corrected original takes the translations with it until they are read again. A translation of an older revision is only called out of date; its words do not leave the store.
+- A **withdrawal** is a decision too, and holds whatever the content is. Without the publication or the approval of the original there is nothing of the article, and **no older revision comes back** instead: what it says may be the reason. To go back to it, publish it as a new revision.
+- What cannot be read is left out. If a decision cannot be read, the whole article is, because it may be a withdrawal. A place that does not answer is an outage (503), and never “there are no articles”.
+- `openArticles(store)` is for **one request**: it reads once, so a page is of one moment. Its `mark` is a digest of everything that readers may see. Kept pages have it in their key, see below.
+
+A new store is added to `PLACES` in `tests/fixtures/article-store.ts`, and has to pass `tests/contract/article-store.test.ts`. There is one for a folder on this machine, `tools/editorial/folder.ts`, for the tools and the tests. The site cannot use it, because it runs where there are no folders. It refuses a folder in any repository.
+
+```
+<article>/<revision>/article.json          the structure: view, place or topic and steps, summary, sections
+<article>/<revision>/words.<locale>.json   title, titles, texts, steps
+<article>/decisions.jsonl                  one in each line, the newest last; `at` and `by` may be added
+
+{"revision":1,"about":"approval","locale":"ja","given":true,"content":"<digest>"}
+{"revision":1,"about":"publication","given":true,"content":"<digest of the original>"}
+{"revision":1,"about":"publication","given":false}
+```
+
+`npm run articles:list -- <folder>` says what readers may see of each article, and prints the digest of everything that can be decided about. It writes no decision: that is done by hand, by who decides.
+
+Not here: a register of what each sentence is based on and of the rights to it, a screen for the editors, and a check of who made a decision.
 
 ## Rules of the import
 
@@ -348,7 +377,7 @@ Still to be decided, because no setting in this repository controls it:
 
 ### A limit for each caller
 
-Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts` says how often one caller may, and `cloudflare.config.ts` declares it as two rate limiting bindings in the modes `store` and `store-kept`. Every other build has no limit. **The numbers are a proposal, not a decision.**
+Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts` says how often one caller may, and `cloudflare.config.ts` declares it as two rate limiting bindings in the modes `store` and `store-kept`. Every other build has no limit. **The numbers are a proposed default, not a decision:** CTRL has to settle them before a deployment.
 
 | Count | For | Proposed |
 | --- | --- | --- |
@@ -359,6 +388,7 @@ Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts
 - **It does not replace more connections.** Many callers at once reach the same point, each within the limit. Two periods can also meet.
 - **Only what is made is counted.** A kept page, the answer 304, and every page without a search cost nothing, also for a program that follows links: no view and no record is counted. It can come to a search through a link with a category, and `429` with `Retry-After` is what tells it to slow down.
 - **Who a caller is.** There are no accounts and no cookies, so only the address of the connection (`CF-Connecting-IP`, which Cloudflare sets) tells two callers apart. Of an IPv6 address it is the first half, because one device can have all addresses of the other half. The site stores and logs neither; the count gets a SHA-256 digest. This does not make it anonymous: who has the digest can try all addresses. Cloudflare's documentation advises against addresses, because many people can share one. That is why the limit is far above what one reader does, why it is over soon, and why the page says that others count too. As soon as there are accounts, a reader with one should be counted by it.
+- **Pages with articles have no limit.** They search for nothing: such a page reads the store of the articles once and the records that its articles name, about as much as the page of a record. They go through the same `answer` as every page, so a refusal, an outage of the articles and a page that is not kept all say `no-store`. If the store that is chosen for the articles takes much longer to read than a record, this has to be measured again.
 - **What a refused caller gets.** 429, `Retry-After` and `no-store`, without a question to the store and without a record of a failure. A page says so in each of the 13 languages (`src/lib/messages-refused.ts`; no native speaker has read them yet). A script gets a short answer and leaves what the page shows as it is.
 - **A count that fails refuses nobody.** Without `CF-Connecting-IP` all callers share one count: a zone must not have the setting “Remove visitor IP headers” on.
 - **Documented by Cloudflare** ([Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), read on 2026-12-27): the period is 10 or 60 seconds; each location counts for itself; the count is approximate and more calls can get through; a refused call is not counted; bindings with the same `namespace_id` in one account share a count, so 1001 and 1002 must be used for nothing else.
@@ -387,6 +417,7 @@ Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts
 | `store_login` | the login or the certificate |
 | `store_refused` | a question was refused: a migration that is missing, or a right |
 | `store_failed` | anything else of the store |
+| `articles` | the place of the articles does not answer. No page uses one yet |
 | `page` | an error in the code, at `place` |
 | `cache` | the kept pages cannot be read or written. The page was sent |
 
@@ -428,7 +459,7 @@ All pages of one release are the same for everyone, so a finished page can be ke
 - **No searches.** An address with `q`, `category`, `method` or `type` is outside of all this and says `no-store`: the keys would be a record of the searches, and there is no limit to them.
 - **Only known addresses.** The key is made from the values that were read. An address with anything else in it, or written in another way, has nothing to do with kept pages: it says `no-store`. What is not known may be a choice that a page got later, and the kept page is one without it. `page-address.ts` has to learn a choice before it is kept, and only learns those where a wrong value is a page that is not there: the list, the part of the guide, and the article with its step, so that a page with more of the story is never the answer to a reader who did not ask for it. The way back (`from`, which can have a search in it) and the conditions of the lists are not among them.
 - **Browsers ask again**: `no-cache` with an `ETag`, which is the key. The answer 304 comes only after the question to the store.
-- **Nothing else that changes.** An article is part of the build (`inBuild` in `src/lib/server/editorial/source.ts`), so a new one is a new key. A page with an article from anywhere else is not kept, or a withdrawn approval would stay visible.
+- **Nothing else that changes.** An article is part of the build (`inBuild` in `src/lib/server/editorial/source.ts`), so a new one is a new key. Articles from anywhere else have a `mark`, which is part of the key: it is asked for before the kept page is looked for and once more after it was fetched, so a withdrawn approval is gone with the next request. A page with articles that have no mark, or of a view that is not known to show articles (`WITH_ARTICLES` in `page-address.ts`), is not kept.
 - **Nothing depends on the reader.** A page that sets a cookie, `cache-control` or any header not known here is not kept. As soon as a page shows something of an account, it must say `private`.
 - A place for pages that fails, is damaged or takes longer than a second is treated as empty, and recorded. The page is sent.
 

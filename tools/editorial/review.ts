@@ -3,12 +3,14 @@
  * Reads two things and writes nothing. It prints IDs and codes, never words of an article or of the game.
  * Exit code: 0 nothing to read, 1 something to read or an article with a mistake, 2 the export is not accepted, 64 wrong use.
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { problemsOf, type Article } from '../../src/lib/contracts/articles.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
 import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { shownOf } from '../../src/lib/server/editorial/stored.ts';
 import { importPackage } from '../importer/import.ts';
+import { folderStore } from './folder.ts';
 
 const REASONS = {
 	changed: 'the fact is another one than when the article was approved; the part is not shown',
@@ -17,6 +19,10 @@ const REASONS = {
 };
 
 async function readArticles(file: string): Promise<Article[]> {
+	if ((await stat(file)).isDirectory()) {
+		const { articles } = await folderStore(file).read();
+		return (await Promise.all(articles.map(shownOf))).flatMap(({ article }) => article ?? []);
+	}
 	const read: unknown = JSON.parse(await readFile(file, 'utf8'));
 	if (!Array.isArray(read)) throw new Error();
 	return read as Article[];
@@ -24,9 +30,10 @@ async function readArticles(file: string): Promise<Article[]> {
 
 async function run([directory, file, ...rest]: string[]): Promise<number> {
 	if (!directory || directory.startsWith('-') || rest.length > 0) {
-		console.error(`Usage: npm run articles:review -- <package directory> [articles.json]
+		console.error(`Usage: npm run articles:review -- <package directory> [articles.json | folder of articles]
 
-Without a file it takes the invented samples of this repository, drafts included.`);
+Of a folder it takes what readers may see. npm run articles:list says what else is in it.
+Without either it takes the invented samples of this repository, drafts included.`);
 		return 64;
 	}
 	let articles: Article[];

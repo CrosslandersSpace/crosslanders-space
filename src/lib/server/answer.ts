@@ -1,5 +1,6 @@
 import { LIMITS } from '../limits.ts';
 import { limitedAs, type Allowed } from './callers.ts';
+import type { WatchedArticles } from './editorial/source.ts';
 import { failureOf, type Failure, type FailureRecord } from './failures.ts';
 import { pageAddress, viewName } from './page-address.ts';
 import type { Reader, StoreReader } from './read-model/reader.ts';
@@ -30,8 +31,7 @@ type Tools = {
 	pages: Pages | null;
 	/** Of this build of the site: another one makes other pages. */
 	build: string;
-	/** The page was made with something that neither the build nor the release tells apart. */
-	outside: () => boolean;
+	articles: WatchedArticles;
 	/** Runs behind the answer. */
 	later: (task: Promise<unknown>) => void;
 	record: (record: FailureRecord) => void;
@@ -61,7 +61,7 @@ const pageOf = ({ html, type, link }: Kept) => new Response(html, { headers: { '
 /** Answers one request. The rules for kept pages are in the README, "Kept pages". */
 export async function answer(asked: Asked, makeAny: () => Promise<Response>, tools: Tools): Promise<Answer> {
 	const { request } = asked;
-	const { reader, pages, later } = tools;
+	const { reader, pages, articles, later } = tools;
 	const store = isStore(reader) ? reader : null;
 	const start = Date.now();
 	const record = (failure: Failure, status: number, more: Partial<Pick<FailureRecord, 'code' | 'place'>> = {}) =>
@@ -97,19 +97,27 @@ export async function answer(asked: Asked, makeAny: () => Promise<Response>, too
 		const release = address && (await store!.published().catch(() => null));
 		if (!release || (address.release !== null && address.release !== release.id)) return unkept();
 
-		const key = await digest([tools.build, release.mark, address.address]);
+		// Articles from outside of the build change without it. Without an answer the page says why.
+		const outside = address.articles && !articles.inBuild;
+		const mark = outside ? await articles.mark().catch(() => null) : null;
+		if (outside && mark === null) return unkept();
+
+		const key = await digest([tools.build, release.mark, address.address, ...(mark === null ? [] : [mark])]);
 		const tag = `"${key}"`;
 		if (names(request.headers.get('if-none-match'), tag)) return { response: new Response(null, { status: 304 }), tag };
 
 		const kept = await within(PATIENCE, () => pages!.get(key))
 			.then((text) => (text === null ? null : (JSON.parse(text) as Kept)))
 			.catch(() => ((cacheFailed = true), null));
-		// The release may have been withdrawn while the page was fetched.
-		if (kept) return (await store!.unchanged()) ? { response: pageOf(kept), tag } : unkept();
+		// The release or an article may have been withdrawn while the page was fetched.
+		const unchanged = async () => (mark === null || (await articles.unchanged().catch(() => false))) && store!.unchanged();
+		if (kept) return (await unchanged()) ? { response: pageOf(kept), tag } : unkept();
 
 		const made = await make();
 		const complete = made.status === 200 && store!.whole()?.mark === release.mark;
-		if (!complete || tools.outside() || [...made.headers.keys()].some((name) => !KNOWN.has(name)))
+		// An article on a page that is not known for them: the key does not tell which.
+		const untold = mark === null && articles.outside();
+		if (!complete || untold || [...made.headers.keys()].some((name) => !KNOWN.has(name)))
 			return { response: made, tag: null };
 		const page: Kept = {
 			html: await made.text(),
@@ -138,7 +146,8 @@ export async function answer(asked: Asked, makeAny: () => Promise<Response>, too
 	if (store?.failure) {
 		const { failure, code } = failureOf(store.failure);
 		record(failure, status, { code });
-	} else if (broken || status >= 500) record('page', status, broken ?? {});
+	} else if (articles.failed()) record('articles', status);
+	else if (broken || status >= 500) record('page', status, broken ?? {});
 	else if (cacheFailed) record('cache', status);
 	return result;
 }

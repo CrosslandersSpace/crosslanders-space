@@ -6,8 +6,11 @@ import { LIMITS } from '../../src/lib/limits.ts';
 import { REFUSED } from '../../src/lib/messages-refused.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { callerOf, countIn, limitedAs, type Counter } from '../../src/lib/server/callers.ts';
+import { openArticles, type ArticleStore } from '../../src/lib/server/editorial/stored.ts';
+import { setHeaders } from '../../src/lib/server/headers.ts';
 import { createStoreReader, sampleReader } from '../../src/lib/server/read-model/reader.ts';
 import config from '../../cloudflare.config.ts';
+import { invented, memoryPlace, publish, withdrawal } from '../fixtures/article-store.ts';
 import { counters } from '../fixtures/counters.ts';
 import { visit } from '../fixtures/visit.ts';
 
@@ -167,5 +170,33 @@ describe('a caller who has to wait', () => {
 		expect(calls.length).toBe(before);
 		// What the count is given is no address.
 		for (const { key } of calls) expect(key).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('still reads articles, whose answers are kept by nobody without a tag, an outage of them too', async () => {
+		const place = await memoryPlace();
+		let read = 0;
+		const kept: ArticleStore = { read: () => (read++, place.store.read()) };
+		const open = async (address: string) => {
+			const got = await visit(address, sampleReader, { allowed: refused, articles: openArticles(kept) });
+			setHeaders(got.headers, { dev: false, tag: got.tag, view: 'G01' });
+			expect(got.headers.get('cache-control'), address).toBe('no-store');
+			expect(got.headers.get('etag'), address).toBeNull();
+			return got;
+		};
+		const GUIDE = '/en/guide/start?place=village';
+		await publish(place, 'kept-one', invented(1, 'Kept sentence', ['ja', 'en']));
+		const shown = await open(GUIDE);
+		expect([shown.status, shown.html.includes('Kept sentence')]).toEqual([200, true]);
+		await place.decide('kept-one', withdrawal(1));
+		expect((await open(GUIDE)).html).not.toContain('Kept sentence');
+		expect((await open('/en/guide/world?article=kept-one')).status).toBe(404);
+		await place.lose();
+		const lost = await open(GUIDE);
+		expect(lost).toMatchObject({ status: 503, records: [{ failure: 'articles' }] });
+		expect(lost.html).toContain(MESSAGES.en.articles.unreachable);
+		// Who has to wait costs the store of the articles nothing either.
+		read = 0;
+		expect((await open('/en/search?q=a')).status).toBe(429);
+		expect(read).toBe(0);
 	});
 });

@@ -78,7 +78,7 @@ export type WorldArticle = Content & {
 };
 export type Article = GuideArticle | WorldArticle;
 
-const ID = /^[a-z][a-z0-9-]{0,63}$/;
+export const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const ENTITY_ID = /^[1-9][0-9]{0,15}$/;
 const isRef = (ref: EntityRef) => ENTITY_TYPES.includes(ref.type) && ENTITY_ID.test(ref.id);
 

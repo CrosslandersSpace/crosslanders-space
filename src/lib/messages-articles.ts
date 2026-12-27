@@ -18,6 +18,8 @@ type ArticleMessages = {
 	/** `language`: of the words that are shown instead. */
 	translation: Record<TranslationState, (language: string) => string>;
 	inReview: Record<Extract<ShownBlock, { kind: 'in_review' }>['because'], string>;
+	/** The place of the articles does not answer. */
+	unreachable: string;
 	field: Record<FactField, string>;
 	fromData: string;
 	noValue: Record<'unknown' | 'not_read' | 'not_given', string>;
@@ -62,6 +64,7 @@ export const articlesEn: ArticleMessages = {
 		changed: 'The game data for this part has changed. The part is being checked.',
 		gone: 'The current data does not have what this part is about. The part is being checked.'
 	},
+	unreachable: 'The articles cannot be reached right now. This says nothing about their content. Please try again later.',
 	field: {
 		'quest.giver': 'Given by',
 		'quest.accept_condition': 'Conditions to accept',
@@ -112,6 +115,7 @@ export const articlesJa: ArticleMessages = {
 		changed: 'この部分に関わるゲームデータが変わったため、内容を確認中です。',
 		gone: 'この部分で扱う対象が現在のデータにないため、内容を確認中です。'
 	},
+	unreachable: '現在記事を取得できません。記事の内容とは関係ありません。時間をおいてもう一度お試しください。',
 	field: {
 		'quest.giver': '依頼主',
 		'quest.accept_condition': '受注条件',

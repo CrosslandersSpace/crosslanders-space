@@ -12,5 +12,5 @@
 {#if page.error?.wait}
 	<TooMany {locale} wait={page.error.wait} {m} />
 {:else}
-	<Failure status={page.status} outage={page.error?.outage} notShown={page.error?.notShown} {m} />
+	<Failure status={page.status} outage={page.error?.outage} notShown={page.error?.notShown} noArticles={page.error?.noArticles} {m} />
 {/if}

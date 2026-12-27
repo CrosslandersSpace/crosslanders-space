@@ -8,8 +8,10 @@ import { LIMITS } from './src/lib/limits.ts';
  * The mode `store-kept` also declares the place for kept pages, a namespace of Workers KV. A deployment in
  * that mode may make one, so it needs the approval of the Owner like everything outside this machine.
  *
- * Both also count the calls of one caller for what is a lot of work. The numbers are in `src/lib/limits.ts`. A
- * namespace is a number that must be used for nothing else in the account.
+ * Both also count the calls of one caller for what is a lot of work. The numbers (3 and 8 in 10 seconds) are in
+ * `src/lib/limits.ts`. They are a proposed default, which CTRL has to settle before a deployment. Before the first
+ * one it also has to be checked in the account that nothing else uses the namespaces 1001 and 1002: a namespace
+ * that is used twice is one count for both.
  */
 const STORE = { SPACE_DATABASE: { type: 'secret' } };
 const COUNTED = Object.fromEntries(

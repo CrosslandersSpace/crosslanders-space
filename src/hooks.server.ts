@@ -53,7 +53,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 				refuse: () => (locals.data = refusedReader),
 				pages: openPages(),
 				build: version,
-				outside: articles.outside,
+				articles,
 				later: waitUntil,
 				record: writeRecord,
 				broken: () => locals.broken ?? null

@@ -1,5 +1,6 @@
 /**
  * How often one caller may ask for an answer that is a lot of work. **A proposal: the numbers are not decided yet.**
+ * They are the default until CTRL settles them, which has to be before a deployment. Nothing else waits for it.
  * `cloudflare.config.ts` declares them as rate limiting bindings, and every place that needs them reads them here.
  *
  * Cloudflare counts in each of its locations for itself and approximately, so more can get through. The period can
