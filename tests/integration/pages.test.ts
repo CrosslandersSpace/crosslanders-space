@@ -331,7 +331,13 @@ describe('the filters of the lists', () => {
 		shops: ['G06', null],
 		resources: ['G07', 'resources'],
 		harvest: ['G07', 'harvest'],
-		sales: ['G06', 'sales']
+		sales: ['G06', 'sales'],
+		buildings: ['G08', 'buildings'],
+		offerings: ['G09', 'offerings'],
+		tournaments: ['G10', 'tournaments'],
+		landmarks: ['G11', 'landmarks'],
+		emotes: ['G12', 'emotes'],
+		tutorials: ['G13', 'tutorials']
 	};
 
 	it('find the same in the store and in the memory', async () => {

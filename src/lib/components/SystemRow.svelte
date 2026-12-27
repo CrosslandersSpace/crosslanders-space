@@ -34,18 +34,13 @@
 			claim ? [{ title, labels: claim.value, claim }] : []
 		)
 	];
-	const nameless = $derived(page.nameOf(of) === null);
 </script>
 
 <li>
 	<div>
 		<TargetLink target={{ state: 'resolved', ref: of }} {page} />
-		<!-- Several entries without a name, or with the same, would look like one. -->
-		{#if nameless && page.pathOf(of)}
-			<!-- Without a name there is no link above, but there is a page. -->
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-			<a href={page.pathOf(of)}>{m.numberHere(of.id)}</a>
-		{:else if nameless || twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
+		<!-- Several entries with the same name would look like one. -->
+		{#if twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
 		{#each resource as r, i (i)}
 			<p>
 				{#if resource.length > 1}{m.variant(i + 1)}:{/if}
@@ -64,7 +59,7 @@
 				<ClaimState claim={h.tool} {said} {page} />
 			</p>
 		{/each}
-		{#if systems.emote}<ItemSystemsFacts systems={{ emote: systems.emote }} listed {said} {page} />{/if}
+		{#if systems.emote || systems.mount}<ItemSystemsFacts systems={systems.emote ? { emote: systems.emote } : { mount: systems.mount }} listed {said} {page} />{/if}
 		{#each offering as o, i (i)}
 			{#if offering.length > 1}<p>{m.variant(i + 1)}:</p>{/if}
 			<p>

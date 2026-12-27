@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { filterQuery, WAYS, type FilterConditions, type Mark } from '../filters.ts';
+	import { filterQuery, WAYS, type FilterConditions, type Mark, type Way } from '../filters.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { Filter } from '../server/read-model/narrow.ts';
@@ -23,6 +23,8 @@
 		tool: m.systems.tool,
 		gives: m.sell,
 		season: m.systems.season,
+		recipient_kind: m.systems.recipients,
+		method: m.acquisition,
 		...f.groups
 	});
 	/** What the game calls it, or our own word. */
@@ -34,8 +36,14 @@
 		if ('questKind' in k) return { text: m.questKinds[k.questKind], language: null };
 		if ('ref' in k) return { text: m.systems.numberHere(k.ref.id), language: null };
 		if (!('word' in k)) return { text: m.unknown, language: null };
-		if (k.group === 'role') return { text: f.roles[k.word as keyof typeof f.roles], language: null };
-		return { text: m.objectiveKind[k.word as keyof typeof m.objectiveKind], language: null };
+		const words: Partial<Record<Mark['group'], Record<string, string>>> = {
+			role: f.roles,
+			goal: m.objectiveKind,
+			recipient_kind: m.systems.recipientKinds,
+			method: m.method,
+			input: m.guidance.input
+		};
+		return { text: words[k.group]?.[k.word] ?? m.unknown, language: null };
 	};
 	const groups = $derived(
 		[...Map.groupBy(filter.options, (o) => o.group)].map(([group, options]) => ({
@@ -43,7 +51,7 @@
 			options: options.map((o) => ({ key: o.key, count: o.count, ...textOf(o) })).sort((a, b) => a.text.localeCompare(b.text, page.locale))
 		}))
 	);
-	const ways = $derived(WAYS[filter.list]);
+	const ways = $derived<readonly Way[]>(WAYS[filter.list]);
 	const chosen = $derived(filter.chosen.map((k) => ({ key: k.key, group: k.group, ...textOf(k), word: wordOf(k) })));
 </script>
 
@@ -55,6 +63,7 @@
 		<!-- What was found is below the form: the address leads there. -->
 		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
+			{#if ways.length > 0}
 			<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
 			<input
 				id="filter-text"
@@ -66,6 +75,7 @@
 				aria-describedby={filter.tooLong ? 'filter-problem' : undefined}
 				aria-invalid={filter.tooLong ? 'true' : undefined}
 			/>
+			{/if}
 			{#if ways.length > 1}
 				<label for="filter-by">{f.by}</label>
 				<select id="filter-by" name="by">
@@ -95,8 +105,8 @@
 		<p id="found"><span id="filter-problem">{m.search.tooLong(MAX_TEXT)}</span></p>
 	{:else}
 		<p id="found"><Digits text={f.found(filter.found, filter.all)} {page} /></p>
-		{#if filter.text}<p>{f.ways[filter.way]}: {filter.text}</p>{/if}
-		{#if filter.text && filter.way.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
+		{#if filter.text && filter.way}<p>{f.ways[filter.way]}: {filter.text}</p>{/if}
+		{#if filter.text && filter.way?.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
 		{#if filter.found === 0}<p>{f.nothing} {m.search.nothingAdvice}</p>{/if}
 	{/if}
 	<ul class="links">

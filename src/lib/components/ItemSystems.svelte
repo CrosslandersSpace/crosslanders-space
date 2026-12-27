@@ -29,6 +29,7 @@
 	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
 		building: ['G08', 'buildings'],
 		house: ['G08', 'houses'],
+		mount: ['G11', 'mounts'],
 		emote: ['G12', 'emotes'],
 		resource: ['G07', 'resources'],
 		harvestSource: ['G07', 'harvest'],

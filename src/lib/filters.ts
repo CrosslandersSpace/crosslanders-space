@@ -17,7 +17,14 @@ export const WAYS = {
 	shops: ['merchant', 'offer', 'cost', 'cost_condition'],
 	resources: ['name'],
 	harvest: ['name'],
-	sales: ['name']
+	sales: ['name'],
+	buildings: ['name', 'material', 'material_condition'],
+	offerings: ['name', 'recipient'],
+	tournaments: ['name', 'reward', 'reward_condition', 'entry', 'entry_condition'],
+	landmarks: ['name'],
+	emotes: ['name'],
+	/** These have no names. */
+	tutorials: []
 } as const;
 export type FilteredList = keyof typeof WAYS;
 export type Way = (typeof WAYS)[FilteredList][number];
@@ -39,6 +46,9 @@ export const GROUPS = [
 	'family',
 	'type',
 	'season',
+	'recipient_kind',
+	'method',
+	'input',
 	...CLASSIFICATION_KINDS
 ] as const;
 export type Group = (typeof GROUPS)[number];

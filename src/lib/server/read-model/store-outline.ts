@@ -22,6 +22,15 @@ const resource = (path: string, group: string, where = 'true') =>
 		`${resolved('v.value')} and ${where}`
 	);
 
+/** Closed words at a place of the payload. One that the site does not know is no mark. */
+const words = (group: string, path: string) =>
+	marks(`jsonb_path_query(e.payload, '${path} ? (@ != null && @ != "unknown")') w (value)`, word(group, 'w.value'));
+const unmarked = (type: string) => ({
+	row: `jsonb_build_object('id', e.entity_id, 'marks', '[]'::jsonb)`,
+	from: `from game.entity e where e.release_id = $1 and e.entity_type = '${type}'`,
+	order: 'e.position'
+});
+
 /** What to select, from where, in which order. */
 export const OUTLINES: Record<FilteredList, { row: string; from: string; order: string }> = {
 	recipes: {
@@ -97,10 +106,39 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'item' and e.payload -> 'sell' <> '[]'`,
 		order: 'e.position'
+	},
+	buildings: {
+		row: row('e.entity_id', [
+			marks(
+				`jsonb_array_elements(e.payload -> 'classification') c (value)`,
+				label(`c.value ->> 'kind'`, `(c.value -> 'label')`),
+				resolved(`(c.value -> 'label')`)
+			)
+		]),
+		from: `from game.entity e where e.release_id = $1 and e.systems ? 'building'`,
+		order: 'e.position'
+	},
+	offerings: {
+		row: row('e.entity_id', [words('recipient_kind', '$.systems.offering[*].recipients.value.kinds[*]')]),
+		from: `from game.entity e where e.release_id = $1 and e.systems ? 'offering'`,
+		order: 'e.position'
+	},
+	emotes: {
+		row: row('e.entity_id', [words('method', '$.systems.emote[*].acquisition.value[*].method')]),
+		from: `from game.entity e where e.release_id = $1 and e.systems ? 'emote'`,
+		order: 'e.position'
+	},
+	tournaments: unmarked('tournament'),
+	landmarks: unmarked('landmark'),
+	tutorials: {
+		row: row('e.entity_id', [words('input', '$.texts.value[*].messages[*].inputs[*]')]),
+		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'tutorial'`,
+		order: 'e.position'
 	}
 };
 
 const OF_PEOPLE = `e.entity_type = 'character'`;
+const OF_TOURNAMENTS = `e.entity_type = 'tournament'`;
 const OF_ERRANDS = 'e.errand_group is not null';
 /** Things that are one of $2 at these places of the payload: each as whether it is named itself. */
 const at = (record: string, path: string, named: boolean) =>
@@ -145,5 +183,14 @@ export const HOLDERS: Record<Relation, string> = {
 		select s.position::text as id, s.position, true as named
 		from game.shop s where s.release_id = $1 and s.merchant_ref ->> 'id' = any ($2::text[])`,
 	shop_offer: shops([at('s', '$.stock[*].target', true)]),
-	shop_cost: shops(slots('s', '$.stock[*].costs[*]'))
+	shop_cost: shops(slots('s', '$.stock[*].costs[*]')),
+	building_material: entities(`e.systems ? 'building'`, slots('e', '$.systems.building[*].materials.value[*][*]')),
+	offering_recipient: `
+		select r.from_id::text as id, min(e.position) as position, true as named
+		from game.reference r
+		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
+		where r.release_id = $1 and r.kind = 'offering' and r.to_type = 'character' and r.to_id = any ($2::text[])
+		group by r.from_id`,
+	tournament_reward: entities(OF_TOURNAMENTS, slots('e', '$.rewards.value[*].rewards[*]')),
+	tournament_entry: entities(OF_TOURNAMENTS, slots('e', '$.entry.value'))
 };

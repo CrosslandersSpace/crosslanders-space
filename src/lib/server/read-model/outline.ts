@@ -22,7 +22,11 @@ export const RELATIONS = [
 	'errand_goal',
 	'shop_merchant',
 	'shop_offer',
-	'shop_cost'
+	'shop_cost',
+	'building_material',
+	'offering_recipient',
+	'tournament_reward',
+	'tournament_entry'
 ] as const;
 export type Relation = (typeof RELATIONS)[number];
 /** `named`: the record names one of the things itself. Else one of them only meets a condition of it. */
@@ -59,6 +63,8 @@ export const labelsIn = (rows: RawRow[]) =>
 
 const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => (l.state === 'resolved' ? { group, label: l.label } : []));
 const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t) => (t.state === 'resolved' ? { group, ref: t.ref } : []));
+
+const words = (group: Group, all: string[]): RawMark[] => all.flatMap((word) => (word === 'unknown' ? [] : { group, word }));
 
 /** The marks of every record of a list, from the projection. */
 export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
@@ -99,6 +105,15 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 			return refs('tool', e.systems.harvestSource.flatMap((h) => h.tool.value ?? []));
 		if (list === 'sales' && e.type === 'item' && e.sell.length > 0)
 			return refs('gives', e.sell.flat().flatMap((s) => (s.kind === 'target' ? s.target : [])));
+		const systems = e.type === 'item' ? e.systems : undefined;
+		if (list === 'buildings' && e.type === 'item' && systems?.building) return e.classification.flatMap((c) => labels(c.kind, [c.label]));
+		if (list === 'offerings' && systems?.offering)
+			return words('recipient_kind', systems.offering.flatMap((o) => o.recipients.value?.kinds ?? []));
+		if (list === 'emotes' && systems?.emote)
+			return words('method', systems.emote.flatMap((g) => (g.acquisition?.value ?? []).map((w) => w.method)));
+		if (list === 'tutorials' && e.type === 'tutorial')
+			return words('input', (e.texts.value ?? []).flatMap((s) => s.messages.flatMap((t) => t.inputs)));
+		if ((list === 'tournaments' && e.type === 'tournament') || (list === 'landmarks' && e.type === 'landmark')) return [];
 		return null;
 	};
 	return entities.flatMap((e) => {
@@ -123,6 +138,13 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 					...(o.targetMatches ?? []).map((t): Named[number] => [t, false])
 				])
 			: [];
+	if (relation === 'building_material')
+		return e.type === 'item' ? (e.systems?.building ?? []).flatMap((b) => inSlots((b.materials?.value ?? []).flat())) : [];
+	if (relation === 'offering_recipient')
+		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).map((t): Named[number] => [t, true])) : [];
+	if (relation === 'tournament_reward')
+		return e.type === 'tournament' ? inSlots((e.rewards.value ?? []).flatMap((p) => p.rewards ?? [])) : [];
+	if (relation === 'tournament_entry') return e.type === 'tournament' && e.entry.value ? inSlots([e.entry.value]) : [];
 	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
 	return (e.type === 'character' ? (e.gifts ?? []) : [])
 		.filter((g) => (g.preference === 'dislike') === (relation === 'gift_disliked'))
