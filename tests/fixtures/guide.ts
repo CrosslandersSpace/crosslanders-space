@@ -1,4 +1,4 @@
-import type { EntityRef, EntityType, LabelRef, Objective, Quantity, Slot, Target, TextRow, WebCharacter, WebItem, WebProjection, WebQuest, WebRecipe, WebShop } from '../../src/lib/contracts/web.ts';
+import type { Acquisition, EntityRef, EntityType, ItemUse, LabelRef, Objective, Quantity, Slot, Target, TextRow, WebCharacter, WebItem, WebProjection, WebQuest, WebRecipe, WebShop } from '../../src/lib/contracts/web.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -34,9 +34,15 @@ export const errand = (id: number, list: number | null, more: Partial<WebQuest> 
 	type: 'quest', id: String(id), questKind: 'errand', giver: NONE, acceptCondition: 'unknown', repeatRule: 'unknown',
 	errandGroup: list === null ? null : label(list), objectives: [], completionRequires: [], progressions: [], rewards: [], ...more
 });
-export const shop = (merchant: Target, currencies: number[], stock: [offer: number, costs: Slot[]][]): WebShop => ({
+export const shop = (merchant: Target, currencies: number[], stock: [offer: number, costs: Slot[], quantity?: Quantity][]): WebShop => ({
 	type: 'shop', merchant, currencies: currencies.map((id) => to('item', id)),
-	stock: stock.map(([offer, costs]) => ({ target: to('item', offer), option: 0, quantity: NONE, costs }))
+	stock: stock.map(([offer, costs, quantity = NONE]) => ({ target: to('item', offer), option: 0, quantity, costs }))
+});
+export const way = (method: Acquisition['method'], via: Target, more: Partial<Acquisition> = {}): Acquisition => ({
+	method, viaKind: 'not_given', via, match: 'not_given', level: null, quantity: NONE, costs: null, ...more
+});
+export const use = (kind: ItemUse['use'], target: Target, more: Partial<ItemUse> = {}): ItemUse => ({
+	use: kind, match: 'item', target, merchant: NONE, quantity: NONE, purchaseQuantity: NONE, preference: 'not_given', ...more
 });
 export const names = (type: EntityType, all: Record<number, string | [en: string, ja: string]>): TextRow[] =>
 	Object.entries(all).flatMap(([id, name]) =>
@@ -68,14 +74,56 @@ const resource = (family: number, season: number) => ({
 export const world: WebProjection = {
 	release: { gameVersion: '9.9' },
 	entities: [
-		item(101, { systems: resource(4, 5), sell: [[pay(108, given(3))], [pay(109, given(1))]] }),
-		item(102, { systems: resource(3, 5) }),
-		item(103, { classification: [kind(1)] }),
-		item(104, { classification: [kind(2)] }),
+		item(101, {
+			maxStack: given(50),
+			systems: resource(4, 5),
+			acquisition: [way('buy', { state: 'unresolved' }, { costs: [pay(108, given(1))] })],
+			sell: [[pay(108, given(3))], [pay(109, given(1))]],
+			uses: [
+				use('quest', to('quest', 502), { quantity: given(6) }),
+				use('craft', to('item', 103), { quantity: given(4) }),
+				use('craft', to('item', 104), { match: 'tags', quantity: given(5) }),
+				use('gift', to('character', 301), { match: 'tags', preference: 'like' })
+			]
+		}),
+		item(102, {
+			systems: resource(3, 5),
+			uses: [
+				use('quest', to('quest', 503), { match: 'tags' }),
+				use('craft', to('item', 105)),
+				use('craft', to('item', 104), { match: 'tags', quantity: given(5) }),
+				use('buy', to('item', 104), { match: 'tags', merchant: to('character', 303), quantity: given(3), purchaseQuantity: given(2) }),
+				use('gift', to('character', 301), { preference: 'dislike' })
+			]
+		}),
+		item(103, {
+			classification: [kind(1)],
+			acquisition: [
+				way('craft', to('recipe', 201), { costs: [pay(101, given(4)), pay(104, given(1))] }),
+				way('buy', to('character', 303), { costs: [pay(108, given(30)), pay(109, given(2))] }),
+				way('level_reward', to('progression', 401), { match: 'item', level: 2, quantity: given(2) }),
+				way('quest_reward', to('quest', 503), { match: 'tags' })
+			],
+			uses: [use('craft', to('item', 104), { quantity: given(2) }), use('gift', to('character', 301), { preference: 'favorite' })]
+		}),
+		item(104, {
+			classification: [kind(2)],
+			acquisition: [
+				way('craft', to('recipe', 202), { costs: [pay(103, given(2)), anyOf(3, [102, 101], given(5))] }),
+				way('buy', to('character', 303), { quantity: given(2), costs: [anyOf(3, [102], given(3))] })
+			],
+			uses: [use('craft', to('item', 103), { quantity: given(1) })]
+		}),
 		item(105),
 		item(106),
 		item(107, { systems: { harvestSource: [{ settings: 1, tool: { state: 'confirmed_source', value: to('item', 106), reasons: [] } }] } }),
-		item(108),
+		item(108, {
+			acquisition: [way('quest_reward', to('quest', 502), { match: 'item', quantity: given(20) })],
+			uses: [
+				use('buy', to('item', 103), { merchant: to('character', 303), quantity: given(30) }),
+				use('buy', to('item', 101), { merchant: { state: 'unresolved' }, quantity: given(1) })
+			]
+		}),
 		item(109),
 		recipe(201, 103, [pay(101, given(4)), pay(104, given(1))]),
 		recipe(202, 104, [pay(103, given(2)), anyOf(3, [102, 101], given(5))]),
@@ -112,7 +160,7 @@ export const world: WebProjection = {
 		errand(504, 7)
 	],
 	shops: [
-		shop(to('character', 303), [108, 109], [[103, [pay(108, given(30)), pay(109, given(2))]], [104, [anyOf(3, [102], given(3))]]]),
+		shop(to('character', 303), [108, 109], [[103, [pay(108, given(30)), pay(109, given(2))]], [104, [anyOf(3, [102], given(3))], given(2)]]),
 		shop({ state: 'unresolved' }, [108], [[101, [pay(108, given(1))]]])
 	],
 	texts: [

@@ -357,10 +357,10 @@ describe('the filters of the lists', () => {
 		};
 		expect((await read()).queries).toBe(1);
 		expect((await read()).queries).toBe(0);
-		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '201') });
+		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '203') });
 		const next = await read();
 		expect(next.queries).toBe(1);
-		expect(next.rows.map((r) => r.id)).not.toContain('201');
+		expect(next.rows.map((r) => r.id)).not.toContain('203');
 	});
 });
 
