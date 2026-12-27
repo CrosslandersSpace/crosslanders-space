@@ -16,6 +16,8 @@ import type {
 	WebRelease,
 	WebShop
 } from '../../contracts/web.ts';
+import type { FilteredList } from '../../filters.ts';
+import type { Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
 import type { NameSearch } from './search.ts';
@@ -104,6 +106,12 @@ export interface PageSource {
 	errands(ids: string[]): Promise<ErrandList['errands']>;
 	/** Items that have this system, each with this one only. */
 	systemItems(system: keyof ItemSystems, offset: number, limit: number): Promise<Cut<{ id: string; systems: ItemSystems }>>;
+	/** Of these items, in this order. */
+	systemsOf(system: keyof ItemSystems, ids: string[]): Promise<{ id: string; systems: ItemSystems }[]>;
+	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */
+	outline(list: FilteredList): Promise<OutlineRow[]>;
+	/** The records that name one of these things, or whose condition one of them meets. In any order. */
+	holders(relation: Relation, ids: string[]): Promise<Holder[]>;
 	shopOutline(): Promise<ShopOutline[]>;
 	shops(positions: number[]): Promise<WebShop[]>;
 }

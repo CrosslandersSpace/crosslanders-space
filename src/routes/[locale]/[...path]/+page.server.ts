@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
+import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
 import { readContent } from '../../../lib/server/load.ts';
@@ -24,7 +25,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data } }) =>
 				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: entityId !== null
 					? { content: await readPage(source, view, entityId, locale, place.page, list), sections: [] }
-					: await readWithSections(source, view, locale, place.page, list);
+					: await readWithSections(source, view, locale, place.page, list, undefined, readFilter(url.searchParams));
 		return { release: source.release, owner, content, sections };
 	});
 	if (entityId !== null && owner !== view.id)

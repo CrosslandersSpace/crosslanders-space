@@ -3,7 +3,9 @@ import type { Claim, ItemSystems, Offering, WebGuildRole } from '../../contracts
 import type { Locale } from '../../contracts/locales.ts';
 import type { View } from '../../contracts/views.ts';
 import type { EntityRef } from '../../contracts/web.ts';
+import { NO_FILTER, type ReadFilter } from '../../filters.ts';
 import { pagingOf } from './lists.ts';
+import { narrow, type Filter } from './narrow.ts';
 import { readPage, textsOf, type PageContent, type PageTexts, type Paging } from './read.ts';
 import type { PageSource } from './source.ts';
 
@@ -61,7 +63,7 @@ export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & 
 	recipients: Claim<{ kinds: NonNullable<Offering[number]['recipients']['value']>['kinds']; count: number }>;
 	suitability: Claim<{ minLevel: number | null; maxLevel: number | null }> | null;
 };
-export type SectionContent = { kind: 'section'; paging: Paging; texts: PageTexts } & (
+export type SectionContent = { kind: 'section'; filter: Filter | null; paging: Paging; texts: PageTexts } & (
 	| { section: Exclude<ItemSection, 'offerings'>; rows: { ref: EntityRef; systems: ItemSystems }[] }
 	| { section: 'offerings'; offerings: { ref: EntityRef; variants: OfferingRow[] }[] }
 	| { section: 'roles'; roles: WebGuildRole[] }
@@ -102,7 +104,8 @@ async function readSection(
 	section: Section,
 	locale: Locale,
 	page: number,
-	size: number
+	size: number,
+	read: ReadFilter
 ): Promise<SectionContent | null> {
 	const offset = (page - 1) * size;
 	if (section === 'roles') {
@@ -110,26 +113,31 @@ async function readSection(
 		const paging = pagingOf(total, page, size);
 		if (!paging) return null;
 		const own = rows.map(({ type, id }) => ({ type, id }));
-		return { kind: 'section', section, roles: rows, paging, texts: await textsOf(source, rows, own, locale) };
+		return { kind: 'section', section, roles: rows, filter: null, paging, texts: await textsOf(source, rows, own, locale) };
 	}
 	if (isGuidanceSection(section)) {
 		const { total, rows } = await source.records(GUIDANCE[section], offset, size);
 		const paging = pagingOf(total, page, size);
 		if (!paging) return null;
 		const own = rows.map(({ type, id }) => ({ type, id }));
-		return { kind: 'section', section, records: rows, paging, texts: await textsOf(source, rows, own, locale) };
+		return { kind: 'section', section, records: rows, filter: null, paging, texts: await textsOf(source, rows, own, locale) };
 	}
-	const { total, rows } = await (section === 'emotes'
-		? namedFirst(source, SYSTEM[section], locale, offset, size)
-		: source.systemItems(SYSTEM[section], offset, size));
+	const narrowed = section === 'resources' || section === 'harvest' ? await narrow(source, section, read, locale) : null;
+	const filter = narrowed && narrowed.filter;
+	const ids = narrowed && narrowed.ids;
+	const { total, rows } = ids
+		? { total: ids.length, rows: await source.systemsOf(SYSTEM[section], ids.slice(offset, offset + size)) }
+		: await (section === 'emotes'
+				? namedFirst(source, SYSTEM[section], locale, offset, size)
+				: source.systemItems(SYSTEM[section], offset, size));
 	const paging = pagingOf(total, page, size);
 	if (!paging) return null;
 	const found = rows.map(({ id, systems }) => ({ ref: { type: 'item' as const, id }, systems }));
 	if (section === 'offerings') {
 		const offerings = found.map(({ ref, systems }) => ({ ref, variants: systems.offering!.map(offeringRow) }));
-		return { kind: 'section', section, offerings, paging, texts: await textsOf(source, offerings, [], locale) };
+		return { kind: 'section', section, offerings, filter, paging, texts: await textsOf(source, [offerings, filter], [], locale) };
 	}
-	return { kind: 'section', section, rows: found, paging, texts: await textsOf(source, found, [], locale) };
+	return { kind: 'section', section, rows: found, filter, paging, texts: await textsOf(source, [found, filter], [], locale) };
 }
 
 /**
@@ -142,7 +150,8 @@ export async function readWithSections(
 	locale: Locale,
 	page: number,
 	list: string | null,
-	size?: number
+	size?: number,
+	read: ReadFilter = NO_FILTER
 ): Promise<{ content: PageContent | SectionContent | null; sections: SectionLink[] }> {
 	const offered: { key: Section; count: number }[] = [];
 	for (const key of VIEW_SECTIONS[view.id] ?? []) {
@@ -154,10 +163,10 @@ export async function readWithSections(
 		if (total > 0) offered.push({ key, count: total });
 	}
 	const named = offered.find((o) => o.key === list);
-	const own = named ? null : await readPage(source, view, null, locale, page, list);
+	const own = named ? null : await readPage(source, view, null, locale, page, list, read);
 	if (offered.length === 0) return { content: own, sections: [] };
 	const hasOwn = (own ?? (await readPage(source, view, null, locale)))?.kind !== 'not_connected';
 	const chosen = named ?? (list === null && !hasOwn ? offered[0] : undefined);
-	const content = chosen ? await readSection(source, chosen.key, locale, page, size ?? (LONG_ROWS.includes(chosen.key) ? LONG_ROWS_PER_PAGE : ROWS_PER_PAGE)) : own;
+	const content = chosen ? await readSection(source, chosen.key, locale, page, size ?? (LONG_ROWS.includes(chosen.key) ? LONG_ROWS_PER_PAGE : ROWS_PER_PAGE), read) : own;
 	return { content, sections: [...(hasOwn ? [{ key: null, count: null }] : []), ...offered] };
 }

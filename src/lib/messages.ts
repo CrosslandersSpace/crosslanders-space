@@ -1,3 +1,4 @@
+import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
@@ -35,6 +36,7 @@ const en = {
 	candidate: 'possible through a condition',
 	systems: systemsEn,
 	guidance: guidanceEn,
+	filter: filterEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
@@ -316,6 +318,7 @@ const ja: Messages = {
 	candidate: '条件による候補',
 	systems: systemsJa,
 	guidance: guidanceJa,
+	filter: filterJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',

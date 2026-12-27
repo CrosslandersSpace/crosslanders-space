@@ -1,0 +1,147 @@
+import { searchKey } from '../../contracts/search-key.ts';
+import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
+import { GROUPS, type FilteredList, type Group, type Mark } from '../../filters.ts';
+
+/*
+ * What a list can be narrowed by: for each record its marks, and which records name a thing. Here it is
+ * told from the projection; `store-outline.ts` asks the store for the same.
+ */
+
+/** A mark as the data has it. Its key follows from its name, because the number of a label is not stable. */
+export type RawMark = { group: Group } & ({ label: number } | { questKind: WebQuest['questKind'] } | { word: string } | { ref: EntityRef });
+export type RawRow = { id: string; marks: RawMark[] };
+/** In the order of the export. */
+export type OutlineRow = { id: string; marks: Mark[] };
+
+/** Which records name which things. `shop_…`: the ID is the position of the shop. */
+export const RELATIONS = [
+	'recipe_material',
+	'gift_liked',
+	'gift_disliked',
+	'errand_reward',
+	'errand_goal',
+	'shop_merchant',
+	'shop_offer',
+	'shop_cost'
+] as const;
+export type Relation = (typeof RELATIONS)[number];
+/** `named`: the record names one of the things itself. Else one of them only meets a condition of it. */
+export type Holder = { id: string; named: boolean };
+
+/** One order for all sources: that of the groups, then of the keys. */
+export const byGroup = (a: Mark, b: Mark) =>
+	GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+
+/** A quest that is in an errand list. */
+export const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
+	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
+
+/** `texts`: the labels in English, or in another language if there is no English. */
+export function outlineOf(rows: RawRow[], texts: { label: number; text: string }[]): OutlineRow[] {
+	const slugs = new Map(texts.map(({ label, text }) => [label, searchKey(text).replaceAll(' ', '-')]));
+	const markOf = (raw: RawMark): Mark | null => {
+		const { group } = raw;
+		if ('label' in raw) {
+			const slug = slugs.get(raw.label);
+			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : null;
+		}
+		if ('questKind' in raw) return { key: `${group}:${raw.questKind}`, group, questKind: raw.questKind };
+		if ('word' in raw) return { key: `${group}:${raw.word}`, group, word: raw.word };
+		return { key: `${group}:${raw.ref.id}`, group, ref: { type: raw.ref.type, id: raw.ref.id } };
+	};
+	return rows.map(({ id, marks }) => {
+		const found = marks.map(markOf).filter((k) => k !== null);
+		return { id, marks: found.filter((k, i) => found.findIndex((o) => o.key === k.key) === i).sort(byGroup) };
+	});
+}
+export const labelsIn = (rows: RawRow[]) =>
+	[...new Set(rows.flatMap((r) => r.marks.flatMap((k) => ('label' in k ? k.label : []))))].sort((a, b) => a - b);
+
+const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => (l.state === 'resolved' ? { group, label: l.label } : []));
+const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t) => (t.state === 'resolved' ? { group, ref: t.ref } : []));
+
+/** The marks of every record of a list, from the projection. */
+export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
+	if (list === 'shops') return shops.map((_, i) => ({ id: String(i), marks: [] }));
+	const byId = new Map(entities.map((e) => [e.id, e]));
+	const givers = new Set(entities.flatMap((e) => (e.type === 'quest' && e.giver.state === 'resolved' ? e.giver.ref.id : [])));
+	const merchants = new Set(shops.flatMap((s) => (s.merchant.state === 'resolved' ? s.merchant.ref.id : [])));
+	const marksOf = (e: WebEntity): RawMark[] | null => {
+		if (list === 'recipes' && e.type === 'recipe') {
+			const product = e.output.state === 'resolved' ? byId.get(e.output.ref.id) : undefined;
+			return [
+				...(product?.type === 'item' ? product.classification.flatMap((c) => labels(c.kind, [c.label])) : []),
+				...refs('station', e.options.map((o) => o.station))
+			];
+		}
+		if (list === 'people' && e.type === 'character') {
+			const roles = {
+				gifts: (e.gifts ?? []).length > 0,
+				levels: e.progressions.length > 0,
+				quests: givers.has(e.id),
+				shop: merchants.has(e.id)
+			};
+			return Object.entries(roles).flatMap(([word, has]) => (has ? { group: 'role', word } : []));
+		}
+		if (list === 'errands' && isErrand(e))
+			return [
+				...labels('errand_list', [e.errandGroup]),
+				{ group: 'quest_kind', questKind: e.questKind },
+				...e.objectives.map((o): RawMark => ({ group: 'goal', word: o.kind }))
+			];
+		if (list === 'resources' && e.type === 'item' && e.systems?.resource)
+			return e.systems.resource.flatMap((r) => [
+				...(r.classes.value ?? []).flatMap((c) => (c.group === 'unknown' ? [] : labels(c.group, [c]))),
+				...labels('season', r.season?.value ?? []),
+				...labels('rarity', r.rarity?.value ?? [])
+			]);
+		if (list === 'harvest' && e.type === 'item' && e.systems?.harvestSource)
+			return refs('tool', e.systems.harvestSource.flatMap((h) => h.tool.value ?? []));
+		return null;
+	};
+	return entities.flatMap((e) => {
+		const marks = marksOf(e);
+		return marks ? [{ id: e.id, marks }] : [];
+	});
+}
+
+type Named = [Target | { state: string }, boolean][];
+const inSlots = (slots: Slot[]): Named =>
+	slots.flatMap((s): Named =>
+		s.kind === 'target' ? [[s.target, true]] : s.kind === 'choice' ? (s.items ?? []).map((t) => [t, true]) : (s.matches ?? []).map((t) => [t, false])
+	);
+function namedBy(relation: Relation, e: WebEntity): Named {
+	if (relation === 'recipe_material') return e.type === 'recipe' ? inSlots(e.options.flatMap((o) => o.costs)) : [];
+	if (relation === 'errand_reward') return isErrand(e) ? inSlots(e.rewards.flat()) : [];
+	if (relation === 'errand_goal')
+		return isErrand(e)
+			? e.objectives.flatMap((o): Named => [
+					[o.target, true],
+					...(o.things ?? []).flatMap((t): Named => ('target' in t ? [[t.target, true]] : [])),
+					...(o.targetMatches ?? []).map((t): Named[number] => [t, false])
+				])
+			: [];
+	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
+	return (e.type === 'character' ? (e.gifts ?? []) : [])
+		.filter((g) => (g.preference === 'dislike') === (relation === 'gift_disliked'))
+		.flatMap((g): Named => [...g.direct.map((t): Named[number] => [t, true]), ...g.candidates.map((t): Named[number] => [t, false])]);
+}
+
+/** Which records name one of these things, from the projection. */
+export function holdersIn(relation: Relation, wanted: string[], { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): Holder[] {
+	const ids = new Set(wanted);
+	const rows: [string, Named][] = relation.startsWith('shop_')
+		? shops.map((s, i) => [
+				String(i),
+				relation === 'shop_merchant'
+					? [[s.merchant, true]]
+					: relation === 'shop_offer'
+						? s.stock.map((o) => [o.target, true])
+						: inSlots(s.stock.flatMap((o) => o.costs))
+			])
+		: entities.map((e) => [e.id, namedBy(relation, e)]);
+	return rows.flatMap(([id, named]) => {
+		const hits = named.filter(([t]) => 'ref' in t && ids.has(t.ref.id));
+		return hits.length > 0 ? [{ id, named: hits.some(([, direct]) => direct) }] : [];
+	});
+}

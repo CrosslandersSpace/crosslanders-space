@@ -107,9 +107,10 @@ export const systemsEn = {
 		mount: 'What it looks like is not known here.',
 		emote: 'What it looks like is not known here.',
 		house: 'What a player has to do before is not confirmed.',
-		resource: 'The season is only a way to sort resources. It is not the period in which a resource can be had.',
+		resource:
+			'The season is only a way to sort resources. It is not the period in which a resource can be had. Where a resource is found is not confirmed.',
 		harvestSource:
-			'The tool is the one stated for the thing that is harvested. Which resources it gives, and which tool a resource needs, are not confirmed.',
+			'The tool is the one stated for the thing that is harvested. Which resources it gives, and which tool a resource needs, are not confirmed. Nor is whether or when it can be gathered from again.',
 		offering:
 			'Cost, amount and rewards are different numbers. They are not added up here, and the total that a beacon needs is not in the game files.'
 	},
@@ -279,8 +280,8 @@ export const systemsJa: SystemsMessages = {
 		mount: '見た目は、このサイトでは分かっていません。',
 		emote: '見た目は、このサイトでは分かっていません。',
 		house: '事前に必要な条件は未確認です。',
-		resource: '季節は資源を分けるための分類です。入手できる期間ではありません。',
-		harvestSource: '道具は、採取元に対して記載されているものです。得られる資源と、資源ごとに必要な道具は未確認です。',
+		resource: '季節は資源を分けるための分類です。入手できる期間ではありません。見つかる場所は未確認です。',
+		harvestSource: '道具は、採取元に対して記載されているものです。得られる資源と、資源ごとに必要な道具は未確認です。再び採取できるか、いつできるかも未確認です。',
 		offering:
 			'費用・貢献の値・報酬は別々の数値です。ここでは合計していません。ビーコンに必要な合計はゲームデータにありません。'
 	},

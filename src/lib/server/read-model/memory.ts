@@ -5,7 +5,6 @@ import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
 	KindRow,
-	LabelRef,
 	LabelRow,
 	TemplateRow,
 	WebEntity,
@@ -13,6 +12,8 @@ import type {
 	WebQuest
 } from '../../contracts/web.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
+import type { FilteredList } from '../../filters.ts';
+import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
 import type { Backlink, EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
@@ -25,8 +26,6 @@ type Index = {
 };
 
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
-const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
-	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
 const isName = (t: PageText) => t.field === 'name' && t.part === null;
 
 /** A whole projection, kept in memory. For the sample, and to compare other sources with. */
@@ -81,6 +80,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
 			])
 		);
+	const outlines = new Map<FilteredList, OutlineRow[]>();
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -172,6 +172,21 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			});
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
+		systemsOf: async (system, ids) =>
+			ids.flatMap((id) => {
+				const e = entityOf({ type: 'item', id });
+				const own = e?.type === 'item' ? e.systems?.[system] : undefined;
+				return own === undefined ? [] : [{ id, systems: { [system]: own } as ItemSystems }];
+			}),
+		outline: async (list) => {
+			const known = outlines.get(list);
+			if (known) return known;
+			const rows = rawRows(list, published);
+			const outline = outlineOf(rows, words({ own: [], named: [], labels: labelsIn(rows), kinds: [] }, 'en').labels);
+			outlines.set(list, outline);
+			return outline;
+		},
+		holders: async (relation, ids) => holdersIn(relation, ids, published),
 		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
 	};

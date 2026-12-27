@@ -1,3 +1,4 @@
+import { withBack } from './back.ts';
 import { entityPath, placePath } from './contracts/links.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
@@ -16,6 +17,8 @@ import type { PageTexts, PageText } from './server/read-model/read.ts';
 export type PageContext = {
 	locale: Locale;
 	m: Messages;
+	/** The list that links from this page lead back to; empty: it is not limited in any way. */
+	back: string;
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
 	/**
 	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
@@ -34,7 +37,12 @@ export type PageContext = {
 	templateOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => Hint | null;
 };
 
-export function pageContext(locale: Locale, m: Messages, { texts, templates, labels, kinds, errands, products, places }: PageTexts): PageContext {
+export function pageContext(
+	locale: Locale,
+	m: Messages,
+	{ texts, templates, labels, kinds, errands, products, places }: PageTexts,
+	back = ''
+): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
@@ -80,12 +88,15 @@ export function pageContext(locale: Locale, m: Messages, { texts, templates, lab
 	return {
 		locale,
 		m,
+		back,
 		textOf,
 		wordOf,
 		nameOf: (ref) => wordOf(ref)?.text ?? null,
 		pathOf: (ref) => {
 			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
-			return place ? placePath(place, locale) : entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
+			if (place) return placePath(place, locale);
+			const path = entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
+			return path && withBack(path, back);
 		},
 		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,

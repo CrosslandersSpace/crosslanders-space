@@ -99,6 +99,16 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
 
+## Narrowing lists
+
+Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.
+
+- What a record names and what only meets a condition of it are two ways (`material`, `material_condition`). Never join them: a possibility is not a stated use.
+- An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
+- The marks of a list are asked for once in a release and kept (`CategoryCache`).
+- A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site.
+- The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
+
 ## Landmarks, tournaments, tutorials and announcements
 
 Entities of their own, in the files named `guidance`. They are definitions in the game files: not a tournament that is held, and not a message that somebody was shown. Exports need them from schema 58 on.

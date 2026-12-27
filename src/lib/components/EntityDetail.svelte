@@ -21,13 +21,14 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `here`: the address of this page without a query. */
+	/** `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`. */
 	let {
 		entity,
 		given,
 		here,
+		keep = '',
 		page
-	}: { entity: PageEntity; given: GivenQuests | null; here: string; page: PageContext } = $props();
+	}: { entity: PageEntity; given: GivenQuests | null; here: string; keep?: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	/** Something can be said about accepting: named items, or a condition the export describes. */
 	const acceptKnown = $derived(
@@ -99,6 +100,7 @@
 				[m.completion, (entity.completionRequires ?? []).length === 0],
 				[m.rewards, entity.rewards.length === 0]
 			);
+		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
 			parts.push([m.givenQuests, given?.total === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
@@ -118,7 +120,7 @@
 	<PageLinks
 		paging={group.paging}
 		label={title}
-		hrefOf={(n) => `${here}?list=${group.key}&page=${n}#${group.key}`}
+		hrefOf={(n) => `${here}?list=${group.key}&page=${n}${keep}#${group.key}`}
 		{m}
 	/>
 {/snippet}
