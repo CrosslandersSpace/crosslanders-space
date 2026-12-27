@@ -13,9 +13,6 @@ export type RawRow = { id: string; marks: RawMark[] };
 /** In the order of the export. */
 export type OutlineRow = { id: string; marks: Mark[] };
 
-/** The quests are narrowed by an address of their own, and have marks like the other lists. */
-export type OutlinedList = FilteredList | 'quests';
-
 /** Which records name which things. `shop_…`: the ID is the position of the shop. */
 export const RELATIONS = [
 	'recipe_material',
@@ -98,7 +95,7 @@ const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t)
 const words = (group: Group, all: string[]): RawMark[] => all.flatMap((word) => (word === 'unknown' ? [] : { group, word }));
 
 /** The marks of every record of a list, from the projection. */
-export function rawRows(list: OutlinedList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
+export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
 	if (list === 'shops') return shops.map((_, i) => ({ id: String(i), marks: [] }));
 	const byId = new Map(entities.map((e) => [e.id, e]));
 	const givers = new Set(entities.flatMap((e) => (e.type === 'quest' && e.giver.state === 'resolved' ? e.giver.ref.id : [])));
@@ -125,11 +122,6 @@ export function rawRows(list: OutlinedList, { entities, shops }: Pick<WebProject
 				...labels('errand_list', [e.errandGroup]),
 				{ group: 'quest_kind', questKind: e.questKind },
 				...e.objectives.map((o): RawMark => ({ group: 'goal', word: o.kind }))
-			];
-		if (list === 'quests' && e.type === 'quest')
-			return [
-				...e.objectives.map((o): RawMark => ({ group: 'goal', word: o.kind })),
-				...((e.recipeUnlocks?.value ?? []).length > 0 ? [{ group: 'unlock', word: 'recipe' } as const] : [])
 			];
 		if (list === 'resources' && e.type === 'item' && e.systems?.resource)
 			return e.systems.resource.flatMap((r) => [

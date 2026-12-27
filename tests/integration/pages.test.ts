@@ -258,7 +258,6 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }
 						])
 			];
-			expect(await both('outline', (s) => s.outline('quests'))).not.toEqual([]);
 			for (const c of conditions)
 				for (let n = 1; ; n++) {
 					const read = { ...ALL_QUESTS, ...c, ignored: false, tooLong: false } as Parameters<typeof readQuests>[1];
@@ -632,6 +631,13 @@ describe('one page', () => {
 		await reader.close();
 		expect([opened, closed]).toEqual([1, 1]);
 		expect(statements.length).toBeLessThanOrEqual(8);
+
+		// The longest way: what the name finds, the levels of the people among it, who asks for it, and the other half.
+		statements.length = 0;
+		await readRelease(reader);
+		await reader.read((source) => readQuests(source, { ...ALL_QUESTS, text: 'e', way: 'goal', ignored: false, tooLong: false }, 'en', 1));
+		await reader.close();
+		expect(statements.length).toBeLessThanOrEqual(12);
 	});
 });
 

@@ -64,12 +64,10 @@ export async function readQuests(
 	locale: Locale,
 	page: number
 ): Promise<QuestListContent | null> {
-	const { kinds: counts, givers, links, levels, days } = await source.questOutline();
+	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes } = await source.questOutline();
 	const kinds = kindLists(counts);
-	const marks = (await source.outline('quests')).map(({ id, marks }) => ({ id, words: marks.flatMap((k) => ('word' in k ? `${k.group}:${k.word}` : [])) }));
-	const having = (word: string) => marks.filter((q) => q.words.includes(word)).map((q) => q.id);
-	const goals = GOALS.map((goal) => ({ goal, quests: having(`goal:${goal}`).length })).filter((g) => g.quests > 0);
-	const opening = { recipe: having('unlock:recipe'), completion: [...new Set(links.flatMap((l) => (l.kind === 'completion' ? l.to : [])))] };
+	const goals = GOALS.map((goal) => ({ goal, quests: byGoal[goal]?.length ?? 0 })).filter((g) => g.quests > 0);
+	const opening = { recipe: recipes, completion: [...new Set(links.flatMap((l) => (l.kind === 'completion' ? l.to : [])))] };
 	const unlocks = UNLOCK_CHOICES.map((unlock) => ({ unlock, quests: opening[unlock].length })).filter((u) => u.quests > 0);
 	// Without a recipe among the rewards, such a search could only say that nothing was found.
 	const canFind = read.way !== 'unlock' || opening.recipe.length > 0;
@@ -88,7 +86,7 @@ export async function readQuests(
 	const byText = conditions.text === '' ? null : tooLong ? { ids: [], other: null } : await findQuests(source, conditions, locale);
 	const limits = [
 		conditions.linked && idsWith[conditions.linked],
-		conditions.goal && having(`goal:${conditions.goal}`),
+		conditions.goal && byGoal[conditions.goal]!,
 		conditions.unlock && opening[conditions.unlock]
 	].filter((ids) => ids !== null);
 	const filterBy = (text: string[] | null | undefined) => {

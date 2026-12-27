@@ -1,5 +1,5 @@
-import { NO_TEXT } from '../../filters.ts';
-import type { OutlinedList, Relation } from './outline.ts';
+import { NO_TEXT, type FilteredList } from '../../filters.ts';
+import type { Relation } from './outline.ts';
 
 /*
  * The marks and the names of `outline.ts`, asked from the store. $1 is always the release. The marks of a
@@ -35,7 +35,7 @@ const unmarked = (type: string) => ({
 });
 
 /** What to select, from where, in which order. */
-export const OUTLINES: Record<OutlinedList, { row: string; from: string; order: string }> = {
+export const OUTLINES: Record<FilteredList, { row: string; from: string; order: string }> = {
 	recipes: {
 		row: row('e.entity_id', [
 			marks(
@@ -72,14 +72,6 @@ export const OUTLINES: Record<OutlinedList, { row: string; from: string; order: 
 			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`))
 		]),
 		from: 'from game.entity e where e.release_id = $1 and e.errand_group is not null',
-		order: 'e.position'
-	},
-	quests: {
-		row: row('e.entity_id', [
-			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`)),
-			`select ${word('unlock', `'recipe'`)} where jsonb_path_exists(e.payload, '$.recipeUnlocks.value[*]')`
-		]),
-		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'quest'`,
 		order: 'e.position'
 	},
 	shops: {

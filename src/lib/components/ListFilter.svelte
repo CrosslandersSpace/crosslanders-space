@@ -20,7 +20,6 @@
 		...m.search.kinds,
 		...m.systems.groups,
 		errand_list: m.errandGroup,
-		unlock: m.questMap.unlock,
 		station: m.station,
 		tool: m.systems.tool,
 		gives: m.sell,

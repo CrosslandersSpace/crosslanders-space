@@ -12,7 +12,8 @@ import type {
 	WebProjection,
 } from '../../contracts/web.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
-import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlinedList, type OutlineRow } from './outline.ts';
+import type { FilteredList } from '../../filters.ts';
+import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
 import type { Backlink, EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
@@ -84,7 +85,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
 			])
 		);
-	const outlines = new Map<OutlinedList, OutlineRow[]>();
+	const outlines = new Map<FilteredList, OutlineRow[]>();
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -147,7 +148,9 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};
 			const givers = new Map<string, number>();
-			for (const { questKind, giver } of quests) {
+			const goals: QuestOutline['goals'] = {};
+			for (const { id, questKind, giver, objectives } of quests) {
+				for (const kind of new Set(objectives.map((o) => o.kind))) (goals[kind] ??= []).push(id);
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
 				if (giver.state === 'resolved' && giver.ref.type === 'character') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
 			}
@@ -156,7 +159,9 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				givers: [...givers].map(([id, count]) => ({ id, quests: count })).sort((a, b) => inIdOrder(a.id, b.id)),
 				links: referenceRows().flatMap(({ kind, from, to }) => (isQuestLink(kind) ? [{ kind, from: from.id, to: to.id }] : [])),
 				levels: quests.filter((q) => q.progressions.length > 0).map((q) => q.id),
-				days: quests.filter((q) => (q.calendarGuidance?.value ?? []).length > 0).map((q) => q.id)
+				days: quests.filter((q) => (q.calendarGuidance?.value ?? []).length > 0).map((q) => q.id),
+				goals,
+				recipes: quests.filter((q) => (q.recipeUnlocks?.value ?? []).length > 0).map((q) => q.id)
 			};
 		},
 		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {

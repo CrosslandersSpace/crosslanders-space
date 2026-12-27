@@ -19,7 +19,8 @@ import type {
 	WebShop,
 	WithheldTexts
 } from '../../contracts/web.ts';
-import type { Holder, OutlinedList, OutlineRow, Relation } from './outline.ts';
+import type { FilteredList } from '../../filters.ts';
+import type { Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
 import type { Category, NameSearch } from './search.ts';
@@ -76,6 +77,10 @@ export type QuestOutline = {
 	/** Quests that a level lists, and those about which a text speaks of days. */
 	levels: string[];
 	days: string[];
+	/** Those with an objective of a kind. Kinds that none has are left out. */
+	goals: Partial<Record<Objective['kind'], string[]>>;
+	/** Quests with a reward that stands for a recipe, as a candidate. */
+	recipes: string[];
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */
@@ -120,6 +125,7 @@ export interface PageSource {
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
 	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
 	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
+	/** The same object for all requests of a release: never change it. */
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
@@ -134,7 +140,7 @@ export interface PageSource {
 	/** What selling these items gives, in this order. */
 	sales(ids: string[]): Promise<{ id: string; sell: WebItem['sell'] }[]>;
 	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */
-	outline(list: OutlinedList): Promise<OutlineRow[]>;
+	outline(list: FilteredList): Promise<OutlineRow[]>;
 	/** The records that name one of these things, or whose condition one of them meets. In any order. */
 	holders(relation: Relation, ids: string[]): Promise<Holder[]>;
 	shopOutline(): Promise<ShopOutline[]>;
