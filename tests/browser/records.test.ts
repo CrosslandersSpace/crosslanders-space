@@ -91,7 +91,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 	const at = async (tab: Tab, path: string) => {
 		await tab.open(origin + path);
 		await ready(tab);
-		await tab.run(`document.querySelectorAll('details[data-records]').forEach((d) => (d.open = true))`);
+		await tab.run(`document.querySelectorAll('details:is([data-records="panel"], [data-records="list"])').forEach((d) => (d.open = true))`);
 	};
 	const click = (tab: Tab, selector: string) => tab.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 	const focused = (tab: Tab) => tab.run<string>(`document.activeElement.id || document.activeElement.dataset.part || document.activeElement.tagName`);
@@ -338,6 +338,109 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await says(tab, r.many.done(1));
 		expect(await tab.run(`${share}.textContent`)).toBe('Obtained: 1 of 2 (50%). Not obtained: 0, nothing noted: 1');
 		await says(tab, r.kept(1), 'kept');
+	}, PATIENCE);
+
+	/** Many invented items, as many as the game has: 1 and 2 are those of the site. */
+	const MANY = 4000;
+	const withMany = `{
+		const load = window.fetch;
+		window.fetch = async (...a) => {
+			const index = await (await load(...a)).json();
+			index.categories = [{ kind: 'rarity', name: 'Few' }, { kind: 'food', name: 'Most' }];
+			index.names.item = Array.from({ length: ${MANY} }, (_, i) => [String(i + 1), [i < 3 ? 0 : 1], 'Thing ' + (i + 1)]);
+			index.withheld.item = ['5001', '5002'];
+			return new Response(JSON.stringify(index));
+		};
+	}`;
+	const o = r.open;
+	const rowsOf = (tab: Tab, root: string, part: string) => tab.run<string[]>(`[...document.querySelectorAll('${root} [data-part="${part}"] [data-part="rows"] > li')].map((e) => e.querySelector('a').pathname + '|' + e.textContent)`);
+	const countOf = (tab: Tab, root: string, part: string) => tab.run<string>(`document.querySelector('${root} [data-part="${part}"] [data-part="found"]').textContent`);
+
+	it('I03V-T: what was said no to and what nothing is noted about are two lists, in pages, of thousands of things', async () => {
+		const tab = await newTab();
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: withMany });
+		await at(tab, '/en/items/collection');
+		await choose(tab, backup(
+			{ type: 'item', id: '1', owned: false, obtained: true },
+			{ type: 'item', id: '2', owned: true },
+			{ type: 'item', id: '30', owned: false },
+			{ type: 'item', id: '5001', owned: false },
+			{ type: 'item', id: '999999', owned: false }
+		));
+		await says(tab, r.backup.gone(1), 'facts');
+		await click(tab, '[data-part="apply"]');
+		await says(tab, r.backup.done);
+		const root = '[data-records="open"]';
+		// With the keyboard alone: open it, choose the question, and turn the pages.
+		await tab.run(`document.querySelector('${root} summary').focus()`);
+		await tab.key('Enter');
+		await tab.until(`document.querySelector('${root} [data-part="none"] li')`);
+		expect(await countOf(tab, root, 'no')).toBe(o.count(0));
+		await tab.key('Tab');
+		expect(await focused(tab)).toBe('open-question');
+		await tab.key('ArrowDown');
+		await tab.until(`document.querySelector('#open-question').value === 'owned' && document.querySelector('${root} [data-part="no"] li')`);
+		expect(await tab.run(`document.querySelector('#open-no').textContent`)).toBe(o.no(r.no.owned));
+		expect(await tab.run(`document.querySelector('#open-none').textContent`)).toBe(o.none(r.axes.owned));
+		expect(await rowsOf(tab, root, 'no')).toEqual([`/en/items/1|Thing 1${r.yes.obtained}`, '/en/items/30|Thing 30']);
+		expect(await countOf(tab, root, 'none')).toBe(`${o.count(MANY - 3)} – ${t.page(1, 80)}`);
+		// Never all of them at once.
+		expect(await tab.run(`document.querySelectorAll('${root} [data-part="rows"] > li').length`)).toBe(52);
+		expect(await tab.run(`document.querySelector('${root} [data-part="left"]').textContent`)).toBe(o.withheld(2) + o.gone(1));
+		expect(await layout(tab)).toEqual([]);
+		// Every page: nothing twice, nothing left out, and nothing that is in the other list.
+		const seen: string[] = [];
+		for (let page = 1; ; page++) {
+			seen.push(...(await rowsOf(tab, root, 'none')).map((x) => x.split('|')[0]!));
+			if (await tab.run(`document.querySelector('${root} [data-part="none"] [data-part="next"]').disabled`)) break;
+			await tab.run(`document.querySelector('${root} [data-part="none"] [data-part="next"]').focus()`);
+			await tab.key('Enter');
+			await tab.until(`document.querySelector('${root} [data-part="none"] [data-part="found"]').textContent.endsWith(${JSON.stringify(t.page(page + 1, 80))})`);
+			expect(await focused(tab)).toBe('found');
+		}
+		const wanted = Array.from({ length: MANY }, (_, i) => i + 1).filter((n) => ![1, 2, 30].includes(n));
+		expect(seen).toEqual(wanted.map((n) => `/en/items/${n}`));
+		// By category, from the first page again.
+		await tab.run(`{ const e = document.querySelector('#open-category'); e.value = '0'; e.dispatchEvent(new Event('change', { bubbles: true })); }`);
+		expect(await rowsOf(tab, root, 'no')).toEqual([`/en/items/1|Thing 1${r.yes.obtained}`]);
+		expect(await rowsOf(tab, root, 'none')).toEqual(['/en/items/3|Thing 3']);
+		expect(tab.sent.filter((s) => s.url.endsWith('/en/names'))).toHaveLength(1);
+		// What the page says of it: not known, and not promised.
+		const words = await tab.run<string>(`document.querySelector('${root}').innerText`);
+		expect(words).toContain(o.noneNote);
+		expect(words).toContain(o.note);
+		expect(words).not.toMatch(/you lack|missing/i);
+	}, PATIENCE);
+
+	it('I03V-T: the same two lists of one collection of the game, without asking for anything', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/2');
+		await click(tab, '#record-obtained-no');
+		await says(tab, r.saved);
+		await at(tab, '/en/items/collection');
+		const root = '[data-records="collection"]';
+		await click(tab, `${root} summary`);
+		await tab.until(`document.querySelector('${root} [data-part="none"] li')`);
+		expect(await rowsOf(tab, root, 'no')).toEqual(['/en/items/2|Sample Lantern']);
+		expect(await rowsOf(tab, root, 'none')).toEqual(['/en/items/1|Sample Reed']);
+		expect(await layout(tab)).toEqual([]);
+		// Noted above in the same card: the lists follow.
+		await tab.run(`document.querySelector('[data-record="item:1"] input').click()`);
+		await tab.run(`document.querySelector('#record-what').value = 'obtained:yes'`);
+		await click(tab, '[data-records="list"] [type="submit"]');
+		await says(tab, r.many.done(1));
+		expect(await rowsOf(tab, root, 'none')).toEqual([]);
+		expect(await rowsOf(tab, root, 'no')).toHaveLength(1);
+		expect(tab.sent.some((s) => s.url.endsWith('/names'))).toBe(false);
+	}, PATIENCE);
+
+	it('I03V-T: there is no list of what nothing is noted about if the names cannot be loaded', async () => {
+		const tab = await newTab();
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response('', { status: 503 })` });
+		await at(tab, '/en/items/collection');
+		await click(tab, '[data-records="open"] summary');
+		await says(tab, o.noNames, 'names');
+		expect(await tab.run(`document.querySelector('[data-records="open"] [data-part="lists"]').checkVisibility()`)).toBe(false);
 	}, PATIENCE);
 
 	it('F04: from the search to the item, noted, saved, and restored in another browser', async () => {

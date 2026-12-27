@@ -17,6 +17,7 @@
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordMany from '../../../lib/components/RecordMany.svelte';
+	import RecordOpen from '../../../lib/components/RecordOpen.svelte';
 	import RecordOverview from '../../../lib/components/RecordOverview.svelte';
 	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RecordScript from '../../../lib/components/RecordScript.svelte';
@@ -32,7 +33,7 @@
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
-	import { hasGaps, textsShown } from '../../../lib/gaps.ts';
+	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -103,7 +104,7 @@
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
-		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, textsShown(content.entity, false, page)))}<p class="note">{m.systems.template}</p>{/if}
+		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
@@ -125,6 +126,7 @@
 		{:else}
 			{#if data.view.id === 'I03V'}
 				<RecordOverview {page} />
+				<RecordOpen {page} />
 				<RecordBackup {page} />
 				<h2>{m.collections}</h2>
 				{#if marked}<RecordMany below {page} />{/if}

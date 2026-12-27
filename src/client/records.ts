@@ -1,6 +1,7 @@
 import { messagesOf } from '../lib/messages-records.ts';
 import { connectBackup } from './backup.ts';
 import { connectList } from './list.ts';
+import { connectOpen, connectOpenOfCollection } from './open.ts';
 import { connectOverview } from './overview.ts';
 import { openOwn, problemOf } from './page.ts';
 import { connectPanel } from './panel.ts';
@@ -16,6 +17,8 @@ async function connect() {
 		if (place.dataset.records === 'panel') connectPanel(place, own);
 		if (place.dataset.records === 'list') connectList(place as HTMLDetailsElement, own);
 		if (place.dataset.records === 'backup') connectBackup(place, own);
+		if (place.dataset.records === 'open') connectOpen(place as HTMLDetailsElement, own);
+		if (place.dataset.records === 'collection') connectOpenOfCollection(place as HTMLDetailsElement, own);
 		if (place.dataset.records === 'overview') connectOverview(place, own);
 		for (const part of [place, ...place.querySelectorAll<HTMLElement>('[data-when]')]) if (part.dataset.when) part.hidden = part.dataset.when !== 'on';
 	}

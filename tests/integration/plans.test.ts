@@ -10,7 +10,7 @@ import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer } from '../../tools/importer/store.ts';
 import { as, asOwner, connectAs, loginFor, NATIVE, openDatabase, visitor, type Role, type TestDatabase } from '../fixtures/database.ts';
-import { AIMED, input, SPEAKER, whole } from '../fixtures/large.ts';
+import { AIMED, input, LEVELS, SPEAKER, whole } from '../fixtures/large.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
 
@@ -145,6 +145,17 @@ describe('a large release', () => {
 			const query = { types: SEARCH_TYPES, text, categories: [], method: null, locale: 'de' as const, offset: 0, limit: 50 };
 			const found = await plans(async ({ search }) => expect((await search.find(query)).hits).toHaveLength(hits));
 			expect(wholeTables(found), `${text}: ${outline(found)}`).toEqual([]);
+		}
+	}, 60_000);
+
+	it('reads the texts of all levels through indexes', async () => {
+		const described = (texts: { field: string; text: string }[]) => texts.filter((t) => t.field === 'description' && t.text.endsWith(' de'));
+		for (const [id, person] of [['G05', '20000'], ['G08', null]] as const) {
+			const found = await plans(async (source) => {
+				const page = await readPage(source, view(id), person, 'de');
+				expect(described((page as { texts: { texts: { field: string; text: string }[] } }).texts.texts), id).toHaveLength(LEVELS);
+			});
+			expect(wholeTables(found), `${id}: ${outline(found)}`).toEqual([]);
 		}
 	}, 60_000);
 

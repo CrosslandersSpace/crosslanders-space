@@ -49,6 +49,17 @@ describe('a text that is not there in the language of the reader', () => {
 		expect(languageOf(italian, 'Raccogli le canne.')).toBe('it');
 		expect(languageOf(italian, 'Gather')).toBeUndefined();
 	});
+	it('is the description of a level or the hint about gifts', async () => {
+		const page = await open('/ja/guide/people/3');
+		expect(languageOf(page, 'Invented words of a level.')).toBe('en');
+		expect(languageOf(page, 'Il faut')).toBe('fr');
+		expect(languageOf(page, 'Ama una luce inventata.')).toBe('it');
+		expect(text(page)).toContain(mark('Italiano', 'ja'));
+		expect(text(page).split(MESSAGES.ja.systems.template)).toHaveLength(2);
+		const own = await open('/tr/guide/people/3');
+		expect(languageOf(own, 'Uydurma seviye.')).toBe('tr');
+		expect(text(own)).not.toContain('Türkçe]');
+	});
 	it('is a line of a tutorial', async () => {
 		const page = await open(entityPath({ type: 'tutorial', id: '18' }, 'ja')!);
 		expect(languageOf(page, 'Możesz szybować.')).toBe('pl');

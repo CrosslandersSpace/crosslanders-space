@@ -1,6 +1,6 @@
 import { messageField, type GuidanceEntity } from './contracts/guidance.ts';
 import { comesFirst } from './hints.ts';
-import type { EntityRef, TextField, TextRow, WebEntity } from './contracts/web.ts';
+import type { EntityRef, TextField, TextRow, WebEntity, WebProgression } from './contracts/web.ts';
 import type { PageContext } from './page-context.ts';
 
 type Which = [ref: EntityRef, field: TextField, part?: TextRow['part']];
@@ -25,7 +25,9 @@ export function aboutField(entity: Pick<WebEntity, 'type' | 'id'>, page: PageCon
 /** The texts of a record that its page or, if `listed`, its list shows. */
 export function textsShown(record: GuidanceEntity | (Pick<WebEntity, 'id'> & { type: Exclude<EntityRef['type'], GuidanceEntity['type']> }), listed: boolean, page: PageContext): Which[] {
 	const about = aboutField(record, page);
-	if (about) return [[record, about]];
+	// The hint stands on the page of the person only.
+	const hint: Which[] = record.type === 'character' && !listed ? [[record, 'gift_hint']] : [];
+	if (about) return [[record, about], ...hint];
 	if (record.type === 'announcement')
 		return [
 			[record, 'description'],
@@ -38,5 +40,16 @@ export function textsShown(record: GuidanceEntity | (Pick<WebEntity, 'id'> & { t
 				inputs.map((input): Which => [record, messageField(input), { kind: 'message', position }])
 			)
 		);
-	return [];
+	return hint;
+}
+
+export const levelPart = (position: number): TextRow['part'] => ({ kind: 'level', position });
+export const levelTexts = (progressions: WebProgression[]): Which[] =>
+	progressions.flatMap((p) => p.levels.map((l): Which => [p, 'description', levelPart(l.level)]));
+
+/** Whether all levels have the same description: it is said once then. */
+export function sameOnAllLevels(progression: WebProgression, page: PageContext): boolean {
+	const all = levelTexts([progression]).map((which) => shownTemplate(page, ...which) ?? page.textOf(...which));
+	const said = new Set(all.map((text) => text && JSON.stringify('parts' in text ? text.parts : [text.text, text.fallback])));
+	return all.length > 1 && said.size === 1 && !said.has(null);
 }
