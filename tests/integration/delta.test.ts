@@ -207,13 +207,14 @@ describe('a list of changes', () => {
 			}
 		};
 		/** Where the pages of all of them lead to. */
-		const reader = createStoreReader(async () => visitor(db));
 		const pages = { 'item/11': '/en/items/11', 'item/13': '/en/items/13', 'quest/31': '/en/guide/tasks/31' };
 		const leadTo = async (record: keyof typeof pages) => {
 			const found: string[] = [];
 			for (const [other, path] of Object.entries(pages)) {
 				if (other === record) continue;
-				const { body, status } = await openPage(path, reader);
+				// One for each request. An open one would leave its role on the only connection.
+				const reader = createStoreReader(async () => visitor(db));
+				const { body, status } = await openPage(path, reader).finally(() => reader.close());
 				expect(status, path).toBe(200);
 				if (elements(body, 'main').flatMap((e) => elements(e, 'a')).some((a) => a.attributes.href === pages[record])) found.push(other);
 			}
