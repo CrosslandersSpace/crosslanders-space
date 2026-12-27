@@ -324,7 +324,7 @@ describe('the filters of the lists', () => {
 				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
 				const filters = [
 					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
-					...ways.flatMap((by) => ['sample', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
 					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
 					'kind=role:nobody',
 					`q=${'x'.repeat(101)}`
@@ -355,7 +355,13 @@ describe('the filters of the lists', () => {
 		shops: ['G06', null],
 		resources: ['G07', 'resources'],
 		harvest: ['G07', 'harvest'],
-		sales: ['G06', 'sales']
+		sales: ['G06', 'sales'],
+		buildings: ['G08', 'buildings'],
+		offerings: ['G09', 'offerings'],
+		tournaments: ['G10', 'tournaments'],
+		landmarks: ['G11', 'landmarks'],
+		emotes: ['G12', 'emotes'],
+		tutorials: ['G13', 'tutorials']
 	};
 
 	it('find the same in the store and in the memory', async () => {
@@ -381,10 +387,10 @@ describe('the filters of the lists', () => {
 		};
 		expect((await read()).queries).toBe(1);
 		expect((await read()).queries).toBe(0);
-		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '201') });
+		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '203') });
 		const next = await read();
 		expect(next.queries).toBe(1);
-		expect(next.rows.map((r) => r.id)).not.toContain('201');
+		expect(next.rows.map((r) => r.id)).not.toContain('203');
 	});
 });
 

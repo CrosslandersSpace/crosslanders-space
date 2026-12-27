@@ -26,7 +26,7 @@ describe('the views', () => {
 		};
 		expect(await shown('G10')).toEqual(['records', [[null, null], ['tournaments', 2]]]);
 		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', [[null, null], ['tournaments', 2]]]);
-		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1]]]);
+		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['mounts', 1]]]);
 		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1]]]);
 		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
 		expect((await read('G11', 'tournaments')).content).toBeNull();

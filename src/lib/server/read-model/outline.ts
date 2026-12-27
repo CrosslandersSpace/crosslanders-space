@@ -1,6 +1,6 @@
 import { searchKey } from '../../contracts/search-key.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
-import { GROUPS, type FilteredList, type Group, type Mark } from '../../filters.ts';
+import { GROUPS, NO_TEXT, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
 /*
  * What a list can be narrowed by: for each record its marks, and which records name a thing. Here it is
@@ -22,7 +22,10 @@ export const RELATIONS = [
 	'errand_goal',
 	'shop_merchant',
 	'shop_offer',
-	'shop_cost'
+	'shop_cost',
+	'building_material',
+	'offering_recipient',
+	'tournament_reward'
 ] as const;
 export type Relation = (typeof RELATIONS)[number];
 /** `named`: the record names one of the things itself. Else one of them only meets a condition of it. */
@@ -61,28 +64,33 @@ export function outlineOf(rows: RawRow[], texts: { label: number; text: string }
 	const unnamed = namelessKeys(
 		rows.flatMap(({ id, marks }) => marks.flatMap((k) => ('label' in k && k.nameless ? { group: k.group, label: k.label, id } : [])))
 	);
-	const markOf = (raw: RawMark): Mark | null => {
+	const markOf = (raw: RawMark): Mark => {
 		const { group } = raw;
 		if ('label' in raw && raw.nameless)
 			return { key: unnamed.get(`${group}|${raw.label}`)!, group, name: { state: 'no_text', label: raw.label } };
 		if ('label' in raw) {
 			const slug = slugs.get(raw.label);
-			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : null;
+			// No word in any language: these stay one condition, because their numbers are not stable. No slug has a `_`.
+			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : { key: `${group}:${NO_TEXT}`, group, word: NO_TEXT };
 		}
 		if ('questKind' in raw) return { key: `${group}:${raw.questKind}`, group, questKind: raw.questKind };
 		if ('word' in raw) return { key: `${group}:${raw.word}`, group, word: raw.word };
 		return { key: `${group}:${raw.ref.id}`, group, ref: { type: raw.ref.type, id: raw.ref.id } };
 	};
 	return rows.map(({ id, marks }) => {
-		const found = marks.map(markOf).filter((k) => k !== null);
+		const found = marks.map(markOf);
 		return { id, marks: found.filter((k, i) => found.findIndex((o) => o.key === k.key) === i).sort(byGroup) };
 	});
 }
 export const labelsIn = (rows: RawRow[]) =>
 	[...new Set(rows.flatMap((r) => r.marks.flatMap((k) => ('label' in k ? k.label : []))))].sort((a, b) => a - b);
 
-const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => ('label' in l ? { group, label: l.label, nameless: l.state === 'no_text' } : []));
+/** That a thing has no name is a condition too: a label of its own if it has a number, else one for all of them. */
+const labels = (group: Group, refs: LabelRef[]): RawMark[] =>
+	refs.flatMap((l): RawMark[] => ('label' in l ? [{ group, label: l.label, nameless: l.state === 'no_text' }] : l.state === 'no_text' ? [{ group, word: NO_TEXT }] : []));
 const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t) => (t.state === 'resolved' ? { group, ref: t.ref } : []));
+
+const words = (group: Group, all: string[]): RawMark[] => all.flatMap((word) => (word === 'unknown' ? [] : { group, word }));
 
 /** The marks of every record of a list, from the projection. */
 export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
@@ -123,6 +131,15 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 			return refs('tool', e.systems.harvestSource.flatMap((h) => h.tool.value ?? []));
 		if (list === 'sales' && e.type === 'item' && e.sell.length > 0)
 			return refs('gives', e.sell.flat().flatMap((s) => (s.kind === 'target' ? s.target : [])));
+		const systems = e.type === 'item' ? e.systems : undefined;
+		if (list === 'buildings' && e.type === 'item' && systems?.building) return e.classification.flatMap((c) => labels(c.kind, [c.label]));
+		if (list === 'offerings' && systems?.offering)
+			return words('recipient_kind', systems.offering.flatMap((o) => o.recipients.value?.kinds ?? []));
+		if (list === 'emotes' && systems?.emote)
+			return words('method', systems.emote.flatMap((g) => (g.acquisition?.value ?? []).map((w) => w.method)));
+		if (list === 'tutorials' && e.type === 'tutorial')
+			return words('input', (e.texts.value ?? []).flatMap((s) => s.messages.flatMap((t) => t.inputs)));
+		if ((list === 'tournaments' && e.type === 'tournament') || (list === 'landmarks' && e.type === 'landmark')) return [];
 		return null;
 	};
 	return entities.flatMap((e) => {
@@ -147,6 +164,12 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 					...(o.targetMatches ?? []).map((t): Named[number] => [t, false])
 				])
 			: [];
+	if (relation === 'building_material')
+		return e.type === 'item' ? (e.systems?.building ?? []).flatMap((b) => inSlots((b.materials?.value ?? []).flat())) : [];
+	if (relation === 'offering_recipient')
+		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).map((t): Named[number] => [t, true])) : [];
+	if (relation === 'tournament_reward')
+		return e.type === 'tournament' ? inSlots((e.rewards.value ?? []).flatMap((p) => p.rewards ?? [])) : [];
 	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
 	return (e.type === 'character' ? (e.gifts ?? []) : [])
 		.filter((g) => (g.preference === 'dislike') === (relation === 'gift_disliked'))

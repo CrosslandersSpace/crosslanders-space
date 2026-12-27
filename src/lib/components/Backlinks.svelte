@@ -35,7 +35,7 @@
 	);
 </script>
 
-{#if groups.length > 0 || entity.shops.length > 0}<h2>{m.backlinksTitle}</h2>{/if}
+{#if groups.length > 0 || entity.shops.length > 0}<h2 id="part-named">{m.backlinksTitle}</h2>{/if}
 {#if entity.shops.length > 0}
 	<h3>{m.ownShops}</h3>
 	<ul class="links">

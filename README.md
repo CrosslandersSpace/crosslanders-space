@@ -144,6 +144,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.
 
 - What a record names and what only meets a condition of it are two ways (`material`, `material_condition`). Never join them: a possibility is not a stated use.
+- Tutorials have no names, so their list has no field for a text. Houses, mounts, guild roles and announcements have no form: they are few, or nothing about them is known that would narrow the list.
 - An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
 - The marks of a list are asked for once in a release and kept (`CategoryCache`).
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.

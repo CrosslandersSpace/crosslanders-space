@@ -24,9 +24,10 @@ describe('G05 people and gifts', () => {
 		expect(await people('q=clay&by=liked')).toEqual([]);
 		expect(await people('q=clay&by=disliked')).toEqual(['Olda']);
 	});
-	it('counts the people without a name that are left', async () => {
+	it('lists the people without a name that are left, by their number', async () => {
 		const nameless = { ...world, texts: world.texts.filter((t) => t.ref.id !== '301') };
-		expect(words(await openMain('/en/guide/people?kind=role:gifts', nameless))).toContain(m.unnamed(1));
+		const list = await openMain('/en/guide/people?kind=role:gifts', nameless);
+		expect(follow(list, m.nameless('301'))).toMatch(/^\/en\/guide\/people\/301\?from=/);
 	});
 
 	it('G05-T: what a condition allows is a list of possibilities, apart from the gifts that are named', async () => {

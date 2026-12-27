@@ -1,4 +1,4 @@
-import type { GuidanceEntity, GuidanceType } from '../../contracts/guidance.ts';
+import { isGuidance, type GuidanceEntity, type GuidanceType } from '../../contracts/guidance.ts';
 import type { Claim, ItemSystems, Offering, WebGuildRole } from '../../contracts/systems.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { View } from '../../contracts/views.ts';
@@ -19,6 +19,7 @@ export const SECTIONS = [
 	'roles',
 	'offerings',
 	'emotes',
+	'mounts',
 	'tournaments',
 	'landmarks',
 	'tutorials',
@@ -42,7 +43,7 @@ const VIEW_SECTIONS: Partial<Record<View['id'], readonly Section[]>> = {
 	G08: ['buildings', 'houses'],
 	G09: ['roles', 'offerings'],
 	G10: ['tournaments'],
-	G11: ['landmarks'],
+	G11: ['landmarks', 'mounts'],
 	G12: ['emotes'],
 	G13: ['tutorials'],
 	G15: ['announcements']
@@ -53,7 +54,8 @@ const SYSTEM = {
 	buildings: 'building',
 	houses: 'house',
 	offerings: 'offering',
-	emotes: 'emote'
+	emotes: 'emote',
+	mounts: 'mount'
 } as const satisfies Record<ItemSection, keyof ItemSystems>;
 const ROWS_PER_PAGE = 50;
 /** Entries that take many lines each, so that a page stays readable on a phone. */
@@ -102,6 +104,15 @@ async function namedFirst(source: PageSource, system: keyof ItemSystems, locale:
 	return { total, rows: ordered.slice(offset, offset + size) };
 }
 
+/** Records with these IDs, in this order. */
+async function recordsOf(source: PageSource, type: GuidanceType, ids: string[]): Promise<GuidanceEntity[]> {
+	const found = new Map((await source.entities(ids.map((id) => ({ type, id })))).map((e) => [e.id, e]));
+	return ids.flatMap((id) => {
+		const e = found.get(id);
+		return e && isGuidance(e) ? e : [];
+	});
+}
+
 async function readSection(
 	source: PageSource,
 	section: Section,
@@ -127,13 +138,18 @@ async function readSection(
 		return { kind: 'section', section, roles: rows, filter: null, paging, texts: await textsOf(source, rows, own, locale) };
 	}
 	if (isGuidanceSection(section)) {
-		const { total, rows } = await source.records(GUIDANCE[section], offset, size);
+		const { filter, ids } = section === 'announcements' ? { filter: null, ids: null } : await narrow(source, section, read, locale);
+		const type = GUIDANCE[section];
+		const { total, rows } = ids
+			? { total: ids.length, rows: await recordsOf(source, type, ids.slice(offset, offset + size)) }
+			: await source.records(type, offset, size);
 		const paging = pagingOf(total, page, size);
 		if (!paging) return null;
 		const own = rows.map(({ type, id }) => ({ type, id }));
-		return { kind: 'section', section, records: rows, filter: null, paging, texts: await textsOf(source, rows, own, locale) };
+		return { kind: 'section', section, records: rows, filter, paging, texts: await textsOf(source, [rows, filter], own, locale) };
 	}
-	const narrowed = section === 'resources' || section === 'harvest' ? await narrow(source, section, read, locale) : null;
+	// There are only a few houses and mounts.
+	const narrowed = section === 'houses' || section === 'mounts' ? null : await narrow(source, section, read, locale);
 	const filter = narrowed && narrowed.filter;
 	const ids = narrowed && narrowed.ids;
 	const { total, rows } = ids
