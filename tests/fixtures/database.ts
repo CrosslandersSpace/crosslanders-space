@@ -213,3 +213,23 @@ export function visitor(db: TestDatabase, between?: (sql: string) => void | Prom
 		}
 	};
 }
+
+/**
+ * For tests that read thousands of pages in one transaction while nobody writes: a page asks for much that
+ * the page before has asked for too. An equal read with equal parameters gets the answer of the first one,
+ * as a copy. It lasts as long as the connection. Not for a test in which something changes meanwhile.
+ */
+export function remembering(connection: Connection): Connection {
+	const answers = new Map<string, { rows: unknown[] }>();
+	return {
+		query: async <Row>(sql: string, parameters?: unknown[]) => {
+			// The reads of store data, and nothing that begins, ends or sets something.
+			if (!sql.startsWith('select answer.*')) return connection.query<Row>(sql, parameters);
+			const key = JSON.stringify([sql, parameters ?? []]);
+			let answer = answers.get(key);
+			if (!answer) answers.set(key, (answer = await connection.query(sql, parameters)));
+			return structuredClone(answer) as { rows: Row[] };
+		},
+		close: () => connection.close()
+	};
+}
