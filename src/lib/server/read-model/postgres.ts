@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
 import {
 	SourceUnavailable,
@@ -9,6 +10,7 @@ import {
 	type ItemDetail,
 	type PageSource,
 	type QuestDetail,
+	type QuestOutline,
 	type Window
 } from './source.ts';
 import { entityKey } from './lists.ts';
@@ -170,6 +172,33 @@ const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
 	'quest', case when e.entity_type = 'quest'
 		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
 
+const questsWith = (condition: string) => `(
+	select ${array('e.entity_id', 'e.position')} from game.entity e
+	where e.release_id = $1 and e.entity_type = 'quest' and ${condition}
+)`;
+const QUEST_OUTLINE = `jsonb_build_object(
+	'kinds', (
+		select coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}') from (
+			select quest_kind, count(*) as n from game.entity
+			where release_id = $1 and entity_type = 'quest' group by quest_kind
+		) k
+	),
+	'givers', (
+		select ${array(`jsonb_build_object('id', g.giver_id, 'quests', g.n)`, 'length(g.giver_id), g.giver_id')} from (
+			select giver_id, count(*) as n from game.entity
+			where release_id = $1 and entity_type = 'quest' and giver_id is not null group by giver_id
+		) g
+	),
+	'links', (
+		select ${array(`jsonb_build_object('kind', r.kind, 'from', r.from_id, 'to', r.to_id)`, 'r.position')}
+		from game.reference r
+		where r.release_id = $1 and r.from_type = 'quest'
+			and r.kind in (${Object.keys(EDGE_REFERENCES).map((kind) => `'${kind}'`).join(', ')})
+	),
+	'levels', ${questsWith(`jsonb_array_length(e.payload -> 'progressions') > 0`)},
+	'days', ${questsWith(`jsonb_path_exists(e.payload, '$.calendarGuidance.value[0]')`)}
+)`;
+
 /** The language asked for, then English, then Japanese, as on every page. */
 const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
@@ -295,12 +324,15 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		resultFacts: async (refs) =>
 			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
 		words,
-		names: async ({ type, questKind, giver }, locale, offset, limit) => {
+		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
 			const parameters: unknown[] = [type, languages(locale), offset, limit];
-			const also = (column: string, value: string | undefined) =>
-				value === undefined ? '' : `and e.${column} = $${parameters.push(value) + 1}`;
-			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)}`;
+			const also = (column: string, value: string | string[] | undefined) => {
+				if (value === undefined) return '';
+				const n = parameters.push(value) + 1;
+				return `and e.${column} = ${Array.isArray(value) ? `any ($${n}::text[])` : `$${n}`}`;
+			};
+			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)} ${also('entity_id', ids)}`;
 			return (await ask(
 				`jsonb_build_object('total', count(*), 'named', count(*) filter (where f.named),
 					'ids', coalesce(jsonb_agg(f.entity_id order by f.position)
@@ -322,14 +354,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		},
 		count: async (type) =>
 			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
-		questKinds: async () =>
-			(await ask(
-				`coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}')`,
-				`from (
-					select quest_kind, count(*) as n from game.entity
-					where release_id = $1 and entity_type = 'quest' group by quest_kind
-				) k`
-			))!,
+		questOutline: async () => (await ask<QuestOutline>(QUEST_OUTLINE))!,
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(

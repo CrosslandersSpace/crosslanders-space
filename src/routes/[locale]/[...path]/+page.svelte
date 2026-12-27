@@ -7,10 +7,11 @@
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
-	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
+	import QuestList from '../../../lib/components/QuestList.svelte';
+	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
@@ -19,6 +20,7 @@
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { backTo, readBack } from '../../../lib/back.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
+	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
@@ -31,19 +33,22 @@
 	const content = $derived(data.content);
 	/** The title is read out after every step, so it says when another page of a list has opened. */
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
-	/** The chosen currency, kind or part of the view, which stays in the address while turning pages. */
+	/** The chosen currency or part of the view, which stays in the address while turning pages. */
 	const list = $derived(
 		content.kind === 'section'
 			? content.section
-			: (content.kind === 'records' || content.kind === 'links') && content.selected
+			: content.kind === 'records' && content.selected
 				? content.selected.key
 				: null
 	);
 	const filter = $derived('filter' in content ? content.filter : null);
 	const queryOf = (n: number) => {
 		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
+		if (content.kind === 'quests') return questQuery(content.conditions, n);
+		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
+	const from = $derived(readBack(address.url.searchParams));
 	const entityPage = $derived(content.kind === 'entity' || content.kind === 'not_connected');
 	const back = $derived(entityPage ? '' : backTo(data.view.path, queryOf(number)));
 	const page = $derived(
@@ -51,7 +56,8 @@
 			data.locale,
 			m,
 			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] } : content.texts,
-			back
+			back,
+			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
 	);
 	const here = $derived(
@@ -59,13 +65,13 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
+			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(filter?.text ? `: ${filter.text}` : '') +
 			(filter?.active && !filter.tooLong ? ` (${m.search.count(filter.found)})` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const from = $derived(readBack(address.url.searchParams));
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
@@ -87,6 +93,11 @@
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
+		{:else if content.kind === 'quests'}
+			<QuestList {content} {here} {page} />
+			<RelatedPages view={data.view} {page} />
+		{:else if content.kind === 'quest_map'}
+			<QuestMap {content} {here} {page} />
 		{:else}
 			{#if data.sections.length > 1}
 				<Sections
@@ -101,9 +112,6 @@
 			{#if content.kind === 'section'}
 				<SectionList {content} {page} />
 			{:else if content.kind === 'links'}
-				{#if content.kinds.length > 0}
-					<KindFilter lists={content.kinds} selected={content.selected} {here} {page} />
-				{/if}
 				<ul class="links">
 					{#each content.refs as ref (ref.id)}
 						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>

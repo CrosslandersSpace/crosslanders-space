@@ -41,7 +41,9 @@ export function pageContext(
 	locale: Locale,
 	m: Messages,
 	{ texts, templates, labels, kinds, errands, products, places }: PageTexts,
-	back = ''
+	back = '',
+	/** On the page of a quest: the way back that the links to other quests take along. */
+	onward = ''
 ): PageContext {
 	const keyOf = (ref: EntityRef, field: TextField, part: TextRow['part']) =>
 		`${ref.type}|${ref.id}|${field}|${part?.kind}|${part?.position}`;
@@ -96,7 +98,7 @@ export function pageContext(
 			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
 			if (place) return placePath(place, locale);
 			const path = entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
-			return path && withBack(path, back);
+			return path && withBack(path, ref.type === 'quest' ? back || onward : back);
 		},
 		kindOf: (kind) => kinds.find((k) => k.questKind === kind) ?? null,
 		labelOf,

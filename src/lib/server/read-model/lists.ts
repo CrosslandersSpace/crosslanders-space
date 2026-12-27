@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import { connectionsOf, edgesOf, isQuestLink, linkedQuest } from '../../contracts/quest-relations.ts';
 import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
 import {
@@ -26,6 +27,8 @@ export const ERRANDS_PER_PAGE = 20;
 /** Progressions that belong to no character. */
 const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 
+/** IDs are digits, and can be too long to be a number. */
+export const inIdOrder = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 export const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 
 /** View → its progressions. What has neither a character nor a known kind comes last on the last view. */
@@ -221,7 +224,20 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		if (matches && key === window.list) known = true;
 		goals.push({ ...goal, matches: matches && paging && { key, kind: 'goal', ...matches, paging } });
 	}
-	return known ? { ...rest, objectives: goals, backlinks: found.backlinks, shops: found.shops } : null;
+	if (!known) return null;
+	const own = linkedQuest(rest);
+	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, guideSteps, calendarGuidance, rewards } = rest;
+	return {
+		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
+		objectives: goals,
+		// Absent stays absent: the release does not say it.
+		...(guideSteps !== undefined && { guideSteps }),
+		...(calendarGuidance !== undefined && { calendarGuidance }),
+		connections: connectionsOf(own),
+		onMap: (own !== null && edgesOf([own]).length > 0) || found.backlinks.some((b) => isQuestLink(b.kind)),
+		backlinks: found.backlinks,
+		shops: found.shops
+	};
 }
 
 /** null: the address names a list or a page that the item does not have. */

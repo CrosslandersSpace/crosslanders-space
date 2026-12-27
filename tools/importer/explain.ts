@@ -28,6 +28,7 @@ export const EXPLAINED: Record<string, string> = {
 	release_key_missing: 'The package names no release key. Its fingerprint takes that place.',
 	schema_newer_than_verified: 'Nobody has compared an export of this schema with the importer yet. Look for what is new in it.',
 	source_reports_unresolved_references: 'The builder of the export could not find everything that is named.',
+	text_without_published_owner: 'Words about days stand in a text of a record that is not in the package. The page says that it is not published.',
 	text_without_record: 'Texts that belong to no record of the package. They are left out.',
 	unknown_field: 'This importer does not know the field. It is left out, and no page says so.',
 	unknown_progression_kind: 'A new kind. The pages say that it is not known.',

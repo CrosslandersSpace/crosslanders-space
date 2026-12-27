@@ -6,7 +6,7 @@ import type { Locale } from './contracts/locales.ts';
  * pages have no script and remember nothing. It only ever leads to a list of this site.
  */
 
-const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'type', 'page', 'release'];
+const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'type', 'page', 'release', 'giver', 'linked', 'map', 'only'];
 const MAX = 1000;
 export type Back = { path: string; query: string; view: View | null };
 

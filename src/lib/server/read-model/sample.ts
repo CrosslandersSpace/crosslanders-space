@@ -7,6 +7,7 @@ import type {
 	WebProjection
 } from '../../contracts/web.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
+import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
 
 /** Invented records that show every state in the shell. Replaced by the read model later. */
@@ -260,6 +261,7 @@ export const sample: WebProjection = {
 			character: { state: 'not_given' },
 			levels: [{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] }]
 		},
+		...sampleQuests,
 		sampleRole,
 		{
 			type: 'progression',
@@ -302,6 +304,7 @@ export const sample: WebProjection = {
 		...text('collection', '6', 'name', 'Sample Set', 'サンプルのセット'),
 		...text('guild_role', '13', 'name', 'Sample Gardener', 'サンプルの庭師'),
 		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜'),
+		...sampleQuestTexts,
 		...sampleGuidanceTexts
 	],
 	templates: [

@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { ConnectionGroup } from '../../contracts/quest-relations.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ClaimState } from '../../contracts/systems.ts';
 import type { View } from '../../contracts/views.ts';
@@ -29,7 +30,6 @@ import {
 	currencyLists,
 	ERRANDS_PER_PAGE,
 	itemPage,
-	kindLists,
 	LINKS_PER_PAGE,
 	pagingOf,
 	placesOf,
@@ -73,9 +73,6 @@ export type PageContent =
 			kind: 'links';
 			refs: EntityRef[];
 			unnamed: number;
-			/** Only for quests: the kinds there are, and which of them the page is limited to. */
-			kinds: KindList[];
-			selected: KindList | null;
 			filter: Filter | null;
 			paging: Paging;
 			texts: PageTexts;
@@ -142,7 +139,13 @@ export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number
 export type GoalPage = Omit<Objective, 'targetMatches'> & {
 	matches: RelationGroup<'goal', Target> | null;
 };
-export type QuestPage = Omit<WebQuest, 'objectives'> & BacklinkGroups & { objectives: GoalPage[] };
+export type QuestPage = Omit<WebQuest, 'objectives' | 'completionRequires' | 'progressions' | 'relations'> & BacklinkGroups & {
+	objectives: GoalPage[];
+	/** Of both directions. Those that other quests state are `completion` among the backlinks too. */
+	connections: ConnectionGroup[];
+	/** Connected with another quest, so that the map shows it. */
+	onMap: boolean;
+};
 type WithDetail = WebItem | WebQuest | WebCharacter;
 export type PageEntity = Exclude<WebEntity, WithDetail> | ItemPage | QuestPage | CharacterPage;
 /** `position`: among all shops, whatever the list is limited to. */
@@ -165,10 +168,8 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 	I01V: 'item',
 	I02V: 'item'
 };
-/** Lists with a source so far; the items are in item-page.ts. The other views say that nothing is connected. */
+/** Lists with a source so far; the items are in item-page.ts, the quests in quest-list.ts. The other views say that nothing is connected. */
 const LINKS: Partial<Record<View['id'], EntityType>> = {
-	G02: 'quest',
-	G03: 'quest',
 	G05: 'character'
 };
 const RECORDS: Partial<Record<View['id'], 'shop' | 'recipe' | 'collection'>> = {
@@ -196,7 +197,7 @@ export async function viewOf(source: PageSource, view: View['id'], entityId: str
 }
 
 /** One page of the names that lead to a page of their own. null: there is no such page. */
-async function namesPage(
+export async function namesPage(
 	source: PageSource,
 	filter: Parameters<PageSource['names']>[0],
 	locale: Locale,
@@ -226,7 +227,11 @@ async function readEntity(
 		const found = await source.detail(ref, window);
 		if (!found) return null;
 		entity =
-			found.type === 'item' ? itemPage(found, window) : found.type === 'quest' ? questPage(found, window) : characterPage(found, window);
+			found.type === 'item'
+				? itemPage(found, window)
+				: found.type === 'quest'
+					? questPage(found, window)
+					: characterPage(found, window);
 	} else {
 		if (list !== null || page !== 1) return null;
 		const [found] = await source.entities([ref]);
@@ -296,7 +301,7 @@ async function readPeople(source: PageSource, locale: Locale, page: number, read
 	if (!found) return null;
 	const { refs, unnamed, paging } = found;
 	const texts = await textsOf(source, [refs.map((ref) => ({ ref })), filter], [], locale);
-	return { kind: 'links', refs, unnamed, kinds: [], selected: null, filter, paging, texts };
+	return { kind: 'links', refs, unnamed, filter, paging, texts };
 }
 
 async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
@@ -333,17 +338,15 @@ export async function readPage(
 	const recordType = RECORDS[view.id];
 	if (recordType === 'shop') return readShops(source, locale, page, list, read);
 
+	if (list !== null) return null;
 	const linkType = LINKS[view.id];
-	const kinds = linkType === 'quest' ? kindLists(await source.questKinds()) : [];
-	const kind = kinds.find((k) => k.key === list) ?? null;
-	if (list !== null && !kind) return null;
 	if (view.id === 'G05') return readPeople(source, locale, page, read);
 	if (linkType) {
-		const found = await namesPage(source, { type: linkType, ...(kind && { questKind: kind.questKind }) }, locale, page);
+		const found = await namesPage(source, { type: linkType }, locale, page);
 		if (!found) return null;
 		const { refs, unnamed, paging } = found;
-		const texts = await textsOf(source, [refs.map((ref) => ({ ref })), kinds], [], locale);
-		return { kind: 'links', refs, unnamed, kinds, selected: kind, filter: null, paging, texts };
+		const texts = await textsOf(source, refs.map((ref) => ({ ref })), [], locale);
+		return { kind: 'links', refs, unnamed, filter: null, paging, texts };
 	}
 	if (view.id === 'G04') return readErrands(source, locale, page, read);
 	if (recordType === 'recipe') return readRecipes(source, locale, page, read);

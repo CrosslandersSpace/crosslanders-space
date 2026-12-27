@@ -59,6 +59,7 @@ describe('styles', () => {
 		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
+		expect(css).toMatch(/svg a:focus-visible rect \{\s*stroke: var\(--link\);\s*stroke-width: 5/);
 		// Also with the smallest words that one is in.
 		const rem = (pattern: RegExp) => Number(pattern.exec(css)![1]);
 		const words = rem(/\nfooter \{[^}]*font-size: ([\d.]+)rem/) * rem(/line-height: ([\d.]+);/);
@@ -103,6 +104,14 @@ const ADDRESSES = [
 			'/guide/economy?by=offer&q=a',
 			`/guide/crafting/7?from=${encodeURIComponent('guide/crafting?q=a')}`,
 			'/items?q=a&method=craft',
+			'/guide/quests?kind=side_quest&linked=quest',
+			'/guide/quests?kind=errand&linked=level&giver=3',
+			'/guide/quests?giver=999',
+			'/guide/quests?map=groups',
+			'/guide/quests?map=83',
+			'/guide/quests?map=88',
+			'/guide/quests?map=83&only=unknown',
+			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/search',

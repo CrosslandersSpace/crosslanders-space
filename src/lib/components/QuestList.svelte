@@ -1,0 +1,116 @@
+<script lang="ts">
+	import type { EntityRef } from '../contracts/web.ts';
+	import type { PageContext } from '../page-context.ts';
+	import { LINK_CHOICES, mapQuery, questQuery, type QuestConditions } from '../quest-address.ts';
+	import type { QuestListContent } from '../server/read-model/quest-list.ts';
+	import Digits from './Digits.svelte';
+	import GameText from './GameText.svelte';
+	import PageLinks from './PageLinks.svelte';
+	import TargetLink from './TargetLink.svelte';
+	import WordText from './WordText.svelte';
+
+	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
+	let { content, here, page }: { content: QuestListContent; here: string; page: PageContext } = $props();
+	const m = $derived(page.m);
+	const { conditions } = $derived(content);
+	const any = $derived(conditions.kind !== null || conditions.giver !== null || conditions.linked !== null);
+	const without = (change: Partial<QuestConditions>) => here + questQuery({ ...conditions, ...change });
+	/** Two people with one name are told apart by their number. */
+	const givers = $derived.by(() => {
+		const named = content.givers.flatMap(({ ref, quests }) => {
+			const word = page.wordOf(ref);
+			return word ? [{ ref, quests, word }] : [];
+		});
+		return named
+			.map((g) => ({ ...g, twin: named.some((o) => o.ref.id !== g.ref.id && o.word.text === g.word.text) }))
+			.sort((a, b) => a.word.text.localeCompare(b.word.text, page.locale));
+	});
+	const kinds = $derived(content.kinds.map((k) => ({ ...k, word: page.kindOf(k.questKind) })));
+	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref) })));
+	const person = $derived<EntityRef | null>(conditions.giver ? { type: 'character', id: conditions.giver } : null);
+	const isTwin = ({ id }: EntityRef) => {
+		const name = page.nameOf({ type: 'quest', id });
+		return content.rows.some((r) => r.ref.id !== id && page.nameOf(r.ref) === name);
+	};
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+<!-- Made anew for every choice: one that was taken back must not stay in a field. -->
+{#key questQuery(conditions)}
+	<form class="search" aria-label={m.questMap.filter} action={here} method="get">
+		<label for="quest-kind">{m.questKind}</label>
+		<select id="quest-kind" name="kind">
+			<option value="">{m.questMap.anyKind}</option>
+			{#each kinds as { questKind, quests, word } (questKind)}
+				<option value={questKind} selected={questKind === conditions.kind} lang={word ? (word.fallback ?? page.locale) : undefined}
+					>{word?.text ?? m.questKinds[questKind]} ({quests})</option
+				>
+			{/each}
+		</select>
+		<label for="quest-giver">{m.giver}</label>
+		<select id="quest-giver" name="giver">
+			<option value="">{m.questMap.anyGiver}</option>
+			{#each givers as { ref, quests, word, twin } (ref.id)}
+				<option value={ref.id} selected={ref.id === conditions.giver} lang={word.fallback ?? page.locale}
+					>{word.text}{twin ? ` [${ref.id}]` : ''} ({quests})</option
+				>
+			{/each}
+		</select>
+		<label for="quest-linked">{m.questMap.linked}</label>
+		<select id="quest-linked" name="linked">
+			<option value="">{m.questMap.anyLinked}</option>
+			{#each LINK_CHOICES as choice (choice)}
+				<option value={choice} selected={choice === conditions.linked}>{m.questMap.linkedTo[choice]}</option>
+			{/each}
+		</select>
+		<button type="submit">{m.questMap.apply}</button>
+	</form>
+{/key}
+{#if content.groups > 0}
+	<p class="links"><a href={here + mapQuery(null)}>{m.questMap.mapOf(content.groups)}</a></p>
+{/if}
+
+{#if any}
+	<h2>{m.search.chosen}</h2>
+	<ul class="links">
+		{#if conditions.kind}
+			<li>
+				<a href={without({ kind: null })}
+					>{m.search.remove}: {m.questKind} – <GameText word={page.kindOf(conditions.kind)} otherwise={m.questKinds[conditions.kind]} {page} /></a
+				>
+			</li>
+		{/if}
+		{#if person}
+			<li><a href={without({ giver: null })}>{m.search.remove}: {m.giver} – <GameText word={page.wordOf(person)} {page} /></a></li>
+		{/if}
+		{#if conditions.linked}
+			<li><a href={without({ linked: null })}>{m.search.remove}: {m.questMap.linked} – {m.questMap.linkedTo[conditions.linked]}</a></li>
+		{/if}
+	</ul>
+{/if}
+
+<h2>{m.search.results}: <Digits text={m.search.count(content.total)} {page} /></h2>
+{#if content.ignored}<p>{m.search.ignored}</p>{/if}
+{#if content.total === 0}
+	<p>{m.search.nothing}</p>
+{:else}
+	<p class="note">{m.questMap.inOrder}</p>
+	<ul class="results">
+		{#each rows as row (row.ref.id)}
+			<li>
+				<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
+				{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
+				<p class="note">
+					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
+					· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}
+				</p>
+				{#if row.onMap && row.word}
+					<p class="links"><a href={here + mapQuery(row.ref.id)}>{m.questMap.onMap}<span class="raw">: <WordText word={row.word} {page} /></span></a></p>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+{/if}
+{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+{#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
+<PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n)} {m} />

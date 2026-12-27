@@ -257,6 +257,73 @@ small {
 	min-height: 2.75rem;
 	min-width: 2.75rem;
 }
+/* The map of the quests. It can be wider than the screen, and then moves inside its frame. */
+.drawing {
+	overflow-x: auto;
+	/* A box of which only an edge shows counts as hidden, so that the focus brings all of it into view. */
+	scroll-padding-inline: 3rem;
+	border: 1px solid var(--line);
+	border-radius: 0.5rem;
+}
+.drawing:focus-visible {
+	outline: 3px solid var(--link);
+	outline-offset: 2px;
+}
+.drawing svg {
+	display: block;
+}
+svg text {
+	font-size: 14px;
+	fill: var(--text);
+}
+svg a text {
+	fill: var(--link);
+	text-decoration: underline;
+}
+svg text.mark {
+	font-size: 12px;
+	fill: var(--quiet);
+	text-decoration: none;
+}
+svg rect {
+	fill: var(--page);
+	stroke: var(--control);
+}
+svg rect.chosen {
+	stroke: var(--text);
+	stroke-width: 3;
+}
+svg a:focus-visible rect {
+	stroke: var(--link);
+	stroke-width: 5;
+}
+svg .line {
+	fill: none;
+	stroke: var(--quiet);
+	stroke-width: 1.5;
+}
+svg .head {
+	fill: var(--quiet);
+}
+/* On top of its line, with a clear edge around it. */
+svg text.letter {
+	font-weight: 700;
+	paint-order: stroke;
+	stroke: var(--page);
+	stroke-width: 4;
+}
+.legend {
+	list-style-type: '';
+	padding: 0;
+}
+.legend li {
+	display: flex;
+	gap: 0.75rem;
+	align-items: baseline;
+}
+.legend svg {
+	flex: none;
+}
 /* A larger target for links inside text, without moving the lines apart. */
 main :is(p, li, h2, h3) > a {
 	padding-block: 0.3rem;

@@ -1,6 +1,7 @@
 import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
+import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
@@ -37,6 +38,7 @@ const en = {
 	systems: systemsEn,
 	guidance: guidanceEn,
 	filter: filterEn,
+	questMap: questsEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
@@ -110,8 +112,6 @@ const en = {
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. This does not mean there is none.`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
-	byKind: 'Quests by kind',
-	allQuests: 'All quests',
 	/** Our own words, shown only where the export has no text of the game for the kind. */
 	questKinds: {
 		campaign: 'Main quest',
@@ -153,7 +153,10 @@ const en = {
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
 		quest: 'In the objectives of these quests',
-		completion: 'Quests whose completion refers to this one',
+		completion: questsEn.relation.completion_requires.from,
+		guide_step: questsEn.relation.guide_step.from,
+		narrative_transition: questsEn.relation.narrative_transition.to,
+		unknown_relation: questsEn.relation.unknown.to,
 		recipe: 'Material in these recipes',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
@@ -322,6 +325,7 @@ const ja: Messages = {
 	systems: systemsJa,
 	guidance: guidanceJa,
 	filter: filterJa,
+	questMap: questsJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',
@@ -392,8 +396,6 @@ const ja: Messages = {
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。「存在しない」という意味ではありません。`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
-	byKind: '種類別のクエスト',
-	allQuests: 'すべてのクエスト',
 	questKinds: {
 		campaign: '本筋のクエスト',
 		friendship_arc: '親交のクエスト',
@@ -431,7 +433,10 @@ const ja: Messages = {
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
-		completion: '完了条件でこのクエストを参照するクエスト',
+		completion: questsJa.relation.completion_requires.from,
+		guide_step: questsJa.relation.guide_step.from,
+		narrative_transition: questsJa.relation.narrative_transition.to,
+		unknown_relation: questsJa.relation.unknown.to,
 		recipe: '材料に使うレシピ',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',

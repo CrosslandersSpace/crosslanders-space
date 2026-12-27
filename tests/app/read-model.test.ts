@@ -16,6 +16,7 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import * as model from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
+import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
@@ -228,26 +229,20 @@ describe('read model', () => {
 	});
 
 	it('lists quests by kind, and keeps those without a known kind in view', async () => {
-		const list = await page('G02');
-		if (list?.kind !== 'links') throw new Error('not a list');
-		expect(list.kinds).toEqual([
-			{ key: 'errand', questKind: 'errand', quests: 1 },
-			{ key: 'unknown', questKind: 'unknown', quests: 1 }
-		]);
-		expect(list.selected).toBeNull();
-		for (const { key, quests } of list.kinds) {
-			const part = await readPage(view('G02'), null, 'en', 1, key);
-			if (part?.kind !== 'links') throw new Error('not a list');
-			expect(part.refs.length + part.unnamed).toBe(quests);
-			expect(part.selected?.key).toBe(key);
+		const read = async (kind: WebQuest['questKind'] | null, locale: 'en' | 'ja' = 'en') =>
+			(await readQuests(source, { kind, giver: null, linked: null, ignored: false }, locale, 1))!;
+		const list = await read(null);
+		expect(list.kinds.map((k) => [k.questKind, k.quests])).toEqual([['side_quest', 8], ['errand', 1], ['unknown', 1]]);
+		for (const { questKind, quests } of list.kinds) {
+			const part = await read(questKind);
+			expect(part.total + part.unnamed).toBe(quests);
+			expect(part.rows.every((r) => r.questKind === questKind)).toBe(true);
+			expect(part.conditions.kind).toBe(questKind);
 		}
-		expect(await readPage(view('G02'), null, 'en', 1, 'campaign')).toBeNull();
-		expect(await readPage(view('G02'), null, 'en', 1, 'not_given')).toBeNull();
-		expect(await readPage(view('I01V'), null, 'en', 1, 'errand')).toBeNull();
+		// Known words that nothing has are left out, and the page says so.
+		for (const kind of ['campaign', 'not_given'] as const) expect(await read(kind)).toMatchObject({ ignored: true, conditions: { kind: null } });
 		// The game's word, marked when it is in another language; no word where the game has none.
-		const ja = await readPage(view('G02'), null, 'ja');
-		if (ja?.kind !== 'links') throw new Error('not a list');
-		const { kindOf } = pageContext('ja', MESSAGES.ja, ja.texts);
+		const { kindOf } = pageContext('ja', MESSAGES.ja, (await read(null, 'ja')).texts);
 		expect(kindOf('errand')).toMatchObject({ text: 'Sample kind of quest', fallback: 'en' });
 		expect(kindOf('unknown')).toBeNull();
 	});
