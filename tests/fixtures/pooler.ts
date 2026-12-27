@@ -88,6 +88,8 @@ export async function openPooler(address: string): Promise<Pooler> {
 		client.on('error', () => {});
 		client.on('close', () => {
 			clients.delete(client);
+			// Whoever left while waiting gets no turn.
+			for (let i = queue.length; i--; ) if (queue[i]!.client === client) queue.splice(i, 1);
 			if (owner !== client) return;
 			pooler.abandoned++;
 			// Give the connection back to the server, which answers with the end of the transaction.
