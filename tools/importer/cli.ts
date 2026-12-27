@@ -7,7 +7,8 @@ import { parseArgs } from 'node:util';
 import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, type Difference } from './compare.ts';
 import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
 import { explain, WITHHELD } from './explain.ts';
-import { importPackage, type ImportReport } from './import.ts';
+import { findBase } from './delta.ts';
+import { fingerprintOf, importPackage, type ImportReport } from './import.ts';
 import { findRelease, listHoldings, listReleases, obstacle, type Holding, type Release } from './releases.ts';
 import {
 	approveRelease,
@@ -40,6 +41,9 @@ const USAGE = `Usage: npm run release -- <command>
   check <package directory>        checks a package; needs no store
   load <package directory>         writes an accepted package as a new release and shows it in the preview
       --manifest-sha256 <hash>     for both: refuse any other manifest than the approved one
+      --onto <directory>           for a list of changes: the full package it is applied to. More than once:
+                                   then every list between them, in their order
+      --control <directory>        and a full package of the new state, which the result has to equal
   list                             all releases with their state
   unused                           what each release takes up, and which data is not needed any more
   compare <number>                 with the public release
@@ -79,6 +83,9 @@ const EXPLAINED: Record<string, string> = {
 	database_42501: 'The login may not take the role that this command needs.',
 	login_without_role: 'The login may take neither space_importer nor space_operator.',
 	generation_conflict: 'The channel was switched in the meantime. Look again before you decide.',
+	base_not_approved: 'The release that the changes are applied to is not approved, or not complete.',
+	base_not_in_store: 'No release was loaded from the package that the changes are applied to.',
+	base_withdrawn: 'The release that the changes are applied to was withdrawn.',
 	attempt_is_over: 'Another load of the same release has begun and goes on instead.',
 	key_differs: 'The key is not the one of this release.',
 	release_is_active: 'The channel shows this release already.',
@@ -128,10 +135,23 @@ function describeWithheld(title: string, counts: Record<string, number>): string
 	return some.length > 0 ? [`${title}:`, ...some.map(([code, n]) => `  ${code}: ${n} (${WITHHELD[code] ?? 'not explained yet'})`)] : [];
 }
 
+function describeDelta({ delta }: ImportReport): string[] {
+	if (!delta) return [];
+	const { steps, control } = delta;
+	const differences = Object.entries(control?.differences ?? {}).map(([dataset, n]) => `  ${dataset}: ${n > 0 ? `${n} differ` : 'another order'}`);
+	return [
+		...steps.map(
+			(s) => `Changes from revision ${s.from} to ${s.to}: ${s.added} added, ${s.changed} changed, ${s.removed} removed, ${s.returned} back again, ${s.passed} added and removed in between`
+		),
+		...(control ? [`The result ${control.equal ? 'equals' : 'DIFFERS from'} the full package.`, ...differences] : [])
+	];
+}
+
 function describeReport(report: ImportReport): string[] {
 	const counts = Object.entries(report.projectedRecords).map(([type, n]) => `${type} ${n}`);
 	return [
 		`Package: ${report.status}`,
+		...describeDelta(report),
 		...describeIssues(report.issues),
 		...(report.status === 'accepted'
 			? [
@@ -194,6 +214,8 @@ function readArguments() {
 				'manifest-sha256': { type: 'string' },
 				with: { type: 'string' },
 				package: { type: 'string' },
+				onto: { type: 'string', multiple: true },
+				control: { type: 'string' },
 				channel: { type: 'string' },
 				generation: { type: 'string' },
 				key: { type: 'string' },
@@ -209,8 +231,8 @@ function readArguments() {
 	}
 }
 
-type Options = Partial<Record<'manifest-sha256' | 'with' | 'package' | 'channel' | 'generation' | 'key' | 'reason' | 'text' | 'part', string>> &
-	Partial<Record<'json' | 'ids', boolean>>;
+type Options = Partial<Record<'manifest-sha256' | 'with' | 'package' | 'control' | 'channel' | 'generation' | 'key' | 'reason' | 'text' | 'part', string>> &
+	Partial<Record<'json' | 'ids', boolean>> & { onto?: string[] };
 const options: Options = values;
 
 const isNumber = (text: string | undefined): text is string => text !== undefined && /^(0|[1-9]\d{0,17})$/.test(text);
@@ -232,8 +254,16 @@ async function withStore<T>(task: (store: Store) => Promise<T>): Promise<T> {
 const check = (directory: string) => {
 	const expected = options['manifest-sha256'];
 	if (expected !== undefined && !/^[0-9a-f]{64}$/.test(expected)) throw new WrongUse();
-	return importPackage(directory, expected ? { expectedManifestSha256: expected } : {});
+	const { onto, control } = options;
+	if (control !== undefined && !onto) throw new WrongUse();
+	return importPackage(directory, {
+		...(expected ? { expectedManifestSha256: expected } : {}),
+		...(onto ? { onto } : {}),
+		...(control !== undefined ? { control } : {})
+	});
 };
+/** The options that say which package it is. */
+const PACKAGE = ['manifest-sha256', 'onto', 'control'] as const;
 const CODES = { accepted: 0, rejected: 1, held: 2 };
 
 async function load(directory: string): Promise<Result> {
@@ -243,6 +273,8 @@ async function load(directory: string): Promise<Result> {
 	const { report } = imported;
 	if (report.status !== 'accepted') return { lines: describeReport(report), data: { report }, code: CODES[report.status] };
 	return withStore(async (store) => {
+		const base = report.delta?.base;
+		if (base) await store.read(async (db) => findBase(await listReleases(db), base, fingerprintOf));
 		const loaded = await loadRelease(store.as('space_importer'), imported);
 		const [release, pointer] = await store.read(async (db) => [await findRelease(db, loaded.release), await readPointer(db, 'public')] as const);
 		return {
@@ -277,6 +309,7 @@ const list = (): Promise<Result> =>
 
 async function compareRelease(number: string): Promise<Result> {
 	const other = options.with ?? 'public';
+	if (options.package === undefined && PACKAGE.some((name) => options[name] !== undefined)) throw new WrongUse();
 	if (!['public', 'preview'].includes(other) && !isNumber(other)) throw new WrongUse();
 	if (options.package !== undefined) readAddress(process.env);
 	const imported = options.package === undefined ? null : await check(options.package);
@@ -550,16 +583,16 @@ async function run(): Promise<Result> {
 	if (command === 'withdrawn' && subject === undefined) return allow(), withdrawn();
 	if (!subject) throw new WrongUse();
 	if (command === 'check') {
-		allow('manifest-sha256');
+		allow(...PACKAGE);
 		const { report } = await check(subject);
 		return { lines: describeReport(report), data: report, code: CODES[report.status] };
 	}
-	if (command === 'load') return allow('manifest-sha256'), load(subject);
+	if (command === 'load') return allow(...PACKAGE), load(subject);
 	if (command === 'withdraw-record') return allow('text', 'part', 'reason', 'key'), withdrawOne(subject);
 	if (!isNumber(subject)) throw new WrongUse();
 	switch (command) {
 		case 'compare':
-			return allow('with', 'package', 'manifest-sha256', 'ids'), compareRelease(subject);
+			return allow('with', 'package', ...PACKAGE, 'ids'), compareRelease(subject);
 		case 'approve':
 			return allow('key'), approve(subject);
 		case 'publish':

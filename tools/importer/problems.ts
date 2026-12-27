@@ -4,8 +4,11 @@ export type Issue = { level: 'rejected' | 'held' | 'warning'; code: string; wher
 /** Messages name datasets, lines and fields, never the values found there. */
 export class Rejected extends Error {
 	readonly issue: Issue;
-	constructor(code: string, where?: string) {
+	/** What a record names and the package lacks. Never shown: it may be an internal name. */
+	readonly missing: string | null;
+	constructor(code: string, where?: string, missing: string | null = null) {
 		super(where ? `${code}: ${where}` : code);
+		this.missing = missing;
 		this.issue = { level: 'rejected', code, ...(where ? { where } : {}) };
 	}
 }
@@ -22,6 +25,10 @@ export class Problems {
 		else this.#issues.set(key, { level, code, ...(where ? { where } : {}), count: 1 });
 	}
 	hold(code: string, where?: string) {
+		this.#add('held', code, where);
+	}
+	/** Of another package that was read for this one. */
+	pass(code: string, where: string) {
 		this.#add('held', code, where);
 	}
 	warn(code: string, where?: string) {
