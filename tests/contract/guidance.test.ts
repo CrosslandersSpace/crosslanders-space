@@ -10,6 +10,9 @@ import { withGuidance } from '../fixtures/guidance.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
 import { withSystems } from '../fixtures/systems.ts';
 
+/** The base of the fixtures has two languages and the fields of an older export. */
+const EXPECTED = ['missing_locale', 'field_in_no_record', 'dataset_not_in_this_schema'];
+
 async function load(change: (f: Fixture) => void = () => {}, prepare = withGuidance) {
 	const f = fixture();
 	prepare(f);
@@ -18,7 +21,7 @@ async function load(change: (f: Fixture) => void = () => {}, prepare = withGuida
 	return {
 		report,
 		projection,
-		codes: report.issues.map((i) => i.code).filter((c) => c !== 'missing_locale'),
+		codes: report.issues.map((i) => i.code).filter((c) => !EXPECTED.includes(c)),
 		entity: (type: EntityType, id: string) => projection?.entities.find((e) => e.type === type && e.id === id),
 		words: (type: EntityType, locale = 'en') =>
 			projection!.texts.filter((t) => t.ref.type === type && t.locale === locale).map((t) => [t.ref.id, t.part?.position ?? null, t.field, t.text])

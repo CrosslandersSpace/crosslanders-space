@@ -1,5 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { ConnectionGroup } from '../../contracts/quest-relations.ts';
+import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ClaimState } from '../../contracts/systems.ts';
 import type { View } from '../../contracts/views.ts';
 import type {
@@ -42,7 +43,7 @@ import {
 } from './lists.ts';
 import { createMemorySource } from './memory.ts';
 import { sample } from './sample.ts';
-import type { BacklinkKind, PageSource } from './source.ts';
+import type { PageSource } from './source.ts';
 import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 /** `fallback` is set when the text is not in the requested language. */
@@ -88,7 +89,7 @@ export type PageContent =
 	| {
 			kind: 'entity';
 			entity: PageEntity;
-			progressions: WebProgression[];
+			progressions: ShownProgression[];
 			given: GivenQuests | null;
 			texts: PageTexts;
 	  };
@@ -102,7 +103,10 @@ export type RelationGroup<Kind, Row> = {
 };
 /** What names the entity of a page elsewhere. `page`: of the list that shows it, if it has no page of its own. */
 export type BacklinkGroups = {
-	backlinks: RelationGroup<BacklinkKind, { ref: EntityRef; state: ClaimState | null; page: number | null }>[];
+	backlinks: RelationGroup<
+		ReferenceKind,
+		{ ref: EntityRef; state: ClaimState | null; condition: ReferenceCondition | null; page: number | null }
+	>[];
 	/** Of a merchant. `position` names the shop on that page of the list of all shops. */
 	shops: { position: number; offers: number; page: number }[];
 };
@@ -140,7 +144,9 @@ type WithDetail = WebItem | WebQuest | WebCharacter;
 export type PageEntity = Exclude<WebEntity, WithDetail> | ItemPage | QuestPage | CharacterPage;
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
-export type ListRecord = WebCollection | WebProgression | WebRecipe | ListedShop;
+/** `aims`: the quests with an objective that names it. */
+export type ShownProgression = WebProgression & { aims: Target[] };
+export type ListRecord = WebCollection | ShownProgression | WebRecipe | ListedShop;
 
 /** What the ID in the address of a detail page stands for. */
 const DETAILS: Partial<Record<View['id'], EntityType>> = {
@@ -197,6 +203,9 @@ export async function namesPage(
 	return paging && { total, named, unnamed: total - named, refs, paging };
 }
 
+const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
+	(await source.progressionRecords(ids)).map(({ record, aims }) => ({ ...record, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
+
 async function readEntity(
 	source: PageSource,
 	ref: EntityRef,
@@ -206,7 +215,7 @@ async function readEntity(
 ): Promise<PageContent | null> {
 	let entity: PageEntity | null | undefined;
 	let given: GivenQuests | null = null;
-	let progressions: WebProgression[] = [];
+	let progressions: ShownProgression[] = [];
 	if (ref.type === 'item' || ref.type === 'quest' || ref.type === 'character') {
 		const window = { list, page, size: RELATIONS_PER_PAGE };
 		const found = await source.detail(ref, window);
@@ -215,7 +224,7 @@ async function readEntity(
 			found.type === 'item'
 				? itemPage(found, window)
 				: found.type === 'quest'
-					? questPage(found, window, (await source.questOutline()).linked)
+					? questPage(found, window)
 					: characterPage(found, window);
 	} else {
 		if (list !== null || page !== 1) return null;
@@ -228,8 +237,8 @@ async function readEntity(
 		if (!quests) return null;
 		const { total, unnamed, refs, paging } = quests;
 		given = { key: 'quests', kind: 'quests', total, unnamed, rows: refs, paging };
-		const refsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref] : []));
-		progressions = (await source.entities(refsOfLevels)).filter((e) => e.type === 'progression');
+		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
+		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
 	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
 	return {
@@ -305,7 +314,7 @@ export async function readPage(
 		const listed = PROGRESSION_VIEWS.has(view.id) && progressionLists(await source.progressions()).get(view.id);
 		if (!listed) return page === 1 ? { kind: 'not_connected' } : null;
 		const found = slice(listed, page, RECORDS_PER_PAGE);
-		records = found ? (await source.entities(found.rows.map(({ id }) => ({ type: 'progression', id })))) as WebProgression[] : [];
+		records = found ? await shownProgressions(source, found.rows.map((p) => p.id)) : [];
 		paging = found && found.paging;
 	}
 	if (!paging) return null;

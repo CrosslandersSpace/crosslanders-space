@@ -52,22 +52,30 @@ select (select id::text from published) as release,
  */
 const FIND = `
 with ${PUBLISHED},
-fitting as (
-	select n.entity_type, n.entity_id, n.locale,
-		case when n.search_key = w.key then 0 when starts_with(n.search_key, w.key) then 1 else 2 end as rank
+candidate as (
+	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, w.key, n.locale = $4::text as shown,
+		-- A name stands once in its own language, and again for each language that borrows it.
+		-- Without a text the names that the reader sees are enough.
+		strpos(n.search_key, w.key) > 0
+			and case when $1::text = '' then n.locale = $4::text else n.locale = n.written_in end as fits
 	from game.search_entry n
 	cross join lateral (select case when n.written_in = 'tr' then $2::text else $1::text end as key) w
-	-- A name stands once in its own language, and again for each language that borrows it.
-	-- Without a text the names that the reader sees are enough.
-	where n.${OF_RELEASE} and strpos(n.search_key, w.key) > 0
-		and case when $1::text = '' then n.locale = $4::text else n.locale = n.written_in end
+	where n.${OF_RELEASE}
 ),
 best as materialized (
-	-- The best name; of equally good ones the first in the order of the languages.
+	-- The best name; of equally good ones the first in the order of the languages. The name that the
+	-- reader sees comes from the same pass: a common letter would look up thousands of them one by one.
 	select entity_type::text as type, entity_id::text as id,
-		min(rank * 100 + array_position($5::text[], locale::text)) as rank_and_language
-	from fitting
+		min(
+			case when search_key = key then 0 when starts_with(search_key, key) then 1 else 2 end * 100
+				+ array_position($5::text[], locale::text)
+		) filter (where fits) as rank_and_language,
+		min(search_key) filter (where shown) as shown,
+		min(written_in) filter (where shown) as written_in
+	from candidate
+	where fits or shown
 	group by entity_type, entity_id
+	having bool_or(fits) and bool_or(shown)
 ),
 recipe as materialized (
 	select e.entity_id as id, e.payload #>> '{output,ref,type}' as name_type, e.payload #>> '{output,ref,id}' as name_id
@@ -105,14 +113,12 @@ target as (
 ),
 hit as materialized (
 	select t.*, b.rank_and_language / 100 as rank, ($5::text[])[b.rank_and_language % 100] as locale,
-		s.search_key as shown,
-		case when s.search_key = w.key then 0 when starts_with(s.search_key, w.key) then 1
-			when strpos(s.search_key, w.key) > 0 then 2 else 3 end as shown_rank
+		b.shown,
+		case when b.shown = w.key then 0 when starts_with(b.shown, w.key) then 1
+			when strpos(b.shown, w.key) > 0 then 2 else 3 end as shown_rank
 	from target t
 	join best b on b.type = t.name_type and b.id = t.name_id
-	join game.search_entry s
-		on s.${OF_RELEASE} and s.locale = $4::text and s.entity_type = t.name_type and s.entity_id = t.name_id
-	cross join lateral (select case when s.written_in = 'tr' then $2::text else $1::text end as key) w
+	cross join lateral (select case when b.written_in = 'tr' then $2::text else $1::text end as key) w
 ),
 page as (
 	select * from hit order by rank, id::numeric, type offset $6::bigint limit $7::bigint

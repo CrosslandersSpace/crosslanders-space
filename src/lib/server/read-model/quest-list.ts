@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { columnsOf, groupsOf, questsOf } from '../../contracts/quest-graph.ts';
-import { EDGE_KINDS, edgesOf, type LinkedQuest, type QuestEdge } from '../../contracts/quest-relations.ts';
+import { EDGE_KINDS, edgeOf, edgesOf, linkedQuest, type QuestEdge } from '../../contracts/quest-relations.ts';
 import type { EntityRef, Target, WebQuest } from '../../contracts/web.ts';
 import type { MapPlace, QuestConditions, ReadQuestConditions } from '../../quest-address.ts';
 import { entityKey, kindLists } from './lists.ts';
@@ -28,9 +28,6 @@ export type QuestListContent = {
 	texts: PageTexts;
 };
 
-const isLinked = (choice: NonNullable<QuestConditions['linked']>, linked: LinkedQuest[], onMap: Set<string>) =>
-	choice === 'quest' ? [...onMap] : linked.filter((q) => (choice === 'days' ? q.days : q.progressions.length > 0)).map((q) => q.id);
-
 /** null: there is no such page. */
 export async function readQuests(
 	source: PageSource,
@@ -38,22 +35,23 @@ export async function readQuests(
 	locale: Locale,
 	page: number
 ): Promise<QuestListContent | null> {
-	const { kinds: counts, givers, linked } = await source.questOutline();
+	const { kinds: counts, givers, links, levels, days } = await source.questOutline();
 	const kinds = kindLists(counts);
 	const conditions: QuestConditions = {
 		kind: kinds.some((k) => k.questKind === read.kind) ? read.kind : null,
 		giver: givers.some((g) => g.id === read.giver) ? read.giver : null,
 		linked: read.linked
 	};
-	const edges = edgesOf(linked);
+	const edges = links.map(edgeOf);
 	const onMap = new Set(questsOf(edges));
+	const idsWith = { quest: [...onMap], level: levels, days };
 	const found = await namesPage(
 		source,
 		{
 			type: 'quest',
 			...(conditions.kind && { questKind: conditions.kind }),
 			...(conditions.giver && { giver: conditions.giver }),
-			...(conditions.linked && { ids: isLinked(conditions.linked, linked, onMap) })
+			...(conditions.linked && { ids: idsWith[conditions.linked] })
 		},
 		locale,
 		page
@@ -94,19 +92,23 @@ export type QuestMapContent = {
 
 /** One group of connected quests at a time. null: there is no such quest. */
 export async function readQuestMap(source: PageSource, place: MapPlace, locale: Locale): Promise<QuestMapContent | null> {
-	const { linked } = await source.questOutline();
-	const all = edgesOf(linked);
+	const all = (await source.questOutline()).links.map(edgeOf);
 	const kinds = EDGE_KINDS.filter((k) => all.some((e) => e.kind === k));
 	const only = kinds.find((k) => k === place.only) ?? null;
 	const groups = groupsOf(only ? all.filter((e) => e.kind === only) : all);
 	const { quest: id } = place;
-	const edges = id === null ? undefined : groups.find((g) => questsOf(g).includes(id));
-	if (id !== null && !edges && (await source.facts([quest(id).ref])).length === 0) return null;
+	const found = id === null ? undefined : groups.find((g) => questsOf(g).includes(id));
+	if (id !== null && !found && (await source.facts([quest(id).ref])).length === 0) return null;
 
 	const degree = (id: string, group: QuestEdge[]) => group.filter((e) => e.from === id || e.to === id).length;
 	const ids = groups.map((group) => questsOf(group).sort((a, b) => degree(b, group) - degree(a, group)));
+	const own = new Set(found && questsOf(found));
+	// Only the records know the stages of a guidance, and what names no quest with an ID.
+	const linked = (found ? await source.entities([...own].map((id) => quest(id).ref)) : []).flatMap(
+		(e) => (e.type === 'quest' && linkedQuest(e)) || []
+	);
+	const edges = found && edgesOf(linked).filter((e) => only === null || e.kind === only);
 	const shape = edges && columnsOf(edges);
-	const own = new Set(edges && questsOf(edges));
 	const content = {
 		kinds,
 		only,
@@ -121,7 +123,6 @@ export async function readQuestMap(source: PageSource, place: MapPlace, locale: 
 						edges,
 						/** Connections whose other end has no ID: the page of the quest says what is known of it. */
 						unnamed: linked
-							.filter((q) => own.has(q.id))
 							.map((q) => ({
 								id: q.id,
 								count: [
@@ -132,7 +133,7 @@ export async function readQuestMap(source: PageSource, place: MapPlace, locale: 
 							}))
 							.filter((q) => q.count > 0),
 						gaps: linked
-							.filter((q) => own.has(q.id) && (only === null || only === 'guide_step'))
+							.filter(() => only === null || only === 'guide_step')
 							.map((q) => ({ id: q.id, stages: q.guide.filter((s) => s.quests.length === 0).map((s) => s.stage) }))
 							.filter((q) => q.stages.length > 0)
 					}

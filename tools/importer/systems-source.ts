@@ -4,6 +4,8 @@ import {
 	AXIS_BASES,
 	CLAIM_STATES,
 	EMPTY_CLAIM_STATES,
+	PHASES,
+	PLAYS,
 	RECIPIENT_KINDS,
 	RESOURCE_GROUPS,
 	SURFACES,
@@ -79,10 +81,27 @@ const placement = claimed({
 	surface_basis: nullable(oneOf(['inferred_from_originals'])),
 	limits_state: nullable(oneOf(['unknown']))
 });
-const gained = {
+const seconds: Decoder<number> = (v, at, ctx) => {
+	if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
+	return v;
+};
+/** From schema 62 on: what the files say about how an emote plays. */
+const emoteDefinition = object({
+	play: oneOf(PLAYS),
+	parts: list(object({ phase: oneOf(PHASES), seconds })),
+	/** Left out: what the game does with the music is not known. */
+	synced_to_music: ignored,
+	/** Left out: only stated for some, so nothing follows from it for the others. */
+	persons: ignored
+});
+/** Left out: it is about files, and says nothing about how a mount looks. */
+const mountDefinition = list(object({ own_mesh: ignored, replaced_materials: ignored }));
+const gained = <T>(definition: Decoder<T>) => ({
 		config_items: count,
 		name,
-		appearance: optional(claimed({ named_assets: nullable(list(oneOf(ASSET_KINDS))) })),
+		appearance: optional(
+			claimed({ named_assets: nullable(list(oneOf(ASSET_KINDS))), definition: optional(nullable(definition)) })
+		),
 		acquisition: optional(
 			claimed({
 				ways: nullable(
@@ -100,7 +119,7 @@ const gained = {
 				)
 			})
 		)
-};
+});
 /**
  * How a mount moves. The files name no value, so a value or a state with one is news: it holds the
  * package. That was read for certain mounts of one game version; for any other the export says
@@ -140,8 +159,8 @@ export const itemSystems = {
 			rotation_state: nullable(oneOf(['unknown']))
 		})
 	),
-	mount: optional(list(object({ ...gained, movement: optional(movement) }))),
-	emote: optional(list(object(gained))),
+	mount: optional(list(object({ ...gained(mountDefinition), movement: optional(movement) }))),
+	emote: optional(list(object(gained(emoteDefinition)))),
 	house: optional(
 		list(
 			claimed({

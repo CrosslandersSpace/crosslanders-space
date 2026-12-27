@@ -5,10 +5,14 @@
  */
 import { createHash } from 'node:crypto';
 import { conceal } from '../../src/lib/contracts/conceal.ts';
+import { referencesOf, type ReferenceRow } from '../../src/lib/contracts/references.ts';
 import type { EntityRef, KindRow, LabelRow, TemplateRow, TextRow, WebProjection } from '../../src/lib/contracts/web.ts';
 import type { Database } from './store.ts';
 
-/** Type, then ID, then digest. Kinds of quests count as a type; a shop has the ID of its merchant and a number. */
+/**
+ * Type, then ID, then digest. Kinds of quests count as a type; a shop has the ID of its merchant and a number;
+ * a reference is called by its kind and both of its ends.
+ */
 export type Content = Map<string, Map<string, string>>;
 
 export type Difference = {
@@ -72,6 +76,10 @@ class Builder {
 	kind({ questKind, locale, text }: KindRow) {
 		this.#add('quest_kind', questKind, [locale, text]);
 	}
+	/** Apart from the records: a release from before they were stored has the same records and no references. */
+	reference({ kind, from, to, state, condition }: Omit<ReferenceRow, 'listPosition'>) {
+		this.#add('reference', `${kind}:${from.type}/${from.id}>${to.type}/${to.id}`, this.#record({ state, condition }));
+	}
 	content(): Content {
 		return new Map(
 			[...this.#parts].map(([type, own]) => [type, new Map([...own].map(([id, parts]) => [id, digest(parts.sort().join())]))])
@@ -83,7 +91,9 @@ class Builder {
 export function contentOfProjection(projection: WebProjection): Content {
 	const builder = new Builder();
 	for (const row of projection.labels) builder.label(row);
-	for (const entity of projection.entities) builder.entity(conceal(entity));
+	const entities = conceal(projection.entities);
+	for (const entity of entities) builder.entity(entity);
+	for (const row of referencesOf(entities)) builder.reference(row);
 	for (const shop of projection.shops) builder.shop(conceal(shop));
 	for (const row of projection.texts) builder.text(row);
 	for (const row of projection.templates) builder.text(row);
@@ -117,6 +127,12 @@ export async function contentOfRelease(db: Database, release: string): Promise<C
 	await each<TemplateRow>(`select ${PART}, segments from game.text_template where release_id = $1`, (r) => builder.text(r));
 	await each<KindRow>('select quest_kind as "questKind", locale, text from game.quest_kind where release_id = $1', (r) =>
 		builder.kind(r)
+	);
+	await each<Omit<ReferenceRow, 'listPosition'>>(
+		`select kind, jsonb_build_object('type', from_type, 'id', from_id) as "from",
+			jsonb_build_object('type', to_type, 'id', to_id) as "to", state, condition
+		from game.reference where release_id = $1`,
+		(r) => builder.reference(r)
 	);
 	return builder.content();
 }

@@ -408,9 +408,7 @@ const progressions = object({
 	)
 });
 
-const collectionRefs = nullable(
-	list(object({ collection_id: nullable(id), reference_state: optional(referenceState) }))
-);
+const collectionRefs = nullable(list(object({ collection_id: nullable(id) })));
 
 const collections = object({
 	id,
@@ -419,7 +417,8 @@ const collections = object({
 	kind: oneOf(COLLECTION_KINDS),
 	categories: collectionRefs,
 	groups: collectionRefs,
-	members: collectionRefs,
+	/** Unlike the other two it can name a collection that is not published. */
+	members: nullable(list(object({ collection_id: nullable(id), reference_state: optional(referenceState) }))),
 	items: nullable(
 		list(object({ item: nullable(key), item_id: nullable(id), reference_state: referenceState }))
 	),
@@ -520,8 +519,13 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	tutorials: GUIDANCE_SCHEMA,
 	announcements: GUIDANCE_SCHEMA
 };
-/** The newest schema whose export was checked against these definitions. */
-export const VERIFIED_SCHEMA = 58;
+/**
+ * The newest schema whose export was checked against these definitions. Since 58 the export has one new
+ * field: how a mount moves (`mount[].movement`), always without a value, and the page says so. The schemas
+ * themselves only added private tables that no export contains:
+ * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios.
+ */
+export const VERIFIED_SCHEMA = 61;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

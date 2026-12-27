@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { columnsOf, groupsOf, questsOf } from '../../src/lib/contracts/quest-graph.ts';
 import {
 	connectionsOf,
+	edgeOf,
 	edgesOf,
 	linkedQuest,
 	QUEST_RELATION_KINDS,
@@ -10,6 +11,7 @@ import {
 	type QuestEdge
 } from '../../src/lib/contracts/quest-relations.ts';
 import type { Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { questQuery, readMapPlace, readQuestConditions } from '../../src/lib/quest-address.ts';
 import { draw, wrap } from '../../src/lib/quest-drawing.ts';
@@ -29,22 +31,27 @@ const needs = (id: string, ...others: string[]) =>
 	linked(id, { completionRequires: others.map((o, stage) => ({ stage, target: to(o), conditional: false, tags: null, quantity: { state: 'given', value: 1 } })) });
 
 describe('the connections of a quest', () => {
-	it('are said at both ends, each once', () => {
-		const all = [
-			needs('2', '1', '1'),
-			linked('3', { guide: [{ stage: 0, quests: [to('1'), to('2')] }, { stage: 1, quests: [] }] }),
-			linked('4', { relations: [{ kind: 'narrative_transition', target: to('1') }] })
-		];
-		const shown = (id: string) => connectionsOf(id, all).map((g) => [g.kind, g.direction, g.rows.length]);
-		expect(shown('1')).toEqual([['completion_requires', 'from', 1], ['guide_step', 'from', 1], ['narrative_transition', 'to', 1]]);
-		// Named for two stages: both stay on the page of the quest that names it.
-		expect(shown('2')).toEqual([['completion_requires', 'to', 2], ['guide_step', 'from', 1]]);
-		expect(shown('4')).toEqual([['narrative_transition', 'from', 1]]);
-		expect(shown('5')).toEqual([]);
+	it('are stated once and found at the other end', () => {
+		const at = (id: string, over: Partial<WebQuest>): WebQuest => ({ ...(sample.entities.find((e) => e.type === 'quest' && e.id === '82') as WebQuest), id, ...over });
+		const { completionRequires } = needs('2', '1', '1');
+		const guideSteps = { state: 'candidate' as const, reasons: [], value: [{ stage: 0, quests: [to('1'), to('2')] }, { stage: 1, quests: [to('1')] }] };
+		const all = [at('1', {}), at('2', { completionRequires }), at('3', { guideSteps }), at('4', { relations: [{ kind: 'narrative_transition', target: to('1') }, { kind: 'unknown', target: to('2') }] })];
+		expect(referencesOf(all).map((r) => [r.kind, r.from.id, r.to.id, r.state])).toEqual([
+			['completion', '2', '1', null],
+			['guide_step', '3', '1', 'candidate'],
+			['guide_step', '3', '2', 'candidate'],
+			['narrative_transition', '4', '1', null],
+			['unknown_relation', '4', '2', null]
+		]);
+		const links = referencesOf(all).map((r) => edgeOf({ kind: r.kind as never, from: r.from.id, to: r.to.id }));
+		expect(links.map((e) => `${e.from}>${e.to}`)).toEqual(['1>2', '1>3', '2>3', '4>1', '4>2']);
+		// The page of the quest that names another one for two stages keeps both.
+		expect(connectionsOf(linkedQuest(all[1]!))).toMatchObject([{ kind: 'completion_requires', direction: 'to', rows: [{ stage: 0 }, { stage: 1 }] }]);
+		expect(connectionsOf(linkedQuest(all[0]!))).toEqual([]);
 	});
 	it('of a guidance keep a stage without a quest, and join no steps with each other', () => {
 		const guide = linked('9', { guide: [{ stage: 0, quests: [to('1'), to('2')] }, { stage: 1, quests: [] }, { stage: 2, quests: [to('3')] }] });
-		expect(connectionsOf('9', [guide])[0]!.rows.map((r) => [r.stage, r.target])).toEqual([[0, to('1')], [0, to('2')], [1, null], [2, to('3')]]);
+		expect(connectionsOf(guide)[0]!.rows.map((r) => [r.stage, r.target])).toEqual([[0, to('1')], [0, to('2')], [1, null], [2, to('3')]]);
 		const edges = edgesOf([guide]);
 		expect(edges.map((e) => [e.from, e.to, e.stage])).toEqual([['1', '9', 0], ['2', '9', 0], ['3', '9', 2]]);
 		expect(columnsOf(edges).columns).toEqual([['1', '2', '3'], ['9']]);
@@ -57,7 +64,7 @@ describe('the connections of a quest', () => {
 		const later = { id: '1', relations: [{ kind: 'invented_later', target: to('2') }, { kind: 'toString', target: { state: 'not_given' as const } }] };
 		const own = linkedQuest(later)!;
 		expect(own.relations.map((r) => r.kind)).toEqual(['unknown', 'unknown']);
-		expect(connectionsOf('1', [own])[0]).toMatchObject({ kind: 'unknown', direction: 'from', rows: [{ target: to('2') }, { target: { state: 'not_given' } }] });
+		expect(connectionsOf(own)[0]).toMatchObject({ kind: 'unknown', direction: 'from', rows: [{ target: to('2') }, { target: { state: 'not_given' } }] });
 		expect(edgesOf([own])).toEqual([edge('1', '2', 'unknown')]);
 		// These have a field of their own, with more than a target.
 		for (const kind of ['completion_requires', 'guide_step', 'calendar_guidance', 'listed_at_level']) expect(statedKind(kind)).toBe('unknown');

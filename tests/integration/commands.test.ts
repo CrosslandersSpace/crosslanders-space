@@ -78,6 +78,7 @@ describe('a release', () => {
 			const same = await done<{ package: { equal: boolean; difference: Record<string, Difference> } }>(importer, 'compare', '1', '--package', root);
 			expect(same.package.equal).toBe(true);
 			expect(same.package.difference.item!.after).toBeGreaterThan(0);
+			expect(same.package.difference.reference!.after).toBeGreaterThan(0);
 
 			const before = await events();
 			expect((await command(importer, ['load', root])).out).toContain('Nothing was written.');
@@ -87,6 +88,12 @@ describe('a release', () => {
 			const other = await command(importer, ['compare', '1', '--package', root, '--ids']);
 			expect(other.code).toBe(1);
 			expect(other.out).toContain('  item changed: 11\n');
+			// As a release from before the references were stored: its records are the same.
+			await db.exec('delete from game.reference');
+			const old = await command(importer, ['compare', '1', '--package', root, '--ids']);
+			expect(old.code).toBe(1);
+			// And nothing else.
+			expect(old.out).toMatch(/\n(?! {2}\w+ (added|changed|removed)).*\n {2}item changed: 11\n {2}reference removed: (\w+:\w+\/\d+>\w+\/\d+ ?)+\n(?! {2}\w+ (added|changed|removed))/);
 			expect(other.out).toContain('DIFFERS');
 		});
 	}, 120_000);

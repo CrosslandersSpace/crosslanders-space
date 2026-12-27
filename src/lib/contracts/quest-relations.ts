@@ -1,3 +1,4 @@
+import type { ReferenceKind } from './references.ts';
 import type { Claim } from './systems.ts';
 import type { Quantity, Tags, Target, TextField, TextRow, WebQuest } from './web.ts';
 
@@ -112,30 +113,34 @@ export type Connection = {
 /** `direction`: the arrow leads `to` this quest or `from` it. */
 export type ConnectionGroup = { kind: QuestRelationKind; direction: 'to' | 'from'; rows: Connection[] };
 
-/** All connections of one quest, also those that other quests state. */
-export function connectionsOf(id: string, linked: LinkedQuest[]): ConnectionGroup[] {
-	const groups = new Map<string, ConnectionGroup>();
+/** What one quest states itself. What others state about it are references to it, and stand in `game.reference`. */
+export function connectionsOf(own: LinkedQuest | null): ConnectionGroup[] {
+	const groups: ConnectionGroup[] = [];
 	const add = (kind: QuestRelationKind, direction: ConnectionGroup['direction'], row: Partial<Connection> & Pick<Connection, 'target'>) => {
-		const key = `${kind}|${direction}`;
-		const group = groups.get(key) ?? { kind, direction, rows: [] };
-		groups.set(key, group);
+		let group = groups.find((g) => g.kind === kind);
+		if (!group) groups.push((group = { kind, direction, rows: [] }));
 		group.rows.push({ stage: null, level: null, quantity: null, condition: undefined, ...row });
 	};
-	const own = linked.find((q) => q.id === id);
 	for (const r of own?.completionRequires ?? [])
 		add('completion_requires', 'to', { target: r.target, stage: r.stage, quantity: r.quantity, condition: r.conditional ? r.tags : undefined });
 	for (const { stage, quests } of own?.guide ?? [])
 		for (const target of quests.length > 0 ? quests : [null]) add('guide_step', 'to', { target, stage });
 	for (const { kind, target } of own?.relations ?? []) add(kind, 'from', { target });
 	for (const { target, level } of own?.progressions ?? []) add('listed_at_level', 'to', { target, level });
-	for (const { kind, from, to, stage } of edgesOf(linked)) {
-		const target = (other: string): Target => ({ state: 'resolved', ref: { type: 'quest', id: other } });
-		// The other end of what the quest has said itself is not said again.
-		const statedAtEnd = kind === 'completion_requires' || kind === 'guide_step';
-		if (statedAtEnd && from === id) add(kind, 'from', { target: target(to), stage });
-		if (!statedAtEnd && to === id) add(kind, 'to', { target: target(from) });
-	}
-	return QUEST_RELATION_KINDS.flatMap((kind) =>
-		(['to', 'from'] as const).flatMap((direction) => groups.get(`${kind}|${direction}`) ?? [])
-	);
+	return QUEST_RELATION_KINDS.flatMap((kind) => groups.filter((g) => g.kind === kind));
 }
+
+/** The references that join two quests, and what they are on the map. */
+export const EDGE_REFERENCES = {
+	completion: 'completion_requires',
+	guide_step: 'guide_step',
+	narrative_transition: 'narrative_transition',
+	unknown_relation: 'unknown'
+} as const satisfies Partial<Record<ReferenceKind, QuestEdge['kind']>>;
+export type QuestLink = { kind: keyof typeof EDGE_REFERENCES; from: string; to: string };
+export const isQuestLink = (kind: ReferenceKind): kind is QuestLink['kind'] => Object.hasOwn(EDGE_REFERENCES, kind);
+/** As on the map, but without the stage: the arrow leads to a quest that needs or guides through the one it names. */
+export const edgeOf = ({ kind, from, to }: QuestLink): QuestEdge =>
+	kind === 'completion' || kind === 'guide_step'
+		? { kind: EDGE_REFERENCES[kind], from: to, to: from, stage: null }
+		: { kind: EDGE_REFERENCES[kind], from, to, stage: null };

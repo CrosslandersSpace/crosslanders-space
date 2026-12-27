@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness } from '../claims.ts';
 	import type { EntityRef, Target } from '../contracts/web.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
@@ -204,7 +205,7 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
-	<QuestConnections quest={entity} {page} />
+	<QuestConnections quest={entity} {pages} {heading} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
@@ -243,8 +244,8 @@
 		{/if}
 	{/each}
 {/if}
-<!-- Quests whose completion refers to this one stand among its connections. -->
+<!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
-	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => b.kind !== 'completion') }} {pages} {heading} {page} />
+	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
 {/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}

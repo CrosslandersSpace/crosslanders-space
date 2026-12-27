@@ -281,11 +281,17 @@ export async function readPackage(
 	}
 
 	for (const name of Object.keys(DATASETS) as DatasetName[]) {
-		if (raw.schema_version < (ADDED_WITH_SCHEMA[name] ?? 0) && !(name in counts)) continue;
+		if (raw.schema_version < (ADDED_WITH_SCHEMA[name] ?? 0) && !(name in counts)) {
+			problems.warn('dataset_not_in_this_schema', name);
+			continue;
+		}
 		if (!listed.has(`data/${name}.jsonl.zst`)) throw new Rejected('missing_dataset', name);
 		// Valid as a file, but losing a whole dataset needs a person to look at it.
 		if (counts[name] === 0) problems.hold('empty_dataset', name);
 	}
+	// The pages say "not given" for these. Whoever loads the package has to know that it is all of them.
+	for (const where of problems.absent)
+		if (!/^(manifest|localization)\b/.test(where)) problems.warn('field_in_no_record', where);
 	const listedLocales = LOCALES.filter((l) => listed.has(`localization/${l}.jsonl.zst`));
 	if (listedLocales.length === 0 && !problems.held) throw new Rejected('missing_dataset', 'localization');
 	for (const locale of LOCALES)

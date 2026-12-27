@@ -1,6 +1,7 @@
 import { conceal } from '../../contracts/conceal.ts';
+import { referencesOf, type ReferenceRow } from '../../contracts/references.ts';
 import type { Locale } from '../../contracts/locales.ts';
-import { linkedQuest } from '../../contracts/quest-relations.ts';
+import { isQuestLink } from '../../contracts/quest-relations.ts';
 import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
@@ -12,11 +13,10 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../contracts/web.ts';
-import { indexBacklinks } from './backlinks.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
+import type { Backlink, EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -71,7 +71,19 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		};
 	};
 
-	let backlinks: ReturnType<typeof indexBacklinks> | undefined;
+	/** Made when the first page asks for them. */
+	let allReferences: ReferenceRow[] | undefined;
+	const referenceRows = () => (allReferences ??= referencesOf(published.entities));
+	let references: Map<string, ReferenceRow[]> | undefined;
+	const referencesTo = (ref: EntityRef) =>
+		(references ??= Map.groupBy(referenceRows(), (r) => entityKey(r.to))).get(entityKey(ref)) ?? [];
+	const backlinksOf = (ref: EntityRef) =>
+		Object.fromEntries(
+			[...Map.groupBy(referencesTo(ref), (r) => r.kind)].map(([kind, rows]) => [
+				kind,
+				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
+			])
+		);
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -96,7 +108,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
 			const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
 			const more = {
-				backlinks: cutBacklinks((backlinks ??= indexBacklinks(published.entities)).get(entityKey(e)) ?? {}, window),
+				backlinks: cutBacklinks(backlinksOf(e), window),
 				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]! })) : []
 			};
 			return { ...(e.type === 'item' ? cutItem(e, window) : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
@@ -127,7 +139,9 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			return {
 				kinds,
 				givers: [...givers].map(([id, count]) => ({ id, quests: count })).sort((a, b) => inIdOrder(a.id, b.id)),
-				linked: quests.flatMap((q) => linkedQuest(q) ?? [])
+				links: referenceRows().flatMap(({ kind, from, to }) => (isQuestLink(kind) ? [{ kind, from: from.id, to: to.id }] : [])),
+				levels: quests.filter((q) => q.progressions.length > 0).map((q) => q.id),
+				days: quests.filter((q) => (q.calendarGuidance?.value ?? []).length > 0).map((q) => q.id)
 			};
 		},
 		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
@@ -135,6 +149,13 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			return { total: all.length, rows: all.slice(offset, offset + limit) };
 		},
 		progressions: async () => progressions,
+		progressionRecords: async (ids) =>
+			ids.flatMap((id) => {
+				const record = entityOf({ type: 'progression', id });
+				return record?.type === 'progression'
+					? [{ record, aims: referencesTo(record).flatMap((r) => (r.kind === 'quest' ? [r.from] : [])) }]
+					: [];
+			}),
 		errandOutline: async () => quests.filter(isErrand).map(({ id, errandGroup }) => ({ id, list: errandGroup })),
 		errands: async (ids) =>
 			ids.flatMap((id): ErrandList['errands'] => {

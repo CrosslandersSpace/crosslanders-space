@@ -1,21 +1,32 @@
 <script lang="ts">
-	import type { Connection, ConnectionGroup } from '../contracts/quest-relations.ts';
+	import type { Snippet } from 'svelte';
+	import { isQuestLink, type Connection, type ConnectionGroup } from '../contracts/quest-relations.ts';
 	import { quantityText } from '../display.ts';
-	import type { QuestPage } from '../server/read-model/read.ts';
+	import type { QuestPage, RelationGroup } from '../server/read-model/read.ts';
 	import { mapQuery } from '../quest-address.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
+	import NamingRows from './NamingRows.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** What a quest is connected with, in words for each direction. */
 	let {
 		quest,
+		heading,
+		pages,
 		page
-	}: { quest: QuestPage; page: PageContext } = $props();
+	}: {
+		quest: QuestPage;
+		heading: Snippet<[RelationGroup<string, unknown>, string]>;
+		pages: Snippet<[RelationGroup<string, unknown>, string]>;
+		page: PageContext;
+	} = $props();
 	const m = $derived(page.m);
 	const { id, connections, onMap, guideSteps, calendarGuidance } = $derived(quest);
+	/** What other quests state about this one. */
+	const named = $derived(quest.backlinks.filter((b) => isQuestLink(b.kind)));
 	const days = $derived(calendarGuidance?.value ?? []);
 	/** What the release does not have as a field. That is no statement about the quest. */
 	const missing = $derived(
@@ -50,7 +61,7 @@
 	</ul>
 {/snippet}
 
-{#if connections.length > 0 || guideSteps || calendarGuidance}
+{#if connections.length > 0 || named.length > 0 || guideSteps || calendarGuidance}
 	<h2>{m.questMap.connections}</h2>
 	<p class="note">{m.questMap.connectionsNote}</p>
 	{#each connections as group (`${group.kind}/${group.direction}`)}
@@ -66,6 +77,11 @@
 		{/if}
 	{/each}
 	{#if guideSteps}<ClaimState claim={guideSteps} block {page} />{/if}
+	{#each named as group (group.key)}
+		{@render heading(group, m.backlinks[group.kind])}
+		<NamingRows rows={group.rows.map(({ ref }) => ({ ref }))} open={group.paging.page > 1} {page} />
+		{@render pages(group, m.backlinks[group.kind])}
+	{/each}
 	{#if calendarGuidance}
 		<h3>{m.questMap.days}</h3>
 		<p class="note">{m.questMap.daysNote}</p>

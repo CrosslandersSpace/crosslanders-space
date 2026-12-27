@@ -60,6 +60,10 @@ describe('styles', () => {
 	});
 	it('do not hide the focus of a control', () => {
 		expect(css).toMatch(/svg a:focus-visible rect \{\s*stroke: var\(--link\);\s*stroke-width: 5/);
+		// Also with the smallest words that one is in.
+		const rem = (pattern: RegExp) => Number(pattern.exec(css)![1]);
+		const words = rem(/\nfooter \{[^}]*font-size: ([\d.]+)rem/) * rem(/line-height: ([\d.]+);/);
+		expect((words + 2 * rem(/\nsummary \{[^}]*padding-block: ([\d.]+)rem/)) * 16).toBeGreaterThanOrEqual(44);
 		expect(css).toMatch(/:is\(a, summary, input, select, button\):focus-visible \{\s*outline: 3px/);
 		expect(css.match(/outline: none/g)).toHaveLength(1);
 		expect(css).toMatch(/main:focus \{\s*outline: none/);

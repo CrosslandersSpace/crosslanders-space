@@ -53,7 +53,8 @@ export function readAddress(env: Record<string, string | undefined>): pg.ClientC
 		user,
 		...(password ? { password } : {}),
 		database,
-		ssl: mode === null ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) }
+		// `host`: what the certificate has to be for. The driver passes on a name, but not a number.
+		ssl: mode === null ? false : { rejectUnauthorized: true, host: url.hostname.replace(/^\[|\]$/g, ''), ...(ca ? { ca } : {}) }
 	};
 }
 

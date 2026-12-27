@@ -307,7 +307,7 @@ describe('the search in the store', () => {
 		const reader = createStoreReader(async () =>
 			visitor(db, async (sql) => {
 				// After the question for the categories, before the one for the names.
-				if (sql.includes('fitting as') && ++asked === 1) await publish(present);
+				if (sql.includes('best as') && ++asked === 1) await publish(present);
 			})
 		);
 		const found = await reader.read(async ({ search }) => ({ release: search.release, ...(await search.find(query)) }));

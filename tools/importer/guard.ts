@@ -39,6 +39,8 @@ const WORDS = new Set<string>([
 	...systems.SURFACE_STATES,
 	...systems.AXIS_BASES,
 	...systems.ASSET_KINDS,
+	...systems.PLAYS,
+	...systems.PHASES,
 	...systems.RESOURCE_GROUPS,
 	...systems.RECIPIENT_KINDS,
 	...guidance.PLACE_KINDS,

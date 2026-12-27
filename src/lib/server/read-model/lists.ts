@@ -1,5 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
-import { connectionsOf, edgesOf, linkedQuest, type LinkedQuest } from '../../contracts/quest-relations.ts';
+import { connectionsOf, edgesOf, isQuestLink, linkedQuest } from '../../contracts/quest-relations.ts';
+import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
 import {
 	ACQUISITION_METHODS,
@@ -13,7 +14,7 @@ import {
 	type WebShop
 } from '../../contracts/web.ts';
 import type { BacklinkGroups, CharacterPage, CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
-import { BACKLINKS, type Backlink, type BacklinkKind, type Backlinks, type CharacterDetail, type Cut, type ItemDetail, type ProgressionOutline, type QuestDetail, type Window } from './source.ts';
+import type { Backlink, Backlinks, CharacterDetail, Cut, ItemDetail, ProgressionOutline, QuestDetail, Window } from './source.ts';
 
 /* How lists are ordered, grouped and cut into pages, wherever the records come from. */
 
@@ -175,17 +176,17 @@ export function cutQuest({ objectives, ...rest }: WebQuest, window: Window): Que
 }
 
 /** All that names an entity, one page of each kind. */
-export const cutBacklinks = (all: Partial<Record<BacklinkKind, Backlink[]>>, window: Window): Backlinks['backlinks'] =>
+export const cutBacklinks = (all: Partial<Record<ReferenceKind, Backlink[]>>, window: Window): Backlinks['backlinks'] =>
 	Object.fromEntries(Object.entries(all).map(([kind, rows]) => [kind, cut(rows, `in-${kind}`, window)]));
 
 /** null: there is no such page. `named`: the list of the address is one of these. */
 function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Window): (BacklinkGroups & { named: boolean }) | null {
-	const groups = BACKLINKS.flatMap((kind) => {
+	const groups = REFERENCE_KINDS.flatMap((kind) => {
 		const found = backlinks[kind];
 		if (!found || found.total === 0) return [];
 		const key = `in-${kind}`;
 		const paging = pagingOf(found.total, pageIn(key, window), window.size);
-		const rows = found.rows.map(({ ref, state, at }) => ({ ref, state, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
+		const rows = found.rows.map(({ ref, state, condition, at }) => ({ ref, state, condition, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
 		return [paging && { key, kind, total: found.total, rows, paging }];
 	});
 	if (groups.includes(null)) return null;
@@ -210,8 +211,8 @@ export function characterPage({ rest, ...links }: CharacterDetail, window: Windo
 	return { ...rest, backlinks: found.backlinks, shops: found.shops };
 }
 
-/** null: the address names a list or a page that the quest does not have. `linked`: all quests that state a connection. */
-export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window, linked: LinkedQuest[]): QuestPage | null {
+/** null: the address names a list or a page that the quest does not have. */
+export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window): QuestPage | null {
 	const found = backlinkGroups(links, window);
 	if (!found) return null;
 	let known = found.named || (window.list === null && window.page === 1);
@@ -224,6 +225,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		goals.push({ ...goal, matches: matches && paging && { key, kind: 'goal', ...matches, paging } });
 	}
 	if (!known) return null;
+	const own = linkedQuest(rest);
 	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, guideSteps, calendarGuidance, rewards } = rest;
 	return {
 		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
@@ -231,8 +233,8 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		// Absent stays absent: the release does not say it.
 		...(guideSteps !== undefined && { guideSteps }),
 		...(calendarGuidance !== undefined && { calendarGuidance }),
-		connections: connectionsOf(id, linked),
-		onMap: edgesOf(linked).some((e) => e.from === id || e.to === id),
+		connections: connectionsOf(own),
+		onMap: (own !== null && edgesOf([own]).length > 0) || found.backlinks.some((b) => isQuestLink(b.kind)),
 		backlinks: found.backlinks,
 		shops: found.shops
 	};
@@ -264,6 +266,6 @@ export function itemPage({ rest, acquisition, uses, ...links }: ItemDetail, wind
 }
 
 export const groupMatches = (quest: WebQuest, list: string | null, page: number, size = RELATIONS_PER_PAGE) =>
-	questPage(cutQuest(quest, { list, page, size }), { list, page, size }, [linkedQuest(quest)].filter((q) => q !== null));
+	questPage(cutQuest(quest, { list, page, size }), { list, page, size });
 export const groupRelations = (item: WebItem, list: string | null, page: number, size = RELATIONS_PER_PAGE) =>
 	itemPage(cutItem(item, { list, page, size }), { list, page, size });

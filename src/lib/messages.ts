@@ -151,13 +151,21 @@ const en = {
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
 		quest: 'In the objectives of these quests',
-		completion: 'Quests whose completion refers to this one',
+		completion: questsEn.relation.completion_requires.from,
+		guide_step: questsEn.relation.guide_step.from,
+		narrative_transition: questsEn.relation.narrative_transition.to,
+		unknown_relation: questsEn.relation.unknown.to,
+		recipe: 'Material in these recipes',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
 		collection: 'In these collections',
-		collection_reward: 'Reward of these collections'
+		collection_reward: 'Reward of these collections',
+		sale: 'Received for selling these items'
 	},
+	amongOptions: (n: number) => `one of ${n} options`,
+	/** Above recipes that ask for a condition and not for one item. */
+	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
@@ -419,13 +427,20 @@ const ja: Messages = {
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
-		completion: '完了条件でこのクエストを参照するクエスト',
+		completion: questsJa.relation.completion_requires.from,
+		guide_step: questsJa.relation.guide_step.from,
+		narrative_transition: questsJa.relation.narrative_transition.to,
+		unknown_relation: questsJa.relation.unknown.to,
+		recipe: '材料に使うレシピ',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',
 		collection: '含まれているコレクション',
-		collection_reward: '報酬になっているコレクション'
+		collection_reward: '報酬になっているコレクション',
+		sale: '売却すると受け取れるアイテム'
 	},
+	amongOptions: (n) => `${n}種類のうちのひとつ`,
+	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { sampleGuidance } from '../../src/lib/server/read-model/sample-guidance.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { searchKey } from '../../tools/importer/search-key.ts';
 import {
@@ -97,9 +98,14 @@ describe('a load', () => {
 			['game.label', projection.labels],
 			['game.quest_kind', projection.kinds],
 			['game.search_entry', searchRows(projection.texts)],
-			['ops.text_state', projection.textStates]
+			['ops.text_state', projection.textStates],
+			['game.reference', referencesOf(projection.entities)]
 		] as const)
 			expect(await rows(`select from ${table}`), table).toHaveLength(expected.length);
+		expect(
+			await rows(`select kind, from_type || ' ' || from_id as "from", to_type || ' ' || to_id as "to" from game.reference order by position`)
+		).toEqual(referencesOf(projection.entities).map((r) => ({ kind: r.kind, from: `${r.from.type} ${r.from.id}`, to: `${r.to.type} ${r.to.id}` })));
+		expect(await rows('select from game.reference')).not.toEqual([]);
 		expect(projection.textStates).not.toEqual([]);
 		expect(projection.templates).not.toEqual([]);
 		expect(await rows('select game_version from game.release')).toEqual([{ game_version: '0.0' }]);
@@ -221,6 +227,18 @@ describe('a broken load', () => {
 		};
 		await expect(loadRelease(lossy, await imported())).rejects.toMatchObject({ code: 'count_mismatch' });
 		expect(await rows('select from game.release')).toEqual([]);
+	});
+
+	it('is found when a reference is not in the record that it is said to be from', async () => {
+		const forged: Database = {
+			query: (sql, parameters) => {
+				if (!sql.includes('stage_rows') || parameters?.[2] !== 'reference') return db.query(sql, parameters);
+				const [first, ...others] = JSON.parse(parameters[4] as string) as { to: unknown; from: unknown }[];
+				return db.query(sql, [...parameters.slice(0, 4), JSON.stringify([{ ...first, to: first!.from }, ...others])]);
+			}
+		};
+		await expect(loadRelease(forged, await imported())).rejects.toMatchObject({ code: 'reference_not_in_record' });
+		expect(await rows('select from game.reference')).toEqual([]);
 	});
 
 	it.each(['ops.begin_release', 'ops.stage_rows', 'ops.promote_release', 'ops.activate_preview'])(
@@ -383,7 +401,7 @@ describe('the operator', () => {
 });
 
 describe('access', () => {
-	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
+	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'reference', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
 	const OPS = ['active_release', 'import_event', 'release', 'text_state'].map((t) => `ops.${t}`);
 	const MATRIX: Record<Role, { read: string[]; execute: string[] }> = {
 		anon: { read: GAME, execute: ['game.release_state', 'game.visible_release'] },

@@ -52,7 +52,7 @@ npm run release    # loading and publishing: shows its commands
 - Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
 - The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
-- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made.
+- `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made. The index `search_entry_by_entity` has the names in the order of the entities, so that a letter that most names have needs no sorting.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
 
@@ -68,13 +68,13 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - One `h1`, no level left out, and no heading inside a list entry: the title of a part of an entry is a `p` with the class `part`. A heading says something in words, not only a number.
 - Each `nav` and `form` of a page has its own name. An address with `#…` leads to an ID that is there. The order of the page is the order of the focus; nothing has a positive `tabindex`.
 - What is chosen or open now has `aria-current`. What went wrong or changed is said in words, in the page and not only by a colour or a line.
-- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high.
+- A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high. So is that of a `summary`.
 - Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
 
 ## Quests and their connections
 
 - A connection has a kind and a direction, both said in words: needed for completion, step of a guidance, the story goes on, listed at a level. One of a kind that the site does not know is shown as such. None of them is a condition to accept a quest.
-- The page of a quest shows its connections in both directions. `contracts/quest-relations.ts` finds the other end, so a release states each only once.
+- The page of a quest shows its connections in both directions. Each is stated once, by one of the two; the other end is found like every link back, in `game.reference`.
 - A guidance joins its quest with each of its steps, never the steps with each other. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days.
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
@@ -86,6 +86,8 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.
 - **Held**: unknown dataset, format, version, language or value; delta packages; empty datasets; exceeded limits. Nothing is projected.
 - Unknown fields are reported and dropped. A field reaches the website only if `project.ts` writes it.
+- Nothing is missing in silence. A dataset that the schema does not have yet, a field that no record has, and texts without a record are warnings, because the pages would only have a gap. The commands say what every code means (`explain.ts`; a test asks for a sentence for each) and count what was left out on purpose.
+- `VERIFIED_SCHEMA` is the newest schema whose real export was compared with the definitions here, field by field, and looked at on the pages. A newer one is loaded with a warning. Raise it only after that, and say there what the schema changed.
 - Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
 - A missing quantity is not confirmed. It is never 0 or 1.
 - Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
@@ -105,6 +107,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
 - A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
 - No file states how a single mount moves (`mount[].movement`). The page says so, and that it is not confirmed whether they differ; never read the gap as "all the same". `not_recorded` is a mount or a version that nobody looked at, and is shown as nothing. A value there would be news and holds the package.
+- An emote shows how it plays and the lengths of its parts, from the first export that has them (schema 62, not verified yet), as values of the files that nobody checked in the game. Left out on purpose: whether it follows the music, the number of persons, and what a mount says about its files. None of it tells how something looks.
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
@@ -132,6 +135,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - A switch names the generation it replaces. If somebody else was faster, it is refused.
 - There are two pointers. The importer moves `preview`; only the operator approves a release and moves `public`. Visitors (`anon`) read the release that `public` points to and nothing else.
 - Loading makes fresh planner statistics (`ops.promote_release`): without them a search over a full release does not finish in minutes. That function runs with the rights of its owner, the role that runs the migrations. This role must own the tables of `game`, or have `MAINTAIN` on them; otherwise PostgreSQL skips the tables, the load succeeds and searches stay slow until the server analyzes on its own.
+- What names a thing on another page is stored once per release in `game.reference`, made by `src/lib/contracts/references.ts` from the same records that visitors get. The database refuses a reference that is not in its record. A new way of naming needs its word there, in the check of the table and in the messages, and a higher `PROJECTION_VERSION`. A release loaded before the table existed stays readable, without these links. Migrations go to a store before the site that reads them.
 - Going back to a kept release is a separate, explicit act of the operator.
 - Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
@@ -162,9 +166,28 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 
 - Steps 4 and later change nothing without `--key`: they show what would change. The key is the release key of the package, or the fingerprint if it names none; `list` shows it. The generation is the one that was looked at; if the channel was switched since, the command is refused.
 - A load that fails or is killed leaves both channels alone. `list` shows it as incomplete or failed; the same command again starts it anew. If only the last step was missing, nothing is written a second time.
-- `compare` reads records with their texts and the words of their labels. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
+- `compare` reads records with their texts and the words of their labels. The references between records are a type of their own, so a release from before they were stored differs in them and not in its records. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
 - The reason of a withdrawal is kept in the log of the store: no private words.
 - `--json` gives the result as data. It has IDs and counts, no texts.
+
+### What was checked with a real export
+
+With the two newest exports (schemas 54 and 61) on 27 December 2026, in an in-process PostgreSQL behind the imitated pooler, with the commands above and the built site in the local Workers runtime. Real data is not in the CI: it does the same with invented data on a PostgreSQL 17 server. Nothing was published anywhere.
+
+| Requirement | How | Result |
+| --- | --- | --- |
+| Check, load, compare | both exports loaded one after the other, the newer one compared with the older one and with its package | accepted, nothing held; equal to its package |
+| Approve, publish, roll back, withdraw | each command, and a page after each end of it | as described above; a withdrawn release is an outage page at once, and a rollback brings the site back |
+| Again after an interruption | process killed at the 40th part and during the check | shown as incomplete; the same command completes it |
+| Live data is protected | digest of the records and texts of the public release before and after the two killed loads and the complete one | unchanged, and the pointer too |
+| Open, inferred and unknown values stay so | counted by state in the package, after the projection and in the store; then every page of a record was asked whether it shows the states of its record | equal, but for one intended change: `unavailable` is stored as `unresolved`. Where a record has a candidate, a conflict, an unknown or not observed value, an open reference, a missing text or several possible things, its page says so at least once; that it does so for each single value is held by the tests with invented data only. The look of emotes and mounts has one general sentence instead |
+| Nothing internal on a page | every page of a record in Japanese, and the first page of every view, searched for the internal names, keys and tags of the export | none |
+| Size | tables and indexes of the store | about 75 MB for each release. A load needs about 100 MB more for its staged rows until the server cleans up |
+| Time of a step | on a developer's PC | load, and compare with a package, half a minute; publish and rollback up to 25 seconds, almost all for showing the difference; the others less than a second |
+| Time of a page | the same, one request after the other | record: median 0.03 s, at most 0.14 s; first page of a view: at most 0.2 s; search: median 0.13 s, at most 0.4 s |
+| Address, certificate, output | `tests/contract/commands.test.ts`: other hosts, options and arguments; a server with a certificate that nobody vouches for or for another name gets no login. Every test of a command looks for the address in its output | refused, and nothing shown |
+
+**Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
 ## Before a deployment
 
