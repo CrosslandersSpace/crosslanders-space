@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import type { EntityType, WebEntity, WebProjection } from '../../src/lib/contracts/web.ts';
+import { holdersIn } from '../../src/lib/server/read-model/outline.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, withReferences, withValues, type Fixture } from '../fixtures/package.ts';
@@ -229,6 +231,40 @@ describe('values of objectives', () => {
 		expect(JSON.stringify(projection)).not.toMatch(/int_|IntKey/);
 	});
 
+	it('say what is used, dyed and where, and how many players', async () => {
+		const { projection, objectives } = await goals();
+		const alone = { subject: null, relation: 'is' };
+		const tag = label(projection);
+		expect(objectives.slice(4).map((o) => [o.kind, o.things, o.numbers])).toEqual([
+			['dye', [{ slot: 'dye', subject: null, relation: 'any', label: tag }, { slot: 'station', ...alone, target: item('12') }], []],
+			['minigame', [{ slot: 'object', ...alone, target: { state: 'unresolved' } }], []],
+			['special_condition', [], [{ slot: 'players', subject: null, quantity: given(5), unit: 'not_applicable' }]],
+			['interact', [{ slot: 'item', ...alone, target: item('12') }], [{ slot: 'quantity', subject: null, quantity: given(3), unit: 'not_applicable' }]],
+			['statistic', [{ slot: 'use', subject: null, relation: 'one_of', target: item('11') }, { slot: 'use', subject: null, relation: 'all', label: tag }], []],
+			['contribute', [{ slot: 'sink', subject: null, relation: 'no', label: tag }], []],
+			['event', [{ slot: 'event_subject', ...alone, target: { state: 'unavailable' } }], []]
+		]);
+	});
+	it.each<[string, string, string, (goals: Fixture['datasets'][string]) => void]>([
+		['a new slot', 'held', 'unknown_value', (o) => (o[4]!.value_targets[0].slot = 'colour')],
+		['a new kind of number', 'held', 'unknown_value', (o) => (o[6]!.value_numbers[0].slot = 'minutes')],
+		['a known thing of a minigame', 'held', 'unknown_value', (o) => Object.assign(o[5]!.value_targets[0], { reference_state: 'resolved', ref: { dataset: 'items', id: 11, field: 'name' } })],
+		['a choice of things of a minigame', 'held', 'unknown_value', (o) => (o[5]!.value_targets[0].relation = 'one_of')],
+		['a unit of players', 'held', 'unknown_value', (o) => (o[6]!.value_numbers[0].unit_state = 'unknown')],
+		['a number of players that is not stated', 'rejected', 'invalid_field', (o) => Object.assign(o[6]!.value_numbers[0], { state: 'not_given', value: null })],
+		['players of a photo', 'rejected', 'invalid_field', (o) => (o[6]!.value_numbers[0].subject = 0)]
+	])('do not let %s pass', async (_, status, code, change) => {
+		const { report } = await load((f) => change(f.datasets.quests![1]!.objectives));
+		expect(report.status).toBe(status);
+		expect(report.issues.map((i) => i.code)).toContain(code);
+	});
+	it('find a quest by what it names itself, never by a tag that it asks for', async () => {
+		const { projection } = await goals();
+		// 12: the station of a dyeing and the item of an interaction. The tags beside them list nothing that meets them.
+		for (const id of ['11', '12']) expect(holdersIn('quest_goal', [id], projection)).toContainEqual({ id: '32', named: true });
+		expect(referencesOf(projection.entities).filter((r) => r.kind === 'quest' && r.from.id === '32').map((r) => r.to.id)).toEqual(expect.arrayContaining(['11', '12', '21']));
+	});
+
 	it('say which thing or label it is that has no text', async () => {
 		const f = fixture();
 		withValues(f);
@@ -265,7 +301,7 @@ describe('values of objectives', () => {
 				entries += things!.length + numbers!.length;
 			}
 		}
-		expect(entries).toBe(14);
+		expect(entries).toBe(24);
 	});
 
 	it('are null, not empty, for a package without the fields', async () => {

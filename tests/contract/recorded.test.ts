@@ -1,5 +1,6 @@
 /** The facts that exports got last: marks, conditions without a value, states, lengths, activities, places. */
 import { describe, expect, it } from 'vitest';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -84,6 +85,12 @@ describe('the facts', () => {
 	it('keep an item of a role that is not published as such, and that there are numbers', async () => {
 		const { projection } = await load();
 		expect(get(projection, '71').items.value).toEqual({ items: [to('item', '11'), { state: 'unavailable' }], numbers: 'given_not_understood' });
+	});
+	it('lead from an item back to the role that names it, with its state', async () => {
+		const { projection } = await load();
+		expect(referencesOf(projection!.entities).filter((r) => r.kind === 'guild_role')).toEqual([
+			{ kind: 'guild_role', from: { type: 'guild_role', id: '71' }, to: { type: 'item', id: '11' }, state: 'candidate', condition: null, listPosition: 0 }
+		]);
 	});
 	it('say where a record tells about the activity, never a key', async () => {
 		const { projection } = await load();

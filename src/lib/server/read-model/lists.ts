@@ -21,6 +21,8 @@ import type { Backlink, Backlinks, CharacterDetail, Cut, ItemDetail, Progression
 
 export const LINKS_PER_PAGE = 50;
 export const RECORDS_PER_PAGE = 10;
+/** Of a list of short entries. */
+export const ROWS_PER_PAGE = 50;
 const OFFERS_PER_PAGE = 100;
 export const RELATIONS_PER_PAGE = 50;
 /** An errand takes many lines. */
@@ -186,7 +188,8 @@ function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Windo
 		if (!found || found.total === 0) return [];
 		const key = `in-${kind}`;
 		const paging = pagingOf(found.total, pageIn(key, window), window.size);
-		const rows = found.rows.map(({ ref, state, condition, at }) => ({ ref, state, condition, page: at === null ? null : Math.floor(at / RECORDS_PER_PAGE) + 1 }));
+		const size = kind === 'guild_role' ? ROWS_PER_PAGE : RECORDS_PER_PAGE;
+		const rows = found.rows.map(({ ref, state, condition, at }) => ({ ref, state, condition, page: at === null ? null : Math.floor(at / size) + 1 }));
 		return [paging && { key, kind, total: found.total, rows, paging }];
 	});
 	if (groups.includes(null)) return null;

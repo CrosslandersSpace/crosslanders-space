@@ -199,7 +199,23 @@ const records: WebProjection = {
 					things: [],
 					numbers: [{ slot: 'quality', subject: null, quantity: amount(250), unit: 'unknown' }]
 				},
-				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [] }
+				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [] },
+				{
+					...noTarget, position: 3, kind: 'dye', hintArgs: null, numbers: [],
+					things: [
+						{ slot: 'dye', subject: null, relation: 'any', label: { state: 'resolved', label: 2 } },
+						{ slot: 'station', subject: null, relation: 'is', target: { state: 'unavailable' } }
+					]
+				},
+				{ ...noTarget, position: 4, kind: 'minigame', hintArgs: null, things: [{ slot: 'object', subject: null, relation: 'is', target: { state: 'unresolved' } }], numbers: [] },
+				{ ...noTarget, position: 5, kind: 'special_condition', hintArgs: null, things: [], numbers: [{ slot: 'players', subject: null, quantity: amount(5), unit: 'not_applicable' }] },
+				{
+					...noTarget, position: 6, kind: 'statistic', hintArgs: null, numbers: [],
+					things: [
+						{ slot: 'use', subject: null, relation: 'one_of', target: to('item', '1') },
+						{ slot: 'use', subject: null, relation: 'one_of', target: { state: 'unavailable' } }
+					]
+				}
 			],
 			completionRequires: null,
 			progressions: [],

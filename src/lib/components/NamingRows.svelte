@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { collectionAnchor, listedPath } from '../contracts/links.ts';
+	import { collectionAnchor, listedPath, rolePath } from '../contracts/links.ts';
 	import type { ReferenceCondition } from '../contracts/references.ts';
 	import type { ClaimState as State } from '../contracts/systems.ts';
 	import type { EntityRef } from '../contracts/web.ts';
@@ -40,8 +40,8 @@
 		{#each some as { ref, word, twin, state, condition, list } (ref.id)}
 			<li>
 				{#if typeof list === 'number'}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath -->
-					<a href={listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath and rolePath -->
+					<a href={ref.type === 'guild_role' ? rolePath(list, ref.id, page.locale) : listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
 				{:else}
 					<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{/if}

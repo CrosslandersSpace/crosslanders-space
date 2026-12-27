@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { roleAnchor } from '../contracts/links.ts';
 	import type { Sureness } from '../claims.ts';
 	import type { WebGuildRole } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -14,7 +15,7 @@
 </script>
 
 <section class="card">
-	<h3><GameText word={page.wordOf(role)} {page} /></h3>
+	<h3 id={roleAnchor(role.id)}><GameText word={page.wordOf(role)} {page} /></h3>
 	<ClaimState block claim={role.role} {page} />
 	<RecordText of={role} field="description" named={named?.description ?? false} {page} />
 	{#if named?.permissions}

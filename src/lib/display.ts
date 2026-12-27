@@ -48,12 +48,12 @@ export function joinNameless<Key extends string, Row extends Record<Key, Target>
 }
 
 /** A number without a known unit is shown bare and with the words that say so. Its line has a title already. */
-export const numberText = ({ quantity, unit }: ObjectiveNumber, m: Messages): string =>
-	unit === 'unknown' && quantity.state === 'given'
-		? `${quantity.value} (${m.unitUnknown})`
-		: quantity.state === 'given'
-			? quantityText(quantity, m)
-			: m.unknown;
+export const numberText = ({ slot, quantity, unit }: ObjectiveNumber, m: Messages): string => {
+	if (quantity.state !== 'given') return m.unknown;
+	// Persons are counted, not multiplied.
+	if (slot === 'players') return String(quantity.value);
+	return unit === 'unknown' ? `${quantity.value} (${m.unitUnknown})` : quantityText(quantity, m);
+};
 
 /** Neither a target nor a number of it is stated, but other values are: then only those say something. */
 export const onlyValues = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>) =>
@@ -63,7 +63,18 @@ export const onlyValues = (o: Pick<Objective, 'target' | 'targetTags' | 'quantit
 	(o.things ?? []).length + (o.numbers ?? []).length > 0;
 
 /** Kinds whose own values the export looks for. */
-const WITH_VALUES: readonly Objective['kind'][] = ['serenade', 'statistic', 'take_photo', 'give_offering', 'event'];
+const WITH_VALUES: readonly Objective['kind'][] = [
+	'serenade',
+	'statistic',
+	'take_photo',
+	'give_offering',
+	'event',
+	'interact',
+	'contribute',
+	'dye',
+	'minigame',
+	'special_condition'
+];
 /** The export looked for values and proved none. Not the same as: there are none. */
 export const nothingProven = (o: Pick<Objective, 'kind' | 'things' | 'numbers'>) =>
 	WITH_VALUES.includes(o.kind) && o.things?.length === 0 && o.numbers?.length === 0;

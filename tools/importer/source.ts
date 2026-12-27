@@ -44,6 +44,7 @@ import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
 import { memberGate, progressionFacts } from './recorded-source.ts';
+import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
@@ -237,7 +238,7 @@ const hintArg = object({
 	unit_state: optional(oneOf(UNIT_STATES))
 });
 
-const valueTarget = object({
+const valueFields = object({
 	slot: oneOf(THING_SLOTS),
 	subject: nullable(count),
 	relation: oneOf([...THING_RELATIONS, ...TAG_ROLES]),
@@ -245,13 +246,28 @@ const valueTarget = object({
 	ref: nullable(textRef),
 	target_ref: targetRef
 });
-const valueNumber = object({
+/** The game files only have a name for the thing of a minigame. That it is known would be news. */
+const valueTarget: Decoder<Decoded<typeof valueFields>> = (v, at, ctx) => {
+	const value = valueFields(v, at, ctx);
+	if (value.slot === 'object' && (value.reference_state !== 'unresolved' || value.relation !== 'is')) ctx.problems.hold('unknown_value', at);
+	return value;
+};
+const numberFields = object({
 	slot: oneOf(NUMBER_SLOTS),
 	subject: nullable(count),
 	state: quantityState,
 	value: nullable(int),
 	unit_state: oneOf(UNIT_STATES)
 });
+
+const valueNumber: Decoder<Decoded<typeof numberFields>> = (v, at, ctx) => {
+	const value = numberFields(v, at, ctx);
+	if (value.slot === 'players') {
+		if (value.unit_state !== 'not_applicable') ctx.problems.hold('unknown_value', at);
+		if (value.subject !== null || value.state !== 'given') throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
+	}
+	return value;
+};
 
 /** The texts of the languages have their IDs as words. */
 const textId: Decoder<string> = (v, at, ctx) => (typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx));

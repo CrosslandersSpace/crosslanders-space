@@ -176,7 +176,7 @@ describe('values of objectives', () => {
 		expect(numberText(second!, page.m)).toBe('×2');
 	});
 	it('take the place of a target only when nothing is said about it', async () => {
-		expect((await read('en')).quest.objectives.map(onlyValues)).toEqual([true, false, false]);
+		expect((await read('en')).quest.objectives.map(onlyValues)).toEqual([true, false, false, true, true, true, true]);
 	});
 	it('tell nothing proven from a field that is not there', () => {
 		const empty = { kind: 'serenade', things: [], numbers: [] } as const;
