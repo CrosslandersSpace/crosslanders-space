@@ -62,6 +62,8 @@ const WORDS = new Set<string>([
 	...systems.RECIPIENT_KINDS,
 	...details.PERIODS,
 	...details.ACCEPT_BASES,
+	...recorded.LIMIT_MEANINGS,
+	...recorded.LIMIT_REASONS,
 	...recorded.TRADE_MARKS,
 	...recorded.COOPERATION_MARKS,
 	...recorded.PERIOD_SOURCES,

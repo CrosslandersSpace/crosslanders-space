@@ -158,6 +158,7 @@ Not here: a register of what each sentence is based on and of the rights to it, 
 - `VERIFIED_SCHEMA` is the newest schema whose real export was compared with the definitions here, field by field, and looked at on the pages. A newer one is loaded with a warning. Raise it only after that, and say there what the schema changed.
 - Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
 - A missing quantity is not confirmed. It is never 0 or 1.
+- `maxStack` is a limit in the game files that do not say of what: the size of one stack or the most a player can hold. No text says either, except for an item with `checkedLimit`, where somebody saw it in the game. Its day is that of the report, not of the look into the game. One such item says nothing about another.
 - Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
 - `things` and `numbers` of an objective are only what is proven: an empty list is no statement that there is no further condition. A number whose unit is `unknown` is shown without one. The thing of a minigame has a name in the game files and no ID: the page says that a thing is named that has no page. `players` counts oneself too.
 - A hint with gaps is a template, not a text. Only `fillTemplate` completes it, and an incomplete hint is marked.

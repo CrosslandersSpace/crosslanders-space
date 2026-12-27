@@ -21,6 +21,7 @@
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 		import ItemSystems from './ItemSystems.svelte';
+	import ItemLimit from './ItemLimit.svelte';
 	import ItemTexts from './ItemTexts.svelte';
 	import ListsWith from './ListsWith.svelte';
 	import Labels from './Labels.svelte';
@@ -278,7 +279,7 @@
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
 		</div>
 	{/if}
-	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
+	<ItemLimit item={entity} {page} />
 	<PageParts
 		parts={[
 			['part-ways', m.acquisition, hasWays],

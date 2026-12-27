@@ -170,6 +170,7 @@ export const CLASSIFICATION_KINDS = [
 export type WebItem = {
 	type: 'item';
 	id: string;
+	/** A limit in the game files. What it limits is known only from `checkedLimit`. */
 	maxStack: Quantity;
 	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
 	acquisition: Acquisition[];
