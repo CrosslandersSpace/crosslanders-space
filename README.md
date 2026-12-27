@@ -180,6 +180,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 
 - The symbol of a button in a text (any element whose name ends in `icon`) becomes a marker such as `[button]` in the language of the text (`tools/importer/markup.ts`). It never names the button, and its path is dropped. Styles and other pictures leave nothing. A text with a damaged element is withheld, and the guard refuses any element or path.
 - Every text with a gap is a template: a description as well as a hint. Its page shows the gap and says once what it is. A text that stays out is unfinished, internal or damaged; if no language can show it, the record has its field in `withheld`, and the page says that it is not confirmed.
+- The description of a level is a text of the game: what it says about unlocking becomes no condition. If all levels of a progression have the same one, it is said once. A gift hint is no preference, and no item is linked to it.
 - A name with a gap is an ordinary name, in the lists and in the search: the gap is shown as words of this site in the language of the name (`src/lib/contracts/name-gap.ts`), without what the files call it. Of a name with forms for a number (`plural`) the form for one is taken, or `other` (`tools/importer/names.ts`). A name that cannot be read is a missing name, not a withheld one.
 - A text part `message` counts the messages of all steps of its tutorial.
 

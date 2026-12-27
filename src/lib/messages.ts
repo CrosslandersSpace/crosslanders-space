@@ -137,6 +137,8 @@ const en = {
 	rewards: 'Rewards',
 	givenQuests: 'Quests this person gives',
 	gifts: 'Gifts',
+	giftHint: 'Gift hint',
+	giftHintNote: 'The game says this in its own words. Which item it means is not confirmed.',
 	giftAccept: 'Condition to accept a gift',
 	giftAcceptNote:
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
@@ -155,6 +157,8 @@ const en = {
 	listNumber: (n: number) => `List ${n}`,
 	asList: (n: number, things: number) => `The same ${things} as in list ${n}`,
 	levels: (n: number) => `List of levels (${n})`,
+	/** Above a text that all levels have. */
+	everyLevel: 'On every level:',
 	/** What names the thing of a page on another page. */
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
@@ -429,6 +433,8 @@ const ja: Messages = {
 	rewards: '報酬',
 	givenQuests: 'この人物が依頼主のクエスト',
 	gifts: 'ギフト',
+	giftHint: 'ギフトのヒント',
+	giftHintNote: 'ゲーム内の文章です。どのアイテムを指すかは未確認です。',
 	giftAccept: '受取条件',
 	giftAcceptNote:
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
@@ -445,6 +451,7 @@ const ja: Messages = {
 	listNumber: (n) => `リスト${n}`,
 	asList: (n, things) => `リスト${n}と同じ${things}件`,
 	levels: (n) => `段階の一覧 (${n}件)`,
+	everyLevel: '全レベルに共通:',
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
