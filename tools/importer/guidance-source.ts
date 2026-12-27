@@ -4,6 +4,7 @@ import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, thing } from './claim-source.ts';
+import { landmarkFacts, tournamentActivity, tutorialActivity } from './recorded-source.ts';
 import { entry } from './systems-source.ts';
 
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
@@ -25,6 +26,7 @@ export const guidanceDatasets = {
 		id,
 		name,
 		templates,
+		...landmarkFacts,
 		states: object({ location: notRead, discovery: notRead, facilities: notRead })
 	}),
 	tournaments: object({
@@ -45,6 +47,7 @@ export const guidanceDatasets = {
 				)
 			)
 		}),
+		activity: tournamentActivity,
 		same_title: list(object({ tournament_id: id, differs_in: list(oneOf(DIFFERENCES)) })),
 		templates,
 		states: object({ schedule: notRead, limits: notRead, player_requirements: notRead })
@@ -77,6 +80,7 @@ export const guidanceDatasets = {
 		display_conditions: claimed({ conditions_state: nullable(oneOf(['given_not_understood'])) }),
 		/** The kinds of things that the tutorial names. Never which function of the game it explains. */
 		features: optional(claimed({ named_kinds: nullable(list(oneOf(['ui_element', 'input_action', 'in_condition']))) })),
+		activity: tutorialActivity,
 		templates,
 		states: object({ input_kinds: oneOf(['inferred_from_key_names']), player_group: notGiven })
 	}),

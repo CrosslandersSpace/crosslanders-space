@@ -2,6 +2,7 @@ import * as details from '../../src/lib/contracts/details.ts';
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
+import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { hasClientMarkup } from './markup.ts';
@@ -47,6 +48,11 @@ const WORDS = new Set<string>([
 	...systems.RECIPIENT_KINDS,
 	...details.PERIODS,
 	...details.ACCEPT_BASES,
+	...recorded.TRADE_MARKS,
+	...recorded.COOPERATION_MARKS,
+	...recorded.PERIOD_SOURCES,
+	...recorded.ACTIVITY_BASES,
+	...recorded.MEMBER_GATES,
 	...guidance.PLACE_KINDS,
 	...guidance.DIFFERENCES,
 	...guidance.INPUTS,

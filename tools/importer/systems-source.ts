@@ -28,6 +28,7 @@ import {
 } from './decode.ts';
 import { claimed, itemRef, referenceState, tag, thing } from './claim-source.ts';
 import { itemDye } from './details-source.ts';
+import { festivalPeriod, itemFacts, respawn, roleItems } from './recorded-source.ts';
 import { Rejected } from './problems.ts';
 
 const recipientRef = { recipient_id: nullable(id), reference_state: referenceState };
@@ -146,7 +147,8 @@ export const itemSystems = {
 			})
 		)
 	),
-	dye: itemDye
+	dye: itemDye,
+	...itemFacts
 };
 
 const variants = <S extends Record<string, Decoder<unknown>>>(shape: S) =>
@@ -159,7 +161,8 @@ export const systemDatasets = {
 		progression: optional(claimed({ levels: nullable(count) })),
 		rewards: optional(
 			claimed({ levels: nullable(list(object({ level: count, entries: list(entry) }))) })
-		)
+		),
+		period: festivalPeriod
 	}),
 	resources: object({
 		id,
@@ -174,7 +177,8 @@ export const systemDatasets = {
 			season_use: oneOf(['classification_only']),
 			availability: oneOf(['not_given']),
 			tool: oneOf(['not_given'])
-		})
+		}),
+		respawn
 	}),
 	harvest_sources: object({
 		id,
@@ -215,6 +219,7 @@ export const systemDatasets = {
 			description_key: nullable(key),
 			permissions_key: nullable(key)
 		}),
+		role_items: roleItems,
 		states: object({ permission_values: oneOf(['not_read']) })
 	})
 };

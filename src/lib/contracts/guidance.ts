@@ -3,6 +3,7 @@
  * a definition in the game files: not a tournament that is held, and not a message somebody was shown.
  * The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
+import type { Activity, LandmarkFacts } from './recorded.ts';
 import type { Claim, ClaimState } from './systems.ts';
 import type { Slot, Target, TextField } from './web.ts';
 
@@ -14,7 +15,7 @@ export type WebLandmark = {
 	location: 'not_read';
 	discovery: 'not_read';
 	facilities: 'not_read';
-};
+} & LandmarkFacts;
 
 /** What a number of a place counts is inferred. `top_percent`: the best so many percent. */
 export const PLACE_KINDS = ['rank', 'top_percent'] as const;
@@ -40,6 +41,8 @@ export type WebTournament = {
 	schedule: 'not_read';
 	limits: 'not_read';
 	playerRequirements: 'not_read';
+	/** null: the export says nothing about it here. Absent: it has no such field. */
+	activity?: Activity | null;
 };
 
 /** For which device a text is meant, as inferred from the name of its key. */
@@ -60,6 +63,8 @@ export type WebTutorial = {
 	playerGroup: 'not_given';
 	/** Which function of the game it explains. Absent: the export has no such field. */
 	feature?: 'not_given';
+	/** As of a tournament. */
+	activity?: Activity | null;
 };
 
 /** A text in the client. Nothing says whether, where or when it is or was shown. */

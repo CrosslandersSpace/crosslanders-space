@@ -15,8 +15,9 @@ export const speaker = (id: number | null, word: string, same: boolean): Row => 
 	labels: [{ ref: { dataset: 'speakers', id: word, field: 'text' }, same_key_as_name: same }]
 });
 
-export function withDetails(f: Fixture): void {
-	withSystems(f);
+/** `before`: what the package has besides. */
+export function withDetails(f: Fixture, before: (f: Fixture) => void = withSystems): void {
+	before(f);
 	const [pebble, lamp, kit] = f.datasets.items!;
 	pebble!.dye = [{ config_items: 1, settings: claim('confirmed_source', dyeing({ palette: { named_assets: ['lut', 'pattern'], tag_refs: [nameless] } })), default_dye: noFirst() }];
 	lamp!.dye = [

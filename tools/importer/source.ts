@@ -43,6 +43,7 @@ import { giftXp, questCandidates, statusMessages } from './details-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
+import { memberGate, progressionFacts } from './recorded-source.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
@@ -266,6 +267,7 @@ const quests = object({
 	giver_ref: giverRef,
 	speaker_refs: speakerRefs,
 	...questCandidates,
+	member_gate: memberGate,
 	states: optional(
 		object({
 			kind: oneOf(['unknown_code']),
@@ -383,6 +385,7 @@ const progressions = object({
 	character_id: nullable(id),
 	holder_refs: namedRefs,
 	status_messages: statusMessages,
+	...progressionFacts,
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */

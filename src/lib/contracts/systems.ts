@@ -3,6 +3,7 @@
  * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
 import type { Dye } from './details.ts';
+import type { FestivalPeriod, RoleItems } from './recorded.ts';
 import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
 
 /** With a value. A candidate is not proven; in a conflict the game files disagree. */
@@ -48,7 +49,20 @@ export const CLAIM_REASONS = [
 	'recipe_reward_label_without_recipe_reference',
 	'listed_by_progression_level_condition_unconfirmed',
 	'name_label_only_repeat_rule_unconfirmed',
-	'period_label_only_refresh_time_unknown'
+	'period_label_only_refresh_time_unknown',
+	'no_condition_field_in_purchase_options',
+	'option_number_not_understood',
+	'rest_of_config_not_understood',
+	'name_of_tag_only',
+	'effect_not_confirmed',
+	'no_respawn_field_in_resource_entry',
+	'between_players_not_stated',
+	'numbers_not_understood',
+	'length_from_text_only',
+	'single_run_not_stated',
+	'condition_not_stated_for_landmark',
+	'settings_not_understood',
+	'name_of_objective_only'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -171,12 +185,14 @@ export const ITEM_SYSTEMS = [
 	'dye'
 ] as const satisfies readonly (keyof ItemSystems)[];
 
-/** What a progression of a festival is for. There are no dates in the export. */
+/** What a progression of a festival is for. There are no dates in the export, only lengths in texts. */
 export type Festival = {
 	nameState: ClaimState;
 	levels: Claim<number> | null;
 	/** The quantity is the raw number of the entry, not the amount a player gets. */
 	rewards: Claim<{ level: number; entries: Slot[] }[]> | null;
+	/** null: the export says nothing about this one. Absent: it has no such field. */
+	period?: FestivalPeriod | null;
 };
 
 /** Which texts of a role the game files name. The texts themselves are in the text rows. */
@@ -184,4 +200,6 @@ export type WebGuildRole = {
 	type: 'guild_role';
 	id: string;
 	role: Claim<{ name: boolean; description: boolean; permissions: boolean }>;
+	/** Items that its settings name. null: none. Absent: the export has no such field. */
+	items?: RoleItems | null;
 };

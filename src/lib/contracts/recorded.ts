@@ -1,0 +1,71 @@
+/**
+ * Facts that the export got after its datasets existed, as further fields of its records. The rules of `web.ts` hold
+ * here too. In every record: absent means that the export has no such field; null, that it has the field for others
+ * and says nothing about this one. That is no "no": an item without a mark is not said to be tradable or not.
+ */
+import type { Claim } from './systems.ts';
+import type { LabelRef, Target } from './web.ts';
+
+/** `settings`: for how many settings of the item this holds. Settings of one item can differ, and none is the main one. */
+export type Variant<T> = { settings: number; claim: Claim<T> };
+
+/** Names of tags. What can be traded, and how, is not known. */
+export const TRADE_MARKS = ['tradable', 'not_tradable'] as const;
+export const COOPERATION_MARKS = ['cooperative_source'] as const;
+export type ItemFacts = {
+	/** Whether buying has a condition. No export has a value. */
+	purchaseCondition?: Claim<never>[] | null;
+	tradeMarks?: Variant<(typeof TRADE_MARKS)[number][]>[] | null;
+	/** What the mark does is not known. */
+	cooperation?: Variant<(typeof COOPERATION_MARKS)[number]>[] | null;
+	/** Only of a resource: when it is there again. No export has a value. */
+	respawn?: Claim<never>[] | null;
+};
+
+/** `list`: place of a list of `StateTexts`, from 0. null: not one of them. */
+export type ShownIn = { list: number | null; level: number };
+/** The states that these texts name, each once. None is said to be the one that holds now. */
+export type BeaconStates = Claim<{ title: LabelRef | null; body: LabelRef | null; shownIn: ShownIn[] }[]>;
+export type ProgressionFacts = {
+	beaconStates?: BeaconStates | null;
+	/** That its levels and points are those of a friendship. Whose friendship, and what a point counts, is not known. */
+	friendLevels?: Claim<true> | null;
+};
+
+/** `numbers`: there are some beside the items, and nobody could say what they mean. */
+export type RoleItems = Claim<{ items: Target[]; numbers: 'given_not_understood' | null }>;
+
+export const PERIOD_SOURCES = ['announcement', 'progression'] as const;
+/** Lengths of a festival that texts state. Beginning, end, time zone and realm are in no export. */
+export type FestivalPeriod = Claim<{ days: number; statedBy: (typeof PERIOD_SOURCES)[number][] }[]>;
+
+/** Where a record says it: in its description, in one of its messages, or in a text that is not published. */
+export type FactText = { field: 'description' } | { message: number } | { state: 'unavailable' };
+export const ACTIVITY_PARTS = ['participation', 'rules', 'rewards'] as const;
+export const ACTIVITY_BASES = ['entry', 'rewards'] as const;
+/** `basis`: the part of the same record that has the value. `pause`: texts that stop the activity for a while. */
+export type ActivityPart = Claim<{
+	basis: (typeof ACTIVITY_BASES)[number] | null;
+	texts: FactText[];
+	pause: FactText[];
+	numbers: 'given_not_understood' | null;
+}>;
+/** What a tournament or a tutorial says about an activity. Whether it is one of its own is not settled. */
+export type Activity = { [K in (typeof ACTIVITY_PARTS)[number]]?: ActivityPart };
+
+export type LandmarkFacts = {
+	/** The condition itself is in no export. */
+	found?: Claim<{
+		/** Cells of a box in its settings. What it is for, and which number is which direction, is not known. */
+		box: number[] | null;
+		/** Texts about discovering places in general, by the record that has them. */
+		guidance: Target[];
+		settings: 'given_not_understood' | null;
+	}> | null;
+	/** How many texts the game files name for its name; which place has which is not known. */
+	nameCount?: number | null;
+};
+
+export const MEMBER_GATES = ['cozy_club_member'] as const;
+/** What the name of an objective says. Whether the game checks it is not known. */
+export type MemberGate = Claim<(typeof MEMBER_GATES)[number]>;

@@ -8,9 +8,10 @@ import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts'
 import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
+import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 20;
+export const PROJECTION_VERSION = 21;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -175,7 +176,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-};
+} & ItemFacts;
 
 export type GiftRule = {
 	preference: Preference;
@@ -314,6 +315,8 @@ export type WebQuest = {
 	calendarGuidance?: CalendarGuidance | null;
 	/** Further connections that the quest states. Absent: the export has no such field. */
 	relations?: StatedRelation[];
+	/** What an objective is named for. null: the export says nothing about this quest. Absent: it has no such field. */
+	memberGate?: MemberGate | null;
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
 } & QuestCandidates;
@@ -354,7 +357,7 @@ export type WebProgression = {
 	levels: ProgressionLevel[];
 	/** Only of a festival, and only if the export describes it. */
 	festival?: Festival;
-};
+} & ProgressionFacts;
 
 export const COLLECTION_KINDS = ['set', 'group', 'category'] as const;
 

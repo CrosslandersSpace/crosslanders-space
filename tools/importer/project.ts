@@ -44,6 +44,7 @@ import {
 } from './source.ts';
 import { claimReader, type Resolver } from './claims.ts';
 import { projectDetails } from './details.ts';
+import { fieldOf, later, recordedReader } from './recorded.ts';
 import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
@@ -426,6 +427,16 @@ export function project(
 	const systems = projectSystems(source, resolver, details.dye);
 	const { claim, given } = claimReader(resolver);
 	const guidance = projectGuidance(source, resolver);
+	const recorded = recordedReader(resolver);
+	const resources = new Map(source.resources.map((r) => [r.id, r]));
+	const knownOfItems = {
+		purchase_condition: fieldOf(source.items, 'purchase_condition'),
+		trade_marks: fieldOf(source.items, 'trade_marks'),
+		cooperation: fieldOf(source.items, 'cooperation'),
+		respawn: fieldOf(source.resources, 'respawn')
+	};
+	const knownOfProgressions = { beacon_states: fieldOf(source.progressions, 'beacon_states'), friend_levels: fieldOf(source.progressions, 'friend_levels') };
+	const hasMemberGate = fieldOf(source.quests, 'member_gate');
 
 	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
 
@@ -478,7 +489,8 @@ export function project(
 					preference: u.preference ?? 'not_given'
 				};
 			}),
-			...(own && { systems: own })
+			...(own && { systems: own }),
+			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems)
 		});
 	}
 
@@ -631,6 +643,7 @@ export function project(
 					})),
 			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
 			...details.quest(quest),
+			...later('memberGate', hasMemberGate, quest.member_gate, recorded.memberGate),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
 			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
 		});
@@ -659,6 +672,7 @@ export function project(
 			continue;
 		}
 		const festival = systems.festival(p.id);
+		const stateTexts = p.status_messages && details.stateTexts(p.status_messages);
 		const character =
 			p.character_ref === undefined
 				? byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character')
@@ -670,7 +684,8 @@ export function project(
 			id: String(p.id),
 			progressionKind: progressionKind(p),
 			character,
-			...(p.status_messages !== undefined && { stateTexts: p.status_messages && details.stateTexts(p.status_messages) }),
+			...(p.status_messages !== undefined && { stateTexts: stateTexts ?? null }),
+			...recorded.progression(p, knownOfProgressions, stateTexts, (key) => wordRef(`state|${key}`)),
 			...(p.holder_refs && { holders: refs.holders(p.holder_refs, character) ?? [] }),
 			levels: p.levels.map((l) => ({
 				level: l.level,

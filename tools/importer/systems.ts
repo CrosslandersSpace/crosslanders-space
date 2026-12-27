@@ -21,6 +21,7 @@ import {
 import { claimReader, type ReferenceState, type Resolver } from './claims.ts';
 import type { DyeSource } from './details-source.ts';
 import { Rejected } from './problems.ts';
+import { fieldOf, later, recordedReader } from './recorded.ts';
 import type { ItemSystemsSource, SystemRecords } from './systems-source.ts';
 
 export function projectSystems(
@@ -34,6 +35,7 @@ export function projectSystems(
 } {
 	const { claim, neverConfirmed, given, nameState, costs, entries } = claimReader(resolver);
 	const { target, label, typeOf } = resolver;
+	const recorded = recordedReader(resolver);
 
 	type SourceOf<K extends keyof ItemSystemsSource> = NonNullable<ItemSystemsSource[K]>;
 	const placement = (p: SourceOf<'placement'>, where: string): Claim<Placement[]> =>
@@ -225,6 +227,8 @@ export function projectSystems(
 			};
 		});
 
+	const hasPeriod = fieldOf(source.festivals, 'period');
+	const hasItems = fieldOf(source.guild_roles, 'role_items');
 	const festivals = new Map(source.festivals.map((f) => [f.progression_id, f]));
 	for (const id of festivals.keys())
 		if (typeOf(id) !== 'progression') throw new Rejected('record_without_its_progression', 'festivals', String(id));
@@ -263,17 +267,19 @@ export function projectSystems(
 								entries: entries(l.entries, 'festivals[].rewards')
 							}))
 						)
-					: null
+					: null,
+				...later('period', hasPeriod, f.period, recorded.period)
 			};
 		},
-		guildRoles: source.guild_roles.map(({ id, role }) => ({
+		guildRoles: source.guild_roles.map(({ id, role, role_items: items }) => ({
 			type: 'guild_role',
 			id: String(id),
 			role: claim(role, [role.name_key, role.description_key, role.permissions_key], 'guild_roles[].role', () => ({
 				name: role.name_key !== null,
 				description: role.description_key !== null,
 				permissions: role.permissions_key !== null
-			}))
+			})),
+			...later('items', hasItems, items, recorded.roleItems)
 		}))
 	};
 }
