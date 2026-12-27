@@ -19,6 +19,7 @@ import type {
 	WebCharacter,
 	WebCollection,
 	WebEntity,
+	WithheldTexts,
 	WebItem,
 	WebProgression,
 	WebQuest,
@@ -152,7 +153,7 @@ export type QuestPage = Omit<WebQuest, 'objectives' | 'completionRequires' | 'pr
 	onMap: boolean;
 };
 type WithDetail = WebItem | WebQuest | WebCharacter;
-export type PageEntity = Exclude<WebEntity, WithDetail> | ItemPage | QuestPage | CharacterPage;
+export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage | CharacterPage) & WithheldTexts);
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
 /** `aims`: the quests with an objective that names it. */

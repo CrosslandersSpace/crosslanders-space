@@ -35,7 +35,7 @@ const withheld: WebEntity[] = [
 export const patchy: WebProjection = {
 	...sample,
 	entities: [
-		...sample.entities.map((e): WebEntity => (e.type === 'item' && e.id === '1' ? { ...e, classification: [series(8), series(9)] } : e)),
+		...sample.entities.map((e): WebEntity => (e.type === 'item' && e.id === '1' ? { ...e, classification: [series(8), series(9)], withheld: ['description'] } : e)),
 		...withheld
 	],
 	texts: [

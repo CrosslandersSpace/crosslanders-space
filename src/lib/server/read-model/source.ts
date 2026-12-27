@@ -15,7 +15,8 @@ import type {
 	WebProgression,
 	WebQuest,
 	WebRelease,
-	WebShop
+	WebShop,
+	WithheldTexts
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import type { Holder, OutlineRow, Relation } from './outline.ts';
@@ -45,7 +46,7 @@ export type ItemDetail = Backlinks & {
 };
 export type QuestDetail = Backlinks & {
 	type: 'quest';
-	rest: Omit<WebQuest, 'objectives'>;
+	rest: Omit<WebQuest, 'objectives'> & WithheldTexts;
 	objectives: { goal: Omit<Objective, 'targetMatches'>; matches: Cut<Target> | null }[];
 };
 /** What a page has to know about an entity it only mentions. */
