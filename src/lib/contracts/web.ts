@@ -4,6 +4,7 @@
  * Every string in a record is an ID made of digits or a word of a closed list below. Text for
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
+import type { CharacterLore } from './lore.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
@@ -11,7 +12,7 @@ import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relat
 import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 22;
+export const PROJECTION_VERSION = 23;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -205,7 +206,7 @@ export type WebCharacter = {
 	speakersRead?: true;
 	/** null: the export has no value. Absent: it has no such field. */
 	giftXp?: GiftXp | null;
-};
+} & CharacterLore;
 
 export const OBJECTIVE_KINDS = [
 	'harvest',

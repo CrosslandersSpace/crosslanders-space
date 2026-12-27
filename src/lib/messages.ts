@@ -5,6 +5,7 @@ import { recordedEn, recordedJa } from './messages-recorded.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
@@ -56,6 +57,7 @@ const en = {
 	filter: filterEn,
 	item: itemEn,
 	people: peopleEn,
+	lore: loreEn,
 	details: detailsEn,
 	recorded: recordedEn,
 	records: recordsEn,
@@ -390,6 +392,7 @@ const ja: Messages = {
 	filter: filterJa,
 	item: itemJa,
 	people: peopleJa,
+	lore: loreJa,
 	details: detailsJa,
 	recorded: recordedJa,
 	records: recordsJa,

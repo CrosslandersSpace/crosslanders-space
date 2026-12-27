@@ -62,7 +62,17 @@ export const CLAIM_REASONS = [
 	'single_run_not_stated',
 	'condition_not_stated_for_landmark',
 	'settings_not_understood',
-	'name_of_objective_only'
+	'name_of_objective_only',
+	'only_an_unexplained_tag_says_it',
+	'only_an_internal_name_says_it',
+	'no_class_stated',
+	'same_name_key_identity_not_stated',
+	'seen_in_set_pieces_is_no_rule',
+	'condition_known_by_named_settings_only',
+	'level_said_to_unlock_quests_condition_unconfirmed',
+	'period_named_by_text_rule_unconfirmed',
+	'no_harvest_settings_in_client_config',
+	'harvest_settings_name_no_tool'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -93,6 +103,13 @@ export type Footprint = {
 	axisBasis: (typeof AXIS_BASES)[number];
 	sizes: { depth: number; width: number; height: number; settings: number }[];
 };
+
+/** What was right below an item in the set pieces of the game. `no_item`: nothing there that is an item, so not only the floor. */
+export const SEEN_ON = ['furniture', 'rug', 'building_part', 'other_item', 'no_item'] as const;
+/** How the box of an item in the set pieces of the game compares with the cells of its footprint. */
+export const SEEN_AS = ['as_given', 'quarter_turn', 'same_either_way', 'differs'] as const;
+/** How often something was seen. Always a candidate: no rule, and nothing about what players can do. */
+export type Seen<K extends string> = Claim<{ how: K; times: number }[]>;
 
 export type Building = {
 	settings: number;
@@ -164,6 +181,9 @@ export type ItemSystems = {
 	building?: Building[];
 	placement?: Claim<Placement[]>;
 	footprint?: Claim<Footprint>;
+	/** Only beside a placement or a footprint. Absent: no set piece has the item, or the export does not say. */
+	seenOn?: Seen<(typeof SEEN_ON)[number]>;
+	seenAs?: Seen<(typeof SEEN_AS)[number]>;
 	mount?: Mount[];
 	emote?: Emote[];
 	house?: House[];

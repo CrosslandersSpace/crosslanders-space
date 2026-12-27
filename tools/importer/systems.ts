@@ -1,6 +1,8 @@
 /** Game systems: from source records to web records. Like `project.ts`, it writes out every field. */
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import {
+	SEEN_AS,
+	SEEN_ON,
 	type Building,
 	type Claim,
 	type Emote,
@@ -11,6 +13,7 @@ import {
 	type ItemSystems,
 	type Mount,
 	type Placement,
+	type Seen,
 	type WebGuildRole
 } from '../../src/lib/contracts/systems.ts';
 import {
@@ -38,7 +41,7 @@ export function projectSystems(
 	const recorded = recordedReader(resolver);
 
 	type SourceOf<K extends keyof ItemSystemsSource> = NonNullable<ItemSystemsSource[K]>;
-	const placement = (p: SourceOf<'placement'>, where: string): Claim<Placement[]> =>
+	const placement = (p: Omit<SourceOf<'placement'>, 'stands_on_in_set_pieces'>, where: string): Claim<Placement[]> =>
 		claim(p, [p.conditions, p.surface_basis, p.limits_state], where, () =>
 			given(p.conditions, where).map((c) => ({
 				tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where, t.target_ref)),
@@ -60,6 +63,13 @@ export function projectSystems(
 				settings: config_items
 			}))
 		}));
+	};
+	/** In the order of the words. What was never seen is left out. */
+	const seen = <K extends string>(names: readonly K[], raw: { counts: Map<string, number> } | undefined, has: boolean, where: string): Seen<K> | undefined => {
+		if (!raw) return undefined;
+		if (!has) throw new Rejected('value_contradicts_its_state', where);
+		const value = names.flatMap((how) => (raw.counts.get(how) ? { how, times: raw.counts.get(how)! } : []));
+		return value.length > 0 ? { state: 'candidate', value, reasons: ['seen_in_set_pieces_is_no_rule'] } : undefined;
 	};
 	const building = (list: SourceOf<'building'>, where: string): Building[] =>
 		list.map((b) => ({
@@ -240,6 +250,8 @@ export function projectSystems(
 				building: own.building && building(own.building, at('building')),
 				placement: own.placement && placement(own.placement, at('placement')),
 				footprint: own.footprint && footprint(own.footprint, at('footprint')),
+				seenOn: seen(SEEN_ON, own.placement?.stands_on_in_set_pieces, !!own.placement?.conditions, at('placement')),
+				seenAs: seen(SEEN_AS, own.footprint?.boxes_in_set_pieces, !!own.footprint?.footprints, at('footprint')),
 				mount: own.mount && mounts(own.mount, at('mount')),
 				emote: own.emote && emotes(own.emote, at('emote')),
 				house: own.house && house(own.house, at('house')),

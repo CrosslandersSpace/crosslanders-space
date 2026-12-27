@@ -67,7 +67,14 @@ const SILENT = new Set([
 	'region_not_in_config',
 	'season_tag_only_availability_not_stated',
 	'several_footprints',
-	'surface_not_checked_in_game'
+	'surface_not_checked_in_game',
+	// The page counts those that have no ID.
+	'other_without_character_binding',
+	// Of connections, which the pages show from the records themselves.
+	'giver_without_character_binding',
+	'speaker_without_character_binding',
+	'speaker_word_names_no_particular_spirit',
+	'text_not_checked'
 ]);
 
 export type Raw = { state: ClaimState; reasons: string[] };

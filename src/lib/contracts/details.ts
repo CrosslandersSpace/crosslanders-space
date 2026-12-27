@@ -39,7 +39,7 @@ export type RecipeUnlocks = Claim<{ item: Target; recipe: Target }[]>;
 export const PERIODS = ['one_time', 'daily', 'weekly', 'unknown'] as const;
 export type Periods = Claim<(typeof PERIODS)[number][]>;
 /** Why a quest might be accepted at some point. The condition itself is not known. */
-export const ACCEPT_BASES = ['progression_levels'] as const;
+export const ACCEPT_BASES = ['progression_levels', 'quest_condition'] as const;
 export type AcceptCandidate = Claim<(typeof ACCEPT_BASES)[number]>;
 
 /** Of a quest. null: the export has no value. Absent: it has no such field. */

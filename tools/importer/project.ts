@@ -24,6 +24,7 @@ import type {
 	WebShop
 } from '../../src/lib/contracts/web.ts';
 import { projectGuidance } from './guidance.ts';
+import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
 import { namedReader } from './named-refs.ts';
@@ -748,6 +749,8 @@ export function project(
 			grantCondition: c.states.grant_condition
 		});
 	}
+
+	addLore(source.characters, source.quests, entities, resolver);
 
 	const shops: WebShop[] = source.shops.map((s) => ({
 		type: 'shop',

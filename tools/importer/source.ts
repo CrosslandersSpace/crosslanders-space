@@ -40,6 +40,7 @@ import {
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
+import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
@@ -172,7 +173,8 @@ const characters = object({
 			dislike: giftRules
 		})
 	),
-	gift_xp: giftXp
+	gift_xp: giftXp,
+	...characterLore
 });
 
 /** The export's word for an objective type, and ours. */
@@ -284,6 +286,7 @@ const quests = object({
 	speaker_refs: speakerRefs,
 	...questCandidates,
 	member_gate: memberGate,
+	connections: questConnections,
 	states: optional(
 		object({
 			kind: oneOf(['unknown_code']),
