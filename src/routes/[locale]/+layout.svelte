@@ -48,5 +48,5 @@
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
-	<Footer {m} release={page.data.release} outage={page.data.outage} />
+	<Footer {m} release={page.data.release} outage={page.data.outage} unread={page.data.unread} />
 </div>

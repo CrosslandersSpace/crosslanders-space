@@ -4,6 +4,7 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env, waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
 import { answer, type Pages } from './lib/server/answer.ts';
+import { countIn, refusedReader } from './lib/server/callers.ts';
 import { connectTo } from './lib/server/connect.ts';
 import { sampleArticleSource } from './lib/server/editorial/sample.ts';
 import { noArticles, watched } from './lib/server/editorial/source.ts';
@@ -47,6 +48,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 			make,
 			{
 				reader,
+				// The one that Cloudflare sets for the connection. A header that a caller can write is never read.
+				allowed: countIn(env as Record<string, unknown>, request.headers.get('cf-connecting-ip')),
+				refuse: () => (locals.data = refusedReader),
 				pages: openPages(),
 				build: version,
 				outside: articles.outside,

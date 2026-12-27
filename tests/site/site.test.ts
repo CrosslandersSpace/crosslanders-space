@@ -13,6 +13,8 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
+import { LIMITS } from '../../src/lib/limits.ts';
+import { REFUSED } from '../../src/lib/messages-refused.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import type { FoundIndex } from '../../src/lib/contracts/found.ts';
@@ -44,6 +46,11 @@ const HEADERS = {
 	'referrer-policy': 'no-referrer',
 	'x-robots-tag': 'noindex, nofollow'
 };
+
+let callers = 0;
+/** Every call is one of another reader, unless it names one: these tests ask for more than one may. */
+const fetch = (address: string | URL, { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {}) =>
+	globalThis.fetch(address, { ...init, headers: { 'cf-connecting-ip': `10.0.${++callers >> 8}.${callers & 255}`, ...headers } });
 
 /** The pages where a reader can note something also have a script of this site, and two may ask for something: for the names, and for all results of a search. */
 function policyOf(path: string): string {
@@ -318,6 +325,41 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			}
 		await allClosed();
 	});
+
+	it('has a limit for each caller, which is over after its time', async () => {
+		const [anna, ben] = ['192.0.2.1', '192.0.2.2'];
+		const by = (caller: string, path: string) => fetch(origin + path, { headers: { 'cf-connecting-ip': caller } });
+		const { period } = LIMITS.lists;
+		// The local runtime counts by the clock. So all of this is in one window.
+		const next = () => sleep(period * 1000 - (Date.now() % (period * 1000)) + 200);
+		await next();
+		const all = await Promise.all(Array.from({ length: LIMITS.lists.limit + 3 }, (_, i) => by(anna, i % 2 ? '/en/names' : '/en/found?q=a')));
+		expect(all.map((r) => r.status).sort()).toEqual([...Array(LIMITS.lists.limit).fill(200), 429, 429, 429]);
+		for (const response of all.filter((r) => r.status === 429)) {
+			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(period) });
+			expect(response.headers.has('etag')).toBe(false);
+			expect(await response.json()).toEqual({ message: 'too many requests' });
+		}
+		// Neither another reader nor another page of the same one is held up.
+		for (const path of ['/en/names', '/en/found?q=a']) expect((await by(ben, path)).status, path).toBe(200);
+		for (const path of ['/en/items/11', '/en/items/collection', '/en/search?q=a']) expect((await by(anna, path)).status, path).toBe(200);
+		await next();
+		expect((await by(anna, '/en/names')).status).toBe(200);
+
+		const searches = await Promise.all(Array.from({ length: LIMITS.searches.limit + 1 }, () => by(ben, '/de/search?q=a')));
+		expect(searches.map((r) => r.status).sort()).toEqual([...Array(LIMITS.searches.limit).fill(200), 429]);
+		const page = searches.find((r) => r.status === 429)!;
+		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
+		const html = await page.text();
+		expect(html).toContain(REFUSED.de.text(LIMITS.searches.period));
+		expect(html).toContain('<html lang="de">');
+		await next();
+		expect((await by(ben, '/de/search?q=a')).status).toBe(200);
+		// It is no failure, and nothing says who it was.
+		expect(records()).toEqual([]);
+		for (const caller of [anna, ben]) expect(log).not.toContain(caller);
+		await allClosed();
+	}, 60_000);
 
 	it('says that an address leads to nothing', async () => {
 		for (const language of LANGUAGES)

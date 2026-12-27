@@ -1,4 +1,5 @@
 import { answer, type Pages } from '../../src/lib/server/answer.ts';
+import { refusedReader, type Allowed } from '../../src/lib/server/callers.ts';
 import { noArticles, watched, type ArticleSource } from '../../src/lib/server/editorial/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import type { FailureRecord } from '../../src/lib/server/failures.ts';
@@ -31,6 +32,8 @@ export type Visit = {
 	/** Instead of the loaders and components of the address. */
 	make?: () => Promise<Response>;
 	broken?: { place: string | null } | null;
+	/** The count of the caller. Usually there is none. */
+	allowed?: Allowed;
 };
 
 /** One request, answered as src/hooks.server.ts does it. */
@@ -49,18 +52,19 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 	const records: FailureRecord[] = [];
 	const behind: Promise<unknown>[] = [];
 	let made = 0;
+	let data = reader;
 	const articles = watched(options.articles ?? (reader === sampleReader ? sampleArticleSource : noArticles));
 	const make = async () => {
 		made++;
 		if (options.make) return options.make();
 		if (path in ENDPOINTS) {
 			const get = ENDPOINTS[path as keyof typeof ENDPOINTS] as unknown as (event: unknown) => Promise<Response>;
-			return get({ params: { locale }, url, locals: { data: reader } }).catch((problem) => {
+			return get({ params: { locale }, url, locals: { data } }).catch((problem) => {
 				if (!isHttpError(problem)) throw problem;
 				return Response.json(problem.body, { status: problem.status });
 			});
 		}
-		const { status, title, body } = await openPage(address, reader, articles);
+		const { status, title, body } = await openPage(address, data, articles);
 		const html = JSON.stringify({ title, body }, (key, value: unknown) => (key === 'parent' ? undefined : value));
 		return new Response(html, { status, headers: { 'content-type': 'text/html', 'x-sveltekit-page': 'true', etag: '"own"', link: '</x.css>' } });
 	};
@@ -70,6 +74,8 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 			make,
 			{
 				reader,
+				allowed: options.allowed ?? (async () => true),
+				refuse: () => (data = refusedReader),
 				pages: options.pages ?? null,
 				build: options.build ?? 'build-1',
 				outside: articles.outside,

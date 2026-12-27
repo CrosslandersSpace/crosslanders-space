@@ -324,6 +324,29 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await tab.run(`document.querySelector('#own-category').disabled`)).toBe(true);
 	}, PATIENCE);
 
+	it('keep the names that are shown when the site refuses another call, and a page asks for them once', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await at(tab, '/en/items/collection');
+		await click(tab, '[data-part="all"] summary');
+		await says(tab, t.found(1), 'found');
+		const first = `document.querySelector('[data-part="all"] [data-part="rows"] a').textContent`;
+		const name = await tab.run<string>(first);
+		expect(name).not.toBe(r.number('1'));
+		await tab.run(`{ window.refused = 0; window.fetch = async () => (window.refused++, new Response('{"message":"too many requests"}', { status: 429, headers: { 'retry-after': '10' } })); }`);
+		await click(tab, '[data-part="all"] summary');
+		await click(tab, '[data-part="all"] summary');
+		await click(tab, '[data-records="open"] summary');
+		await tab.until(`document.querySelector('[data-records="open"] [data-part="lists"]').checkVisibility()`);
+		await choose(tab, backup({ type: 'item', id: '1', owned: false }));
+		await tab.until(`document.activeElement.dataset.part === 'title'`);
+		expect(await tab.run(first)).toBe(name);
+		expect(tab.sent.filter((s) => s.url.endsWith('/names'))).toHaveLength(1);
+		expect(await tab.run('window.refused')).toBe(0);
+	}, PATIENCE);
+
 	it('are noted in the collections of the game, apart from what the game says', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/collection');
@@ -641,9 +664,9 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toHaveLength(1);
 	}, PATIENCE);
 
-	it('I01V-T: all results stay, and the page says so, if they cannot be narrowed', async () => {
+	it.each([503, 429])('I01V-T: all results stay, and the page says so, if they cannot be narrowed (%i)', async (status) => {
 		const tab = await newTab();
-		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response('', { status: 503 })` });
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response('', { status: ${status} })` });
 		await tab.open(`${origin}/en/items`);
 		await ready(tab);
 		const every = await shown(tab);
