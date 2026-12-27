@@ -39,7 +39,8 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 			{
 				settings: 1,
 				nameState: 'confirmed_source',
-				appearance: { state: 'candidate', value: ['icon', 'emote_definition'], reasons: [] },
+				appearance: { state: 'confirmed_source', value: ['icon', 'emote_definition'], reasons: [] },
+				motion: { play: 'loop', parts: [{ phase: 'enter', seconds: 1.5 }, { phase: 'loop', seconds: 4.3333 }] },
 				acquisition: {
 					state: 'candidate',
 					value: [

@@ -2,6 +2,7 @@
 import {
 	type Building,
 	type Claim,
+	type Emote,
 	type Festival,
 	type Footprint,
 	type Gained,
@@ -74,9 +75,10 @@ export function projectSystems(
 		bundle: ['item'],
 		quest: ['quest']
 	};
-	const gained = (list: SourceOf<'emote'>, where: string): Gained[] =>
+	const gained = (list: (SourceOf<'emote'> | SourceOf<'mount'>)[number][], where: string): Gained[] =>
 		list.map(({ config_items, name, appearance: look, acquisition: gain }) => {
-			if (look) neverConfirmed(look, `${where}[].appearance`);
+			// The names of files alone prove nothing about the look. What was read from them does, for itself.
+			if (look && !look.definition) neverConfirmed(look, `${where}[].appearance`);
 			const at = `${where}[].acquisition`;
 			return {
 				settings: config_items,
@@ -96,6 +98,13 @@ export function projectSystems(
 						)
 					: null
 			};
+		});
+	const emotes = (list: SourceOf<'emote'>, where: string): Emote[] =>
+		gained(list, where).map((g, i) => {
+			const definition = list[i]!.appearance?.definition;
+			if (!definition) return g;
+			const { play, parts } = definition;
+			return { ...g, motion: { play, parts: parts.map(({ phase, seconds }) => ({ phase, seconds })) } };
 		});
 	const mounts = (list: SourceOf<'mount'>, where: string): Mount[] =>
 		gained(list, where).map((g, i) => {
@@ -225,7 +234,7 @@ export function projectSystems(
 				placement: own.placement && placement(own.placement, at('placement')),
 				footprint: own.footprint && footprint(own.footprint, at('footprint')),
 				mount: own.mount && mounts(own.mount, at('mount')),
-				emote: own.emote && gained(own.emote, at('emote')),
+				emote: own.emote && emotes(own.emote, at('emote')),
 				house: own.house && house(own.house, at('house')),
 				resource: resource(id),
 				harvestSource: harvestSource(id),

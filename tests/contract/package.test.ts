@@ -1,5 +1,7 @@
+import { readdir, readFile } from 'node:fs/promises';
 import { zstdCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { EXPLAINED, WITHHELD } from '../../tools/importer/explain.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { DEFAULT_LIMITS } from '../../tools/importer/package.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
@@ -29,14 +31,14 @@ describe('a valid package', () => {
 		});
 	});
 
-	it('brings its game version to the pages, but nothing that is no version number', async () => {
+	it('brings its game version to the pages', async () => {
 		expect((await run(() => {})).projection!.release).toEqual({ gameVersion: '0.0' });
-		for (const wrong of ['int_build 3', '1.2-secret', null]) {
-			const { status, codes, projection } = await run((f) => (f.manifest.game_version = wrong));
-			expect(status).toBe('accepted');
-			expect(codes).toContain('game_version_not_shown');
-			expect(projection!.release).toEqual({ gameVersion: null });
-		}
+	});
+	it.each(['int_build 3', '1.2-secret', null])('does not bring %s as a game version', async (wrong) => {
+		const { status, codes, projection } = await run((f) => (f.manifest.game_version = wrong));
+		expect(status).toBe('accepted');
+		expect(codes).toContain('game_version_not_shown');
+		expect(projection!.release).toEqual({ gameVersion: null });
 	});
 
 	it('has the same fingerprint every time and another one for another release', async () => {
@@ -48,7 +50,8 @@ describe('a valid package', () => {
 		expect(a.report.fingerprint).toMatch(/^[0-9a-f]{64}$/);
 		expect(b.report.fingerprint).toBe(a.report.fingerprint);
 		expect(c.report.fingerprint).not.toBe(a.report.fingerprint);
-	});
+		// Three packages, on a machine that may be busy.
+	}, 20_000);
 
 	it('is accepted under the former format name', async () => {
 		const { status, report } = await run((f) => {
@@ -135,6 +138,16 @@ describe('a wrong package is rejected', () => {
 	});
 });
 
+describe('every code', () => {
+	it('that holds a package, warns or leaves something out has a sentence, and no sentence is left over', async () => {
+		const directory = new URL('../../tools/importer/', import.meta.url);
+		const sources = await Promise.all((await readdir(directory)).map((name) => readFile(new URL(name, directory), 'utf8')));
+		const used = (word: RegExp) => new Set(sources.flatMap((s) => [...s.matchAll(word)].map((m) => m[1]!)));
+		expect([...used(/\b(?:hold|warn)\(\s*'([a-z_]+)'/g)].sort()).toEqual(Object.keys(EXPLAINED).sort());
+		for (const reason of used(/\bwithhold\('([a-z_]+)'/g)) expect(WITHHELD).toHaveProperty(reason);
+	});
+});
+
 describe('what the importer does not know is held, not guessed', () => {
 	const cases: [string, string, (f: Fixture) => void][] = [
 		['a dataset', 'unknown_dataset', (f) => (f.datasets.weather = [{ name: 'int_rain' }])],
@@ -158,6 +171,16 @@ describe('what the importer does not know is held, not guessed', () => {
 		const { status, codes } = await run(() => {}, { limits: { ...DEFAULT_LIMITS, expandedBytes: 200 } });
 		expect(codes).toContain('limit_exceeded');
 		expect(status).toBe('held');
+	});
+
+	it.each<[string, (f: Fixture) => void, string, string]>([
+		['a field that no record has', (f) => f.datasets.quests!.forEach((q) => q.objectives.forEach((o: Record<string, unknown>) => delete o.value_targets)), 'field_in_no_record', 'quests.objectives[].value_targets'],
+		['a dataset that the schema does not have yet', (f) => (f.manifest.schema_version = 50), 'dataset_not_in_this_schema', 'landmarks'],
+		['texts of records that are not there', (f) => f.datasets['localization/en']!.push({ ...f.datasets['localization/en']![0]!, id: 999 }), 'text_without_record', 'localization/en: items']
+	])('and %s is reported, because the pages would only have a gap', async (_name, change, code, where) => {
+		const { status, report } = await run(change);
+		expect(status).toBe('accepted');
+		expect(report.issues).toContainEqual({ level: 'warning', code, where, count: 1 });
 	});
 
 	it('but a new field is only reported and dropped', async () => {
