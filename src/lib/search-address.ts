@@ -21,6 +21,8 @@ export type ReadConditions = Conditions & {
 /** In characters as people count them, about as long as the longest name. */
 export const MAX_TEXT = 100;
 const MAX_CATEGORY = 200;
+/** All results at once: more than any release has. */
+export const MAX_RESULTS = 1_000_000;
 
 const kindOf = (category: string) => category.slice(0, category.indexOf(':'));
 

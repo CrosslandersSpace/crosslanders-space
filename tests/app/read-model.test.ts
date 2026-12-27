@@ -16,6 +16,7 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import * as model from '../../src/lib/server/read-model/read.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
+import { ALL_QUESTS } from '../../src/lib/quest-address.ts';
 import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 
@@ -230,7 +231,7 @@ describe('read model', () => {
 
 	it('lists quests by kind, and keeps those without a known kind in view', async () => {
 		const read = async (kind: WebQuest['questKind'] | null, locale: 'en' | 'ja' = 'en') =>
-			(await readQuests(source, { kind, giver: null, linked: null, ignored: false }, locale, 1))!;
+			(await readQuests(source, { ...ALL_QUESTS, kind, ignored: false, tooLong: false }, locale, 1))!;
 		const list = await read(null);
 		expect(list.kinds.map((k) => [k.questKind, k.quests])).toEqual([['side_quest', 8], ['errand', 1], ['unknown', 1]]);
 		for (const { questKind, quests } of list.kinds) {

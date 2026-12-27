@@ -110,18 +110,38 @@
 				[m.uses, entity.uses.length === 0],
 				[m.sell, entity.sell.length === 0]
 			);
-		else if (entity.type === 'quest')
-			parts.push(
-				[m.objectives, entity.objectives.length === 0],
-				[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
-				[m.rewards, entity.rewards.length === 0],
-				[m.people.speakers, entity.speakers?.length === 0]
-			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
 			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.details.giftXp, entity.giftXp === null], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
+	const titlesOf = (parts: [string, boolean][]) => parts.flatMap(([title, applies]) => (applies ? [title] : [])).join(m.search.between);
+	/**
+	 * What a quest does not show has two reasons, and they never share a sentence: the game files were read and
+	 * name none, or this release has no field for it, which says nothing about the quest.
+	 */
+	const noneInFiles = $derived(
+		entity.type === 'quest'
+			? titlesOf([
+					[m.objectives, entity.objectives.length === 0],
+					[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
+					[m.rewards, entity.rewards.length === 0],
+					[m.people.speakers, entity.speakers?.length === 0]
+				])
+			: ''
+	);
+	const noField = $derived(
+		entity.type === 'quest'
+			? titlesOf([
+					[m.questKind, entity.questKind === 'not_given'],
+					[m.errandGroup, entity.errandGroup?.state === 'not_given'],
+					[m.questMap.guidance, entity.guideSteps === undefined],
+					[m.questMap.days, entity.calendarGuidance === undefined],
+					[m.people.speakers, entity.speakers === undefined],
+					[m.details.recipes, entity.recipeUnlocks === undefined]
+				])
+			: ''
+	);
 	const classes = $derived(
 		entity.type === 'item'
 			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
@@ -226,7 +246,7 @@
 	<ul>
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
 		<li>{m.giver}: <TargetLink target={entity.giver} {page} /></li>
-		{#if entity.errandGroup}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
+		{#if entity.errandGroup && entity.errandGroup.state !== 'not_given'}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
 		<li>
 			{m.acceptance}:
 			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
@@ -323,4 +343,6 @@
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
 {/if}
 {#if entity.type === 'character' && !entity.speakersRead}<p class="unknown">{m.questMap.notInRelease(m.people.speaksIn)}</p>{/if}
+{#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
+{#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}

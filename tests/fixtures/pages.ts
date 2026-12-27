@@ -2,7 +2,7 @@ import { isHttpError } from '@sveltejs/kit';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
-import type { WebItem, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { noArticles, type ArticleSource } from '../../src/lib/server/editorial/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -52,6 +52,14 @@ export function longReader(): Reader {
 	});
 	return { read: (use) => use(source), close: async () => {} };
 }
+
+/** The sample with a change. */
+export const changed = (change: (copy: WebProjection) => void): Reader => {
+	const copy = structuredClone(sample);
+	change(copy);
+	const source = createMemorySource(copy);
+	return { read: (use) => use(source), close: async () => {} };
+};
 
 export type Rendered = { title: string; body: Element; data: Record<string, unknown>; status: number };
 

@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { WAYS, type FilteredList, type FilterOption, type Mark, type ReadFilter, type Way } from '../../filters.ts';
-import type { SearchType } from '../../search-address.ts';
+import { MAX_RESULTS, type SearchType } from '../../search-address.ts';
 import { byGroup, type OutlineRow, type Relation } from './outline.ts';
 import type { PageSource } from './source.ts';
 
@@ -62,9 +62,6 @@ const NAMES_OF: Record<Exclude<FilteredList, 'tutorials'>, SearchType> = {
 	landmarks: 'landmark',
 	emotes: 'item'
 };
-/** More than any release has. */
-const ALL = 1_000_000;
-
 const waysOf = (list: FilteredList): readonly Way[] => WAYS[list];
 const otherHalf = (list: FilteredList, way: Way): Way | null =>
 	waysOf(list).find((w) => w !== way && by(list, w).relation !== null && by(list, w).relation === by(list, way).relation) ?? null;
@@ -73,7 +70,7 @@ const otherHalf = (list: FilteredList, way: Way): Way | null =>
 async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
 	const { type, relation, named } = by(list, way);
 	const { hits } = await source.search.find({
-		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: ALL
+		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS
 	});
 	const ids = hits.map((h) => h.ref.id);
 	if (!relation) return { ids, other: [] };

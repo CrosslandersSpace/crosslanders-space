@@ -133,9 +133,12 @@ describe('the page of a quest', () => {
 		expect(text).toContain(`${m.target}: ${m.nameless('1')}`);
 	});
 	it('says in one sentence what has no confirmed information, and what a reward listed twice is', () => {
-		expect(words(quest([]))).toContain(m.nothingAbout([m.description, m.objectives, m.completion, m.rewards].join(', ')));
+		const none = words(quest([]));
+		expect(none).toContain(m.nothingAbout(m.description));
+		expect(none).toContain(m.questMap.noneInFiles([m.objectives, m.completion, m.rewards].join(', ')));
 		const text = words(quest(all, [[entry('1'), entry('1')]]));
-		expect(text).toContain(m.nothingAbout([m.description, m.completion].join(', ')));
+		expect(text).toContain(m.nothingAbout(m.description));
+		expect(text).toContain(m.questMap.noneInFiles(m.completion));
 		expect(times(text, m.listedTwice)).toBe(1);
 	});
 });

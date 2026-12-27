@@ -1,6 +1,7 @@
 /** How the store reads a release of the size of a whole game. PGlite plans as a server does, so this also runs without one. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { ALL_QUESTS } from '../../src/lib/quest-address.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
@@ -16,6 +17,8 @@ import { AIMED, input, LEVELS, SPEAKER, whole } from '../fixtures/large.ts';
 import { textOf, whole as record } from '../fixtures/withdrawn.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
+
+const EVERY_QUEST = { ...ALL_QUESTS, ignored: false, tooLong: false };
 
 type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
 const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
@@ -176,13 +179,32 @@ describe('a large release', () => {
 	it('gives its largest pages through indexes', async () => {
 		const pages = [
 			['I02V', (source: PageSource) => readPage(source, view('I02V'), '1', 'de')],
-			['G02', (source: PageSource) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)]
+			['G02', (source: PageSource) => readQuests(source, EVERY_QUEST, 'de', 1)]
 		] as const;
 		for (const [id, read] of pages) {
 			const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
 			expect(found.length, id).toBeGreaterThan(0);
 			expect(wholeTables(found), outline(found)).toEqual([]);
 			expect([...indexes(found)].filter((name) => /^(entity|localized_text)_/.test(name)), id).not.toEqual([]);
+		}
+	}, 60_000);
+
+	it('narrows the quests by objectives and by recipes through indexes', async () => {
+		for (const [over, least] of [
+			[{ goal: 'harvest' }, 1000],
+			[{ unlock: 'recipe' }, 10],
+			[{ text: 'lamp', way: 'goal_condition' }, 0],
+			[{ text: '20001', way: 'goal' }, 0],
+			[{ text: 'e', way: 'goal' }, 0],
+			[{ text: 'lamp', way: 'unlock' }, 1],
+			[{ goal: 'harvest', unlock: 'recipe', text: 'e', way: 'goal', giver: '20001' }, 0]
+		] as const) {
+			const found = await plans(async (source) => {
+				const list = await readQuests(source, { ...EVERY_QUEST, ...over }, 'de', 1);
+				expect(list!.total, JSON.stringify(over)).toBeGreaterThanOrEqual(least);
+			});
+			expect(wholeTables(found), `${JSON.stringify(over)}: ${outline(found)}`).toEqual([]);
+			if ('way' in over && over.way === 'unlock') expect(indexes(found)).toContain('reference_target');
 		}
 	}, 60_000);
 
@@ -196,7 +218,7 @@ describe('a large release', () => {
 			const reads: [string, (source: PageSource) => Promise<unknown>][] = [
 				['item', (source) => readPage(source, view('I02V'), '1', 'de')],
 				['person', (source) => readPage(source, view('G05'), '20000', 'de')],
-				['quests', (source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)],
+				['quests', (source) => readQuests(source, EVERY_QUEST, 'de', 1)],
 				['search', ({ search }) => search.find({ types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale: 'de', offset: 0, limit: 50 })],
 				['results', (source) => readFound(source, { text: 'lamp', categories: [], method: null, tooLong: false, ignored: false }, 'de')],
 				['withdrawn', (source) => source.notShown({ type: 'item', id: '2' })]

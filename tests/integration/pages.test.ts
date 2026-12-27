@@ -14,7 +14,7 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import { readFilter, WAYS, type FilteredList, type Way } from '../../src/lib/filters.ts';
 import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
-import { LINK_CHOICES } from '../../src/lib/quest-address.ts';
+import { ALL_QUESTS, LINK_CHOICES, QUEST_WAYS, UNLOCK_CHOICES } from '../../src/lib/quest-address.ts';
 import { readConditions, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
@@ -22,7 +22,7 @@ import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
-import { ENTITY_TYPES } from '../../src/lib/contracts/web.ts';
+import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
@@ -246,12 +246,21 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 		const quests = projection.entities.flatMap((e) => (e.type === 'quest' ? [e.id] : []));
 		for (const locale of locales) {
 			const conditions = [
-				...[null, ...Object.keys(outline.kinds)].flatMap((kind) => [null, ...LINK_CHOICES].map((linked) => ({ kind, linked, giver: null }))),
-				...[...outline.givers.map((g) => g.id), '999999'].map((giver) => ({ kind: null, linked: null, giver }))
+				...[null, ...Object.keys(outline.kinds)].flatMap((kind) => [null, ...LINK_CHOICES].map((linked) => ({ kind, linked }))),
+				...[...outline.givers.map((g) => g.id), '999999'].map((giver) => ({ giver })),
+				// The language only changes which names there are, so two of them are enough here.
+				...(locales.indexOf(locale) > 1
+					? []
+					: [
+							...OBJECTIVE_KINDS.map((goal) => ({ goal })),
+							...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
+							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz'].map((text) => ({ text, way }))),
+							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }
+						])
 			];
 			for (const c of conditions)
 				for (let n = 1; ; n++) {
-					const read = { ...c, ignored: false } as Parameters<typeof readQuests>[1];
+					const read = { ...ALL_QUESTS, ...c, ignored: false, tooLong: false } as Parameters<typeof readQuests>[1];
 					if (!(await both(`${JSON.stringify(c)} ${locale} ${n}`, (s) => readQuests(s, read, locale, n)))) break;
 					pages++;
 				}
@@ -617,11 +626,18 @@ describe('one page', () => {
 			return { ...connection, close: async () => (closed++, connection.close()) };
 		});
 		await readRelease(reader);
-		await reader.read((source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'en', 1));
+		await reader.read((source) => readQuests(source, { ...ALL_QUESTS, ignored: false, tooLong: false }, 'en', 1));
 		await reader.close();
 		await reader.close();
 		expect([opened, closed]).toEqual([1, 1]);
 		expect(statements.length).toBeLessThanOrEqual(8);
+
+		// The longest way: what the name finds, the levels of the people among it, who asks for it, and the other half.
+		statements.length = 0;
+		await readRelease(reader);
+		await reader.read((source) => readQuests(source, { ...ALL_QUESTS, text: 'e', way: 'goal', ignored: false, tooLong: false }, 'en', 1));
+		await reader.close();
+		expect(statements.length).toBeLessThanOrEqual(12);
 	});
 });
 

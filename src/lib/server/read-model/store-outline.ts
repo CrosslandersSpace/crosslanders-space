@@ -166,6 +166,13 @@ const gifts = (which: string) =>
 		at('e', `$.gifts[*] ? (${which}).candidates[*]`, false)
 	]);
 
+/** What an objective names itself, and what only meets a condition of one. */
+const GOALS = [
+	at('e', '$.objectives[*].target', true),
+	at('e', '$.objectives[*].things[*].target', true),
+	at('e', '$.objectives[*].targetMatches[*]', false)
+];
+
 /** Rows of `id`, `position` and `named`, one for each record that names one of the things $2. */
 export const HOLDERS: Record<Relation, string> = {
 	recipe_material: `
@@ -177,11 +184,14 @@ export const HOLDERS: Record<Relation, string> = {
 	gift_liked: gifts('@.preference != "dislike"'),
 	gift_disliked: gifts('@.preference == "dislike"'),
 	errand_reward: entities(OF_ERRANDS, slots('e', '$.rewards[*][*]')),
-	errand_goal: entities(OF_ERRANDS, [
-		at('e', '$.objectives[*].target', true),
-		at('e', '$.objectives[*].things[*].target', true),
-		at('e', '$.objectives[*].targetMatches[*]', false)
-	]),
+	errand_goal: entities(OF_ERRANDS, GOALS),
+	quest_goal: entities(`e.entity_type = 'quest'`, GOALS),
+	quest_unlock: `
+		select r.from_id::text as id, min(e.position) as position, true as named
+		from game.reference r
+		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
+		where r.release_id = $1 and r.kind = 'recipe_unlock' and r.to_type = 'item' and r.to_id = any ($2::text[])
+		group by r.from_id`,
 	shop_merchant: `
 		select s.position::text as id, s.position, true as named
 		from game.shop s where s.release_id = $1 and s.merchant_ref ->> 'id' = any ($2::text[])`,

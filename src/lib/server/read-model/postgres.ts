@@ -229,7 +229,17 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			and r.kind in (${Object.keys(EDGE_REFERENCES).map((kind) => `'${kind}'`).join(', ')})
 	),
 	'levels', ${questsWith(`jsonb_array_length(e.payload -> 'progressions') > 0`)},
-	'days', ${questsWith(`jsonb_path_exists(e.payload, '$.calendarGuidance.value[0]')`)}
+	'days', ${questsWith(`jsonb_path_exists(e.payload, '$.calendarGuidance.value[0]')`)},
+	'recipes', ${questsWith(`jsonb_path_exists(e.payload, '$.recipeUnlocks.value[0]')`)},
+	'goals', (
+		select coalesce(jsonb_object_agg(g.kind, g.ids), '{}') from (
+			select k.kind, ${array('e.entity_id', 'e.position')} as ids
+			from game.entity e cross join lateral (
+				select distinct o.value ->> 'kind' as kind from jsonb_array_elements(e.payload -> 'objectives') o (value)
+			) k
+			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
+		) g
+	)
 )`;
 
 /** The language asked for, then English, then Japanese, as on every page. */
@@ -312,6 +322,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		);
 		return withoutWithdrawn(row.result, row.gone ?? []) ?? undefined;
 	};
+	/** What is kept of this release: anew as soon as the mark is another one. */
+	const outlines = () => (categories.outlines?.mark === mark ? categories.outlines : (categories.outlines = { mark, lists: {} }));
 	const list = async <T>(of: string, order: string, from: string, parameters: unknown[] = []) =>
 		(await ask<T[]>(array(of, order), from, parameters)) ?? [];
 
@@ -431,7 +443,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'from game.entity e where e.release_id = $1 and e.entity_type = $2',
 				[type]
 			),
-		questOutline: async () => (await ask<QuestOutline>(QUEST_OUTLINE))!,
+		questOutline: async () => (outlines().quests ??= (await ask<QuestOutline>(QUEST_OUTLINE))!),
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(
@@ -500,8 +512,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		sales: (ids) =>
 			list(`jsonb_build_object('id', e.entity_id, 'sell', e.payload -> 'sell')`, 'w.n', WANTED, [ids.map(() => 'item'), ids]),
 		outline: async (name) => {
-			if (categories.outlines?.mark !== mark) categories.outlines = { mark, lists: {} };
-			const { lists } = categories.outlines;
+			const { lists } = outlines();
 			const { row, order, from } = OUTLINES[name];
 			const known = lists[name];
 			if (known) return known;

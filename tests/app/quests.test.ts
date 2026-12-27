@@ -13,16 +13,17 @@ import {
 import type { Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { questQuery, readMapPlace, readQuestConditions } from '../../src/lib/quest-address.ts';
+import { ALL_QUESTS, questQuery, readMapPlace, readQuestConditions, UNLOCK_CHOICES } from '../../src/lib/quest-address.ts';
 import { draw, wrap } from '../../src/lib/quest-drawing.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { elements, textOf, within, type Element } from '../fixtures/html.ts';
-import { openPage } from '../fixtures/pages.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
 
 const en = MESSAGES.en;
+const FREE = { ...ALL_QUESTS, ignored: false, tooLong: false };
 const to = (id: string): Target => ({ state: 'resolved', ref: { type: 'quest', id } });
 const edge = (from: string, to: string, kind: QuestEdge['kind'] = 'completion_requires'): QuestEdge => ({ kind, from, to, stage: null });
 const chain = (...pairs: string[]) => pairs.map((p) => edge(p[0]!, p[1]!));
@@ -168,10 +169,15 @@ describe('the ring of a guidance', () => {
 describe('the addresses', () => {
 	it('take every choice, and say what they left out', () => {
 		const read = (query: string) => readQuestConditions(new URLSearchParams(query));
-		expect(read('kind=side_quest&giver=3&linked=level')).toEqual({ kind: 'side_quest', giver: '3', linked: 'level', ignored: false });
-		expect(read('kind=&giver=&linked=')).toEqual({ kind: null, giver: null, linked: null, ignored: false });
-		for (const query of ['kind=int_x', 'giver=03', 'giver=a', 'linked=yes']) expect(read(query)).toEqual({ kind: null, giver: null, linked: null, ignored: true });
-		expect(questQuery({ kind: 'errand', giver: '3', linked: 'quest' }, 2)).toBe('?kind=errand&giver=3&linked=quest&page=2');
+		expect(read('kind=side_quest&giver=3&linked=level')).toEqual({ ...FREE, kind: 'side_quest', giver: '3', linked: 'level' });
+		expect(read('goal=deliver&unlock=recipe&q=+reed&by=goal_condition')).toEqual({ ...FREE, goal: 'deliver', unlock: 'recipe', text: 'reed', way: 'goal_condition' });
+		expect(read('kind=&giver=&linked=&goal=&unlock=&q=&by=name')).toEqual(FREE);
+		for (const query of ['kind=int_x', 'giver=03', 'giver=a', 'linked=yes', 'goal=int_x', 'unlock=reward', 'by=reward']) expect(read(query)).toEqual({ ...FREE, ignored: true });
+		expect(read(`q=${'x'.repeat(101)}`)).toMatchObject({ tooLong: true, ignored: false });
+		expect(questQuery({ ...FREE, kind: 'errand', giver: '3', linked: 'quest' }, 2)).toBe('?kind=errand&giver=3&linked=quest&page=2');
+		expect(questQuery({ ...FREE, goal: 'talk', unlock: 'completion', text: 'a b', way: 'goal' })).toBe('?goal=talk&unlock=completion&q=a+b&by=goal');
+		// A way without a text narrows nothing.
+		expect(questQuery({ ...FREE, way: 'unlock' })).toBe('');
 	});
 	it('ask for the map or not', () => {
 		const read = (query: string) => readMapPlace(new URLSearchParams(query));
@@ -184,7 +190,6 @@ describe('the addresses', () => {
 	});
 });
 
-const FREE = { kind: null, giver: null, linked: null, ignored: false } as const;
 const source = createMemorySource(sample);
 describe('the list of the quests', () => {
 	const ids = async (over: Partial<Parameters<typeof readQuests>[1]>) => (await readQuests(source, { ...FREE, ...over }, 'en', 1))!.rows.map((r) => r.ref.id);
@@ -207,12 +212,90 @@ describe('the list of the quests', () => {
 		expect(map!.groups.flat().some((q) => q.ref.id === '90')).toBe(false);
 		expect(await readQuestMap(more, { quest: '91', only: null, ignored: false }, 'en')).toBeNull();
 	});
+	it('is limited by the kind of an objective and by what the quest unlocks', async () => {
+		expect(await ids({ goal: 'harvest' })).toEqual(['4']);
+		expect(await ids({ goal: 'deliver' })).toEqual(['5']);
+		expect(await ids({ goal: 'deliver', giver: '3' })).toEqual([]);
+		expect(await ids({ unlock: 'recipe' })).toEqual(['4']);
+		// Those that another quest names for its completion.
+		expect((await ids({ unlock: 'completion' })).sort()).toEqual(['5', '81', '82', '86', '87']);
+		const list = (await readQuests(source, { ...FREE, goal: 'talk' }, 'en', 1))!;
+		// No quest has such an objective, so it is no choice.
+		expect(list).toMatchObject({ ignored: true, conditions: { goal: null }, total: 10 });
+		for (const { goal, quests } of list.goals) expect(await ids({ goal }), goal).toHaveLength(quests);
+		for (const { unlock, quests } of list.unlocks) expect(await ids({ unlock }), unlock).toHaveLength(quests);
+		expect(list.unlocks.map((u) => u.unlock)).toEqual([...UNLOCK_CHOICES]);
+	});
+	it('finds what an objective names, and apart from it what only meets a condition', async () => {
+		const at = (state: { target?: Target; targetMatches?: Target[] }) => ({ ...sample.entities.find((e): e is WebQuest => e.id === '5')!.objectives[1]!, target: { state: 'not_given' } as Target, targetMatches: null, ...state });
+		const item = (id: string): Target => ({ state: 'resolved', ref: { type: 'item', id } });
+		const own = (id: string, objectives: WebQuest['objectives']) => ({ ...(sample.entities.find((e) => e.id === '82') as WebQuest), id, objectives });
+		const more = createMemorySource({
+			...sample,
+			entities: [
+				...sample.entities,
+				own('90', [at({ targetMatches: [item('1'), item('2')] })]),
+				own('91', [at({ target: item('1') }), at({ targetMatches: [item('1')] })]),
+				own('92', [at({ target: { state: 'resolved', ref: { type: 'progression', id: '8' } } })])
+			]
+		});
+		const find = async (over: Partial<typeof FREE>) => {
+			const { rows, other } = (await readQuests(more, { ...FREE, ...over }, 'en', 1))!;
+			return [rows.map((r) => r.ref.id).sort(), other];
+		};
+		// Named itself wins over the condition of the same quest.
+		expect(await find({ text: 'Sample Reed', way: 'goal' })).toEqual([['4', '5', '91'], { way: 'goal_condition', found: 1 }]);
+		expect(await find({ text: 'Sample Reed', way: 'goal_condition' })).toEqual([['90'], { way: 'goal', found: 3 }]);
+		// The other half has all the other conditions too.
+		expect(await find({ text: 'Sample Reed', way: 'goal', goal: 'harvest' })).toEqual([['4'], null]);
+		// Nothing names it, and that stays so.
+		expect(await find({ text: 'Sample Lantern', way: 'goal' })).toEqual([[], { way: 'goal_condition', found: 1 }]);
+		// A person, also by the levels.
+		expect(await find({ text: 'Sample Neighbour', way: 'goal' })).toEqual([['5', '92'], null]);
+		expect(await find({ text: 'Invented Seeds', way: 'name' })).toEqual([['81'], null]);
+	});
+	it('keeps what a recipe makes apart from what is a reward', async () => {
+		const { entities } = structuredClone(sample);
+		const quest = entities.find((e): e is WebQuest => e.id === '4')!;
+		quest.recipeUnlocks!.value![0]!.item = { state: 'resolved', ref: { type: 'item', id: '1' } };
+		const other = createMemorySource({ ...sample, entities });
+		const find = async (text: string) => (await readQuests(other, { ...FREE, text, way: 'unlock' }, 'en', 1))!.rows.map((r) => r.ref.id);
+		// Its reward is the lantern.
+		expect([await find('Sample Reed'), await find('Sample Lantern')]).toEqual([['4'], []]);
+	});
+	it('offers no search for recipes if the release has none, and says that it left it out', async () => {
+		const older = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'quest') delete e.recipeUnlocks;
+		});
+		const { body } = await openPage('/en/guide/quests?q=reed&by=unlock', older);
+		expect(textOf(body)).toContain(en.search.ignored);
+		expect(elements(body, 'option').map((o) => o.attributes.value)).not.toContain('unlock');
+		expect(elements(body, 'option').map((o) => o.attributes.value)).not.toContain('recipe');
+	});
+	it('does not look for a text that is too long, and says so', async () => {
+		const { body } = await openPage(`/en/guide/quests?q=${'x'.repeat(101)}`);
+		expect(textOf(body)).toContain(en.search.tooLong(100));
+		expect(textOf(body)).not.toContain(en.search.nothing);
+	});
+	it.each(['en', 'ja'] as const)('says in words what was looked for, and calls a recipe a candidate (%s)', async (locale) => {
+		const { questMap, systems, search } = MESSAGES[locale];
+		const { body } = await openPage(`/${locale}/guide/quests?goal=harvest&unlock=recipe&q=reed&by=goal`);
+		const text = textOf(body);
+		for (const said of [questMap.recipeNote, questMap.apartNote, questMap.peopleNote, `${questMap.unlocks.recipe} (${systems.mark.candidate})`]) expect(text).toContain(said);
+		expect(text).not.toContain(questMap.completionNote);
+		const remove = elements(body, 'a').filter((a) => textOf(a).trim().startsWith(search.remove)).map((a) => a.attributes.href);
+		const here = `/${locale}/guide/quests`;
+		expect(remove).toEqual([`${here}?unlock=recipe&q=reed&by=goal`, `${here}?goal=harvest&q=reed&by=goal`, `${here}?goal=harvest&unlock=recipe`]);
+		const chosen = elements(body, 'option').filter((o) => 'selected' in o.attributes);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['harvest', 'recipe', 'goal']);
+		expect(elements(body, 'input').find((i) => i.attributes.id === 'quest-text')!.attributes.value).toBe('reed');
+	});
 	it('is a plain form that keeps what was chosen', async () => {
 		const { body } = await openPage('/en/guide/quests?kind=errand&giver=3');
 		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === en.questMap.filter)!;
 		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests' });
 		const chosen = elements(form, 'option').filter((o) => 'selected' in o.attributes);
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['errand', '3']);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['errand', '3', 'name']);
 		const links = elements(body, 'a').map((a) => a.attributes.href);
 		expect(links).toContain('/en/guide/quests?giver=3');
 		expect(links).toContain('/en/guide/quests?kind=errand');
@@ -327,6 +410,24 @@ describe('the page of a quest', () => {
 		expect(textOf((await openPage('/en/guide/tasks/4')).body)).toContain(older);
 		expect(garden).not.toContain(en.questMap.notInRelease('').slice(0, 30));
 		expect(await at('85')).toContain(`${relation.unknown.from} Invented Seeds`);
+	});
+	it.each(['en', 'ja'] as const)('tells what the files do not have from what this release does not say (%s)', async (locale) => {
+		const { questMap, people, details, objectives, completion, rewards, errandGroup, search, gap } = MESSAGES[locale];
+		const list = (...titles: string[]) => titles.join(search.between);
+		// 83: read, and nobody speaks in it. 82 comes from a release without that field.
+		const read = textOf((await openPage(`/${locale}/guide/quests/83`)).body);
+		expect(read).toContain(questMap.noneInFiles(list(objectives, rewards, people.speakers)));
+		expect(read).not.toContain(questMap.notInRelease('').slice(0, 12));
+		const silent = textOf((await openPage(`/${locale}/guide/quests/82`)).body);
+		expect(silent).toContain(questMap.noneInFiles(list(objectives, completion, rewards)));
+		expect(silent).toContain(questMap.notInRelease(list(people.speakers, details.recipes)));
+		const older = changed((copy) => {
+			for (const e of copy.entities) if (e.id === '82' && e.type === 'quest') Object.assign(e, { questKind: 'not_given', errandGroup: { state: 'not_given' } });
+		});
+		const text = textOf((await openPage(`/${locale}/guide/quests/82`, older)).body);
+		expect(text).toContain(errandGroup);
+		// "Not stated" would say that the files were read.
+		expect(text).not.toContain(`${errandGroup}: ${gap.not_given}`);
 	});
 	it('is named by the level that lists it, as a list and no condition', async () => {
 		for (const locale of ['en', 'ja'] as const) {

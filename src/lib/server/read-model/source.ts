@@ -77,6 +77,10 @@ export type QuestOutline = {
 	/** Quests that a level lists, and those about which a text speaks of days. */
 	levels: string[];
 	days: string[];
+	/** Those with an objective of a kind. Kinds that none has are left out. */
+	goals: Partial<Record<Objective['kind'], string[]>>;
+	/** Quests with a reward that stands for a recipe, as a candidate. */
+	recipes: string[];
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */
@@ -121,6 +125,7 @@ export interface PageSource {
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
 	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
 	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
+	/** The same object for all requests of a release: never change it. */
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
