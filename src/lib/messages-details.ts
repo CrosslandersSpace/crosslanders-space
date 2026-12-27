@@ -1,3 +1,5 @@
+import { statesEn, statesJa } from './messages-states.ts';
+
 /** Interface texts about dyeing, numbers of gifts, texts about a state, and what is only a candidate of a quest. Our own words. */
 export const detailsEn = {
 	/** Of an item that takes dyes. */
@@ -23,16 +25,16 @@ export const detailsEn = {
 	stateList: (numbers: string) => `List ${numbers}`,
 	stateLevels: (from: number, to: number) => (from === to ? `Level ${from}` : `Levels ${from} to ${to}`),
 	recipes: 'Recipes as a reward',
-	recipeUnknown: 'which recipe it is, is not confirmed',
+	recipeUnknown: `which recipe it is, is ${statesEn.unknown}`,
 	refresh: 'Refresh',
-	refreshOpen: 'time not confirmed',
+	refreshOpen: `time ${statesEn.unknown}`,
 	/** Before the words below. */
 	namedAs: 'Word in the game files',
-	period: { one_time: '“once”', daily: '“daily”', weekly: '“weekly”', unknown: 'not confirmed' },
+	period: { one_time: '“once”', daily: '“daily”', weekly: '“weekly”', unknown: statesEn.unknown },
 	/** Behind a speaker, before what the dialogue calls it. */
 	calledInText: 'name in the text',
 	calledNote: 'With a name in the text: the settings of the text do not say which one it is.',
-	speakerUnknown: 'speaker not confirmed'
+	speakerUnknown: `speaker ${statesEn.unknown}`
 };
 export type DetailsMessages = typeof detailsEn;
 
@@ -48,20 +50,20 @@ export const detailsJa: DetailsMessages = {
 	dyeOpen: '染色できるかどうかは未確認です。',
 	giftXp: 'ギフトの経験値',
 	giftXpBase: 'ギフトのタグごとの値',
-	giftXpFavorite: '大好きなギフトのタグごとの値',
-	giftXpPercent: { like: '好きなギフトの割合', dislike: '苦手なギフトの割合' },
+	giftXpFavorite: '「大好き」のギフトのタグごとの値',
+	giftXpPercent: { like: '「好き」のギフトの割合', dislike: '「苦手」のギフトの割合' },
 	giftXpNote: 'ゲームデータ上の数値です。組み合わせ方は未確認のため、このサイトでは計算していません。',
 	stateTexts: '状態についての文章',
 	stateTextsNote: 'ゲームデータにある文章です。現在の状態を示すものではありません。',
 	stateList: (numbers) => `一覧${numbers}`,
 	stateLevels: (from, to) => (from === to ? `レベル${from}` : `レベル${from}〜${to}`),
 	recipes: '報酬のレシピ',
-	recipeUnknown: 'どのレシピかは未確認',
+	recipeUnknown: `どのレシピかは${statesJa.unknown}`,
 	refresh: '更新',
-	refreshOpen: '時刻は未確認',
+	refreshOpen: `時刻は${statesJa.unknown}`,
 	namedAs: 'ゲームデータ上の語',
-	period: { one_time: '「1回」', daily: '「毎日」', weekly: '「毎週」', unknown: '未確認' },
+	period: { one_time: '「1回」', daily: '「毎日」', weekly: '「毎週」', unknown: statesJa.unknown },
 	calledInText: '文章での名前',
 	calledNote: '「文章での名前」がある相手: 具体的に誰を指すかは、文章の設定では示されていません。',
-	speakerUnknown: '話者は未確認'
+	speakerUnknown: `話者は${statesJa.unknown}`
 };

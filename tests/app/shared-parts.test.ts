@@ -427,6 +427,6 @@ describe('how an emote plays', () => {
 		const said = elements(body, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
 		expect(said).toContain('Animation: repeats – start 1.5 s / repeated part 4.33 s');
 		expect(said).toContain('The lengths are those in the game files. They were not checked in the game.');
-		expect(said).toContain('What it looks like is not known here.');
+		expect(said).toContain(MESSAGES.en.systems.notes.mount);
 	});
 });

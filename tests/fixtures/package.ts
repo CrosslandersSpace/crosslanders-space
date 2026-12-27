@@ -12,6 +12,8 @@ export type Fixture = {
 	datasets: Record<string, Row[]>;
 	manifest: Row;
 	validation: Row;
+	/** The list of changes; null: one line. */
+	changes: Row[] | null;
 	/** Changes to the finished files, after sizes and hashes were taken. */
 	tamper: (files: Map<string, Buffer>) => void;
 	/** Changes to the finished manifest. */
@@ -284,6 +286,7 @@ export function fixture(): Fixture {
 			references_to_unpublished_examples: [],
 			publication_rules_sha256: 'c'.repeat(64)
 		},
+		changes: null,
 		tamper: () => {},
 		seal: () => {}
 	};
@@ -310,12 +313,14 @@ export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<
 		add(`${path}.jsonl.zst`, zstdCompressSync(jsonl(rows)), { dataset, records: rows.length });
 		records[dataset] = rows.length;
 	}
-	add('changes.jsonl', jsonl([{ change: 'added', dataset: 'items', id: '11', revision: 1 }]), { records: 1 });
+	const changes = f.changes ?? [{ change: 'added', dataset: 'items', id: '11', revision: 1 }];
+	add('changes.jsonl', jsonl(changes), { records: changes.length });
 	add('validation.json', Buffer.from(JSON.stringify({ records, ...f.validation })), {});
+	const total = Object.values((f.validation.records as Record<string, number> | undefined) ?? records).reduce((a, b) => a + b, 0);
 	const manifest = {
 		...f.manifest,
-		records: Object.values(records).reduce((a, b) => a + b, 0),
-		revision_changes: { added: 1, changed: 0, retired: 0 },
+		records: f.manifest.mode === 'delta' ? total : Object.values(records).reduce((a, b) => a + b, 0),
+		revision_changes: f.manifest.mode === 'delta' ? { added: 0, changed: 0, retired: 0 } : { added: changes.length, changed: 0, retired: 0 },
 		files: entries
 	};
 	f.seal(manifest);

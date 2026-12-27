@@ -7,6 +7,7 @@ import { articlesEn, articlesJa } from './messages-articles.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
+import { capital, statesEn, statesJa } from './messages-states.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
@@ -22,18 +23,18 @@ const en = {
 	axes: { guide: 'Guide', items: 'Item catalog', gallery: 'Gallery', community: 'Community' },
 	notConnected: 'This page exists, but no content is connected to it yet.',
 	sampleData: 'Invented sample data. It says nothing about the game.',
-	unknown: 'Not confirmed',
-	quantityUnknown: 'quantity not confirmed',
-	noInformation: 'No confirmed information. This does not mean there is none.',
+	unknown: capital(statesEn.unknown),
+	quantityUnknown: `quantity ${statesEn.unknown}`,
+	noInformation: `No confirmed information. ${statesEn.notNone}`,
 	notFound: 'No published information was found for this address.',
 	failed: 'This page cannot be shown right now.',
 	/** Withdrawn by an operator. That is neither "not confirmed" nor a statement about the game, and no reason is given. */
 	notShown: {
-		title: 'Currently not shown',
-		page: 'This site currently does not show this information. That does not mean that it does not exist or is not confirmed.',
-		name: (id: string) => `Name currently not shown (number ${id} on this site)`,
-		names: (n: number) => `Name currently not shown, at the end of the list: ${n}`,
-		texts: 'Some of the texts for this page are currently not shown. That does not mean that there are none.'
+		title: capital(statesEn.notShown),
+		page: `This information is ${statesEn.notShown} on this site. ${statesEn.notNone} Nor does it mean that it is not confirmed.`,
+		name: (id: string) => `Name ${statesEn.notShown} (number ${id} on this site)`,
+		names: (n: number) => `Name ${statesEn.notShown}, at the end of the list: ${n}`,
+		texts: `Some of the texts for this page are ${statesEn.notShown}. ${statesEn.notNone}`
 	},
 	/** Headings of the error pages. */
 	failure: { notFound: 'Page not found', failed: 'Page not available', noData: 'No game data available' },
@@ -47,7 +48,8 @@ const en = {
 	choiceOf: (n: number) => `one of these ${n}`,
 	condition: 'anything that meets a condition',
 	conditional: 'a condition is named too; how it applies is not confirmed',
-	candidate: 'possible through a condition',
+	/** Behind a thing that an entry does not name itself. */
+	meetsCondition: statesEn.meetsCondition,
 	systems: systemsEn,
 	guidance: guidanceEn,
 	filter: filterEn,
@@ -94,7 +96,7 @@ const en = {
 		clear: 'Clear all conditions',
 		results: 'Results',
 		count: (n: number) => `${n} found`,
-		nothing: 'No published information matches these conditions. This does not mean that there is no such thing in the game.',
+		nothing: statesEn.nothingFound,
 		nothingAdvice: 'Check the spelling, use a shorter part of the name, or remove a condition.',
 		tooLong: (n: number) => `The text is too long to search for. Use at most ${n} characters.`,
 		ignored: 'Part of the address is not a condition this site knows. It was left out.',
@@ -127,7 +129,7 @@ const en = {
 	listedTwice: 'A reward that stands here twice is listed twice in the game files. Whether a player gets both is not confirmed.',
 	/** Behind an entry that stands for several with nothing to tell them apart. */
 	sameEntries: (n: number) => `(${n} entries, all the same here)`,
-	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. This does not mean there is none.`,
+	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
 	/** Our own words, shown only where the export has no text of the game for the kind. */
@@ -138,8 +140,9 @@ const en = {
 		errand: 'Errand',
 		errand_teaching: 'Errand that teaches',
 		errand_bounty: 'Bounty',
-		unknown: 'Not confirmed',
-		not_given: 'Not confirmed'
+		unknown: capital(statesEn.unknown),
+		// The export has no such field, which says nothing about the game files.
+		not_given: capital(statesEn.unknown)
 	},
 	giver: 'Given by',
 	acceptance: 'Conditions to accept',
@@ -165,7 +168,7 @@ const en = {
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
 	incompleteMark: 'incomplete',
-	inferredMark: 'inferred',
+	inferredMark: statesEn.inferred,
 	incompleteHint: 'Incomplete: part of the hint is not confirmed.',
 	inferredHint: 'Inferred: the underlined words were filled in by this site and not checked in the game.',
 	matches: 'Items listed here that meet it (the list may be incomplete)',
@@ -226,15 +229,15 @@ const en = {
 	unitUnknown: 'unit not confirmed',
 	objectiveOpen: 'Only confirmed conditions are listed. There may be more.',
 	objectiveNothingMark: 'no further condition confirmed',
-	objectiveNothing: 'No further condition confirmed: this does not mean that there is none.',
+	objectiveNothing: `No further condition confirmed. ${statesEn.notNone}`,
 	gap: {
-		no_text: 'name not confirmed',
-		unavailable: 'Not confirmed',
-		unresolved: 'Not confirmed',
+		no_text: statesEn.nameUnknown,
+		unavailable: statesEn.unknown,
+		unresolved: statesEn.unknown,
 		several: 'one of several',
-		not_given: 'not stated',
-		unknown: 'Not confirmed',
-		not_shown: 'currently not shown'
+		not_given: statesEn.notStated,
+		unknown: statesEn.unknown,
+		not_shown: statesEn.notShown
 	},
 	objectiveKind: {
 		harvest: 'Gather',
@@ -259,8 +262,8 @@ const en = {
 		dye: 'Dye',
 		open_view: 'Open a screen',
 		open_mail: 'Open mail',
-		unknown: 'Not confirmed',
-		not_given: 'not stated'
+		unknown: capital(statesEn.unknown),
+		not_given: capital(statesEn.unknown)
 	},
 	target: 'Target',
 	recipeOf: (name: string) => `Recipe: ${name}`,
@@ -282,13 +285,13 @@ const en = {
 		festival: 'Festival',
 		guild: 'Guild',
 		house: 'House',
-		unknown: 'Not confirmed',
-		not_given: 'Not confirmed'
+		unknown: capital(statesEn.unknown),
+		// The export has no such field, which says nothing about the game files.
+		not_given: capital(statesEn.unknown)
 	},
 	progressionCharacter: 'Character',
-	unplaced: 'What levels of an unconfirmed kind belong to is not known. They are listed here only so that they can be found.',
+	unplaced: 'What levels of an unconfirmed kind belong to is not confirmed. They are listed here only so that they can be found.',
 	level: 'Level',
-	points: 'Points for this level',
 	/** Our own sum, on the page of a person. */
 	pointsUpTo: (n: string) => `added up to this level: ${n}`,
 	pointsUpToUnknown: 'added up to this level: not confirmed',
@@ -323,7 +326,7 @@ const en = {
 		gameVersion: 'Supported game version',
 		updates: 'Update history',
 		about: 'About',
-		unknown: 'Not confirmed',
+		unknown: capital(statesEn.unknown),
 		rights: ['Not affiliated with Spry Fox.', 'All rights belong to their owners.'],
 		aboutText:
 			"Crosslanders' Space is an unofficial fan service, not affiliated with or endorsed by Spry Fox. Spirit Crossing, its names, characters, item artwork and images belong to Spry Fox and/or other respective rights holders. Images are shown to identify in-game items; attribution does not mean permission or endorsement.",
@@ -347,17 +350,17 @@ const ja: Messages = {
 	axes: { guide: 'ガイド', items: 'アイテム図鑑', gallery: 'ギャラリー', community: 'コミュニティ' },
 	notConnected: 'このページには、まだ内容が接続されていません。',
 	sampleData: '架空のサンプルデータです。実際のゲームの内容ではありません。',
-	unknown: '未確認',
-	quantityUnknown: '数量未確認',
-	noInformation: '確認できた情報がありません。「存在しない」という意味ではありません。',
+	unknown: statesJa.unknown,
+	quantityUnknown: `数量${statesJa.unknown}`,
+	noInformation: `確認できた情報がありません。${statesJa.notNone}`,
 	notFound: 'このアドレスで公開されている情報は見つかりませんでした。',
 	failed: '現在このページを表示できません。',
 	notShown: {
-		title: '現在は表示していません',
-		page: 'この情報は、現在このサイトでは表示していません。「存在しない」「未確認」という意味ではありません。',
-		name: (id) => `名称は現在表示していません(サイト内番号 ${id})`,
+		title: statesJa.notShown,
+		page: `この情報は、このサイトでは${statesJa.notShown}。${statesJa.notNone}未確認という意味でもありません。`,
+		name: (id) => `名称は${statesJa.notShown}(このサイトでの番号: ${id})`,
 		names: (n) => `名称を現在表示していないもの(一覧の最後): ${n}件`,
-		texts: 'このページの文言の一部は、現在表示していません。「文言が存在しない」という意味ではありません。'
+		texts: `このページの文言の一部は、${statesJa.notShown}。${statesJa.notNone}`
 	},
 	failure: { notFound: 'ページが見つかりません', failed: 'ページを表示できません', noData: 'ゲームデータを表示できません' },
 	outage: {
@@ -369,7 +372,7 @@ const ja: Messages = {
 	choiceOf: (n) => `次の${n}種類のうちいずれか`,
 	condition: '条件に合うもの',
 	conditional: '条件も指定されています。適用のしかたは未確認です',
-	candidate: '条件による候補',
+	meetsCondition: statesJa.meetsCondition,
 	systems: systemsJa,
 	guidance: guidanceJa,
 	filter: filterJa,
@@ -415,7 +418,7 @@ const ja: Messages = {
 		clear: '条件をすべて解除',
 		results: '検索結果',
 		count: (n) => `${n}件`,
-		nothing: '条件に一致する公開情報はありません。ゲーム内に存在しないという意味ではありません。',
+		nothing: statesJa.nothingFound,
 		nothingAdvice: '表記を確かめる、名称を短くする、条件を外す、のいずれかを試してください。',
 		tooLong: (n) => `検索する文字が長すぎます。${n}文字以内で入力してください。`,
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
@@ -446,7 +449,7 @@ const ja: Messages = {
 	entryNumber: (n) => `(${n}件目)`,
 	listedTwice: '同じ報酬が2回出てくる場合は、ゲームデータに2回登録されています。両方もらえるかどうかは未確認です。',
 	sameEntries: (n) => `(${n}件。ここでは違いが分かりません)`,
-	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。「存在しない」という意味ではありません。`,
+	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
 	questKinds: {
@@ -456,8 +459,8 @@ const ja: Messages = {
 		errand: 'お使い',
 		errand_teaching: '練習のお使い',
 		errand_bounty: '懸賞',
-		unknown: '未確認',
-		not_given: '未確認'
+		unknown: statesJa.unknown,
+		not_given: statesJa.unknown
 	},
 	giver: '依頼主',
 	acceptance: '受注条件',
@@ -481,7 +484,7 @@ const ja: Messages = {
 	},
 	contents: '内容',
 	incompleteMark: '未完成',
-	inferredMark: '推定',
+	inferredMark: statesJa.inferred,
 	incompleteHint: '未完成: ヒントに未確認の部分があります。',
 	inferredHint: '推定: 下線の語はこのサイトが補ったもので、ゲーム内では確認していません。',
 	matches: 'このサイトに掲載中で条件に合うもの(すべてとは限りません)',
@@ -490,7 +493,7 @@ const ja: Messages = {
 	more: (n) => `ほか${n}件`,
 	listNumber: (n) => `リスト${n}`,
 	asList: (n, things) => `リスト${n}と同じ${things}件`,
-	levels: (n) => `段階の一覧 (${n}件)`,
+	levels: (n) => `レベルの一覧 (${n}件)`,
 	everyLevel: '全レベルに共通:',
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
@@ -538,15 +541,15 @@ const ja: Messages = {
 	unitUnknown: '単位は未確認',
 	objectiveOpen: '確認できた条件だけを示しています。ほかにも条件があるかもしれません。',
 	objectiveNothingMark: 'ほかの条件は未確認',
-	objectiveNothing: 'ほかの条件は未確認: 条件がないという意味ではありません。',
+	objectiveNothing: `ほかの条件は未確認です。${statesJa.notNone}`,
 	gap: {
-		no_text: '名称未確認',
-		unavailable: '未確認',
-		unresolved: '未確認',
+		no_text: statesJa.nameUnknown,
+		unavailable: statesJa.unknown,
+		unresolved: statesJa.unknown,
 		several: '複数のうちいずれか',
-		not_given: '記載なし',
-		unknown: '未確認',
-		not_shown: '現在は表示していません'
+		not_given: statesJa.notStated,
+		unknown: statesJa.unknown,
+		not_shown: statesJa.notShown
 	},
 	objectiveKind: {
 		harvest: '採取',
@@ -571,8 +574,8 @@ const ja: Messages = {
 		dye: '染色',
 		open_view: '画面を開く',
 		open_mail: '手紙を開く',
-		unknown: '未確認',
-		not_given: '記載なし'
+		unknown: statesJa.unknown,
+		not_given: statesJa.unknown
 	},
 	target: '対象',
 	recipeOf: (name) => `レシピ: ${name}`,
@@ -587,22 +590,21 @@ const ja: Messages = {
 	currencyNote:
 		'この通貨が設定されている商人と、そのすべての取扱品です。別のものが必要な品もあります。',
 	stockNote: 'ゲームデータにある取扱品です。現在販売中かどうかは未確認です。',
-	progression: '段階',
+	progression: 'レベル',
 	progressionKinds: {
 		character: '人物',
 		festival: '祭典',
 		guild: 'ギルド',
 		house: '家',
-		unknown: '未確認',
-		not_given: '未確認'
+		unknown: statesJa.unknown,
+		not_given: statesJa.unknown
 	},
 	progressionCharacter: '人物',
-	unplaced: '種類が未確認の段階は、何に属するか分かっていません。見つけられるように、ここに載せています。',
+	unplaced: '種類が未確認のレベルは、何に属するかも未確認です。見つけられるように、ここに載せています。',
 	level: 'レベル',
-	points: 'この段階のポイント',
-	pointsUpTo: (n) => `この段階までの合計: ${n}`,
-	pointsUpToUnknown: 'この段階までの合計: 未確認',
-	pointsNote: 'ポイントは段階ごとの値で、累計ではありません。単位は未確認です。',
+	pointsUpTo: (n) => `このレベルまでの合計: ${n}`,
+	pointsUpToUnknown: `このレベルまでの合計: ${statesJa.unknown}`,
+	pointsNote: 'ポイントはレベルごとの値で、累計ではありません。単位は未確認です。',
 	unlocks: '解放',
 	pages: 'ページ',
 	pageNumber: (n) => `${n}ページ`,
@@ -629,7 +631,7 @@ const ja: Messages = {
 		gameVersion: '対応ゲームバージョン',
 		updates: '更新履歴',
 		about: 'About',
-		unknown: '未確認',
+		unknown: statesJa.unknown,
 		rights: en.footer.rights,
 		aboutText:
 			'クロスランダーズスペースは非公式のファンサービスであり、Spry Foxと提携・協賛・公認の関係にはありません。Spirit Crossingの名称・キャラクター・ゲーム内アイテム画像・アートワーク等の権利はSpry Fox、その他の各権利者に帰属します。画像はゲーム内アイテムの識別を目的として表示します。権利表示は画像使用の許諾を意味しません。',

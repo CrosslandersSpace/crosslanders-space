@@ -1,10 +1,11 @@
+import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { FileProblem } from './records/backup.ts';
 import type { Field, RecordAxis, RecordType } from './records/model.ts';
 import type { RecordProblem } from './records/store.ts';
 
 /*
  * Interface texts of the reader's own records. The script of these pages brings them along too, so nothing
- * else belongs in here.
+ * else belongs in here than these and the few words for states.
  */
 export const recordsEn = {
 	title: 'My record',
@@ -69,7 +70,7 @@ export const recordsEn = {
 		/** Of everything, because nothing is said about their categories. */
 		withheld: (n: number) => `In neither list, whatever the category, because the name is not shown on this site: ${n}`,
 		withheldHere: (n: number) => `In neither list, because the name is not shown on this site: ${n}`,
-		gone: (n: number) => `Noted as “no”, but not in the present game data, or currently not shown: ${n}. You find them among your records.`,
+		gone: (n: number) => `Noted as “no”, but not in the present game data, or ${statesEn.notShown}: ${n}. You find them among your records.`,
 		noNames: 'The names cannot be loaded right now, and without them there is no list of all things. Close this and open it again to try once more.'
 	},
 	/** The search of the items, narrowed by the reader's own records. */
@@ -97,7 +98,7 @@ export const recordsEn = {
 		state: 'My note',
 		any: 'No choice',
 		stateNone: (axis: string) => `${axis}: nothing noted`,
-		gone: 'Not in the present game data, or currently not shown',
+		gone: `Not in the present game data, or ${statesEn.notShown}`,
 		favorites: 'Only favourites',
 		list: 'My records, one by one',
 		listNote: 'Only things about which you have noted something.',
@@ -138,7 +139,7 @@ export const recordsEn = {
 		conflictNote: 'Nothing is chosen for you. Choose for each one which answer stays.',
 		here: (answer: string, when: string) => `This device: ${answer} (${when})`,
 		inFile: (answer: string, when: string) => `The file: ${answer} (${when})`,
-		gone: (n: number) => `Things in the file that the present game data does not have, or that are currently not shown: ${n}. Their records are kept.`,
+		gone: (n: number) => `Things in the file that the present game data does not have, or that are ${statesEn.notShown}: ${n}. Their records are kept.`,
 		noNames: 'The names cannot be loaded right now. The things are called by their number.',
 		apply: 'Restore',
 		cancel: 'Change nothing',
@@ -149,13 +150,13 @@ export const recordsEn = {
 	},
 	recipe: 'Recipe',
 	/** Also on the other pages. */
-	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
-	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
+	nameless: (id: string) => `${capital(statesEn.nameUnknown)} (number ${id} on this site)`,
+	namelessLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	shownIn: 'shown in',
 	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
 	/** The names are not loaded. */
 	number: (id: string) => `Number ${id}`,
-	goneThing: (id: string) => `Number ${id} (not in the present game data, or currently not shown)`
+	goneThing: (id: string) => `Number ${id} (not in the present game data, or ${statesEn.notShown})`
 };
 
 export const recordsJa: typeof recordsEn = {
@@ -292,12 +293,12 @@ export const recordsJa: typeof recordsEn = {
 		cancelled: '何も変更しませんでした。'
 	},
 	recipe: 'レシピ',
-	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
-	namelessLabel: (n) => `名称未確認(分類 ${n})`,
+	nameless: (id) => `${statesJa.nameUnknown}(このサイトでの番号: ${id})`,
+	namelessLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	shownIn: '表示言語:',
 	withheldThing: (id) => `番号 ${id} (名称は表示していません)`,
 	number: (id) => `番号 ${id}`,
-	goneThing: (id) => `番号 ${id} (現在のゲームデータにないか、現在表示していません)`
+	goneThing: (id) => `番号 ${id} (現在のゲームデータにないか、${statesJa.notShown})`
 };
 
 export type RecordMessages = typeof recordsEn;

@@ -63,7 +63,7 @@ describe('I03V the collections of the game', () => {
 		const top = lines(await card('/en/items/collection', 'Invented hall'));
 		expect(top.filter((l) => l.startsWith(`${m.collection.group}:`) || l.startsWith(`${m.collection.category}:`))).toEqual([]);
 		const alone = await card('/en/items/collection?page=2', 'Invented lamps', shown({ ...set, groups: [] }));
-		expect(lines(alone)).toContain(`${m.collection.group}: ${m.unknown}`);
+		expect(lines(alone)).toContain(`${m.collection.group}: ${m.gap.unknown}`);
 	});
 	it('says that the condition of a reward is not confirmed, only where there are rewards', async () => {
 		const last = await card('/en/items/collection?page=2', 'Invented lamps');

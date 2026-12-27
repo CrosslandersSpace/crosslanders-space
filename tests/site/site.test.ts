@@ -342,8 +342,10 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const path = '/en/items/11';
 		const before = await ask(path, 200, 'en');
 		const tag = (await fetch(origin + path)).headers.get('etag')!;
-		// It is written behind the answer.
+		// It is written behind the answer. The reads of the site and the change below share one connection of PGlite,
+		// so the change waits until the site has closed its own.
 		await sleep(500);
+		await allClosed();
 		// No role of the store could do this. A page that is made again would show it.
 		const rename = (from: string, to: string) =>
 			db.query(`update game.localized_text set text = $2 where text = $1 and entity_type = 'item' and entity_id = '11'`, [from, to]);
@@ -357,6 +359,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			expect([again.status, await again.text(), again.headers.get('etag')]).toEqual([304, '', tag]);
 			expect(Object.fromEntries(again.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf(path), 'cache-control': 'no-cache' });
 		} finally {
+			await allClosed();
 			await rename('Changed behind the site', name);
 		}
 		await allClosed();

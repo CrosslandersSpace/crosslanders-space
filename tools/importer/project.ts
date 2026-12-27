@@ -178,7 +178,7 @@ export function project(
 	): Target => {
 		if (state !== 'resolved') return { state };
 		const target = byId(id, true, where, type);
-		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
+		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where, String(id));
 		return target;
 	};
 
@@ -195,7 +195,7 @@ export function project(
 			throw new Rejected('reference_contradicts_its_state', where);
 		if (state !== 'resolved') return { state };
 		const target = byId(id, named, where, ...allowed);
-		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
+		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where, String(id));
 		return target;
 	};
 
@@ -263,7 +263,7 @@ export function project(
 			return { state, label: numberOf(target.id) };
 		if (state !== 'resolved') return { state };
 		if (tag === null || !available.has(`tags|${tag}|name`))
-			throw new Rejected('resolved_reference_is_missing', where);
+			throw new Rejected('resolved_reference_is_missing', where, tag && `tags:${tag}:name`);
 		return { state, label: numberOf(tag) };
 	};
 
@@ -294,7 +294,7 @@ export function project(
 	/** The thing or label that a resolved reference to a text names; null: not one this site knows. */
 	const referenced = (ref: HintArgSource['ref'], where: string): LabelRef | Target | null => {
 		if (ref === null || !available.has(`${ref.dataset}|${ref.id}|${ref.field}`))
-			throw new Rejected('resolved_reference_is_missing', where);
+			throw new Rejected('resolved_reference_is_missing', where, ref && `${ref.dataset}:${ref.id}:${ref.field}`);
 		if (ref.dataset === 'tags' && ref.field === 'name') return labelRef('resolved', ref.id, where);
 		const type = Object.hasOwn(NAMED, ref.dataset) ? NAMED[ref.dataset] : undefined;
 		const target =
@@ -384,7 +384,7 @@ export function project(
 	const rewardTables = new Map(source.reward_tables.map((t) => [t.name, t]));
 	const rewards = (name: string, where: string): Slot[] => {
 		const table = rewardTables.get(name);
-		if (!table) throw new Rejected('reward_table_is_missing', where);
+		if (!table) throw new Rejected('reward_table_is_missing', where, name);
 		return [...table.entries]
 			.sort((a, b) => a.position - b.position)
 			.map((e) => {

@@ -343,6 +343,25 @@ describe('the pages', () => {
 				}
 		}, 60_000);
 
+		it('a record of the reader is about the same thing again when a release has it back', async () => {
+			const without: WebProjection = {
+				...both,
+				entities: both.entities.filter((e) => !(e.type === 'item' && e.id === '9001') && !(e.type === 'recipe' && e.id === '9102')),
+				texts: both.texts.filter((t) => t.ref.id !== '9001' && t.ref.id !== '9102')
+			};
+			const mine = [ITEM, '9001'].map((id) => ({ type: 'item', id, owned: true, changed: '2030-01-07T10:00:00.000Z' }) as OwnRecord);
+			const noted = structuredClone(mine);
+			const gone = async () =>
+				chosenOf(mine, thingsOf((await read<NameIndex>('/en/names')).index), { type: null, category: null, state: 'gone', favorite: false }).map((r) => r.id);
+			const first = await publish(both);
+			expect(await gone()).toEqual([]);
+			await publish(without);
+			expect(await gone()).toEqual(['9001']);
+			await operate(async () => rollbackRelease(db, 'public', first, (await readPointer(db, 'public')).generation));
+			expect(await gone()).toEqual([]);
+			expect(mine).toEqual(noted);
+		});
+
 		it('a record about it stays with the reader, without a name and as something the site does not show', async () => {
 			await publish(both);
 			const mine = [ITEM, '9001', '2'].map((id) => ({ type: 'item', id, owned: true, changed: '2030-01-07T10:00:00.000Z' }) as OwnRecord);
@@ -357,7 +376,7 @@ describe('the pages', () => {
 			// The words do not say that the game no longer has it.
 			for (const language of ['en', 'ja'] as const) {
 				const { records, gap } = messagesFor(language).messages;
-				expect(records.goneThing('1')).toContain(language === 'en' ? gap.not_shown : '現在表示していません');
+				expect(records.goneThing('1')).toContain(gap.not_shown);
 			}
 		});
 	});

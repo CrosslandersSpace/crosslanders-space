@@ -28,7 +28,7 @@ export const itemEn = {
 export const itemJa: typeof itemEn = {
 	parts: 'このページの内容',
 	stack: (n) => (n.state === 'given' ? `1スタックの上限は${n.value}個です。` : '1スタックの上限は未確認です。'),
-	stackNote: '所持できる総数の上限ではありません。総数の上限は確認できていません。',
+	stackNote: '所持できる総数の上限ではありません。総数の上限は未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
 	forPieces: (amount) => `受け取る数 ${amount}`,
@@ -41,7 +41,7 @@ export const itemJa: typeof itemEn = {
 		material_condition: '材料の条件にこれが合うレシピをすべて見る',
 		liked: 'これを好む人物をすべて見る(直接の指定)',
 		disliked: 'これを苦手とする人物をすべて見る(直接の指定)',
-		liked_condition: '好きな贈り物の条件にこれが合う人物をすべて見る',
-		disliked_condition: '苦手な贈り物の条件にこれが合う人物をすべて見る'
+		liked_condition: '「好き」の条件にこれが合う人物をすべて見る',
+		disliked_condition: '苦手なギフトの条件にこれが合う人物をすべて見る'
 	}
 };

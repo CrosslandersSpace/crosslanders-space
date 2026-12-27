@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { GAME_VERSION, PROJECTION_VERSION, type WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from './guard.ts';
-import { readPackage, type Limits, type Manifest } from './package.ts';
+import { applyDelta, type Applied, type DeltaReport } from './delta.ts';
+import { decodePackage, readPackage, type Manifest, type ReadOptions } from './package.ts';
 import { Problems, Rejected, type Issue } from './problems.ts';
 import { project } from './project.ts';
 
@@ -24,25 +25,34 @@ export type ImportReport = {
 	/** Localization keys whose English text is marked: hidden in every language. */
 	unfinishedKeys: number;
 	internalKeys: number;
+	/** Only for a list of changes: what it was applied to, and how that was checked. */
+	delta?: DeltaReport;
 };
 
-function fingerprint(manifest: Manifest): string {
+/** Of a full package, or of the last delta together with all that it was applied to. */
+export function fingerprintOf(chain: Pick<Manifest, 'sha256' | 'releaseKey'>[], version = PROJECTION_VERSION): string {
+	const base = chain.slice(0, -1);
+	const manifest = chain.at(-1)!;
 	const identity = [
 		'crosslanders-space/projection',
-		PROJECTION_VERSION,
+		version,
 		manifest.releaseKey,
 		manifest.sha256,
 		// Rights policy and asset manifest: neither exists yet.
 		null,
-		null
+		null,
+		...(base.length > 0 ? [fingerprintOf(base, version)] : [])
 	];
 	return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }
 
-/** Verifies and projects one package. Records are returned only when it is accepted. */
+/**
+ * Verifies and projects one package. Records are returned only when it is accepted. A list of changes needs `onto`,
+ * and `control` to be accepted.
+ */
 export async function importPackage(
 	root: string,
-	options: { expectedManifestSha256?: string; limits?: Limits } = {}
+	options: ReadOptions & { onto?: string[]; control?: string } = {}
 ): Promise<{ report: ImportReport; projection: WebProjection | null }> {
 	const problems = new Problems();
 	const report: ImportReport = {
@@ -61,8 +71,14 @@ export async function importPackage(
 		unfinishedKeys: 0,
 		internalKeys: 0
 	};
+	const { onto } = options;
+	let applied: Applied | null = null;
 	try {
-		const pack = await readPackage(root, problems, options);
+		if (onto) {
+			report.delta = { base: [], steps: [], control: null };
+			applied = await applyDelta(root, { ...options, onto }, problems, report.delta);
+		}
+		const pack = onto ? applied && decodePackage(applied.files, problems, options.limits) : await readPackage(root, problems, options);
 		if (pack) {
 			report.manifest = pack.manifest;
 			report.sourceRecords = pack.counts;
@@ -84,9 +100,10 @@ export async function importPackage(
 			report.withheldTexts = result.withheldTexts;
 			report.unfinishedKeys = result.unfinishedKeys;
 			report.internalKeys = result.internalKeys;
+			if (report.delta && !report.delta.control) problems.hold('delta_without_control', 'package');
 			if (!problems.held) {
 				report.status = 'accepted';
-				report.fingerprint = fingerprint(pack.manifest);
+				report.fingerprint = fingerprintOf([...(report.delta?.base ?? []), pack.manifest]);
 				report.issues = problems.list();
 				return { report, projection };
 			}
@@ -95,7 +112,8 @@ export async function importPackage(
 		report.issues = problems.list();
 	} catch (error) {
 		if (!(error instanceof Rejected)) throw error;
-		report.issues = [error.issue, ...problems.list()];
+		const first = error.missing !== null && applied?.removed.has(error.missing) ? [new Rejected('delta_removes_what_is_referred_to', error.issue.where).issue] : [];
+		report.issues = [...first, error.issue, ...problems.list()];
 	}
 	return { report, projection: null };
 }

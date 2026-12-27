@@ -140,7 +140,7 @@ export function projectSystems(
 
 	const byItem = <R extends { id: number }>(records: R[], dataset: string) => {
 		for (const { id } of records)
-			if (typeOf(id) !== 'item') throw new Rejected('record_without_its_item', dataset);
+			if (typeOf(id) !== 'item') throw new Rejected('record_without_its_item', dataset, String(id));
 		return new Map(records.map((r) => [r.id, r]));
 	};
 	const resources = byItem(source.resources, 'resources');
@@ -227,7 +227,7 @@ export function projectSystems(
 
 	const festivals = new Map(source.festivals.map((f) => [f.progression_id, f]));
 	for (const id of festivals.keys())
-		if (typeOf(id) !== 'progression') throw new Rejected('record_without_its_progression', 'festivals');
+		if (typeOf(id) !== 'progression') throw new Rejected('record_without_its_progression', 'festivals', String(id));
 
 	return {
 		item(id, own) {

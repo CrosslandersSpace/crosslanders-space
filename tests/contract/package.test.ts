@@ -156,7 +156,7 @@ describe('what the importer does not know is held, not guessed', () => {
 		['a format', 'unknown_format', (f) => (f.manifest.format = 'other-export')],
 		['a format version', 'unknown_format_version', (f) => (f.manifest.format_version = 2)],
 		['a compression', 'unknown_compression', (f) => (f.manifest.compression = 'xz')],
-		['a delta', 'delta_not_supported', (f) => (f.manifest.mode = 'delta')],
+		['a delta without what it is applied to', 'delta_without_base', (f) => (f.manifest.mode = 'delta')],
 		['a language', 'unknown_locale', (f) => (f.datasets['localization/xx'] = [])],
 		['a value of a closed list', 'unknown_value', (f) => (f.datasets.collections![0]!.kind = 'shelf')],
 		['a new grant condition', 'unknown_value', (f) => (f.datasets.collections![0]!.states.grant_condition = 'given')],

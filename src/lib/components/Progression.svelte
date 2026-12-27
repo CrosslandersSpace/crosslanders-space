@@ -81,15 +81,15 @@
 			<li>
 				<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
 				{#if l.withheld?.includes('name')}<span class="unknown">({m.gap.no_text})</span>{/if}
-				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{:else if l.withheld?.includes('title')}– <span class="unknown">{m.unknown}</span>{/if}
+				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{:else if l.withheld?.includes('title')}– <span class="unknown">{m.gap.unknown}</span>{/if}
 				{#if repeated(l.level)}({m.level} {l.level}){/if}
 				{#if !together && isDescribed(l.level)}
 					<RecordText of={progression} field="description" part={levelPart(l.level)} {page} />
 				{:else if l.withheld?.includes('description')}
-					<p>{m.description}: <span class="unknown">{m.unknown}</span></p>
+					<p>{m.description}: <span class="unknown">{m.gap.unknown}</span></p>
 				{/if}
 				<p>
-					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />
+					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.gap.unknown} {page} />
 					{#if sums && i > 0}
 						· <Digits text={sums[i] === null || sums[i] === undefined ? m.pointsUpToUnknown : m.pointsUpTo(String(sums[i]))} {page} />
 					{/if}

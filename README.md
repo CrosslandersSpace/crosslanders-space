@@ -76,6 +76,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
 
 - Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
+- One state has one wording. The words for what is not confirmed, not stated, not interpreted, inferred, a candidate, a conflict or not applicable stand in `src/lib/messages-states.ts`, and the other interface texts take them from there. “Not stated” is only for game files that were read: a field that this version of the export does not have is “not confirmed”. `wording.test.ts` looks for second wordings, and for a text that is sure in one language and not in the other.
 - Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
 - Light and dark follow the setting of the device, by `src/app.css` alone. Every colour has a name and a value in both schemes; the test holds the contrast (4.5:1 for text, 3:1 for the edge of a control and the focus).
 - What holds for many entries is said once, above them. Each entry keeps a short mark for its state: a filled-in hint, for example, says so itself.
@@ -115,7 +116,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 ## Rules of the import
 
 - **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.
-- **Held**: unknown dataset, format, version, language or value; delta packages; empty datasets; exceeded limits. Nothing is projected.
+- **Held**: unknown dataset, format, version, language or value; a list of changes without its base or without a full package to compare with; empty datasets; exceeded limits. Nothing is projected.
 - Unknown fields are reported and dropped. A field reaches the website only if `project.ts` writes it.
 - Nothing is missing in silence. A dataset that the schema does not have yet, a field that no record has, and texts without a record are warnings, because the pages would only have a gap. The commands say what every code means (`explain.ts`; a test asks for a sentence for each) and count what was left out on purpose.
 - `VERIFIED_SCHEMA` is the newest schema whose real export was compared with the definitions here, field by field, and looked at on the pages. A newer one is loaded with a warning. Raise it only after that, and say there what the schema changed.
@@ -262,6 +263,16 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 4. `compare <number> --package <package>` must say that the release has what the package has. Then read the difference to the public one: many removed records, or a type that falls to 0, are a reason to stop and ask.
 5. `approve` and `publish`. `/health` shows the new number at once. Somebody who was in the middle of a list begins it again, and the page says so.
 6. Look at the pages as after the first load. Leave the old release where it is: it is the one to go back to.
+
+**A list of changes** (an export with `--from`) is a check of the builder's lists more than a way to load: it needs the full package of the new state as well, and that one can be loaded alone.
+
+`load <list> --onto <full package> --control <full package of the new state>`; with several lists, `--onto` once more for each one before the last, in their order.
+
+- The package under it must have been loaded here, and its release approved and not withdrawn. The number of a revision proves nothing: two builds can reach the same number with other records. A list that names its base (`base_release_keys`) is refused on any other.
+- The digest of the state in newer exports (`state_sha256`) does not replace the full package.
+- The result has to equal the full package, record by record and in the same order. Anything else is refused with a code of its own, and nothing is written.
+- With other rules of publication there is no list that is complete: load the full package.
+- What is loaded is a whole release of its own. Approval, publication and going back are as above.
 
 **Going back.** `list` shows the generation, `rollback <number> --channel public` shows what would change, and the same with `--generation` and `--key` does it. No load is needed. The preview does not move with it.
 
