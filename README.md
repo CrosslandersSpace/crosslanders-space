@@ -248,6 +248,8 @@ With the two newest exports (schemas 54 and 61) on 27 December 2026, in an in-pr
 | Size | tables and indexes of the store | about 75 MB for each release. A load needs about 100 MB more for its staged rows until the server cleans up |
 | Time of a step | on a developer's PC | load, and compare with a package, half a minute; publish and rollback up to 25 seconds, almost all for showing the difference; the others less than a second |
 | Time of a page | the same, one request after the other | record: median 0.03 s, at most 0.14 s; first page of a view: at most 0.2 s; search: median 0.13 s, at most 0.4 s |
+| Time of a kept page | the build `store-kept`, 400 records and the first page of every view, 8 times each, compared with the usual build. The median of each round | records 16–27 ms instead of 29–33 ms, lists 18–31 ms instead of 29–42 ms, and 16–20 ms if the browser has the page already. The first time a record takes about 10 ms more, because it is written. The rest is the question to the store |
+| Room | one of two releases withdrawn and removed | 4 seconds, the other one unchanged. The files stay as large as they were |
 | Address, certificate, output | `tests/contract/commands.test.ts`: other hosts, options and arguments; a server with a certificate that nobody vouches for or for another name gets no login. Every test of a command looks for the address in its output | refused, and nothing shown |
 
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
@@ -331,3 +333,5 @@ All pages of one release are the same for everyone, so a finished page can be ke
 - A place for pages that fails, is damaged or takes longer than a second is treated as empty, and recorded. The page is sent.
 
 Pages of an old build or release are never asked for again and go by themselves after 7 days. Until then the content of a withdrawn release is still in the namespace, where no address of the site leads to it. If it has to be gone there too, the namespace must be emptied by hand.
+
+**Not to be turned on yet.** In one measurement with real data one of about 1,200 requests to this build ended as an outage page after 5 seconds, the limit for a connection to the store. It did not come back in 3,792 requests of the same kind, nor in 6,000 with invented data, and never happened with the usual build. The cause is not known; it may have been the measurement, which then had the store, its pooler and the requests in one process.
