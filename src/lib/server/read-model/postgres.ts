@@ -203,7 +203,14 @@ const QUEST_OUTLINE = `jsonb_build_object(
 const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
 
-export type OpenSource = PageSource & { close(): Promise<void> };
+/** `id`: its number in the store. `mark`: the same only for the same rows in the same store. */
+export type Published = { id: string; mark: string };
+export type OpenSource = PageSource & {
+	readonly published: Published;
+	/** Throws ReleaseChanged if another release is published by now, or none. */
+	confirm(): Promise<void>;
+	close(): Promise<void>;
+};
 
 /**
  * Reads the published release over one connection, with the rights of a visitor.
@@ -222,15 +229,16 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	}
 	const close = () => connection.close().catch(() => {});
 	let id: string;
+	let mark: string;
 	let release: WebRelease;
 	try {
 		await run(connection, 'begin transaction isolation level read committed read only');
 		await run(connection, `select set_config('role', 'anon', true), set_config('statement_timeout', $1, true)`, [
 			String(MAX_MILLISECONDS)
 		]);
-		const [found] = await run<{ state: string; id: string | null; game_version: string | null }>(
+		const [found] = await run<{ state: string; id: string | null; mark: string | null; game_version: string | null }>(
 			connection,
-			`select game.release_state() as state, game.visible_release()::text as id,
+			`select game.release_state() as state, game.visible_release()::text as id, game.release_mark() as mark,
 				(select game_version from game.release) as game_version`
 		);
 		if (found?.state === 'none' || found?.state === 'withdrawn') {
@@ -239,8 +247,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			delete categories.outlines;
 			throw new SourceUnavailable(found.state);
 		}
-		if (!found?.id) throw new SourceUnavailable('failed');
-		id = found.id;
+		if (!found?.id || !found.mark) throw new SourceUnavailable('failed');
+		({ id, mark } = found as Published);
 		const version = found.game_version;
 		release = { gameVersion: version !== null && GAME_VERSION.test(version) ? version : null };
 	} catch (error) {
@@ -300,6 +308,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 
 	return {
 		release,
+		published: { id, mark },
+		confirm: async () => void (await askRow('select game.visible_release()::text as release', [])),
 		close,
 		search: createStoreNameSearch(askRow, id, categories),
 		detail: async (ref, { list: named, page, size }: Window) => {

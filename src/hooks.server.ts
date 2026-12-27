@@ -1,11 +1,13 @@
-import { dev } from '$app/env';
+import { dev, version } from '$app/env';
 import { SPACE_DATABASE } from '$app/env/private';
-import type { Handle } from '@sveltejs/kit/hooks';
-import { waitUntil } from 'cloudflare:workers';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { env, waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
+import { answer, type Pages } from './lib/server/answer.ts';
 import { connectTo } from './lib/server/connect.ts';
 import { sampleArticleSource } from './lib/server/editorial/sample.ts';
-import { noArticles } from './lib/server/editorial/source.ts';
+import { noArticles, watched } from './lib/server/editorial/source.ts';
+import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
@@ -13,20 +15,56 @@ import type { CategoryCache } from './lib/server/read-model/store-search.ts';
 /** Kept between requests. Only label numbers and keys, and used only while their release is published. */
 const categories: CategoryCache = {};
 
+/** Pages of an old build or release are never asked for again. They go by themselves. */
+const SECONDS_KEPT = 7 * 24 * 60 * 60;
+type Namespace = {
+	get(key: string): Promise<string | null>;
+	put(key: string, value: string, options: { expirationTtl: number }): Promise<void>;
+};
+/** Only with the binding, which cloudflare.config.ts declares in one mode. */
+function openPages(): Pages | null {
+	const kept = (env as { SPACE_PAGES?: Namespace }).SPACE_PAGES;
+	if (!kept || dev) return null;
+	return {
+		get: (key) => kept.get(key),
+		put: (key, page) => kept.put(key, page, { expirationTtl: SECONDS_KEPT })
+	};
+}
+
 export const handle: Handle = async ({ event, resolve }) => {
-	const locale = event.params.locale;
+	const { locals, request, url, params } = event;
+	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
-	const data = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
-	event.locals.data = data;
-	event.locals.articles = SPACE_DATABASE ? noArticles : sampleArticleSource;
+	const reader = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
+	const articles = watched(SPACE_DATABASE ? noArticles : sampleArticleSource);
+	locals.data = reader;
+	locals.articles = articles;
+	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
 	try {
-		const response = await resolve(event, {
-			transformPageChunk: ({ html }) => html.replace('%lang%', lang)
-		});
-		setHeaders(response.headers, { dev });
+		const { response, tag } = await answer(
+			{ request, url, params, route: event.route.id, data: event.isDataRequest },
+			make,
+			{
+				reader,
+				pages: openPages(),
+				build: version,
+				outside: articles.outside,
+				later: waitUntil,
+				record: writeRecord,
+				broken: () => locals.broken ?? null
+			}
+		);
+		setHeaders(response.headers, { dev, tag });
 		return response;
 	} finally {
 		// It takes the database two answers, for which the reader does not have to wait.
-		if (SPACE_DATABASE) waitUntil(data.close());
+		if (SPACE_DATABASE) waitUntil(reader.close());
 	}
+};
+
+/** Instead of the usual one, which writes the whole error: that can have words of the reader or a value. */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind !== 'unknown') return;
+	event.locals.broken = { place: placeOf(error) };
+	if (dev) console.error(error);
 };

@@ -125,6 +125,7 @@ describe('the commands', () => {
 	it.each([
 		[[]], [['lost']], [['load']], [['list', '1']], [['publish', '1']], [['publish', 'latest', '--channel', 'public']],
 		[['publish', '1', '--channel', 'public', '--key', 'a']], [['withdraw', '1', '--key', 'a']], [['approve', '1', '--force']],
+		[['unused', '1']], [['unused', '--key', 'a']], [['remove']], [['remove', 'all']], [['remove', '1', '2']], [['remove', '1', '--reason', 'x']],
 		[['approve', '1', '--reason', 'x']], [['check', '.', '--manifest-sha256', '']]
 	])('are not guessed: %j', async (args) => {
 		const { code, err } = await command(null, args);

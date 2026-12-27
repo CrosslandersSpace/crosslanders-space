@@ -11,8 +11,10 @@ const POLICY = {
 	'frame-ancestors': "'none'"
 };
 
-/** `dev`: the development server puts the styles into the page itself. */
-export function setHeaders(headers: Headers, { dev }: { dev: boolean }): void {
+/**
+ * `dev`: the development server puts the styles into the page itself. `tag`: see `Answer` in answer.ts.
+ */
+export function setHeaders(headers: Headers, { dev, tag }: { dev: boolean; tag: string | null }): void {
 	const policy = dev ? { ...POLICY, 'style-src': "'self' 'unsafe-inline'" } : POLICY;
 	headers.set('content-security-policy', Object.entries(policy).map((rule) => rule.join(' ')).join('; '));
 	headers.set('x-content-type-options', 'nosniff');
@@ -20,8 +22,10 @@ export function setHeaders(headers: Headers, { dev }: { dev: boolean }): void {
 	headers.set('x-frame-options', 'DENY');
 	// The address of a search has the words of the reader.
 	headers.set('referrer-policy', 'no-referrer');
-	// Until the rules for a cache in the README are met. A withdrawn release has to be gone at once.
-	headers.set('cache-control', 'no-store');
+	// A withdrawn release has to be gone at once, so whoever keeps a page has to ask each time.
+	headers.set('cache-control', tag ? 'no-cache' : 'no-store');
+	if (tag) headers.set('etag', tag);
+	else headers.delete('etag');
 	// Internal shell: nothing here is approved for publication yet.
 	headers.set('x-robots-tag', 'noindex, nofollow');
 }
