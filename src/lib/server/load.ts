@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { WebRelease } from '../contracts/web.ts';
+import { ArticlesUnavailable } from './editorial/source.ts';
 import type { Reader } from './read-model/reader.ts';
 import { SourceUnavailable, type Outage, type PageSource } from './read-model/source.ts';
 
@@ -24,6 +25,7 @@ export async function readContent<T>(data: Reader, use: (source: PageSource) => 
 	try {
 		return await data.read(use);
 	} catch (problem) {
+		if (problem instanceof ArticlesUnavailable) error(503, { message: 'no articles', noArticles: true });
 		error(503, { message: 'no data', outage: outageOf(problem) });
 	}
 }

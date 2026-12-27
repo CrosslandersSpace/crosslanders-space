@@ -19,6 +19,8 @@ export const FAILURES = [
 	'store_refused',
 	/** Anything else of the store. */
 	'store_failed',
+	/** The place of the articles does not answer. */
+	'articles',
 	/** An error in the code of the page. */
 	'page',
 	/** The kept pages cannot be read or written. The page itself was sent. */

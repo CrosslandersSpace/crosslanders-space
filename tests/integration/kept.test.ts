@@ -4,12 +4,16 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
-import type { Pages } from '../../src/lib/server/answer.ts';
+import { watched } from '../../src/lib/server/editorial/source.ts';
+import { openArticles, type ArticleStore } from '../../src/lib/server/editorial/stored.ts';
+import { answer, type Pages } from '../../src/lib/server/answer.ts';
 import { readHealth } from '../../src/lib/server/health.ts';
 import { createStoreReader, sampleReader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
 import type { ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, rollbackRelease, withdrawRelease } from '../../tools/importer/store.ts';
+import { invented, memoryPlace, publish as publishArticle, withdrawal, type Place } from '../fixtures/article-store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { patchy } from '../fixtures/languages.ts';
 import { memoryPages, visit, type Visit } from '../fixtures/visit.ts';
@@ -204,6 +208,90 @@ describe('a kept page', () => {
 		expect((await ask(PAGE, { pages, articles: outside })).tag).not.toBeNull();
 		expect((await ask('/en/guide/start', { pages, articles: sampleArticleSource })).tag).not.toBeNull();
 		expect(kept.size).toBe(2);
+	});
+
+	describe('with an article that is kept outside of the build', () => {
+		const GUIDE = '/en/guide/start?place=village';
+		let place: Place;
+		beforeEach(async () => void (place = await memoryPlace()));
+		const withArticles = (address: string, options: Visit = {}, from: ArticleStore = place.store) => ask(address, { articles: openArticles(from), ...options });
+
+		it('is there again as long as readers would see the same, and never after a withdrawal', async () => {
+			await publish(one);
+			const { pages, kept } = memoryPages();
+			await publishArticle(place, 'kept-one', invented(1, 'Kept sentence', ['ja', 'en']));
+			const first = await withArticles(GUIDE, { pages });
+			expect(first).toMatchObject({ status: 200, made: 1 });
+			expect(first.html).toContain('Kept sentence (en)');
+			const again = { pages, request: { headers: { 'if-none-match': first.tag! } } };
+			expect(await withArticles(GUIDE, { pages })).toMatchObject({ made: 0, html: first.html, tag: first.tag });
+			expect((await withArticles(GUIDE, again)).status).toBe(304);
+			// A draft is nothing that a page could show.
+			await place.keep('kept-one', invented(2, 'Later'));
+			expect((await withArticles(GUIDE, { pages })).made).toBe(0);
+			await place.decide('kept-one', withdrawal(1, 'en'));
+			const without = await withArticles(GUIDE, again);
+			expect(without).toMatchObject({ status: 200, made: 1 });
+			expect(without.html).toContain('Kept sentence (ja)');
+			await place.decide('kept-one', withdrawal(1));
+			const gone = await withArticles(GUIDE, again);
+			expect(gone).toMatchObject({ status: 200, made: 1 });
+			expect(gone.html).not.toContain('Kept sentence');
+			expect(kept.size).toBe(3);
+		});
+		it('is not sent if the article was withdrawn while it was fetched', async () => {
+			await publish(one);
+			const { pages } = memoryPages();
+			await publishArticle(place, 'kept-one', invented(1, 'Kept sentence', ['ja', 'en']));
+			await withArticles(GUIDE, { pages });
+			const slow = { ...pages, get: async (key: string) => (await place.decide('kept-one', withdrawal(1)), pages.get(key)) };
+			const got = await withArticles(GUIDE, { pages: slow });
+			expect(got).toMatchObject({ status: 200, made: 1, tag: null });
+			expect(got.html).not.toContain('Kept sentence');
+		});
+		it('is no answer while the articles cannot be reached, and other pages go on', async () => {
+			await publish(one);
+			const { pages, kept } = memoryPages();
+			await publishArticle(place, 'kept-one', invented(1, 'Kept sentence', ['ja', 'en']));
+			await withArticles(GUIDE, { pages });
+			await place.lose();
+			const lost = await withArticles(GUIDE, { pages });
+			expect(lost).toMatchObject({ status: 503, tag: null, records: [{ failure: 'articles', status: 503, view: 'G01', code: null, place: null }] });
+			expect(lost.html).toContain(MESSAGES.en.articles.unreachable);
+			expect(lost.html).not.toContain('Kept sentence');
+			// Lost while the kept page was fetched.
+			await place.mend();
+			const slow = { ...pages, get: async (key: string) => (await place.lose(), pages.get(key)) };
+			expect((await withArticles(GUIDE, { pages: slow })).status).toBe(503);
+			expect(await withArticles(PAGE, { pages })).toMatchObject({ status: 200, records: [] });
+			expect(kept.size).toBe(2);
+		});
+		it('asks for the articles only on the pages that show them', async () => {
+			await publish(one);
+			const { pages } = memoryPages();
+			let read = 0;
+			const counted: ArticleStore = { read: () => (read++, place.store.read()) };
+			for (const [address, times] of [[PAGE, 0], ['/en/guide/quests', 0], [GUIDE, 1], ['/en/guide/world', 1]] as const) {
+				read = 0;
+				await withArticles(address, { pages }, counted);
+				expect(read, address).toBe(times);
+			}
+			read = 0;
+			await withArticles(GUIDE, {}, counted);
+			expect(read).toBe(1);
+		});
+		it('is not kept for a page that is not known to show articles', async () => {
+			await publish(one);
+			const { pages, kept } = memoryPages();
+			const articles = watched(openArticles(place.store));
+			const make = async () => (await articles.articles('G01'), new Response('x', { headers: { 'content-type': 'text/html' } }));
+			const { response, tag } = await answer(
+				{ request: new Request(`http://localhost${PAGE}`), url: new URL(PAGE, 'http://localhost'), params: { locale: 'en', path: PAGE.slice(4) }, route: '/[locale]/[...path]', data: false },
+				make,
+				{ reader: store(), pages, build: 'b', articles, later: () => {}, record: () => {}, broken: () => null }
+			);
+			expect([response.status, tag, kept.size]).toEqual([200, null, 0]);
+		});
 	});
 
 	it('is never one of a search', async () => {

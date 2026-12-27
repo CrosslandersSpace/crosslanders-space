@@ -21,6 +21,8 @@ export type PageAddress = {
 	address: string;
 	/** The release that the list of the address began with. */
 	release: string | null;
+	/** The page is of a view with articles. */
+	articles: boolean;
 };
 /** What a reader searches for, in either search. */
 const CONDITIONS = ['q', 'category', 'method', 'type'];
@@ -38,6 +40,9 @@ const CHOICES: Partial<Record<ViewId, string[]>> = {
 	I01V: []
 };
 
+/** The views that show articles. A page of another one that reads any is not kept, unless they are part of the build. */
+const WITH_ARTICLES: ViewId[] = ['G01', 'G14'];
+
 /**
  * null: this page has nothing to do with kept ones. So it is for every address with something that is not
  * known here: it may be a choice that a page got later, and the kept page is one without it.
@@ -50,6 +55,7 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	let path: string;
 	const used = new URLSearchParams();
 	let release: string | null = null;
+	let articles = false;
 	if (route === '/') path = '/';
 	else if (!isLocale(locale)) return null;
 	else if (route === '/[locale]') path = `/${locale}`;
@@ -59,6 +65,7 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 		const found = route === '/[locale]/[...path]' && resolveView(params.path ?? '');
 		if (!found) return null;
 		path = `/${locale}/${found.view.path}${found.entityId === null ? '' : `/${found.entityId}`}`;
+		articles = WITH_ARTICLES.includes(found.view.id);
 		for (const name of CHOICES[found.view.id] ?? ['list']) {
 			const chosen = asked.get(name);
 			if (chosen !== null) used.set(name, chosen);
@@ -68,5 +75,5 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	}
 	const query = used.toString();
 	const same = asked.size === used.size && [...used].every(([name, value]) => asked.get(name) === value);
-	return url.pathname === path && same ? { address: path + (query && `?${query}`), release } : null;
+	return url.pathname === path && same ? { address: path + (query && `?${query}`), release, articles } : null;
 }

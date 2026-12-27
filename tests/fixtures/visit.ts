@@ -72,7 +72,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 				reader,
 				pages: options.pages ?? null,
 				build: options.build ?? 'build-1',
-				outside: articles.outside,
+				articles,
 				later: (task) => behind.push(task),
 				record: (record) => records.push(record),
 				broken: () => options.broken ?? null

@@ -9,6 +9,8 @@ declare global {
 			outage?: Outage;
 			/** The record is withdrawn. */
 			notShown?: boolean;
+			/** The place of the articles does not answer. */
+			noArticles?: boolean;
 		}
 		interface Locals {
 			data: Reader;

@@ -49,7 +49,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 				reader,
 				pages: openPages(),
 				build: version,
-				outside: articles.outside,
+				articles,
 				later: waitUntil,
 				record: writeRecord,
 				broken: () => locals.broken ?? null
