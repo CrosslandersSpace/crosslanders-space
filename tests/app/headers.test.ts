@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { setHeaders } from '../../src/lib/server/headers';
 
-const headersOf = (dev: boolean, headers = new Headers()) => {
-	setHeaders(headers, { dev });
+const headersOf = (dev: boolean, headers = new Headers(), tag: string | null = null) => {
+	setHeaders(headers, { dev, tag });
 	return headers;
 };
 
@@ -22,6 +22,13 @@ describe('the headers of every page', () => {
 
 	it('replace what a page has set itself', () => {
 		expect(headersOf(false, new Headers({ 'cache-control': 'public' })).get('cache-control')).toBe('no-store');
+	});
+
+	it('let a page with a tag be kept only by who asks again each time', () => {
+		const kept = headersOf(false, new Headers({ etag: '"own"' }), '"tag"');
+		expect([kept.get('cache-control'), kept.get('etag')]).toEqual(['no-cache', '"tag"']);
+		// Without a tag of the release nothing can be compared.
+		expect(headersOf(false, new Headers({ etag: '"own"' })).get('etag')).toBeNull();
 	});
 
 	it('allow the inline styles of the development server only there', () => {

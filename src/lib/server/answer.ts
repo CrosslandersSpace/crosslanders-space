@@ -1,0 +1,131 @@
+import { failureOf, type Failure, type FailureRecord } from './failures.ts';
+import { pageAddress, viewName } from './page-address.ts';
+import type { Reader, StoreReader } from './read-model/reader.ts';
+
+/** Where finished pages are kept, for all readers. */
+export interface Pages {
+	get(key: string): Promise<string | null>;
+	put(key: string, page: string): Promise<unknown>;
+}
+/** A place for pages that does not answer must not hold up the page. */
+const PATIENCE = 1_000;
+
+type Asked = {
+	request: Request;
+	url: URL;
+	params: Partial<Record<string, string>>;
+	route: string | null;
+	/** Not for a page but for its data. */
+	data: boolean;
+};
+type Tools = {
+	reader: Reader | StoreReader;
+	/** null: nothing is kept, and every answer says `no-store`. */
+	pages: Pages | null;
+	/** Of this build of the site: another one makes other pages. */
+	build: string;
+	/** Runs behind the answer. */
+	later: (task: Promise<unknown>) => void;
+	record: (record: FailureRecord) => void;
+	/** Set by the error hook: the place in the code. */
+	broken: () => { place: string | null } | null;
+};
+type Kept = { html: string; type: string; link: string | null };
+/** `tag`: a browser may keep the page and ask with it whether it is still good. null: nobody may keep it. */
+export type Answer = { response: Response; tag: string | null };
+
+const isStore = (reader: Reader | StoreReader): reader is StoreReader => 'published' in reader;
+
+async function digest(parts: string[]): Promise<string> {
+	const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)));
+	return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A network between may have made a tag a weak one. */
+const names = (header: string | null, tag: string) =>
+	(header ?? '').split(',').some((one) => one.trim().replace(/^W\//, '') === tag);
+
+/** What SvelteKit says about every page. A page that says anything else about itself is not kept. */
+const KNOWN = new Set(['content-type', 'content-length', 'etag', 'link', 'x-sveltekit-page']);
+
+const pageOf = ({ html, type, link }: Kept) => new Response(html, { headers: { 'content-type': type, ...(link && { link }) } });
+
+/** Answers one request. The rules for kept pages are in the README, "Kept pages". */
+export async function answer(asked: Asked, make: () => Promise<Response>, tools: Tools): Promise<Answer> {
+	const { request } = asked;
+	const { reader, pages, later } = tools;
+	const store = isStore(reader) ? reader : null;
+	const start = Date.now();
+	const record = (failure: Failure, status: number, more: Partial<Pick<FailureRecord, 'code' | 'place'>> = {}) =>
+		tools.record({
+			event: 'request_failed',
+			at: new Date(start).toISOString(),
+			view: viewName(asked),
+			release: store?.release ?? null,
+			status,
+			failure,
+			code: null,
+			place: null,
+			...more,
+			milliseconds: Date.now() - start
+		});
+	let cacheFailed = false;
+
+	async function keptOrMade(): Promise<Answer> {
+		const unkept = async () => ({ response: await make(), tag: null });
+		const address = store && pages && request.method === 'GET' && !asked.data ? pageAddress(asked) : null;
+		// Always asked first. If there is no answer, the page says why.
+		const release = address && (await store!.published().catch(() => null));
+		if (!release || (address.release !== null && address.release !== release.id)) return unkept();
+
+		const key = await digest([tools.build, release.mark, address.address]);
+		const tag = `"${key}"`;
+		if (names(request.headers.get('if-none-match'), tag)) return { response: new Response(null, { status: 304 }), tag };
+
+		const kept = await within(PATIENCE, () => pages!.get(key))
+			.then((text) => (text === null ? null : (JSON.parse(text) as Kept)))
+			.catch(() => ((cacheFailed = true), null));
+		// The release may have been withdrawn while the page was fetched.
+		if (kept) return (await store!.unchanged()) ? { response: pageOf(kept), tag } : unkept();
+
+		const made = await make();
+		const complete = made.status === 200 && store!.whole()?.mark === release.mark;
+		if (!complete || !address.exact || [...made.headers.keys()].some((name) => !KNOWN.has(name)))
+			return { response: made, tag: null };
+		const page: Kept = {
+			html: await made.text(),
+			type: made.headers.get('content-type') ?? 'text/html',
+			link: made.headers.get('link')
+		};
+		if (!cacheFailed)
+			later(
+				Promise.resolve()
+					.then(() => pages!.put(key, JSON.stringify(page)))
+					.catch(() => record('cache', 200))
+			);
+		return { response: pageOf(page), tag };
+	}
+
+	let result: Answer;
+	try {
+		result = await keptOrMade();
+	} catch (error) {
+		record('page', 500, tools.broken() ?? {});
+		throw error;
+	}
+	const { status } = result.response;
+	const broken = tools.broken();
+	// The frame of a page is there without data too, with status 200.
+	if (store?.failure) {
+		const { failure, code } = failureOf(store.failure);
+		record(failure, status, { code });
+	} else if (broken || status >= 500) record('page', status, broken ?? {});
+	else if (cacheFailed) record('cache', status);
+	return result;
+}
+
+function within<T>(milliseconds: number, task: () => Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout>;
+	const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('late')), milliseconds)));
+	return Promise.race([task(), late]).finally(() => clearTimeout(timer));
+}

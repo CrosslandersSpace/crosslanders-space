@@ -9,6 +9,8 @@ declare global {
 		}
 		interface Locals {
 			data: Reader;
+			/** An error in the code of a page, with its place there. */
+			broken?: { place: string | null };
 		}
 	}
 }
