@@ -149,7 +149,7 @@ Facts that later exports add to records (`src/lib/contracts/details.ts`, `tools/
 
 - An item without dye settings, or with a tag about dyeing, is never called undyeable: the page gives the reason and says that it is open. An item without the field `dye` gets no sentence at all. What the numbers of the parts mean is not known.
 - The experience for gifts is a table of numbers of the files. How they combine and what the server gives is not known, so nothing is worked out from them.
-- The texts about the state of a progression are shown by list and level. Which list is used when is not known, and none says how things are now. The raw number beside them is not taken over.
+- The texts about the state of a progression are shown by list and level. Which list is used when is not known, and none says how things are now. The raw number beside them is not taken over; one that is not 1 to 4 holds the package, because it was read wrongly.
 - That a level lists a quest, a word such as "daily" in a name, and the label of a recipe are candidates of a quest. The condition, the rule and the time stay "not confirmed"; a value there would be news and holds the package.
 - The texts about a state and the words for speakers have no public ID. They are rows of `labels`, numbered for one release.
 

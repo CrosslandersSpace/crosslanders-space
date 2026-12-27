@@ -12,6 +12,12 @@ const nothing: Decoder<null> = (v, at, ctx) => {
 const condition = object({ item_id: thing.item_id, reference_state: thing.reference_state, choice: thing.choice, tag_refs: list(object({ role: oneOf(TAG_ROLES), ...tag })) });
 const conditions = nullable(list(condition));
 
+/** Beside a text about a state. What it counts is not known, so it goes no further. Other numbers mean that it was read wrongly. */
+const messageNumber: Decoder<number> = (v, at, ctx) => {
+	const n = int(v, at, ctx);
+	if (n < 1 || n > 4) ctx.problems.hold('unknown_value', at);
+	return n;
+};
 /** Kinds of files. The website says nothing about them. */
 const PALETTE_ASSETS = ['lut', 'accent_lut', 'pattern', 'material'] as const;
 export const itemDye = optional(
@@ -39,8 +45,7 @@ export const statusMessages = optional(
 				list(
 					object({
 						levels: list(
-							/** `raw_number`: what it counts is not known, so it goes no further. */
-							object({ level: count, header_key: nullable(key), body_key: nullable(key), raw_number: nullable(int) })
+							object({ level: count, header_key: nullable(key), body_key: nullable(key), raw_number: nullable(messageNumber) })
 						)
 					})
 				)

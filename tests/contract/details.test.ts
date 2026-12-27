@@ -38,7 +38,7 @@ function withDetails(f: Fixture): void {
 	const [person, stranger] = f.datasets.characters!;
 	person!.gift_xp = claim('candidate', { base: [{ ...tag, xp: 7 }], favorite: [{ ...nameless, xp: 90 }], like_percent: 15, dislike_percent: -15 }, ['server_award_unverified'], 'resolved');
 	stranger!.gift_xp = null;
-	const level = (n: number, header: string | null) => ({ level: n, header_key: header, body_key: 'IntBody', raw_number: 7001 });
+	const level = (n: number, header: string | null) => ({ level: n, header_key: header, body_key: 'IntBody', raw_number: 3 });
 	f.datasets.progressions![0]!.status_messages = claim('candidate', { lists: [{ levels: [level(0, 'IntHeader'), level(1, 'IntHeader'), level(2, null)] }], list_use: 'unknown', raw_number_meaning: 'unknown' }, ['selection_rule_not_in_config'], 'resolved');
 	const [one, two] = f.datasets.quests!;
 	Object.assign(one!, {
@@ -115,6 +115,7 @@ describe('the later facts', () => {
 		const { stateTexts } = get<WebProgression>(projection, 'progression', '51');
 		const [list] = stateTexts!.value!;
 		expect(list!.levels.map((l) => [l.level, l.title, l.body])).toEqual([[0, label, label], [1, label, label], [2, null, label]]);
+		expect(Object.keys(list!.levels[0]!)).toEqual(['level', 'title', 'body']);
 		expect(list!.levels[0]!.title).toEqual(list!.levels[1]!.title);
 		expect(wordsOf(projection!, list!.levels[0]!.title)).toEqual(['Calm en']);
 		expect(wordsOf(projection!, list!.levels[2]!.body, 'ja')).toEqual(['Nothing happens. ja']);
@@ -171,6 +172,8 @@ describe('a package is held', () => {
 		['a time for refreshing', 'unknown_value', (f) => (quest(f).refresh.refresh_time = 5)],
 		['a new word for a period', 'unknown_value', (f) => (quest(f).repeat_rule.label = 'monthly')],
 		['a known use of the lists', 'unknown_value', (f) => (f.datasets.progressions![0]!.status_messages.list_use = 'season')],
+		['a number beside a text that is too large', 'unknown_value', (f) => (f.datasets.progressions![0]!.status_messages.lists[0].levels[0].raw_number = 7001)],
+		['a number beside a text that is zero', 'unknown_value', (f) => (f.datasets.progressions![0]!.status_messages.lists[0].levels[0].raw_number = 0)],
 		['a new kind of asset', 'unknown_value', (f) => (f.datasets.items![0]!.dye[0].settings.palette.named_assets = ['int_new'])],
 		['confirmed numbers of gifts', 'candidate_stated_as_confirmed', (f) => (f.datasets.characters![0]!.gift_xp.state = 'confirmed_source')],
 		['a confirmed recipe', 'candidate_stated_as_confirmed', (f) => (quest(f).recipe_unlock.state = 'confirmed_source')],
