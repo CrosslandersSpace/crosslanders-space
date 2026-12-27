@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { SearchType } from '../../search-address.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
@@ -113,6 +114,8 @@ export interface PageSource {
 	count(type: EntityRef['type']): Promise<number>;
 	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
+	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
+	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;

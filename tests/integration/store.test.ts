@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { sampleGuidance } from '../../src/lib/server/read-model/sample-guidance.ts';
-import { referencesOf } from '../../src/lib/contracts/references.ts';
+import { REFERENCE_KINDS, referencesOf } from '../../src/lib/contracts/references.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { searchKey } from '../../tools/importer/search-key.ts';
 import {
@@ -499,7 +499,7 @@ describe('the schema', () => {
 		const lists = await rows<{ definition: string }>(
 			`select pg_get_constraintdef(oid) as definition from pg_constraint where contype = 'c'`
 		);
-		for (const all of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES]) {
+		for (const all of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES, REFERENCE_KINDS]) {
 			const words = all;
 			expect(
 				lists.some(({ definition }) => {

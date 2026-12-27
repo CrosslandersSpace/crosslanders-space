@@ -1,4 +1,4 @@
-import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
+import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
 import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
 import { FIELDS, keyOf, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
@@ -13,6 +13,9 @@ export type Own = {
 	/** Tells every part of the page what is noted now. */
 	show(records: OwnRecord[]): void;
 	onShow(part: (records: OwnRecord[]) => void): void;
+	/** Tells that other things are listed on the page now. */
+	listed(): void;
+	onListed(part: () => void): void;
 };
 
 /** Every part has all its places in the HTML of the server. One that is missing is a mistake of ours. */
@@ -52,9 +55,9 @@ export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef)
 	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);
 }
 
-/** Which language the name is in, if it is not that of the reader: as `ShownIn.svelte` has it. */
-export function shownIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement[] {
-	const language = things?.get(keyOf(ref))?.name?.language;
+export const shownIn = (m: RecordMessages, things: Things | null, ref: RecordRef) => languageMark(m, things?.get(keyOf(ref))?.name?.language);
+/** Which language a text is in, if it is not that of the reader: as `ShownIn.svelte` has it. */
+export function languageMark(m: RecordMessages, language: Locale | null | undefined): HTMLElement[] {
 	if (!language || language === document.documentElement.lang) return [];
 	return [element('small', {}, '\u00a0[', element('span', { className: 'raw' }, `${m.shownIn}\u00a0`), element('span', { lang: language }, LOCALE_NAMES[language]), ']')];
 }
@@ -86,6 +89,7 @@ export async function openOwn(): Promise<Own> {
 	const store = await openRecords(typeof indexedDB === 'undefined' ? undefined : indexedDB);
 	let known = await store.all();
 	const parts: ((records: OwnRecord[]) => void)[] = [];
+	const lists: (() => void)[] = [];
 	const show = (records: OwnRecord[]) => {
 		known = records;
 		for (const part of parts) part(records);
@@ -94,5 +98,5 @@ export async function openOwn(): Promise<Own> {
 	store.watch(again);
 	// A page that the browser kept while the reader was on another one shows what was noted there.
 	addEventListener('pageshow', (event) => event.persisted && again());
-	return { m: messagesOf(document), store, records: () => known, show, onShow: (part) => (parts.push(part), part(known)) };
+	return { m: messagesOf(document), store, records: () => known, show, onShow: (part) => (parts.push(part), part(known)), listed: () => lists.forEach((part) => part()), onListed: (part) => (lists.push(part), part()) };
 }

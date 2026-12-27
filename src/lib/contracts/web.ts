@@ -9,7 +9,7 @@ import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 18;
+export const PROJECTION_VERSION = 19;
 
 export const ENTITY_TYPES = [
 	'item',

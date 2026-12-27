@@ -18,6 +18,13 @@ export type SearchContent = ResultPage & {
 	withheld: number;
 };
 
+/** What is searched for: only by categories that there are. `query` null: the text is too long. */
+export async function itemQuery(source: PageSource, { text, categories, method, tooLong }: Omit<ReadConditions, 'ignored'>) {
+	const known = await source.search.categories();
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method };
+	return { known, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
+}
+
 /** null: there is no such page of results. */
 export async function readItems(
 	source: PageSource,
@@ -25,9 +32,8 @@ export async function readItems(
 	locale: Locale,
 	place: Place
 ): Promise<SearchContent | null> {
-	const known = await source.search.categories();
-	const conditions = { ...read, categories: read.categories.filter((c) => known.some(({ key }) => key === c)) };
-	const found = await readResults(source, tooLong ? null : { ...conditions, types: ['item'] }, locale, place);
+	const { known, conditions, query } = await itemQuery(source, { ...read, tooLong });
+	const found = await readResults(source, query, locale, place);
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,

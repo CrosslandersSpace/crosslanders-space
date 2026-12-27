@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
+import type { FoundIndex } from '../../src/lib/contracts/found.ts';
 import type { NameIndex } from '../../src/lib/contracts/names.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -44,11 +45,11 @@ const HEADERS = {
 	'x-robots-tag': 'noindex, nofollow'
 };
 
-/** The pages where a reader can note something also have a script of this site, and the one of the backup may ask for the names. */
+/** The pages where a reader can note something also have a script of this site, and two may ask for something: for the names, and for all results of a search. */
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
 	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'G07'].includes(view)) return POLICY;
-	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
+	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */
@@ -201,6 +202,13 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 	const failure = async (path: string, language: (typeof LANGUAGES)[number], outage: 'withdrawn' | 'failed') =>
 		expect(await ask(path, 503, language)).toContain(MESSAGES[language].outage[outage]);
 
+	/** An answer for the script has no page around it. */
+	const refused = async (path: string) => {
+		const response = await fetch(origin + path);
+		expect([response.status, response.headers.get('cache-control')]).toEqual([503, 'no-store']);
+		expect(await response.json()).toMatchObject({ message: 'no data' });
+	};
+
 	/** What the site has written about failed requests. */
 	const records = () =>
 		log.split('\n').flatMap((line) => {
@@ -282,6 +290,32 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			expect(JSON.stringify(names)).not.toMatch(/int_|TEMP/);
 		}
 		expect((await fetch(`${origin}/xx/names`)).status).toBe(404);
+		await allClosed();
+	});
+
+	it('sends all results of a search at once, and nothing without data', async () => {
+		const name = nameOf('item', '11')!;
+		for (const query of ['', `?q=${encodeURIComponent(name.toUpperCase())}`]) {
+			const response = await fetch(`${origin}/en/found${query}`);
+			expect(response.status).toBe(200);
+			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+			const { items } = (await response.json()) as FoundIndex;
+			const html = await ask(`/en/items${query}`, 200, 'en');
+			expect(items.find((i) => i.id === '11')?.name).toEqual({ text: name });
+			expect(html).toContain(MESSAGES.en.search.count(items.length));
+			expect(JSON.stringify(items)).not.toMatch(/int_|TEMP/);
+		}
+		expect((await fetch(`${origin}/xx/found`)).status).toBe(404);
+		await allClosed();
+	});
+
+	it('never lets an answer for the script be kept, whatever stands in its address', async () => {
+		for (const path of ['found', 'found?q=a', 'found?q=a&unknown=1', 'found?page=3&release=1', 'names', 'names?unknown=1'])
+			for (const headers of [{}, { 'if-none-match': '*' }] as Record<string, string>[]) {
+				const response = await fetch(`${origin}/en/${path}`, { headers });
+				expect([response.status, response.headers.get('cache-control'), response.headers.has('etag')], path).toEqual([200, 'no-store', false]);
+				await response.arrayBuffer();
+			}
 		await allClosed();
 	});
 
@@ -379,8 +413,9 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)
 			for (const path of ['items', 'items/11', 'guide/quests', 'search?q=a']) await failure(`/${language}/${path}`, language, 'withdrawn');
+		await refused('/en/found?q=a');
 		await health(503, 'no_published_release', null);
-		expect(records().slice(3).map((r) => r.failure)).toEqual(Array(9).fill('withdrawn'));
+		expect(records().slice(3).map((r) => r.failure)).toEqual(Array(10).fill('withdrawn'));
 		await allClosed();
 	}, 60_000);
 
@@ -390,7 +425,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		// The pooler has one, and takes every reader without telling that they have to wait.
 		await other.query('begin');
 		const start = performance.now();
-		await Promise.all(Array.from({ length: WAITING }, (_, i) => failure(['/en/items/11', '/en/search?q=a'][i % 2]!, 'en', 'failed')));
+		await Promise.all(Array.from({ length: WAITING }, (_, i) => (i % 3 === 2 ? refused('/en/found') : failure(['/en/items/11', '/en/search?q=a'][i % 3]!, 'en', 'failed'))));
 		expect(performance.now() - start).toBeLessThan(9_000);
 		expect(records().slice(-WAITING).map((r) => r.failure)).toEqual(Array(WAITING).fill('store_timeout'));
 		await other.query('rollback');
@@ -410,7 +445,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		expect(last).toMatchObject({ view: 'I02V', status: 503 });
 		expect(['store_unreachable', 'store_timeout', 'store_failed']).toContain(last.failure);
 		// One record for each request that failed, and nothing in the log that readers or the store brought.
-		expect(records()).toHaveLength(14 + (NATIVE ? 0 : WAITING));
+		expect(records()).toHaveLength(15 + (NATIVE ? 0 : WAITING));
 		const { port, username } = new URL(way.url);
 		for (const word of [`:${port}`, username, 'throwaway', '/items/11', '?q=', 'zzzzqq'].filter(Boolean))
 			// The local runtime writes the address of each request itself. A deployed site does not.

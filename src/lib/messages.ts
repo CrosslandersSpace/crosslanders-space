@@ -178,6 +178,7 @@ const en = {
 		narrative_transition: questsEn.relation.narrative_transition.to,
 		unknown_relation: questsEn.relation.unknown.to,
 		recipe: 'Material in these recipes',
+		building: 'Material for these buildings',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
@@ -188,6 +189,7 @@ const en = {
 	amongOptions: (n: number) => `one of ${n} options`,
 	/** Above recipes that ask for a condition and not for one item. */
 	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
+	buildingConditions: 'Where a condition follows, the building takes anything that meets it. This item is listed as one that does.',
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
@@ -478,6 +480,7 @@ const ja: Messages = {
 		narrative_transition: questsJa.relation.narrative_transition.to,
 		unknown_relation: questsJa.relation.unknown.to,
 		recipe: '材料に使うレシピ',
+		building: '材料に使う建築物',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',
@@ -487,6 +490,7 @@ const ja: Messages = {
 	},
 	amongOptions: (n) => `${n}種類のうちのひとつ`,
 	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
+	buildingConditions: '条件が付いている建築物は、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:

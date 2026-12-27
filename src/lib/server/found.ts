@@ -1,0 +1,53 @@
+import type { FoundIndex, FoundItem, FoundWord } from '../contracts/found.ts';
+import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
+import type { LabelRef } from '../contracts/web.ts';
+import type { Word } from '../hints.ts';
+import { messagesFor } from '../messages.ts';
+import { pageContext } from '../page-context.ts';
+import { sameNameWords } from '../same-name.ts';
+import type { ReadConditions } from '../search-address.ts';
+import { itemQuery } from './read-model/item-page.ts';
+import { textsOf } from './read-model/read.ts';
+import { readResults } from './read-model/search-results.ts';
+import type { PageSource } from './read-model/source.ts';
+
+/** More than a game has. */
+const ALL = 1_000_000;
+
+/** What the pages of the search say, all at once: it is the same search and the same words, only not cut into pages.
+ * It is the largest answer of the site, so everything is read for all of them at once. */
+export async function readFound(source: PageSource, conditions: ReadConditions, locale: Locale): Promise<FoundIndex> {
+	const { query } = await itemQuery(source, conditions);
+	const { results } = (await readResults(source, query, locale, { page: 1, release: null }, ALL))!;
+	// The page asks for the names of its 50 results. For thousands that would be most of the work.
+	const names = results.length > 0 ? await source.allNames('item', locale) : [];
+	const named = new Set(names.map((n) => n.id));
+	const labels = [...new Map(results.flatMap((r) => r.categories).map((l) => [JSON.stringify(l), l])).values()];
+	const texts = await textsOf(source, [labels, results.flatMap(({ ref }) => (named.has(ref.id) ? [] : { ref }))], [], locale);
+	for (const { id, text, fallback } of names) texts.texts.push({ ref: { type: 'item', id }, part: null, field: 'name', text, fallback });
+	const { messages: m } = messagesFor(locale);
+	const page = pageContext(locale, m, texts);
+	const wordOf = ({ text, fallback, ours }: Word): FoundWord => ({ text, ...(ours ? { language: null } : fallback && { language: fallback }) });
+
+	const categories: FoundWord[] = [];
+	const places = new Map<string, number>();
+	const placeOf = (label: LabelRef) => {
+		const key = JSON.stringify(label);
+		if (!places.has(key)) {
+			const word = page.labelOf(label);
+			places.set(key, categories.push('text' in word ? wordOf(word) : { text: m.gap[word.gap], language: null }) - 1);
+		}
+		return places.get(key)!;
+	};
+	const items = results.map(({ ref, match, twin, categories: labels, methods }): FoundItem => {
+		const name = page.wordOf(ref);
+		return {
+			id: ref.id,
+			...(name && !name.nameless && { name: wordOf(name) }),
+			categories: labels.map(placeOf),
+			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
+			...(twin && { same: sameNameWords(m, ref.id, methods) })
+		};
+	});
+	return { language: locale, categories, items };
+}

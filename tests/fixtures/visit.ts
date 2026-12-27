@@ -4,7 +4,13 @@ import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import type { FailureRecord } from '../../src/lib/server/failures.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
+import { isHttpError } from '@sveltejs/kit';
+import { GET as getFound } from '../../src/routes/[locale]/found/+server.ts';
+import { GET as getNames } from '../../src/routes/[locale]/names/+server.ts';
 import { openPage } from './pages.ts';
+
+/** What is no page: the answers for the script. */
+const ENDPOINTS = { found: getFound, names: getNames };
 
 /** Kept pages in memory. */
 export function memoryPages() {
@@ -37,6 +43,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 		: locale === '' ? '/'
 		: path === '' ? '/[locale]'
 		: path === 'search' ? '/[locale]/search'
+		: path in ENDPOINTS ? `/[locale]/${path}`
 		: isLocale(locale) || path ? '/[locale]/[...path]'
 		: null;
 	const records: FailureRecord[] = [];
@@ -46,6 +53,13 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 	const make = async () => {
 		made++;
 		if (options.make) return options.make();
+		if (path in ENDPOINTS) {
+			const get = ENDPOINTS[path as keyof typeof ENDPOINTS] as unknown as (event: unknown) => Promise<Response>;
+			return get({ params: { locale }, url, locals: { data: reader } }).catch((problem) => {
+				if (!isHttpError(problem)) throw problem;
+				return Response.json(problem.body, { status: problem.status });
+			});
+		}
 		const { status, title, body } = await openPage(address, reader, articles);
 		const html = JSON.stringify({ title, body }, (key, value: unknown) => (key === 'parent' ? undefined : value));
 		return new Response(html, { status, headers: { 'content-type': 'text/html', 'x-sveltekit-page': 'true', etag: '"own"', link: '</x.css>' } });

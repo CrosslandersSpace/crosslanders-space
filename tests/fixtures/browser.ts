@@ -15,7 +15,7 @@ const PLACES = [
 	'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 ];
 type Answer = Record<string, unknown>;
-export type Sent = { url: string; method: string; body: string | undefined };
+export type Sent = { url: string; method: string; body: string | undefined; headers: Record<string, string> };
 
 export type Tab = {
 	open(address: string): Promise<void>;
@@ -112,8 +112,8 @@ export async function openBrowser(): Promise<Browser> {
 			listeners.set(sessionId, (method, params) => {
 				if (method === 'Page.loadEventFired') loaded();
 				if (method === 'Network.requestWillBeSent') {
-					const { url, method, postData } = params.request as { url: string; method: string; postData?: string };
-					sent.push({ url, method, body: postData });
+					const { url, method, postData, headers } = params.request as { url: string; method: string; postData?: string; headers: Record<string, string> };
+					sent.push({ url, method, body: postData, headers });
 				}
 				if (method === 'Log.entryAdded') complaints.push((params.entry as { text: string }).text);
 				if (method === 'Runtime.exceptionThrown') complaints.push(JSON.stringify(params));

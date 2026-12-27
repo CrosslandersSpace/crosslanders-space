@@ -15,7 +15,7 @@ import type {
 import { readFilter, WAYS, type FilteredList, type Way } from '../../src/lib/filters.ts';
 import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import { LINK_CHOICES } from '../../src/lib/quest-address.ts';
-import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
+import { readConditions, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
@@ -30,6 +30,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { readFound } from '../../src/lib/server/found.ts';
 import { readNames } from '../../src/lib/server/names.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
@@ -269,6 +270,10 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type ? e.id : [])).sort());
+			for (const query of ['', 'q=a', 'q=11', 'method=craft']) {
+				const { items } = await both(`found ${query} ${locale}`, (s) => readFound(s, readConditions(new URLSearchParams(query)), locale));
+				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+			}
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
