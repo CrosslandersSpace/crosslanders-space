@@ -124,7 +124,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - Only a `resolved` reference has an ID and can become a link. Any other state is shown as not confirmed.
 - A missing quantity is not confirmed. It is never 0 or 1.
 - Every reference keeps its state up to the page: `not_given`, `unknown`, `not_read`, `several`, `no_text`, `unavailable` and `unresolved` are different things.
-- `things` and `numbers` of an objective are only what is proven: an empty list is no statement that there is no further condition. A number whose unit is `unknown` is shown without one.
+- `things` and `numbers` of an objective are only what is proven: an empty list is no statement that there is no further condition. A number whose unit is `unknown` is shown without one. The thing of a minigame has a name in the game files and no ID: the page says that a thing is named that has no page. `players` counts oneself too.
 - A hint with gaps is a template, not a text. Only `fillTemplate` completes it, and an incomplete hint is marked.
 - A localization key whose English text has an unfinished marker is hidden in every language. Its state and the state of each language's own text are kept apart, without the text. Both are read anew on every import.
 - Labels of tags are numbered per release. The number is not an ID.

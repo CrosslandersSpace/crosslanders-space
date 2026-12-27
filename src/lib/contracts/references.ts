@@ -6,7 +6,7 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
  * own record. `quest`: in an objective; `speaker`: as who speaks in its texts, also if it is who gives it;
  * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
  * materials of what is built; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
- * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
+ * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -26,6 +26,7 @@ export const REFERENCE_KINDS = [
 	'tournament',
 	'collection',
 	'collection_reward',
+	'guild_role',
 	'sale'
 ] as const;
 export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
@@ -41,7 +42,7 @@ export type ReferenceRow = {
 	state: ClaimState | null;
 	/** Only of a recipe or a building. null: named without a condition. */
 	condition: ReferenceCondition | null;
-	/** Of a collection: its place in the list of all of them, which is where it is shown. */
+	/** Of a collection or a guild role: its place in the list of all of them, which is where it is shown. */
 	listPosition: number | null;
 };
 
@@ -60,6 +61,7 @@ function* named(slots: Slot[]): Generator<[Named, ReferenceCondition | null]> {
 export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 	const rows: ReferenceRow[] = [];
 	let collections = 0;
+	let roles = 0;
 	for (const e of entities) {
 		const seen = new Set<string>();
 		const add = (kind: ReferenceKind, target: Named, types: EntityRef['type'][], more: Partial<ReferenceRow> = {}) => {
@@ -114,6 +116,9 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			const listPosition = collections++;
 			for (const target of e.items ?? []) add('collection', target, ['item'], { listPosition });
 			for (const { target } of e.rewards ?? []) add('collection_reward', target, ['item'], { listPosition });
+		} else if (e.type === 'guild_role') {
+			const listPosition = roles++;
+			if (e.items) claimed(e.items, (v) => v.items, (t, state) => add('guild_role', t, ['item'], { state, listPosition }));
 		}
 	}
 	return rows;

@@ -34,7 +34,7 @@
 				<Digits text={numberText(line.number, m)} {page} />
 			{:else}
 				{#each line.things as thing, k (k)}
-					{k > 0 ? ' / ' : ''}{#if 'label' in thing}<GameText word={page.labelOf(thing.label)} {page} />{:else}<TargetLink
+					{k > 0 ? ' / ' : ''}{#if 'label' in thing}<GameText word={page.labelOf(thing.label)} {page} />{:else if thing.slot === 'object'}<span class="unknown">{m.withoutPage}</span>{:else}<TargetLink
 							target={thing.target}
 							{page}
 						/>{/if}

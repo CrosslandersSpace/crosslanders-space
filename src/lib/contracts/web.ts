@@ -11,7 +11,7 @@ import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relat
 import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 21;
+export const PROJECTION_VERSION = 22;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -232,9 +232,30 @@ export const OBJECTIVE_KINDS = [
 	'open_mail'
 ] as const;
 
-/** What a value of an objective is about. `place`: the thing where it happens or is measured. */
-export const THING_SLOTS = ['song', 'emote', 'counterpart', 'place', 'receiver', 'offered', 'offered_condition', 'subject'] as const;
-export const NUMBER_SLOTS = ['quantity', 'quality'] as const;
+/**
+ * What a value of an objective is about. `place`: the thing where it happens or is measured; `use`: what is worn, held
+ * or played, and which of these is not known; `sink`: what takes a contribution; `object`: the thing of a minigame,
+ * which has a name in the game files and no ID.
+ */
+export const THING_SLOTS = [
+	'song',
+	'emote',
+	'counterpart',
+	'place',
+	'receiver',
+	'offered',
+	'offered_condition',
+	'subject',
+	'item',
+	'use',
+	'sink',
+	'dye',
+	'station',
+	'event_subject',
+	'object'
+] as const;
+/** `players`: how many it takes, oneself included. */
+export const NUMBER_SLOTS = ['quantity', 'quality', 'players'] as const;
 export const THING_RELATIONS = ['is', 'one_of'] as const;
 /** `subject`: number of the subject of a photo, from 0; null if the value is not about one. */
 export type ObjectiveThing = { slot: (typeof THING_SLOTS)[number]; subject: number | null } & (

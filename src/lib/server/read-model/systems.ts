@@ -4,7 +4,7 @@ import type { Locale } from '../../contracts/locales.ts';
 import type { View } from '../../contracts/views.ts';
 import type { EntityRef, WebItem } from '../../contracts/web.ts';
 import { NO_FILTER, type ReadFilter } from '../../filters.ts';
-import { pagingOf } from './lists.ts';
+import { pagingOf, ROWS_PER_PAGE } from './lists.ts';
 import { narrow, type Filter } from './narrow.ts';
 import { readPage, textsOf, type PageContent, type PageTexts, type Paging } from './read.ts';
 import type { PageSource } from './source.ts';
@@ -57,7 +57,6 @@ const SYSTEM = {
 	emotes: 'emote',
 	mounts: 'mount'
 } as const satisfies Record<ItemSection, keyof ItemSystems>;
-const ROWS_PER_PAGE = 50;
 /** Entries that take many lines each, so that a page stays readable on a phone. */
 const LONG_ROWS_PER_PAGE = 20;
 const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials', 'announcements'];

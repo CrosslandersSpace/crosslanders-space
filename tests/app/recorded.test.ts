@@ -47,6 +47,24 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(roles.hrefs.some((h) => h?.startsWith(`/${locale}/items/1?`))).toBe(true);
 		expect(roles.text).toContain(reason.numbers_not_understood);
 	});
+	it('an item leads to the roles that name it', async () => {
+		const { text, hrefs } = await main(`/${locale}/items/1`);
+		expect(text).toContain(m.backlinks.guild_role);
+		expect(hrefs).toContain(`/${locale}/guide/guild?list=roles#role-13`);
+		const roles = (await openPage(`/${locale}/guide/guild?list=roles`)).body;
+		expect(elements(roles, 'h3').map((h) => h.attributes.id)).toContain('role-13');
+	});
+	it('an objective says in words what is used, dyed and where, and how many players', async () => {
+		const { text, lines, hrefs } = await main(`/${locale}/guide/quests/5`);
+		const slot = m.valueSlot;
+		expect(line(lines, slot.players)).toBe(`${slot.players}: 5`);
+		expect(line(lines, slot.object)).toBe(`${slot.object}: ${m.withoutPage}`);
+		expect(line(lines, `${slot.dye} (${m.role.any})`)).not.toBe('');
+		expect(line(lines, slot.station)).not.toBe('');
+		expect(line(lines, `${slot.use} (${m.oneOf})`)).toContain(' / ');
+		expect(hrefs.some((h) => h?.startsWith(`/${locale}/items/1`))).toBe(true);
+		expect(text).toContain(m.objectiveOpen);
+	});
 	it('a festival has a length from texts, and no dates', async () => {
 		const { text, lines } = await main(`/${locale}/guide/activities`);
 		const said = line(lines, r.period);

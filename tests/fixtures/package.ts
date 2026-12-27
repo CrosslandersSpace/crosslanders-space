@@ -483,7 +483,16 @@ export function withValues(f: Fixture): void {
 			],
 			value_numbers: [number('quantity', null, 'not_applicable', 0), number('quantity', 2, 'not_applicable', 1)]
 		}),
-		goal(4, 'GiveOffering', {})
+		goal(4, 'GiveOffering', {}),
+		goal(5, 'OnDyed', {
+			value_targets: [target('dye', 'any', 'resolved', ref('tags', 'int_tag')), target('station', 'is', 'resolved', ref('items', 12))]
+		}),
+		goal(6, 'Minigame', { value_targets: [target('object', 'is', 'unresolved')] }),
+		goal(7, 'ExpressionConditionMet', { value_numbers: [number('players', 5)] }),
+		goal(8, 'QuestEntityInteract', { value_targets: [target('item', 'is', 'resolved', ref('items', 12))], value_numbers: [number('quantity', 3)] }),
+		goal(9, 'Stat', { value_targets: [target('use', 'one_of', 'resolved', ref('items', 11)), target('use', 'all', 'resolved', ref('tags', 'int_tag'))] }),
+		goal(10, 'ContributeSink', { value_targets: [target('sink', 'no', 'resolved', ref('tags', 'int_tag'))] }),
+		goal(11, 'UserEvent', { value_targets: [target('event_subject', 'is', 'unavailable')] })
 	];
 	f.datasets['localization/en']!.push({
 		dataset: 'objectives',
