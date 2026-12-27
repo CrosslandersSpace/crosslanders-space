@@ -10,6 +10,9 @@ import { ENTITY_TYPES, type EntityRef } from './web.ts';
 /** The parts of the beginner guide, in the order that is decided for it. The names are those of the articles. */
 export const GUIDE_PLACES = ['first_house', 'practice', 'arrival', 'village', 'wilderness', 'station', 'ways_to_play'] as const;
 export type GuidePlace = (typeof GUIDE_PLACES)[number];
+/** What an article about the world and the story is about. */
+export const WORLD_TOPICS = ['overview', 'people', 'places', 'spirits', 'themes'] as const;
+export type WorldTopic = (typeof WORLD_TOPICS)[number];
 
 /** What an article can show of a record. The value always comes from the release that the page is made from. */
 export const FACT_FIELDS = {
@@ -26,14 +29,18 @@ export const FACT_STATES = ['given', 'unknown', 'not_read', 'not_given'] as cons
 export type FactState = (typeof FACT_STATES)[number];
 
 export type Block = { id: string } & (
-	/** `rests`: facts that the words were written from, as they were then (`fingerprintOf`). */
-	| { kind: 'text'; rests: { fact: FactRef; seen: string }[] }
+	/**
+	 * `rests`: facts that the words were written from, as they were then (`fingerprintOf`).
+	 * `confirmed` false: an interpretation, or something nobody has a source for. The page says so.
+	 */
+	| { kind: 'text'; confirmed: boolean; rests: { fact: FactRef; seen: string }[] }
 	/** `seen`: the state of the fact when the article was approved. */
 	| { kind: 'fact'; fact: FactRef; seen: FactState }
-	/** Said by the editors, not by the game. */
-	| { kind: 'quest_connection'; relation: 'narrative_transition'; from: EntityRef; to: EntityRef }
+	/** Said by the editors, not by the game. `confirmed`: whether they are sure that the story goes on this way. */
+	| { kind: 'quest_connection'; confirmed: boolean; relation: 'narrative_transition'; from: EntityRef; to: EntityRef }
 );
-export type Section = { id: string; blocks: Block[] };
+/** `step`: how far a reader has to be willing to go. Without one the section gives nothing of the story away. */
+export type Section = { id: string; step?: string; blocks: Block[] };
 
 /** Words, and things of the game that are called by their name in the language of the reader. */
 export type Inline = string | { term: EntityRef };
@@ -48,20 +55,28 @@ export type ArticleWords = {
 	titles: Record<string, string>;
 	/** Of the blocks of text, by their ID. */
 	texts: Record<string, Inline[]>;
+	/** Of the steps, by their ID. Everybody sees them, so they must not give anything away. */
+	steps?: Record<string, string>;
 };
 /** The articles are written and approved in this language. The others are translations. */
 export const ORIGINAL: Locale = 'ja';
 
-export type Article = {
+type Content = {
 	id: string;
-	view: 'G01';
-	place: GuidePlace;
 	revision: number;
 	/** Shown first, and alone where the article is only announced. */
 	summary: Extract<Block, { kind: 'text' }>;
 	sections: Section[];
 	words: ArticleWords[];
 };
+export type GuideArticle = Content & { view: 'G01'; place: GuidePlace };
+export type WorldArticle = Content & {
+	view: 'G14';
+	topic: WorldTopic;
+	/** IDs in order. A reader who chooses one gets the ones before it too. How many there are is up to the article. */
+	steps: string[];
+};
+export type Article = GuideArticle | WorldArticle;
 
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const ENTITY_ID = /^[1-9][0-9]{0,15}$/;
@@ -71,14 +86,21 @@ const isRef = (ref: EntityRef) => ENTITY_TYPES.includes(ref.type) && ENTITY_ID.t
 export function problemsOf(article: Article): string[] {
 	const problems = new Set<string>();
 	const blocks: Block[] = [article.summary, ...article.sections.flatMap((s) => s.blocks)];
-	const ids = [article.id, ...article.sections.map((s) => s.id), ...blocks.map((b) => b.id)];
+	const ids = [article.id, ...article.sections.map((s) => s.id), ...blocks.map((b) => b.id), ...(article.view === 'G14' ? article.steps : [])];
 	if (ids.some((id) => !ID.test(id))) problems.add('invalid_id');
 	if (new Set(ids).size < ids.length) problems.add('id_used_twice');
-	if (!GUIDE_PLACES.includes(article.place)) problems.add('unknown_place');
+	if (article.view === 'G01' ? !GUIDE_PLACES.includes(article.place) : article.view !== 'G14' || !WORLD_TOPICS.includes(article.topic))
+		problems.add('unknown_place');
+	const steps = article.view === 'G14' ? article.steps : [];
+	const used = article.sections.flatMap((s) => (s.step === undefined ? [] : [s.step]));
+	// Never shown, or shown to everybody: both would be found too late.
+	if (used.some((s) => !steps.includes(s))) problems.add('unknown_step');
+	if (steps.some((s) => !used.includes(s))) problems.add('step_without_section');
 	if (article.summary.kind !== 'text') problems.add('summary_is_no_text');
 
 	const isFact = ({ about, field }: FactRef) => isRef(about) && Object.hasOwn(FACT_FIELDS, field) && FACT_FIELDS[field] === about.type;
 	for (const b of blocks) {
+		if (b.kind !== 'fact' && typeof b.confirmed !== 'boolean') problems.add('not_said_whether_confirmed');
 		if (b.kind === 'text') {
 			if (!b.rests.every((r) => isFact(r.fact))) problems.add('invalid_fact');
 		} else if (b.kind === 'fact') {
@@ -94,7 +116,7 @@ export function problemsOf(article: Article): string[] {
 	if (new Set(article.words.map((w) => w.locale)).size < article.words.length) problems.add('language_used_twice');
 	// Words for an older revision can belong to another structure.
 	for (const w of article.words.filter((w) => w.revision === article.revision && w.approval === 'approved')) {
-		const said = [w.title, ...article.sections.map((s) => w.titles[s.id])];
+		const said = [w.title, ...article.sections.map((s) => w.titles[s.id]), ...steps.map((s) => w.steps?.[s])];
 		if (said.some((t) => !t?.trim()) || texts.some((id) => !w.texts[id]?.length)) problems.add('words_missing');
 		if (Object.keys(w.texts).some((id) => !texts.includes(id))) problems.add('words_without_block');
 		const parts = Object.values(w.texts).flat();
@@ -106,14 +128,15 @@ export function problemsOf(article: Article): string[] {
 }
 
 /** An article as readers may get it: approved words only. */
-export type PublishedArticle = Article & {
+export type Published<A extends Article> = A & {
 	/** Languages with a translation that is not one of this revision. */
 	outdated: Locale[];
 };
+export type PublishedArticle = Published<Article>;
 /** null: the original of this revision is not approved. Nothing of the article may leave the server then. */
-export function publishedOf(article: Article): PublishedArticle | null {
+export function publishedOf<A extends Article>(article: A): Published<A> | null {
 	const words = article.words.filter((w) => w.approval === 'approved' && w.revision === article.revision);
 	if (!words.some((w) => w.locale === ORIGINAL)) return null;
 	const outdated = article.words.filter((w) => w.approval === 'approved' && w.revision < article.revision).map((w) => w.locale);
-	return { ...article, words, outdated };
+	return Object.assign({}, article, { words, outdated });
 }

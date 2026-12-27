@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Locale } from '../contracts/locales.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { ShownBlock } from '../server/editorial/guide.ts';
+	import type { ShownBlock } from '../server/editorial/show.ts';
 	import { quantityText } from '../display.ts';
 	import Aim from './Aim.svelte';
 	import CostOptions from './CostOptions.svelte';
@@ -16,12 +16,14 @@
 
 {#if block.kind === 'text'}
 	<p>{#each block.parts as part, i (i)}{#if typeof part === 'string'}<span {lang}>{part}</span>{:else}<TargetLink target={part.target} {page} />{/if}{/each}</p>
+	{#if !block.confirmed}<p class="note">{m.unconfirmed}</p>{/if}
 {:else if block.kind === 'in_review'}
 	<p class="unknown">{m.inReview[block.because]}</p>
 {:else if block.kind === 'quest_connection'}
 	<p class="part">{m.story}</p>
 	<p><TargetLink target={block.from} {page} /> → <TargetLink target={block.to} {page} /></p>
 	<p class="note">{m.storyNote}</p>
+	{#if !block.confirmed}<p class="note">{m.orderUnconfirmed}</p>{/if}
 {:else}
 	<p class="part"><TargetLink target={block.about} {page} /> – {m.field[block.field]}</p>
 	{#if value === null}
