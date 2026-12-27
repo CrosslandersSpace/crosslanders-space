@@ -1,7 +1,7 @@
 /**
  * Lists the parts of articles that an editor has to read again before a product export is shown.
  * Reads two things and writes nothing. It prints IDs and codes, never words of an article or of the game.
- * Exit code: 0 nothing to read, 1 something to read or an article with a mistake, 2 the export is not accepted, 64 wrong use.
+ * Exit code: 0 nothing to read again (there may be new information), 1 something to read or an article with a mistake, 2 the export is not accepted, 64 wrong use.
  */
 import { readFile, stat } from 'node:fs/promises';
 import { problemsOf, type Article } from '../../src/lib/contracts/articles.ts';
@@ -17,6 +17,7 @@ const REASONS = {
 	text_gone: 'a text of the game is not in the export, or withheld in it; the site cannot tell and still shows the part',
 	changed: 'the fact is another one than when the article was approved; the part is not shown',
 	gone: 'the record is not in the export; the part is not shown',
+	new_information: 'the export says more of the fact than when it was written; nothing that it said is different, and the part stays',
 	name_gone: 'a thing in the text is not in the export; the text shows it as not confirmed'
 };
 
@@ -57,9 +58,17 @@ Without either it takes the invented samples of this repository, drafts included
 	const found = await blocksToReview(sound, createMemorySource(projection), texts);
 	for (const { id, problems } of mistakes) console.log(`${/^[a-z0-9-]+$/.test(id) ? id : 'an article without a valid ID'}: ${problems.join(', ')}`);
 	for (const { article, block, because, sources } of found)
-		console.log(`${article} ${block}: ${because}${sources ? `, source ${sources.join(', ')}` : ''} (${REASONS[because]})`);
-	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${found.length} parts to read again.`);
-	return mistakes.length + found.length > 0 ? 1 : 0;
+		console.log([
+			`${article} ${block}: ${because} (${REASONS[because]})`,
+			...(sources ?? []).flatMap(({ source, changed, added }) => [
+				...(changed.length > 0 ? [`  source ${source} changed: ${changed.join(', ')}`] : []),
+				...(added.length > 0 ? [`  source ${source} new: ${added.join(', ')}`] : [])
+			])
+		].join('\n'));
+	const more = found.filter((b) => b.because === 'new_information').length;
+	const again = found.length - more;
+	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${again} parts to read again, ${more} with new information only.`);
+	return mistakes.length + again > 0 ? 1 : 0;
 }
 
 process.exitCode = await run(process.argv.slice(2));

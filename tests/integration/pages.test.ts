@@ -45,6 +45,7 @@ import { load as loadSearch } from '../../src/routes/[locale]/search/+page.serve
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
+import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
@@ -294,6 +295,32 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 }
 
 describe('the store and the memory give the same pages', () => {
+	it('and judge alike what became of the facts in an article', async () => {
+		// Each release once, whatever the number of cases with it.
+		const seen = new Map<string, string>();
+		for (const when of ['first', 'next'] as const) {
+			for (const [projection, cases] of Map.groupBy(FACT_CHANGES, (c) => c[when])) {
+				await publish(projection);
+				const memory = createMemorySource(projection);
+				const reader = createStoreReader(async () => visitor(db));
+				await reader.read(async (source) => {
+					for (const c of cases) {
+						if (when === 'first') {
+							seen.set(c.name, (await seenOf(source, c))!);
+							expect(seen.get(c.name), c.name).toBe(await seenOf(memory, c));
+						} else {
+							const found = await judge(source, c, seen.get(c.name)!);
+							expect(found, c.name).toMatchObject(wantedOf(c));
+							expect(found, c.name).toEqual(await judge(memory, c, seen.get(c.name)!));
+						}
+					}
+				});
+				await reader.close();
+			}
+		}
+		expect(seen.size).toBe(FACT_CHANGES.length);
+	}, 120_000);
+
 	it('of an imported package, in every language', async () => {
 		const projection = await imported();
 		await publish(projection);
