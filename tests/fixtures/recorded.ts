@@ -80,4 +80,9 @@ export function withRecorded(f: Fixture): void {
 		place: claim('confirmed_source', { place_type: 'landmark', name_key: 'IntMillName', name_count: 3 }, ['which_place_has_which_name_not_given'], 'resolved')
 	});
 	d.quests![0]!.member_gate = claim('candidate', { gate: 'cozy_club_member', basis: 'objective_name' }, ['name_of_objective_only'], 'resolved');
+	const event = (festival: Row | null, reason: string) =>
+		claim('candidate', { treated_as: 'festival_quest', treated_as_state: 'confirmed_source', festival, dates: null }, [reason]);
+	const festival = { progression_id: 51, state: 'candidate', basis: 'announcement_icon', reference_state: 'resolved' };
+	d.quests![0]!.event = event(festival, 'festival_by_icon_dates_not_in_config');
+	d.quests![1]!.event = event(null, 'festival_quest_by_client_which_and_dates_not_in_config');
 }

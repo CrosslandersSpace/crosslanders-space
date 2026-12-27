@@ -46,7 +46,10 @@ export const recordedEn = {
 	landmarks: 'Location and facilities of these places were not read yet. The page of each place says what is known about discovering it.',
 	member: 'Membership',
 	memberGate: { cozy_club_member: 'An objective is named as a check of the Cozy Club membership.' },
-	memberOpen: 'What the game checks is not confirmed.'
+	memberOpen: 'What the game checks is not confirmed.',
+	special: 'Special activity',
+	specialSaid: 'The game handles this quest like a festival quest. It does the same for other special activities.',
+	likelyFestival: 'Likely festival'
 };
 
 export const recordedJa: typeof recordedEn = {
@@ -88,5 +91,8 @@ export const recordedJa: typeof recordedEn = {
 	landmarks: 'これらの場所の位置と施設は、まだ読み取っていません。発見の方法について分かっていることは、各ページに記載しています。',
 	member: '会員',
 	memberGate: { cozy_club_member: '目標の1つに、Cozy Clubの会員かどうかの確認を示す名前が付いています。' },
-	memberOpen: 'ゲームが何を確認するかは未確認です。'
+	memberOpen: 'ゲームが何を確認するかは未確認です。',
+	special: '特別な活動',
+	specialSaid: 'ゲームはこのクエストを、祭典のクエストと同じように扱います。祭典以外の特別な活動も、同じ扱いです。',
+	likelyFestival: '推定される祭典'
 };

@@ -14,7 +14,7 @@ const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(
 /** An export from before all of these. */
 const older = changed((copy) => {
 	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
-		for (const field of ['purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
+		for (const field of ['purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
 		if (e.type === 'guild_role') delete e.items;
 		delete e.festival?.period;
 	}
@@ -96,6 +96,11 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		for (const words of [r.memberGate.cozy_club_member, r.memberOpen, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
 		expect((await main(`/${locale}/guide/quests/83`)).text).not.toContain(`${r.member}:`);
 	});
+	it('a quest of a special activity names a festival only if there is one, as a candidate', async () => {
+		const [likely, open] = await Promise.all(['tasks/4', 'quests/5'].map(async (path) => line((await main(`/${locale}/guide/${path}`)).lines, r.special)));
+		for (const words of [r.specialSaid, r.likelyFestival, state.candidate, reason.festival_by_icon_dates_not_in_config]) expect(likely).toContain(words);
+		expect(open).toBe(`${r.special}: ${r.specialSaid} ${reason.festival_quest_by_client_which_and_dates_not_in_config}`);
+	});
 	it('an older release says that it does not have them', async () => {
 		const says = async (path: string, ...titles: string[]) => {
 			const { text } = await main(`/${locale}/${path}`, older);
@@ -104,7 +109,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		};
 		expect(await says('items/1', r.trade, r.cooperation, r.respawn)).not.toContain(r.marks);
 		await says('items/2', r.purchase);
-		await says('guide/tasks/4', r.member);
+		await says('guide/tasks/4', r.member, r.special);
 		// Said once above them all, not for each.
 		const activities = await says('guide/activities', r.period, r.friendship);
 		expect(activities.split(m.questMap.notInRelease('').slice(0, 12))).toHaveLength(2);

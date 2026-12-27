@@ -42,7 +42,11 @@ const FACTS: Record<string, object> = {
 		relations: [{ kind: 'speaks', others: [], withoutId: 1 }],
 		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] }
 	},
-	'4': { memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] } },
+	'4': {
+		memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] },
+		specialActivity: { state: 'candidate', value: { festival: to('progression', '8') }, reasons: ['festival_by_icon_dates_not_in_config'] }
+	},
+	'5': { specialActivity: { state: 'candidate', value: { festival: null }, reasons: ['festival_quest_by_client_which_and_dates_not_in_config'] } },
 	'7': { stations: [{ state: 'candidate', value: [to('item', '1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }] },
 	'9': {
 		beaconStates: {
@@ -89,7 +93,7 @@ const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
 	item: ['purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
 	recipe: ['stations'],
 	character: ['nature', 'relations', 'sameName'],
-	quest: ['memberGate'],
+	quest: ['memberGate', 'specialActivity'],
 	progression: ['beaconStates', 'friendLevels'],
 	guild_role: ['items'],
 	landmark: ['found', 'nameCount'],

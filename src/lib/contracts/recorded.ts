@@ -69,3 +69,8 @@ export type LandmarkFacts = {
 export const MEMBER_GATES = ['cozy_club_member'] as const;
 /** What the name of an objective says. Whether the game checks it is not known. */
 export type MemberGate = Claim<(typeof MEMBER_GATES)[number]>;
+/**
+ * The game client treats the quest as a festival quest, which it does with other activities too.
+ * `festival`: the likely one. null: none is known, and it need not be one. Dates are never given.
+ */
+export type SpecialActivity = Claim<{ festival: Target | null }>;

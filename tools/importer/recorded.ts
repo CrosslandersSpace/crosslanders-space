@@ -10,6 +10,7 @@ import type {
 	MemberGate,
 	ProgressionFacts,
 	RoleItems,
+	SpecialActivity,
 	Variant
 } from '../../src/lib/contracts/recorded.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
@@ -23,6 +24,7 @@ import type {
 	MemberGateSource,
 	PeriodSource,
 	ProgressionFactsSource,
+	QuestEventSource,
 	RespawnSource,
 	RoleItemsSource,
 	TextRefSource
@@ -206,5 +208,16 @@ export function recordedReader(resolver: Resolver) {
 		neverConfirmed(raw, where);
 		return claim(raw, [raw.gate, raw.basis], where, () => given(raw.gate, where));
 	};
-	return { item, progression, roleItems, period, activity, landmark, memberGate };
+	const specialActivity = (raw: QuestEventSource, isFestival: (id: number) => boolean): SpecialActivity => {
+		const where = 'quests[].event';
+		neverConfirmed(raw, where);
+		const { festival } = raw;
+		// Which festival is open must be said exactly where none is given.
+		if ((festival === null) !== raw.reasons.includes('festival_quest_by_client_which_and_dates_not_in_config') || (festival && !isFestival(festival.progression_id)))
+			throw new Rejected('value_contradicts_its_state', where);
+		return claim(raw, [raw.treated_as], where, () => ({
+			festival: festival && target(festival.reference_state, festival.progression_id, where, 'progression')
+		}));
+	};
+	return { item, progression, roleItems, period, activity, landmark, memberGate, specialActivity };
 }

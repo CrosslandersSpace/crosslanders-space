@@ -39,6 +39,12 @@ describe('the facts', () => {
 		]);
 		expect(get(projection, '11').respawn).toMatchObject([{ state: 'unknown', value: null }]);
 	});
+	it('name the festival of a special activity only where the export does', async () => {
+		const { projection } = await load();
+		const festival = { state: 'resolved', ref: { type: 'progression', id: '51' } };
+		expect(get(projection, '31').specialActivity).toEqual({ state: 'candidate', value: { festival }, reasons: ['festival_by_icon_dates_not_in_config'] });
+		expect(get(projection, String(fixture().datasets.quests![1]!.id)).specialActivity).toMatchObject({ value: { festival: null }, reasons: [OPEN] });
+	});
 	it('tell a record without a statement from an export without the field', async () => {
 		const { projection } = await load();
 		expect(get(projection, '12')).toMatchObject({ tradeMarks: null, purchaseCondition: null });
@@ -50,7 +56,7 @@ describe('the facts', () => {
 		expect(report.status).toBe('accepted');
 		for (const [id, fields] of Object.entries({
 			'11': ['tradeMarks', 'purchaseCondition', 'cooperation', 'respawn'],
-			'31': ['memberGate'],
+			'31': ['memberGate', 'specialActivity'],
 			'51': ['beaconStates', 'friendLevels'],
 			'71': ['items'],
 			'81': ['found', 'nameCount'],
@@ -120,6 +126,7 @@ describe('the facts', () => {
 
 type Change = (d: Fixture['datasets'], f: Fixture) => void;
 const NOW = 'confirmed_source';
+const OPEN = 'festival_quest_by_client_which_and_dates_not_in_config';
 describe('a package is held', () => {
 	it.each<[string, string, Change]>([
 		['a condition for buying', 'unknown_value', (d) => (d.items![0]!.purchase_condition[0].condition = { level: 2 })],
@@ -133,6 +140,9 @@ describe('a package is held', () => {
 		['another unit of a length', 'unknown_value', (d) => (d.festivals![0]!.period.lengths[0].unit = 'week')],
 		['a condition for discovering', 'unknown_value', (d) => (d.landmarks![0]!.discovery.condition = 'enter')],
 		['a known use of the box', 'unknown_value', (d) => (d.landmarks![0]!.discovery.box_use = 'discovery')],
+		['an activity of another kind', 'unknown_value', (d) => (d.quests![0]!.event.treated_as = 'int_new')],
+		['dates of an activity', 'unknown_value', (d) => (d.quests![0]!.event.dates = 1)],
+		['a confirmed activity', 'candidate_stated_as_confirmed', (d) => (d.quests![0]!.event.state = NOW)],
 		['a new kind of gate', 'unknown_value', (d) => (d.quests![0]!.member_gate.gate = 'level')],
 		['a tutorial that is called a tournament', 'unknown_value', (d) => (d.tutorials![0]!.activity.definition_kind = 'tournament')],
 		['confirmed marks', 'candidate_stated_as_confirmed', (d) => (d.items![0]!.trade_marks[0].state = NOW)],
@@ -148,6 +158,9 @@ describe('a package is held', () => {
 		expect(report.issues.map((i) => i.code)).toContain(code);
 	});
 	it.each<[string, string, Change]>([
+		['a festival that is no festival', 'value_contradicts_its_state', (d) => (d.quests![0]!.event.festival.progression_id = 11)],
+		['a festival that is said to be open', 'value_contradicts_its_state', (d) => (d.quests![0]!.event.reasons = [OPEN])],
+		['no festival and no word about it', 'value_contradicts_its_state', (d) => (d.quests![1]!.event.reasons = [])],
 		['a candidate without a value', 'value_contradicts_its_state', (d) => (d.tournaments![0]!.activity.participation.basis = null)],
 		['a value without a claim to one', 'value_contradicts_its_state', (d) => (d.items![0]!.trade_marks[0].state = 'not_observed')],
 		['a state that its list does not have', 'state_is_not_that_of_its_text', (d) => (d.progressions![0]!.beacon_states.states[1].shown_in[0].level = 0)],

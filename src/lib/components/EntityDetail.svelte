@@ -153,7 +153,8 @@
 					[m.questMap.days, entity.calendarGuidance === undefined],
 					[m.people.speakers, entity.speakers === undefined],
 					[m.details.recipes, entity.recipeUnlocks === undefined],
-					[m.recorded.member, entity.memberGate === undefined]
+					[m.recorded.member, entity.memberGate === undefined],
+					[m.recorded.special, entity.specialActivity === undefined]
 				])
 			: entity.type === 'item'
 				? titlesOf([
@@ -297,6 +298,18 @@
 			<li>
 				{m.recorded.member}: {entity.memberGate.value ? `${m.recorded.memberGate[entity.memberGate.value]}${m.systems.space}${m.recorded.memberOpen}` : ''}
 				<ClaimState claim={entity.memberGate} {page} />
+			</li>
+		{/if}
+		{#if entity.specialActivity?.value}
+			<li>
+				{m.recorded.special}: {m.recorded.specialSaid}
+				{#if entity.specialActivity.value.festival}
+					{m.recorded.likelyFestival}: <TargetLink target={entity.specialActivity.value.festival} {page} />
+					<ClaimState claim={entity.specialActivity} {page} />
+				{:else}
+					<!-- What was said is sure. Only what is open is left to say. -->
+					<span class="claim" data-state="unknown">{entity.specialActivity.reasons.map((r) => m.systems.reason[r]).join(m.systems.space)}</span>
+				{/if}
 			</li>
 		{/if}
 		{#if entity.refreshWords}

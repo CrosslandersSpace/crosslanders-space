@@ -461,6 +461,8 @@ export function project(
 	};
 	const knownOfProgressions = { beacon_states: fieldOf(source.progressions, 'beacon_states'), friend_levels: fieldOf(source.progressions, 'friend_levels') };
 	const hasMemberGate = fieldOf(source.quests, 'member_gate');
+	const hasEvent = fieldOf(source.quests, 'event');
+	const festivalIds = new Set(source.festivals.map((f) => f.progression_id));
 
 	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
 
@@ -669,6 +671,7 @@ export function project(
 			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
 			...details.quest(quest),
 			...later('memberGate', hasMemberGate, quest.member_gate, recorded.memberGate),
+			...later('specialActivity', hasEvent, quest.event, (own) => recorded.specialActivity(own, (id) => festivalIds.has(id))),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
 			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
 		});

@@ -1,7 +1,7 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
 import { MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
-import { count, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
-import { claimed, itemRef } from './claim-source.ts';
+import { count, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
+import { claimed, itemRef, referenceState } from './claim-source.ts';
 import { Rejected } from './problems.ts';
 
 /** What no file has said so far. A value there is news, so it holds the package. */
@@ -96,6 +96,23 @@ export const landmarkFacts = {
 
 export const memberGate = optional(claimed({ gate: nullable(oneOf(MEMBER_GATES)), basis: nullable(oneOf(['objective_name'])) }));
 
+/** The one thing that is settled is the word of the client. It is no festival by that alone. */
+export const questEvent = optional(
+	claimed({
+		treated_as: oneOf(['festival_quest']),
+		treated_as_state: oneOf(['confirmed_source']),
+		festival: nullable(
+			object({
+				progression_id: id,
+				state: oneOf(['candidate']),
+				basis: oneOf(['announcement_icon']),
+				reference_state: referenceState
+			})
+		),
+		dates: nothing
+	})
+);
+
 export type ItemFactsSource = { [K in keyof typeof itemFacts]: Decoded<(typeof itemFacts)[K]> };
 export type RespawnSource = Decoded<typeof respawn>;
 export type ProgressionFactsSource = { [K in keyof typeof progressionFacts]: Decoded<(typeof progressionFacts)[K]> };
@@ -103,5 +120,6 @@ export type RoleItemsSource = NonNullable<Decoded<typeof roleItems>>;
 export type PeriodSource = NonNullable<Decoded<typeof festivalPeriod>>;
 export type ActivitySource = NonNullable<Decoded<typeof tournamentActivity>> | NonNullable<Decoded<typeof tutorialActivity>>;
 export type LandmarkFactsSource = { [K in keyof typeof landmarkFacts]: Decoded<(typeof landmarkFacts)[K]> };
+export type QuestEventSource = NonNullable<Decoded<typeof questEvent>>;
 export type MemberGateSource = NonNullable<Decoded<typeof memberGate>>;
 export type TextRefSource = Decoded<typeof textRef>;

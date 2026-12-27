@@ -10,7 +10,7 @@ import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
-import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
+import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
 export const PROJECTION_VERSION = 25;
@@ -340,6 +340,7 @@ export type WebQuest = {
 	relations?: StatedRelation[];
 	/** What an objective is named for. null: the export says nothing about this quest. Absent: it has no such field. */
 	memberGate?: MemberGate | null;
+	specialActivity?: SpecialActivity | null;
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
 } & QuestCandidates;
