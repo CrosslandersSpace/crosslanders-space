@@ -313,7 +313,7 @@ describe('the filters of the lists', () => {
 				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
 				const filters = [
 					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
-					...ways.flatMap((by) => ['sample', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...ways.flatMap((by) => ['sample', 'a', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
 					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
 					'kind=role:nobody',
 					`q=${'x'.repeat(101)}`
