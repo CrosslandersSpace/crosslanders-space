@@ -265,6 +265,8 @@ With the two newest exports (schemas 54 and 61) on 27 December 2026, in an in-pr
 | Room | one of two releases withdrawn and removed | 4 seconds, the other one unchanged. The files stay as large as they were |
 | Address, certificate, output | `tests/contract/commands.test.ts`: other hosts, options and arguments; a server with a certificate that nobody vouches for or for another name gets no login. Every test of a command looks for the address in its output | refused, and nothing shown |
 
+Where each acceptance check of the architecture stands: [docs/v0-acceptance.md](docs/v0-acceptance.md).
+
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
 ## Before a deployment
