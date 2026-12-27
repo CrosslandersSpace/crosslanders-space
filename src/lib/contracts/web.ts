@@ -6,6 +6,7 @@
  */
 import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
+import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
 export const PROJECTION_VERSION = 14;
@@ -293,6 +294,12 @@ export type WebQuest = {
 		| { stage: number; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }[]
 		| null;
 	progressions: { target: Target; level: number }[];
+	/** What the quest guides through, stage by stage. null: it is no guidance. Absent: the export has no such field. */
+	guideSteps?: GuideSteps | null;
+	/** Words about days. null: there are none. Absent: the export has no such field. */
+	calendarGuidance?: CalendarGuidance | null;
+	/** Further connections that the quest states. Absent: the export has no such field. */
+	relations?: StatedRelation[];
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
 };

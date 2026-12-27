@@ -1,5 +1,6 @@
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
+import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { hasClientMarkup } from './markup.ts';
@@ -22,6 +23,8 @@ const WORDS = new Set<string>([
 	...web.THING_RELATIONS,
 	...web.NUMBER_SLOTS,
 	...web.QUEST_KINDS,
+	...QUEST_RELATION_KINDS,
+	...CALENDAR_EXPRESSIONS,
 	...web.PROGRESSION_KINDS,
 	...web.ACCEPT_CONDITIONS,
 	...web.REPEAT_RULES,
