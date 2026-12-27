@@ -337,11 +337,29 @@ Nothing is deployed. `cloudflare.config.ts` controls two things that a deploymen
 
 Still to be decided, because no setting in this repository controls it:
 
-- a limit for each caller. `/<language>/found` and `/<language>/names` are the largest answers, anybody can ask for them and they are never kept. With a release of 4,187 items on a development computer, over a single connection to the store: one takes 0.5 to 0.8 s; 8 at once are all answered within 5 s, and so is a page asked for meanwhile; of 16, 9 are answered and 7 get 503; of 24 `/found`, 10 are answered, 14 get 503, and the page asked for meanwhile got 503 after 5.2 s; of 24 `/names`, 8 are answered and 16 get 503, while the page was still answered after 3.3 s. The connections come back each time, so it lasts only as long as the calls do. More connections move this point and do not remove it;
+- the numbers of the limit for each caller, see below;
 - who may open real-time logs (`wrangler tail` and the dashboard): they can show addresses while somebody watches, and their documentation names no redaction;
 - logs, analytics and Logpush of the zone in front of the Worker, and any web analytics;
 - the statement and parameter logs of the database, which receives the text as a parameter;
 - where the records of failures go. While the logs are off, somebody sees them only with a real-time log. Workers Logs would keep them, but whether they can be kept without the address of the request was not looked into; the health answer needs no log.
+
+### A limit for each caller
+
+Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts` says how often one caller may, and `cloudflare.config.ts` declares it as two rate limiting bindings in the modes `store` and `store-kept`. Every other build has no limit. **The numbers are a proposal, not a decision.**
+
+| Count | For | Proposed |
+| --- | --- | --- |
+| `lists` | `/<language>/names` and `/<language>/found`, which only the scripts ask for. A page asks for one of them once, and only when the reader opens a list, chooses a file or narrows the results | 3 in 10 seconds |
+| `searches` | `/<language>/search` and `/<language>/items` with something to search for, every page of the results | 8 in 10 seconds |
+
+- **Why these.** Measured on a development computer with a release of 4,187 items and one connection to the store. Alone, all names take 0.55 s, all results 0.35 to 0.45 s, a search 0.2 s. A page that is asked for meanwhile waits for its turn, and gets 503 after 5 s: with 12 calls for all names at once, with 12 for the results of a search, with 40 searches. So what one caller may ask for in one period has to be clearly less than 5 s of work, for both counts together. With these numbers and 48 mixed calls of one caller at once, 11 were answered, 37 refused, and the page came after 3.2 to 3.7 s, three times out of three. With 4 and 10 it got 503 in two of three runs.
+- **It does not replace more connections.** Many callers at once reach the same point, each within the limit. Two periods can also meet.
+- **Only what is made is counted.** A kept page, the answer 304, and every page without a search cost nothing, also for a program that follows links: no view and no record is counted. It can come to a search through a link with a category, and `429` with `Retry-After` is what tells it to slow down.
+- **Who a caller is.** There are no accounts and no cookies, so only the address of the connection (`CF-Connecting-IP`, which Cloudflare sets) tells two callers apart. Of an IPv6 address it is the first half, because one device can have all addresses of the other half. The site stores and logs neither; the count gets a SHA-256 digest. This does not make it anonymous: who has the digest can try all addresses. Cloudflare's documentation advises against addresses, because many people can share one. That is why the limit is far above what one reader does, why it is over soon, and why the page says that others count too. As soon as there are accounts, a reader with one should be counted by it.
+- **What a refused caller gets.** 429, `Retry-After` and `no-store`, without a question to the store and without a record of a failure. A page says so in each of the 13 languages (`src/lib/messages-refused.ts`; no native speaker has read them yet). A script gets a short answer and leaves what the page shows as it is.
+- **A count that fails refuses nobody.** Without `CF-Connecting-IP` all callers share one count: a zone must not have the setting “Remove visitor IP headers” on.
+- **Documented by Cloudflare** ([Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), read on 2026-12-27): the period is 10 or 60 seconds; each location counts for itself; the count is approximate and more calls can get through; a refused call is not counted; bindings with the same `namespace_id` in one account share a count, so 1001 and 1002 must be used for nothing else.
+- **Assumed:** that a window ends at the latest after its period, which is what `Retry-After` says. The local runtime counts exactly and by the clock, and the tests rest on that; the real one was never used. No price is named on that page, and none was looked up in an account.
 
 ## Failures
 

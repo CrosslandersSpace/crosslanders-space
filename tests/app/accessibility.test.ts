@@ -16,6 +16,7 @@ import type { Section } from '../../src/lib/server/read-model/systems.ts';
 import type { Outage } from '../../src/lib/server/read-model/source.ts';
 import { csr } from '../../src/routes/+layout.ts';
 import { readerOf } from '../fixtures/guide.ts';
+import { refusedReader } from '../../src/lib/server/callers.ts';
 import { patchy } from '../fixtures/languages.ts';
 import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fixtures/html.ts';
 import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
@@ -137,7 +138,7 @@ const ADDRESSES = [
 const open = async (address: string) => {
 	const outage = /^(none|withdrawn|failed) /.exec(address)?.[1] as Outage | undefined;
 	const at = address.replace(/^\w+ /, '');
-	const data = outage ? withoutData(outage) : address.startsWith('long ') ? longReader() : address.startsWith('patchy ') ? readerOf(patchy) : undefined;
+	const data = outage ? withoutData(outage) : address.startsWith('refused ') ? refusedReader : address.startsWith('long ') ? longReader() : address.startsWith('patchy ') ? readerOf(patchy) : undefined;
 	return { at, ...(await openPage(at, data)) };
 };
 /** Lists of several pages. The last one asks for a page of a release that is gone. */
@@ -157,7 +158,7 @@ const PATCHY = [
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 const FIELDS = ['input', 'select', 'textarea'];
 
-describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /'])('the page %s', (address) => {
+describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /', 'refused /de/search?q=a', 'refused /ja/items?q=a'])('the page %s', (address) => {
 	it('has a title, one main heading, and headings in order that are not repeated in lists', async () => {
 		const { title, body } = await open(address);
 		expect(title.trim()).not.toBe('');

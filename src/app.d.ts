@@ -9,6 +9,8 @@ declare global {
 			outage?: Outage;
 			/** The record is withdrawn. */
 			notShown?: boolean;
+			/** The caller asks too often: the seconds to wait. */
+			wait?: number;
 		}
 		interface Locals {
 			data: Reader;
