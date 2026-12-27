@@ -5,7 +5,7 @@ import { createArticleSource } from './source.ts';
 /* Invented articles, to show and test what an article can do. Nobody has approved them: the pages call them samples. */
 
 const quest = (id: string): EntityRef => ({ type: 'quest', id });
-const words = (locale: ArticleWords['locale'], rest: Pick<ArticleWords, 'title' | 'titles' | 'texts'>, over: Partial<ArticleWords> = {}): ArticleWords => ({
+const words = (locale: ArticleWords['locale'], rest: Pick<ArticleWords, 'title' | 'titles' | 'texts' | 'steps'>, over: Partial<ArticleWords> = {}): ArticleWords => ({
 	locale,
 	revision: 2,
 	approval: 'approved',
@@ -19,12 +19,12 @@ export const sampleArticles: Article[] = [
 		view: 'G01',
 		place: 'village',
 		revision: 2,
-		summary: { id: 'sample-garden-summary', kind: 'text', rests: [] },
+		summary: { id: 'sample-garden-summary', kind: 'text', confirmed: true, rests: [] },
 		sections: [
 			{
 				id: 'sample-garden-steps',
 				blocks: [
-					{ id: 'sample-garden-first', kind: 'text', rests: [] },
+					{ id: 'sample-garden-first', kind: 'text', confirmed: true, rests: [] },
 					{ id: 'sample-garden-needs', kind: 'fact', fact: { about: quest('86'), field: 'quest.completion_requires' }, seen: 'given' },
 					{ id: 'sample-garden-accept', kind: 'fact', fact: { about: quest('86'), field: 'quest.accept_condition' }, seen: 'unknown' },
 					{ id: 'sample-garden-materials', kind: 'fact', fact: { about: { type: 'recipe', id: '7' }, field: 'recipe.materials' }, seen: 'given' }
@@ -37,10 +37,11 @@ export const sampleArticles: Article[] = [
 					{
 						id: 'sample-garden-old',
 						kind: 'text',
+						confirmed: true,
 						rests: [{ fact: { about: quest('81'), field: 'quest.accept_condition' }, seen: '{"state":"not_read","value":null}' }]
 					},
 					{ id: 'sample-garden-gone', kind: 'fact', fact: { about: quest('999'), field: 'quest.giver' }, seen: 'given' },
-					{ id: 'sample-garden-story', kind: 'quest_connection', relation: 'narrative_transition', from: quest('81'), to: quest('82') }
+					{ id: 'sample-garden-story', kind: 'quest_connection', confirmed: true, relation: 'narrative_transition', from: quest('81'), to: quest('82') }
 				]
 			}
 		],
@@ -73,9 +74,60 @@ export const sampleArticles: Article[] = [
 		view: 'G01',
 		place: 'wilderness',
 		revision: 2,
-		summary: { id: 'sample-draft-summary', kind: 'text', rests: [] },
+		summary: { id: 'sample-draft-summary', kind: 'text', confirmed: true, rests: [] },
 		sections: [],
 		words: [words('ja', { title: '下書きの見本', titles: {}, texts: { 'sample-draft-summary': ['未承認の文章です。'] } }, { approval: 'draft' })]
+	},
+	{
+		id: 'sample-tale',
+		view: 'G14',
+		topic: 'overview',
+		revision: 2,
+		steps: ['sample-tale-one', 'sample-tale-two'],
+		summary: { id: 'sample-tale-summary', kind: 'text', confirmed: true, rests: [] },
+		sections: [
+			{ id: 'sample-tale-land', blocks: [{ id: 'sample-tale-open', kind: 'text', confirmed: true, rests: [] }] },
+			{
+				id: 'sample-tale-middle',
+				step: 'sample-tale-one',
+				blocks: [
+					{ id: 'sample-tale-guess', kind: 'text', confirmed: false, rests: [] },
+					{ id: 'sample-tale-on', kind: 'quest_connection', confirmed: false, relation: 'narrative_transition', from: quest('81'), to: quest('83') }
+				]
+			},
+			{
+				id: 'sample-tale-end',
+				step: 'sample-tale-two',
+				blocks: [
+					{ id: 'sample-tale-last', kind: 'text', confirmed: true, rests: [] },
+					{ id: 'sample-tale-who', kind: 'fact', fact: { about: quest('82'), field: 'quest.accept_condition' }, seen: 'unknown' }
+				]
+			}
+		],
+		words: [
+			words('ja', {
+				title: '架空の世界の話',
+				titles: { 'sample-tale-land': '架空の土地', 'sample-tale-middle': '見本の中ほど', 'sample-tale-end': '見本の結び' },
+				steps: { 'sample-tale-one': '見本の前半まで', 'sample-tale-two': '見本の最後まで' },
+				texts: {
+					'sample-tale-summary': ['これは物語の記事の見本です。'],
+					'sample-tale-open': ['ここまでは誰でも読めます。'],
+					'sample-tale-guess': ['前半を選んだ人だけが読む文章です。', { term: { type: 'character', id: '3' } }, 'が出てきます。'],
+					'sample-tale-last': ['最後まで選んだ人だけが読む文章です。']
+				}
+			}),
+			words('en', {
+				title: 'The invented world',
+				titles: { 'sample-tale-land': 'An invented land', 'sample-tale-middle': 'The middle of the sample', 'sample-tale-end': 'The end of the sample' },
+				steps: { 'sample-tale-one': 'The first half of the sample', 'sample-tale-two': 'All of the sample' },
+				texts: {
+					'sample-tale-summary': ['This is a sample of an article about a story.'],
+					'sample-tale-open': ['Everybody can read this far.'],
+					'sample-tale-guess': ['Only who chose the first half reads this. ', { term: { type: 'character', id: '3' } }, ' is in it.'],
+					'sample-tale-last': ['Only who chose all of it reads this.']
+				}
+			})
+		]
 	}
 ];
 export const sampleArticleSource = createArticleSource(sampleArticles, true);

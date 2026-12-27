@@ -23,7 +23,8 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES } from '../../src/lib/contracts/web.ts';
-import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_PLACES, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
@@ -259,6 +260,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			article.words = article.words.slice(0, 1);
 			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
+			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
+				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
 	});

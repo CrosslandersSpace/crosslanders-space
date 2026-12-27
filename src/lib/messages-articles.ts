@@ -1,5 +1,5 @@
-import type { FactField, GuidePlace } from './contracts/articles.ts';
-import type { ShownBlock, TranslationState } from './server/editorial/guide.ts';
+import type { FactField, GuidePlace, WorldTopic } from './contracts/articles.ts';
+import type { ShownBlock, TranslationState } from './server/editorial/show.ts';
 
 /** Interface texts around the articles. The articles themselves are written and approved by the editors. */
 type ArticleMessages = {
@@ -22,6 +22,14 @@ type ArticleMessages = {
 	noValue: Record<'unknown' | 'not_read' | 'not_given', string>;
 	story: string;
 	storyNote: string;
+	unconfirmed: string;
+	orderUnconfirmed: string;
+	topic: Record<WorldTopic, string>;
+	worldNote: string;
+	howFar: string;
+	noSpoilers: string;
+	howFarNote: string;
+	allArticles: string;
 };
 export const articlesEn: ArticleMessages = {
 	places: {
@@ -63,7 +71,15 @@ export const articlesEn: ArticleMessages = {
 	fromData: 'From the current game data',
 	noValue: { unknown: 'Not confirmed', not_read: 'There is something, but it is not understood yet', not_given: 'Not stated in the game data' },
 	story: 'The story leads on',
-	storyNote: 'Said by the editors. No condition of the game.'
+	storyNote: 'Said by the editors. No condition of the game.',
+	unconfirmed: 'This part is not confirmed.',
+	orderUnconfirmed: 'Whether the story goes on in this order is not confirmed.',
+	topic: { overview: 'Overview', people: 'People', places: 'Places', spirits: 'Spirits', themes: 'Themes' },
+	worldNote: 'Written by the editors. The order of the parts is not an order stated by the game.',
+	howFar: 'How much of the story?',
+	noSpoilers: 'No spoilers',
+	howFarNote: 'Each choice includes the ones before it. Your choice is not saved.',
+	allArticles: 'All articles'
 };
 export const articlesJa: ArticleMessages = {
 	places: {
@@ -105,5 +121,13 @@ export const articlesJa: ArticleMessages = {
 	fromData: '現在のゲームデータより',
 	noValue: { unknown: '未確認', not_read: '記載はありますが、内容は未確認です', not_given: 'ゲームデータに記載がありません' },
 	story: '物語の続き',
-	storyNote: '編集者による案内です。ゲーム内の条件ではありません。'
+	storyNote: '編集者による案内です。ゲーム内の条件ではありません。',
+	unconfirmed: 'この部分は未確認です。',
+	orderUnconfirmed: '物語がこの順に続くかどうかは未確認です。',
+	topic: { overview: '概要', people: '人物', places: '地名', spirits: '精霊', themes: '物語のテーマ' },
+	worldNote: '編集者による記事です。掲載順は、ゲームが示す順序ではありません。',
+	howFar: '物語をどこまで表示しますか',
+	noSpoilers: 'ネタバレなし',
+	howFarNote: '選んだところより前の内容も表示します。選択は保存されません。',
+	allArticles: 'すべての記事'
 };
