@@ -22,7 +22,7 @@
 	<ul class="links">
 		{#each others as other, i (i)}
 			<li>
-				<TargetLink target={other.who} {page} />{#if other.who.state === 'resolved' && isTwin(other, all)}{" "}{page.m.systems.numberHere(other.who.ref.id)}{/if}:
+				<TargetLink target={other.who} {page} />{#if other.who.state === 'resolved' && isTwin(other, all)}{` ${page.m.systems.numberHere(other.who.ref.id)}`}{/if}:
 				{#each other.quests as quest, j (j)}{j > 0 ? page.m.search.between : ''}<TargetLink target={quest} {page} />{/each}
 			</li>
 		{/each}
