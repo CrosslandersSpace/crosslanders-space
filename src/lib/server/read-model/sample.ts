@@ -8,7 +8,7 @@ import type {
 } from '../../contracts/web.ts';
 import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
-import { withFacts } from './sample-recorded.ts';
+import { sampleItemTexts, withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
 
@@ -344,7 +344,8 @@ const records: WebProjection = {
 		{ label: 1, locale: 'ja', text: 'サンプル等級' },
 		{ label: 2, locale: 'en', text: 'Sample kind' },
 		{ label: 2, locale: 'ja', text: 'サンプル分類' },
-		...sampleDetailLabels
+		...sampleDetailLabels,
+		...sampleItemTexts
 	],
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: []

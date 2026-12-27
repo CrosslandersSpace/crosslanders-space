@@ -92,7 +92,11 @@ export const CLAIM_REASONS = [
 	'no_level_states_the_reward_of_the_table',
 	'recipient_only_stated_in_a_text',
 	'stated_level_differs_from_setting',
-	'default_dye_and_no_accept_condition'
+	'default_dye_and_no_accept_condition',
+	'festival_quest_by_client_which_and_dates_not_in_config',
+	'festival_by_icon_dates_not_in_config',
+	'use_only_stated_in_a_text',
+	'use_text_not_read'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 

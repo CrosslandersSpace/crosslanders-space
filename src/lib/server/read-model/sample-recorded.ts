@@ -1,14 +1,29 @@
 import type { ActivityPart } from '../../contracts/recorded.ts';
-import type { EntityRef, WebEntity } from '../../contracts/web.ts';
+import { NAME_GAP } from '../../contracts/name-gap.ts';
+import type { EntityRef, LabelRow, WebEntity } from '../../contracts/web.ts';
 
 /** Invented, like everything in `sample.ts`: the facts that exports got last, on the records that they are about. */
 const to = (type: EntityRef['type'], id: string) => ({ state: 'resolved', ref: { type, id } });
 const silent = (): ActivityPart => ({ state: 'not_observed', value: null, reasons: [] });
 const calm = { title: { state: 'resolved', label: 4 }, body: { state: 'resolved', label: 5 } } as const;
 
+/** Texts of items: one with a gap, one in English alone. */
+export const sampleItemTexts: LabelRow[] = [
+	{ label: 31, locale: 'en', text: 'Rub it on a sample stone.' },
+	{ label: 31, locale: 'ja', text: 'サンプルの石にこすり付ける。' },
+	{ label: 32, locale: 'en', text: `Takes ${NAME_GAP.en} hands.` },
+	{ label: 32, locale: 'ja', text: `${NAME_GAP.ja}人の手が必要。` },
+	{ label: 33, locale: 'en', text: 'It hums.' }
+];
+
 /** By ID. A record that is not here has null: the export says nothing about it. */
 const FACTS: Record<string, object> = {
 	'1': {
+		howToUse: [
+			{ state: 'candidate', value: { state: 'resolved', label: 31 }, reasons: ['use_only_stated_in_a_text'] },
+			{ state: 'confirmed_source', value: { state: 'resolved', label: 32 }, reasons: [] }
+		],
+		inspectTexts: [{ state: 'resolved', label: 33 }, { state: 'unavailable' }],
 		tradeMarks: [
 			{ settings: 1, claim: { state: 'candidate', value: ['not_tradable'], reasons: ['name_of_tag_only'] } },
 			{ settings: 2, claim: { state: 'candidate', value: ['tradable'], reasons: ['name_of_tag_only'] } }
@@ -42,7 +57,11 @@ const FACTS: Record<string, object> = {
 		relations: [{ kind: 'speaks', others: [], withoutId: 1 }],
 		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] }
 	},
-	'4': { memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] } },
+	'4': {
+		memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] },
+		specialActivity: { state: 'candidate', value: { festival: to('progression', '8') }, reasons: ['festival_by_icon_dates_not_in_config'] }
+	},
+	'5': { specialActivity: { state: 'candidate', value: { festival: null }, reasons: ['festival_quest_by_client_which_and_dates_not_in_config'] } },
 	'7': { stations: [{ state: 'candidate', value: [to('item', '1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }] },
 	'9': {
 		beaconStates: {
@@ -86,10 +105,10 @@ const FACTS: Record<string, object> = {
 	}
 };
 const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
-	item: ['purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
+	item: ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
 	recipe: ['stations'],
 	character: ['nature', 'relations', 'sameName'],
-	quest: ['memberGate'],
+	quest: ['memberGate', 'specialActivity'],
 	progression: ['beaconStates', 'friendLevels'],
 	guild_role: ['items'],
 	landmark: ['found', 'nameCount'],

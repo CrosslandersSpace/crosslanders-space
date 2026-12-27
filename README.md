@@ -204,6 +204,8 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - What the export calls connections is on the pages already, so it is only checked.
 - How the game itself has placed furniture in its set pieces is a count and always a candidate. It never reads as a rule or as something that players can do.
 - What the game client does with a value (the checks before something is handed in to a tournament, the points of an offering on its screen, the tests of a tutorial) is said as that: no rule of the server. The checks come all together or not at all, and a tutorial is confirmed only when every test was read. null means that nobody has read it.
+- What the game says about using an item, and when one looks at it, is shown as words of the game, never as our description. Many items share such a text, so it is stored once, as a word (`label`). A candidate means that only the text states a use. A text that the page has as the description already is not repeated. None of this is in the search.
+- A quest that the game client treats as a festival quest is said to be treated so, not to be one: the client does it with other activities too. A festival is named only where the export has a likely one, always as a candidate, and never with dates. A quest without the field is not said to be always there.
 - Where only a text of the game says for whom an offering is, the page says that. If its level is not the one of the settings, both are shown and nothing is corrected. The level that seems to give an emote is joined to it by names alone: always a candidate, else the package is held.
 
 ### Sources, uses and stations

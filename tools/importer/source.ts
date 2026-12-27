@@ -45,7 +45,7 @@ import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
-import { memberGate, progressionFacts } from './recorded-source.ts';
+import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
 import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
@@ -288,6 +288,7 @@ const quests = object({
 	speaker_refs: speakerRefs,
 	...questCandidates,
 	member_gate: memberGate,
+	event: questEvent,
 	connections: questConnections,
 	states: optional(
 		object({
@@ -511,7 +512,8 @@ const shops = object({
 	)
 });
 
-const glossary = object({ key, group: ignored });
+/** Left out of `item_texts`: what was read out of a text, in codes. The items lead to the text itself. */
+const glossary = object({ key, group: ignored, item_texts: optional(ignored) });
 
 const ownerId: Decoder<string> = (v, at, ctx) =>
 	typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx);

@@ -2,6 +2,11 @@ import { statesEn, statesJa } from './messages-states.ts';
 
 /** Interface texts about facts that the export got later: marks, conditions, states, lengths, activities. Our own words. */
 export const recordedEn = {
+	/** Heading for texts of the game. */
+	howToUse: 'How to use it, in the words of the game',
+	inspect: 'Texts for looking at it',
+	inspectWhen: 'When the game shows this text is not confirmed.',
+	inspectOpen: 'When the game shows which of these texts, and whether it shows all of them, is not confirmed.',
 	/** Behind the ways to buy an item. */
 	purchase: 'Condition for buying it',
 	/** Heading for the tags of an item. */
@@ -46,10 +51,17 @@ export const recordedEn = {
 	landmarks: 'Location and facilities of these places were not read yet. The page of each place says what is known about discovering it.',
 	member: 'Membership',
 	memberGate: { cozy_club_member: 'An objective is named as a check of the Cozy Club membership.' },
-	memberOpen: 'What the game checks is not confirmed.'
+	memberOpen: 'What the game checks is not confirmed.',
+	special: 'Special activity',
+	specialSaid: 'The game handles this quest like a festival quest. It does the same for other special activities.',
+	likelyFestival: 'Likely festival'
 };
 
 export const recordedJa: typeof recordedEn = {
+	howToUse: 'ゲーム内での使い方の説明',
+	inspect: '調べたときの文章',
+	inspectWhen: 'この文章がいつ表示されるかは未確認です。',
+	inspectOpen: 'どの文章がいつ表示されるか、すべて表示されるかは未確認です。',
 	purchase: '購入の条件',
 	marks: '取引と協力についてのタグ',
 	trade: '取引',
@@ -88,5 +100,8 @@ export const recordedJa: typeof recordedEn = {
 	landmarks: 'これらの場所の位置と施設は、まだ読み取っていません。発見の方法について分かっていることは、各ページに記載しています。',
 	member: '会員',
 	memberGate: { cozy_club_member: '目標の1つに、Cozy Clubの会員かどうかの確認を示す名前が付いています。' },
-	memberOpen: 'ゲームが何を確認するかは未確認です。'
+	memberOpen: 'ゲームが何を確認するかは未確認です。',
+	special: '特別な活動',
+	specialSaid: 'ゲームはこのクエストを、祭典のクエストと同じように扱います。祭典以外の特別な活動も、同じ扱いです。',
+	likelyFestival: '推定される祭典'
 };

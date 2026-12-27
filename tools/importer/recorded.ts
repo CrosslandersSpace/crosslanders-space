@@ -10,6 +10,7 @@ import type {
 	MemberGate,
 	ProgressionFacts,
 	RoleItems,
+	SpecialActivity,
 	Variant
 } from '../../src/lib/contracts/recorded.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
@@ -23,6 +24,7 @@ import type {
 	MemberGateSource,
 	PeriodSource,
 	ProgressionFactsSource,
+	QuestEventSource,
 	RespawnSource,
 	RoleItemsSource,
 	TextRefSource
@@ -52,7 +54,11 @@ export function recordedReader(resolver: Resolver) {
 	/** Settings that say the same need no line each. */
 	const distinct = <T>(claims: T[]) => claims.filter((c, i) => claims.findIndex((o) => JSON.stringify(o) === JSON.stringify(c)) === i);
 
-	const item = (raw: ItemFactsSource, resource: { raw: RespawnSource } | null, known: KnownItemFacts): ItemFacts => ({
+	const textOf = ({ text_key, reference_state }: TextRefSource, where: string, words: (key: string) => LabelRef): LabelRef => {
+		if ((text_key === null) !== (reference_state === 'unavailable')) throw new Rejected('reference_contradicts_its_state', where);
+		return text_key === null ? { state: 'unavailable' } : words(text_key);
+	};
+	const item = (raw: ItemFactsSource, resource: { raw: RespawnSource } | null, known: KnownItemFacts, words: (key: string) => LabelRef): ItemFacts => ({
 		...later('purchaseCondition', known.purchase_condition, raw.purchase_condition, (all) =>
 			distinct(all.map((c) => never(c, [c.condition], 'items[].purchase_condition[]')))
 		),
@@ -71,7 +77,18 @@ export function recordedReader(resolver: Resolver) {
 			})
 		),
 		...(resource &&
-			later('respawn', known.respawn, resource.raw, (all) => distinct(all.map((c) => never(c, [c.interval], 'resources[].respawn[]')))))
+			later('respawn', known.respawn, resource.raw, (all) => distinct(all.map((c) => never(c, [c.interval], 'resources[].respawn[]'))))),
+		...later('howToUse', known.how_to_use, raw.how_to_use, (all) =>
+			distinct(
+				all.map((c) => {
+					const where = 'items[].how_to_use[]';
+					return claim(c, [c.text_key], where, () => textOf(c, where, words));
+				})
+			)
+		),
+		...later('inspectTexts', known.inspect_texts, raw.inspect_texts, (all) =>
+			distinct(all.flatMap((c) => c.texts.map((t) => textOf(t, 'items[].inspect_texts[]', words))))
+		)
 	});
 
 	/** `texts`: the lists of the same record, which the states must repeat. */
@@ -206,5 +223,16 @@ export function recordedReader(resolver: Resolver) {
 		neverConfirmed(raw, where);
 		return claim(raw, [raw.gate, raw.basis], where, () => given(raw.gate, where));
 	};
-	return { item, progression, roleItems, period, activity, landmark, memberGate };
+	const specialActivity = (raw: QuestEventSource, isFestival: (id: number) => boolean): SpecialActivity => {
+		const where = 'quests[].event';
+		neverConfirmed(raw, where);
+		const { festival } = raw;
+		// Which festival is open must be said exactly where none is given.
+		if ((festival === null) !== raw.reasons.includes('festival_quest_by_client_which_and_dates_not_in_config') || (festival && !isFestival(festival.progression_id)))
+			throw new Rejected('value_contradicts_its_state', where);
+		return claim(raw, [raw.treated_as], where, () => ({
+			festival: festival && target(festival.reference_state, festival.progression_id, where, 'progression')
+		}));
+	};
+	return { item, progression, roleItems, period, activity, landmark, memberGate, specialActivity };
 }
