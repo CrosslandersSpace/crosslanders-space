@@ -376,7 +376,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`jsonb_build_object('id', e.entity_id, 'emote', coalesce(e.systems ? 'emote', false), 'classes', (
 					select ${array(`jsonb_build_object('kind', c.value -> 'kind', 'label', c.value #> '{label,label}')`, 'c.n')}
 					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
-					where c.value #>> '{label,state}' = 'resolved'
+					where c.value #> '{label,label}' is not null
 				))`,
 				'e.position',
 				'from game.entity e where e.release_id = $1 and e.entity_type = $2',

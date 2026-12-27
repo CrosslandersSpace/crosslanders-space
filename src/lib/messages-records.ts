@@ -54,6 +54,7 @@ export const recordsEn = {
 	/** The whole is not known. */
 	counted: (axis: string, yes: number) => `${axis}: ${yes}`,
 	restOf: (no: string, count: number, none: number) => `${no}: ${count}, nothing noted: ${none}`,
+	notCounted: (n: number) => `Not counted, because the name is not shown: ${n}`,
 	/** Between two sentences. */
 	stop: '. ',
 	under: (percent: string) => `under ${percent}`,
@@ -62,7 +63,7 @@ export const recordsEn = {
 		loading: 'The names are being loaded.',
 		noNames: 'The names cannot be loaded right now. The things are called by their number, categories cannot be chosen, and how many there are in all is not known.',
 		share: 'Share collected',
-		shareNote: 'Counted among all things of the present game data that the choice of type and category leaves. Not every one of them has to be obtainable. Things about which nothing is noted are not counted as missing.',
+		shareNote: 'Counted among all things of the present game data that the choice of type and category leaves. Not every one of them has to be obtainable. Things about which nothing is noted are not counted as missing. Things whose name is not shown on this site are not counted at all.',
 		filter: 'Narrow my records',
 		type: 'Type',
 		types: { item: 'Items', recipe: 'Recipes' } satisfies Record<RecordType, string>,
@@ -121,7 +122,12 @@ export const recordsEn = {
 		cancelled: 'Nothing was changed.'
 	},
 	recipe: 'Recipe',
-	/** A thing that has no name here. */
+	/** Also on the other pages. */
+	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
+	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
+	shownIn: 'shown in',
+	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
+	/** The names are not loaded. */
 	number: (id: string) => `Number ${id}`,
 	goneThing: (id: string) => `Number ${id} (not in the present game data)`
 };
@@ -169,6 +175,7 @@ export const recordsJa: typeof recordsEn = {
 	share: (axis, yes, total, percent) => `${axis}: ${total}件中${yes}件${percent === null ? '' : ` (${percent})`}`,
 	counted: (axis, yes) => `${axis}: ${yes}件`,
 	restOf: (no, count, none) => `${no}: ${count}件、未入力: ${none}件`,
+	notCounted: (n) => `名称を表示していないため、数えていないもの: ${n}件`,
 	stop: '。',
 	under: (percent) => `${percent}未満`,
 	overview: {
@@ -176,7 +183,7 @@ export const recordsJa: typeof recordsEn = {
 		loading: '名称を読み込んでいます。',
 		noNames: '現在、名称を読み込めません。対象は番号で表示します。分類は選べず、全体の件数も分かりません。',
 		share: '収集の割合',
-		shareNote: '現在のゲームデータにある対象のうち、選んだ種類と分類に当てはまるものすべてに対する割合です。すべてが入手できるとは限りません。未入力の対象は、持っていないものとして数えません。',
+		shareNote: '現在のゲームデータにある対象のうち、選んだ種類と分類に当てはまるものすべてに対する割合です。すべてが入手できるとは限りません。未入力の対象は、持っていないものとして数えません。このサイトで名称を表示していない対象は、全体の件数にも含めません。',
 		filter: '自分の記録を絞り込む',
 		type: '種類',
 		types: { item: 'アイテム', recipe: 'レシピ' },
@@ -235,6 +242,10 @@ export const recordsJa: typeof recordsEn = {
 		cancelled: '何も変更しませんでした。'
 	},
 	recipe: 'レシピ',
+	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
+	namelessLabel: (n) => `名称未確認(分類 ${n})`,
+	shownIn: '表示言語:',
+	withheldThing: (id) => `番号 ${id} (名称は表示していません)`,
 	number: (id) => `番号 ${id}`,
 	goneThing: (id) => `番号 ${id} (現在のゲームデータにはありません)`
 };

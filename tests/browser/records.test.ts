@@ -279,6 +279,37 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toContainEqual({ type: 'item', id: '999999', obtained: true, favorite: true });
 	}, PATIENCE);
 
+	it('are listed without the name that is not for readers, and with the language of one in another', async () => {
+		const tab = await newTab();
+		// As if the release had withheld one name and lacked the other in Japanese.
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{
+			const load = window.fetch;
+			window.fetch = async (...a) => {
+				const index = await (await load(...a)).json();
+				index.names.item = [['1', [], 'Reed in English', 'en']];
+				index.withheld.item = ['2'];
+				return new Response(JSON.stringify(index));
+			};
+		}` });
+		await at(tab, '/ja/items/collection');
+		await choose(tab, backup({ type: 'item', id: '1', owned: true }, { type: 'item', id: '2', owned: true }));
+		await says(tab, MESSAGES.ja.records.backup.added(2), 'facts');
+		expect(await tab.run(`document.querySelector('[data-part="facts"]').textContent`)).not.toContain(MESSAGES.ja.records.backup.gone(1));
+		await click(tab, '[data-part="apply"]');
+		await says(tab, MESSAGES.ja.records.backup.done);
+		await click(tab, '[data-part="all"] summary');
+		await says(tab, MESSAGES.ja.records.overview.found(2), 'found');
+		const j = MESSAGES.ja.records;
+		const rows = await tab.run<string[]>(`[...document.querySelectorAll('[data-part="rows"] > li')].map((li) => { li.querySelector('.own').remove(); return li.textContent; })`);
+		expect(rows).toEqual([`Reed in English\u00a0[${j.shownIn}\u00a0English]`, j.withheldThing('2')]);
+		expect(await tab.run(`[...document.querySelectorAll('[data-part="rows"] a')].map((a) => a.pathname).join()`)).toBe('/ja/items/1');
+		// One of the one that counts, not of two.
+		expect(await tab.run(`document.querySelector('[data-part="shares"]').textContent`)).toContain(j.share(j.axes.owned, 1, 1, '100%'));
+		expect(await tab.run(`document.querySelector('[data-records="overview"]').textContent`)).toContain(j.overview.shareNote);
+		await tab.run(`{ const e = document.querySelector('#own-state'); e.value = 'gone'; e.dispatchEvent(new Event('change', { bubbles: true })); }`);
+		await says(tab, j.overview.found(0), 'found');
+	}, PATIENCE);
+
 	it('are listed by number, with no share and no guess, if the names cannot be loaded', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/1');

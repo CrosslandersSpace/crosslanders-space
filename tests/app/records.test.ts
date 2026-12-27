@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup } from '../../src/lib/records/backup.ts';
 import { changed, type OwnRecord } from '../../src/lib/records/model.ts';
 import { answersOf, chosenOf, shareOf, thingsOf, thingsWith, type Choice } from '../../src/lib/records/overview.ts';
+import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { readNames } from '../../src/lib/server/names.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { patchy } from '../fixtures/languages.ts';
 import { DATABASE, openRecords, RecordError, STEPS, type RecordStore } from '../../src/lib/records/store.ts';
 
 const [MONDAY, TUESDAY, FRIDAY] = ['2030-01-07', '2030-01-08', '2030-01-11'].map((day) => `${day}T10:00:00.000Z`) as [string, string, string];
@@ -223,6 +229,7 @@ describe('what a reader has noted, among everything', () => {
 		language: 'en',
 		categories: [{ kind: 'rarity', name: 'Plain' }, { kind: 'food', name: 'Soup' }],
 		names: { item: [['1', [0], 'Reed'], ['2', [0, 1], 'Olda', 'ja'], ['3', []], ['4', [1], 'Bow']], recipe: [['1', [], 'Recipe: Reed']] },
+		withheld: { item: ['5'], recipe: [] },
 		emotes: ['4']
 	});
 	const mine = [
@@ -260,11 +267,44 @@ describe('what a reader has noted, among everything', () => {
 		expect(ids({ state: 'gone' }, null)).toEqual([]);
 		expect(ids({}, null)).toHaveLength(5);
 	});
+	it('has things whose name is not shown, which are not gone, and in no share', () => {
+		const five = item('5', { owned: true });
+		expect(chosenOf([...mine, five], things, free)).toContain(five);
+		expect(chosenOf([...mine, five], things, { ...free, state: 'gone' })).toEqual([item('99', { owned: true })]);
+		expect(thingsWith(things, 'owned', free)).not.toContainEqual(ref('5'));
+	});
 	it('never has a share that is more than it is, nor one of nothing', () => {
 		expect(shareOf({ yes: 1999, no: 0, none: 1 })).toBe(999);
 		expect(shareOf({ yes: 1, no: 0, none: 4000 })).toBe(0);
 		expect(shareOf({ yes: 0, no: 0, none: 0 })).toBeNull();
 		// The same thing twice in a collection is one thing.
 		expect(answersOf(mine, 'owned', [ref('1'), ref('1'), ref('3')])).toEqual({ yes: 1, no: 0, none: 1 });
+	});
+});
+
+describe('the names of everything', () => {
+	const names = (locale: Locale) => readNames(createMemorySource(patchy), locale);
+	it('are in the language of the reader, else in English, else in the first that has one', async () => {
+		const rowOf = async (locale: Locale) => (await names(locale)).names.item.find(([id]) => id === '2')!.slice(2);
+		expect(await rowOf('de')).toEqual(['Flickenlaterne']);
+		expect(await rowOf('ja')).toEqual(['Patchy Lantern', 'en']);
+		expect(await rowOf('en')).toEqual(['Patchy Lantern']);
+		// A recipe is called by what it makes.
+		expect((await names('fr')).names.recipe.find(([id]) => id === '7')!.slice(2)).toEqual(['Patchy Lantern', 'en']);
+	});
+	it('have what has none in any language, with its categories', async () => {
+		const { names: { item }, categories } = await names('en');
+		const [, places, ...name] = item.find(([id]) => id === '1')!;
+		expect(name).toEqual([]);
+		expect(places.map((i) => categories[i])).toEqual([{ kind: 'series', label: 8 }, { kind: 'series', label: 9 }]);
+	});
+	it.each(LOCALES)('have only the number of what has a withheld name, or makes such a thing (%s)', async (locale) => {
+		const withNames = {
+			...patchy,
+			entities: patchy.entities.map((e) => (e.id === '40' ? { ...sample.entities.find((s) => s.type === 'item' && s.id === '1')!, id: '40', nameWithheld: true as const } : e))
+		} as WebProjection;
+		const index = await readNames(createMemorySource(withNames), locale);
+		expect(index.withheld).toEqual({ item: ['40'], recipe: ['43'] });
+		expect(JSON.stringify({ ...index, withheld: null })).not.toMatch(/"4[03]"/);
 	});
 });

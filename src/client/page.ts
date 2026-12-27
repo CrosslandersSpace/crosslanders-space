@@ -1,3 +1,4 @@
+import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
 import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
 import { FIELDS, keyOf, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
@@ -45,9 +46,17 @@ export const wordsOf = (m: RecordMessages, notes: Notes | undefined): string =>
 /** `things`: null if the names could not be loaded, so that nobody can say what is gone. */
 export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {
 	const thing = things?.get(keyOf(ref));
-	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : things && !thing ? m.goneThing(ref.id) : m.number(ref.id);
+	const words = () => (!things ? m.number(ref.id) : !thing ? m.goneThing(ref.id) : thing.withheld ? m.withheldThing(ref.id) : m.nameless(ref.id));
+	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : words();
 	// A recipe has the name of what it makes, and an item can have the same number.
 	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);
+}
+
+/** Which language the name is in, if it is not that of the reader: as `ShownIn.svelte` has it. */
+export function shownIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement[] {
+	const language = things?.get(keyOf(ref))?.name?.language;
+	if (!language || language === document.documentElement.lang) return [];
+	return [element('small', {}, '\u00a0[', element('span', { className: 'raw' }, `${m.shownIn}\u00a0`), element('span', { lang: language }, LOCALE_NAMES[language]), ']')];
 }
 
 const percent = (tenths: number) => new Intl.NumberFormat(document.documentElement.lang, { style: 'percent', maximumFractionDigits: 1 }).format(tenths / 1000);

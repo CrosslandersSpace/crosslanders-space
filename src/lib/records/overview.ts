@@ -1,20 +1,32 @@
+import type { Locale } from '../contracts/locales.ts';
 import type { NameIndex } from '../contracts/names.ts';
 import { axesFor, keyOf, type OwnRecord, type RecordAxis, type RecordRef, type RecordType } from './model.ts';
 
 /** A thing of the present game data. */
-export type Thing = { ref: RecordRef; name: { text: string; language: string } | null; categories: readonly number[]; axes: readonly RecordAxis[] };
+export type Thing = {
+	ref: RecordRef;
+	name: { text: string; language: Locale } | null;
+	/** It has a name that is not for readers. It is here only to say that it is not gone: it is in no share and has no link. */
+	withheld: boolean;
+	categories: readonly number[];
+	axes: readonly RecordAxis[];
+};
 export type Things = ReadonlyMap<string, Thing>;
 
-export function thingsOf({ language, names, emotes }: NameIndex): Things {
+export function thingsOf({ language, names, withheld, emotes }: NameIndex): Things {
 	const unlockable = new Set(emotes);
 	return new Map(
-		(Object.keys(names) as RecordType[]).flatMap((type) =>
-			names[type].map(([id, categories, text, own]): [string, Thing] => {
+		(Object.keys(names) as RecordType[]).flatMap((type) => [
+			...names[type].map(([id, categories, text, own]): [string, Thing] => {
 				const ref: RecordRef = { type, id };
 				const name = text === undefined ? null : { text, language: own ?? language };
-				return [keyOf(ref), { ref, name, categories, axes: axesFor(type, type === 'item' && unlockable.has(id)) }];
+				return [keyOf(ref), { ref, name, withheld: false, categories, axes: axesFor(type, type === 'item' && unlockable.has(id)) }];
+			}),
+			...withheld[type].map((id): [string, Thing] => {
+				const ref: RecordRef = { type, id };
+				return [keyOf(ref), { ref, name: null, withheld: true, categories: [], axes: axesFor(type, false) }];
 			})
-		)
+		])
 	);
 }
 
@@ -61,5 +73,5 @@ export function chosenOf(records: readonly OwnRecord[], things: Things | null, {
 /** All things of the present data that have a question, as far as they are chosen. */
 export const thingsWith = (things: Things, axis: RecordAxis, { type, category }: Pick<Choice, 'type' | 'category'>): RecordRef[] =>
 	[...things.values()]
-		.filter((t) => t.axes.includes(axis) && (type === null || t.ref.type === type) && (category === null || t.categories.includes(category)))
+		.filter((t) => !t.withheld && t.axes.includes(axis) && (type === null || t.ref.type === type) && (category === null || t.categories.includes(category)))
 		.map((t) => t.ref);

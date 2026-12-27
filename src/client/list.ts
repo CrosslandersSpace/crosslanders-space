@@ -22,14 +22,16 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 	const shares = [...document.querySelectorAll<HTMLElement>('[data-share]')].map((place) => ({
 		place,
 		whole: place.dataset.share === 'whole',
+		uncounted: Number(place.dataset.uncounted),
 		things: rows.filter((r) => place.parentElement!.contains(r.place)).map((r) => r.ref)
 	}));
 	onShow((all) => {
 		const known = new Map(all.map((r) => [keyOf(r), r]));
 		for (const { ref, words } of rows) words.textContent = wordsOf(m, known.get(keyOf(ref)));
-		for (const { place, things, whole } of shares) {
+		for (const { place, things, whole, uncounted } of shares) {
 			const answers = AXES.map((axis) => ({ axis, answers: answersOf(all, axis, things) })).filter((a) => a.answers.yes + a.answers.no > 0);
-			place.replaceChildren(...answers.map((a) => element('li', {}, shareWords(m, a.axis, a.answers, whole))));
+			const lines = [...answers.map((a) => shareWords(m, a.axis, a.answers, whole)), ...(uncounted > 0 ? [m.notCounted(uncounted)] : [])];
+			place.replaceChildren(...lines.map((line) => element('li', {}, line)));
 			place.hidden = answers.length === 0;
 		}
 	});

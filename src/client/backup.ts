@@ -2,7 +2,7 @@ import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup, type 
 import { keyOf, type OwnRecord } from '../lib/records/model.ts';
 import { thingsOf, type Things } from '../lib/records/overview.ts';
 import { loadNames } from './names.ts';
-import { element, find, nameIn, problemOf, say, type Own } from './page.ts';
+import { element, find, nameIn, problemOf, say, shownIn, type Own } from './page.ts';
 
 /** Saving all records as a file, and taking one back. */
 export function connectBackup(root: HTMLElement, { m, store, records, show }: Own) {
@@ -79,7 +79,7 @@ export function connectBackup(root: HTMLElement, { m, store, records, show }: Ow
 				return element(
 					'fieldset',
 					{},
-					element('legend', {}, nameIn(m, things, c.ref)),
+					element('legend', {}, nameIn(m, things, c.ref), ...shownIn(m, things, c.ref)),
 					option('here', t.here(answer(c.here), when(c.hereChanged))),
 					option('file', t.inFile(answer(c.file), when(c.fileChanged)))
 				);

@@ -265,9 +265,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
-			const { names } = await both(`names ${locale}`, (s) => readNames(s, locale));
+			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
-				expect(names[type].map(([id]) => id)).toEqual(projection.entities.flatMap((e) => (e.type === type ? e.id : [])));
+				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type ? e.id : [])).sort());
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}

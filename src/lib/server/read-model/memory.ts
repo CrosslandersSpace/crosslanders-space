@@ -135,7 +135,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			published.entities.flatMap((e) => {
 				if (e.type !== type) return [];
 				const item = e.type === 'item' ? e : null;
-				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => (label.state === 'resolved' ? [{ kind, label: label.label }] : []));
+				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
 				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
 			}),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,

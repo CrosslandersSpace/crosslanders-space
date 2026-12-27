@@ -1,7 +1,7 @@
 import { FIELDS, inOrder, keyOf, type OwnRecord, type RecordAxis, type RecordType, type Step } from '../lib/records/model.ts';
 import { answersOf, chosenOf, thingsOf, thingsWith, type Answers, type Choice, type Things } from '../lib/records/overview.ts';
 import { loadNames } from './names.ts';
-import { element, find, nameIn, problemOf, say, shareWords, takeBack, wordsOf, type Own } from './page.ts';
+import { element, find, nameIn, problemOf, say, shareWords, shownIn, takeBack, wordsOf, type Own } from './page.ts';
 
 const PER_PAGE = 50;
 const AXES: RecordAxis[] = ['obtained', 'owned', 'unlocked', 'learned'];
@@ -45,8 +45,9 @@ export function connectOverview(root: HTMLElement, own: Own) {
 
 	function row(record: OwnRecord): HTMLElement {
 		const name = nameIn(m, things, record);
-		// What is gone has no page any more.
-		const gone = things !== null && !things.has(keyOf(record));
+		// What is gone has no page any more, and nothing leads to a thing whose name is not shown.
+		const thing = things?.get(keyOf(record));
+		const linked = !things || (thing && !thing.withheld);
 		const forget = element('button', { type: 'button', ariaLabel: t.forgetOne(name.textContent!) }, t.forget);
 		forget.addEventListener('click', async () => {
 			try {
@@ -63,7 +64,8 @@ export function connectOverview(root: HTMLElement, own: Own) {
 		return element(
 			'li',
 			{},
-			gone ? name : element('a', { href: root.dataset[record.type]! + record.id }, name),
+			linked ? element('a', { href: root.dataset[record.type]! + record.id }, name) : name,
+			...shownIn(m, things, record),
 			element('span', { className: 'own' }, element('span', {}, wordsOf(m, record)), forget)
 		);
 	}
@@ -100,9 +102,13 @@ export function connectOverview(root: HTMLElement, own: Own) {
 		things = index && thingsOf(index);
 		ready = true;
 		say(find(root, 'names'), index ? '' : t.noNames);
-		index?.categories.forEach(({ kind, name, language }, i) => {
-			const group = category.querySelector<HTMLOptGroupElement>(`[data-kind="${kind}"]`)!;
-			group.append(element('option', { value: String(i), lang: language ?? index.language }, name));
+		index?.categories.forEach((c, i) => {
+			const group = category.querySelector<HTMLOptGroupElement>(`[data-kind="${c.kind}"]`)!;
+			group.append(
+				'name' in c
+					? element('option', { value: String(i), lang: c.language ?? index.language }, c.name)
+					: element('option', { value: String(i) }, m.namelessLabel(c.label))
+			);
 			group.hidden = false;
 		});
 		category.disabled = !index;
