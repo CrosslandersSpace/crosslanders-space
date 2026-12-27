@@ -125,12 +125,18 @@ describe('a record whose name is not for readers', () => {
 });
 
 describe('a label without a name', () => {
-	it('has one number everywhere, and a place in the conditions that does not depend on it', async () => {
+	it('has its number in running text, none in a form, and is no choice if it could be taken for another one', async () => {
 		expect(words(await open('/en/items/1'))).toContain(m.labelNumbers('8, 9'));
 		expect(words(await open('/en/guide/crafting/43'))).toContain(m.unnamedLabel(8));
-		const options = elements(await open('/en/items'), 'option').map((o) => [o.attributes.value, textOf(o)]);
-		expect(options).toContainEqual(['series:~1', m.namelessLabel(8)]);
-		expect(options).toContainEqual(['series:~1.2', m.namelessLabel(9)]);
+		for (const address of ['/en/items', '/en/items?category=series%3A~1']) {
+			expect(words(await open(address)), address).toContain(m.namelessLabel);
+			expect(words(await open(address)), address).not.toMatch(/label \d/);
+		}
+		const items = await open('/en/items');
+		const options = elements(items, 'option').map((o) => o.attributes.value ?? '');
+		expect(options.filter((o) => o.startsWith('series:~'))).toEqual([]);
+		expect(words(items)).toContain(m.alikeLabels(2));
+		// The address goes on working, and says what is chosen.
 		const found = await open('/en/items?category=series%3A~1');
 		expect(hrefs(found).filter((h) => /\/items\/\d+/.test(h)).map((h) => h.split('?')[0])).toEqual(['/en/items/1']);
 	});

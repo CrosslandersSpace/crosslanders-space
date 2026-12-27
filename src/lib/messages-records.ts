@@ -151,7 +151,10 @@ export const recordsEn = {
 	recipe: 'Recipe',
 	/** Also on the other pages. */
 	nameless: (id: string) => `${capital(statesEn.nameUnknown)} (number ${id} on this site)`,
-	namelessLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
+	/** Without a number: that of a label changes with every release. */
+	namelessLabel: capital(statesEn.nameUnknown),
+	/** Below a field, about what it does not offer. */
+	alikeLabels: (n: number) => `Not offered, because without a confirmed name they cannot be told apart: ${n}`,
 	shownIn: 'shown in',
 	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
 	/** The names are not loaded. */
@@ -294,7 +297,8 @@ export const recordsJa: typeof recordsEn = {
 	},
 	recipe: 'レシピ',
 	nameless: (id) => `${statesJa.nameUnknown}(このサイトでの番号: ${id})`,
-	namelessLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
+	namelessLabel: statesJa.nameUnknown,
+	alikeLabels: (n) => `名称未確認で互いに区別できないため、選択肢に含めていないもの: ${n}件`,
 	shownIn: '表示言語:',
 	withheldThing: (id) => `番号 ${id} (名称は表示していません)`,
 	number: (id) => `番号 ${id}`,

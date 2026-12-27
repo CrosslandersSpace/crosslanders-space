@@ -9,6 +9,7 @@ import {
 import type { Place, ReadConditions } from '../../search-address.ts';
 import { entityKey } from './lists.ts';
 import type { PageTexts, Paging } from './read.ts';
+import type { NearName } from './near.ts';
 import type { Found, NameHit, NameQuery } from './search.ts';
 import type { PageSource, ResultFacts } from './source.ts';
 
@@ -29,6 +30,8 @@ export type SearchResult = NameHit & {
 export type ResultPage = Pick<ReadConditions, 'tooLong' | 'ignored'> & {
 	total: number;
 	results: SearchResult[];
+	/** If nothing was found: names that are written nearly like the text, without the other conditions. */
+	near: NearName[];
 	paging: Paging;
 	release: string;
 	/** A later page of another release was asked for. This is the first one of the present release. */
@@ -55,7 +58,7 @@ export async function readResults(
 	locale: Locale,
 	place: Place,
 	size = RESULTS_PER_PAGE
-): Promise<Pick<ResultPage, 'total' | 'results' | 'paging' | 'release' | 'restarted'> | null> {
+): Promise<Pick<ResultPage, 'total' | 'results' | 'near' | 'paging' | 'release' | 'restarted'> | null> {
 	const { release } = source.search;
 	// In another release everything can be on another page: going on would repeat or skip results.
 	const restarted = query !== null && place.page > 1 && place.release !== null && place.release !== release;
@@ -65,11 +68,13 @@ export async function readResults(
 		: { total: 0, hits: [] };
 	const pages = Math.max(1, Math.ceil(total / size));
 	if (page > pages) return null;
+	const near = query && query.text !== '' && total === 0 ? await source.search.near({ text: query.text, types: query.types, locale }) : [];
 	const facts = new Map((await source.resultFacts(hits.map((h) => h.ref))).map((f) => [entityKey(f.ref), f]));
 	return {
 		release,
 		restarted,
 		total,
+		near,
 		results: hits.map((hit) => resultOf(hit, facts.get(entityKey(hit.ref)))),
 		paging: { page, pages }
 	};

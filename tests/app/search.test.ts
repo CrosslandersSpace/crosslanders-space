@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
-import { searchKey } from '../../src/lib/contracts/search-key.ts';
+import { isUnspaced, plainKey, searchKey } from '../../src/lib/contracts/search-key.ts';
 import type { AcquisitionMethod, LabelRow, TextRow, WebItem } from '../../src/lib/contracts/web.ts';
 import {
 	MAX_TEXT,
@@ -77,27 +77,42 @@ describe('the search key', () => {
 		['  Reed\u3000 \tLamp ', 'reed lamp'],
 		['GROSS', 'groß'],
 		['ΛΟΓΟΣ', 'λογος'],
-		['가', '\u1100\u1161']
+		['가', '\u1100\u1161'],
+		['ランプ', 'らんぷ'],
+		['葦のランプ', '葦の ランプ'],
+		['ライト・ランプ', 'ライトランプ'],
+		['ラーメン', 'ラ−メン'],
+		['Mèche', 'Meche'],
+		['żółty', 'zolty'],
+		['IŞIK İni', 'isik ini'],
+		['Œuf', 'oeuf'],
+		['Baker’s “Oak”', 'baker\'s "oak"'],
+		['Night‑Lamp', 'night-lamp']
 	])('makes %j and %j equal', (a, b) => expect(searchKey(a)).toBe(searchKey(b)));
 
 	it.each([
-		['ランプ', 'らんぷ'],
 		['ガ', 'カ'],
+		// They tell words apart.
+		['ブーツ', 'ブツ'],
+		['キャラ', 'キヤラ'],
 		['灯', '燈'],
-		['Mèche', 'Meche'],
-		['żółty', 'zolty'],
+		['reed lamp', 'reedlamp'],
+		['국', '굳'],
 		['国', '國']
 	])('keeps %j and %j apart', (a, b) => expect(searchKey(a)).not.toBe(searchKey(b)));
 
-	it('follows Turkish for Turkish names only', () => {
-		expect(searchKey('IŞIK İni', 'tr')).toBe('ışık ini');
-		expect(searchKey('ILI')).toBe('ili');
+	it('is never empty for a text, does not change when made twice, and leaves the addresses of categories as they are', () => {
+		for (const text of ['・', '·', '゛', '́', '%', "'"]) expect(searchKey(text), text).not.toBe('');
+		for (const text of ['Été : fin', 'IŞIK', '葦の・ランプ ＡＢ', 'ﾗｰﾒﾝ', 'Straße', '등불'])
+			expect(searchKey(searchKey(text)), text).toBe(searchKey(text));
+		expect(plainKey('  Mèche・らんぷ ’')).toBe('mèche・らんぷ ’');
+		expect([isUnspaced('ランプ'), isUnspaced('灯'), isUnspaced('lamp'), isUnspaced('등불')]).toEqual([true, true, false, false]);
 	});
 });
 
 describe('the item search', () => {
-	it('puts the whole name first, then its beginning, then a part, and each by ID', async () => {
-		expect(await ids('lamp')).toEqual(['4', '7', '100', '12', '30']);
+	it('puts the whole name first, then its beginning, then a word of it, and what the reader sees before another language', async () => {
+		expect(await ids('lamp')).toEqual(['4', '100', '7', '12', '30']);
 		expect(await ids('LAMP')).toEqual(await ids('ｌａｍｐ'));
 	});
 
@@ -113,7 +128,7 @@ describe('the item search', () => {
 			]);
 		}
 		// The reader sees "Garden Gate"; the Spanish name is the one that is found.
-		expect((await find('lamp')).hits[1]).toMatchObject({ ref: { id: '7' }, match: { locale: 'es', text: 'Lamp' } });
+		expect((await find('lamp')).hits[2]).toMatchObject({ ref: { id: '7' }, match: { locale: 'es', text: 'Lamp' } });
 		// What a Turkish reader sees is found by the Turkish rule and needs no word about it.
 		expect((await find('ini', { locale: 'tr' })).hits).toEqual([{ ref: { type: 'item', id: '4' }, match: null, twin: false }]);
 	});
@@ -134,6 +149,44 @@ describe('the item search', () => {
 		expect([await ids('9'), await ids('30'), await ids('９')]).toEqual([['9'], [], ['9']]);
 		// Without a category it is found like any other.
 		expect(await ids('garden')).toEqual(['7']);
+	});
+
+	it('puts a part of a word last, and a name of the reader before one in English before all others', async () => {
+		const dyes = createNameSearch({
+			entities: ['1', '2', '3', '4', '5', '6', '7'].map((id) => item(id)),
+			texts: [
+				...named('1', { en: 'Plain Tile', tr: 'Kadyel Karo' }),
+				...named('2', { en: 'Meadyear Tile', ja: '草の板' }),
+				...named('3', { en: 'Old Dye-Vat', ja: '古い桶' }),
+				...named('4', { en: 'Bench', ja: '長椅子', fr: 'Dyeing' }),
+				...named('5', { en: 'Dyer', ja: '染物屋' }),
+				...named('6', { en: 'Dye', ja: '染料' }),
+				...named('7', { en: 'Pot', ja: 'Dye の鉢' })
+			],
+			labels: []
+		});
+		const order = async (text: string, locale: Locale) => (await dyes.find({ ...ALL, text, locale })).hits.map((h) => `${h.ref.id} ${h.match?.locale ?? ''}`.trim());
+		expect(await order('dye', 'en')).toEqual(['6', '5', '3', '4 fr', '7 ja', '2', '1 tr']);
+		// The same things for a reader of Japanese. Each says in which language it was found.
+		expect(await order('dye', 'ja')).toEqual(['6 en', '7', '5 en', '3 en', '4 fr', '2 en', '1 tr']);
+	});
+
+	it('takes any part of a name for a word where words are not written apart', async () => {
+		const lamps = createNameSearch({
+			entities: [item('1'), item('2'), item('3')],
+			texts: [...named('1', { en: 'A', 'zh-Hans': '灯笼' }), ...named('2', { en: 'B', ja: '石の灯' }), ...named('3', { en: 'C', ja: '灯台' })],
+			labels: []
+		});
+		expect((await lamps.find({ ...ALL, text: '灯', locale: 'ja' })).hits.map((h) => h.ref.id)).toEqual(['3', '2', '1']);
+	});
+
+	it('calls two things namesakes only if their names look the same', async () => {
+		const kana = createNameSearch({
+			entities: [item('1'), item('2'), item('3')],
+			texts: [...named('1', { ja: 'ばら' }), ...named('2', { ja: 'バラ' }), ...named('3', { ja: 'バラ' })],
+			labels: []
+		});
+		expect((await kana.find({ ...ALL, text: 'ばら', locale: 'ja' })).hits.map((h) => [h.ref.id, h.twin])).toEqual([['1', false], ['2', true], ['3', true]]);
 	});
 
 	it('narrows by categories and by the way to get an item', async () => {
@@ -160,6 +213,51 @@ describe('the item search', () => {
 		expect(seen).toHaveLength(137);
 		expect(new Set(seen).size).toBe(137);
 		expect(seen).toEqual((await many.find({ ...ALL, text: 'pebble' })).hits.map((h) => h.ref.id));
+	});
+});
+
+describe('names that are nearly what was typed', () => {
+	const shop = createNameSearch({
+		entities: ['1', '2', '3', '4', '5'].map((id) => item(id, [], id === '1' ? ['buy'] : [])),
+		texts: [
+			...named('1', { en: 'Garden Whistler', ja: 'スピーカー', de: 'Lautsprecher' }),
+			...named('2', { en: 'Shortcake', ja: 'ショートケーキ' }),
+			...named('3', { en: 'Whistler', ja: '小さなスピーカー' }),
+			...named('4', { ja: 'ローブ', de: 'Robe' }),
+			...named('5', { en: 'Whistler', ja: 'スピーカーの箱' })
+		],
+		labels: []
+	});
+	const near = async (text: string, locale: Locale = 'en', more: Partial<NameQuery> = {}) => (await shop.near({ types: ['item'], text, locale, ...more })).map((n) => n.text);
+
+	it.each([
+		['two letters swapped', 'whitsler', 'en', ['Whistler', 'Garden Whistler']],
+		['the only pairs of a short word spoiled', 'rboe', 'de', ['Robe']],
+		['a letter missing', 'whisler', 'en', ['Whistler', 'Garden Whistler']],
+		['a letter too many', 'shorttcake', 'en', ['Shortcake']],
+		['a wrong letter', 'lautsprexher', 'en', ['Lautsprecher']],
+		['large kana for small ones', 'シヨートケーキ', 'ja', ['ショートケーキ']],
+		['no long-vowel marks, in hiragana', 'すぴか', 'ja', ['スピーカー', 'スピーカーの箱', '小さなスピーカー']],
+		['a wrong kana', 'ショートケール', 'ja', ['ショートケーキ']]
+	] as const)('suggests for %s', async (_, text, locale, names) => {
+		expect((await shop.find({ ...ALL, text, locale })).total).toBe(0);
+		expect(await near(text, locale)).toEqual(names);
+	});
+
+	it('says nothing for a short text, for one that is like nothing, and for one that is written right', async () => {
+		for (const text of ['', 'q', 'zz', 'ロブ', 'xylophone', '%%%%', ' \u3000 ']) expect(await near(text), text).toEqual([]);
+		expect(await near('whistler')).toEqual([]);
+		expect(await near('whitsler', 'en', { types: ['quest'] })).toEqual([]);
+	});
+
+	it('is on the page as a suggestion, never as a result, and leads to a search for the name alone', async () => {
+		const source: PageSource = { ...sampleSource, search: shop };
+		const conditions = readConditions(new URLSearchParams('q=whitsler&method=buy'));
+		expect(await readItems(source, conditions, 'en', { page: 1, release: null })).toMatchObject({
+			total: 0, results: [], near: [{ locale: 'en', text: 'Whistler' }, { locale: 'en', text: 'Garden Whistler' }]
+		});
+		// The text is right, and only the way to get it does not fit.
+		expect(await readItems(source, readConditions(new URLSearchParams('q=shortcake&method=buy')), 'en', { page: 1, release: null })).toMatchObject({ total: 0, near: [] });
 	});
 });
 
@@ -286,17 +384,22 @@ describe('the common search', () => {
 	it('gives what a database finds with the entries the importer writes', async () => {
 		const entries = searchRows(projection.texts);
 		// Each language is written by its own rule, whichever language shows the name.
-		for (const e of entries) expect(e.key).toBe(searchKey(e.name, e.writtenIn));
+		for (const e of entries) expect(e.key).toBe(searchKey(e.name));
 		expect(new Set(entries.map((e) => e.locale))).toEqual(new Set(LOCALES));
-		const rankOf = (key: string, text: string) => (key === text ? 0 : key.startsWith(text) ? 1 : key.includes(text) ? 2 : 3);
+		// In the words of the README: first by how a name fits, then by whose language it is.
+		const order = ['whole seen', 'whole en', 'whole other', 'beginning seen', 'word seen', 'beginning en', 'word en', 'beginning other', 'word other', 'part seen', 'part en', 'part other'];
+		const fit = (key: string, text: string) =>
+			key === text ? 'whole' : key.startsWith(text) ? 'beginning' : /^[ァ-ヶ\p{Script=Han}]/u.test(text) || key.split(/[ :]+/).some((word) => word.startsWith(text)) ? 'word' : 'part';
 		for (const text of ['LAMP', 'ｌａｍｐ', 'ランプ', 'ﾗﾝﾌﾟ', 'STRASSE', 'straße', 'IŞIK', 'ışıl', 'ini', 'İni', 'été : fin', '등불', '燈', '灯', 'i', 'zzz'])
 			for (const locale of LOCALES) {
 				const best = new Map<string, number>();
 				for (const e of entries) {
 					if (!['item', 'quest', 'character'].includes(e.ref.type)) continue;
 					if (!entries.some((s) => s.locale === locale && s.ref.id === e.ref.id)) continue;
-					const rank = rankOf(e.key, searchKey(text, e.writtenIn));
-					if (rank < 3) best.set(e.ref.id, Math.min(rank, best.get(e.ref.id) ?? 3));
+					if (!e.key.includes(searchKey(text))) continue;
+					const whose = e.locale === locale ? 'seen' : e.writtenIn === 'en' ? 'en' : 'other';
+					const place = order.indexOf(`${fit(e.key, searchKey(text))} ${whose}`);
+					best.set(e.ref.id, Math.min(place, best.get(e.ref.id) ?? order.length));
 				}
 				const expected = [...best].sort((a, b) => a[1] - b[1] || Number(a[0]) - Number(b[0])).map(([id]) => id);
 				expect((await look(text, ['item', 'quest', 'character'], locale)).map((h) => h.ref.id), `${text} ${locale}`).toEqual(expected);
@@ -345,6 +448,7 @@ describe('a list over a change of release', () => {
 			asked.push(offset);
 			return { total, hits: [{ ref: { type: 'item', id: offset === 0 ? '1' : '2' }, match: null, twin: false }] };
 		},
+		near: async () => [],
 		categories: async () => []
 	});
 	const sourceOf = (search: NameSearch): PageSource => ({ ...sampleSource, search });

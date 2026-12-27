@@ -6,6 +6,7 @@ import { UNLOCK_CHOICES, type MapPlace, type QuestConditions, type QuestWay, typ
 import { MAX_RESULTS } from '../../search-address.ts';
 import { entityKey, kindLists } from './lists.ts';
 import { namesPage, textsOf, type KindList, type PageTexts, type Paging } from './read.ts';
+import type { NameHit } from './search.ts';
 import type { PageSource } from './source.ts';
 
 const GOALS = [...OBJECTIVE_KINDS, 'unknown', 'not_given'] as const;
@@ -28,7 +29,7 @@ export type QuestListContent = {
 	tooLong: boolean;
 	/** Groups of connected quests on the map. */
 	groups: number;
-	rows: (Quest & { questKind: WebQuest['questKind']; giver: Target; onMap: boolean })[];
+	rows: (Quest & { questKind: WebQuest['questKind']; giver: Target; onMap: boolean; match: NameHit['match'] })[];
 	total: number;
 	/** Of these, without a name in any language: they come last. */
 	unnamed: number;
@@ -44,11 +45,12 @@ export type QuestListContent = {
  * The quests that the text finds. `other`: by the other half of what objectives ask for. The levels of a person are
  * found by the name of the person, because an objective about them names nothing else.
  */
-async function findQuests(source: PageSource, { text, way }: QuestConditions, locale: Locale): Promise<{ ids: string[]; other: string[] | null }> {
+async function findQuests(source: PageSource, { text, way }: QuestConditions, locale: Locale): Promise<{ ids: string[]; other: string[] | null; matches?: Map<string, NameHit['match']> }> {
 	const types = way === 'name' ? (['quest'] as const) : way === 'unlock' ? (['item'] as const) : (['item', 'character', 'quest', 'landmark'] as const);
 	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS });
 	const ids = hits.map((h) => h.ref.id);
-	if (way === 'name' || ids.length === 0) return { ids, other: null };
+	if (way === 'name') return { ids, other: null, matches: new Map(hits.map((h) => [h.ref.id, h.match])) };
+	if (ids.length === 0) return { ids, other: null };
 	if (way === 'unlock') return { ids: (await source.holders('quest_unlock', ids)).map((h) => h.id), other: null };
 	const people = new Set(hits.flatMap((h) => (h.ref.type === 'character' ? h.ref.id : [])));
 	const levels = people.size === 0 ? [] : (await source.progressions()).filter((p) => p.character.state === 'resolved' && people.has(p.character.ref.id));
@@ -83,7 +85,7 @@ export async function readQuests(
 	const edges = links.map(edgeOf);
 	const onMap = new Set(questsOf(edges));
 	const idsWith = { quest: [...onMap], level: levels, days };
-	const byText = conditions.text === '' ? null : tooLong ? { ids: [], other: null } : await findQuests(source, conditions, locale);
+	const byText = conditions.text === '' ? null : tooLong ? { ids: [], other: null, matches: undefined } : await findQuests(source, conditions, locale);
 	const limits = [
 		conditions.linked && idsWith[conditions.linked],
 		conditions.goal && byGoal[conditions.goal]!,
@@ -102,7 +104,7 @@ export async function readQuests(
 	if (!found) return null;
 	const other = byText?.other?.length ? (await source.names(filterBy(byText.other), locale, 0, 0)).total : 0;
 	const facts = new Map((await source.resultFacts(found.refs)).map((f) => [entityKey(f.ref), f.quest!]));
-	const rows = found.refs.map((ref) => ({ ref, ...facts.get(entityKey(ref))!, onMap: onMap.has(ref.id) }));
+	const rows = found.refs.map((ref) => ({ ref, ...facts.get(entityKey(ref))!, onMap: onMap.has(ref.id), match: byText?.matches?.get(ref.id) ?? null }));
 	const people = givers.map(({ id, quests }) => ({ ref: { type: 'character' as const, id }, quests }));
 	return {
 		kind: 'quests',

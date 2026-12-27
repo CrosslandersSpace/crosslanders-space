@@ -130,6 +130,9 @@ const ADDRESSES = [
 			'/items?q=nothing-has-this-name',
 			'/search',
 			'/search?q=a',
+			'/search?q=lantren',
+			'/items?q=lantren&method=craft',
+			'/guide/explore?q=nothing-has-this-name',
 			`/search?q=${'x'.repeat(101)}`,
 			'/guide/people/999999'
 		].map((path) => `/${locale}${path}`)

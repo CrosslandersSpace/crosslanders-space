@@ -536,11 +536,11 @@ describe('search', () => {
 
 	it('levels width, case and spacing only', () => {
 		expect(searchKey('  Ｍｏｓｓ  ﾗﾝﾌﾟ ')).toBe('moss ランプ');
-		expect(searchKey('ÉTÉ')).toBe('été');
-		expect(searchKey('らんぷ')).not.toBe(searchKey('ランプ'));
+		expect(searchKey('ÉTÉ')).toBe('ete');
+		expect(searchKey('らんぷ')).toBe(searchKey('ランプ'));
 		// As Unicode folds case; Turkish keeps its two letters i apart.
 		expect(searchKey('Straße')).toBe('strasse');
-		expect(searchKey('IĞDIR İli', 'tr')).toBe('ığdır ili');
+		expect(searchKey('IĞDIR İli')).toBe('igdir ili');
 		expect(searchKey(searchKey('İstanbul'))).toBe(searchKey('İstanbul'));
 	});
 });
