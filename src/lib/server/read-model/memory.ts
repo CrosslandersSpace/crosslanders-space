@@ -138,6 +138,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
 				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
 			}),
+		allNames: async (type, locale) =>
+			[...indexOf(locale).texts.values()].flat().flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};

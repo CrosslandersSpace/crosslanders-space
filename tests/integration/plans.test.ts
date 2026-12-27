@@ -5,6 +5,7 @@ import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
+import { readFound } from '../../src/lib/server/found.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
@@ -133,6 +134,16 @@ describe('a large release', () => {
 		for (const [text, hits] of [['', 50], ['20001', 0]] as const) {
 			const query = { types: SEARCH_TYPES, text, categories: [], method: null, locale: 'de' as const, offset: 0, limit: 50 };
 			const found = await plans(async ({ search }) => expect((await search.find(query)).hits).toHaveLength(hits));
+			expect(wholeTables(found), `${text}: ${outline(found)}`).toEqual([]);
+		}
+	}, 60_000);
+
+	it('gives all results of a search at once through indexes', async () => {
+		for (const [text, categories, least] of [['', [], 3900], ['lamp', [], 900], ['a', [], 3000], ['4', ['rarity:rarity-1'], 100]] as const) {
+			const found = await plans(async (source) => {
+				const { items } = await readFound(source, { text, categories: [...categories], method: null, tooLong: false, ignored: false }, 'de');
+				expect(items.length, text).toBeGreaterThan(least);
+			});
 			expect(wholeTables(found), `${text}: ${outline(found)}`).toEqual([]);
 		}
 	}, 60_000);

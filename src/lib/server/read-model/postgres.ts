@@ -177,6 +177,18 @@ const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
 	),
 	'quest', case when e.entity_type = 'quest'
 		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
+/*
+ * Item by item, and only the facts are sorted. As a join the planner reads the whole table for thousands of results,
+ * and sorts the records themselves.
+ */
+const RESULT_FACTS_OF = `from (
+	select w.n, ${RESULT_FACTS} as fact
+	from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
+	cross join lateral (
+		select x.* from game.entity x where x.release_id = $1 and x.entity_type = w.type and x.entity_id = w.id offset 0
+	) e
+	offset 0
+) f`;
 
 const questsWith = (condition: string) => `(
 	select ${array('e.entity_id', 'e.position')} from game.entity e
@@ -337,7 +349,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			return [...told, ...(await list<EntityFacts>(facts, 'w.n', WANTED, typesAndIds(wanted)))];
 		},
 		resultFacts: async (refs) =>
-			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
+			refs.length > 0 ? list('f.fact', 'f.n', RESULT_FACTS_OF, typesAndIds(refs)) : [],
 		words,
 		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
@@ -369,6 +381,13 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				parameters
 			))!;
 		},
+		allNames: (type, locale) =>
+			list(
+				`jsonb_build_object('id', n.entity_id, 'text', n.name, 'fallback', nullif(n.written_in::text, $3::text))`,
+				'n.entity_id',
+				'from game.search_entry n where n.release_id = $1 and n.entity_type = $2 and n.locale = $3',
+				[type, locale]
+			),
 		count: async (type) =>
 			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
 		things: (type) =>

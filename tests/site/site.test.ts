@@ -202,6 +202,13 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 	const failure = async (path: string, language: (typeof LANGUAGES)[number], outage: 'withdrawn' | 'failed') =>
 		expect(await ask(path, 503, language)).toContain(MESSAGES[language].outage[outage]);
 
+	/** An answer for the script has no page around it. */
+	const refused = async (path: string) => {
+		const response = await fetch(origin + path);
+		expect([response.status, response.headers.get('cache-control')]).toEqual([503, 'no-store']);
+		expect(await response.json()).toMatchObject({ message: 'no data' });
+	};
+
 	/** What the site has written about failed requests. */
 	const records = () =>
 		log.split('\n').flatMap((line) => {
@@ -302,6 +309,16 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	});
 
+	it('never lets an answer for the script be kept, whatever stands in its address', async () => {
+		for (const path of ['found', 'found?q=a', 'found?q=a&unknown=1', 'found?page=3&release=1', 'names', 'names?unknown=1'])
+			for (const headers of [{}, { 'if-none-match': '*' }] as Record<string, string>[]) {
+				const response = await fetch(`${origin}/en/${path}`, { headers });
+				expect([response.status, response.headers.get('cache-control'), response.headers.has('etag')], path).toEqual([200, 'no-store', false]);
+				await response.arrayBuffer();
+			}
+		await allClosed();
+	});
+
 	it('says that an address leads to nothing', async () => {
 		for (const language of LANGUAGES)
 			for (const path of ['items/999999', 'guide/quests/999999', 'nowhere', 'items?page=0', 'items?page=999', 'guide/quests?page=999', 'search?q=a&page=x'])
@@ -396,8 +413,9 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)
 			for (const path of ['items', 'items/11', 'guide/quests', 'search?q=a']) await failure(`/${language}/${path}`, language, 'withdrawn');
+		await refused('/en/found?q=a');
 		await health(503, 'no_published_release', null);
-		expect(records().slice(3).map((r) => r.failure)).toEqual(Array(9).fill('withdrawn'));
+		expect(records().slice(3).map((r) => r.failure)).toEqual(Array(10).fill('withdrawn'));
 		await allClosed();
 	}, 60_000);
 
@@ -407,7 +425,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		// The pooler has one, and takes every reader without telling that they have to wait.
 		await other.query('begin');
 		const start = performance.now();
-		await Promise.all(Array.from({ length: WAITING }, (_, i) => failure(['/en/items/11', '/en/search?q=a'][i % 2]!, 'en', 'failed')));
+		await Promise.all(Array.from({ length: WAITING }, (_, i) => (i % 3 === 2 ? refused('/en/found') : failure(['/en/items/11', '/en/search?q=a'][i % 3]!, 'en', 'failed'))));
 		expect(performance.now() - start).toBeLessThan(9_000);
 		expect(records().slice(-WAITING).map((r) => r.failure)).toEqual(Array(WAITING).fill('store_timeout'));
 		await other.query('rollback');
@@ -427,7 +445,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		expect(last).toMatchObject({ view: 'I02V', status: 503 });
 		expect(['store_unreachable', 'store_timeout', 'store_failed']).toContain(last.failure);
 		// One record for each request that failed, and nothing in the log that readers or the store brought.
-		expect(records()).toHaveLength(14 + (NATIVE ? 0 : WAITING));
+		expect(records()).toHaveLength(15 + (NATIVE ? 0 : WAITING));
 		const { port, username } = new URL(way.url);
 		for (const word of [`:${port}`, username, 'throwaway', '/items/11', '?q=', 'zzzzqq'].filter(Boolean))
 			// The local runtime writes the address of each request itself. A deployed site does not.
