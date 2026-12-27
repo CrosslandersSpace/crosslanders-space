@@ -1,0 +1,55 @@
+/**
+ * Lists the parts of articles that an editor has to read again before a product export is shown.
+ * Reads two things and writes nothing. It prints IDs and codes, never words of an article or of the game.
+ * Exit code: 0 nothing to read, 1 something to read or an article with a mistake, 2 the export is not accepted, 64 wrong use.
+ */
+import { readFile } from 'node:fs/promises';
+import { problemsOf, type Article } from '../../src/lib/contracts/articles.ts';
+import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
+import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { importPackage } from '../importer/import.ts';
+
+const REASONS = {
+	changed: 'the fact is another one than when the article was approved; the part is not shown',
+	gone: 'the record is not in the export; the part is not shown',
+	name_gone: 'a thing in the text is not in the export; the text shows it as not confirmed'
+};
+
+async function readArticles(file: string): Promise<Article[]> {
+	const read: unknown = JSON.parse(await readFile(file, 'utf8'));
+	if (!Array.isArray(read)) throw new Error();
+	return read as Article[];
+}
+
+async function run([directory, file, ...rest]: string[]): Promise<number> {
+	if (!directory || directory.startsWith('-') || rest.length > 0) {
+		console.error(`Usage: npm run articles:review -- <package directory> [articles.json]
+
+Without a file it takes the invented samples of this repository, drafts included.`);
+		return 64;
+	}
+	let articles: Article[];
+	let mistakes: { id: string; problems: string[] }[];
+	try {
+		articles = file ? await readArticles(file) : sampleArticles;
+		mistakes = articles.map((a) => ({ id: a.id, problems: problemsOf(a) })).filter((a) => a.problems.length > 0);
+	} catch {
+		// The message could have a piece of the file in it.
+		console.error('Refused: the file has no list of articles.');
+		return 1;
+	}
+	const { projection, report } = await importPackage(directory).catch(() => ({ projection: null, report: { status: 'not readable' } }));
+	if (!projection) {
+		console.error(`Refused: the package is ${report.status}. The command check of npm run release says why.`);
+		return 2;
+	}
+	const sound = articles.filter((a) => !mistakes.some((m) => m.id === a.id));
+	const found = await blocksToReview(sound, createMemorySource(projection));
+	for (const { id, problems } of mistakes) console.log(`${/^[a-z0-9-]+$/.test(id) ? id : 'an article without a valid ID'}: ${problems.join(', ')}`);
+	for (const { article, block, because } of found) console.log(`${article} ${block}: ${because} (${REASONS[because]})`);
+	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${found.length} parts to read again.`);
+	return mistakes.length + found.length > 0 ? 1 : 0;
+}
+
+process.exitCode = await run(process.argv.slice(2));

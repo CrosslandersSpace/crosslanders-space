@@ -15,7 +15,8 @@
 		"pretest": "svelte-kit sync",
 		"test": "vitest run",
 		"import:check": "node tools/importer/cli.ts check --json",
-		"release": "node tools/importer/cli.ts"
+		"release": "node tools/importer/cli.ts",
+		"articles:review": "node tools/editorial/review.ts"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "^0.6.4",
