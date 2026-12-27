@@ -17,7 +17,14 @@ export const WAYS = {
 	shops: ['merchant', 'offer', 'cost', 'cost_condition'],
 	resources: ['name'],
 	harvest: ['name'],
-	sales: ['name']
+	sales: ['name'],
+	buildings: ['name', 'material', 'material_condition'],
+	offerings: ['name', 'recipient'],
+	tournaments: ['name', 'reward', 'reward_condition'],
+	landmarks: ['name'],
+	emotes: ['name'],
+	/** These have no names. */
+	tutorials: []
 } as const;
 export type FilteredList = keyof typeof WAYS;
 export type Way = (typeof WAYS)[FilteredList][number];
@@ -25,6 +32,9 @@ export type Way = (typeof WAYS)[FilteredList][number];
 /** Closed words that a mark can be. What the game names itself is a label or an entity instead. */
 export const PERSON_ROLES = ['gifts', 'levels', 'quests', 'shop'] as const;
 export type PersonRole = (typeof PERSON_ROLES)[number];
+
+/** The word of a mark whose name has no text in any language. */
+export const NO_TEXT = 'no_text';
 
 /** In the order in which they are offered. One mark of each group can be chosen. */
 export const GROUPS = [
@@ -39,6 +49,9 @@ export const GROUPS = [
 	'family',
 	'type',
 	'season',
+	'recipient_kind',
+	'method',
+	'input',
 	...CLASSIFICATION_KINDS
 ] as const;
 export type Group = (typeof GROUPS)[number];

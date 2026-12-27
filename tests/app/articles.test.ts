@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { factOf, fingerprintOf } from '../../src/lib/server/editorial/facts.ts';
@@ -135,12 +136,42 @@ describe('the facts in an article', () => {
 		const some = [{ stage: 0, target: { state: 'not_given' }, conditional: true, tags: null, quantity: { state: 'not_given' } }] as WebQuest['completionRequires'];
 		expect(factOf({ ...quest, completionRequires: some }, 'quest.completion_requires').state).toBe('not_read');
 	});
-	it('are compared whatever the order of their fields, and never by the number of a label', () => {
+	it('are compared whatever the order of their fields', () => {
 		const target = { state: 'resolved', ref: { type: 'item', id: '1' } } as const;
 		const turned = { ref: { id: '1', type: 'item' }, state: 'resolved' } as const;
 		const fact = (t: typeof target | typeof turned) => ({ state: 'given', value: { kind: 'targets', rows: [{ target: t, quantity: null }] } }) as const;
-		expect(fingerprintOf(fact(target) as never)).toBe(fingerprintOf(fact(turned) as never));
-		expect(fingerprintOf({ state: 'given', value: { kind: 'options', options: [[{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 1 }], matches: null, quantity: { state: 'not_given' } }]] } })).toBeNull();
+		expect(fingerprintOf(fact(target) as never, new Map())).toBe(fingerprintOf(fact(turned) as never, new Map()));
+	});
+	it('are the same in two releases if only the numbers of their labels are others', async () => {
+		/** A release in which this label is the condition of a material, by its number, its words and its role. */
+		const release = (label: number, texts: { [L in Locale]?: string }, role: 'all' | 'no' = 'all'): WebProjection => ({
+			...sample,
+			entities: sample.entities.map((e): WebProjection['entities'][number] =>
+				e.type === 'recipe'
+					? { ...e, options: [{ ...e.options[0]!, costs: [{ kind: 'condition', tags: [{ role, state: 'resolved', label }], matches: null, quantity: { state: 'not_given' } }] }] }
+					: e
+			),
+			labels: [
+				...(Object.entries(texts) as [Locale, string][]).map(([locale, text]) => ({ label, locale, text })),
+				// The old number belongs to something else now.
+				{ label: label === 1 ? 7 : 1, locale: 'en', text: 'Stone' }
+			]
+		});
+		const recipe = sample.entities.find((e) => e.type === 'recipe')!;
+		const about = { type: 'recipe', id: recipe.id } as const;
+		const first = release(1, { en: 'Wood', ja: '木' });
+		const seen = fingerprintOf(factOf(first.entities.find((e) => e.type === 'recipe')!, 'recipe.materials'), new Map([[1, 'Wood']]))!;
+		const article = change((a) => {
+			a.sections = [];
+			a.summary = { id: 'written', kind: 'text', confirmed: true, rests: [{ fact: { about, field: 'recipe.materials' }, seen }] };
+		});
+		const reviewed = async (next: WebProjection) => (await blocksToReview([article], createMemorySource(next))).map((b) => b.because);
+		expect(await reviewed(first)).toEqual([]);
+		expect(await reviewed(release(7, { en: 'Wood', ja: '木材' }))).toEqual([]);
+		expect(await reviewed(release(1, { en: 'Stone' }))).toEqual(['changed']);
+		expect(await reviewed(release(1, { en: 'Wood' }, 'no'))).toEqual(['changed']);
+		// Without the English word nobody can say that it is still the same.
+		expect(await reviewed(release(1, { ja: '木' }))).toEqual(['changed']);
 	});
 	it('that no longer hold are listed for the editors', async () => {
 		const found = await blocksToReview(await sampleArticleSource.articles('G01'), createMemorySource(sample));

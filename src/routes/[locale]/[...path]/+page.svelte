@@ -25,6 +25,7 @@
 	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
+	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -57,7 +58,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] } : content.texts,
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] } : content.texts,
 			back,
 			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
@@ -78,7 +79,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
+	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
 </script>
 
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
@@ -90,6 +91,7 @@
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
+		{#if word && hasNameGap(word.text)}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
@@ -97,6 +99,7 @@
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
+			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'guide'}
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}
@@ -125,7 +128,8 @@
 						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
 					{/each}
 				</ul>
-				{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
 			{:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { languageOf, optionText } from '../hints.ts';
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { LINK_CHOICES, mapQuery, questQuery, type QuestConditions } from '../quest-address.ts';
@@ -17,20 +18,20 @@
 	const without = (change: Partial<QuestConditions>) => here + questQuery({ ...conditions, ...change });
 	/** Two people with one name are told apart by their number. */
 	const givers = $derived.by(() => {
-		const named = content.givers.flatMap(({ ref, quests }) => {
-			const word = page.wordOf(ref);
-			return word ? [{ ref, quests, word }] : [];
+		const people = content.givers.flatMap((g) => {
+			const word = page.wordOf(g.ref);
+			return word ? [{ ...g, word }] : [];
 		});
-		return named
-			.map((g) => ({ ...g, twin: named.some((o) => o.ref.id !== g.ref.id && o.word.text === g.word.text) }))
-			.sort((a, b) => a.word.text.localeCompare(b.word.text, page.locale));
+		return people
+			.map((g) => ({ ...g, twin: people.some((o) => o.ref.id !== g.ref.id && o.word.text === g.word.text) }))
+			.sort((a, b) => Number(a.word.nameless ?? false) - Number(b.word.nameless ?? false) || a.word.text.localeCompare(b.word.text, page.locale));
 	});
 	const kinds = $derived(content.kinds.map((k) => ({ ...k, word: page.kindOf(k.questKind) })));
 	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref) })));
 	const person = $derived<EntityRef | null>(conditions.giver ? { type: 'character', id: conditions.giver } : null);
 	const isTwin = ({ id }: EntityRef) => {
 		const name = page.nameOf({ type: 'quest', id });
-		return content.rows.some((r) => r.ref.id !== id && page.nameOf(r.ref) === name);
+		return name !== null && content.rows.some((r) => r.ref.id !== id && page.nameOf(r.ref) === name);
 	};
 </script>
 
@@ -42,8 +43,8 @@
 		<select id="quest-kind" name="kind">
 			<option value="">{m.questMap.anyKind}</option>
 			{#each kinds as { questKind, quests, word } (questKind)}
-				<option value={questKind} selected={questKind === conditions.kind} lang={word ? (word.fallback ?? page.locale) : undefined}
-					>{word?.text ?? m.questKinds[questKind]} ({quests})</option
+				<option value={questKind} selected={questKind === conditions.kind} lang={word ? languageOf(word, page.locale) : undefined}
+					>{word ? optionText(word) : m.questKinds[questKind]} ({quests})</option
 				>
 			{/each}
 		</select>
@@ -51,8 +52,8 @@
 		<select id="quest-giver" name="giver">
 			<option value="">{m.questMap.anyGiver}</option>
 			{#each givers as { ref, quests, word, twin } (ref.id)}
-				<option value={ref.id} selected={ref.id === conditions.giver} lang={word.fallback ?? page.locale}
-					>{word.text}{twin ? ` [${ref.id}]` : ''} ({quests})</option
+				<option value={ref.id} selected={ref.id === conditions.giver} lang={languageOf(word, page.locale)}
+					>{optionText(word)}{twin ? ` [${ref.id}]` : ''} ({quests})</option
 				>
 			{/each}
 		</select>
@@ -111,6 +112,7 @@
 		{/each}
 	</ul>
 {/if}
-{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n)} {m} />

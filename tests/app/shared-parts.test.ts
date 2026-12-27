@@ -24,7 +24,7 @@ import { elements, readHtml, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
 const page = pageContext('en', m, NO_TEXTS);
 const times = (text: string, part: string) => text.split(part).length - 1;
 const given = (value: number) => ({ state: 'given' as const, value });
@@ -61,7 +61,7 @@ describe('entries that are the same', () => {
 		expect(rows).toHaveLength(4);
 		expect(rows.map((r) => r.includes(m.entryNumber(2)))).toEqual([false, false, true, false]);
 	});
-	it('become one with their number only if nothing names what they lead to', () => {
+	it('become one with their number only if nothing says what they lead to', () => {
 		const rows = [
 			{ via: { state: 'unresolved' } as Target, n: 1 },
 			{ via: item('1'), n: 1 },
@@ -70,7 +70,7 @@ describe('entries that are the same', () => {
 			{ via: { state: 'unresolved' } as Target, n: 2 },
 			{ via: { state: 'unavailable' } as Target, n: 1 }
 		];
-		const joined = joinNameless(rows, 'via', (t) => (t.state === 'resolved' ? 'Lamp' : null));
+		const joined = joinNameless(rows, 'via', (t) => t.state === 'resolved');
 		expect(joined.map((j) => [j.row.via.state, j.row.n, j.count])).toEqual([
 			['unresolved', 1, 2],
 			['resolved', 1, 1],
@@ -130,7 +130,7 @@ describe('the page of a quest', () => {
 	it('explains nothing that is not there', () => {
 		const text = words(quest([{ ...all[3]!, kind: 'talk', things: null, numbers: null, target: item('1') }]));
 		for (const never of [m.inferredHint, m.incompleteHint, m.objectiveNothing, m.objectiveOpen]) expect(text).not.toContain(never);
-		expect(text).toContain(`${m.target}: ${m.gap.no_text}`);
+		expect(text).toContain(`${m.target}: ${m.nameless('1')}`);
 	});
 	it('says in one sentence what has no confirmed information, and what a reward listed twice is', () => {
 		expect(words(quest([]))).toContain(m.nothingAbout([m.description, m.objectives, m.completion, m.rewards].join(', ')));
@@ -392,15 +392,15 @@ describe('what names a thing on another page', () => {
 		}
 		expect(await linksOf('/en/guide/quests/5')).toContain('/en/guide/tasks/4');
 	});
-	it('says how sure it is, and counts what has no name', () => {
+	it('says how sure it is, and has what has no name in the list', () => {
 		const lamp = groupRelations({ ...sample.entities.find((e): e is WebItem => e.type === 'item')!, systems: undefined }, null, 1)!;
 		const rows = ['10', '11', '12'].map((id) => ({ ref: { type: 'tournament' as const, id }, state: 'candidate' as const, condition: null, page: null }));
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
-		const wordOf = ({ id }: { id: string }) => (id === '12' ? null : { text: 'Cup', fallback: null });
-		const known = { ...page, wordOf, nameOf: (ref: { id: string }) => wordOf(ref)?.text ?? null };
+		const wordOf = ({ id }: { id: string }) => (id === '12' ? page.wordOf({ type: 'tournament', id }) : { text: 'Cup', fallback: null });
+		const known = { ...page, wordOf };
 		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known }));
 		expect(times(text, m.systems.state.candidate)).toBe(1);
-		expect(text).toContain(m.unnamed(1));
+		expect(times(text, m.nameless('12'))).toBe(1);
 		// Two with one name do not look like one listed twice.
 		for (const id of ['10', '11']) expect(times(text, `Cup ${m.systems.numberHere(id)}`)).toBe(1);
 	});

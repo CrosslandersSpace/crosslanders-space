@@ -11,6 +11,7 @@ import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, rollbackRelease, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
+import { patchy } from '../fixtures/languages.ts';
 import { memoryPages, visit, type Visit } from '../fixtures/visit.ts';
 
 let db: TestDatabase;
@@ -80,6 +81,20 @@ describe('a kept page', () => {
 		expect(new Set(kept.values()).size).toBe(addresses.length);
 		// Nothing of the address or the release is in the key.
 		for (const key of kept.keys()) expect(key).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('has what has no name, and nothing of what has a name that is not for readers', async () => {
+		await publish({ ...patchy, release: { gameVersion: '1.0' } });
+		const { pages, kept } = memoryPages();
+		for (const [address, nameless, withheld] of [['/en/items', '/en/items/1"', '/en/items/40'], ['/en/guide/quests', '/en/guide/quests/88', '/en/guide/quests/41']] as const) {
+			const first = await ask(address, { pages });
+			const second = await ask(address, { pages });
+			expect([first.made, second.made], address).toEqual([1, 0]);
+			expect(second.html).toBe(first.html);
+			expect(second.html).toContain(nameless);
+			expect(second.html).not.toContain(withheld);
+		}
+		expect(kept.size).toBe(2);
 	});
 
 	it('of a list that is limited to a part is not the one of the whole list', async () => {

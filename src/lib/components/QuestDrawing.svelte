@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { EDGE_KINDS, type QuestEdge } from '../contracts/quest-relations.ts';
 	import type { EntityRef } from '../contracts/web.ts';
+	import { languageOf } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { BOX_PADDING, draw, wrap } from '../quest-drawing.ts';
 	import type { QuestMapContent } from '../server/read-model/quest-list.ts';
@@ -56,7 +57,7 @@
 {#snippet box({ text, ...b }: (typeof boxes)[number])}
 	<rect x={b.x} y={b.y} width={b.width} height={b.height} rx="6" class={b.id === chosen ? 'chosen' : undefined} />
 	{#if text.name.length > 0}
-		<text lang={text.word?.fallback ?? page.locale}
+		<text lang={text.word ? languageOf(text.word, page.locale) : undefined}
 			>{#each text.name as line, i (i)}<tspan x={b.x + BOX_PADDING} y={b.lines[i]}>{line}</tspan>{/each}</text
 		>
 	{/if}

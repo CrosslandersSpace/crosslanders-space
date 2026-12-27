@@ -82,8 +82,8 @@ export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
 export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
 /** `own`: all their texts. `named`: only their names. */
 export type WordsWanted = { own: EntityRef[]; named: EntityRef[]; labels: number[]; kinds: string[] };
-/** Each text in the language asked for, else in English, else in Japanese. In any order. */
-export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds'>;
+/** Each text in the first language that has it: see `languagesFor`. In any order. */
+export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds' | 'withheld'>;
 
 /**
  * What the pages are made from. Everything one source returns is from one release, in the order of
@@ -100,14 +100,14 @@ export interface PageSource {
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;
 	facts(refs: EntityRef[]): Promise<EntityFacts[]>;
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;
-	/** `total` counts all that fit, `named` those with a name; `ids` are the named ones of one page. */
+	/** `total` counts all that fit, `named` those with a name in any language: they come first in `ids`, which are one page. `withheld`: those whose name is withheld, which are not among them. */
 	names(
 		/** `ids`: only these. */
 		filter: { type: EntityRef['type']; questKind?: WebQuest['questKind']; giver?: string; ids?: string[] },
 		locale: Locale,
 		offset: number,
 		limit: number
-	): Promise<{ total: number; named: number; ids: string[] }>;
+	): Promise<{ total: number; named: number; withheld: number; ids: string[] }>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
 	questOutline(): Promise<QuestOutline>;

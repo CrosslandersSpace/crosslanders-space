@@ -229,6 +229,21 @@ describe('values of objectives', () => {
 		expect(JSON.stringify(projection)).not.toMatch(/int_|IntKey/);
 	});
 
+	it('say which thing or label it is that has no text', async () => {
+		const f = fixture();
+		withValues(f);
+		const [thing, tag] = f.datasets.quests![1]!.objectives[2].value_targets;
+		thing.target_ref = { dataset: 'characters', id: 21 };
+		tag.target_ref = { dataset: 'tags', id: 'int_nameless' };
+		const { projection } = await withPackage(f, (root) => importPackage(root));
+		const { things } = get(projection!, 'quest', String(f.datasets.quests![1]!.id)).objectives[2]!;
+		expect(things!.slice(0, 2)).toMatchObject([
+			{ target: { state: 'resolved', ref: { type: 'character', id: '21' } } },
+			{ label: { state: 'no_text', label: expect.any(Number) } }
+		]);
+		expect(JSON.stringify(projection)).not.toMatch(/int_/);
+	});
+
 	it('come out as often as they go in, and in their order, even twice the same', async () => {
 		const f = fixture();
 		withValues(f);

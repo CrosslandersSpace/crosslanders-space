@@ -50,7 +50,12 @@ export const referenceState = oneOf(['resolved', 'unavailable', 'unresolved']);
 const itemRef = object({ item_id: nullable(id), reference_state: referenceState });
 const recipientRef = { recipient_id: nullable(id), reference_state: referenceState };
 const tagState = oneOf(['resolved', ...LABEL_GAPS]);
-const tag = { reference_state: tagState, tag: nullable(key) };
+const tag = {
+	reference_state: tagState,
+	tag: nullable(key),
+	/** Which tag it is, if it has no text. Absent in older exports. */
+	target_ref: optional(object({ dataset: key, id: key }))
+};
 const tagRefs = nullable(list(object(tag)));
 
 export const thing = {

@@ -26,7 +26,7 @@ describe('the views', () => {
 		};
 		expect(await shown('G10')).toEqual(['records', [[null, null], ['tournaments', 2]]]);
 		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', [[null, null], ['tournaments', 2]]]);
-		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1]]]);
+		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['mounts', 1]]]);
 		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1]]]);
 		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
 		expect((await read('G11', 'tournaments')).content).toBeNull();
@@ -185,7 +185,7 @@ describe('on the page', () => {
 			text: input === 'touch' ? 'Tap to wave.' : 'Press to wave.',
 			fallback: null
 		}));
-		const own = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [] }, 'en');
+		const own = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] }, 'en');
 		const one = { ...tutorial, texts: { ...tutorial.texts, value: [{ step: 0, messages: [{ position: 0, inputs: ['gamepad', 'keyboard', 'touch'] }] }] } };
 		const { text } = await render('TutorialTexts', { record: one, page: own });
 		expect(text).toContain('Controller / Keyboard and mouse Press to wave. Touch screen Tap to wave.');

@@ -49,7 +49,7 @@ import type { PageSource } from './source.ts';
 import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 /** `fallback` is set when the text is not in the requested language. */
-export type InLocale<Row> = Omit<Row, 'locale'> & { fallback: 'ja' | 'en' | null };
+export type InLocale<Row> = Omit<Row, 'locale'> & { fallback: Locale | null };
 export type PageText = InLocale<TextRow>;
 export type PageTexts = {
 	texts: PageText[];
@@ -62,6 +62,8 @@ export type PageTexts = {
 	products: { recipe: string; output: EntityRef }[];
 	/** Where the progressions named here are shown. */
 	places: Place[];
+	/** IDs of what has a name that readers do not get. */
+	withheld: string[];
 };
 /** A progression has no page of its own: it is on its character's page or in the list of a view. */
 export type Place = { progression: string; view: View['id']; entityId: string | null; page: number };
@@ -72,7 +74,10 @@ export type PageContent =
 	| {
 			kind: 'links';
 			refs: EntityRef[];
+			/** Without a name in any language: at the end of the list. */
 			unnamed: number;
+			/** Not in the list, because their names are not for readers. */
+			withheld: number;
 			filter: Filter | null;
 			paging: Paging;
 			texts: PageTexts;
@@ -134,7 +139,7 @@ export type ErrandList = {
 	}[];
 };
 /** Quests that name a character as their giver. null on a page: the entity is no character. */
-export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number };
+export type GivenQuests = RelationGroup<'quests', EntityRef> & { unnamed: number; withheld: number };
 /** What meets the condition of a goal can be a thousand items, so they come page by page. */
 export type GoalPage = Omit<Objective, 'targetMatches'> & {
 	matches: RelationGroup<'goal', Target> | null;
@@ -203,10 +208,10 @@ export async function namesPage(
 	locale: Locale,
 	page: number
 ) {
-	const { total, named, ids } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
-	const paging = pagingOf(named, page, LINKS_PER_PAGE);
+	const { total, named, withheld, ids } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
+	const paging = pagingOf(total, page, LINKS_PER_PAGE);
 	const refs = ids.map((id): EntityRef => ({ type: filter.type, id }));
-	return paging && { total, named, unnamed: total - named, refs, paging };
+	return paging && { total, named, unnamed: total - named, withheld, refs, paging };
 }
 
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
@@ -241,8 +246,8 @@ async function readEntity(
 	if (entity.type === 'character') {
 		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, list === 'quests' ? page : 1);
 		if (!quests) return null;
-		const { total, unnamed, refs, paging } = quests;
-		given = { key: 'quests', kind: 'quests', total, unnamed, rows: refs, paging };
+		const { total, unnamed, withheld, refs, paging } = quests;
+		given = { key: 'quests', kind: 'quests', total, unnamed, withheld, rows: refs, paging };
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
@@ -286,22 +291,18 @@ async function readErrands(source: PageSource, locale: Locale, page: number, rea
 	return { kind: 'errands', lists: shown, filter, paging: found.paging, texts: await textsOf(source, [shown, filter], [], locale) };
 }
 
-/** People with a name, narrowed: only what is left, and how many of that have no name. */
+/** People, those without a name last. */
 async function readPeople(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
-	const { filter, ids } = await narrow(source, 'people', read, locale);
-	let found = ids === null ? await namesPage(source, { type: 'character' }, locale, page) : null;
-	if (ids) {
-		const named = new Set((await source.names({ type: 'character' }, locale, 0, filter.all)).ids);
-		const shown = ids.filter((id) => named.has(id));
-		const cut = slice(shown, page, LINKS_PER_PAGE);
-		if (!cut) return null;
-		const refs = cut.rows.map((id): EntityRef => ({ type: 'character', id }));
-		found = { total: ids.length, named: shown.length, unnamed: ids.length - shown.length, refs, paging: cut.paging };
-	}
+	const people = await source.names({ type: 'character' }, locale, 0, 1_000_000);
+	const { filter, ids } = await narrow(source, 'people', read, locale, new Set(people.ids));
+	const nameless = new Set(people.ids.slice(people.named));
+	const left = ids ? [...ids.filter((id) => !nameless.has(id)), ...ids.filter((id) => nameless.has(id))] : people.ids;
+	const found = slice(left, page, LINKS_PER_PAGE);
 	if (!found) return null;
-	const { refs, unnamed, paging } = found;
+	const refs = found.rows.map((id): EntityRef => ({ type: 'character', id }));
 	const texts = await textsOf(source, [refs.map((ref) => ({ ref })), filter], [], locale);
-	return { kind: 'links', refs, unnamed, filter, paging, texts };
+	const unnamed = left.filter((id) => nameless.has(id)).length;
+	return { kind: 'links', refs, unnamed, withheld: ids ? 0 : people.withheld, filter, paging: found.paging, texts };
 }
 
 async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
@@ -344,9 +345,9 @@ export async function readPage(
 	if (linkType) {
 		const found = await namesPage(source, { type: linkType }, locale, page);
 		if (!found) return null;
-		const { refs, unnamed, paging } = found;
+		const { refs, unnamed, withheld, paging } = found;
 		const texts = await textsOf(source, refs.map((ref) => ({ ref })), [], locale);
-		return { kind: 'links', refs, unnamed, filter: null, paging, texts };
+		return { kind: 'links', refs, unnamed, withheld, filter: null, paging, texts };
 	}
 	if (view.id === 'G04') return readErrands(source, locale, page, read);
 	if (recordType === 'recipe') return readRecipes(source, locale, page, read);

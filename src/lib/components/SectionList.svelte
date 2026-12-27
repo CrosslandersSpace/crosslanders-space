@@ -21,6 +21,7 @@
 		houses: 'house',
 		offerings: null,
 		emotes: 'emote',
+		mounts: 'mount',
 		roles: null,
 		tournaments: null,
 		landmarks: null,
@@ -47,7 +48,7 @@
 			{ title: m.season, said: legendOf(resource.map((r) => r.season)) },
 			{ title: m.rarity, said: legendOf(resource.map((r) => r.rarity)) },
 			{ title: m.tool, said: legendOf(all.flatMap((s) => s.harvestSource ?? []).map((h) => h.tool)) },
-			{ title: m.acquisition, said: legendOf(all.flatMap((s) => s.emote ?? []).map((e) => e.acquisition)) }
+			{ title: m.acquisition, said: legendOf(all.flatMap((s) => [...(s.emote ?? []), ...(s.mount ?? [])]).map((e) => e.acquisition)) }
 		];
 	});
 	/** Names that several rows of this page have. */
@@ -77,10 +78,6 @@
 			const shown = content.roles.flatMap((r) => [[r, 'description'] as const, ...(r.role.value?.permissions ? [[r, 'permissions'] as const] : [])]);
 			return [m.rolePermissionsNote, hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : ''];
 		}
-		if (content.section === 'resources')
-			return [
-				content.rows.some((r) => r.systems.resource?.some((s) => s.classes.value?.some((c) => 'gap' in page.labelOf(c)))) ? m.namelessClass : ''
-			];
 		if (content.section === 'buildings')
 			return [
 				content.rows.some((r) => r.systems.building?.some((b) => b.placement?.value?.some((p) => p.surfaceState === 'not_read'))) ? m.surfaceNotRead : ''
@@ -102,7 +99,7 @@
 		{#each content.sales as s (s.ref.id)}
 			<li>
 				<TargetLink target={{ state: 'resolved', ref: s.ref }} {page} />
-				{#if page.nameOf(s.ref) === null || twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
+				{#if page.wordOf(s.ref) === null || twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
 				{#each s.sell as slots, i (i)}
 					{#if s.sell.length > 1}<p class="part">{m.option(i + 1)}</p>{/if}
 					<Slots {slots} {page} />

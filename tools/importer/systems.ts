@@ -36,7 +36,7 @@ export function projectSystems(
 	const placement = (p: SourceOf<'placement'>, where: string): Claim<Placement[]> =>
 		claim(p, [p.conditions, p.surface_basis, p.limits_state], where, () =>
 			given(p.conditions, where).map((c) => ({
-				tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where)),
+				tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where, t.target_ref)),
 				surface: c.surface,
 				surfaceState: c.surface_state,
 				surfaceByTag: c.surface_by_tag.filter((s) => s !== null),
@@ -148,7 +148,7 @@ export function projectSystems(
 	const tagClaim = (raw: TagClaim | undefined, where: string) =>
 		raw
 			? claim(raw, [raw.tag_refs], where, () =>
-					given(raw.tag_refs, where).map((t) => label(t.reference_state, t.tag, where))
+					given(raw.tag_refs, where).map((t) => label(t.reference_state, t.tag, where, t.target_ref))
 				)
 			: null;
 	const resource = (id: number): ItemSystems['resource'] =>
@@ -160,7 +160,7 @@ export function projectSystems(
 				classes: claim(v.classes, [v.classes.tag_refs], `${where}.classes`, () =>
 					given(v.classes.tag_refs, where).map((t) => ({
 						group: t.group ?? ('unknown' as const),
-						...label(t.reference_state, t.tag, `${where}.classes`)
+						...label(t.reference_state, t.tag, `${where}.classes`, t.target_ref)
 					}))
 				),
 				season: tagClaim(v.season, `${where}.season`),

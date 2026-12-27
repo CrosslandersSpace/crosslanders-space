@@ -4,6 +4,7 @@ import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contra
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { hasClientMarkup } from './markup.ts';
+import { hasFormat } from './names.ts';
 import { Rejected } from './problems.ts';
 
 const WORDS = new Set<string>([
@@ -71,7 +72,7 @@ function check(value: unknown, where: string): void {
 /** No text may still have a named gap, an element of the game or a path: they are internal and unfinished. */
 function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
 	check(rest, where);
-	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w) || hasClientMarkup(w)))
+	if (!isLocale(locale) || words.some((w) => typeof w !== 'string' || /\{[^{}]*\}/.test(w) || hasFormat(w) || hasClientMarkup(w)))
 		throw new Rejected('invalid_text_row', where);
 }
 

@@ -45,6 +45,7 @@ import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDat
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
+import { patchy as withoutRelease } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
 
 let db: TestDatabase;
@@ -99,6 +100,7 @@ const complete = (f: Fixture) => {
 	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
 	f.datasets.items![1]!.sell = [{ item: 'int_lamp', option: 0, costs: [structuredClone(f.datasets.shops![0]!.stock[0].costs[0])] }];
 };
+const patchy: WebProjection = { ...withoutRelease, release: { gameVersion: '1.0' } };
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
 
 /** The sample, with lists that are longer than a page and with every kind of gap in them. */
@@ -292,6 +294,11 @@ describe('the store and the memory give the same pages', () => {
 		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
 	}, 120_000);
 
+	it('of texts that are there in some languages only, or in none', async () => {
+		await publish(patchy);
+		expect(await compare(patchy, LOCALES)).toBeGreaterThan(300);
+	}, 120_000);
+
 	it('of long lists, page by page', async () => {
 		const projection = large();
 		await publish(projection);
@@ -317,7 +324,7 @@ describe('the filters of the lists', () => {
 				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
 				const filters = [
 					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
-					...ways.flatMap((by) => ['sample', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
 					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
 					'kind=role:nobody',
 					`q=${'x'.repeat(101)}`
@@ -348,7 +355,13 @@ describe('the filters of the lists', () => {
 		shops: ['G06', null],
 		resources: ['G07', 'resources'],
 		harvest: ['G07', 'harvest'],
-		sales: ['G06', 'sales']
+		sales: ['G06', 'sales'],
+		buildings: ['G08', 'buildings'],
+		offerings: ['G09', 'offerings'],
+		tournaments: ['G10', 'tournaments'],
+		landmarks: ['G11', 'landmarks'],
+		emotes: ['G12', 'emotes'],
+		tutorials: ['G13', 'tutorials']
 	};
 
 	it('find the same in the store and in the memory', async () => {
@@ -374,10 +387,10 @@ describe('the filters of the lists', () => {
 		};
 		expect((await read()).queries).toBe(1);
 		expect((await read()).queries).toBe(0);
-		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '201') });
+		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '203') });
 		const next = await read();
 		expect(next.queries).toBe(1);
-		expect(next.rows.map((r) => r.id)).not.toContain('201');
+		expect(next.rows.map((r) => r.id)).not.toContain('203');
 	});
 });
 
@@ -578,7 +591,7 @@ describe('the searches', () => {
 		const cache: CategoryCache = {};
 		const { categories } = (await open(expected, '/en/items')).content as SearchContent;
 		expect(categories.length).toBeGreaterThan(0);
-		const texts = ['', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
+		const texts = ['', '1', '3', '40', '41', '42', '43', 'laterne', 'nachbar', '虚构', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
 		const q = texts.map((text) => `q=${encodeURIComponent(text)}`);
 		const conditions = [
 			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),
@@ -615,6 +628,9 @@ describe('the searches', () => {
 	it('give the same pages of the sample in every language', async () => {
 		expect(await compareSearches(smallSample('1.0'), LOCALES)).toBeGreaterThan(500);
 	}, 180_000);
+	it('give the same pages of names that are there in some languages only, or in none', async () => {
+		expect(await compareSearches(patchy, ['en', 'ja', 'de', 'ko', 'tr'])).toBeGreaterThan(100);
+	}, 120_000);
 	it('give the same pages of an imported package', async () => {
 		expect(await compareSearches(await imported(), ['en', 'ja', 'tr'])).toBeGreaterThan(100);
 	}, 120_000);

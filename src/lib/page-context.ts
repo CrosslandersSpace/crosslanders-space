@@ -10,7 +10,7 @@ import type {
 	TextRow,
 	WebQuest
 } from './contracts/web.ts';
-import { fillTemplate, type Hint, type Word } from './hints.ts';
+import { comesFirst, fillTemplate, type Hint, type Word } from './hints.ts';
 import type { Messages } from './messages.ts';
 import type { PageTexts, PageText } from './server/read-model/read.ts';
 
@@ -22,9 +22,11 @@ export type PageContext = {
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
 	/**
 	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
-	 * announcement by its title, and a tutorial by its number.
+	 * announcement by its title, and a tutorial by its number. What has no name in any language is called so,
+	 * with its number: it is public all the same. null: it has a name that is not for readers.
 	 */
 	wordOf: (ref: EntityRef) => Word | null;
+	/** null: it has no name in any language, or none for readers. */
 	nameOf: (ref: EntityRef) => string | null;
 	/** null: a type without a page of its own. A progression leads to the page that shows it. */
 	pathOf: (ref: EntityRef) => string | null;
@@ -40,7 +42,7 @@ export type PageContext = {
 export function pageContext(
 	locale: Locale,
 	m: Messages,
-	{ texts, templates, labels, kinds, errands, products, places }: PageTexts,
+	{ texts, templates, labels, kinds, errands, products, places, withheld }: PageTexts,
 	back = '',
 	/** On the page of a quest: the way back that the links to other quests take along. */
 	onward = ''
@@ -50,28 +52,32 @@ export function pageContext(
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
 	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
 		byKey.get(keyOf(ref, field, part)) ?? null;
+	const nameless = ({ id }: EntityRef): Word => ({ text: m.nameless(id), fallback: null, ours: true, nameless: true });
 	const wordOf: PageContext['wordOf'] = (ref) => {
 		const own = textOf(ref, 'name');
 		if (own) return own;
 		if (ref.type === 'announcement')
 			return textOf(ref, 'title') ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
 		if (ref.type === 'tutorial') return { text: m.guidance.tutorial(ref.id), fallback: null, ours: true };
-		if (ref.type !== 'recipe') return null;
+		if (withheld.includes(ref.id)) return null;
+		if (ref.type !== 'recipe') return nameless(ref);
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
-		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : null;
+		if (!word && product && withheld.includes(product.output.id)) return null;
+		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : nameless(ref);
 	};
-	const labelOf: PageContext['labelOf'] = (l) =>
-		l.state === 'resolved'
-			? (labels.find((row) => row.label === l.label) ?? { gap: 'no_text' })
-			: { gap: l.state };
+	const labelOf: PageContext['labelOf'] = (l) => {
+		if (!('label' in l)) return { gap: l.state };
+		if (l.state === 'no_text') return { text: m.namelessLabel(l.label), fallback: null, ours: true, nameless: true };
+		return labels.find((row) => row.label === l.label) ?? { gap: 'no_text' };
+	};
 	const hintOf: PageContext['hintOf'] = (quest, { position, hintArgs }) => {
 		const finished = textOf(quest, 'hint', { kind: 'objective', position });
 		const template = templates.find(
 			(t) => t.ref.id === quest.id && t.part?.kind === 'objective' && t.part.position === position
 		);
-		// A finished hint in the reader's language, or failing that whichever language exists.
-		if (finished && (!finished.fallback || !template))
+		// Whichever is in the better language, and the finished one if both are in the same.
+		if (finished && (!template || comesFirst(finished, template, locale)))
 			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
 		if (!template) return null;
 		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
@@ -93,7 +99,10 @@ export function pageContext(
 		back,
 		textOf,
 		wordOf,
-		nameOf: (ref) => wordOf(ref)?.text ?? null,
+		nameOf: (ref) => {
+			const word = wordOf(ref);
+			return word && !word.nameless ? word.text : null;
+		},
 		pathOf: (ref) => {
 			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
 			if (place) return placePath(place, locale);
