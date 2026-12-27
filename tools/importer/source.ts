@@ -40,6 +40,7 @@ import {
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
+import { itemLinks, recipeStations } from './item-links-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
@@ -146,7 +147,8 @@ const items = object({
 			preference: optional(oneOf(PREFERENCES))
 		})
 	),
-	...itemSystems
+	...itemSystems,
+	...itemLinks
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -382,7 +384,8 @@ const recipes = object({
 	output_id: nullable(id),
 	output_quantity: optional(nullable(count)),
 	output_quantity_state: optional(quantityState),
-	options: list(object({ option: count, station: nullable(key), costs: list(cost) }))
+	options: list(object({ option: count, station: nullable(key), costs: list(cost) })),
+	...recipeStations
 });
 
 /** null: none is stated. A new kind does not stop an import, like a new kind of quest. */
@@ -566,8 +569,9 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
  * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios. With 62 to 65
  * came how emotes play (62), the reason `blank_text` (64), and the fields of `details-source.ts`, `features` of
  * tutorials, and `regions`, `period` and `source` of announcements, which do not depend on a schema of their own.
+ * Exports of the schemas 68 and 69 were imported with nothing held.
  */
-export const VERIFIED_SCHEMA = 65;
+export const VERIFIED_SCHEMA = 69;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

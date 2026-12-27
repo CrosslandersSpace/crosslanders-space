@@ -9,7 +9,7 @@ const reward = (id: string, value: number): Slot => ({
 	tags: [],
 	quantity: { state: 'given', value }
 });
-const tournament = (id: string, twin: string, rewards: WebTournament['rewards']['value']): WebTournament => ({
+const tournament = (id: string, twin: string, rewards: WebTournament['rewards']['value'], entryChecks: WebTournament['entryChecks']): WebTournament => ({
 	type: 'tournament',
 	id,
 	nameState: 'confirmed_source',
@@ -17,8 +17,9 @@ const tournament = (id: string, twin: string, rewards: WebTournament['rewards'][
 	entry: {
 		state: 'candidate',
 		value: { kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 2 }], matches: null, quantity: { state: 'not_given' } },
-		reasons: ['condition_on_submitted_item_inferred', 'other_requirements_not_read']
+		reasons: ['final_ranking_not_read']
 	},
+	entryChecks,
 	rewards: { state: 'candidate', value: rewards ?? [], reasons: ['place_meaning_inferred'] },
 	sameTitle: [{ target: { state: 'resolved', ref: { type: 'tournament', id: twin } }, differsIn: ['rewards'] }],
 	schedule: 'not_read',
@@ -40,8 +41,8 @@ export const sampleGuidance: GuidanceEntity[] = [
 	tournament('16', '17', [
 		{ placeKind: 'rank', number: 1, rewards: [reward('2', 800)] },
 		{ placeKind: 'top_percent', number: 10, rewards: null }
-	]),
-	tournament('17', '16', [{ placeKind: 'rank', number: 1, rewards: [reward('1', 600)] }]),
+	], { lengthSeconds: 2700, better: 'lower' }),
+	tournament('17', '16', [{ placeKind: 'rank', number: 1, rewards: [reward('1', 600)] }], { lengthSeconds: 7200, better: 'higher' }),
 	{
 		type: 'tutorial',
 		id: '18',

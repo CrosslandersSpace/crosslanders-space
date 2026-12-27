@@ -2,6 +2,7 @@
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
+	import type { ItemLinks } from '../contracts/item-links.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
@@ -15,6 +16,7 @@
 	import GameText from './GameText.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
+	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 	import ItemParts from './ItemParts.svelte';
 	import ItemSystems from './ItemSystems.svelte';
@@ -84,6 +86,15 @@
 			? gained.filter((g, i) => (g.state !== 'confirmed_source' || g.reasons.length > 0) && gained.findIndex((o) => sameSureness(o, g)) === i)
 			: []
 	);
+	/** What more there is, and why there is nothing if the page has nothing else to say that with. */
+	const linksOf = (claims: ItemLinks['moreUses'], shown: boolean) => ({
+		some: (claims ?? []).filter((c) => c.value),
+		none: shown || (claims ?? []).some((c) => c.value) ? [] : (claims ?? []).filter((c) => c.reasons.length > 0)
+	});
+	const moreSources = $derived(linksOf(entity.type === 'item' ? entity.moreSources : null, entity.type === 'item' && (entity.acquisition.length > 0 || waysClaims.length > 0)));
+	const moreUses = $derived(linksOf(entity.type === 'item' ? entity.moreUses : null, entity.type === 'item' && entity.uses.length > 0));
+	const hasWays = $derived(entity.type === 'item' && (entity.acquisition.length > 0 || waysClaims.length + moreSources.some.length + moreSources.none.length > 0));
+	const hasUses = $derived(entity.type === 'item' && (entity.uses.length > 0 || moreUses.some.length + moreUses.none.length > 0));
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
@@ -108,12 +119,12 @@
 		const parts: [string, boolean][] = [[m.description, entity.type !== 'recipe' && !about && !withheld]];
 		if (entity.type === 'item')
 			parts.push(
-				[m.acquisition, entity.acquisition.length === 0 && waysClaims.length === 0],
-				[m.uses, entity.uses.length === 0],
+				[m.acquisition, !hasWays],
+				[m.uses, !hasUses],
 				[m.sell, entity.sell.length === 0],
 				[m.recorded.trade, entity.tradeMarks === null]
 			);
-		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
+		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given') && !entity.stations?.some((c) => c.value)]);
 		else if (entity.type === 'character')
 			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.details.giftXp, entity.giftXp === null], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
@@ -149,6 +160,7 @@
 						[m.recorded.trade, entity.tradeMarks === undefined],
 						[m.recorded.cooperation, entity.cooperation === undefined],
 						[m.recorded.purchase, entity.purchaseCondition === undefined && entity.acquisition.some((g) => g.kind === 'buy')],
+						[m.itemLinks.field, entity.moreSources === undefined || entity.moreUses === undefined],
 						[m.recorded.respawn, entity.respawn === undefined && !!entity.systems?.resource]
 					])
 				: entity.type === 'character'
@@ -210,11 +222,11 @@
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
 		</p>
 	{/if}
-	<ItemParts {entity} ways={entity.acquisition.length > 0 || waysClaims.length > 0} {page} />
+	<ItemParts {entity} ways={hasWays} uses={hasUses} {page} />
 	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
 	<ItemMarks item={entity} {page} />
 	{#if entity.systems}<ItemSystems systems={entity.systems} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
-	{#if entity.acquisition.length > 0 || waysClaims.length > 0}<h2 id="part-ways">{m.acquisition}</h2>{/if}
+	{#if hasWays}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}
 		{@render heading(group, m.method[group.kind])}
@@ -239,7 +251,9 @@
 		<ListsWith {entity} way={group.kind === 'buy' ? 'offer' : null} {page} />
 		{@render pages(group, m.method[group.kind])}
 	{/each}
-	{#if entity.uses.length > 0}<h2 id="part-uses">{m.uses}</h2>{/if}
+	<ItemLinkList claims={moreSources.some} {page} />
+	{#each moreSources.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
+	{#if hasUses}<h2 id="part-uses">{m.uses}</h2>{/if}
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
 		<ul>
@@ -258,6 +272,8 @@
 		<ListsWith {entity} way={listWith(group)} {page} />
 		{@render pages(group, m.use[group.kind])}
 	{/each}
+	<ItemLinkList claims={moreUses.some} {page} />
+	{#each moreUses.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#if entity.sell.length > 0}<h2 id="part-sell">{m.sell}</h2>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>

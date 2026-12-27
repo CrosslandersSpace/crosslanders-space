@@ -203,6 +203,16 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - A relation of two characters is one reference and never says what they are to each other. The importer keeps it only if the page of the quest shows the same (`shownByQuests` in `lore.ts`); the rest is counted as `relation_not_on_quest_page`. Others with the same name are only counted.
 - What the export calls connections is on the pages already, so it is only checked.
 - How the game itself has placed furniture in its set pieces is a count and always a candidate. It never reads as a rule or as something that players can do.
+- What the game client does with a value (the checks before something is handed in to a tournament, the points of an offering on its screen, the tests of a tutorial) is said as that: no rule of the server. The checks come all together or not at all, and a tutorial is confirmed only when every test was read. null means that nobody has read it.
+
+### Sources, uses and stations
+
+`sources` and `uses` of an item and `stations` of a recipe (`src/lib/contracts/item-links.ts`, `tools/importer/item-links-source.ts` and `item-links.ts`) have only what no other field of the export says, so the page adds them below the lists that it has (`ItemLinkList.svelte`).
+
+- An unknown kind holds the package. So does a confirmed claim of a kind that is only ever inferred, or of a yield that only tags select. A station is always a candidate.
+- null means that there is nothing more to say, never "none". A claim without a value has a line only where the page has no other way or use, and only if its reason says more than that nothing is stated.
+- `entries` counts entries of the game files, also of things that are not published; there is no list to link. `published` counts the items of the site that meet a condition, of which the item gives one kind.
+- Ten of a kind are open, the rest is folded behind its number.
 
 ## Narrowing lists
 

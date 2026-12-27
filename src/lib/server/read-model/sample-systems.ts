@@ -98,7 +98,7 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 					reasons: []
 				},
 				cost: { state: 'candidate', value: [[slot('1', 30)]], reasons: [] },
-				contribution: { state: 'candidate', value: { amount: 70, rewards: [slot('1', 900)] }, reasons: [] }
+				contribution: { state: 'candidate', value: { amount: 70, unit: 'recipient_progression_points', rewards: [slot('1', 900)] }, reasons: ['amount_as_shown_award_not_observed'] }
 			}
 		],
 		building: [

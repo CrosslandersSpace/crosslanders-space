@@ -66,6 +66,7 @@
 		<ClaimState block claim={record.hint} {page} />
 	{/if}
 	<h2>{m.conditions}</h2>
+	{#if record.conditions.value && record.conditions.value !== 'given_not_understood'}<p>{m.conditionsRead[record.conditions.value]}</p>{/if}
 	<ClaimState block claim={record.conditions} {page} />
 	<p class="unknown">{page.m.systems.silent([m.playerGroup, ...(record.feature ? [m.feature] : [])].join(between))}</p>
 {:else}

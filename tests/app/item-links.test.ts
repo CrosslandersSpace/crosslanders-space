@@ -1,0 +1,93 @@
+/** Sources, uses and stations that no other list has, on the pages. */
+import { describe, expect, it } from 'vitest';
+import type { WebItem, WebRecipe } from '../../src/lib/contracts/web.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { elements, textOf } from '../fixtures/html.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
+
+const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
+	const { body } = await openPage(path, reader);
+	const words = (e: Parameters<typeof textOf>[0]) => textOf(e).replace(/\s+/g, ' ').trim();
+	return {
+		text: textOf(body).replace(/\s+/g, ' '),
+		hrefs: elements(body, 'a').map((a) => a.attributes.href),
+		lines: elements(body, 'p', 'li').map(words),
+		headings: elements(body, 'h2', 'h3').map(words)
+	};
+};
+type Copy = { entities: { type: string; id: string }[] };
+const item = (copy: Copy, id = '1') => copy.entities.find((e) => e.type === 'item' && e.id === id) as WebItem;
+const recipe = (copy: Copy) => copy.entities.find((e) => e.type === 'recipe') as WebRecipe;
+const to = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } }) as const;
+
+describe.each(['en', 'ja'] as const)('in %s', (locale) => {
+	const m = MESSAGES[locale];
+	const l = m.itemLinks;
+	const { reason, state } = m.systems;
+	const link = `/${locale}/items/1`;
+	it('an item has its sources and uses by kind, each with what it is', async () => {
+		const { text, lines, headings } = await main(link);
+		expect(headings).toEqual(expect.arrayContaining([m.acquisition, m.uses, `${l.kind.acquire_recycle} (1)`, `${l.kind.needed_by} (1)`]));
+		expect(lines).toContain(l.entries.acquire_recycle(40));
+		expect(lines).toContain([state.candidate, reason.shop_section_does_not_say_it_is_sold].join(m.systems.space));
+		expect(lines).toContain([state.candidate, reason.link_meaning_only_from_pattern].join(m.systems.space));
+		expect(lines.find((x) => x.includes(l.oneKind(6)))).toBeDefined();
+		expect(lines.find((x) => x.startsWith(`${l.colours.accent}:`))).toContain(l.entries.dyes(25));
+		expect(text).toContain(m.sameEntries(4));
+		expect(text).toContain(m.item.gets('×3'));
+	});
+	it('conditions without a name share one line, and several settings are said', async () => {
+		const tag = (label: number) => [{ role: 'any' as const, state: 'no_text' as const, label }];
+		const dyes = changed((copy) => {
+			const link = (label: number, entries: number) => ({ kind: 'dyes' as const, entries, tags: tag(label), byCondition: true as const, colours: 'part' as const });
+			item(copy).moreUses = [
+				{ state: 'confirmed_source', value: [link(1, 2), link(2, 89)], reasons: [] },
+				{ state: 'confirmed_source', value: [link(3, 7)], reasons: [] }
+			];
+		});
+		const { lines, text } = await main(link, dyes);
+		expect(lines).toContain(`${l.colours.part}: ${l.nameless(3, '89 / 7 / 2')}`);
+		expect(text).toContain(l.severalSettings);
+	});
+	it('a long list shows ten and counts the rest', async () => {
+		const many = changed((copy) => {
+			const ids = Array.from({ length: 13 }, (_, i) => String(3000 + i));
+			const base = item(copy);
+			copy.entities.push(...ids.map((id) => ({ ...base, id, moreSources: null, moreUses: null })));
+			base.moreUses = [{ state: 'confirmed_source', value: ids.map((id) => ({ kind: 'unlocks', target: to(id) })), reasons: [] }];
+		});
+		const { text, headings } = await main(link, many);
+		expect(headings).toContain(`${l.kind.unlocks} (13)`);
+		expect(text).toContain(m.more(3));
+	});
+	it('why nothing is stated has a line only where the page says nothing else', async () => {
+		const why = [reason.world_object_without_item_category, m.systems.notNone].join(m.systems.space);
+		expect((await main(`/${locale}/items/2`)).text).not.toContain(why);
+		const bare = changed((copy) => {
+			const two = item(copy, '2');
+			Object.assign(two, { acquisition: [], systems: undefined });
+		});
+		const { lines, headings } = await main(`/${locale}/items/2`, bare);
+		expect(lines).toContain(why);
+		expect(headings).toContain(m.acquisition);
+	});
+	it('an older export is said to have no such field', async () => {
+		const older = changed((copy) => {
+			for (const e of copy.entities) for (const field of ['moreSources', 'moreUses', 'stations'] as const) delete (e as unknown as Record<string, unknown>)[field];
+		});
+		const { text } = await main(link, older);
+		expect(text).toContain(l.field);
+		expect((await main(`/${locale}/guide/crafting/7`, older)).text).toContain(m.questMap.notInRelease(l.stationsField));
+	});
+	it('a recipe has where it may be made as a candidate', async () => {
+		const several = changed((copy) => (recipe(copy).stations = [{ state: 'candidate', value: [{ state: 'unavailable' }, to('1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }]));
+		const joined = (await main(`/${locale}/guide/crafting/7`, several)).lines;
+		expect(joined.indexOf(`${m.gap.unresolved} ${m.sameEntries(2)}`)).toBeGreaterThan(0);
+		const { headings, lines, hrefs } = await main(`/${locale}/guide/crafting/7`);
+		expect(headings).toContain(l.stations);
+		expect(lines).toContain([state.candidate, reason.station_only_from_menu_category].join(m.systems.space));
+		expect(hrefs).toContain(link);
+		const none = changed((copy) => (recipe(copy).stations = null));
+		expect((await main(`/${locale}/guide/crafting/7`, none)).headings).not.toContain(l.stations);
+	});
+});

@@ -1,0 +1,58 @@
+/**
+ * Where an item comes from and what it is for, and where a recipe is made, as far as no other field says it. The
+ * rules of `web.ts` hold here too. In every record: absent means that the export has no such field; null, that it
+ * says nothing more about this one, which never means "none": another field may say it, or it is about something
+ * that is not published.
+ */
+import type { Claim } from './systems.ts';
+import type { Tags, Target } from './web.ts';
+
+/** Other items are recycled or handed in for it; a shop has it in a section. */
+export const SOURCE_KINDS = ['acquire_recycle', 'acquire_collect', 'shop_section'] as const;
+export const USE_LINK_KINDS = [
+	/** Costs of what the export has among the characters, which can be a thing. Those of items are in `uses`. */
+	'cost_of_buy',
+	'cost_of_craft',
+	'recycle_for',
+	'collect_for',
+	/** Things that take it as a dye. */
+	'dyes',
+	'needed_by',
+	/** Something can be used only when this item is unlocked. */
+	'unlocks',
+	'dye_of_station',
+	'step_of_tool',
+	'song_for'
+] as const;
+export type LinkKind = (typeof SOURCE_KINDS)[number] | (typeof USE_LINK_KINDS)[number];
+/** What these mean is known only from a pattern, or it says less than it seems: never confirmed. */
+export const ONLY_CANDIDATES: readonly LinkKind[] = ['shop_section', 'dye_of_station', 'step_of_tool', 'song_for'];
+
+/** What of a thing takes the dye. */
+export const DYED = ['item', 'accent', 'part'] as const;
+
+/** Names one thing, some to choose from, a condition, or only how many entries there are. */
+export type ItemLink = {
+	kind: LinkKind;
+	target?: Target;
+	choice?: Target[];
+	/** Of a condition on what this item gives, or of the one that this item meets. */
+	tags?: NonNullable<Tags>;
+	/** So many published items meet the condition. The item gives one of these kinds, and nothing says which. */
+	published?: number;
+	/** So many entries of the game files, also of what is not published. No list of them exists. */
+	entries?: number;
+	/** This item is not named itself: it is listed as one that meets a condition. */
+	byCondition?: true;
+	quantity?: number;
+	colours?: (typeof DYED)[number];
+	/** So many of these say the same. Absent: one. */
+	times?: number;
+};
+/** One claim for each different setting of the item. Without a value: the client files name nothing of the kind. */
+export type ItemLinks = {
+	moreSources?: Claim<ItemLink[]>[] | null;
+	moreUses?: Claim<ItemLink[]>[] | null;
+};
+/** Always candidates: the menu of the station has a category that the product fits. */
+export type RecipeStations = { stations?: Claim<Target[]>[] | null };
