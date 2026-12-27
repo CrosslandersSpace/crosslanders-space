@@ -135,6 +135,8 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 		}
 		await free();
 		expect((await ask(page('item'))).status).toBe(200);
+		// Every connection was ended before its answer. The pooler may still have to read that.
+		await pooler.released();
 		expect(pooler.clients()).toBe(0);
 	}, 30_000);
 
