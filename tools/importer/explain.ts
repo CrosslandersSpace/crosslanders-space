@@ -22,6 +22,7 @@ export const EXPLAINED: Record<string, string> = {
 	field_in_no_record: 'No record has this field, so no page says anything about it. Expected only if the export is older than the field.',
 	game_version_not_shown: 'It is missing or no version number.',
 	gap_without_argument: 'A hint has a gap that the export says nothing about. It is shown as a gap.',
+	level_lists_differ: 'A quest and a level do not agree on whether the level lists the quest. Each page shows what its own record states.',
 	manifest_not_compared_with_an_approved_hash: 'Give --manifest-sha256 to be sure that this is the approved package.',
 	missing_locale: 'No texts in this language. The pages use another one and say so.',
 	progression_does_not_name_character: 'The two do not name each other. Shown as the person states it.',

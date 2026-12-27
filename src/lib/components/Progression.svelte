@@ -58,6 +58,7 @@
 	{/if}
 {/if}
 {#if note}<p class="note">{note}</p>{/if}
+{#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
 {#snippet levels()}
 	<ul>
 		{#each progression.levels as l, i (l.level)}
@@ -76,7 +77,7 @@
 				{#if rewardsOf(progression, l)}
 					<Slots slots={rewardsOf(progression, l) ?? []} raw {page} />
 				{/if}
-				{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.quests, targets: l.quests }] as group (group.title)}
+				{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.questMap.atLevel, targets: l.quests }] as group (group.title)}
 					{#if group.targets.length > 0}
 						<p>{group.title}:</p>
 						<ul class="links">

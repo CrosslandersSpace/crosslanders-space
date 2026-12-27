@@ -41,6 +41,7 @@ npm run release    # loading and publishing: shows its commands
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
+| `src/lib/records/`, `src/client/` | The reader's own records: the rules, and the script in the browser |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `tools/editorial/` | The list of what editors have to read again |
@@ -74,7 +75,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 
 The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
 
-- Pages load no script (`src/routes/+layout.ts`). Forms, links and `details` do the work. A page that needs a script sets `csr = true` for itself and says why.
+- Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
 - Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
 - Light and dark follow the setting of the device, by `src/app.css` alone. Every colour has a name and a value in both schemes; the test holds the contrast (4.5:1 for text, 3:1 for the edge of a control and the focus).
 - What holds for many entries is said once, above them. Each entry keeps a short mark for its state: a filled-in hint, for example, says so itself.
@@ -89,10 +90,10 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 
 - A connection has a kind and a direction, both said in words: needed for completion, step of a guidance, the story goes on, listed at a level. One of a kind that the site does not know is shown as such. None of them is a condition to accept a quest.
 - The page of a quest shows its connections in both directions. Each is stated once, by one of the two; the other end is found like every link back, in `game.reference`.
-- A guidance joins its quest with each of its steps, never the steps with each other. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days.
+- A guidance joins its quest with each of its steps, never the steps with each other. It only points to them: on the map its lines have a ring at the quest that it points to and no arrowhead, and they move no quest into another column. An arrowhead is only for what needs another quest or leads on in the story. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days. They and the levels are never drawn, only said on the page of the quest; the page of the levels names the quests of each level.
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
-- `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters and patterns tell the kinds apart, never a colour alone.
+- `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters, patterns and the ends of the lines tell the kinds apart, never a colour alone.
 - No export states where the story goes on. Only invented quests have this kind; the articles of the editors say it, see below.
 
 ## Articles
@@ -150,6 +151,21 @@ Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.
 - The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `map`, `only`) and lead back in the same way.
 - The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
+
+## The reader's own records
+
+What a reader notes (obtained, owned, unlocked, learned, favourite) is only in the IndexedDB of the browser. The server never gets it, so nothing of it can be in an answer, an address, a log or a kept page.
+
+- `src/lib/records/`: `model.ts` says what can be noted about which type, `store.ts` is the database, `backup.ts` the file and the comparison with it. `src/client/` is the script. `RecordScript.svelte` loads it, as one file of its own.
+- The HTML of the server has every control, hidden, and the reason why records are not possible. The script takes the reason away only when the storage works. So a page without JavaScript or storage works as before.
+- Nothing noted is a missing field and never `false`. A record belongs to a type and an ID. An ID that a later release does not have stays, and is shown as such. So does an answer to a question that its type no longer has.
+- `axesFor` in `model.ts` is the only place that says which questions a thing has. `overview.ts` counts and narrows: nothing noted is counted apart, a share is one of the things that the present data has, and there is none if the whole is not known.
+- Taking back a step for many things leaves every answer that was changed since, and says how many.
+- A write counts when its transaction is complete. A change names only its own field, so that two tabs do not overwrite each other.
+- I03V asks for the names and categories of all things (`/<language>/names`) when the reader opens the list of records or chooses a file, whatever is noted or in the file. It is the same request and the same answer for every reader. What has no name in any language is in it without one. Of a thing with a withheld name there is only the number, so that a record of it is not called gone; it is in no share and has no link. Never ask for the names of single things: that would tell what a reader has.
+- A backup is read as a whole or not at all. Then the page shows what it would change. Two different answers are chosen one by one; there is no rule for all of them, because that is an open decision of the Owner. If another tab changes something meanwhile, the comparison is made anew.
+- To change the format: a new version, and a step from the one before it (`STEPS` in `backup.ts` and `store.ts`). Never change a step that was published.
+- `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser. The job `browser` runs it with the Chrome of the runner.
 
 ## Landmarks, tournaments, tutorials and announcements
 
@@ -266,6 +282,8 @@ With the two newest exports (schemas 54 and 61) on 27 December 2026, in an in-pr
 | Room | one of two releases withdrawn and removed | 4 seconds, the other one unchanged. The files stay as large as they were |
 | Address, certificate, output | `tests/contract/commands.test.ts`: other hosts, options and arguments; a server with a certificate that nobody vouches for or for another name gets no login. Every test of a command looks for the address in its output | refused, and nothing shown |
 
+Where each acceptance check of the architecture stands: [docs/v0-acceptance.md](docs/v0-acceptance.md).
+
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
 ## Before a deployment
@@ -330,7 +348,7 @@ It does not make a page, so it does not notice an error in one. It is open to ev
 - A request opens one connection, and a second one only if the release changes while it reads. It asks 3 to 10 questions one after the other, 3 of them to begin, and one more to close (`tests/integration/busy.test.ts`). A page without data of its own asks the first three too, for the frame. Nothing here limits how many requests there are at once: the site opens as many connections as it answers requests, so the limit of the pooler must be higher than that.
 - A request does not wait for the store without end (`LIMITS` in `src/lib/server/connect.ts`): 5 seconds for a connection and its first answer, 15 for everything it reads. A pooler with no connection left takes the reader and says nothing, so the first answer is what counts. After that the reader gets the page that says that the data cannot be reached, never an empty list or "nothing found": the same test takes the answer away at each question of each view. Measured with invented data, everything on one PC and a pooler with a single connection: 100 requests at once all got their page within 3.5 seconds; of 200, 155 got it and 45 the page about the outage, the last after 6.4 seconds. This says nothing about a hosted store.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
-- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
+- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. The pages with the reader's own records have a policy that also allows the one script. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
 - A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.

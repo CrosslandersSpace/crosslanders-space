@@ -9,6 +9,7 @@ import { sampleArticleSource } from './lib/server/editorial/sample.ts';
 import { noArticles, watched } from './lib/server/editorial/source.ts';
 import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
+import { viewName } from './lib/server/page-address.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
 
@@ -54,7 +55,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 				broken: () => locals.broken ?? null
 			}
 		);
-		setHeaders(response.headers, { dev, tag });
+		setHeaders(response.headers, { dev, tag, view: viewName({ route: event.route.id, params, url }) });
 		return response;
 	} finally {
 		// It takes the database two answers, for which the reader does not have to wait.

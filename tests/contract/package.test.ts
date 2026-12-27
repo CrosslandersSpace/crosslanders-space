@@ -110,6 +110,8 @@ describe('a wrong package is rejected', () => {
 		['one ID for two entities', 'id_used_twice', (f) => (f.datasets.recipes![0]!.id = 11)],
 		['a missing field', 'invalid_field', (f) => delete f.datasets.recipes![0]!.output_id],
 		['an ID beyond exact numbers', 'invalid_field', (f) => (f.datasets.recipes![0]!.id = 2 ** 53)],
+		['a quantity beyond exact numbers', 'invalid_field', (f) => (f.datasets.collections![0]!.rewards[0].quantity = 2 ** 53)],
+		['a quantity with a fraction', 'invalid_field', (f) => (f.datasets.collections![0]!.rewards[0].quantity = 1.5)],
 		['an ID given as text', 'invalid_field', (f) => (f.datasets.recipes![0]!.id = '41')]
 	];
 	it.each(cases)('%s', async (_name, code, change) => {

@@ -15,6 +15,8 @@ export const questsEn = {
 	onMap: 'On the map',
 	showOnMap: 'Show on the map of connections',
 	mapNote: 'Only what the game files state is drawn. The map does not say when a quest can be accepted, or which one comes next.',
+	/** What is only said in words. */
+	notDrawn: 'Levels that list a quest and words about days are not drawn. They stand on the page of the quest.',
 	groups: 'Groups of connected quests',
 	/** Behind the name of one quest of the group. */
 	andOthers: (n: number) => `and ${n} more`,
@@ -53,7 +55,7 @@ export const questsEn = {
 			to: 'To complete this quest, these have to be completed',
 			from: 'These need this quest to be completed'
 		},
-		guide_step: { to: 'Steps of the guidance of this quest', from: 'A step in the guidance of' },
+		guide_step: { to: 'The guidance of this quest points to', from: 'The guidance of these quests points here' },
 		narrative_transition: { to: 'The story leads here from', from: 'The story leads from here to' },
 		listed_at_level: { to: 'Listed at these levels', from: 'Listed at these levels' },
 		unknown: {
@@ -62,10 +64,12 @@ export const questsEn = {
 		}
 	},
 	levelNote: 'The levels only list the quest. Whether it can be accepted there is not confirmed.',
+	/** On the page of the levels, above the quests of one. */
+	atLevel: 'Quests listed at this level',
 	/** What a line of the drawing means. */
 	line: {
 		completion_requires: 'The quest at the arrowhead can only be completed after the other one is.',
-		guide_step: 'The guidance of the quest at the arrowhead has the other one as a step. The number is the stage.',
+		guide_step: 'The guidance of the other quest points to the one at the ring. The number is the stage. No condition and no order of the two.',
 		narrative_transition: 'The story leads on to the quest at the arrowhead. No condition of the game.',
 		unknown: 'The two are connected in a way that is not confirmed. No direction is known.'
 	},
@@ -94,6 +98,7 @@ export const questsJa: QuestMessages = {
 	onMap: '図で見る',
 	showOnMap: 'つながりの図で見る',
 	mapNote: 'ゲームデータに書かれているつながりだけを示します。いつ受注できるか、次にどれを進めるかは示していません。',
+	notDrawn: 'クエストが載っているレベルと、日についての文言は図に含みません。クエストの詳細ページに記載しています。',
 	groups: 'つながっているクエストの組',
 	andOthers: (n) => `ほか${n}件`,
 	noGroups: 'クエスト同士のつながりは確認できていません。「存在しない」という意味ではありません。',
@@ -128,7 +133,7 @@ export const questsJa: QuestMessages = {
 			to: 'このクエストの完了に、完了が必要なクエスト',
 			from: '完了するために、このクエストの完了が必要なクエスト'
 		},
-		guide_step: { to: 'このクエストの案内に含まれるクエスト', from: 'このクエストを案内に含むクエスト' },
+		guide_step: { to: 'このクエストの案内が指しているクエスト', from: '案内でこのクエストを指しているクエスト' },
 		narrative_transition: { to: '物語がここへ続くクエスト', from: '物語がここから続くクエスト' },
 		listed_at_level: { to: 'このクエストが載っているレベル', from: 'このクエストが載っているレベル' },
 		unknown: {
@@ -137,9 +142,10 @@ export const questsJa: QuestMessages = {
 		}
 	},
 	levelNote: 'レベルの一覧に載っているだけで、そのレベルで受注できるかどうかは未確認です。',
+	atLevel: 'このレベルに載っているクエスト',
 	line: {
 		completion_requires: '矢印の先のクエストを完了するには、元のクエストの完了が必要です。',
-		guide_step: '矢印の先のクエストの案内に、元のクエストが含まれています。数字は段階です。',
+		guide_step: '丸印の側のクエストを、もう一方のクエストの案内が指しています。数字は段階です。条件でも、2つの順序でもありません。',
 		narrative_transition: '物語が、矢印の先のクエストへ続きます。ゲーム内の条件ではありません。',
 		unknown: 'つながりの種類は未確認で、向きも分かっていません。'
 	},

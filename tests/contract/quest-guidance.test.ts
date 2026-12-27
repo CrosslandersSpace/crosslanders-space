@@ -42,6 +42,33 @@ describe('later fields of a quest', () => {
 		]);
 		expect(get('31').calendarGuidance).toBeNull();
 	});
+	it('keep a step whose quest has no name in any language, as that quest', async () => {
+		const nameless = (id: number, more = {}) => ({ stage: 0, quest_id: null, reference_state: 'no_text', target_ref: { dataset: 'quests', id }, ...more });
+		const { report, projection } = await load((f) => void (f.datasets.quests![0]!.guide_steps.steps = [nameless(32), { stage: 0, quest_id: null, reference_state: 'no_text' }]));
+		expect(report.status).toBe('accepted');
+		const one = projection!.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '31')!;
+		expect(one.guideSteps!.value![0]).toEqual({ stage: 0, quests: [quest('32'), { state: 'unresolved' }] });
+		for (const wrong of [nameless(999), nameless(32, { quest_id: 32 }), nameless(32, { reference_state: 'unavailable' }), { ...nameless(32), target_ref: { dataset: 'items', id: 1 } }]) {
+			const { report } = await load((f) => void (f.datasets.quests![0]!.guide_steps.steps = [wrong]));
+			expect(report.status).toBe('rejected');
+		}
+	});
+	it('say nothing about the limits of the words about days that the page always says, and keep what a guidance lacks', async () => {
+		const { report, projection } = await load((f) => {
+			f.datasets.quests![1]!.calendar_guidance.reasons = ['calendar_guidance_only_acceptance_unknown'];
+			f.datasets.quests![0]!.guide_steps.reasons = ['completion_reference_unresolved'];
+		});
+		expect(report.issues.filter((i) => i.code === 'unknown_reason')).toEqual([]);
+		const reasons = projection!.entities.flatMap((e) => (e.type === 'quest' ? [e.guideSteps?.reasons ?? [], e.calendarGuidance?.reasons ?? []] : []).flat());
+		expect(reasons).toEqual(['completion_reference_unresolved']);
+	});
+	it('warn if a quest and a level do not agree on the list of the level', async () => {
+		const codes = async (...from: Parameters<typeof load>) => (await load(...from)).report.issues.filter((i) => i.code === 'level_lists_differ');
+		expect(await codes()).toEqual([]);
+		expect(await codes((f) => (f.datasets.quests![0]!.progression_levels[0].level = 1))).toMatchObject([{ level: 'warning', count: 2 }]);
+		// An older export has only one side.
+		expect(await codes(undefined, () => {})).toEqual([]);
+	});
 	it('list the levels with the state of each reference', async () => {
 		const get = await quests();
 		expect(get('31').progressions).toEqual([
@@ -69,6 +96,11 @@ describe('later fields of a quest', () => {
 		['rejected', 'a step whose state and ID disagree', (one) => (one.guide_steps.steps[0].reference_state = 'unavailable')],
 		['rejected', 'a step that is not in the package', (one) => (one.guide_steps.steps[0].quest_id = 999)],
 		['rejected', 'words whose state and text disagree', (_, two) => (two.calendar_guidance.entries[0].ref = null)],
+		['held', 'a step in a new state', (one) => (one.guide_steps.steps[0].reference_state = 'int_maybe')],
+		['held', 'an order inside a stage', (one) => (one.guide_steps.order_in_stage = 'int_given')],
+		['held', 'a guidance that was not recorded', (one) => Object.assign(one.guide_steps, { state: 'not_recorded', steps: null, order_basis: null, order_in_stage: null })],
+		['held', 'words of another kind', (_, two) => (two.calendar_guidance.entries[0].kind = 'int_condition')],
+		['held', 'a level in a new state', (one) => (one.progression_levels[0].reference_state = 'int_maybe')],
 		['held', 'a new expression', (_, two) => (two.calendar_guidance.entries[0].expression = 'int_week')],
 		['held', 'a level that means more than a list', (one) => (one.progression_levels[0].meaning = 'int_needed')],
 		['held', 'an order of another kind', (one) => (one.guide_steps.order_basis = 'int_time')]

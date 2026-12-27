@@ -39,6 +39,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
+import { guideStep } from './quest-links.ts';
 import { claimed, itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
@@ -322,7 +323,7 @@ const quests = object({
 			claimed({
 				order_basis: nullable(oneOf(['stage'])),
 				order_in_stage: nullable(oneOf(['not_given'])),
-				steps: nullable(list(object({ stage: count, quest_id: nullable(id), reference_state: referenceState })))
+				steps: nullable(list(guideStep))
 			})
 		)
 	),

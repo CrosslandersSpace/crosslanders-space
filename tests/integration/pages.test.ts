@@ -30,6 +30,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { readNames } from '../../src/lib/server/names.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -264,6 +265,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
+			for (const type of ['item', 'recipe'] as const)
+				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type ? e.id : [])).sort());
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
@@ -463,6 +467,63 @@ describe('one page', () => {
 				})
 			)
 		).toBe('failed');
+	});
+
+	it('of a record that a release no longer has is not there, and is the same one when the record comes back', async () => {
+		// As the import writes it: what named the record says that it is not available.
+		const unnamed = (_: string, v: unknown) => {
+			const { state, ref } = (v ?? {}) as { state?: string; ref?: EntityRef };
+			return state === 'resolved' && ref?.type === 'quest' && ref.id === '82' ? { state: 'unavailable' } : v;
+		};
+		const without: WebProjection = {
+			...smallSample('1.1'),
+			entities: (JSON.parse(JSON.stringify(sample.entities), unnamed) as typeof sample.entities).filter((e) => !(e.type === 'quest' && e.id === '82')),
+			texts: sample.texts.filter((t) => !(t.ref.type === 'quest' && t.ref.id === '82'))
+		};
+		const article = JSON.stringify(sampleArticles);
+		const look = async () => {
+			const reader = createStoreReader(async () => visitor(db));
+			try {
+				return await reader.read(async (source) => ({
+					page: await readPage(source, viewById('G03'), '82', 'en'),
+					other: await readPage(source, viewById('G03'), '86', 'en'),
+					guide: JSON.stringify(await readGuide(sampleArticleSource, source, 'village', 'en'))
+				}));
+			} finally {
+				await reader.close();
+			}
+		};
+		await publish(smallSample('1.0'));
+		const before = await look();
+		expect(before.page).toMatchObject({ kind: 'entity', entity: { id: '82' } });
+		await publish(without);
+		const gone = await look();
+		expect(gone.page).toBeNull();
+		expect(gone.other).toMatchObject({ kind: 'entity', entity: { id: '86' } });
+		// The article is still there. Only what it says of the quest is held back.
+		expect(gone.guide).not.toBe(before.guide);
+		expect(gone.guide).toContain('sample-garden');
+		await publish(smallSample('1.2'));
+		const back = await look();
+		expect({ ...back.page, release: null }).toEqual({ ...before.page, release: null });
+		expect(back.guide).toBe(before.guide);
+		expect(JSON.stringify(sampleArticles)).toBe(article);
+	});
+
+	it('has the largest exact number as it is', async () => {
+		const quantity = { state: 'given', value: Number.MAX_SAFE_INTEGER } as const;
+		await publish({
+			...smallSample('1.0'),
+			entities: sample.entities.map((e) =>
+				e.type === 'quest' && e.id === '86'
+					? { ...e, completionRequires: [{ stage: 0, target: { state: 'resolved', ref: { type: 'quest', id: '82' } }, conditional: false, tags: null, quantity }] }
+					: e
+			)
+		});
+		const reader = createStoreReader(async () => visitor(db));
+		const page = await reader.read((source) => readPage(source, viewById('G03'), '86', 'en'));
+		await reader.close();
+		expect(JSON.stringify(page)).toContain('9007199254740991');
 	});
 
 	it('has no links back to a release from before they were stored, and everything else', async () => {
