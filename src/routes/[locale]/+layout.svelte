@@ -5,6 +5,7 @@
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { messagesFor } from '../../lib/messages.ts';
+	import { readText } from '../../lib/search-address.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -14,6 +15,8 @@
 	const searching = $derived(page.route.id === '/[locale]/search');
 	/** The home page and the search page have the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || (!searching && page.route.id !== '/[locale]'));
+	/** What was looked for is not typed again after an error. */
+	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>
 
 <div lang={text.language}>
@@ -44,7 +47,7 @@
 			</ul>
 		</details>
 		</nav>
-		{#if compact}<SiteSearch locale={data.locale} {m} compact />{/if}
+		{#if compact}<SiteSearch locale={data.locale} {m} compact conditions={{ text: sought, type: null }} />{/if}
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
