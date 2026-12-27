@@ -54,7 +54,7 @@
 				{#each groups as group (group.kind)}
 					<optgroup label={m.search.kinds[group.kind]}>
 						{#each group.choices as { key, word } (key)}
-							<option value={key} lang={word?.fallback ?? page.locale}>{word?.text}</option>
+							<option value={key} lang={word?.fallback ?? page.locale}>{word?.text ?? `${m.gap.no_text}: ${key}`}</option>
 						{/each}
 					</optgroup>
 				{/each}

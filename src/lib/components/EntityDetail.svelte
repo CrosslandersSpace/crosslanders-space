@@ -44,7 +44,6 @@
 	const description = $derived(
 		page.textOf(entity, 'description') ?? page.textOf(entity, 'bio')
 	);
-	const nameOf = (target: Target) => (target.state === 'resolved' ? page.nameOf(target.ref) : null);
 	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
 	/** What a mount or an emote says about how to get it. */
@@ -74,7 +73,7 @@
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
-		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via', nameOf) }));
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via') }));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
 	});
@@ -186,7 +185,7 @@
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
 		<ul>
-			{#each joinNameless(group.rows, 'target', nameOf) as { row: u, count }, i (i)}
+			{#each joinNameless(group.rows, 'target') as { row: u, count }, i (i)}
 				<li>
 					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 					<TargetLink target={u.target} {page} />

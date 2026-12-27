@@ -26,11 +26,10 @@
 	const LIMIT = 10;
 	/** `twin`: another one here has the same name. */
 	const named = $derived.by(() => {
-		const words = rows.flatMap((row) => {
-			const word = page.wordOf(row.ref);
-			return word ? [{ ...row, word }] : [];
-		});
-		return words.map((w) => ({ ...w, twin: words.filter((o) => o.word.text === w.word.text).length > 1 }));
+		const words = rows.map((row) => ({ ...row, word: page.wordOf(row.ref) }));
+		const all = words.map((w) => ({ ...w, twin: w.word !== null && words.filter((o) => o.word?.text === w.word!.text).length > 1 }));
+		// What has no name in any language comes last, with a number instead.
+		return [...all.filter((w) => w.word), ...all.filter((w) => !w.word)];
 	});
 </script>
 
@@ -40,8 +39,8 @@
 			<li>
 				{#if typeof list === 'number'}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath -->
-					<a href={listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}><WordText {word} {page} /></a>
-					{#if word.fallback}<small>[{word.fallback}]</small>{/if}
+					<a href={listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}>{#if word}<WordText {word} {page} />{:else}{m.gap.no_text} {m.systems.numberHere(ref.id)}{/if}</a>
+					{#if word?.fallback}<small>[{word.fallback}]</small>{/if}
 				{:else}
 					<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{/if}
@@ -67,4 +66,3 @@
 		</details>
 	{/if}
 {/if}
-{#if named.length < rows.length}<p>{m.unnamed(rows.length - named.length)}</p>{/if}

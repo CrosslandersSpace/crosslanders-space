@@ -206,7 +206,7 @@ describe('the map', () => {
 		for (const [id, quests] of [['83', ['81', '82', '83', '84', '85']], ['86', ['86', '87', '88']]] as const) {
 			const { body, title } = await openPage(`/en/guide/quests?map=${id}`);
 			expect(title).toContain(en.questMap.map);
-			const named = quests.filter((q) => q !== '88').map((q) => `/en/guide/quests/${q}`);
+			const named = quests.map((q) => `/en/guide/quests/${q}`);
 			const pathOf = (a: Element) => a.attributes.href!.split('?')[0]!;
 			const drawn = elements(regionOf(body), 'a').map(pathOf);
 			expect([...drawn].sort()).toEqual(named);

@@ -74,7 +74,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
+	const title = $derived(content.kind === 'entity' ? (word?.text ?? `${m.gap.no_text} ${m.systems.numberHere(content.entity.id)}`) : viewTitle);
 </script>
 
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>

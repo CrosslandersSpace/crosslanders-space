@@ -43,7 +43,7 @@
 					open ? m.questMap.moreOnPage(open.count) : ''
 				].filter((n) => n !== '');
 				const name = word ? wrap(word.text) : [];
-				return [ref.id, { word, name, notes, lines: [...name, ...notes.flatMap(wrap)], href: word && page.pathOf(ref) }] as const;
+				return [ref.id, { word, name, notes, lines: [...name, ...notes.flatMap(wrap)], href: page.pathOf(ref) }] as const;
 			})
 		)
 	);

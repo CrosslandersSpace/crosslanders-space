@@ -286,17 +286,18 @@ async function readErrands(source: PageSource, locale: Locale, page: number, rea
 	return { kind: 'errands', lists: shown, filter, paging: found.paging, texts: await textsOf(source, [shown, filter], [], locale) };
 }
 
-/** People with a name, narrowed: only what is left, and how many of that have no name. */
+/** People with a name and how many have none; narrowed: everybody who is left. */
 async function readPeople(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
 	const { filter, ids } = await narrow(source, 'people', read, locale);
 	let found = ids === null ? await namesPage(source, { type: 'character' }, locale, page) : null;
 	if (ids) {
 		const named = new Set((await source.names({ type: 'character' }, locale, 0, filter.all)).ids);
-		const shown = ids.filter((id) => named.has(id));
+		// What has no name in any language comes last, with a number instead.
+		const shown = [...ids.filter((id) => named.has(id)), ...ids.filter((id) => !named.has(id))];
 		const cut = slice(shown, page, LINKS_PER_PAGE);
 		if (!cut) return null;
 		const refs = cut.rows.map((id): EntityRef => ({ type: 'character', id }));
-		found = { total: ids.length, named: shown.length, unnamed: ids.length - shown.length, refs, paging: cut.paging };
+		found = { total: ids.length, named: shown.length, unnamed: 0, refs, paging: cut.paging };
 	}
 	if (!found) return null;
 	const { refs, unnamed, paging } = found;

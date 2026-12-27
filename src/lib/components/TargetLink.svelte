@@ -6,10 +6,17 @@
 
 	let { target, page }: { target: Target | LabelGap; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.nameOf, page.pathOf));
+	/** A thing without a name in any language still has its page, and a number to tell it by. */
+	const nameless = $derived(!shown.known && target.state === 'resolved' ? target.ref : null);
 	const word = $derived(target.state === 'resolved' ? page.wordOf(target.ref) : null);
 </script>
 
-{#if !shown.known}
+{#if nameless && page.pathOf(nameless)}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+	<a href={page.pathOf(nameless)}>{page.m.gap.no_text} {page.m.systems.numberHere(nameless.id)}</a>
+{:else if nameless}
+	<span class="unknown">{page.m.gap.no_text} {page.m.systems.numberHere(nameless.id)}</span>
+{:else if !shown.known}
 	<span class="unknown">{page.m.gap[shown.state]}</span>
 {:else if shown.href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
