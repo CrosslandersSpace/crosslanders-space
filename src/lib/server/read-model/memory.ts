@@ -65,7 +65,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			],
 			templates: own.flatMap((ref) => index.templates.get(entityKey(ref)) ?? []),
 			labels: labels.flatMap((label) => index.labels.get(String(label)) ?? []),
-			kinds: kinds.flatMap((kind) => index.kinds.get(kind) ?? [])
+			kinds: kinds.flatMap((kind) => index.kinds.get(kind) ?? []),
+			withheld: [...own, ...named].flatMap((ref) => (entityOf(ref)?.nameWithheld ? ref.id : []))
 		};
 	};
 
@@ -124,8 +125,11 @@ export function createMemorySource(projection: WebProjection): PageSource {
 					(ids === undefined || ids.includes(e.id))
 			);
 			const { texts } = indexOf(locale);
-			const { named = [], nameless = [] } = Object.groupBy(all, (e) => (texts.get(entityKey(e))?.some(isName) ? 'named' : 'nameless'));
-			return { total: all.length, named: named.length, ids: [...named, ...nameless].slice(offset, offset + limit).map((e) => e.id) };
+			const { named = [], nameless = [], withheld = [] } = Object.groupBy(all, (e) =>
+				e.nameWithheld ? 'withheld' : texts.get(entityKey(e))?.some(isName) ? 'named' : 'nameless'
+			);
+			const listed = [...named, ...nameless].map((e) => e.id);
+			return { total: listed.length, named: named.length, withheld: withheld.length, ids: listed.slice(offset, offset + limit) };
 		},
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {

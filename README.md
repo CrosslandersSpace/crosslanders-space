@@ -55,6 +55,8 @@ A text that is missing, blank or the same as the English one says nothing about 
 - Each field for itself: a name can be in English and the description next to it in French. A hint that is finished and one with gaps are compared by the same order; in the same language the finished one is taken.
 - A text in another language has that language in its `lang` and in words behind it (`ShownIn.svelte`). Nothing is copied into the language where it is missing.
 - A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
+- A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
+- A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
 - `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again.
 
 ## Search
@@ -142,6 +144,7 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.
 
 - What a record names and what only meets a condition of it are two ways (`material`, `material_condition`). Never join them: a possibility is not a stated use.
+- Tutorials have no names, so their list has no field for a text. Houses, mounts, guild roles and announcements have no form: they are few, or nothing about them is known that would narrow the list.
 - An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
 - The marks of a list are asked for once in a release and kept (`CategoryCache`).
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.

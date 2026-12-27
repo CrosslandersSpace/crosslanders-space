@@ -2,17 +2,19 @@
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
-	import type { EntityRef, Target } from '../contracts/web.ts';
+	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
+	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
 	import Backlinks from './Backlinks.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import HintText from './HintText.svelte';
+	import ItemParts from './ItemParts.svelte';
 	import ItemSystems from './ItemSystems.svelte';
+	import ListsWith from './ListsWith.svelte';
 	import Labels from './Labels.svelte';
 	import Matches from './Matches.svelte';
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
@@ -71,7 +73,7 @@
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
-		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via') }));
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via', isKnown) }));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
 	});
@@ -104,7 +106,7 @@
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
-			parts.push([m.givenQuests, given?.total === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
+			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const classes = $derived(
@@ -112,6 +114,21 @@
 			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
 			: []
 	);
+	const isKnown = (target: Target) => target.state === 'resolved' && page.wordOf(target.ref) !== null;
+	/** What a number counts stands beside it; a missing one is only that. */
+	const amount = (quantity: Quantity, words: (amount: string) => string) =>
+		quantity.state === 'given' ? words(quantityText(quantity, m)) : m.quantityUnknown;
+	/** How the list of the group can be asked for this item: as something named, or as what meets a condition. */
+	const listWith = ({ kind, rows }: ItemPage['uses'][number]): keyof typeof m.item.find | null => {
+		const only = rows.every((u) => u.match === 'tags');
+		if (kind === 'craft') return only ? 'material_condition' : 'material';
+		if (kind === 'gift') {
+			const not = rows.every((u) => u.preference === 'dislike');
+			return only ? (not ? 'disliked_condition' : 'liked_condition') : not ? 'disliked' : 'liked';
+		}
+		if (kind === 'buy' && rows.some((u) => u.merchant.state !== 'not_given')) return only ? 'cost_condition' : 'cost';
+		return null;
+	};
 	const refOf = ({ type, id }: PageEntity): EntityRef => ({ type, id });
 </script>
 
@@ -140,8 +157,10 @@
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
 		</p>
 	{/if}
+	<ItemParts {entity} ways={entity.acquisition.length > 0 || waysClaims.length > 0} {page} />
+	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
 	{#if entity.systems}<ItemSystems systems={entity.systems} {waysListed} {giftsBelow} {page} />{/if}
-	{#if entity.acquisition.length > 0 || waysClaims.length > 0}<h2>{m.acquisition}</h2>{/if}
+	{#if entity.acquisition.length > 0 || waysClaims.length > 0}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}
 		{@render heading(group, m.method[group.kind])}
@@ -150,7 +169,7 @@
 				<li>
 					<TargetLink target={a.via} {page} />
 					{#if a.level !== null}({m.level} {a.level}){/if}
-					<Digits text={quantityText(a.quantity, m)} {page} />
+					– <Digits text={amount(a.quantity, m.item.gets)} {page} />
 					{#if a.match === 'tags'}({m.candidate}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
 					{#if a.costs}
@@ -160,25 +179,29 @@
 				</li>
 			{/each}
 		</ul>
+		<ListsWith {entity} way={group.kind === 'buy' ? 'offer' : null} {page} />
 		{@render pages(group, m.method[group.kind])}
 	{/each}
-	{#if entity.uses.length > 0}<h2>{m.uses}</h2>{/if}
+	{#if entity.uses.length > 0}<h2 id="part-uses">{m.uses}</h2>{/if}
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
 		<ul>
-			{#each joinNameless(group.rows, 'target') as { row: u, count }, i (i)}
+			{#each joinNameless(group.rows, 'target', isKnown) as { row: u, count }, i (i)}
 				<li>
 					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 					<TargetLink target={u.target} {page} />
-					{#if u.use !== 'gift'}<Digits text={quantityText(u.quantity, m)} {page} />{/if}
+					{#if u.use !== 'gift'}– <Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
+					{#if u.purchaseQuantity.state === 'given'}· <Digits text={amount(u.purchaseQuantity, m.item.forPieces)} {page} />{/if}
+					{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
 					{#if u.match === 'tags'}({m.candidate}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
 				</li>
 			{/each}
 		</ul>
+		<ListsWith {entity} way={listWith(group)} {page} />
 		{@render pages(group, m.use[group.kind])}
 	{/each}
-	{#if entity.sell.length > 0}<h2>{m.sell}</h2>
+	{#if entity.sell.length > 0}<h2 id="part-sell">{m.sell}</h2>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
 	{/if}
@@ -215,7 +238,7 @@
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
 {:else if entity.type === 'character'}
-	{#if given && given.total > 0}
+	{#if given && given.total + given.withheld > 0}
 		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
 		{#if given.rows.length > 0}
 			<ul class="links">
@@ -225,6 +248,7 @@
 			</ul>
 		{/if}
 		{#if given.unnamed > 0}<p class="note">{m.unnamed(given.unnamed)}</p>{/if}
+		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
 	{#if entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}

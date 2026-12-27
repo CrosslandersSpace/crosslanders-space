@@ -24,7 +24,7 @@ import { elements, readHtml, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
 const page = pageContext('en', m, NO_TEXTS);
 const times = (text: string, part: string) => text.split(part).length - 1;
 const given = (value: number) => ({ state: 'given' as const, value });
@@ -61,7 +61,7 @@ describe('entries that are the same', () => {
 		expect(rows).toHaveLength(4);
 		expect(rows.map((r) => r.includes(m.entryNumber(2)))).toEqual([false, false, true, false]);
 	});
-	it('become one with their number only if nothing names what they lead to', () => {
+	it('become one with their number only if nothing says what they lead to', () => {
 		const rows = [
 			{ via: { state: 'unresolved' } as Target, n: 1 },
 			{ via: item('1'), n: 1 },
@@ -70,7 +70,7 @@ describe('entries that are the same', () => {
 			{ via: { state: 'unresolved' } as Target, n: 2 },
 			{ via: { state: 'unavailable' } as Target, n: 1 }
 		];
-		const joined = joinNameless(rows, 'via');
+		const joined = joinNameless(rows, 'via', (t) => t.state === 'resolved');
 		expect(joined.map((j) => [j.row.via.state, j.row.n, j.count])).toEqual([
 			['unresolved', 1, 2],
 			['resolved', 1, 1],

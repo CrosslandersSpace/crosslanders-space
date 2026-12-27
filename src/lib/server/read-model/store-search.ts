@@ -3,7 +3,7 @@ import { searchKey } from '../../contracts/search-key.ts';
 import type { LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import type { OutlineRow } from './outline.ts';
-import { categoriesOf, type Category, type NameHit, type NameSearch } from './search.ts';
+import { categoriesOf, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
 
 /**
  * Asks one statement that returns one row, with the rights of a visitor. The row names its release;
@@ -34,15 +34,16 @@ const CATEGORIES = `
 with ${PUBLISHED},
 used as materialized (
 	select c.value ->> 'kind' as kind, (c.value #>> '{label,label}')::integer as label,
+		c.value #>> '{label,state}' = 'no_text' as nameless, min(e.entity_id::bigint)::text as id,
 		min(array[e.position, c.n]) as first
 	from game.entity e
 	cross join lateral jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
-	where e.${OF_RELEASE} and e.entity_type = 'item' and c.value #>> '{label,state}' = 'resolved'
+	where e.${OF_RELEASE} and e.entity_type = 'item' and c.value #> '{label,label}' is not null
 		and (select id::text from published) is distinct from $1::text
-	group by 1, 2
+	group by 1, 2, 3
 )
 select (select id::text from published) as release,
-	(select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label) order by first), '[]') from used) as used,
+	(select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label, 'nameless', nameless, 'id', id) order by first), '[]') from used) as used,
 	(
 		select coalesce(jsonb_agg(jsonb_build_object('label', l.label, 'locale', l.locale, 'text', l.text)), '[]')
 		from game.label l where l.${OF_RELEASE} and l.label in (select label from used)
@@ -115,13 +116,18 @@ target as (
 	union all
 	select 'recipe', id, name_type, name_id from recipe where $8::jsonb is null and $9::text is null
 ),
--- What has no name in any language, if nothing is looked for or its number is.
+-- What has no name in any language, if nothing is looked for or its number is. A withheld name is not a missing one.
 nameless as (
 	select e.entity_type::text as type, e.entity_id::text as id
 	from game.entity e
 	where e.${OF_RELEASE} and e.entity_type::text = any ($3::text[]) and ($1::text = '' or e.entity_id::text = $1::text)
 		and (($8::jsonb is null and $9::text is null) or (e.entity_type = 'item' and e.entity_id::text in (select id from allowed)))
+		and not e.name_withheld
 		and case when e.entity_type = 'recipe' then e.entity_id::text not in (select id::text from recipe_shown)
+			and e.entity_id::text not in (
+				select r.id::text from recipe r
+				join game.entity p on p.${OF_RELEASE} and p.entity_type = r.name_type and p.entity_id = r.name_id and p.name_withheld
+			)
 			else not exists (
 				select from game.search_entry n
 				where n.${OF_RELEASE} and n.locale = $4::text and n.entity_type = e.entity_type and n.entity_id = e.entity_id
@@ -169,7 +175,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		const known = cache.current?.release === release ? cache.current : null;
 		const { used, labels } = await ask<{
 			release: string | null;
-			used: Omit<Category, 'key'>[];
+			used: UsedCategory[];
 			labels: LabelRow[];
 		}>(CATEGORIES, [known && release]);
 		if (known) return known;
@@ -188,7 +194,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			const wanted =
 				known &&
 				categories.map((key) =>
-					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { state: 'resolved', label } }])
+					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
 			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(FIND, [
 				searchKey(text),

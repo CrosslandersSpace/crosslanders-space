@@ -27,7 +27,10 @@
 	const LIMIT = 10;
 	/** `twin`: another one here has the same name. */
 	const lines = $derived.by(() => {
-		const words = rows.map((row) => ({ ...row, word: page.wordOf(row.ref) }));
+		const words = rows.flatMap((row) => {
+			const word = page.wordOf(row.ref);
+			return word ? [{ ...row, word }] : [];
+		});
 		return words.map((w) => ({ ...w, twin: words.filter((o) => o.word.text === w.word.text).length > 1 }));
 	});
 </script>
@@ -64,3 +67,4 @@
 		</details>
 	{/if}
 {/if}
+{#if lines.length < rows.length}<p class="note">{m.notListed(rows.length - lines.length)}</p>{/if}

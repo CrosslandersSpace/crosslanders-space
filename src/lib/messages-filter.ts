@@ -6,7 +6,7 @@ export const filterEn = {
 	by: 'What the name is',
 	ways: {
 		name: 'An entry of this list',
-		material: 'A material that the recipe names',
+		material: 'A material, named itself',
 		material_condition: 'Something that meets a condition for a material',
 		liked: 'A favorite or liked gift, named itself',
 		liked_condition: 'Something that meets the condition for a liked gift',
@@ -19,7 +19,8 @@ export const filterEn = {
 		merchant: 'A merchant',
 		offer: 'Something that is offered',
 		cost: 'Something that an offer costs',
-		cost_condition: 'Something that meets the condition for a cost'
+		cost_condition: 'Something that meets the condition for a cost',
+		recipient: 'A person that is named as a recipient'
 	},
 	/** Above what selling gives. */
 	salesNote: 'What an item gives when it is sold, as stated in the game files. What it costs to buy is a different number, and stands with the merchants.',
@@ -34,7 +35,8 @@ export const filterEn = {
 	groups: {
 		role: 'What is known about the person',
 		quest_kind: 'Kind of quest',
-		goal: 'Kind of objective'
+		goal: 'Kind of objective',
+		input: 'Text for this way to play'
 	},
 	roles: { gifts: 'Preferences for gifts', levels: 'Friendship levels', quests: 'Gives quests', shop: 'Is a merchant' },
 	back: (title: string) => `Back to the list: ${title}`,
@@ -49,7 +51,7 @@ export const filterJa: typeof filterEn = {
 	by: '名称が指すもの',
 	ways: {
 		name: 'この一覧の項目',
-		material: 'レシピが指定している材料',
+		material: '材料(直接の指定)',
 		material_condition: '材料の条件に合うもの',
 		liked: '大好き・好きな贈り物(直接の指定)',
 		liked_condition: '好きな贈り物の条件に合うもの',
@@ -62,7 +64,8 @@ export const filterJa: typeof filterEn = {
 		merchant: '商人',
 		offer: '取り扱いのあるもの',
 		cost: '支払いに使うもの(直接の指定)',
-		cost_condition: '支払いの条件に合うもの'
+		cost_condition: '支払いの条件に合うもの',
+		recipient: '受け取り手として指定されている人物'
 	},
 	salesNote: 'ゲームデータにある、アイテムを売却したときに得られるものです。購入時の費用は別の数値で、商人の一覧にあります。',
 	salesOptions: '複数の選択肢は、それぞれ別の売り方です。異なる通貨は合算していません。',
@@ -76,7 +79,8 @@ export const filterJa: typeof filterEn = {
 	groups: {
 		role: '人物についてわかっていること',
 		quest_kind: 'クエストの種類',
-		goal: '目標の種類'
+		goal: '目標の種類',
+		input: '操作方法ごとの文面'
 	},
 	roles: { gifts: '贈り物の好み', levels: '友情レベル', quests: 'クエストを依頼する', shop: '商人' },
 	back: (title) => `一覧に戻る: ${title}`,

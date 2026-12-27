@@ -183,7 +183,7 @@ describe('on the page', () => {
 		// An export without the field says nothing about it.
 		const { movement, ...older } = sampleSystems['1'].mount![0]!;
 		expect(movement!.value).toBeNull();
-		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] }, language);
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] }, language);
 		const shown = (await words('ItemSystems', { systems: { mount: [older] }, page })).text;
 		expect(shown).toContain(own.titles.mount);
 		for (const words of [`${own.movement}:`, own.movementOpen]) expect(shown).not.toContain(words);
@@ -201,7 +201,7 @@ describe('on the page', () => {
 				reasons: []
 			}
 		};
-		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
 		const shown = (await words('ItemSystems', { systems: checked, page })).text;
 		expect(shown).not.toContain(m.axesInferred);
 		expect(shown).toContain(m.state.confirmed_observation);
@@ -240,7 +240,7 @@ describe('on the page', () => {
 		const texts = [['101', 'Sample wave'], ['102', 'Sample wave'], ['103', 'Sample bow']].map(([id, text]) => ({
 			ref: { type: 'item' as const, id: id! }, part: null, field: 'name' as const, text: text!, fallback: null
 		}));
-		const page = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const page = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
 		const { text } = await words('SectionList', { content: { kind: 'section', section: 'emotes', rows, paging: { page: 1, pages: 1 } }, page });
 		for (const id of ['101', '102', '104']) expect(text).toContain(m.numberHere(id));
 		expect(text).not.toContain(m.numberHere('103'));
@@ -250,7 +250,7 @@ describe('on the page', () => {
 		const [offering] = sampleSystems['2'].offering!;
 		const none = { state: 'candidate' as const, value: { kinds: ['player' as const], count: 0 }, reasons: ['no_recipient_in_config' as const] };
 		const offerings = [{ ref: { type: 'item' as const, id: '101' }, variants: [{ ...offeringRow(offering!), recipients: none }] }];
-		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
 		const { text } = await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page });
 		expect(text).toContain(m.recipientKinds.player);
 		expect(text).toContain(m.reason.no_recipient_in_config);
@@ -259,7 +259,7 @@ describe('on the page', () => {
 
 	it('placement and cells that do not apply for one reason are said once', async () => {
 		const no = { state: 'not_applicable' as const, value: null, reasons: ['surface_material' as const] };
-		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
 		const { text, html } = await words('ItemSystems', { systems: { placement: no, footprint: no }, page });
 		expect(html.match(/<h2/g)).toHaveLength(1);
 		expect(text.split(m.reason.surface_material)).toHaveLength(2);
@@ -316,7 +316,7 @@ describe('on the page', () => {
 
 	it('the lists of a view are links that say which one is open', async () => {
 		const { sections } = await read('G07');
-		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] });
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
 		const { html } = await words('Sections', { sections, selected: 'harvest', view: 'G07', here: '/en/guide/crafting', page });
 		expect(html).toMatch(/<nav aria-label="[^"]+">/);
 		expect(html).toContain('href="/en/guide/crafting"');

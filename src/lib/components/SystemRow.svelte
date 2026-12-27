@@ -26,9 +26,11 @@
 	const READ: Sureness = { state: 'confirmed_source', reasons: [] };
 	const m = $derived(page.m.systems);
 	const resource = $derived(mergeRarities(systems.resource ?? []).resource);
-	/** What is known of a resource, in one line. A class without a name is left to the note of the list. */
+	/** What is known of a resource, in one line. Classes without a name are said once for each group. */
 	const factsOf = (r: Resource[number]) => [
-		...(r.classes.value ?? []).filter((c) => 'text' in page.labelOf(c)).map((c) => ({ title: m.groups[c.group], labels: [c], claim: READ })),
+		...(r.classes.value ?? [])
+			.filter((c, i, all) => 'text' in page.labelOf(c) || all.findIndex((o) => o.group === c.group && !('text' in page.labelOf(o))) === i)
+			.map((c) => ({ title: m.groups[c.group], labels: [c], claim: READ })),
 		...(r.classes.state === 'confirmed_source' ? [] : [{ title: m.groups.unknown, labels: null, claim: r.classes }]),
 		...[{ title: m.season, claim: r.season }, { title: m.rarity, claim: r.rarity }].flatMap(({ title, claim }) =>
 			claim ? [{ title, labels: claim.value, claim }] : []
@@ -39,7 +41,11 @@
 <li>
 	<div>
 		<TargetLink target={{ state: 'resolved', ref: of }} {page} />
-		{#if twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
+		<!-- Several entries that are not named, or that have the same name, would look like one. -->
+		{#if page.wordOf(of) === null && page.pathOf(of)}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+			<a href={page.pathOf(of)}>{m.numberHere(of.id)}</a>
+		{:else if twin || page.wordOf(of) === null}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
 		{#each resource as r, i (i)}
 			<p>
 				{#if resource.length > 1}{m.variant(i + 1)}:{/if}
@@ -58,7 +64,7 @@
 				<ClaimState claim={h.tool} {said} {page} />
 			</p>
 		{/each}
-		{#if systems.emote}<ItemSystemsFacts systems={{ emote: systems.emote }} listed {said} {page} />{/if}
+		{#if systems.emote || systems.mount}<ItemSystemsFacts systems={systems.emote ? { emote: systems.emote } : { mount: systems.mount }} listed {said} {page} />{/if}
 		{#each offering as o, i (i)}
 			{#if offering.length > 1}<p>{m.variant(i + 1)}:</p>{/if}
 			<p>

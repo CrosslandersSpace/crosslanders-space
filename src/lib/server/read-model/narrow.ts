@@ -7,7 +7,8 @@ import type { PageSource } from './source.ts';
 /** What a filter does to a list, for its form and its words. */
 export type Filter = Pick<ReadFilter, 'text' | 'tooLong' | 'ignored'> & {
 	list: FilteredList;
-	way: Way;
+	/** null: entries of this list have no names to look for. */
+	way: Way | null;
 	/** Something narrows the list. */
 	active: boolean;
 	chosen: Mark[];
@@ -38,27 +39,39 @@ const BY: Record<Way, { type: SearchType; relation: Relation | null; named: bool
 	merchant: { type: 'character', relation: 'shop_merchant', named: true },
 	offer: { type: 'item', relation: 'shop_offer', named: true },
 	cost: { type: 'item', relation: 'shop_cost', named: true },
-	cost_condition: { type: 'item', relation: 'shop_cost', named: false }
+	cost_condition: { type: 'item', relation: 'shop_cost', named: false },
+	recipient: { type: 'character', relation: 'offering_recipient', named: true }
 };
-const NAMES_OF: Record<FilteredList, SearchType> = {
+/** The same words for another relation. */
+const OTHER: Partial<Record<FilteredList, Partial<Record<Way, Relation>>>> = {
+	buildings: { material: 'building_material', material_condition: 'building_material' },
+	tournaments: { reward: 'tournament_reward', reward_condition: 'tournament_reward' }
+};
+const by = (list: FilteredList, way: Way) => ({ ...BY[way], relation: OTHER[list]?.[way] ?? BY[way].relation });
+const NAMES_OF: Record<Exclude<FilteredList, 'tutorials'>, SearchType> = {
 	recipes: 'recipe',
 	people: 'character',
 	errands: 'quest',
 	shops: 'character',
 	resources: 'item',
 	harvest: 'item',
-	sales: 'item'
+	sales: 'item',
+	buildings: 'item',
+	offerings: 'item',
+	tournaments: 'tournament',
+	landmarks: 'landmark',
+	emotes: 'item'
 };
 /** More than any release has. */
 const ALL = 1_000_000;
 
 const waysOf = (list: FilteredList): readonly Way[] => WAYS[list];
 const otherHalf = (list: FilteredList, way: Way): Way | null =>
-	waysOf(list).find((w) => w !== way && BY[w].relation !== null && BY[w].relation === BY[way].relation) ?? null;
+	waysOf(list).find((w) => w !== way && by(list, w).relation !== null && by(list, w).relation === by(list, way).relation) ?? null;
 
 /** What the text finds: a set of IDs in the order to be shown. */
-async function findText(source: PageSource, list: FilteredList, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
-	const { type, relation, named } = BY[way];
+async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
+	const { type, relation, named } = by(list, way);
 	const { hits } = await source.search.find({
 		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: ALL
 	});
@@ -83,13 +96,14 @@ export async function narrow(
 	const all = (await source.outline(list)).filter((r) => within === null || within.has(r.id));
 	const known = new Map(all.flatMap((r) => r.marks.map((k) => [k.key, k])));
 	const chosen = read.marks.flatMap((key) => known.get(key) ?? []);
-	const way = read.way && waysOf(list).includes(read.way) ? read.way : waysOf(list)[0]!;
-	const text = read.text;
+	const way = read.way && waysOf(list).includes(read.way) ? read.way : (waysOf(list)[0] ?? null);
+	const text = way ? read.text : '';
+	const tooLong = way !== null && read.tooLong;
 	const active = text !== '' || chosen.length > 0;
-	const found = text === '' || read.tooLong ? null : await findText(source, list, way, text, locale, all);
+	const found = text === '' || tooLong || way === null || list === 'tutorials' ? null : await findText(source, list, way, text, locale, all);
 
 	const byId = new Map(all.map((r) => [r.id, r]));
-	const inOrder = read.tooLong ? [] : found ? found.ids.flatMap((id) => byId.get(id) ?? []) : all;
+	const inOrder = tooLong ? [] : found ? found.ids.flatMap((id) => byId.get(id) ?? []) : all;
 	const fits = (r: OutlineRow, marks: Mark[]) => marks.every((k) => r.marks.some((o) => o.key === k.key));
 	const left = inOrder.filter((r) => fits(r, chosen));
 
@@ -101,14 +115,14 @@ export async function narrow(
 			if (fits(r, others)) for (const k of r.marks) if (k.group === group) counts.set(k.key, (counts.get(k.key) ?? 0) + 1);
 	}
 	const options = [...known.values()].sort(byGroup).flatMap((k) => (counts.has(k.key) ? { ...k, count: counts.get(k.key)! } : []));
-	const otherWay = found && otherHalf(list, way);
+	const otherWay = found && way && otherHalf(list, way);
 	return {
 		filter: {
 			list,
 			way,
 			text,
-			tooLong: read.tooLong,
-			ignored: read.ignored || chosen.length < read.marks.length || (read.way !== null && read.way !== way),
+			tooLong,
+			ignored: read.ignored || chosen.length < read.marks.length || (read.way !== null && read.way !== way) || (way === null && read.text !== ''),
 			active,
 			chosen,
 			options,
@@ -116,6 +130,6 @@ export async function narrow(
 			all: all.length,
 			other: otherWay ? { way: otherWay, found: found.other.filter((id) => fits(byId.get(id)!, chosen)).length } : null
 		},
-		ids: active || read.tooLong ? left.map((r) => r.id) : null
+		ids: active || tooLong ? left.map((r) => r.id) : null
 	};
 }

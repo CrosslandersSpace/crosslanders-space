@@ -153,7 +153,13 @@ const WORDS = `jsonb_build_object(
 	'texts', ${ownTexts('localized_text', 'text')},
 	'templates', ${ownTexts('text_template', 'segments')},
 	'labels', ${listTexts('label', 'label', 'label', '$6::integer[]')},
-	'kinds', ${listTexts('quest_kind', 'quest_kind', 'questKind', '$7::text[]')}
+	'kinds', ${listTexts('quest_kind', 'quest_kind', 'questKind', '$7::text[]')},
+	'withheld', (
+		select coalesce(jsonb_agg(e.entity_id), '[]')
+		from unnest($2::text[], $3::text[]) w (type, id)
+		join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id
+		where e.name_withheld
+	)
 )`;
 /** The entities of the lists $2 and $3, in that order. */
 const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
@@ -300,7 +306,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 
 	const words: PageSource['words'] = async ({ own, named, labels, kinds }, locale) => {
 		const refs = [...own, ...named];
-		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
+		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [], withheld: [] };
 		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languagesFor(locale), labels, kinds];
 		return (await ask(WORDS, '', parameters))!;
 	};
@@ -343,13 +349,15 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			};
 			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)} ${also('entity_id', ids)}`;
 			return (await ask(
-				`jsonb_build_object('total', count(*), 'named', count(*) filter (where f.named),
+				`jsonb_build_object('total', count(*) filter (where not f.name_withheld),
+					'named', count(*) filter (where f.named and not f.name_withheld),
+					'withheld', count(*) filter (where f.name_withheld),
 					'ids', coalesce(jsonb_agg(f.entity_id order by f.k)
-						filter (where f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
+						filter (where not f.name_withheld and f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
 				`from (
-					select n.*, row_number() over (order by n.named desc, n.position) as k
+					select n.*, row_number() over (order by n.name_withheld, n.named desc, n.position) as k
 					from (
-						select e.entity_id, e.position, exists (
+						select e.entity_id, e.position, e.name_withheld, exists (
 							select from game.localized_text t
 							where t.release_id = $1 and t.entity_type = $2 and t.entity_id = e.entity_id
 								and t.part_kind is null and t.field = 'name'

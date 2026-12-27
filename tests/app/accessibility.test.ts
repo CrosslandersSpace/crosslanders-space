@@ -21,7 +21,7 @@ import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fi
 import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
 
 const isErrand = (e: WebEntity) => e.type === 'quest' && e.errandGroup !== null;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const css = read('src/app.css');
@@ -83,6 +83,7 @@ const LISTS: Record<Section, string> = {
 	roles: 'guide/guild',
 	offerings: 'guide/guild',
 	emotes: 'guide/social',
+	mounts: 'guide/explore',
 	tournaments: 'guide/activities',
 	landmarks: 'guide/explore',
 	tutorials: 'guide/help',
@@ -105,6 +106,12 @@ const ADDRESSES = [
 			'/guide/people?kind=role:gifts&by=liked&q=a',
 			'/guide/tasks?by=reward&q=a',
 			'/guide/economy?by=offer&q=a',
+			'/guide/living?list=buildings&by=material&q=a',
+			'/guide/guild?list=offerings&kind=recipient_kind:npc',
+			'/guide/activities?list=tournaments&by=reward&q=a',
+			'/guide/explore?q=a',
+			'/guide/social?kind=method:level_unlock',
+			'/guide/help?kind=input:touch&q=a',
 			`/guide/crafting/7?from=${encodeURIComponent('guide/crafting?q=a')}`,
 			'/items?q=a&method=craft',
 			'/guide/quests?kind=side_quest&linked=quest',

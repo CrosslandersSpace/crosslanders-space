@@ -85,6 +85,7 @@ export const systemsEn = {
 		roles: 'Guild roles',
 		offerings: 'Offerings',
 		emotes: 'Emotes',
+		mounts: 'Mounts',
 		tournaments: 'Tournaments',
 		landmarks: 'Landmarks',
 		tutorials: 'Tutorials',
@@ -115,7 +116,6 @@ export const systemsEn = {
 		offering:
 			'Cost, amount and rewards are different numbers. They are not added up here, and the total that a beacon needs is not in the game files.'
 	},
-	namelessClass: 'Many resources also belong to a type whose name is not known. It is shown on the page of the resource.',
 	eachRarity: 'The game files have one entry for each of these rarities.',
 	surfaceNotRead: 'The surfaces that they can be put on were not read yet.',
 	contributionUnit: 'What the number of a contribution counts is not confirmed.',
@@ -264,6 +264,7 @@ export const systemsJa: SystemsMessages = {
 		roles: 'ギルドの役職',
 		offerings: '供物',
 		emotes: 'エモート',
+		mounts: '乗り物',
 		tournaments: '大会',
 		landmarks: 'ランドマーク',
 		tutorials: 'チュートリアル',
@@ -292,7 +293,6 @@ export const systemsJa: SystemsMessages = {
 		offering:
 			'費用・貢献の値・報酬は別々の数値です。ここでは合計していません。ビーコンに必要な合計はゲームデータにありません。'
 	},
-	namelessClass: '多くの資源には、名称が分からない種別もあります。種別は資源のページに表示しています。',
 	eachRarity: 'ゲームデータには、レア度ごとに1件ずつ登録されています。',
 	surfaceNotRead: '設置できる面は、まだ読み取っていません。',
 	contributionUnit: '貢献の数値が何を数えたものかは未確認です。',
