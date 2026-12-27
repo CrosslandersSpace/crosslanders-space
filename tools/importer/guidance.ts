@@ -1,5 +1,5 @@
 /** Landmarks, tournaments, tutorials and announcements: from source records to web records. */
-import { INPUTS, messageField, type GuidanceEntity, type Place, type WebTutorial } from '../../src/lib/contracts/guidance.ts';
+import { INPUTS, messageField, type EntryChecks, type GuidanceEntity, type Place, type WebTutorial } from '../../src/lib/contracts/guidance.ts';
 import type { TextField, TextRow } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
@@ -39,7 +39,16 @@ export function projectGuidance(
 		})
 	);
 
+	/** All of the checks or none, and with them always that the order in the end is another matter. */
+	const checksOf = (entry: GuidanceRecords['tournaments'][number]['entry'], where: string): EntryChecks | null => {
+		const { obtained_after_start: after, length_seconds: length, better_than_own_entry: own, better } = entry;
+		if ([after, length, own, better].every((v) => v == null)) return null;
+		if (after !== true || !length || own !== true || !better || !entry.reasons.includes('final_ranking_not_read'))
+			throw new Rejected('value_contradicts_its_state', where);
+		return { lengthSeconds: length, better };
+	};
 	const hasActivity = { tournaments: fieldOf(source.tournaments, 'activity'), tutorials: fieldOf(source.tutorials, 'activity') };
+	const hasChecks = source.tournaments.some((t) => t.entry.better !== undefined);
 	const tournaments = source.tournaments.map((t): GuidanceEntity => {
 		const { entry, rewards, states } = t;
 		const at = (field: string) => `tournaments[].${field}`;
@@ -53,6 +62,7 @@ export function projectGuidance(
 			entry: claim(entry, [entry.submitted_item], at('entry'), () =>
 				slot(given(entry.submitted_item, at('entry')), null, at('entry'))
 			),
+			...(hasChecks && { entryChecks: checksOf(entry, at('entry')) }),
 			rewards: claim(rewards, [rewards.places], at('rewards'), () =>
 				given(rewards.places, at('rewards')).map((p): Place => {
 					if ((p.place_kind === 'top_percent') !== p.raw_percent_flag)
@@ -84,7 +94,11 @@ export function projectGuidance(
 		const { id, texts, hint, display_conditions: conditions, features, states, activity } = tutorial;
 		const where = 'tutorials[].texts';
 		neverConfirmed(texts, where);
-		neverConfirmed(conditions, 'tutorials[].display_conditions');
+		// What the client tests is read in full or it is not: the state has to say the same as the value.
+		if (conditions.state.startsWith('confirmed') !== (conditions.conditions_state === 'tests_read'))
+			resolver.problems.hold('candidate_stated_as_confirmed', 'tutorials[].display_conditions');
+		if (conditions.conditions_state === 'tests_partly_read' && conditions.reasons.length === 0)
+			throw new Rejected('value_contradicts_its_state', 'tutorials[].display_conditions');
 		if (features) {
 			const at = 'tutorials[].features';
 			neverConfirmed(features, at);

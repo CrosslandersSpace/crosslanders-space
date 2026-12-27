@@ -12,6 +12,10 @@ export const CLAIM_STATES = ['confirmed_source', 'confirmed_observation', 'candi
 export const EMPTY_CLAIM_STATES = ['unknown', 'not_observed', 'not_applicable'] as const;
 export type ClaimState = (typeof CLAIM_STATES)[number] | (typeof EMPTY_CLAIM_STATES)[number];
 
+/** What the amount of an offering counts, as the offering screen of the game client shows it. */
+export const AMOUNT_UNITS = ['recipient_progression_points', 'unknown'] as const;
+export type AmountUnit = (typeof AMOUNT_UNITS)[number];
+
 /** Why a claim has its state, where a page says it. Codes that a page does not need are left out. */
 export const CLAIM_REASONS = [
 	'surface_material',
@@ -72,7 +76,9 @@ export const CLAIM_REASONS = [
 	'level_said_to_unlock_quests_condition_unconfirmed',
 	'period_named_by_text_rule_unconfirmed',
 	'no_harvest_settings_in_client_config',
-	'harvest_settings_name_no_tool'
+	'harvest_settings_name_no_tool',
+	'final_ranking_not_read',
+	'amount_as_shown_award_not_observed'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -172,8 +178,8 @@ export type Offering = {
 		maxLevel: number | null;
 	}> | null;
 	cost: Claim<Slot[][]> | null;
-	/** The unit of the amount is unknown. In `rewards` the quantity is the raw number of the entry. */
-	contribution: Claim<{ amount: number | null; rewards: Slot[] | null }> | null;
+	/** `unit`: null without an amount. In `rewards` the quantity is the raw number of the entry. */
+	contribution: Claim<{ amount: number | null; unit: AmountUnit | null; rewards: Slot[] | null }> | null;
 }[];
 
 /** What an item is in systems of the game. A missing field: this export does not say it is that. */

@@ -27,6 +27,14 @@ export type Place = {
 };
 /** What tells tournaments with the same title apart. An empty list: nothing in the export does. */
 export const DIFFERENCES = ['description', 'entry', 'rewards'] as const;
+/** Which of two things handed in counts as the better one. */
+export const BETTER = ['lower', 'higher'] as const;
+/**
+ * What the game client checks before it offers a thing to hand in: that it was obtained after the start, which is
+ * so many seconds before the end, and that it is better than what the player has handed in already. Not a rule of
+ * the server, and nothing about who wins.
+ */
+export type EntryChecks = { lengthSeconds: number; better: (typeof BETTER)[number] };
 export type SameTitle = { target: Target; differsIn: (typeof DIFFERENCES)[number][] };
 export type WebTournament = {
 	type: 'tournament';
@@ -36,6 +44,8 @@ export type WebTournament = {
 	described: boolean;
 	/** A condition on what is handed in, not on the player. */
 	entry: Claim<Slot>;
+	/** null: nobody has read any, which does not mean that there is none. Absent: the export has no such field. */
+	entryChecks?: EntryChecks | null;
 	rewards: Claim<Place[]>;
 	sameTitle: SameTitle[];
 	schedule: 'not_read';
@@ -45,6 +55,8 @@ export type WebTournament = {
 	activity?: Activity | null;
 };
 
+/** `tests_read`: what the client tests, not when somebody sees the text. `tests_partly_read`: open as a whole. */
+export const CONDITIONS_READ = ['given_not_understood', 'tests_read', 'tests_partly_read'] as const;
 /** For which device a text is meant, as inferred from the name of its key. */
 export const INPUTS = ['default', 'gamepad', 'keyboard', 'touch'] as const;
 export type Input = (typeof INPUTS)[number];
@@ -57,8 +69,8 @@ export type WebTutorial = {
 	/** Which text describes and which one is a hint cannot be told apart. */
 	texts: Claim<{ step: number; messages: TutorialMessage[] }[]>;
 	hint: Claim<never>;
-	/** That there are conditions, never what they are. */
-	conditions: Claim<'given_not_understood'>;
+	/** That there are conditions and how far the tests of the game client were read, never what they are. */
+	conditions: Claim<(typeof CONDITIONS_READ)[number]>;
 	inputKinds: 'inferred_from_key_names';
 	playerGroup: 'not_given';
 	/** Which function of the game it explains. Absent: the export has no such field. */

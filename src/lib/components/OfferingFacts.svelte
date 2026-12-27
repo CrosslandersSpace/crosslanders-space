@@ -73,7 +73,9 @@
 {#if o.contribution && o.contribution.state !== 'not_observed'}
 	<h3>{m.contribution}</h3>
 	{#if o.contribution.value}
-		{#if o.contribution.value.amount !== null}<p><Digits text={m.amount(o.contribution.value.amount)} {page} /></p>{/if}
+		{#if o.contribution.value.amount !== null}
+			<p><Digits text={(o.contribution.value.unit === 'recipient_progression_points' ? m.progressPoints : m.amount)(o.contribution.value.amount)} {page} /></p>
+		{/if}
 		{#if o.contribution.value.rewards}
 			<h4>{page.m.rewards}</h4>
 			<Slots slots={o.contribution.value.rewards} raw {page} />

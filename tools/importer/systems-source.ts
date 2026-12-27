@@ -1,5 +1,6 @@
 /** The records of game systems in a product export. PRIVATE like `source.ts`. */
 import {
+	AMOUNT_UNITS,
 	ASSET_KINDS,
 	AXIS_BASES,
 	EMPTY_CLAIM_STATES,
@@ -222,7 +223,7 @@ export const systemDatasets = {
 			contribution: optional(
 				claimed({
 					amount: nullable(count),
-					amount_unit: nullable(oneOf(['unknown'])),
+					amount_unit: nullable(oneOf(AMOUNT_UNITS)),
 					reward_entries: nullable(list(entry))
 				})
 			)

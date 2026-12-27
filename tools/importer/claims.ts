@@ -24,6 +24,21 @@ const SILENT = new Set([
 	'id_from_data_label',
 	// In some language: a text of another one stands there, and the page says so.
 	'blank_text',
+	// Which test of a tutorial is open. The page says that the conditions are open as a whole.
+	'condition_slot_not_read',
+	'condition_type_not_read',
+	'equipped_item_condition_not_read',
+	'event_name_not_stored',
+	'nearby_thing_flag_not_read',
+	'objective_flag_not_read',
+	'objective_name_not_stored',
+	'player_state_inferred',
+	'player_state_not_read',
+	'quest_state_number_not_read',
+	'step_condition_use_not_read',
+	'tutorial_state_number_not_read',
+	// The page says that the checks it lists are not all that there may be.
+	'tournament_number_not_read',
 	'calendar_guidance_only_acceptance_unknown',
 	'blueprint_not_extracted',
 	'feature_link_not_given',

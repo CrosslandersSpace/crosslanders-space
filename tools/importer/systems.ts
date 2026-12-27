@@ -3,6 +3,7 @@ import type { Dye } from '../../src/lib/contracts/details.ts';
 import {
 	SEEN_AS,
 	SEEN_ON,
+	type AmountUnit,
 	type Building,
 	type Claim,
 	type Emote,
@@ -40,6 +41,12 @@ export function projectSystems(
 	const { target, label, typeOf } = resolver;
 	const recorded = recordedReader(resolver);
 
+	/** A unit is what a screen of the client shows: it comes with an amount and with the reason that says so. */
+	const amountUnit = (c: { amount: number | null; amount_unit: AmountUnit | null; reasons: string[] }, where: string): AmountUnit | null => {
+		if (c.amount_unit === 'recipient_progression_points' && (c.amount === null || !c.reasons.includes('amount_as_shown_award_not_observed')))
+			throw new Rejected('value_contradicts_its_state', where);
+		return c.amount === null ? null : (c.amount_unit ?? 'unknown');
+	};
 	type SourceOf<K extends keyof ItemSystemsSource> = NonNullable<ItemSystemsSource[K]>;
 	const placement = (p: Omit<SourceOf<'placement'>, 'stands_on_in_set_pieces'>, where: string): Claim<Placement[]> =>
 		claim(p, [p.conditions, p.surface_basis, p.limits_state], where, () =>
@@ -230,6 +237,7 @@ export function projectSystems(
 							`${at}.contribution`,
 							() => ({
 								amount: contribution.amount,
+								unit: amountUnit(contribution, `${at}.contribution`),
 								rewards: contribution.reward_entries && entries(contribution.reward_entries, `${at}.contribution`)
 							})
 						)

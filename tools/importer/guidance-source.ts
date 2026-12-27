@@ -1,5 +1,5 @@
 /** The records of landmarks, tournaments, tutorials and announcements in a product export. PRIVATE like `source.ts`. */
-import { DIFFERENCES, PLACE_KINDS } from '../../src/lib/contracts/guidance.ts';
+import { BETTER, CONDITIONS_READ, DIFFERENCES, PLACE_KINDS } from '../../src/lib/contracts/guidance.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
@@ -33,7 +33,15 @@ export const guidanceDatasets = {
 		id,
 		name,
 		description_key: nullable(key),
-		entry: claimed({ submitted_item: nullable(object(thing)) }),
+		entry: claimed({
+			submitted_item: nullable(object(thing)),
+			/** Checks of the client. All of these came together, and nobody has read the last one. */
+			obtained_after_start: optional(nullable(flag)),
+			length_seconds: optional(nullable(count)),
+			better_than_own_entry: optional(nullable(flag)),
+			better: optional(nullable(oneOf(BETTER))),
+			final_ranking: optional(nothingYet)
+		}),
 		rewards: claimed({
 			places: nullable(
 				list(
@@ -77,7 +85,7 @@ export const guidanceDatasets = {
 			references: oneOf(['not_applicable']),
 			steps: nothingYet
 		}),
-		display_conditions: claimed({ conditions_state: nullable(oneOf(['given_not_understood'])) }),
+		display_conditions: claimed({ conditions_state: nullable(oneOf(CONDITIONS_READ)) }),
 		/** The kinds of things that the tutorial names. Never which function of the game it explains. */
 		features: optional(claimed({ named_kinds: nullable(list(oneOf(['ui_element', 'input_action', 'in_condition']))) })),
 		activity: tutorialActivity,

@@ -175,8 +175,32 @@ describe('on the page', () => {
 	it('what holds for a whole list is said once, and each row keeps a mark', async () => {
 		const { text } = await list('G10', 'tournaments');
 		const { reason, mark } = MESSAGES.en.systems;
-		expect(text.split(reason.condition_on_submitted_item_inferred)).toHaveLength(2);
+		expect(text.split(reason.final_ranking_not_read)).toHaveLength(2);
 		expect(text.split(`(${mark.candidate})`).length).toBeGreaterThan(4);
+	});
+
+	it('checks of the client are no rules, and ones that nobody read are not called missing', async () => {
+		for (const locale of ['en', 'ja'] as const) {
+			const own = messagesFor(locale).messages;
+			const { text, page, record: contest } = await record('G10', '16', locale);
+			expect(text).toContain(own.guidance.checkStart(own.guidance.length(2700)));
+			expect(text).toContain(own.guidance.checkBetter.lower);
+			expect(text).toContain(own.guidance.checksNote);
+			const notRead = await render('GuidanceRecord', { record: { ...contest, entryChecks: null }, page });
+			expect(notRead.text).toContain(own.guidance.checksNotRead);
+			expect(notRead.text).not.toContain(own.guidance.checksNote);
+			const older = await render('GuidanceRecord', { record: { ...contest, entryChecks: undefined }, page });
+			expect(older.text).toContain(own.questMap.notInRelease(own.guidance.checksTitle));
+		}
+		expect([45, 60, 2700, 3600, 18000].map(m.length)).toEqual(['45 seconds', '1 minute', '45 minutes', '1 hour', '5 hours']);
+	});
+
+	it('conditions of a tutorial say how far they were read', async () => {
+		const { page, record: tutorial } = await record('G13', '18');
+		const withState = (value: string, state = 'candidate') =>
+			render('GuidanceRecord', { record: { ...tutorial, conditions: { state, value, reasons: [] } }, page });
+		expect((await withState('tests_partly_read')).text).toContain(m.conditionsRead.tests_partly_read);
+		expect((await withState('tests_read', 'confirmed_source')).text).toContain(m.conditionsRead.tests_read);
 	});
 
 	it('one text for several kinds of input is there once, and different ones stay apart', async () => {

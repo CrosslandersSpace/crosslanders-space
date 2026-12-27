@@ -187,7 +187,7 @@ describe('game systems', () => {
 				},
 				suitability: { value: { preferences: [{ preferences: ['favorite'] }], minLevel: 5, maxLevel: null } },
 				cost: { state: 'candidate', value: [[{ quantity: given(30) }]] },
-				contribution: { state: 'candidate', value: { amount: 70, rewards: [{ quantity: given(900) }] } }
+				contribution: { state: 'candidate', value: { amount: 70, unit: 'unknown', rewards: [{ quantity: given(900) }] } }
 			}
 		]);
 	});

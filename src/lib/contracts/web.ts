@@ -12,7 +12,7 @@ import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relat
 import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 23;
+export const PROJECTION_VERSION = 24;
 
 export const ENTITY_TYPES = [
 	'item',

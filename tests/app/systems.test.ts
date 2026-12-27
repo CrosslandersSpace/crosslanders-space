@@ -219,7 +219,7 @@ describe('on the page', () => {
 		const { text } = await item('2');
 		expect(text).toContain(m.raw(900));
 		expect(text).not.toContain('×900');
-		expect(text).toContain(m.amount(70));
+		expect(text).toContain(m.progressPoints(70));
 		// 30 + 70, 30 + 900, 70 + 900 and all of them.
 		expect(text).not.toMatch(/\b(100|930|970|1000)\b/);
 		const { content } = await read('G10');

@@ -3,6 +3,7 @@
 	import type { WebTournament } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
+	import Digits from './Digits.svelte';
 	import Labels from './Labels.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
@@ -52,6 +53,18 @@
 {:else}
 	<h2>{m.entry}</h2>
 	{@render entry()}
+	{#if record.entryChecks}
+		<p class="part">{m.checks}</p>
+		<ul>
+			<li><Digits text={m.checkStart(m.length(record.entryChecks.lengthSeconds))} {page} /></li>
+			<li>{m.checkBetter[record.entryChecks.better]}</li>
+		</ul>
+		<p class="note">{m.checksNote}</p>
+	{:else if record.entryChecks === null}
+		<p class="unknown">{m.checksNotRead}</p>
+	{:else}
+		<p class="unknown">{page.m.questMap.notInRelease(m.checksTitle)}</p>
+	{/if}
 	<ClaimState block claim={record.entry} {page} />
 	<h2>{m.rewards}</h2>
 	<ClaimState block claim={record.rewards} {page} />
