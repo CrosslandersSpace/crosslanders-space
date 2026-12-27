@@ -726,7 +726,7 @@ export function project(
 			}
 			if (t.dataset === 'tags' && t.field === 'name') {
 				const label = labelNumbers.get(t.id);
-				if (label === undefined) withhold('owner_not_published');
+				if (label === undefined) withhold('label_not_used');
 				else if (problem) withhold(problem);
 				else labels.push({ label, locale, text: clean });
 				continue;
@@ -742,6 +742,7 @@ export function project(
 			const targets = message ? owned?.map((o) => ({ ...o, part: message.part })) : owned;
 			if (!targets) {
 				withhold('owner_not_published');
+				problems.warn('text_without_record', `localization/${locale}: ${t.dataset}`);
 				continue;
 			}
 			if (t.dataset === 'progressions' || t.dataset === 'festivals') {

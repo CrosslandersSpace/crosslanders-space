@@ -6,6 +6,7 @@
 import { parseArgs } from 'node:util';
 import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, type Difference } from './compare.ts';
 import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
+import { explain, WITHHELD } from './explain.ts';
 import { importPackage, type ImportReport } from './import.ts';
 import { findRelease, listReleases, obstacle, type Release } from './releases.ts';
 import {
@@ -19,6 +20,7 @@ import {
 	type Channel,
 	type Database
 } from './store.ts';
+import type { Issue } from './problems.ts';
 
 const USAGE = `Usage: npm run release -- <command>
 
@@ -69,7 +71,7 @@ class WrongUse extends Error {}
 
 type Result = { lines: string[]; data: unknown; code?: number };
 
-/** Codes with their counts first, then the places. Neither holds a value of the package. */
+/** Codes with their counts and meaning first, then the places. None holds a value of the package. */
 function describeIssues(issues: ImportReport['issues']): string[] {
 	const groups = new Map<string, { count: number; places: { where: string; count: number }[] }>();
 	for (const { level, code, where, count = 1 } of issues) {
@@ -84,12 +86,18 @@ function describeIssues(issues: ImportReport['issues']): string[] {
 		.sort(([a, x], [b, y]) => rank(a) - rank(b) || y.count - x.count)
 		.flatMap(([name, { count, places }]) => [
 			`  ${name}: ${count}`,
+			`    ${explain({ level: name.split(' ')[0] as Issue['level'], code: name.split(' ')[1]! })}`,
 			...places
 				.sort((a, b) => b.count - a.count)
-				.slice(0, 5)
-				.map((p) => `    ${p.where}: ${p.count}`),
-			...(places.length > 5 ? [`    and ${places.length - 5} more places`] : [])
+				.slice(0, 12)
+				.map((p) => `      ${p.where}: ${p.count}`),
+			...(places.length > 12 ? [`      and ${places.length - 12} more places`] : [])
 		]);
+}
+
+function describeWithheld(title: string, counts: Record<string, number>): string[] {
+	const some = Object.entries(counts).filter(([, n]) => n > 0);
+	return some.length > 0 ? [`${title}:`, ...some.map(([code, n]) => `  ${code}: ${n} (${WITHHELD[code] ?? 'not explained yet'})`)] : [];
 }
 
 function describeReport(report: ImportReport): string[] {
@@ -97,7 +105,13 @@ function describeReport(report: ImportReport): string[] {
 	return [
 		`Package: ${report.status}`,
 		...describeIssues(report.issues),
-		...(report.status === 'accepted' ? [`Records: ${counts.join(', ')}`] : ['Nothing of it can be loaded.'])
+		...(report.status === 'accepted'
+			? [
+					`Records: ${counts.join(', ')}`,
+					...describeWithheld('Records left out on purpose', report.withheldRecords),
+					...describeWithheld('Texts left out on purpose, in all languages together', report.withheldTexts)
+				]
+			: ['Nothing of it can be loaded.'])
 	];
 }
 

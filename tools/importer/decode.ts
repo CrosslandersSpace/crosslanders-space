@@ -34,9 +34,12 @@ export function nullable<T>(inner: Decoder<T>): Decoder<T | null> {
 	return (v, at, ctx) => (v === null ? null : inner(v, at, ctx));
 }
 
-/** The field may be absent. A field that is absent without this is an error. */
+/** The field may be absent. A field that is absent without this is an error. Absent everywhere is reported. */
 export function optional<T>(inner: Decoder<T>): Decoder<T | undefined> {
-	return (v, at, ctx) => (v === undefined ? undefined : inner(v, at, ctx));
+	return (v, at, ctx) => {
+		ctx.problems.optional(at, v !== undefined);
+		return v === undefined ? undefined : inner(v, at, ctx);
+	};
 }
 
 export function list<T>(inner: Decoder<T>): Decoder<T[]> {
