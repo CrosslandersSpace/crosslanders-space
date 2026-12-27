@@ -227,6 +227,8 @@
 		return null;
 	};
 	const refOf = ({ type, id }: PageEntity): EntityRef => ({ type, id });
+	/** Said so, or the space before it would go. */
+	const DOT = ' · ';
 </script>
 
 {#snippet heading(group: RelationGroup<string, unknown>, title: string)}
@@ -245,7 +247,7 @@
 <!-- `word`: of what is made, for those who hear the links alone. -->
 {#snippet recipeLinks(id: string, word: Word)}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
-	{#each recipesOf(id) as { ref } (ref.id)}{' · '}<a href={page.pathOf(ref)}>{m.item.recipe}<span class="raw">: <span lang={languageOf(word, page.locale)}>{word.text}</span></span></a>{/each}
+	{#each recipesOf(id) as { ref } (ref.id)}{DOT}<a href={page.pathOf(ref)}>{m.item.recipe}<span class="raw">: <span lang={languageOf(word, page.locale)}>{word.text}</span></span></a>{/each}
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {/snippet}
 {#snippet sameNamed(twins: JoinedRow<unknown>['twins'], recipes = false)}

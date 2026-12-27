@@ -22,7 +22,7 @@ describe('R01 what is made with an item stands once', () => {
 
 	it('leads from the product to its recipe, and has no second list of the same recipes', async () => {
 		const page = await open('/en/items/120');
-		for (const [name, id, made] of [['Net', '121', '221'], ['Hammock', '122', '222'], ['Rope ladder', '123', '223']] as const)
+		for (const [name, id, made] of [['Net', '121', '221'], ['Fish tray', '122', '222'], ['Rope ladder', '123', '223']] as const)
 			expect(hrefs(await line(name))).toEqual([`/en/items/${id}`, `/en/guide/crafting/${made}`]);
 		expect(hrefs(page).filter((h) => h.startsWith('/en/guide/crafting/')).sort()).toEqual(['221', '222', '223', '225', '226', '227'].map((id) => `/en/guide/crafting/${id}`));
 		expect(flat(page)).toContain(m.item.makes(5, 1));
@@ -45,7 +45,7 @@ describe('R01 what is made with an item stands once', () => {
 			net.options[0]!.costs = [{ ...twineLike, tags: [{ role: 'any', state: 'resolved', label: 5 }] } as typeof twineLike];
 		});
 		expect(flat(await line('Net', other))).toContain(`${m.role.any}: Windy days`);
-		expect(flat(await line('Hammock', other))).toContain(tags);
+		expect(flat(await line('Fish tray', other))).toContain(tags);
 		expect(flat(await open('/en/items/120', other))).toContain(m.item.ownCondition);
 	});
 	it('says of a building how sure it is', async () => {

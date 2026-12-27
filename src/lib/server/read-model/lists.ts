@@ -292,7 +292,9 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 }
 
 /** null: the address names a list or a page that the item does not have. */
-export function itemPage({ rest, acquisition, uses, makes = [], ...links }: ItemDetail, window: Window): ItemPage | null {
+export function itemPage({ rest, acquisition, uses, makes: made = [], ...links }: ItemDetail, window: Window): ItemPage | null {
+	// The use of what is withdrawn names nothing any more, so it does not have the recipe either.
+	const makes = made.map((o) => ({ ...o, listed: o.listed && o.output !== null && o.output !== 'not_shown' }));
 	const group = <Kind extends string, Row>(prefix: string, kinds: readonly Kind[], cuts: Partial<Record<Kind, Cut<Row>>>) =>
 		kinds.flatMap((kind): (RelationGroup<Kind, Row> | null)[] => {
 			const found = cuts[kind];

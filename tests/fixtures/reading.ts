@@ -29,8 +29,8 @@ export const collections: WebCollection[] = [
 	{ ...blank, id: '902', kind: 'group', categories: [to('collection', 900)], members: [to('collection', 921), { state: 'unresolved' }] },
 	{ ...blank, id: '900', kind: 'category', members: [to('collection', 902), to('collection', 901)] }
 ];
-const message = (id: number, text: string, locale: 'en' | 'ja' = 'en', position = 0): TextRow => ({
-	ref: { type: 'tutorial', id: String(id) }, part: { kind: 'message', position }, field: 'message_default', locale, text
+const message = (id: number, text: string, locale: 'en' | 'ja' = 'en'): TextRow => ({
+	ref: { type: 'tutorial', id: String(id) }, part: { kind: 'message', position: 0 }, field: 'message_default', locale, text
 });
 const gone = { settings: 1, nameState: 'confirmed_source' as const, appearance: null, acquisition: silent };
 
@@ -90,13 +90,12 @@ export const reading: WebProjection = {
 	],
 	texts: [
 		...world.texts,
-		...names('item', { 120: 'Pale twine', 121: 'Net', 122: 'Hammock', 123: 'Rope ladder', 124: 'Kite', 125: 'Woven rug', 126: 'Woven rug', 127: 'Bowstring', 128: 'Rope bridge', 131: 'Slow nod', 132: 'Odd box' }),
+		...names('item', { 120: 'Pale twine', 121: 'Net', 122: 'Fish tray', 123: 'Rope ladder', 124: 'Kite', 125: 'Woven rug', 126: 'Woven rug', 127: 'Bowstring', 128: 'Rope bridge', 131: 'Slow nod', 132: 'Odd box' }),
 		...names('collection', { 900: 'Shore finds', 901: 'Cold months', 902: 'Warm months', 920: 'Reeds', 921: 'Clays', 922: 'Benches', 923: 'Spades' }),
 		...names('quest', { 520: 'More reeds' }),
 		...names('landmark', { 703: 'Twine tower' }),
 		message(803, 'Look around\nslowly before you climb, and hold on to the rail with both hands.'),
 		message(803, '登る前にゆっくりと周りを見て、両手で手すりにつかまってください。それから上を向いて一歩ずつ進みましょう。', 'ja'),
-		message(804, 'Second.', 'en', 1)
 	],
 	templates: [
 		...world.templates,
