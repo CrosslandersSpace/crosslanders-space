@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { isGuidance } from '../../src/lib/contracts/guidance.ts';
-import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { viewById, VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
 import type {
 	EntityRef,
 	Target,
@@ -12,6 +12,7 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../src/lib/contracts/web.ts';
+import { readFilter, WAYS, type FilteredList, type Way } from '../../src/lib/filters.ts';
 import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import { LINK_CHOICES } from '../../src/lib/quest-address.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
@@ -19,6 +20,7 @@ import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
@@ -40,6 +42,7 @@ import { importPackage, type ImportReport } from '../../tools/importer/import.ts
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
+import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
 
@@ -93,6 +96,7 @@ const complete = (f: Fixture) => {
 	withValues(f);
 	f.manifest.schema_version = schema_version;
 	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
+	f.datasets.items![1]!.sell = [{ item: 'int_lamp', option: 0, costs: [structuredClone(f.datasets.shops![0]!.stock[0].costs[0])] }];
 };
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
 
@@ -290,6 +294,87 @@ describe('the store and the memory give the same pages', () => {
 		expect(await compare(projection, ['ja', 'fr'])).toBeGreaterThan(1000);
 		expect([...backlinksSeen].sort()).toEqual(REFERENCE_KINDS.map((kind) => `in-${kind}`).sort());
 	}, 300_000);
+});
+
+describe('the filters of the lists', () => {
+	/** Every condition and every way of every list, to its last page. Returns what was found with each way. */
+	async function compareFilters(projection: WebProjection, locales: readonly Locale[]): Promise<Map<string, number>> {
+		await publish(projection);
+		const expected = createMemorySource(projection);
+		const reader = createStoreReader(async () => visitor(db));
+		const seen = new Map<string, number>();
+		await reader.read(async (stored) => {
+			for (const [list, ways] of Object.entries(WAYS) as [FilteredList, readonly Way[]][]) {
+				const outline = await expected.outline(list);
+				expect(await stored.outline(list), list).toEqual(outline);
+				const [viewId, key] = PLACES[list];
+				const view = viewById(viewId);
+				const marks = [...new Set(outline.flatMap((r) => r.marks.map((k) => k.key)))];
+				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
+				const filters = [
+					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
+					...ways.flatMap((by) => ['sample', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
+					'kind=role:nobody',
+					`q=${'x'.repeat(101)}`
+				];
+				for (const locale of locales)
+					for (const query of filters)
+						for (let page = 1; ; page++) {
+							const read = readFilter(new URLSearchParams(query));
+							const get = (s: PageSource) => readWithSections(s, view, locale, page, key, undefined, read);
+							const wanted = await get(expected);
+							expect(await get(stored), `${list} ${locale} ${query} ${page}`).toEqual(wanted);
+							const filter = wanted.content && 'filter' in wanted.content ? wanted.content.filter : null;
+							if (!filter) break;
+							if (filter.text) seen.set(`${list} ${filter.way}`, Math.max(seen.get(`${list} ${filter.way}`) ?? 0, filter.found));
+						}
+			}
+			const ids = projection.entities.filter((e) => e.type === 'item' || e.type === 'character').map((e) => e.id);
+			const inOrder = (rows: { id: string }[]) => [...rows].sort((a, b) => Number(a.id) - Number(b.id));
+			for (const relation of RELATIONS) expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
+		});
+		await reader.close();
+		return seen;
+	}
+	const PLACES: Record<FilteredList, [ViewId, string | null]> = {
+		recipes: ['G07', null],
+		people: ['G05', null],
+		errands: ['G04', null],
+		shops: ['G06', null],
+		resources: ['G07', 'resources'],
+		harvest: ['G07', 'harvest'],
+		sales: ['G06', 'sales']
+	};
+
+	it('find the same in the store and in the memory', async () => {
+		const seen = await compareFilters(guide, ['en', 'ja', 'fr']);
+		// Every way finds something in the invented world, so that nothing is equal only because it is empty.
+		for (const [list, ways] of Object.entries(WAYS)) for (const way of ways) expect(seen.get(`${list} ${way}`), `${list} ${way}`).toBeGreaterThan(0);
+	}, 120_000);
+	it('find the same in long lists and in a package', async () => {
+		await compareFilters(large(), ['ja']);
+		await emptyDatabase(db);
+		await compareFilters(await imported(complete), ['en', 'de']);
+	}, 300_000);
+	it('are asked for once in a release, and anew in the next', async () => {
+		await publish(guide);
+		const asked: string[] = [];
+		const cache: CategoryCache = {};
+		const read = async () => {
+			asked.length = 0;
+			const reader = createStoreReader(async () => visitor(db, (sql) => void asked.push(sql)), cache);
+			const rows = await reader.read((s) => s.outline('recipes'));
+			await reader.close();
+			return { rows, queries: asked.filter((sql) => sql.includes(`'marks'`)).length };
+		};
+		expect((await read()).queries).toBe(1);
+		expect((await read()).queries).toBe(0);
+		await publish({ ...guide, entities: guide.entities.filter((e) => e.id !== '201') });
+		const next = await read();
+		expect(next.queries).toBe(1);
+		expect(next.rows.map((r) => r.id)).not.toContain('201');
+	});
 });
 
 const G05 = VIEWS.find((v) => v.id === 'G05')!;

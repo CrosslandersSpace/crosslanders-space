@@ -29,7 +29,7 @@ export function oneOfEachKind(categories: string[]): string[] {
 	return [...new Map(categories.map((c) => [kindOf(c), c])).values()];
 }
 
-function readText(params: URLSearchParams): { text: string; tooLong: boolean } {
+export function readText(params: URLSearchParams): { text: string; tooLong: boolean } {
 	const written = (params.get('q') ?? '').replace(/\p{Cc}/gu, ' ').trim();
 	const characters = [...written.slice(0, 4 * MAX_TEXT)];
 	const tooLong = characters.length > MAX_TEXT || written.length > 4 * MAX_TEXT;
@@ -53,6 +53,13 @@ function withPlace(params: URLSearchParams, page: number, release: string): stri
 	}
 	const query = params.toString();
 	return query && `?${query}`;
+}
+
+/** The one spelling of an address of a list, with `?`, or nothing. Empty values say nothing. */
+export function listQuery(values: [string, string | null][], page = 1): string {
+	const params = new URLSearchParams();
+	for (const [name, value] of values) if (value) params.append(name, value);
+	return withPlace(params, page, '');
 }
 
 /** Accepts any address. An empty value is what an untouched field of the form sends. */

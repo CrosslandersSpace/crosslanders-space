@@ -14,6 +14,8 @@ import {
 	type Window
 } from './source.ts';
 import { entityKey } from './lists.ts';
+import { labelsIn, outlineOf, type RawRow } from './outline.ts';
+import { HOLDERS, OUTLINES } from './store-outline.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
@@ -234,6 +236,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		if (found?.state === 'none' || found?.state === 'withdrawn') {
 			// Nothing of a withdrawn release is kept.
 			delete categories.current;
+			delete categories.outlines;
 			throw new SourceUnavailable(found.state);
 		}
 		if (!found?.id) throw new SourceUnavailable('failed');
@@ -288,6 +291,13 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		return detail;
 	};
 
+	const words: PageSource['words'] = async ({ own, named, labels, kinds }, locale) => {
+		const refs = [...own, ...named];
+		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
+		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languages(locale), labels, kinds];
+		return (await ask(WORDS, '', parameters))!;
+	};
+
 	return {
 		release,
 		close,
@@ -313,12 +323,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		},
 		resultFacts: async (refs) =>
 			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
-		words: async ({ own, named, labels, kinds }, locale) => {
-			const refs = [...own, ...named];
-			if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
-			const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languages(locale), labels, kinds];
-			return (await ask(WORDS, '', parameters))!;
-		},
+		words,
 		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
 			const parameters: unknown[] = [type, languages(locale), offset, limit];
@@ -408,6 +413,26 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'',
 				[system, offset, limit]
 			))!,
+		systemsOf: (system, ids) =>
+			list(
+				`jsonb_build_object('id', e.entity_id, 'systems', jsonb_build_object($4::text, e.payload #> array['systems', $4]))`,
+				'w.n',
+				`${WANTED} and e.systems ? $4`,
+				[ids.map(() => 'item'), ids, system]
+			),
+		sales: (ids) =>
+			list(`jsonb_build_object('id', e.entity_id, 'sell', e.payload -> 'sell')`, 'w.n', WANTED, [ids.map(() => 'item'), ids]),
+		outline: async (name) => {
+			if (categories.outlines?.release !== id) categories.outlines = { release: id, lists: {} };
+			const { lists } = categories.outlines;
+			const { row, order, from } = OUTLINES[name];
+			const known = lists[name];
+			if (known) return known;
+			const rows = await list<RawRow>(row, order, from);
+			return (lists[name] = outlineOf(rows, (await words({ own: [], named: [], labels: labelsIn(rows), kinds: [] }, 'en')).labels));
+		},
+		holders: (relation, ids) =>
+			list(`jsonb_build_object('id', h.id, 'named', h.named)`, 'h.position', `from (${HOLDERS[relation]}) h`, [ids]),
 		shopOutline: () =>
 			list(
 				`jsonb_build_object('position', position, 'currencies', currencies, 'stock', jsonb_build_object('length', offers))`,

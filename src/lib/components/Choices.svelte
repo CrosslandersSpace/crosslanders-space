@@ -11,6 +11,7 @@
 		choices,
 		selected,
 		here,
+		keep = '',
 		page
 	}: {
 		label: string;
@@ -18,6 +19,8 @@
 		choices: { key: string; word: Word | null; otherwise: string; count: number }[];
 		selected: string | null;
 		here: string;
+		/** What the address says besides the list, with `&`. */
+		keep?: string;
 		page: PageContext;
 	} = $props();
 </script>
@@ -27,10 +30,10 @@
 	<details>
 		<summary>{label}</summary>
 		<ul>
-			<li><a href={here} aria-current={selected === null ? 'page' : undefined}>{all}</a></li>
+			<li><a href={keep ? `${here}?${keep.slice(1)}` : here} aria-current={selected === null ? 'page' : undefined}>{all}</a></li>
 			{#each choices as c (c.key)}
 				<li>
-					<a href="{here}?list={c.key}" aria-current={c.key === selected ? 'page' : undefined}
+					<a href="{here}?list={c.key}{keep}" aria-current={c.key === selected ? 'page' : undefined}
 						><GameText word={c.word} otherwise={c.otherwise} {page} /> <Digits text={`(${c.count})`} {page} /></a
 					>
 				</li>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { backTo } from '../../../lib/back.ts';
 	import SearchResults from '../../../lib/components/SearchResults.svelte';
 	import SiteSearch from '../../../lib/components/SiteSearch.svelte';
 	import { messagesFor } from '../../../lib/messages.ts';
@@ -11,7 +12,9 @@
 	const m = $derived(messagesFor(data.locale).messages);
 	const content = $derived(data.content);
 	const conditions = $derived(content.conditions);
-	const page = $derived(pageContext(data.locale, m, content.texts));
+	/** A result leads back to this search. */
+	const back = $derived(backTo('search', siteQuery(conditions, content.paging.page, content.release)));
+	const page = $derived(pageContext(data.locale, m, content.texts, back));
 	const here = $derived(resolve('/[locale]/search', { locale: data.locale }));
 	/** The title is read out after every step, so it says what was found. */
 	const part = $derived(

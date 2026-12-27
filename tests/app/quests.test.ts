@@ -207,12 +207,13 @@ describe('the map', () => {
 			const { body, title } = await openPage(`/en/guide/quests?map=${id}`);
 			expect(title).toContain(en.questMap.map);
 			const named = quests.filter((q) => q !== '88').map((q) => `/en/guide/quests/${q}`);
-			const drawn = elements(regionOf(body), 'a').map((a) => a.attributes.href);
+			const pathOf = (a: Element) => a.attributes.href!.split('?')[0]!;
+			const drawn = elements(regionOf(body), 'a').map(pathOf);
 			expect([...drawn].sort()).toEqual(named);
 			expect(elements(regionOf(body), 'rect')).toHaveLength(quests.length);
 			const entries = elements(body, 'ul').filter((u) => u.attributes.class === 'results').flatMap((u) => elements(u, 'li').filter((l) => l.parent === u));
 			expect(entries).toHaveLength(quests.length);
-			const listed = new Set(entries.flatMap((e) => elements(e, 'a').map((a) => a.attributes.href)));
+			const listed = new Set(entries.flatMap((e) => elements(e, 'a').map(pathOf)));
 			expect([...listed].sort()).toEqual(named);
 		}
 	});
@@ -293,6 +294,20 @@ describe('the page of a quest', () => {
 		expect(textOf((await openPage('/en/guide/tasks/4')).body)).toContain(older);
 		expect(garden).not.toContain(en.questMap.notInRelease('').slice(0, 30));
 		expect(await at('85')).toContain(`${relation.unknown.from} Invented Seeds`);
+	});
+	it('leads back to the list or the map as it was left, also after another quest', async () => {
+		const hrefs = (body: Element) => elements(body, 'a').map((a) => a.attributes.href!);
+		for (const list of ['/guide/quests?kind=side_quest&linked=quest', '/guide/quests?map=83&only=guide_step', '/guide/quests?giver=3']) {
+			const from = `?${new URLSearchParams({ from: list.slice(1) })}`;
+			const first = hrefs((await openPage(`/en${list}`)).body).find((h) => /(quests|tasks)\/\d+\?/.test(h))!;
+			expect(first.slice(first.indexOf('?'))).toBe(from);
+			const links = hrefs((await openPage(`/en/guide/quests/83${from}`)).body);
+			expect(links).toContain(`/en${list}`);
+			expect(links).toContain(`/en/guide/quests/81${from}`);
+		}
+		const plain = hrefs((await openPage('/en/guide/quests/83')).body);
+		expect(plain).toContain('/en/guide/quests/81');
+		expect(plain).toContain('/en/guide/quests');
 	});
 	it('never promises an order or a number of days', () => {
 		const words = JSON.stringify(Object.values(MESSAGES).map((m) => m.questMap), (_, v: unknown) => (typeof v === 'function' ? (v as (n: number) => string)(2) : v));

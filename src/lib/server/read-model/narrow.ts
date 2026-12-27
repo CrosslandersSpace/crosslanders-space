@@ -1,0 +1,121 @@
+import type { Locale } from '../../contracts/locales.ts';
+import { WAYS, type FilteredList, type FilterOption, type Mark, type ReadFilter, type Way } from '../../filters.ts';
+import type { SearchType } from '../../search-address.ts';
+import { byGroup, type OutlineRow, type Relation } from './outline.ts';
+import type { PageSource } from './source.ts';
+
+/** What a filter does to a list, for its form and its words. */
+export type Filter = Pick<ReadFilter, 'text' | 'tooLong' | 'ignored'> & {
+	list: FilteredList;
+	way: Way;
+	/** Something narrows the list. */
+	active: boolean;
+	chosen: Mark[];
+	/** Marks that would leave something, in the order of their groups. */
+	options: FilterOption[];
+	/** With all conditions, of all records of the list. */
+	found: number;
+	all: number;
+	/** What the text finds by the other half of the same relation: named, or only meeting a condition. */
+	other: { way: Way; found: number } | null;
+};
+/** `ids`: what is left, in the order to be shown; null: nothing narrows the list. */
+export type Narrowed = { filter: Filter; ids: string[] | null };
+
+/** By name: the type whose names are searched. Else what the things found are to the record. */
+const BY: Record<Way, { type: SearchType; relation: Relation | null; named: boolean }> = {
+	name: { type: 'item', relation: null, named: true },
+	material: { type: 'item', relation: 'recipe_material', named: true },
+	material_condition: { type: 'item', relation: 'recipe_material', named: false },
+	liked: { type: 'item', relation: 'gift_liked', named: true },
+	liked_condition: { type: 'item', relation: 'gift_liked', named: false },
+	disliked: { type: 'item', relation: 'gift_disliked', named: true },
+	disliked_condition: { type: 'item', relation: 'gift_disliked', named: false },
+	reward: { type: 'item', relation: 'errand_reward', named: true },
+	reward_condition: { type: 'item', relation: 'errand_reward', named: false },
+	goal: { type: 'item', relation: 'errand_goal', named: true },
+	goal_condition: { type: 'item', relation: 'errand_goal', named: false },
+	merchant: { type: 'character', relation: 'shop_merchant', named: true },
+	offer: { type: 'item', relation: 'shop_offer', named: true },
+	cost: { type: 'item', relation: 'shop_cost', named: true },
+	cost_condition: { type: 'item', relation: 'shop_cost', named: false }
+};
+const NAMES_OF: Record<FilteredList, SearchType> = {
+	recipes: 'recipe',
+	people: 'character',
+	errands: 'quest',
+	shops: 'character',
+	resources: 'item',
+	harvest: 'item',
+	sales: 'item'
+};
+/** More than any release has. */
+const ALL = 1_000_000;
+
+const waysOf = (list: FilteredList): readonly Way[] => WAYS[list];
+const otherHalf = (list: FilteredList, way: Way): Way | null =>
+	waysOf(list).find((w) => w !== way && BY[w].relation !== null && BY[w].relation === BY[way].relation) ?? null;
+
+/** What the text finds: a set of IDs in the order to be shown. */
+async function findText(source: PageSource, list: FilteredList, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
+	const { type, relation, named } = BY[way];
+	const { hits } = await source.search.find({
+		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: ALL
+	});
+	const ids = hits.map((h) => h.ref.id);
+	if (!relation) return { ids, other: [] };
+	const holders = ids.length > 0 ? await source.holders(relation, ids) : [];
+	const of = (which: boolean) => {
+		const found = new Set(holders.filter((h) => h.named === which).map((h) => h.id));
+		return rows.flatMap(({ id }) => (found.has(id) ? id : []));
+	};
+	return { ids: of(named), other: of(!named) };
+}
+
+/** `within`: only these are in the list at all, if it is limited by something else already. */
+export async function narrow(
+	source: PageSource,
+	list: FilteredList,
+	read: ReadFilter,
+	locale: Locale,
+	within: Set<string> | null = null
+): Promise<Narrowed> {
+	const all = (await source.outline(list)).filter((r) => within === null || within.has(r.id));
+	const known = new Map(all.flatMap((r) => r.marks.map((k) => [k.key, k])));
+	const chosen = read.marks.flatMap((key) => known.get(key) ?? []);
+	const way = read.way && waysOf(list).includes(read.way) ? read.way : waysOf(list)[0]!;
+	const text = read.text;
+	const active = text !== '' || chosen.length > 0;
+	const found = text === '' || read.tooLong ? null : await findText(source, list, way, text, locale, all);
+
+	const byId = new Map(all.map((r) => [r.id, r]));
+	const inOrder = read.tooLong ? [] : found ? found.ids.flatMap((id) => byId.get(id) ?? []) : all;
+	const fits = (r: OutlineRow, marks: Mark[]) => marks.every((k) => r.marks.some((o) => o.key === k.key));
+	const left = inOrder.filter((r) => fits(r, chosen));
+
+	const counts = new Map<string, number>();
+	const groups = new Set([...known.values()].map((k) => k.group));
+	for (const group of groups) {
+		const others = chosen.filter((k) => k.group !== group);
+		for (const r of inOrder)
+			if (fits(r, others)) for (const k of r.marks) if (k.group === group) counts.set(k.key, (counts.get(k.key) ?? 0) + 1);
+	}
+	const options = [...known.values()].sort(byGroup).flatMap((k) => (counts.has(k.key) ? { ...k, count: counts.get(k.key)! } : []));
+	const otherWay = found && otherHalf(list, way);
+	return {
+		filter: {
+			list,
+			way,
+			text,
+			tooLong: read.tooLong,
+			ignored: read.ignored || chosen.length < read.marks.length || (read.way !== null && read.way !== way),
+			active,
+			chosen,
+			options,
+			found: left.length,
+			all: all.length,
+			other: otherWay ? { way: otherWay, found: found.other.filter((id) => fits(byId.get(id)!, chosen)).length } : null
+		},
+		ids: active || read.tooLong ? left.map((r) => r.id) : null
+	};
+}

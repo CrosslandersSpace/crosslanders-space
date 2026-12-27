@@ -41,6 +41,8 @@ import {
 	slice,
 	sliceShops
 } from './lists.ts';
+import { NO_FILTER, type ReadFilter } from '../../filters.ts';
+import { narrow, type Filter } from './narrow.ts';
 import { createMemorySource } from './memory.ts';
 import { sample } from './sample.ts';
 import type { PageSource } from './source.ts';
@@ -71,6 +73,7 @@ export type PageContent =
 			kind: 'links';
 			refs: EntityRef[];
 			unnamed: number;
+			filter: Filter | null;
 			paging: Paging;
 			texts: PageTexts;
 	  }
@@ -80,12 +83,13 @@ export type PageContent =
 			records: ListRecord[];
 			/** Only for shops: the currencies they state, and which of them the page is limited to. */
 			currencies: CurrencyList[];
-			selected: CurrencyList | null;
+			selected: ChosenCurrency | null;
+			filter: Filter | null;
 			paging: Paging;
 			texts: PageTexts;
 	  }
 	/** Quests of the errand lists, list by list. */
-	| { kind: 'errands'; lists: ErrandList[]; paging: Paging; texts: PageTexts }
+	| { kind: 'errands'; lists: ErrandList[]; filter: Filter; paging: Paging; texts: PageTexts }
 	| {
 			kind: 'entity';
 			entity: PageEntity;
@@ -117,6 +121,8 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & 
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
+/** `sold`: selling something gives it. */
+export type ChosenCurrency = CurrencyList & { sold: boolean };
 export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
@@ -250,33 +256,71 @@ async function readEntity(
 	};
 }
 
-async function readShops(source: PageSource, locale: Locale, page: number, list: string | null): Promise<PageContent | null> {
+async function readShops(source: PageSource, locale: Locale, page: number, list: string | null, read: ReadFilter): Promise<PageContent | null> {
 	const outline = await source.shopOutline();
 	const currencies = currencyLists(outline);
 	const selected = currencies.find((c) => c.key === list) ?? null;
 	if (list !== null && !selected) return null;
-	const found = sliceShops(selected ? shopsWith(outline, selected.key) : outline, page);
+	const inList = selected ? shopsWith(outline, selected.key) : outline;
+	const { filter, ids } = await narrow(source, 'shops', read, locale, selected && new Set(inList.map((s) => String(s.position))));
+	const found = sliceShops(ids ? inList.filter((s) => ids.includes(String(s.position))) : inList, page);
 	if (!found) return null;
 	const positions = found.rows.map((s) => s.position);
 	const records = (await source.shops(positions)).map((shop, i) => ({ ...shop, position: positions[i]! }));
-	const texts = await textsOf(source, [records, currencies], [], locale);
-	return { kind: 'records', records, currencies, selected, paging: found.paging, texts };
+	const texts = await textsOf(source, [records, currencies, filter], [], locale);
+	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === `gives:${selected.key}`));
+	return { kind: 'records', records, currencies, selected: selected && { ...selected, sold }, filter, paging: found.paging, texts };
 }
 
-async function readErrands(source: PageSource, locale: Locale, page: number): Promise<PageContent | null> {
-	const lists = Map.groupBy(await source.errandOutline(), (q) => JSON.stringify(q.list));
+async function readErrands(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
+	const { filter, ids } = await narrow(source, 'errands', read, locale);
+	const outline = await source.errandOutline();
+	const byId = new Map(outline.map((q) => [q.id, q]));
+	const lists = Map.groupBy(ids ? ids.flatMap((id) => byId.get(id) ?? []) : outline, (q) => JSON.stringify(q.list));
 	const found = slice([...lists.values()].flat(), page, ERRANDS_PER_PAGE);
 	if (!found) return null;
 	const errands = new Map((await source.errands(found.rows.map((q) => q.id))).map((e) => [e.ref.id, e]));
 	const shown = [...Map.groupBy(found.rows, (q) => JSON.stringify(q.list)).values()].map(
 		(quests): ErrandList => ({ list: quests[0]!.list, errands: quests.map((q) => errands.get(q.id)!) })
 	);
-	return { kind: 'errands', lists: shown, paging: found.paging, texts: await textsOf(source, shown, [], locale) };
+	return { kind: 'errands', lists: shown, filter, paging: found.paging, texts: await textsOf(source, [shown, filter], [], locale) };
+}
+
+/** People with a name, narrowed: only what is left, and how many of that have no name. */
+async function readPeople(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
+	const { filter, ids } = await narrow(source, 'people', read, locale);
+	let found = ids === null ? await namesPage(source, { type: 'character' }, locale, page) : null;
+	if (ids) {
+		const named = new Set((await source.names({ type: 'character' }, locale, 0, filter.all)).ids);
+		const shown = ids.filter((id) => named.has(id));
+		const cut = slice(shown, page, LINKS_PER_PAGE);
+		if (!cut) return null;
+		const refs = cut.rows.map((id): EntityRef => ({ type: 'character', id }));
+		found = { total: ids.length, named: shown.length, unnamed: ids.length - shown.length, refs, paging: cut.paging };
+	}
+	if (!found) return null;
+	const { refs, unnamed, paging } = found;
+	const texts = await textsOf(source, [refs.map((ref) => ({ ref })), filter], [], locale);
+	return { kind: 'links', refs, unnamed, filter, paging, texts };
+}
+
+async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
+	const { filter, ids } = await narrow(source, 'recipes', read, locale);
+	const start = (page - 1) * RECORDS_PER_PAGE;
+	const paging = pagingOf(ids ? ids.length : filter.all, page, RECORDS_PER_PAGE);
+	if (!paging) return null;
+	const records = ids
+		? ((await source.entities(ids.slice(start, start + RECORDS_PER_PAGE).map((id) => ({ type: 'recipe', id })))) as WebRecipe[])
+		: (await source.records('recipe', start, RECORDS_PER_PAGE)).rows;
+	const own = records.map(({ type, id }) => ({ type, id }));
+	const texts = await textsOf(source, [records, filter], own, locale);
+	return { kind: 'records', records, currencies: [], selected: null, filter, paging, texts };
 }
 
 /**
  * Returns null when the ID is not published or the page does not exist. `list` says which of the
- * lists on a detail page `page` counts in; the other lists stay at their first page.
+ * lists on a detail page `page` counts in; the other lists stay at their first page. `read` narrows a list
+ * that can be narrowed.
  */
 export async function readPage(
 	source: PageSource,
@@ -284,25 +328,28 @@ export async function readPage(
 	entityId: string | null,
 	locale: Locale,
 	page = 1,
-	list: string | null = null
+	list: string | null = null,
+	read: ReadFilter = NO_FILTER
 ): Promise<PageContent | null> {
 	if (entityId !== null) {
 		const type = DETAILS[view.id];
 		return type ? readEntity(source, { type, id: entityId }, locale, page, list) : null;
 	}
 	const recordType = RECORDS[view.id];
-	if (recordType === 'shop') return readShops(source, locale, page, list);
+	if (recordType === 'shop') return readShops(source, locale, page, list, read);
 
 	if (list !== null) return null;
 	const linkType = LINKS[view.id];
+	if (view.id === 'G05') return readPeople(source, locale, page, read);
 	if (linkType) {
 		const found = await namesPage(source, { type: linkType }, locale, page);
 		if (!found) return null;
 		const { refs, unnamed, paging } = found;
 		const texts = await textsOf(source, refs.map((ref) => ({ ref })), [], locale);
-		return { kind: 'links', refs, unnamed, paging, texts };
+		return { kind: 'links', refs, unnamed, filter: null, paging, texts };
 	}
-	if (view.id === 'G04') return readErrands(source, locale, page);
+	if (view.id === 'G04') return readErrands(source, locale, page, read);
+	if (recordType === 'recipe') return readRecipes(source, locale, page, read);
 
 	let records: ListRecord[];
 	let paging: Paging | null;
@@ -320,7 +367,7 @@ export async function readPage(
 	if (!paging) return null;
 	const own = records.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
 	const texts = await textsOf(source, [records, []], own, locale);
-	return { kind: 'records', records, currencies: [], selected: null, paging, texts };
+	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging, texts };
 }
 
 /** The invented data that the site shows without a store. */

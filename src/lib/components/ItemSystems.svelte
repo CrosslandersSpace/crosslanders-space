@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { mergeRarities, sameSureness, type Sureness } from '../claims.ts';
+	import { viewById, type ViewId } from '../contracts/views.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
@@ -24,6 +25,15 @@
 		page
 	}: { systems: ItemSystems; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
+	/** The list in which the item stands because of this. */
+	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
+		building: ['G08', 'buildings'],
+		house: ['G08', 'houses'],
+		emote: ['G12', 'emotes'],
+		resource: ['G07', 'resources'],
+		harvestSource: ['G07', 'harvest'],
+		offering: ['G09', 'offerings']
+	};
 	const footprint = $derived(systems.footprint);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
 	/** Placement and cells that are both without a value for the same reason are said together. */
@@ -85,6 +95,10 @@
 {#each present as system (system)}
 	{#if !listed}
 		<h2>{m.titles[system]}{#if together && system === 'placement'}{page.m.search.between}{m.titles.footprint}{/if}</h2>
+		{#if LISTS[system]}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+			<p class="links"><a href="/{page.locale}/{viewById(LISTS[system][0]).path}?list={LISTS[system][1]}">{page.m.filter.toList(m.sections[LISTS[system][1]])}</a></p>
+		{/if}
 	{/if}
 	{#if system === 'building'}
 		{#each systems.building! as b, i (i)}

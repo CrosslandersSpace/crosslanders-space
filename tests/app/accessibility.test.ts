@@ -73,6 +73,7 @@ describe('styles', () => {
 
 /** One of every kind of page, in a language with and one without its own interface. */
 const LISTS: Record<Section, string> = {
+	sales: 'guide/economy',
 	resources: 'guide/crafting',
 	harvest: 'guide/crafting',
 	buildings: 'guide/living',
@@ -95,6 +96,14 @@ const ADDRESSES = [
 			...sample.entities.flatMap((e) => entityPath(e, locale as Locale, isErrand(e))?.slice(3) ?? []),
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
+			'/guide/crafting?q=a&by=material',
+			'/guide/crafting?q=nothing-has-this-name&kind=rarity:sample-grade',
+			`/guide/crafting?q=${'x'.repeat(101)}`,
+			'/guide/crafting?list=resources&kind=family:sample-kind',
+			'/guide/people?kind=role:gifts&by=liked&q=a',
+			'/guide/tasks?by=reward&q=a',
+			'/guide/economy?by=offer&q=a',
+			`/guide/crafting/7?from=${encodeURIComponent('guide/crafting?q=a')}`,
 			'/items?q=a&method=craft',
 			'/guide/quests?kind=side_quest&linked=quest',
 			'/guide/quests?kind=errand&linked=level&giver=3',
