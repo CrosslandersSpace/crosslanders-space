@@ -23,6 +23,9 @@
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
 	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
+	/** Who is the person of the progression already is not said again. */
+	const holders = $derived((progression.holders ?? []).filter((h) => JSON.stringify(h) !== JSON.stringify(progression.character)));
+	const knownHolders = $derived(holders.filter((h) => h.state === 'resolved'));
 	/** Several levels of one progression can have the same name. */
 	const repeated = (level: number) => {
 		const name = textOf('name', level)?.text;
@@ -43,6 +46,9 @@
 {#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
 	<p>{m.progressionCharacter}: <TargetLink target={progression.character} {page} /></p>
+{/if}
+{#if holders.length > 0}
+	<p>{m.people.holders}: {#each knownHolders as target, i (i)}{i > 0 ? m.search.between : ''}<TargetLink {target} {page} />{/each}{#if holders.length > knownHolders.length}{knownHolders.length > 0 ? m.search.between : ''}<span class="unknown">{m.people.unknownHolders(holders.length - knownHolders.length)}</span>{/if}</p>
 {/if}
 {#if festival}
 	{#if festival.nameState !== 'confirmed_source'}

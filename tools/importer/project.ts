@@ -26,6 +26,7 @@ import type {
 import { projectGuidance } from './guidance.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
+import { namedReader } from './named-refs.ts';
 import { compareLevelLists, stepReference } from './quest-links.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
@@ -188,6 +189,8 @@ export function project(
 		if (target.state !== 'resolved') throw new Rejected('resolved_reference_is_missing', where);
 		return target;
 	};
+
+	const refs = namedReader(byIdState, problems);
 
 	const linked = ({
 		reference_state: state,
@@ -538,12 +541,14 @@ export function project(
 	};
 
 	compareLevelLists(source, problems);
+	const speakersRead = source.quests.some((q) => q.speaker_refs !== undefined);
+	for (const e of entities) if (e.type === 'character' && speakersRead) e.speakersRead = true;
 	for (const quest of source.quests)
 		entities.push({
 			type: 'quest',
 			id: String(quest.id),
 			questKind: quest.kind_name ?? 'not_given',
-			giver: byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'),
+			giver: refs.giver(byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'), quest.giver_ref),
 			acceptCondition: quest.states?.accept_condition ?? 'not_given',
 			repeatRule: quest.states?.repeat_rule ?? 'not_given',
 			errandGroup:
@@ -577,12 +582,15 @@ export function project(
 						quantity: statedQuantity(n.value, n.state, 'quests[].objectives[].value_numbers[]'),
 						unit: n.unit_state
 					})) ?? null,
-				target:
+				target: refs.objective(
 					o.target_item !== null || o.target_item_id !== null
 						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')
 						: o.character !== null || o.character_id !== null
 							? byId(o.character_id, true, 'quests[].objectives[]', 'character')
 							: progressionTarget(o.progression, 'quests[].objectives[]'),
+					o.target_refs,
+					quest.completion_requires?.filter((r) => r.stage === o.stage).map((r) => byId(r.quest_id, r.quest != null, 'quests[].completion_requires[]', 'quest')) ?? null
+				),
 				level: o.level,
 				quantity: quantity(o.quantity)
 			})),
@@ -603,6 +611,7 @@ export function project(
 						target: progressionTarget(p.progression, 'quests[].progressions[]'),
 						level: p.level
 					})),
+			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
 			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
 		});
@@ -631,16 +640,18 @@ export function project(
 			continue;
 		}
 		const festival = systems.festival(p.id);
+		const character =
+			p.character_ref === undefined
+				? byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character')
+				: p.character_ref === null
+					? NOT_GIVEN
+					: linked(p.character_ref);
 		entities.push({
 			type: 'progression',
 			id: String(p.id),
 			progressionKind: progressionKind(p),
-			character:
-				p.character_ref === undefined
-					? byId(p.character_id, p.character !== null, 'progressions[].character_id', 'character')
-					: p.character_ref === null
-						? NOT_GIVEN
-						: linked(p.character_ref),
+			character,
+			...(p.holder_refs && { holders: refs.holders(p.holder_refs, character) ?? [] }),
 			levels: p.levels.map((l) => ({
 				level: l.level,
 				points: quantity(l.points),

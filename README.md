@@ -57,7 +57,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 - A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
 - A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
 - A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
-- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again.
+- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again. Before 18 it knows neither who speaks in a quest nor who the settings for gifts name.
 
 ## Search
 
@@ -90,6 +90,9 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - A connection has a kind and a direction, both said in words: needed for completion, step of a guidance, the story goes on, listed at a level. One of a kind that the site does not know is shown as such. None of them is a condition to accept a quest.
 - The page of a quest shows its connections in both directions. Each is stated once, by one of the two; the other end is found like every link back, in `game.reference`.
 - A guidance joins its quest with each of its steps, never the steps with each other. It only points to them: on the map its lines have a ring at the quest that it points to and no arrowhead, and they move no quest into another column. An arrowhead is only for what needs another quest or leads on in the story. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days. They and the levels are never drawn, only said on the page of the quest; the page of the levels names the quests of each level.
+- Who speaks in the texts of a quest (`speakers`) is no statement about who gives it. The two stand apart, on the page of the quest and on that of the person. A speaker that is not known is counted.
+- The later references for the giver and the targets (`tools/importer/named-refs.ts`) say what older fields say in part. A page has one of them. If they name different things, the package is held.
+- Who the settings for gifts name for a progression (`holders`) is shown only besides its person, and called no more than that.
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
 - `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters, patterns and the ends of the lines tell the kinds apart, never a colour alone.

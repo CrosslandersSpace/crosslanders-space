@@ -18,7 +18,8 @@
 			progressions.some((p) => p.festival) ? m.systems.festivalNote : '',
 			progressions.length > 0 ? m.pointsNote : '',
 			progressions.some((p) => p.levels.some((l) => rewardsOf(p, l))) ? m.systems.rawNote : '',
-			listed && progressions.some(isUnplaced) ? m.unplaced : ''
+			listed && progressions.some(isUnplaced) ? m.unplaced : '',
+			progressions.length > 0 && progressions.every((p) => p.holders === undefined) ? m.questMap.notInRelease(m.people.holders) : ''
 		]
 			.filter((w) => w !== '')
 			.join(m.systems.space)

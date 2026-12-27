@@ -29,6 +29,8 @@ const isWithheld = (i: number) => i < ITEMS && i % 200 === 7;
 const PEOPLE = 300;
 /** So many quests aim at the first person, and none of them is given by that person. */
 export const AIMED = 400;
+/** Speaks in every quest. */
+export const SPEAKER = 20_000 + PEOPLE - 1;
 const aim = (i: number): WebQuest['objectives'][number] => ({
 	...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.objectives.length > 0)!.objectives[0]!,
 	target: to('character', 20_000 + (i % PEOPLE && i < AIMED + 2 ? 0 : 1 + (i % (PEOPLE - 1)))),
@@ -70,6 +72,7 @@ export function whole(gameVersion: string): WebProjection {
 			repeatRule: 'unknown',
 			errandGroup: null,
 			objectives: [aim(i)],
+			speakers: [to('character', SPEAKER)],
 			completionRequires: null,
 			progressions: [],
 			rewards: []

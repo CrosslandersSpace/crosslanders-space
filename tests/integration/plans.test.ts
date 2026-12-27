@@ -10,7 +10,7 @@ import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer } from '../../tools/importer/store.ts';
 import { as, asOwner, connectAs, loginFor, NATIVE, openDatabase, visitor, type Role, type TestDatabase } from '../fixtures/database.ts';
-import { AIMED, input, whole } from '../fixtures/large.ts';
+import { AIMED, input, SPEAKER, whole } from '../fixtures/large.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
 
@@ -107,6 +107,17 @@ describe('a large release', () => {
 			expect(page).toMatchObject({ entity: { backlinks: [{ kind: 'quest', total: AIMED }] } });
 			await readPage(source, view('I02V'), '1', 'de');
 			await readPage(source, view('G03'), '10001', 'de');
+		});
+		expect(wholeTables(found), outline(found)).toEqual([]);
+		expect(indexes(found)).toContain('reference_target');
+	}, 60_000);
+
+	it('finds the quests in which a person speaks through an index, on every page of the list', async () => {
+		const found = await plans(async (source) => {
+			const page = await readPage(source, view('G05'), String(SPEAKER), 'de');
+			const speaks = (page as { entity: { backlinks: { kind: string; total: number; paging: { pages: number } }[] } }).entity.backlinks.find((b) => b.kind === 'speaker')!;
+			expect(speaks.total).toBe(1500);
+			expect(await readPage(source, view('G05'), String(SPEAKER), 'de', speaks.paging.pages, 'in-speaker')).toBeTruthy();
 		});
 		expect(wholeTables(found), outline(found)).toEqual([]);
 		expect(indexes(found)).toContain('reference_target');

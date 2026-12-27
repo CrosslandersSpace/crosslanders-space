@@ -32,7 +32,7 @@ const NAMES: [string, string, string | null][] = [
 export const sampleQuests: WebQuest[] = [
 	quest('81', [], [], [{ target: { state: 'resolved', ref: { type: 'progression', id: '8' } }, level: 2 }]),
 	quest('82', []),
-	quest('83', [to('81'), to('82'), { state: 'unavailable' }], [], [], {
+	{ ...quest('83', [to('81'), to('82'), { state: 'unavailable' }], [], [], {
 		state: 'confirmed_source',
 		reasons: [],
 		// The second stage names no quest.
@@ -41,7 +41,7 @@ export const sampleQuests: WebQuest[] = [
 			{ stage: 1, quests: [] },
 			{ stage: 2, quests: [{ state: 'unavailable' }] }
 		]
-	}),
+	}), speakers: [] },
 	quest('84', [to('82')], [
 		{ kind: 'narrative_transition', target: to('85') },
 		{ kind: 'narrative_transition', target: { state: 'not_given' } }
@@ -53,8 +53,8 @@ export const sampleQuests: WebQuest[] = [
 			{ expression: 'overnight', target: { state: 'unavailable' }, part: null, field: null }
 		]
 	}),
-	quest('85', [], [{ kind: 'unknown', target: to('81') }]),
-	quest('86', [to('87')]),
+	{ ...quest('85', [], [{ kind: 'unknown', target: to('81') }]), speakers: [{ state: 'resolved', ref: { type: 'character', id: '3' } }] },
+	{ ...quest('86', [to('87')]), speakers: [] },
 	quest('87', [to('86')]),
 	// Without a name.
 	quest('88', [to('87')])
