@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import { columnsOf, groupsOf, questsOf } from '../../src/lib/contracts/quest-graph.ts';
+import {
+	connectionsOf,
+	edgesOf,
+	linkedQuest,
+	QUEST_RELATION_KINDS,
+	statedKind,
+	type LinkedQuest,
+	type QuestEdge
+} from '../../src/lib/contracts/quest-relations.ts';
+import type { Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { questQuery, readMapPlace, readQuestConditions } from '../../src/lib/quest-address.ts';
+import { draw, wrap } from '../../src/lib/quest-drawing.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { assertPublic } from '../../tools/importer/guard.ts';
+import { elements, textOf, within, type Element } from '../fixtures/html.ts';
+import { openPage } from '../fixtures/pages.ts';
+
+const en = MESSAGES.en;
+const to = (id: string): Target => ({ state: 'resolved', ref: { type: 'quest', id } });
+const edge = (from: string, to: string, kind: QuestEdge['kind'] = 'completion_requires'): QuestEdge => ({ kind, from, to, stage: null });
+const chain = (...pairs: string[]) => pairs.map((p) => edge(p[0]!, p[1]!));
+const linked = (id: string, over: Partial<LinkedQuest>): LinkedQuest => ({ id, completionRequires: [], progressions: [], guide: [], relations: [], days: false, ...over });
+const needs = (id: string, ...others: string[]) =>
+	linked(id, { completionRequires: others.map((o, stage) => ({ stage, target: to(o), conditional: false, tags: null, quantity: { state: 'given', value: 1 } })) });
+
+describe('the connections of a quest', () => {
+	it('are said at both ends, each once', () => {
+		const all = [
+			needs('2', '1', '1'),
+			linked('3', { guide: [{ stage: 0, quests: [to('1'), to('2')] }, { stage: 1, quests: [] }] }),
+			linked('4', { relations: [{ kind: 'narrative_transition', target: to('1') }] })
+		];
+		const shown = (id: string) => connectionsOf(id, all).map((g) => [g.kind, g.direction, g.rows.length]);
+		expect(shown('1')).toEqual([['completion_requires', 'from', 1], ['guide_step', 'from', 1], ['narrative_transition', 'to', 1]]);
+		// Named for two stages: both stay on the page of the quest that names it.
+		expect(shown('2')).toEqual([['completion_requires', 'to', 2], ['guide_step', 'from', 1]]);
+		expect(shown('4')).toEqual([['narrative_transition', 'from', 1]]);
+		expect(shown('5')).toEqual([]);
+	});
+	it('of a guidance keep a stage without a quest, and join no steps with each other', () => {
+		const guide = linked('9', { guide: [{ stage: 0, quests: [to('1'), to('2')] }, { stage: 1, quests: [] }, { stage: 2, quests: [to('3')] }] });
+		expect(connectionsOf('9', [guide])[0]!.rows.map((r) => [r.stage, r.target])).toEqual([[0, to('1')], [0, to('2')], [1, null], [2, to('3')]]);
+		const edges = edgesOf([guide]);
+		expect(edges.map((e) => [e.from, e.to, e.stage])).toEqual([['1', '9', 0], ['2', '9', 0], ['3', '9', 2]]);
+		expect(columnsOf(edges).columns).toEqual([['1', '2', '3'], ['9']]);
+		// Quests that it also needs for its completion make no circle.
+		const both = { ...guide, completionRequires: needs('9', '1', '2').completionRequires };
+		expect(columnsOf(edgesOf([both])).circles).toEqual([]);
+		expect(edgesOf([both])).toHaveLength(5);
+	});
+	it('of a kind that this version does not know stay, as one of an unknown kind', () => {
+		const later = { id: '1', relations: [{ kind: 'invented_later', target: to('2') }, { kind: 'toString', target: { state: 'not_given' as const } }] };
+		const own = linkedQuest(later)!;
+		expect(own.relations.map((r) => r.kind)).toEqual(['unknown', 'unknown']);
+		expect(connectionsOf('1', [own])[0]).toMatchObject({ kind: 'unknown', direction: 'from', rows: [{ target: to('2') }, { target: { state: 'not_given' } }] });
+		expect(edgesOf([own])).toEqual([edge('1', '2', 'unknown')]);
+		// These have a field of their own, with more than a target.
+		for (const kind of ['completion_requires', 'guide_step', 'calendar_guidance', 'listed_at_level']) expect(statedKind(kind)).toBe('unknown');
+	});
+	it('are missing without a word about it only if nothing is stated', () => {
+		expect(linkedQuest({ id: '1', completionRequires: null, progressions: [] })).toBeNull();
+		expect(linkedQuest(needs('1', '2'))).not.toBeNull();
+	});
+	it('may leave the import, in words of the contract only', () => {
+		expect(() => assertPublic({ ...sample, textStates: [] })).not.toThrow();
+		const wrong = structuredClone(sample) as WebProjection;
+		(wrong.entities.find((e) => e.type === 'quest' && e.id === '85') as WebQuest).relations![0]!.kind = 'int_kind' as never;
+		expect(() => assertPublic(wrong)).toThrow('internal_text_in_projection');
+	});
+	it('have words for every kind and direction in both languages', () => {
+		for (const { questMap } of Object.values(MESSAGES))
+			for (const kind of QUEST_RELATION_KINDS)
+				for (const direction of ['to', 'from'] as const) expect(questMap.relation[kind][direction]).toMatch(/\p{L}/u);
+	});
+});
+
+describe('the groups and columns', () => {
+	it('join what is connected, over any number of steps, the largest first', () => {
+		const groups = groupsOf(chain('ab', 'cd', 'de', 'fe', 'gh'));
+		expect(groups.map((g) => questsOf(g).sort().join(''))).toEqual(['cdef', 'ab', 'gh']);
+		expect(groupsOf([])).toEqual([]);
+	});
+	it('put quests without a known order side by side', () => {
+		expect(columnsOf(chain('ax', 'bx', 'cx', 'xy')).columns).toEqual([['a', 'b', 'c'], ['x'], ['y']]);
+		// The longest chain counts.
+		expect(columnsOf(chain('ac', 'ab', 'bc')).columns).toEqual([['a'], ['b'], ['c']]);
+	});
+	it('take no order from a connection of an unknown kind', () => {
+		expect(columnsOf([edge('a', 'b', 'unknown'), edge('b', 'c', 'guide_step')]).columns).toEqual([['a', 'b'], ['c']]);
+	});
+	it('are not broken by circles, and give them no beginning', () => {
+		const { columns, circles } = columnsOf(chain('ab', 'bc', 'cb', 'cd', 'ee', 'ed'));
+		expect(columns.map((c) => [...c].sort().join(''))).toEqual(['ae', 'bc', 'd']);
+		expect(circles.map((c) => [...c].sort().join('')).sort()).toEqual(['bc', 'e']);
+	});
+	it('take a very long chain', () => {
+		const long = Array.from({ length: 20_000 }, (_, i) => edge(String(i), String(i + 1)));
+		expect(columnsOf(long).columns).toHaveLength(20_001);
+		expect(groupsOf(long)).toHaveLength(1);
+	});
+});
+
+describe('the drawing', () => {
+	it('keeps the whole text, in lines of about one box', () => {
+		for (const text of ['A rather long name of a quest for one line', 'とても長い名前のクエストは一行には収まりません', 'Donaudampfschifffahrtsgesellschaftskapitänsmütze', 'Mixed 名前 and words', 'A']) {
+			expect(wrap(text).join('')).toBe(text);
+			for (const line of wrap(text)) expect(line.trim().length).toBeLessThanOrEqual(24);
+		}
+		expect(wrap('とても長い名前のクエストは一行には収まりません').every((l) => l.length <= 11)).toBe(true);
+	});
+	it('has every quest and every connection, and no box on another or outside', () => {
+		const edges = [...chain('ax', 'bx', 'cx', 'xy', 'ay', 'yz', 'zy', 'zz'), edge('a', 'x', 'guide_step'), edge('y', 'a', 'unknown'), edge('b', 'c', 'unknown')];
+		const { columns } = columnsOf(edges);
+		const { boxes, lines, width, height } = draw({ columns }, edges, (id) => (id === 'b' ? 6 : 1));
+		expect(boxes.map((b) => b.id).sort()).toEqual(questsOf(edges).sort());
+		expect(lines).toHaveLength(edges.length);
+		expect(lines.every((l) => (l.head === null) === (l.kind === 'unknown'))).toBe(true);
+		expect(new Set(lines.map((l) => l.path)).size).toBe(lines.length);
+		// The letters of the two lines from a to x are apart.
+		const [one, two] = lines.filter((_, i) => edges[i]!.from === 'a' && edges[i]!.to === 'x');
+		expect(Math.hypot(one!.middle.x - two!.middle.x, one!.middle.y - two!.middle.y)).toBeGreaterThan(14);
+		for (const b of boxes) {
+			expect(b.height).toBeGreaterThanOrEqual(44);
+			expect(b.lines.every((y) => y > b.y && y < b.y + b.height)).toBe(true);
+			expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height).toBe(true);
+			for (const o of boxes) if (o !== b && o.x === b.x) expect(o.y >= b.y + b.height || o.y + o.height <= b.y).toBe(true);
+		}
+		expect(JSON.stringify([boxes, lines])).not.toMatch(/null,null|NaN|undefined/);
+	});
+});
+
+describe('the addresses', () => {
+	it('take every choice, and say what they left out', () => {
+		const read = (query: string) => readQuestConditions(new URLSearchParams(query));
+		expect(read('kind=side_quest&giver=3&linked=level')).toEqual({ kind: 'side_quest', giver: '3', linked: 'level', ignored: false });
+		expect(read('kind=&giver=&linked=')).toEqual({ kind: null, giver: null, linked: null, ignored: false });
+		for (const query of ['kind=int_x', 'giver=03', 'giver=a', 'linked=yes']) expect(read(query)).toEqual({ kind: null, giver: null, linked: null, ignored: true });
+		expect(questQuery({ kind: 'errand', giver: '3', linked: 'quest' }, 2)).toBe('?kind=errand&giver=3&linked=quest&page=2');
+	});
+	it('ask for the map or not', () => {
+		const read = (query: string) => readMapPlace(new URLSearchParams(query));
+		expect(read('kind=errand')).toBeUndefined();
+		expect(read('map=groups')).toEqual({ quest: null, only: null, ignored: false });
+		expect(read('map=83&only=guide_step')).toEqual({ quest: '83', only: 'guide_step', ignored: false });
+		expect(read('map=83&only=completion_requires')).toMatchObject({ only: 'completion_requires', ignored: false });
+		expect(read('map=83&only=listed_at_level')).toMatchObject({ only: null, ignored: true });
+		expect([read('map='), read('map=x'), read('map=083')]).toEqual([null, null, null]);
+	});
+});
+
+const FREE = { kind: null, giver: null, linked: null, ignored: false } as const;
+const source = createMemorySource(sample);
+describe('the list of the quests', () => {
+	const ids = async (over: Partial<Parameters<typeof readQuests>[1]>) => (await readQuests(source, { ...FREE, ...over }, 'en', 1))!.rows.map((r) => r.ref.id);
+	it('is limited by giver, kind and connections, which all have to apply', async () => {
+		expect(await ids({ giver: '3' })).toEqual(['4']);
+		expect(await ids({ linked: 'level' })).toEqual(['81']);
+		expect(await ids({ linked: 'days' })).toEqual(['84']);
+		expect(await ids({ linked: 'quest', kind: 'side_quest' })).toEqual(['81', '82', '83', '84', '85', '86', '87']);
+		expect(await ids({ giver: '3', kind: 'side_quest' })).toEqual([]);
+	});
+	it('keeps quests without a connection, and counts those without a name', async () => {
+		const alone = { ...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '82')!, id: '90' };
+		const name = { ref: { type: 'quest', id: '90' }, part: null, field: 'name', locale: 'en', text: 'Alone' } as const;
+		const more = createMemorySource({ ...sample, entities: [...sample.entities, alone], texts: [...sample.texts, name] });
+		const list = (await readQuests(more, FREE, 'en', 1))!;
+		expect(list.rows.find((r) => r.ref.id === '90')).toMatchObject({ onMap: false });
+		expect(list.unnamed).toBe(1);
+		const map = await readQuestMap(more, { quest: '90', only: null, ignored: false }, 'en');
+		expect(map).toMatchObject({ group: null, chosen: { ref: { id: '90' } } });
+		expect(map!.groups.flat().some((q) => q.ref.id === '90')).toBe(false);
+		expect(await readQuestMap(more, { quest: '91', only: null, ignored: false }, 'en')).toBeNull();
+	});
+	it('is a plain form that keeps what was chosen', async () => {
+		const { body } = await openPage('/en/guide/quests?kind=errand&giver=3');
+		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === en.questMap.filter)!;
+		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests' });
+		const chosen = elements(form, 'option').filter((o) => 'selected' in o.attributes);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['errand', '3']);
+		const links = elements(body, 'a').map((a) => a.attributes.href);
+		expect(links).toContain('/en/guide/quests?giver=3');
+		expect(links).toContain('/en/guide/quests?kind=errand');
+	});
+	it('says that nothing matches, and not that there is nothing', async () => {
+		const { body, status } = await openPage('/en/guide/quests?kind=errand&linked=level');
+		expect(status).toBe(200);
+		expect(textOf(body)).toContain(en.search.nothing);
+	});
+});
+
+const regionOf = (body: Element) => elements(body, 'div').find((d) => d.attributes.class === 'drawing')!;
+describe('the map', () => {
+	it('shows one group, and the same quests and links in the drawing and the list', async () => {
+		for (const [id, quests] of [['83', ['81', '82', '83', '84', '85']], ['86', ['86', '87', '88']]] as const) {
+			const { body, title } = await openPage(`/en/guide/quests?map=${id}`);
+			expect(title).toContain(en.questMap.map);
+			const named = quests.filter((q) => q !== '88').map((q) => `/en/guide/quests/${q}`);
+			const drawn = elements(regionOf(body), 'a').map((a) => a.attributes.href);
+			expect([...drawn].sort()).toEqual(named);
+			expect(elements(regionOf(body), 'rect')).toHaveLength(quests.length);
+			const entries = elements(body, 'ul').filter((u) => u.attributes.class === 'results').flatMap((u) => elements(u, 'li').filter((l) => l.parent === u));
+			expect(entries).toHaveLength(quests.length);
+			const listed = new Set(entries.flatMap((e) => elements(e, 'a').map((a) => a.attributes.href)));
+			expect([...listed].sort()).toEqual(named);
+		}
+	});
+	it('says each connection of the drawing in words at both of its ends', async () => {
+		const { body } = await openPage('/en/guide/quests?map=83');
+		const entry = (name: string) =>
+			textOf(elements(body, 'li').find((l) => within(l, 'article') && textOf(l).startsWith(name) && elements(l, 'ul').length > 0)!);
+		const { relation } = en.questMap;
+		expect(entry('Invented Seeds')).toContain(`${relation.completion_requires.from} Invented Garden`);
+		expect(entry('Invented Seeds')).toContain(`${relation.guide_step.from} Invented Garden with a rather long name for a small box (Stage 1)`);
+		expect(entry('Invented Garden')).toContain(`${relation.guide_step.to} Invented Seeds (Stage 1)Invented Water (Stage 1)`);
+		expect(entry('Invented Garden')).toContain(en.questMap.stagesWithoutQuest('2'));
+		expect(entry('Invented Seeds')).toContain(`${relation.unknown.to} Invented Tale`);
+		expect(entry('Invented Garden')).toContain(`${relation.completion_requires.to} Invented Seeds Invented Water`);
+		expect(entry('Invented Garden')).toContain(`(${en.questMap.chosen})`);
+		expect(entry('Invented Garden')).toContain(en.questMap.moreOnPage(2));
+		expect(entry('Invented Tale')).toContain(`${relation.narrative_transition.to} Invented Harvest`);
+		// One line in the drawing for each: 3 needed, 2 steps, 1 of the story, 1 unknown.
+		expect(elements(regionOf(body), 'path').filter((p) => p.attributes.class === 'line')).toHaveLength(7);
+		expect(elements(regionOf(body), 'path').filter((p) => p.attributes.class === 'head')).toHaveLength(6);
+	});
+	it('tells kinds apart by a letter and by words, not by a colour', async () => {
+		const { body } = await openPage('/ja/guide/quests?map=83');
+		const letters = elements(regionOf(body), 'text').filter((t) => t.attributes.class === 'letter').map(textOf);
+		expect([...letters].sort()).toEqual(['?', 'A', 'A', 'A', 'B1', 'B1', 'C']);
+		const legend = elements(body, 'ul').find((u) => u.attributes.class === 'legend')!;
+		expect(elements(legend, 'li').map(textOf)).toEqual(
+			(['completion_requires', 'guide_step', 'narrative_transition', 'unknown'] as const).map(
+				(kind, i) => `${'ABC?'[i]} ${MESSAGES.ja.questMap.line[kind]}`
+			)
+		);
+	});
+	it('can be limited to one kind of connection', async () => {
+		const { body } = await openPage('/en/guide/quests?map=83&only=guide_step');
+		expect(elements(regionOf(body), 'rect')).toHaveLength(3);
+		const none = await openPage('/en/guide/quests?map=86&only=guide_step');
+		expect(textOf(none.body)).toContain(en.questMap.aloneInKind);
+		expect(regionOf(none.body)).toBeUndefined();
+	});
+	it('says of a circle that it has no beginning, and tells equal names apart', async () => {
+		const text = textOf((await openPage('/en/guide/quests?map=86')).body);
+		expect(text).toContain(en.questMap.circle);
+		for (const id of ['86', '87', '88']) expect(text).toContain(en.systems.numberHere(id));
+	});
+	it('can be moved with the keyboard and is reached from the page of a quest', async () => {
+		const region = regionOf((await openPage('/en/guide/quests?map=83')).body);
+		expect(region.attributes).toMatchObject({ tabindex: '0', role: 'region', 'aria-label': en.questMap.drawing });
+		const { body } = await openPage('/en/guide/quests/83');
+		expect(elements(body, 'a').map((a) => a.attributes.href)).toContain('/en/guide/quests?map=83');
+	});
+	it('needs no style in the page, which the headers would refuse', async () => {
+		const { body } = await openPage('/en/guide/quests?map=83');
+		expect(elements(body).filter((e) => 'style' in e.attributes || e.name === 'style')).toEqual([]);
+	});
+	it.each(['?map=999', '?map=x', '?map=83&page=2'])('has no page for %s', async (query) => {
+		expect((await openPage(`/en/guide/quests${query}`)).status).toBe(404);
+	});
+});
+
+describe('the page of a quest', () => {
+	it('says its connections in both directions, and that they are no conditions to accept it', async () => {
+		const at = async (id: string) => textOf((await openPage(`/en/guide/quests/${id}`)).body);
+		const { relation } = en.questMap;
+		const seeds = await at('81');
+		for (const words of [relation.completion_requires.from, relation.guide_step.from, relation.listed_at_level.to, relation.unknown.to]) expect(seeds).toContain(words);
+		expect(seeds).toContain(`Sample Friendship (${en.level} 2)`);
+		expect(seeds).toContain(en.questMap.connectionsNote);
+		expect(seeds).toContain(en.questMap.levelNote);
+		const harvest = await at('84');
+		expect(harvest).toContain(`Invented Water (${en.stage} 1)`);
+		expect(harvest).toContain(`${en.questMap.days} ${en.questMap.daysNote} ${en.questMap.day.tomorrow}`);
+		expect(harvest).toContain(`(${en.questMap.objective(1)})`);
+		expect(harvest).toContain(`${en.questMap.day.overnight}: ${en.questMap.textOf} ${en.gap.unavailable}`);
+		const garden = await at('83');
+		expect(garden).toContain(`${en.questMap.noQuest} (${en.stage} 2)`);
+		// Quest 4 comes from a release without these fields, which is not the same as having none.
+		const older = en.questMap.notInRelease([en.questMap.guidance, en.questMap.days].join(en.search.between));
+		expect(textOf((await openPage('/en/guide/tasks/4')).body)).toContain(older);
+		expect(garden).not.toContain(en.questMap.notInRelease('').slice(0, 30));
+		expect(await at('85')).toContain(`${relation.unknown.from} Invented Seeds`);
+	});
+	it('never promises an order or a number of days', () => {
+		const words = JSON.stringify(Object.values(MESSAGES).map((m) => m.questMap), (_, v: unknown) => (typeof v === 'function' ? (v as (n: number) => string)(2) : v));
+		expect(words).not.toMatch(/shortest|at least \d|next quest|最短|次のクエストは「/i);
+	});
+});

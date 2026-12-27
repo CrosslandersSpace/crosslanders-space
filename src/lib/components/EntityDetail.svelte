@@ -16,6 +16,7 @@
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import QuestConnections from './QuestConnections.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
@@ -96,7 +97,7 @@
 		else if (entity.type === 'quest')
 			parts.push(
 				[m.objectives, entity.objectives.length === 0],
-				[m.completion, (entity.completionRequires ?? []).length === 0],
+				[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
 				[m.rewards, entity.rewards.length === 0]
 			);
 		else if (entity.type === 'character')
@@ -203,14 +204,7 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
-	{#if entity.completionRequires?.length}<h2>{m.completion}</h2>{/if}
-	{#each entity.completionRequires ?? [] as r, i (i)}
-		<p>
-			{#if r.conditional}{m.condition}{:else}<TargetLink target={r.target} {page} />{/if}
-			<Digits text={quantityText(r.quantity, m)} {page} />
-			<Tags tags={r.tags} inline {page} />
-		</p>
-	{/each}
+	<QuestConnections quest={entity} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
@@ -249,5 +243,8 @@
 		{/if}
 	{/each}
 {/if}
-{#if 'backlinks' in entity}<Backlinks {entity} {pages} {heading} {page} />{/if}
+<!-- Quests whose completion refers to this one stand among its connections. -->
+{#if 'backlinks' in entity}
+	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => b.kind !== 'completion') }} {pages} {heading} {page} />
+{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}

@@ -2,9 +2,11 @@ import { error, redirect } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
+import { readMapPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
+import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../../lib/server/read-model/read.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import type { PageServerLoad } from './$types';
@@ -15,6 +17,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data } }) =>
 	const { locale } = params;
 	if (!found || !isLocale(locale) || !place) error(404);
 	const { view, entityId } = found;
+	const map = view.id === 'G02' ? readMapPlace(url.searchParams) : undefined;
+	if (map === null || (map && place.page !== 1)) error(404);
 	const { release, owner, content, sections } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
 		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [] };
@@ -22,6 +26,13 @@ export const load: PageServerLoad = async ({ params, url, locals: { data } }) =>
 		const { content, sections } =
 			view.id === 'I01V'
 				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				: view.id === 'G02'
+					? {
+							content: map
+								? await readQuestMap(source, map, locale)
+								: await readQuests(source, readQuestConditions(url.searchParams), locale, place.page),
+							sections: []
+						}
 				: entityId !== null
 					? { content: await readPage(source, view, entityId, locale, place.page, list), sections: [] }
 					: await readWithSections(source, view, locale, place.page, list);

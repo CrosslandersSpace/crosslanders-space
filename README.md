@@ -71,6 +71,16 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high.
 - Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
 
+## Quests and their connections
+
+- A connection has a kind and a direction, both said in words: needed for completion, step of a guidance, the story goes on, listed at a level. One of a kind that the site does not know is shown as such. None of them is a condition to accept a quest.
+- The page of a quest shows its connections in both directions. `contracts/quest-relations.ts` finds the other end, so a release states each only once.
+- A guidance joins its quest with each of its steps, never the steps with each other. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days.
+- A field that is absent is not in the release, and the page says so. null means that the release states none.
+- The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
+- `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters and patterns tell the kinds apart, never a colour alone.
+- No export states where the story goes on yet. The kind is there, and only invented quests have it.
+
 ## Rules of the import
 
 - **Rejected**: wrong size, hash or count, missing or unlisted files, missing datasets, contradictions.

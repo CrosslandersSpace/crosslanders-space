@@ -59,6 +59,7 @@ describe('styles', () => {
 		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
+		expect(css).toMatch(/svg a:focus-visible rect \{\s*stroke: var\(--link\);\s*stroke-width: 5/);
 		expect(css).toMatch(/:is\(a, summary, input, select, button\):focus-visible \{\s*outline: 3px/);
 		expect(css.match(/outline: none/g)).toHaveLength(1);
 		expect(css).toMatch(/main:focus \{\s*outline: none/);
@@ -90,6 +91,14 @@ const ADDRESSES = [
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
 			'/items?q=a&method=craft',
+			'/guide/quests?kind=side_quest&linked=quest',
+			'/guide/quests?kind=errand&linked=level&giver=3',
+			'/guide/quests?giver=999',
+			'/guide/quests?map=groups',
+			'/guide/quests?map=83',
+			'/guide/quests?map=88',
+			'/guide/quests?map=83&only=unknown',
+			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/search',

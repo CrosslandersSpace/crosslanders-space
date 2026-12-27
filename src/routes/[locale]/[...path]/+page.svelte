@@ -6,9 +6,10 @@
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
-	import KindFilter from '../../../lib/components/KindFilter.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
+	import QuestList from '../../../lib/components/QuestList.svelte';
+	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
@@ -37,15 +38,16 @@
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
+			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	/** The part of the address that keeps the chosen currency or kind while turning pages. */
+	/** The part of the address that keeps the chosen currency while turning pages. */
 	const list = $derived(
 		content.kind === 'section'
 			? `list=${content.section}&`
-			: (content.kind === 'records' || content.kind === 'links') && content.selected
+			: content.kind === 'records' && content.selected
 				? `list=${content.selected.key}&`
 				: ''
 	);
@@ -69,6 +71,10 @@
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
+		{:else if content.kind === 'quests'}
+			<QuestList {content} {here} {page} />
+		{:else if content.kind === 'quest_map'}
+			<QuestMap {content} {here} {page} />
 		{:else}
 			{#if data.sections.length > 1}
 				<Sections
@@ -82,9 +88,6 @@
 			{#if content.kind === 'section'}
 				<SectionList {content} {page} />
 			{:else if content.kind === 'links'}
-				{#if content.kinds.length > 0}
-					<KindFilter lists={content.kinds} selected={content.selected} {here} {page} />
-				{/if}
 				<ul class="links">
 					{#each content.refs as ref (ref.id)}
 						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>

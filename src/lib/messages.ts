@@ -1,5 +1,6 @@
 import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
+import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
@@ -35,6 +36,7 @@ const en = {
 	candidate: 'possible through a condition',
 	systems: systemsEn,
 	guidance: guidanceEn,
+	questMap: questsEn,
 	description: 'Description',
 	search: {
 		site: 'Search this site',
@@ -108,8 +110,6 @@ const en = {
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. This does not mean there is none.`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
-	byKind: 'Quests by kind',
-	allQuests: 'All quests',
 	/** Our own words, shown only where the export has no text of the game for the kind. */
 	questKinds: {
 		campaign: 'Main quest',
@@ -311,6 +311,7 @@ const ja: Messages = {
 	candidate: '条件による候補',
 	systems: systemsJa,
 	guidance: guidanceJa,
+	questMap: questsJa,
 	description: '説明',
 	search: {
 		site: 'サイト内を検索',
@@ -381,8 +382,6 @@ const ja: Messages = {
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。「存在しない」という意味ではありません。`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
-	byKind: '種類別のクエスト',
-	allQuests: 'すべてのクエスト',
 	questKinds: {
 		campaign: '本筋のクエスト',
 		friendship_arc: '親交のクエスト',

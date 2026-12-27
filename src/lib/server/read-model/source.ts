@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { LinkedQuest } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
 import type {
@@ -67,6 +68,14 @@ export type ResultFacts = {
 	methods: Acquisition['method'][];
 	quest: Pick<WebQuest, 'questKind' | 'giver'> | null;
 };
+/** What the lists and the map of the quests need of all of them. */
+export type QuestOutline = {
+	kinds: Partial<Record<WebQuest['questKind'], number>>;
+	/** Of the people that have an ID, in the order of these. */
+	givers: { id: string; quests: number }[];
+	/** Only quests that state a connection. */
+	linked: LinkedQuest[];
+};
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */
 export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
@@ -93,14 +102,15 @@ export interface PageSource {
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;
 	/** `total` counts all that fit, `named` those with a name; `ids` are the named ones of one page. */
 	names(
-		filter: { type: EntityRef['type']; questKind?: WebQuest['questKind']; giver?: string },
+		/** `ids`: only these. */
+		filter: { type: EntityRef['type']; questKind?: WebQuest['questKind']; giver?: string; ids?: string[] },
 		locale: Locale,
 		offset: number,
 		limit: number
 	): Promise<{ total: number; named: number; ids: string[] }>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
-	questKinds(): Promise<Partial<Record<WebQuest['questKind'], number>>>;
+	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
 	errandOutline(): Promise<{ id: string; list: LabelRef }[]>;

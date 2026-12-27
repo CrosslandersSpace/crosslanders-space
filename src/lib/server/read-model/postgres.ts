@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import { linkedQuest } from '../../contracts/quest-relations.ts';
 import { GAME_VERSION, type EntityRef, type WebRelease } from '../../contracts/web.ts';
 import {
 	SourceUnavailable,
@@ -10,6 +11,7 @@ import {
 	type ItemDetail,
 	type PageSource,
 	type QuestDetail,
+	type QuestOutline,
 	type Window
 } from './source.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
@@ -198,6 +200,33 @@ const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
 	'quest', case when e.entity_type = 'quest'
 		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
 
+const QUEST_OUTLINE = `jsonb_build_object(
+	'kinds', (
+		select coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}') from (
+			select quest_kind, count(*) as n from game.entity
+			where release_id = $1 and entity_type = 'quest' group by quest_kind
+		) k
+	),
+	'givers', (
+		select ${array(`jsonb_build_object('id', g.giver_id, 'quests', g.n)`, 'length(g.giver_id), g.giver_id')} from (
+			select giver_id, count(*) as n from game.entity
+			where release_id = $1 and entity_type = 'quest' and giver_id is not null group by giver_id
+		) g
+	),
+	'linked', (
+		select ${array(`q.stated || jsonb_build_object('id', q.entity_id)`, 'q.position')} from (
+			select e.entity_id, e.position, f.stated
+			from game.entity e
+			-- Without what is absent, null or empty.
+			cross join lateral (
+				select jsonb_object_agg(l.key, l.value) as stated from jsonb_each(e.payload) l
+				where l.key in ('completionRequires', 'progressions', 'guideSteps', 'calendarGuidance', 'relations') and l.value not in ('null', '[]')
+			) f
+			where e.release_id = $1 and e.entity_type = 'quest' and f.stated is not null
+		) q
+	)
+)`;
+
 /** The language asked for, then English, then Japanese, as on every page. */
 const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
@@ -321,12 +350,15 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languages(locale), labels, kinds];
 			return (await ask(WORDS, '', parameters))!;
 		},
-		names: async ({ type, questKind, giver }, locale, offset, limit) => {
+		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
 			const parameters: unknown[] = [type, languages(locale), offset, limit];
-			const also = (column: string, value: string | undefined) =>
-				value === undefined ? '' : `and e.${column} = $${parameters.push(value) + 1}`;
-			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)}`;
+			const also = (column: string, value: string | string[] | undefined) => {
+				if (value === undefined) return '';
+				const n = parameters.push(value) + 1;
+				return `and e.${column} = ${Array.isArray(value) ? `any ($${n}::text[])` : `$${n}`}`;
+			};
+			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)} ${also('entity_id', ids)}`;
 			return (await ask(
 				`jsonb_build_object('total', count(*), 'named', count(*) filter (where f.named),
 					'ids', coalesce(jsonb_agg(f.entity_id order by f.position)
@@ -348,14 +380,11 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		},
 		count: async (type) =>
 			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
-		questKinds: async () =>
-			(await ask(
-				`coalesce(jsonb_object_agg(k.quest_kind, k.n), '{}')`,
-				`from (
-					select quest_kind, count(*) as n from game.entity
-					where release_id = $1 and entity_type = 'quest' group by quest_kind
-				) k`
-			))!,
+		questOutline: async () => {
+			type Stored = Parameters<typeof linkedQuest>[0];
+			const found = (await ask<Omit<QuestOutline, 'linked'> & { linked: Stored[] }>(QUEST_OUTLINE))!;
+			return { ...found, linked: found.linked.flatMap((q) => linkedQuest(q) ?? []) };
+		},
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(

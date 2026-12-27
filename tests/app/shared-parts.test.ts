@@ -99,7 +99,8 @@ describe('the page of a quest', () => {
 	const quest = (objectives: Objective[], rewards: Slot[][] = []): QuestPage => ({
 		...sample.entities.find((e): e is WebQuest => e.type === 'quest')!,
 		objectives: objectives.map((goal) => ({ ...goal, matches: null })),
-		completionRequires: null,
+		connections: [],
+		onMap: false,
 		rewards,
 		backlinks: [],
 		shops: []

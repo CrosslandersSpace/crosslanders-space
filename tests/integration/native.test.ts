@@ -7,6 +7,7 @@ import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -625,11 +626,11 @@ describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', ()
 
 	it('gives its largest pages through indexes', async () => {
 		const pages = [
-			['I02V', '1'],
-			['G02', null]
+			['I02V', (source: PageSource) => readPage(source, view('I02V'), '1', 'de')],
+			['G02', (source: PageSource) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)]
 		] as const;
-		for (const [id, entity] of pages) {
-			const found = await plans(async (source) => expect(await readPage(source, view(id), entity, 'de')).toBeTruthy());
+		for (const [id, read] of pages) {
+			const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
 			expect(found.length, id).toBeGreaterThan(0);
 			expect(wholeTables(found), outline(found)).toEqual([]);
 			expect([...indexes(found)].filter((name) => /^(entity|localized_text)_/.test(name)), id).not.toEqual([]);

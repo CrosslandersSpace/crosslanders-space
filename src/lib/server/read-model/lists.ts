@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import { connectionsOf, edgesOf, linkedQuest, type LinkedQuest } from '../../contracts/quest-relations.ts';
 import type { View } from '../../contracts/views.ts';
 import {
 	ACQUISITION_METHODS,
@@ -25,6 +26,8 @@ export const ERRANDS_PER_PAGE = 20;
 /** Progressions that belong to no character. */
 const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 
+/** IDs are digits, and can be too long to be a number. */
+export const inIdOrder = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 export const entityKey = (ref: EntityRef) => `${ref.type}|${ref.id}`;
 
 /** View → its progressions. What has neither a character nor a known kind comes last on the last view. */
@@ -207,8 +210,8 @@ export function characterPage({ rest, ...links }: CharacterDetail, window: Windo
 	return { ...rest, backlinks: found.backlinks, shops: found.shops };
 }
 
-/** null: the address names a list or a page that the quest does not have. */
-export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window): QuestPage | null {
+/** null: the address names a list or a page that the quest does not have. `linked`: all quests that state a connection. */
+export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window, linked: LinkedQuest[]): QuestPage | null {
 	const found = backlinkGroups(links, window);
 	if (!found) return null;
 	let known = found.named || (window.list === null && window.page === 1);
@@ -220,7 +223,19 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		if (matches && key === window.list) known = true;
 		goals.push({ ...goal, matches: matches && paging && { key, kind: 'goal', ...matches, paging } });
 	}
-	return known ? { ...rest, objectives: goals, backlinks: found.backlinks, shops: found.shops } : null;
+	if (!known) return null;
+	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, guideSteps, calendarGuidance, rewards } = rest;
+	return {
+		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
+		objectives: goals,
+		// Absent stays absent: the release does not say it.
+		...(guideSteps !== undefined && { guideSteps }),
+		...(calendarGuidance !== undefined && { calendarGuidance }),
+		connections: connectionsOf(id, linked),
+		onMap: edgesOf(linked).some((e) => e.from === id || e.to === id),
+		backlinks: found.backlinks,
+		shops: found.shops
+	};
 }
 
 /** null: the address names a list or a page that the item does not have. */
@@ -249,6 +264,6 @@ export function itemPage({ rest, acquisition, uses, ...links }: ItemDetail, wind
 }
 
 export const groupMatches = (quest: WebQuest, list: string | null, page: number, size = RELATIONS_PER_PAGE) =>
-	questPage(cutQuest(quest, { list, page, size }), { list, page, size });
+	questPage(cutQuest(quest, { list, page, size }), { list, page, size }, [linkedQuest(quest)].filter((q) => q !== null));
 export const groupRelations = (item: WebItem, list: string | null, page: number, size = RELATIONS_PER_PAGE) =>
 	itemPage(cutItem(item, { list, page, size }), { list, page, size });

@@ -1,5 +1,6 @@
 import { conceal } from '../../contracts/conceal.ts';
 import type { Locale } from '../../contracts/locales.ts';
+import { linkedQuest } from '../../contracts/quest-relations.ts';
 import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
@@ -12,10 +13,10 @@ import type {
 	WebQuest
 } from '../../contracts/web.ts';
 import { indexBacklinks } from './backlinks.ts';
-import { cutBacklinks, cutItem, cutQuest, entityKey, inLocale, textKey } from './lists.ts';
+import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { EntityFacts, PageSource, RecordType, Words, WordsWanted } from './source.ts';
+import type { EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -103,22 +104,31 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
 		facts: async (refs) => facts(refs),
 		words: async (wanted, locale) => words(wanted, locale),
-		names: async ({ type, questKind, giver }, locale, offset, limit) => {
+		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			const all = published.entities.filter(
 				(e) =>
 					e.type === type &&
 					(questKind === undefined || (e.type === 'quest' && e.questKind === questKind)) &&
-					(giver === undefined || (e.type === 'quest' && e.giver.state === 'resolved' && e.giver.ref.id === giver))
+					(giver === undefined || (e.type === 'quest' && e.giver.state === 'resolved' && e.giver.ref.id === giver)) &&
+					(ids === undefined || ids.includes(e.id))
 			);
 			const { texts } = indexOf(locale);
 			const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
 			return { total: all.length, named: named.length, ids: named.slice(offset, offset + limit).map((e) => e.id) };
 		},
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
-		questKinds: async () => {
-			const counts: Partial<Record<WebQuest['questKind'], number>> = {};
-			for (const { questKind } of quests) counts[questKind] = (counts[questKind] ?? 0) + 1;
-			return counts;
+		questOutline: async () => {
+			const kinds: QuestOutline['kinds'] = {};
+			const givers = new Map<string, number>();
+			for (const { questKind, giver } of quests) {
+				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
+				if (giver.state === 'resolved') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
+			}
+			return {
+				kinds,
+				givers: [...givers].map(([id, count]) => ({ id, quests: count })).sort((a, b) => inIdOrder(a.id, b.id)),
+				linked: quests.flatMap((q) => linkedQuest(q) ?? [])
+			};
 		},
 		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
 			const all = published.entities.filter((e): e is Extract<WebEntity, { type: T }> => e.type === type);
