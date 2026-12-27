@@ -67,7 +67,7 @@ Without either it takes the invented samples of this repository, drafts included
 		].join('\n'));
 	const more = found.filter((b) => b.because === 'new_information').length;
 	const again = found.length - more;
-	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${again} parts to read again, ${more} with new information only.`);
+	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${again} parts to read again.${more > 0 ? ` New information only: ${more} parts.` : ''}`);
 	return mistakes.length + again > 0 ? 1 : 0;
 }
 

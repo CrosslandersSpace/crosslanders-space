@@ -41,7 +41,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 				summary: { id: 'plain-summary', kind: 'text', confirmed: true, rests: [] },
 				words: [{ locale: 'ja', revision: 1, approval: 'draft', title: 'x', titles: {}, texts: { 'plain-summary': ['x'] } }]
 			};
-			expect(await review(path, await fileOf([plain]))).toMatchObject({ code: 0, out: '1 articles, 0 with a mistake, 0 parts to read again, 0 with new information only.\n' });
+			expect(await review(path, await fileOf([plain]))).toMatchObject({ code: 0, out: '1 articles, 0 with a mistake, 0 parts to read again.\n' });
 		});
 	});
 	it('finds a text, a price and goods that are other ones in the next export, or withheld, and rewrites nothing', async () => {
@@ -88,6 +88,9 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 		// Nothing was said of this one, so the part stays.
 		expect(await next((f) => (f.datasets.shops![0]!.stock[0].quantity = 2))).toEqual(['plain-block-3 new_information']);
 		expect(await next((f) => (f.datasets.shops![0]!.character_id = null))).toEqual(['plain-block-3 changed']);
+		first.datasets.shops![0]!.stock[0].quantity = 2;
+		const more = await withPackage(first, (path) => review(path, file));
+		expect(more).toMatchObject({ code: 0, out: expect.stringMatching(/\n {2}source 1 new: value\.set\.stock\.quantity\.state, value\.set\.stock\.quantity\.value\n1 articles, 0 with a mistake, 0 parts to read again\. New information only: 1 parts\.\n$/) });
 		expect(await readFile(file, 'utf8')).toBe(content);
 	});
 	it('says which article has a mistake, and refuses what is no list of them', async () => {
