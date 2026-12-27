@@ -33,6 +33,9 @@ export type Way = (typeof WAYS)[FilteredList][number];
 export const PERSON_ROLES = ['gifts', 'levels', 'quests', 'shop'] as const;
 export type PersonRole = (typeof PERSON_ROLES)[number];
 
+/** The word of a mark whose name has no text in any language. */
+export const NO_TEXT = 'no_text';
+
 /** In the order in which they are offered. One mark of each group can be chosen. */
 export const GROUPS = [
 	'role',

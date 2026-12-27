@@ -44,7 +44,7 @@ describe('I02V one item', () => {
 		const bench = part(await openMain('/en/items/104'), 'part-ways');
 		expect(bench).toMatch(new RegExp(`Merla – ${m.item.gets('×2')} ${m.costs} ${m.condition} ×3`));
 		// A number that is not given is never one.
-		expect(clay.find((l) => l.startsWith('No name') || l.includes(m.gap.no_text))).toContain(m.quantityUnknown);
+		expect(clay.find((l) => l.includes(m.systems.numberHere('105')))).toContain(m.quantityUnknown);
 		expect(words(await openMain('/en/items/102'))).not.toMatch(/×1\b/);
 	});
 	it('I02V-T: the size of a stack is no limit on what a player owns', async () => {

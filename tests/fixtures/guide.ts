@@ -60,10 +60,14 @@ const goal = (position: number, kind: Objective['kind'], more: Partial<Objective
 	position, stage: position, order: 0, kind, target: NONE, targetTags: [], targetMatches: null, hintArgs: null, things: [], numbers: [], level: null, quantity: NONE, ...more
 });
 const kind = (n: number) => ({ kind: 'decor_category' as const, label: label(n) });
-const resource = (family: number, season: number) => ({
+/** `nameless`: it also has a class that the game has no word for. */
+const resource = (family: number, season: number, nameless = false) => ({
 	resource: [{
 		settings: 1,
-		classes: { state: 'confirmed_source' as const, value: [{ group: 'family' as const, state: 'resolved' as const, label: family }], reasons: [] },
+		classes: { state: 'confirmed_source' as const, value: [
+				{ group: 'family' as const, state: 'resolved' as const, label: family },
+				...(nameless ? [{ group: 'family' as const, state: 'no_text' as const }] : [])
+			], reasons: [] },
 		season: { state: 'candidate' as const, value: [label(season)], reasons: [] },
 		rarity: null
 	}]
@@ -115,7 +119,7 @@ export const world: WebProjection = {
 			]
 		}),
 		item(102, {
-			systems: resource(3, 5),
+			systems: resource(3, 5, true),
 			uses: [
 				use('quest', to('quest', 503), { match: 'tags' }),
 				use('craft', to('item', 105)),
@@ -162,7 +166,7 @@ export const world: WebProjection = {
 				}]
 			}
 		}),
-		item(112, { systems: { building: [{ settings: 1, nameState: 'confirmed_source', materials: silent, placement: silent }] } }),
+		item(112, { classification: [{ kind: 'decor_category', label: { state: 'no_text' } }], systems: { building: [{ settings: 1, nameState: 'confirmed_source', materials: silent, placement: silent }] } }),
 		item(113, { systems: { house: [{ settings: 1, ...sure({ number: given(2), purchase: [[pay(108, given(900))]] }) }] } }),
 		item(114, { systems: { mount: gained(silent).map((g) => ({ ...g, movement: silent })) } }),
 		item(115, {

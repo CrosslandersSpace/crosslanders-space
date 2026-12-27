@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { filterQuery, WAYS, type FilterConditions, type Mark, type Way } from '../filters.ts';
+	import { filterQuery, NO_TEXT, WAYS, type FilterConditions, type Mark, type Way } from '../filters.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { Filter } from '../server/read-model/narrow.ts';
@@ -36,6 +36,7 @@
 		if ('questKind' in k) return { text: m.questKinds[k.questKind], language: null };
 		if ('ref' in k) return { text: m.systems.numberHere(k.ref.id), language: null };
 		if (!('word' in k)) return { text: m.unknown, language: null };
+		if (k.word === NO_TEXT) return { text: m.gap.no_text, language: null };
 		const words: Partial<Record<Mark['group'], Record<string, string>>> = {
 			role: f.roles,
 			goal: m.objectiveKind,
@@ -64,17 +65,17 @@
 		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
 			{#if ways.length > 0}
-			<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
-			<input
-				id="filter-text"
-				type="search"
-				name="q"
-				value={filter.text}
-				maxlength={MAX_TEXT}
-				autocomplete="off"
-				aria-describedby={filter.tooLong ? 'filter-problem' : undefined}
-				aria-invalid={filter.tooLong ? 'true' : undefined}
-			/>
+				<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
+				<input
+					id="filter-text"
+					type="search"
+					name="q"
+					value={filter.text}
+					maxlength={MAX_TEXT}
+					autocomplete="off"
+					aria-describedby={filter.tooLong ? 'filter-problem' : undefined}
+					aria-invalid={filter.tooLong ? 'true' : undefined}
+				/>
 			{/if}
 			{#if ways.length > 1}
 				<label for="filter-by">{f.by}</label>

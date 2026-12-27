@@ -1,6 +1,6 @@
 import { searchKey } from '../../contracts/search-key.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
-import { GROUPS, type FilteredList, type Group, type Mark } from '../../filters.ts';
+import { GROUPS, NO_TEXT, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
 /*
  * What a list can be narrowed by: for each record its marks, and which records name a thing. Here it is
@@ -43,25 +43,27 @@ export const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGrou
 /** `texts`: the labels in English, or in another language if there is no English. */
 export function outlineOf(rows: RawRow[], texts: { label: number; text: string }[]): OutlineRow[] {
 	const slugs = new Map(texts.map(({ label, text }) => [label, searchKey(text).replaceAll(' ', '-')]));
-	const markOf = (raw: RawMark): Mark | null => {
+	const markOf = (raw: RawMark): Mark => {
 		const { group } = raw;
 		if ('label' in raw) {
 			const slug = slugs.get(raw.label);
-			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : null;
+			// No word in any language: these stay one condition, because their numbers are not stable. No slug has a `_`.
+			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : { key: `${group}:${NO_TEXT}`, group, word: NO_TEXT };
 		}
 		if ('questKind' in raw) return { key: `${group}:${raw.questKind}`, group, questKind: raw.questKind };
 		if ('word' in raw) return { key: `${group}:${raw.word}`, group, word: raw.word };
 		return { key: `${group}:${raw.ref.id}`, group, ref: { type: raw.ref.type, id: raw.ref.id } };
 	};
 	return rows.map(({ id, marks }) => {
-		const found = marks.map(markOf).filter((k) => k !== null);
+		const found = marks.map(markOf);
 		return { id, marks: found.filter((k, i) => found.findIndex((o) => o.key === k.key) === i).sort(byGroup) };
 	});
 }
 export const labelsIn = (rows: RawRow[]) =>
 	[...new Set(rows.flatMap((r) => r.marks.flatMap((k) => ('label' in k ? k.label : []))))].sort((a, b) => a - b);
 
-const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => (l.state === 'resolved' ? { group, label: l.label } : []));
+/** That a thing has no name is a condition too: else it could not be found by its kind at all. */
+const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => (l.state === 'resolved' ? { group, label: l.label } : l.state === 'no_text' ? { group, word: NO_TEXT } : []));
 const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t) => (t.state === 'resolved' ? { group, ref: t.ref } : []));
 
 const words = (group: Group, all: string[]): RawMark[] => all.flatMap((word) => (word === 'unknown' ? [] : { group, word }));

@@ -43,6 +43,15 @@ describe('a thing without a name in any language', () => {
 			if (!/help|news/.test(address)) expect(words(bare), address).toContain(m.gap.no_text);
 		}
 	});
+	it('can be found by a kind without a name, and says that it has one', async () => {
+		const list = await openMain('/en/guide/living?list=buildings');
+		const option = elements(list, 'option').find((o) => o.attributes.value === 'decor_category:no_text')!;
+		expect(textOf(option)).toBe(`${m.gap.no_text} (1)`);
+		const found = await openMain('/en/guide/living?list=buildings&kind=decor_category:no_text');
+		expect(hrefs(found).some((h) => h.startsWith('/en/items/112?'))).toBe(true);
+		expect(hrefs(found).some((h) => h.startsWith('/en/items/111?'))).toBe(false);
+		expect(words(await openMain('/en/guide/crafting?list=resources'))).toContain(m.gap.no_text);
+	});
 	it('is said to be in another language if it has a name there', async () => {
 		const japanese: WebProjection = { ...world, texts: world.texts.filter((t) => t.ref.id !== '103' || t.locale === 'ja') };
 		const page = await openMain('/en/items/104', japanese);

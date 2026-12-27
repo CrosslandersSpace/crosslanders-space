@@ -1,4 +1,4 @@
-import type { FilteredList } from '../../filters.ts';
+import { NO_TEXT, type FilteredList } from '../../filters.ts';
 import type { Relation } from './outline.ts';
 
 /*
@@ -9,17 +9,19 @@ import type { Relation } from './outline.ts';
 /** Marks from a JSON array, one for each of its values. */
 const marks = (from: string, mark: string, where = 'true') =>
 	`select ${mark} as mark from ${from} where ${where}`;
-const label = (group: string, value: string) => `jsonb_build_object('group', ${group}, 'label', ${value} -> 'label')`;
+const label = (group: string, value: string) =>
+	`jsonb_build_object('group', ${group}) || case ${value} ->> 'state' when '${NO_TEXT}' then jsonb_build_object('word', '${NO_TEXT}') else jsonb_build_object('label', ${value} -> 'label') end`;
 const word = (group: string, value: string) => `jsonb_build_object('group', '${group}', 'word', ${value})`;
 const row = (id: string, all: string[]) =>
 	`jsonb_build_object('id', ${id}, 'marks', (select coalesce(jsonb_agg(m.mark), '[]') from (${all.join(' union all ')}) m))`;
 const resolved = (value: string) => `${value} ->> 'state' = 'resolved'`;
+const labelled = (value: string) => `${value} ->> 'state' in ('resolved', '${NO_TEXT}')`;
 
 const resource = (path: string, group: string, where = 'true') =>
 	marks(
 		`jsonb_path_query(e.payload, '$.systems.resource[*].${path}.value[*]') v (value)`,
 		label(group, 'v.value'),
-		`${resolved('v.value')} and ${where}`
+		`${labelled('v.value')} and ${where}`
 	);
 
 /** Closed words at a place of the payload. One that the site does not know is no mark. */
@@ -38,7 +40,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			marks(
 				`jsonb_array_elements(i.payload -> 'classification') c (value)`,
 				label(`c.value ->> 'kind'`, `(c.value -> 'label')`),
-				resolved(`(c.value -> 'label')`)
+				labelled(`(c.value -> 'label')`)
 			),
 			marks(
 				`jsonb_array_elements(e.payload -> 'options') o (value)`,
@@ -64,7 +66,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 	},
 	errands: {
 		row: row('e.entity_id', [
-			`select ${label(`'errand_list'`, 'e.errand_group')} as mark where ${resolved('e.errand_group')}`,
+			`select ${label(`'errand_list'`, 'e.errand_group')} as mark where ${labelled('e.errand_group')}`,
 			`select jsonb_build_object('group', 'quest_kind', 'questKind', e.quest_kind)`,
 			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`))
 		]),
@@ -112,7 +114,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			marks(
 				`jsonb_array_elements(e.payload -> 'classification') c (value)`,
 				label(`c.value ->> 'kind'`, `(c.value -> 'label')`),
-				resolved(`(c.value -> 'label')`)
+				labelled(`(c.value -> 'label')`)
 			)
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.systems ? 'building'`,

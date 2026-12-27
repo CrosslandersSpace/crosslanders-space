@@ -78,10 +78,6 @@
 			const shown = content.roles.flatMap((r) => [[r, 'description'] as const, ...(r.role.value?.permissions ? [[r, 'permissions'] as const] : [])]);
 			return [m.rolePermissionsNote, hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : ''];
 		}
-		if (content.section === 'resources')
-			return [
-				content.rows.some((r) => r.systems.resource?.some((s) => s.classes.value?.some((c) => 'gap' in page.labelOf(c)))) ? m.namelessClass : ''
-			];
 		if (content.section === 'buildings')
 			return [
 				content.rows.some((r) => r.systems.building?.some((b) => b.placement?.value?.some((p) => p.surfaceState === 'not_read'))) ? m.surfaceNotRead : ''
