@@ -259,6 +259,8 @@ small {
 /* The map of the quests. It can be wider than the screen, and then moves inside its frame. */
 .drawing {
 	overflow-x: auto;
+	/* A box of which only an edge shows counts as hidden, so that the focus brings all of it into view. */
+	scroll-padding-inline: 3rem;
 	border: 1px solid var(--line);
 	border-radius: 0.5rem;
 }
