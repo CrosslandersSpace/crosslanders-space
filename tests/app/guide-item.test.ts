@@ -24,10 +24,10 @@ describe('I02V one item', () => {
 		const reed = await openMain('/en/items/101');
 		const uses = lines(reed);
 		expect(uses).toContain(`Round lamp – ${m.item.needs.craft('×4')}`);
-		expect(uses).toContain(`Long bench – ${m.item.needs.craft('×5')} (${m.candidate})`);
-		expect(uses.some((l) => l.startsWith(`${m.preference.like}: Olda`) && l.includes(m.candidate))).toBe(true);
+		expect(uses).toContain(`Long bench – ${m.item.needs.craft('×5')} (${m.meetsCondition})`);
+		expect(uses.some((l) => l.startsWith(`${m.preference.like}: Olda`) && l.includes(m.meetsCondition))).toBe(true);
 		const lamp = await openMain('/en/items/103');
-		expect(lines(lamp)).toContain(`Something earthen – ${m.quantityUnknown} (${m.candidate})`);
+		expect(lines(lamp)).toContain(`Something earthen – ${m.quantityUnknown} (${m.meetsCondition})`);
 		expect(part(await openMain('/en/items/104'), 'part-ways')).toContain(`${m.condition} ×5 · ${m.role.any}: Earths`);
 	});
 	it('I02V-T: the price to buy it and what selling it gives stand apart, each in its own words', async () => {
@@ -40,7 +40,7 @@ describe('I02V one item', () => {
 	});
 	it('I02V-T: what is needed and what one gets for it are two numbers', async () => {
 		const clay = lines(await openMain('/en/items/102'));
-		expect(clay).toContain(`Long bench – ${m.item.needs.buy('×3')} · ${m.item.forPieces('×2')} · ${m.item.merchant}: Merla (${m.candidate})`);
+		expect(clay).toContain(`Long bench – ${m.item.needs.buy('×3')} · ${m.item.forPieces('×2')} · ${m.item.merchant}: Merla (${m.meetsCondition})`);
 		const bench = part(await openMain('/en/items/104'), 'part-ways');
 		expect(bench).toMatch(new RegExp(`Merla – ${m.item.gets('×2')} ${m.costs} ${m.condition} ×3`));
 		// A number that is not given is never one.

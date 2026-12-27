@@ -37,10 +37,10 @@ describe('G05 people and gifts', () => {
 		const all = words(page);
 		const [favorite, likes, dislikes] = [m.preference.favorite, m.preference.like, m.preference.dislike].map((h) => all.lastIndexOf(h));
 		expect(all.slice(favorite, likes)).toContain('Round lamp');
-		expect(all.slice(favorite, likes)).not.toContain(m.candidate);
+		expect(all.slice(favorite, likes)).not.toContain(m.meetsCondition);
 		// The condition, the words for a possibility, and only then what meets it.
-		expect(all.slice(likes, dislikes)).toMatch(new RegExp(`Grasses.*${m.candidate}.*Marsh reed`));
-		expect(all.slice(dislikes)).toMatch(new RegExp(`Red clay.*${m.candidate}.*Long bench`));
+		expect(all.slice(likes, dislikes)).toMatch(new RegExp(`Grasses.*${m.meetsCondition}.*Marsh reed`));
+		expect(all.slice(dislikes)).toMatch(new RegExp(`Red clay.*${m.meetsCondition}.*Long bench`));
 	});
 	it('G05-T: without the points of a gift there is no number of days and no limit for a day', async () => {
 		for (const locale of ['en', 'ja'] as const) {
@@ -59,7 +59,7 @@ describe('G05 people and gifts', () => {
 		};
 		expect((await levels([10, 25])).map((t) => t.includes(m.pointsUpTo('35')))).toEqual([false, true]);
 		const gap = await levels([10, null, 5]);
-		expect(gap[1]).toContain(m.unknown);
+		expect(gap[1]).toContain(m.gap.unknown);
 		expect(gap[2]).not.toContain(m.pointsUpTo('15'));
 		expect(gap[2]).toContain(m.pointsUpToUnknown);
 	});

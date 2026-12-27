@@ -357,7 +357,7 @@ describe('the pages', () => {
 			// The words do not say that the game no longer has it.
 			for (const language of ['en', 'ja'] as const) {
 				const { records, gap } = messagesFor(language).messages;
-				expect(records.goneThing('1')).toContain(language === 'en' ? gap.not_shown : '現在表示していません');
+				expect(records.goneThing('1')).toContain(gap.not_shown);
 			}
 		});
 	});

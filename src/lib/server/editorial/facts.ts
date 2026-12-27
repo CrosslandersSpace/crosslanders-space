@@ -20,7 +20,8 @@ export function factOf(record: WebEntity, field: FactField): Fact {
 				: record.giver.state === 'resolved'
 					? { state: 'given', value: { kind: 'targets', rows: [{ target: record.giver, quantity: null }] } }
 					: { state: 'unknown', value: null };
-		if (field === 'quest.accept_condition') return { state: record.acceptCondition, value: null };
+		// Without the field nobody can say whether something is stated.
+		if (field === 'quest.accept_condition') return { state: record.acceptCondition === 'not_given' ? 'unknown' : record.acceptCondition, value: null };
 		if (field === 'quest.completion_requires') {
 			const rows = (record.completionRequires ?? []).filter((r) => !r.conditional).map(({ target, quantity }) => ({ target, quantity }));
 			// A list that leaves out a condition would look complete.

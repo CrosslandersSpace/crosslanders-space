@@ -18,7 +18,7 @@
 	{#if targets}
 		<p>
 			{title}:
-			{#each targets as target, i (i)}{i > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{:else}<span class="unknown">{page.m.unknown}</span>{/each}
+			{#each targets as target, i (i)}{i > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{:else}<span class="unknown">{page.m.gap.unknown}</span>{/each}
 		</p>
 	{/if}
 {/each}
