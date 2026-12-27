@@ -10,6 +10,7 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
@@ -28,6 +29,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SERVICE = process.env.TEST_POSTGRES_SERVICE || null;
 /** The build has a place for pages, which the local runtime provides. */
 const KEPT = process.env.TEST_SITE === 'kept';
+/** Readers at once in the test of a store that has no time. */
+const WAITING = 20;
 const LANGUAGES = ['ja', 'en'] as const;
 /** Of every answer that is not a file. */
 const HEADERS = {
@@ -353,6 +356,20 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	}, 60_000);
 
+	it.skipIf(NATIVE)('says in time that the store has no connection left, to everybody who asks at once', async () => {
+		const other = new pg.Client({ connectionString: pooler!.url });
+		await other.connect();
+		// The pooler has one, and takes every reader without telling that they have to wait.
+		await other.query('begin');
+		const start = performance.now();
+		await Promise.all(Array.from({ length: WAITING }, (_, i) => failure(['/en/items/11', '/en/search?q=a'][i % 2]!, 'en', 'failed')));
+		expect(performance.now() - start).toBeLessThan(9_000);
+		expect(records().slice(-WAITING).map((r) => r.failure)).toEqual(Array(WAITING).fill('store_timeout'));
+		await other.query('rollback');
+		await other.end();
+		await allClosed();
+	}, 60_000);
+
 	it('says that the store is gone when its server is stopped', async () => {
 		if (SERVICE) await run('docker', ['stop', '--time', '5', SERVICE]);
 		else await way.close();
@@ -365,7 +382,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		expect(last).toMatchObject({ view: 'I02V', status: 503 });
 		expect(['store_unreachable', 'store_timeout', 'store_failed']).toContain(last.failure);
 		// One record for each request that failed, and nothing in the log that readers or the store brought.
-		expect(records()).toHaveLength(14);
+		expect(records()).toHaveLength(14 + (NATIVE ? 0 : WAITING));
 		const { port, username } = new URL(way.url);
 		for (const word of [`:${port}`, username, 'throwaway', '/items/11', '?q=', 'zzzzqq'].filter(Boolean))
 			// The local runtime writes the address of each request itself. A deployed site does not.
