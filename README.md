@@ -12,7 +12,7 @@ Web application. Approved architecture: SvelteKit / TypeScript / Cloudflare Work
 | V0-A | Application shell, locale routing, view registry, checks and build | implemented |
 | V0-B | Manifest and typed import contract | implemented |
 | V0-C | PostgreSQL store: staging, checks, atomic switch, rollback, withdrawal, access rules | implemented; tested in an in-process PostgreSQL and, in the CI, on a PostgreSQL 17 server. Not tested: Supabase itself. No project exists, and nothing has been loaded into one. The commands for a release run against throwaway databases only |
-| V0-D | Pages from the store | all pages and both searches can read a published release; tested like V0-C, with real parallel connections and logins. Not tested: Supabase and its pooler, the connection from Cloudflare Workers (Hyperdrive). Open: shared caching |
+| V0-D | Pages from the store | all pages and both searches can read a published release; tested like V0-C, with real parallel connections and logins. Not tested: Supabase and its pooler, the connection from Cloudflare Workers (Hyperdrive). Kept pages are built and off, see “Kept pages” |
 | V0-E–F | Integration and update verification | not started |
 
 The site shows invented sample data unless a store is configured, and none is. Pages without a source say so.
@@ -132,7 +132,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - `npm test` uses PGlite: a PostgreSQL in the test process, with one connection. It covers interleaved loads, not the locks between parallel connections.
 - With `TEST_POSTGRES` set, the tests in `tests/integration/` run on a server instead, each file in databases of its own, and `native.test.ts` is no longer skipped: parallel loads and switches, visitors during a switch or a withdrawal, row security with separate logins, statistics and query plans of a large release, and requests that share one connection in turn. The job `store` of the CI does this with a throwaway server of the official image. The variable takes only a server on the same machine, because the tests make and drop databases and leave their roles behind: never name one that holds anything else.
-- `tests/site/` asks the built site over HTTP, in the local Workers runtime: every view, records, both searches, wrong addresses, a withdrawn release and a store that is gone, with their headers and without anything internal, and that no connection stays open. The release is loaded, compared, published and withdrawn with the commands. It runs with `TEST_SITE=1` after `npm run build -- --mode store`, without a `.dev.vars`. The job `store` does it against its server; here it takes PGlite.
+- `tests/site/` asks the built site over HTTP, in the local Workers runtime: every view, records, both searches, wrong addresses, a withdrawn release and a store that is gone, with their headers and without anything internal, and that no connection stays open. The release is loaded, compared, published and withdrawn with the commands. It runs with `TEST_SITE=1` after `npm run build -- --mode store`, and with `TEST_SITE=kept` after `--mode store-kept`, without a `.dev.vars`. The job `store` does both against its server; here it takes PGlite.
 - A server does not have everything of Supabase: the tests make the role `anon` themselves, and nothing checks its extensions, its other roles or its pooler. `tests/fixtures/pooler.ts` only imitates what a pooler in transaction mode does with a connection.
 
 ## A release, step by step
@@ -184,34 +184,76 @@ With the two newest exports (schemas 54 and 61) on 27 December 2026, in an in-pr
 Nothing is deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
 
 - **The store.** A declared secret is a required one: Cloudflare refuses a deployment without it. The usual build therefore declares none and works without a store. A build in the mode `store` declares it, so such a site cannot go out without its store and show the sample instead.
-- **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself logs only the error code of the store.
+- **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself writes only the records of failed requests, see “Failures”.
 
 Still to be decided, because no setting in this repository controls it:
 
 - who may open real-time logs (`wrangler tail` and the dashboard): they can show addresses while somebody watches, and their documentation names no redaction;
 - logs, analytics and Logpush of the zone in front of the Worker, and any web analytics;
 - the statement and parameter logs of the database, which receives the text as a parameter;
-- how errors are noticed at all while the logs are off.
+- where the records of failures go. While the logs are off, somebody sees them only with a real-time log. Workers Logs would keep them, but whether they can be kept without the address of the request was not looked into; the health answer needs no log.
+
+## Failures
+
+**Records.** A request that fails writes one line of JSON (`src/lib/server/failures.ts`). A page that was sent and an address that leads nowhere write none.
+
+| Field | |
+| --- | --- |
+| `event` | `request_failed` |
+| `at`, `milliseconds` | when it began, and how long it took |
+| `view` | the ID of the view, or `start`, `home`, `search`, `health`, `unknown`. Never the address |
+| `release` | the number of the release, if one was seen |
+| `status` | of the answer. The home page is 200 during an outage too, without data |
+| `failure` | see below |
+| `code` | of PostgreSQL or the network, only if it is a known one |
+| `place` | file and line in the built code, only for `page` |
+
+| `failure` | What to look at |
+| --- | --- |
+| `no_release`, `withdrawn` | nothing is published, or it was withdrawn: `npm run release -- list` |
+| `release_changed` | it changed twice during one request. Alone it means nothing |
+| `store_unreachable`, `store_timeout` | the server, its pooler, its limit of connections, or a query that takes too long |
+| `store_login` | the login or the certificate |
+| `store_refused` | a question was refused: a migration that is missing, or a right |
+| `store_failed` | anything else of the store |
+| `page` | an error in the code, at `place` |
+| `cache` | the kept pages cannot be read or written. The page was sent |
+
+The message of an error is never written, because it can have a value, an address or words of the reader; `code` and `place` are what is left of it. `handleError` in `src/hooks.server.ts` takes the place of the one of SvelteKit, which writes the whole error.
+
+**Health.** `/health` asks the store which release is public and says `state` and `release`, nothing else:
+
+| `state` | Status |
+| --- | --- |
+| `fine` | 200, with the number of the release |
+| `no_published_release` | 503. None yet, or it was withdrawn |
+| `store_not_reachable` | 503. Any failure of the store; the record says which |
+| `sample` | 200. This site has no store and shows the invented sample. A site that is meant to have one must not say this |
+
+It does not make a page, so it does not notice an error in one. It is open to everybody and costs the store one connection, like a page.
 
 ## Rules of reading from the store
 
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
-- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, `no-store`. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
+- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
 - A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.
 - Both sources give equal pages: `tests/integration/pages.test.ts` compares every view, list and page. Extend it together with `PageSource`.
 
-### Before pages are cached
+### Kept pages
 
-No page is cached between requests yet. All pages of one release are the same for everyone, so they could be, but only when all of this is true:
+All pages of one release are the same for everyone, so a finished page can be kept and sent again. This is **off** in every build but the one of the mode `store-kept`, which declares the binding `SPACE_PAGES` (Workers KV) in `cloudflare.config.ts`. Without the binding nothing is kept and every answer says `no-store`. `src/lib/server/answer.ts` and `page-address.ts` follow these rules; `tests/integration/kept.test.ts` has a test for each:
 
-- **The release is in the key**, together with the build, the whole path with the language, and the query. `PageSource` knows the release only after it has asked the store. That question has to remain: it is what makes a withdrawn or replaced release disappear at once, and a cache that answers before it would go on showing the old one.
-- **The answer is complete and from one release.** Store it only after the page was made without `ReleaseChanged`, and only with status 200. Error pages, the pages of an outage and the invented sample are never stored; their answers say `no-store`.
-- **What readers search for is not stored.** Pages with `q` stay out of the cache, because its keys would be a record of the searches, and their number has no limit.
-- **Only known addresses are stored.** Unknown parameters are ignored by the pages, so they must not make new entries: build the key from the values that were read, not from the raw address.
-- **Browsers ask again.** The address does not name the release, so a browser or another cache in between may keep a page only if it checks it each time (`no-cache` with an `ETag` of the release and the build).
-- **Nothing depends on the reader.** As soon as a page shows something of an account, it is `private` and leaves the cache.
-- **Withdrawing is tested**: a stored page of a withdrawn release must not be reachable, also not while the store is down.
+- **The store is always asked first** which release is public. A kept page saves the reading and the making, never this question: it is what makes a withdrawn or replaced release disappear at once. After a kept page was fetched the store is asked once more. While the store is down there is no page, kept or not.
+- **The key has the build, the release, the path with the language, and the query.** The release is in it as `game.release_mark()`, a digest of its number and content, because another store counts its releases from 1 again. The key is a digest too, so it can be read by nobody.
+- **Only complete answers of one release**: status 200, no change of the release and no failure of the store on the way. Not error pages, the frame of a page during an outage, the sample, or the health answer.
+- **No searches.** An address with `q`, `category`, `method` or `type` is outside of all this and says `no-store`: the keys would be a record of the searches, and there is no limit to them.
+- **Only known addresses.** The key is made from the values that were read. An address with anything else in it may get the kept page but never makes one, because the page repeats the query in the links to the other languages.
+- **Browsers ask again**: `no-cache` with an `ETag`, which is the key. The answer 304 comes only after the question to the store.
+- **Nothing depends on the reader.** A page that sets a cookie, `cache-control` or any header not known here is not kept. As soon as a page shows something of an account, it must say `private`.
+- A place for pages that fails, is damaged or takes longer than a second is treated as empty, and recorded. The page is sent.
+
+Pages of an old build or release are never asked for again and go by themselves after 7 days. Until then the content of a withdrawn release is still in the namespace, where no address of the site leads to it. If it has to be gone there too, the namespace must be emptied by hand.

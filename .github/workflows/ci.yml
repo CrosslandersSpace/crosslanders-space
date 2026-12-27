@@ -65,6 +65,12 @@ jobs:
         env:
           TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
       # The built site in the local Workers runtime, against the same server. Its last test stops the server.
+      # First with the build that keeps pages, on a store of its own beside it, then with the usual one.
+      - run: npm run build -- --mode store-kept
+      - run: npm test -- tests/site --testTimeout=60000
+        env:
+          TEST_SITE: kept
+          TEST_POSTGRES: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
       - run: npm run build -- --mode store
       - run: npm test -- tests/site --testTimeout=60000
         env:
