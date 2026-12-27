@@ -1,32 +1,56 @@
 <script lang="ts">
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import ActivityFacts from './ActivityFacts.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
+	import TargetLink from './TargetLink.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
 	import TutorialTexts from './TutorialTexts.svelte';
 
 	/** The page of a landmark, a tournament, a tutorial or an announcement. */
 	let { record, page }: { record: GuidanceEntity; page: PageContext } = $props();
 	const m = $derived(page.m.guidance);
+	const r = $derived(page.m.recorded);
 	const between = $derived(page.m.search.between);
+	const messages = $derived(record.type === 'tutorial' ? (record.texts.value ?? []).reduce((n, s) => n + s.messages.length, 0) : 0);
 	/** The list that this record is from: a page about one name should not be the end of the way. */
 	const list = $derived(
 		page.pathOf(record)?.replace(/\/[^/]+$/, record.type === 'tournament' ? '?list=tournaments' : '')
 	);
 </script>
 
+{#snippet activity()}
+	{#if 'activity' in record && record.activity}<ActivityFacts activity={record.activity} {messages} {page} />
+	{:else if (record.type === 'tournament' || record.type === 'tutorial') && record.activity === undefined}
+		<p class="unknown">{page.m.questMap.notInRelease(r.activity)}</p>
+	{/if}
+{/snippet}
+
 <p class="note">{page.m.systems.basis}</p>
 {#if 'nameState' in record && record.nameState !== 'confirmed_source'}
 	<p>{page.m.systems.name}: <ClaimState claim={{ state: record.nameState, reasons: [] }} {page} /></p>
 {/if}
 {#if record.type === 'landmark'}
-	<p class="unknown">{m.notRead([m.location, m.discovery, m.facilities].join(between))}</p>
+	{#if record.nameCount && record.nameCount > 1}<p>{r.names(record.nameCount)}</p>{/if}
+	{#if record.found}
+		<h2>{r.found}</h2>
+		<ClaimState block claim={record.found} {page} />
+		{#if record.found.value}
+			{#if record.found.value.guidance.length > 0}
+				<p>{r.foundGuidance}: {#each record.found.value.guidance as target, i (i)}{i > 0 ? between : ''}<TargetLink {target} {page} />{/each}</p>
+			{/if}
+			{#if record.found.value.box}<p>{r.box(record.found.value.box.join(' × '))} <span class="note">{r.boxOpen}</span></p>{/if}
+		{/if}
+		<h2>{m.open}</h2>
+	{/if}
+	<p class="unknown">{m.notRead((record.found ? [m.location, m.facilities] : [m.location, m.discovery, m.facilities]).join(between))}</p>
 {:else if record.type === 'tournament'}
 	<p class="note">{m.tournaments}</p>
 	<h2>{page.m.description}</h2>
 	<RecordText of={record} field="description" named={record.described} {page} />
 	<TournamentFacts {record} {page} />
+	{@render activity()}
 	<h2>{m.open}</h2>
 	<p class="unknown">{m.notRead([m.schedule, m.limits, m.playerRequirements].join(between))}</p>
 {:else if record.type === 'tutorial'}
@@ -35,6 +59,7 @@
 	<p class="note">{m.button}</p>
 	<h2>{m.texts}</h2>
 	<TutorialTexts {record} {page} />
+	{@render activity()}
 	<!-- That a hint cannot be told from a description is said with the texts already. -->
 	{#if record.hint.reasons.join() !== record.texts.reasons.join()}
 		<h2>{m.hint}</h2>

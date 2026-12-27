@@ -1,0 +1,107 @@
+/** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
+import { MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
+import { count, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
+import { claimed, itemRef } from './claim-source.ts';
+import { Rejected } from './problems.ts';
+
+/** What no file has said so far. A value there is news, so it holds the package. */
+export const nothing: Decoder<null> = (v, at, ctx) => {
+	if (v !== null) ctx.problems.hold('unknown_value', at);
+	return null;
+};
+const variants = <S extends Record<string, Decoder<unknown>>>(shape: S) => optional(list(claimed({ config_items: count, ...shape })));
+const numbers = nullable(oneOf(['given_not_understood']));
+const textRef = object({ text_key: nullable(key), reference_state: oneOf(['resolved', 'unavailable']) });
+const texts = nullable(list(textRef));
+const open = nullable(oneOf(['unknown']));
+
+export const itemFacts = {
+	purchase_condition: variants({ condition: nothing }),
+	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))) }),
+	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) })
+};
+export const respawn = variants({ interval: nothing });
+
+export const progressionFacts = {
+	beacon_states: optional(
+		claimed({
+			states: nullable(
+				list(
+					object({
+						header_key: nullable(key),
+						body_key: nullable(key),
+						shown_in: list(object({ list: nullable(count), level: count }))
+					})
+				)
+			),
+			list_use: open,
+			current_state: nothing
+		})
+	),
+	friend_levels: optional(
+		claimed({
+			basis: nullable(oneOf(['progression_levels'])),
+			points_basis: nullable(oneOf(['per_level'])),
+			point_unit: open
+		})
+	)
+};
+
+export const roleItems = optional(claimed({ items: nullable(list(itemRef)), numbers_state: numbers }));
+
+const days: Decoder<number> = (v, at, ctx) => {
+	const n = count(v, at, ctx);
+	if (n === 0) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
+	return n;
+};
+export const festivalPeriod = optional(
+	claimed({
+		lengths: nullable(list(object({ value: days, unit: oneOf(['day']), stated_by: list(oneOf(PERIOD_SOURCES)) }))),
+		length_of: nullable(oneOf(['festival'])),
+		start: nothing,
+		end: nothing,
+		time_zone: nothing,
+		realm: nothing
+	})
+);
+
+const activity = <K extends 'tournament' | 'tutorial'>(kind: K) =>
+	optional(
+		object({
+			definition_kind: oneOf([kind]),
+			name: optional(claimed({ name_key: nullable(key) })),
+			participation: optional(claimed({ basis: nullable(oneOf(['entry'])), texts, pause_texts: texts })),
+			rules: optional(claimed({ texts, numbers_state: numbers })),
+			rewards: optional(claimed({ basis: nullable(oneOf(['rewards'])), texts }))
+		})
+	);
+export const tournamentActivity = activity('tournament');
+export const tutorialActivity = activity('tutorial');
+
+export const landmarkFacts = {
+	discovery: optional(
+		claimed({
+			condition: nothing,
+			box_cells: nullable(list(object({ cells: days }))),
+			box_use: optional(open),
+			axis_basis: optional(nullable(oneOf(['not_given']))),
+			general_texts: texts,
+			settings_state: optional(numbers)
+		})
+	),
+	place: optional(
+		claimed({ place_type: nullable(oneOf(['landmark'])), name_key: nullable(key), name_count: nullable(count) })
+	)
+};
+
+export const memberGate = optional(claimed({ gate: nullable(oneOf(MEMBER_GATES)), basis: nullable(oneOf(['objective_name'])) }));
+
+export type ItemFactsSource = { [K in keyof typeof itemFacts]: Decoded<(typeof itemFacts)[K]> };
+export type RespawnSource = Decoded<typeof respawn>;
+export type ProgressionFactsSource = { [K in keyof typeof progressionFacts]: Decoded<(typeof progressionFacts)[K]> };
+export type RoleItemsSource = NonNullable<Decoded<typeof roleItems>>;
+export type PeriodSource = NonNullable<Decoded<typeof festivalPeriod>>;
+export type ActivitySource = NonNullable<Decoded<typeof tournamentActivity>> | NonNullable<Decoded<typeof tutorialActivity>>;
+export type LandmarkFactsSource = { [K in keyof typeof landmarkFacts]: Decoded<(typeof landmarkFacts)[K]> };
+export type MemberGateSource = NonNullable<Decoded<typeof memberGate>>;
+export type TextRefSource = Decoded<typeof textRef>;

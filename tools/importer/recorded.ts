@@ -1,0 +1,210 @@
+/** Facts that exports got later: from source records to web records. Every field is written out here. */
+import type { StateTexts } from '../../src/lib/contracts/details.ts';
+import type {
+	Activity,
+	BeaconStates,
+	FactText,
+	FestivalPeriod,
+	ItemFacts,
+	LandmarkFacts,
+	MemberGate,
+	ProgressionFacts,
+	RoleItems,
+	Variant
+} from '../../src/lib/contracts/recorded.ts';
+import type { Claim } from '../../src/lib/contracts/systems.ts';
+import type { LabelRef, Target } from '../../src/lib/contracts/web.ts';
+import { claimReader, type Raw, type Resolver } from './claims.ts';
+import { Rejected } from './problems.ts';
+import type {
+	ActivitySource,
+	ItemFactsSource,
+	LandmarkFactsSource,
+	MemberGateSource,
+	PeriodSource,
+	ProgressionFactsSource,
+	RespawnSource,
+	RoleItemsSource,
+	TextRefSource
+} from './recorded-source.ts';
+
+/**
+ * Whether the export has a field at all: then a record without it is one that the export says nothing about (null),
+ * and otherwise nobody can tell (absent).
+ */
+export const fieldOf = <K extends string>(records: { [P in K]?: unknown }[], key: K) => records.some((r) => r[key] !== undefined);
+/** For a page: absent, null or the value. */
+export const later = <K extends string, S, T>(key: K, known: boolean, raw: S | null | undefined, make: (raw: S) => T) =>
+	(known ? { [key]: raw == null ? null : make(raw) } : {}) as { [P in K]?: T | null };
+
+export type KnownItemFacts = Record<keyof ItemFactsSource | 'respawn', boolean>;
+
+export function recordedReader(resolver: Resolver) {
+	const { claim, neverConfirmed, given } = claimReader(resolver);
+	const { target } = resolver;
+
+	const never = (raw: Raw, fields: unknown[], where: string): Claim<never> => {
+		neverConfirmed(raw, where);
+		return claim<never>(raw, fields, where, () => {
+			throw new Rejected('value_contradicts_its_state', where);
+		});
+	};
+	/** Settings that say the same need no line each. */
+	const distinct = <T>(claims: T[]) => claims.filter((c, i) => claims.findIndex((o) => JSON.stringify(o) === JSON.stringify(c)) === i);
+
+	const item = (raw: ItemFactsSource, resource: { raw: RespawnSource } | null, known: KnownItemFacts): ItemFacts => ({
+		...later('purchaseCondition', known.purchase_condition, raw.purchase_condition, (all) =>
+			distinct(all.map((c) => never(c, [c.condition], 'items[].purchase_condition[]')))
+		),
+		...later('tradeMarks', known.trade_marks, raw.trade_marks, (all) =>
+			all.map((c): Variant<('tradable' | 'not_tradable')[]> => {
+				const where = 'items[].trade_marks[]';
+				neverConfirmed(c, where);
+				return { settings: c.config_items, claim: claim(c, [c.marks], where, () => given(c.marks, where)) };
+			})
+		),
+		...later('cooperation', known.cooperation, raw.cooperation, (all) =>
+			all.map((c): Variant<'cooperative_source'> => {
+				const where = 'items[].cooperation[]';
+				neverConfirmed(c, where);
+				return { settings: c.config_items, claim: claim(c, [c.mark, c.effect_state], where, () => given(c.mark, where)) };
+			})
+		),
+		...(resource &&
+			later('respawn', known.respawn, resource.raw, (all) => distinct(all.map((c) => never(c, [c.interval], 'resources[].respawn[]')))))
+	});
+
+	/** `texts`: the lists of the same record, which the states must repeat. */
+	const progression = (
+		raw: ProgressionFactsSource,
+		known: Record<keyof ProgressionFactsSource, boolean>,
+		texts: StateTexts | null | undefined,
+		words: (key: string) => LabelRef
+	): ProgressionFacts => ({
+		...later('beaconStates', known.beacon_states, raw.beacon_states, (own): BeaconStates => {
+			const where = 'progressions[].beacon_states';
+			neverConfirmed(own, where);
+			return claim(own, [own.states, own.list_use, own.current_state], where, () =>
+				given(own.states, where).map((s) => {
+					const title = s.header_key === null ? null : words(s.header_key);
+					const body = s.body_key === null ? null : words(s.body_key);
+					for (const { list, level } of s.shown_in) {
+						const row = list === null ? undefined : texts?.value?.[list]?.levels.find((l) => l.level === level);
+						if (list !== null && (!row || JSON.stringify([row.title, row.body]) !== JSON.stringify([title, body])))
+							throw new Rejected('state_is_not_that_of_its_text', where);
+					}
+					return { title, body, shownIn: s.shown_in.map(({ list, level }) => ({ list, level })) };
+				})
+			);
+		}),
+		...later('friendLevels', known.friend_levels, raw.friend_levels, (own): Claim<true> => {
+			const where = 'progressions[].friend_levels';
+			neverConfirmed(own, where);
+			return claim(own, [own.basis, own.points_basis, own.point_unit], where, () => {
+				given(own.basis, where);
+				return true;
+			});
+		})
+	});
+
+	const roleItems = (raw: RoleItemsSource): RoleItems => {
+		const where = 'guild_roles[].role_items';
+		neverConfirmed(raw, where);
+		return claim(raw, [raw.items, raw.numbers_state], where, () => ({
+			items: given(raw.items, where).map((i) => target(i.reference_state, i.item_id, where, 'item')),
+			numbers: raw.numbers_state
+		}));
+	};
+
+	const period = (raw: PeriodSource): FestivalPeriod => {
+		const where = 'festivals[].period';
+		neverConfirmed(raw, where);
+		return claim(raw, [raw.lengths, raw.length_of], where, () =>
+			given(raw.lengths, where).map((l) => {
+				if (l.stated_by.length === 0) throw new Rejected('length_without_its_text', where);
+				return { days: l.value, statedBy: l.stated_by };
+			})
+		);
+	};
+
+	const keyOf = (t: TextRefSource, where: string) => {
+		if ((t.reference_state === 'resolved') !== (t.text_key !== null)) throw new Rejected('reference_contradicts_its_state', where);
+		return t.text_key;
+	};
+	/** `own`: the texts of the record by their key. An activity names no other. */
+	const activity = (raw: ActivitySource, own: Map<string, FactText>, where: string): Activity => {
+		const place = (list: TextRefSource[] | null, at: string) =>
+			distinct(
+				(list ?? []).map((t): FactText => {
+					const key = keyOf(t, at);
+					if (key === null) return { state: 'unavailable' };
+					const found = own.get(key);
+					if (!found) throw new Rejected('text_of_another_record', at);
+					return found;
+				})
+			);
+		const { name, participation, rules, rewards } = raw;
+		if (name) {
+			neverConfirmed(name, `${where}.name`);
+			// The page has the name as its title, or says that there is none.
+			claim(name, [name.name_key], `${where}.name`, () => null);
+		}
+		const part = (
+			key: 'participation' | 'rules' | 'rewards',
+			own: Raw & {
+				texts: TextRefSource[] | null;
+				basis?: 'entry' | 'rewards' | null;
+				pause_texts?: TextRefSource[] | null;
+				numbers_state?: 'given_not_understood' | null;
+			}
+		): Activity => {
+			const at = `${where}.${key}`;
+			neverConfirmed(own, at);
+			const { basis = null, texts, pause_texts: pause = null, numbers_state: numbers = null } = own;
+			return {
+				[key]: claim(own, [basis, texts, pause, numbers], at, () => ({ basis, texts: place(texts, at), pause: place(pause, at), numbers }))
+			};
+		};
+		return {
+			...(participation && part('participation', participation)),
+			...(rules && part('rules', rules)),
+			...(rewards && part('rewards', rewards))
+		};
+	};
+
+	/** `tutorials`: the records that have a text, by its key. */
+	const landmark = (
+		raw: LandmarkFactsSource,
+		known: Record<keyof LandmarkFactsSource, boolean>,
+		nameKey: string | null,
+		tutorials: (key: string) => Target[]
+	): LandmarkFacts => ({
+		...later('found', known.discovery, raw.discovery, (own): NonNullable<LandmarkFacts['found']> => {
+			const where = 'landmarks[].discovery';
+			neverConfirmed(own, where);
+			const { box_cells: box, general_texts: general, settings_state: settings = null } = own;
+			return claim(own, [box, general, settings], where, () => {
+				if (box && box.length !== 3) throw new Rejected('box_without_three_sides', where);
+				return {
+					box: box && box.map((b) => b.cells),
+					// A text without a record of its own has no page to lead to.
+					guidance: distinct((general ?? []).flatMap((t) => tutorials(keyOf(t, where) ?? ''))),
+					settings
+				};
+			});
+		}),
+		...later('nameCount', known.place, raw.place, (own) => {
+			const where = 'landmarks[].place';
+			claim(own, [own.place_type, own.name_key, own.name_count], where, () => null);
+			if (own.name_key !== null && own.name_key !== nameKey) throw new Rejected('name_of_another_record', where);
+			return own.name_count;
+		})
+	});
+
+	const memberGate = (raw: MemberGateSource): MemberGate => {
+		const where = 'quests[].member_gate';
+		neverConfirmed(raw, where);
+		return claim(raw, [raw.gate, raw.basis], where, () => given(raw.gate, where));
+	};
+	return { item, progression, roleItems, period, activity, landmark, memberGate };
+}

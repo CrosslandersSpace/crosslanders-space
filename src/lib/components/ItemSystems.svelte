@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { mergeRarities, sameSureness, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
+	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
@@ -15,6 +16,7 @@
 	/**
 	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
 	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
+	 * `respawn`: when a resource is there again.
 	 * `giftsBelow`: the address of the gifts on this page, if an offering has the same preferences.
 	 */
 	let {
@@ -23,8 +25,9 @@
 		said = [],
 		waysListed = false,
 		giftsBelow = null,
+		respawn = [],
 		page
-	}: { systems: ItemSystems; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
+	}: { systems: ItemSystems; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	/** The list in which the item stands because of this. */
 	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
@@ -178,6 +181,7 @@
 			</ul>
 			{#if resource.merged}<p class="note">{m.eachRarity}</p>{/if}
 		{/each}
+		{#each respawn as claim, i (i)}<p>{page.m.recorded.respawn}: <ClaimState {claim} {page} /></p>{/each}
 	{:else if system === 'harvestSource'}
 		{#each systems.harvestSource! as h, i (i)}
 			{@render which(systems.harvestSource!, i)}

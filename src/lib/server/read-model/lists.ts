@@ -227,7 +227,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 	if (!known) return null;
 	const own = linkedQuest(rest);
 	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, speakers, guideSteps, calendarGuidance, rewards, withheld } = rest;
-	const { recipeUnlocks, acceptCandidate, repeatWords, refreshWords } = rest;
+	const { recipeUnlocks, acceptCandidate, repeatWords, refreshWords, memberGate } = rest;
 	return {
 		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
 		objectives: goals,
@@ -237,6 +237,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		...(acceptCandidate !== undefined && { acceptCandidate }),
 		...(repeatWords !== undefined && { repeatWords }),
 		...(refreshWords !== undefined && { refreshWords }),
+		...(memberGate !== undefined && { memberGate }),
 		...(guideSteps !== undefined && { guideSteps }),
 		...(calendarGuidance !== undefined && { calendarGuidance }),
 		...(withheld && { withheld }),

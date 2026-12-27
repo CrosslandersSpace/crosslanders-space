@@ -8,6 +8,7 @@ import type {
 } from '../../contracts/web.ts';
 import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
+import { withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
 
@@ -44,7 +45,7 @@ const hint = (
 		segments: locale === 'en' ? en : ja
 	}));
 
-export const sample: WebProjection = {
+const records: WebProjection = {
 	release: null,
 	entities: [
 		{
@@ -332,3 +333,4 @@ export const sample: WebProjection = {
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: []
 };
+export const sample: WebProjection = { ...records, entities: withFacts(records.entities) };

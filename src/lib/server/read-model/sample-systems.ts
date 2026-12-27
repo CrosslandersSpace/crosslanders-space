@@ -132,7 +132,12 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 export const sampleFestival: Festival = {
 	nameState: 'confirmed_source',
 	levels: { state: 'confirmed_source', value: 1, reasons: [] },
-	rewards: { state: 'confirmed_source', value: [{ level: 1, entries: [slot('2', 700)] }], reasons: [] }
+	rewards: { state: 'confirmed_source', value: [{ level: 1, entries: [slot('2', 700)] }], reasons: [] },
+	period: {
+		state: 'candidate',
+		value: [{ days: 14, statedBy: ['announcement', 'progression'] }],
+		reasons: ['length_from_text_only', 'single_run_not_stated']
+	}
 };
 
 export const sampleRole: WebGuildRole = {

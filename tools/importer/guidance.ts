@@ -4,6 +4,8 @@ import type { TextField, TextRow } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
+import { fieldOf, later, recordedReader } from './recorded.ts';
+import type { FactText } from '../../src/lib/contracts/recorded.ts';
 
 export function projectGuidance(
 	source: GuidanceRecords,
@@ -17,17 +19,27 @@ export function projectGuidance(
 	const { target } = resolver;
 	const messages = new Map<string, { field: TextField; part: TextRow['part'] }>();
 
+	const recorded = recordedReader(resolver);
+	/** Texts for each kind of input are parts of one message. */
+	const keysOf = ({ texts }: GuidanceRecords['tutorials'][number]) =>
+		(texts.steps ?? []).flatMap((s) => s.messages).map((message) => INPUTS.flatMap((input) => message[`${input}_key`] ?? []));
+	const tutorialsByText = Map.groupBy(source.tutorials.flatMap((t) => keysOf(t).flat().map((key) => ({ key, id: t.id }))), (t) => t.key);
+	const knownOfLandmarks = { discovery: fieldOf(source.landmarks, 'discovery'), place: fieldOf(source.landmarks, 'place') };
 	const landmarks = source.landmarks.map(
-		({ id, name, states }): GuidanceEntity => ({
+		({ id, name, states, discovery, place }): GuidanceEntity => ({
 			type: 'landmark',
 			id: String(id),
 			nameState: nameState(name, 'landmarks[].name'),
 			location: states.location,
 			discovery: states.discovery,
-			facilities: states.facilities
+			facilities: states.facilities,
+			...recorded.landmark({ discovery, place }, knownOfLandmarks, name.name_key, (key) =>
+				(tutorialsByText.get(key) ?? []).map((t) => target('resolved', t.id, 'landmarks[].discovery', 'tutorial'))
+			)
 		})
 	);
 
+	const hasActivity = { tournaments: fieldOf(source.tournaments, 'activity'), tutorials: fieldOf(source.tutorials, 'activity') };
 	const tournaments = source.tournaments.map((t): GuidanceEntity => {
 		const { entry, rewards, states } = t;
 		const at = (field: string) => `tournaments[].${field}`;
@@ -61,11 +73,15 @@ export function projectGuidance(
 			}),
 			schedule: states.schedule,
 			limits: states.limits,
-			playerRequirements: states.player_requirements
+			playerRequirements: states.player_requirements,
+			...later('activity', hasActivity.tournaments, t.activity, (own) =>
+				recorded.activity(own, new Map<string, FactText>(t.description_key === null ? [] : [[t.description_key, { field: 'description' }]]), at('activity'))
+			)
 		};
 	});
 
-	const tutorials = source.tutorials.map(({ id, texts, hint, display_conditions: conditions, features, states }): WebTutorial => {
+	const tutorials = source.tutorials.map((tutorial): WebTutorial => {
+		const { id, texts, hint, display_conditions: conditions, features, states, activity } = tutorial;
 		const where = 'tutorials[].texts';
 		neverConfirmed(texts, where);
 		neverConfirmed(conditions, 'tutorials[].display_conditions');
@@ -101,7 +117,14 @@ export function projectGuidance(
 			inputKinds: states.input_kinds,
 			playerGroup: states.player_group,
 			// The kinds that it names say nothing to a reader; that no function is named does.
-			...(features && { feature: 'not_given' as const })
+			...(features && { feature: 'not_given' as const }),
+			...later('activity', hasActivity.tutorials, activity, (own) =>
+				recorded.activity(
+					own,
+					new Map(keysOf(tutorial).flatMap((keys, message) => keys.map((key): [string, FactText] => [key, { message }]))),
+					'tutorials[].activity'
+				)
+			)
 		};
 	});
 

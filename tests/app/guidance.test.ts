@@ -107,10 +107,10 @@ describe('on the page', () => {
 
 	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
 		const { text, html } = await record('G11', '15');
-		expect(text).toContain(m.notRead([m.location, m.discovery, m.facilities].join(', ')));
+		expect(text).toContain(m.notRead([m.location, m.facilities].join(', ')));
 		expect(html).toContain(`<a href="/en/guide/explore">${m.all.landmark}</a>`);
 		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
-		expect((await list('G11', 'landmarks')).text).toContain(m.landmarks);
+		expect((await list('G11', 'landmarks')).text).toContain(MESSAGES.en.recorded.landmarks);
 	});
 
 	it('a tournament tells itself from one with the same title, in the list and on its page', async () => {

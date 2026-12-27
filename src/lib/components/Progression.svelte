@@ -4,6 +4,7 @@
 	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
+	import BeaconStates from './BeaconStates.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -68,6 +69,13 @@
 		{/if}
 	{/if}
 {/if}
+{#if festival?.period}
+	<p>
+		{m.recorded.period}: {#each festival.period.value ?? [] as { days, statedBy }, i (i)}{i > 0 ? ' / ' : ''}{m.recorded.days(days)} ({statedBy.map((s) => m.recorded.statedBy[s]).join(m.search.between)}){/each}
+		<ClaimState claim={festival.period} {page} />
+	</p>
+{/if}
+{#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
 {#if note}<p class="note">{note}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
@@ -119,6 +127,7 @@
 {:else}
 	{@render levels()}
 {/if}
+{#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}
 {#if aims.length > 0}
 	<h3>{m.backlinks.quest}</h3>

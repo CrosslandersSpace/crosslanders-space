@@ -18,6 +18,10 @@ export type Resolver = {
 const SILENT = new Set([
 	'amount_unit_unverified',
 	'axes_not_checked_in_game',
+	// The page says it beside every length.
+	'dates_not_in_config',
+	'general_text_is_guidance',
+	'id_from_data_label',
 	// In some language: a text of another one stands there, and the page says so.
 	'blank_text',
 	'calendar_guidance_only_acceptance_unknown',
@@ -25,6 +29,16 @@ const SILENT = new Set([
 	'feature_link_not_given',
 	'floor_or_furniture_not_told_apart',
 	'missing_locales',
+	'no_name_key',
+	'not_stated',
+	'number_meaning_not_shown',
+	'point_unit_unknown',
+	// What this project counts as an activity: the page says it once.
+	'scope_not_decided',
+	'stated_in_a_text',
+	'text_changed',
+	'which_place_has_which_name_not_given',
+	'world_of_text_not_given',
 	'no_appearance_in_client_config',
 	'no_cells_given',
 	'no_button_key',

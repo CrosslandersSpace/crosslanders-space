@@ -38,6 +38,7 @@
 				{ title: m.contribution, said: legendOf(all.map((v) => (v.contribution?.value ? v.contribution : null))) }
 			];
 		}
+		if (content.section === 'roles') return [{ title: page.m.recorded.roleItems, said: legendOf(content.roles.map((r) => r.items)) }];
 		if (!('rows' in content)) return [];
 		const all = content.rows.map((r) => r.systems);
 		const building = all.flatMap((s) => s.building ?? []);
@@ -76,7 +77,11 @@
 		}
 		if (content.section === 'roles') {
 			const shown = content.roles.flatMap((r) => [[r, 'description'] as const, ...(r.role.value?.permissions ? [[r, 'permissions'] as const] : [])]);
-			return [m.rolePermissionsNote, hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : ''];
+			return [
+				m.rolePermissionsNote,
+				hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : '',
+				content.roles.some((r) => r.items === undefined) ? page.m.questMap.notInRelease(page.m.recorded.roleItems) : ''
+			];
 		}
 		if (content.section === 'buildings')
 			return [
@@ -108,7 +113,7 @@
 		{/each}
 	</ul>
 {:else if content.section === 'roles'}
-	{#each content.roles as role (role.id)}<RoleCard {role} {page} />{/each}
+	{#each content.roles as role (role.id)}<RoleCard {role} {said} {page} />{/each}
 {:else if content.section === 'offerings'}
 	<ul class="links">
 		{#each content.offerings as o (o.ref.id)}<SystemRow of={o.ref} twin={twins.has(page.nameOf(o.ref))} offering={o.variants} {said} {page} />{/each}

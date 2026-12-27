@@ -25,7 +25,7 @@
 	});
 </script>
 
-{#if type}<p class="note">{m[`${type}s`]}</p>{/if}
+{#if type}<p class="note">{records.some((r) => r.type === 'landmark' && r.found) ? page.m.recorded.landmarks : m[`${type}s`]}</p>{/if}
 {#if type === 'tutorial'}
 	<p class="note">{m.untitled}</p>
 	<p class="note">{m.button}</p>

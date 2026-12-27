@@ -187,6 +187,18 @@ Facts that later exports add to records (`src/lib/contracts/details.ts`, `tools/
 - The page of a dye lists the items that have it at first, and the page of an item the quests that have its recipe as a reward (`default_dye`, `recipe_unlock` in `references.ts`), the second as candidates.
 - The texts about a state and the words for speakers have no public ID. They are rows of `labels`, numbered for one release.
 
+### Marks, conditions, lengths and activities
+
+The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importer/recorded-source.ts` and `recorded.ts`). Absent means that the export has no such field, and the page says so. null means that it says nothing about this record, which is never a "no".
+
+- A condition for buying, the time until a resource is there again, the beginning and the end of a festival, the condition for discovering a place, and the state that holds now have no value in any export. A value there would be news and holds the package. The page gives the reason why there is none.
+- "Tradable", "not tradable" and "cooperative source" are names of tags. The page calls them that, says that the rest is open, and shows both if the settings of an item differ.
+- The length of a festival comes from texts, and the page names the kind of text. Nothing is calculated from it.
+- What a tournament or a tutorial says about an activity is shown as the place on its page where it stands. The reader of the import refuses a text of another record.
+- The states of a guild have to be those of the texts of the same record; otherwise the package is rejected.
+- The box in the settings of a landmark is never called the area of discovery, and its sides have no direction. A text about discovering in general leads to the tutorial that has it.
+- That an objective is named as a check of a membership is a candidate of the quest, and no condition.
+
 ## Narrowing lists
 
 Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.
