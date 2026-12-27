@@ -1,6 +1,7 @@
 /**
  * The site as it is built for a store (`npm run build -- --mode store`), in the local Workers runtime and
- * asked over HTTP. Runs only with TEST_SITE, because it needs that build. The store is the server in
+ * asked over HTTP. Runs only with TEST_SITE, because it needs that build. `TEST_SITE=kept` is for the build
+ * that keeps pages (`--mode store-kept`): the same tests, and those of the kept pages. The store is the server in
  * TEST_POSTGRES, or else PGlite behind an imitation of a pooler.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -25,6 +26,8 @@ const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 /** The service of the CI job that runs the server, to stop it for real at the end. */
 const SERVICE = process.env.TEST_POSTGRES_SERVICE || null;
+/** The build has a place for pages, which the local runtime provides. */
+const KEPT = process.env.TEST_SITE === 'kept';
 const LANGUAGES = ['ja', 'en'] as const;
 /** Of every answer that is not a file. */
 const HEADERS = {
@@ -33,7 +36,6 @@ const HEADERS = {
 	'x-content-type-options': 'nosniff',
 	'x-frame-options': 'DENY',
 	'referrer-policy': 'no-referrer',
-	'cache-control': 'no-store',
 	'x-robots-tag': 'noindex, nofollow'
 };
 
@@ -123,7 +125,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		origin = `http://127.0.0.1:${port}`;
 		preview = spawn(
 			process.execPath,
-			['node_modules/vite/bin/vite.js', 'preview', '--mode', 'store', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+			['node_modules/vite/bin/vite.js', 'preview', '--mode', KEPT ? 'store-kept' : 'store', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
 			// A group of its own on Linux: the runtime is a process of the process.
 			{ cwd: ROOT, env: { ...process.env, SPACE_DATABASE: way.url, VITEST: undefined }, detached: process.platform !== 'win32' }
 		);
@@ -164,19 +166,36 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			...HEADERS
 		});
 		expect(response.headers.has('set-cookie'), path).toBe(false);
+		// Only a complete page that is no search may be kept, and only by who asks again each time.
+		const kept = KEPT && status === 200 && !/[?&]q=/.test(path);
+		expect(response.headers.get('cache-control'), path).toBe(kept ? 'no-cache' : 'no-store');
+		if (kept) expect(response.headers.get('etag'), path).toMatch(/^(W\/)?"[0-9a-f]{64}"$/);
+		else expect(response.headers.has('etag'), path).toBe(false);
 		// What the policy forbids would be missing on the page.
 		expect(html, path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
 		const all = html + JSON.stringify([...response.headers].filter(([name]) => name !== 'keep-alive'));
 		expect(all, path).not.toMatch(/int_|\bInt[A-Z]|unlock_secret|TEMP/);
 		expect(all, path).not.toMatch(/postgres|login_|throwaway|space_test|127\.0\.0\.1|localhost|SQLSTATE|ECONN|visible_release|CS001|timeout/i);
-		expect(all, path).not.toMatch(/node_modules|\.[jt]s:\d|\bat \S+ \(|\bError:|not available: /);
+		expect(all, path).not.toMatch(/node_modules|\.[jt]s:\d|\bat \S+ \(|\bError:|request_failed/);
 		return html;
 	}
 	const nameOf = (type: string, id: string) =>
 		projection.texts.find((t) => t.ref.type === type && t.ref.id === id && t.field === 'name' && t.part === null && t.locale === 'en')?.text;
 	const failure = async (path: string, language: (typeof LANGUAGES)[number], outage: 'withdrawn' | 'failed') =>
 		expect(await ask(path, 503, language)).toContain(MESSAGES[language].outage[outage]);
+
+	/** What the site has written about failed requests. */
+	const records = () =>
+		log.split('\n').flatMap((line) => {
+			const at = line.indexOf('{"event":"request_failed"');
+			return at < 0 ? [] : [JSON.parse(line.slice(at)) as { view: string; failure: string; release: string | null; status: number }];
+		});
+	async function health(status: number, state: string, number: string | null) {
+		const response = await fetch(`${origin}/health`);
+		expect([response.status, await response.json()]).toEqual([status, { state, release: number }]);
+		expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+	}
 
 	/** Of the site only. The pooler of PGlite has its own list. */
 	async function connections(): Promise<{ open: number; inTransaction: number }> {
@@ -219,7 +238,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const response = await fetch(origin + entityPath({ type: 'quest', id: errand.id }, 'ja'), { redirect: 'manual' });
 		expect(response.status).toBe(307);
 		expect(response.headers.get('location')).toBe(entityPath({ type: 'quest', id: errand.id }, 'ja', true));
-		expect(Object.fromEntries(response.headers)).toMatchObject(HEADERS);
+		expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
 		await allClosed();
 	});
 
@@ -254,6 +273,35 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		});
 	});
 
+	it.runIf(KEPT)('sends a kept page without making it again, and tells a browser that it is still good', async () => {
+		const path = '/en/items/11';
+		const before = await ask(path, 200, 'en');
+		const tag = (await fetch(origin + path)).headers.get('etag')!;
+		// It is written behind the answer.
+		await sleep(500);
+		// No role of the store could do this. A page that is made again would show it.
+		const rename = (from: string, to: string) =>
+			db.query(`update game.localized_text set text = $2 where text = $1 and entity_type = 'item' and entity_id = '11'`, [from, to]);
+		const name = nameOf('item', '11')!;
+		await rename(name, 'Changed behind the site');
+		try {
+			expect(await ask(path, 200, 'en')).toBe(before);
+			// A search is made each time.
+			expect(await ask(`${path}?q=x`, 200, 'en')).toContain('Changed behind the site');
+			const again = await fetch(origin + path, { headers: { 'if-none-match': tag } });
+			expect([again.status, await again.text(), again.headers.get('etag')]).toEqual([304, '', tag]);
+			expect(Object.fromEntries(again.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-cache' });
+		} finally {
+			await rename('Changed behind the site', name);
+		}
+		await allClosed();
+	});
+
+	it('says that it is well, and has written nothing about failures so far', async () => {
+		await health(200, 'fine', release);
+		expect(records()).toEqual([]);
+	});
+
 	it('leaves no connection open after 50 requests, 10 at a time', async () => {
 		const paths = ['/en/items', '/ja/guide/quests', '/en/items/11', '/ja/search?q=a', '/en/items/999999'];
 		let most = 0;
@@ -284,8 +332,15 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			// connect.ts gives a connection 5 seconds.
 			expect(performance.now() - start).toBeLessThan(9_000);
 		}
+		await health(503, 'store_not_reachable', null);
 		way.restore();
 		await ask('/en/items/11', 200, 'en');
+		await health(200, 'fine', release);
+		expect(records()).toMatchObject([
+			{ view: 'I02V', failure: 'store_timeout', status: 503, release: null },
+			{ view: 'I02V', failure: 'store_timeout', status: 503, release: null },
+			{ view: 'health', failure: 'store_timeout', status: 503, release: null }
+		]);
 		await allClosed();
 	}, 60_000);
 
@@ -293,6 +348,8 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)
 			for (const path of ['items', 'items/11', 'guide/quests', 'search?q=a']) await failure(`/${language}/${path}`, language, 'withdrawn');
+		await health(503, 'no_published_release', null);
+		expect(records().slice(3).map((r) => r.failure)).toEqual(Array(9).fill('withdrawn'));
 		await allClosed();
 	}, 60_000);
 
@@ -304,6 +361,14 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			await failure(`/${language}/items/11`, language, 'failed');
 			expect(performance.now() - start).toBeLessThan(9_000);
 		}
-		expect(log).toContain('store not available: ');
+		const last = records().at(-1)!;
+		expect(last).toMatchObject({ view: 'I02V', status: 503 });
+		expect(['store_unreachable', 'store_timeout', 'store_failed']).toContain(last.failure);
+		// One record for each request that failed, and nothing in the log that readers or the store brought.
+		expect(records()).toHaveLength(14);
+		const { port, username } = new URL(way.url);
+		for (const word of [`:${port}`, username, 'throwaway', '/items/11', '?q=', 'zzzzqq'].filter(Boolean))
+			// The local runtime writes the address of each request itself. A deployed site does not.
+			for (const line of log.split('\n').filter((l) => !/^\S*GET /.test(l))) expect(line).not.toContain(word);
 	}, 60_000);
 });

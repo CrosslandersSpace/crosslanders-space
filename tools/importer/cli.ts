@@ -8,12 +8,13 @@ import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, 
 import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
 import { explain, WITHHELD } from './explain.ts';
 import { importPackage, type ImportReport } from './import.ts';
-import { findRelease, listReleases, obstacle, type Release } from './releases.ts';
+import { findRelease, listHoldings, listReleases, obstacle, type Holding, type Release } from './releases.ts';
 import {
 	approveRelease,
 	loadRelease,
 	publishRelease,
 	readPointer,
+	removeRelease,
 	rollbackRelease,
 	StoreError,
 	withdrawRelease,
@@ -28,6 +29,7 @@ const USAGE = `Usage: npm run release -- <command>
   load <package directory>         writes an accepted package as a new release and shows it in the preview
       --manifest-sha256 <hash>     for both: refuse any other manifest than the approved one
   list                             all releases with their state
+  unused                           what each release takes up, and which data is not needed any more
   compare <number>                 with the public release
       --with <public|preview|number>   with another one
       --package <directory>        also with its package; exit code 1 if they differ
@@ -37,6 +39,7 @@ const USAGE = `Usage: npm run release -- <command>
   publish <number> --channel <public|preview> --generation <number> --key <release key>
   rollback <number> --channel <public|preview> --generation <number> --key <release key>
   withdraw <number> --reason <words> --key <release key>
+  remove <number> --key <release key>   the data of a release that is not needed any more
 
   --json   the result as data
   --ids    the IDs behind the counts of a comparison
@@ -64,7 +67,9 @@ const EXPLAINED: Record<string, string> = {
 	release_not_ready: 'Its load is not complete. Load the package again.',
 	release_was_replaced: 'It was shown there before. Use rollback to go back to it.',
 	release_was_never_active: 'It was never shown there. Use publish.',
-	release_withdrawn: 'It was withdrawn, which is final.'
+	release_withdrawn: 'It was withdrawn, which is final.',
+	release_is_to_return_to: 'It is the one to go back to if the public one is wrong.',
+	nothing_to_remove: 'It has no data. Its line and its log stay.'
 };
 
 class WrongUse extends Error {}
@@ -132,7 +137,7 @@ function describeDifference(difference: Record<string, Difference>, ids: boolean
 }
 
 function describeRelease(r: Release): string[] {
-	const state = { staging: 'incomplete: a load is running or was interrupted', failed: `failed: ${r.failure}`, ready: 'ready', withdrawn: 'withdrawn' };
+	const state = { staging: 'incomplete: a load is running or was interrupted', failed: r.failure === 'removed' ? 'removed: it has no data any more; its package can be loaded again' : `failed: ${r.failure}`, ready: 'ready', withdrawn: 'withdrawn' };
 	return [
 		`Release ${r.release}: ${state[r.state]}${r.channels.length > 0 ? `; shown in: ${r.channels.join(', ')}` : ''}`,
 		`  key ${r.key}${r.keyIsFingerprint ? ' (fingerprint: the package names no key)' : ''}`,
@@ -379,10 +384,60 @@ const withdraw = (number: string) => {
 	});
 };
 
+const removable = (r: Holding) => r.needed === null && (r.stored > 0 || r.staged > 0 || r.state === 'staging');
+
+function describeHolding(r: Holding): string[] {
+	const why = r.needed === 'shown' ? 'needed: it is shown' : r.needed === 'to_return_to' ? 'needed: the one to go back to' : null;
+	return [
+		...describeRelease(r),
+		`  rows: ${r.stored}${r.staged > 0 ? `, and ${r.staged} of a load that is not complete` : ''}`,
+		`  ${why ?? (removable(r) ? 'NOT NEEDED: remove can take its data away' : 'nothing to remove')}`
+	];
+}
+
+const unused = (): Promise<Result> =>
+	withStore((store) =>
+		store.read(async (db) => {
+			const releases = await listHoldings(db);
+			const not = releases.filter(removable).map((r) => r.release);
+			return {
+				data: { releases, unused: not },
+				lines: [
+					...releases.flatMap(describeHolding),
+					not.length > 0
+						? `Not needed any more: ${not.join(', ')}. This is only a list: each one is removed by itself, with remove and its key.`
+						: 'Everything is needed.'
+				]
+			};
+		})
+	);
+
+const remove = (number: string) =>
+	decide(number, {
+		role: 'space_operator',
+		look: async (db) => {
+			const held = (await listHoldings(db)).find((r) => r.release === number)!;
+			const { staged, stored, needed } = held;
+			const refused = needed === 'shown' ? 'release_is_active' : needed ? 'release_is_to_return_to' : removable(held) ? null : 'nothing_to_remove';
+			return {
+				lines: [
+					`Removing takes away ${stored + staged} rows for good. The line of the release and its log stay.`,
+					...(held.state === 'withdrawn' ? ['It stays withdrawn, and can never be loaded again.'] : []),
+					...(held.state === 'ready' ? ['To have it again, its package must be loaded and approved again.'] : []),
+					...(held.state === 'staging' ? ['If its load is still running, it is stopped by this. Nothing shows whether it is.'] : [])
+				],
+				data: { staged, stored },
+				refused
+			};
+		},
+		act: (db, { attempt }) => removeRelease(db, number, attempt)
+	});
+
 async function run(): Promise<Result> {
 	const [command, subject, ...rest] = positionals as string[];
 	if (rest.length > 0) throw new WrongUse();
 	if (command === 'list' && subject === undefined) return allow(), list();
+	if (command === 'unused' && subject === undefined) return allow(), unused();
 	if (!subject) throw new WrongUse();
 	if (command === 'check') {
 		allow('manifest-sha256');
@@ -399,6 +454,8 @@ async function run(): Promise<Result> {
 		case 'publish':
 		case 'rollback':
 			return allow('channel', 'generation', 'key', 'ids'), show(subject, command === 'rollback');
+		case 'remove':
+			return allow('key'), remove(subject);
 		case 'withdraw':
 			return allow('reason', 'key'), withdraw(subject);
 	}

@@ -8,11 +8,6 @@ export type ReleaseNote = { release: WebRelease | null; outage: Outage | null };
 
 function outageOf(problem: unknown): Outage {
 	if (!(problem instanceof SourceUnavailable)) throw problem;
-	if (problem.outage === 'failed') {
-		// Only the code: messages of a database can contain values and addresses.
-		const { code } = (problem.cause ?? {}) as { code?: unknown };
-		console.error(`store not available: ${typeof code === 'string' ? code : 'no code'}`);
-	}
 	return problem.outage;
 }
 
