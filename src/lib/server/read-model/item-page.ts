@@ -12,7 +12,7 @@ export type SearchContent = ResultPage & {
 	/** What was applied. Nothing is searched for if the text is too long. */
 	conditions: Conditions;
 	categories: CategoryChoice[];
-	/** Items without a name; only counted while no condition is set. */
+	/** Items without a name, which come last; only counted while no condition is set. */
 	unnamed: number;
 };
 
@@ -33,6 +33,7 @@ export async function readItems(
 		name: { state: 'resolved', label }
 	}));
 	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method;
+	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	return {
 		kind: 'search',
 		conditions,
@@ -40,7 +41,7 @@ export async function readItems(
 		ignored: ignored || conditions.categories.length < read.categories.length,
 		categories,
 		...found,
-		unnamed: free ? (await source.count('item')) - found.total : 0,
+		unnamed: all ? all.total - all.named : 0,
 		texts: await textsOf(source, [found.results, categories], [], locale)
 	};
 }

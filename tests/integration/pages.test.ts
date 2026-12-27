@@ -45,6 +45,7 @@ import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDat
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
+import { patchy } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
 
 let db: TestDatabase;
@@ -292,6 +293,11 @@ describe('the store and the memory give the same pages', () => {
 		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
 	}, 120_000);
 
+	it('of texts that are there in some languages only, or in none', async () => {
+		await publish(patchy);
+		expect(await compare(patchy, LOCALES)).toBeGreaterThan(300);
+	}, 120_000);
+
 	it('of long lists, page by page', async () => {
 		const projection = large();
 		await publish(projection);
@@ -521,7 +527,7 @@ describe('the searches', () => {
 		const cache: CategoryCache = {};
 		const { categories } = (await open(expected, '/en/items')).content as SearchContent;
 		expect(categories.length).toBeGreaterThan(0);
-		const texts = ['', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
+		const texts = ['', '1', '3', 'laterne', 'nachbar', '虚构', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
 		const q = texts.map((text) => `q=${encodeURIComponent(text)}`);
 		const conditions = [
 			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),
@@ -558,6 +564,9 @@ describe('the searches', () => {
 	it('give the same pages of the sample in every language', async () => {
 		expect(await compareSearches(smallSample('1.0'), LOCALES)).toBeGreaterThan(500);
 	}, 180_000);
+	it('give the same pages of names that are there in some languages only, or in none', async () => {
+		expect(await compareSearches(patchy, ['en', 'ja', 'de', 'ko', 'tr'])).toBeGreaterThan(100);
+	}, 120_000);
 	it('give the same pages of an imported package', async () => {
 		expect(await compareSearches(await imported(), ['en', 'ja', 'tr'])).toBeGreaterThan(100);
 	}, 120_000);

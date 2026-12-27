@@ -32,8 +32,8 @@
 			{#each progressions as p (p.id)}
 				<li>
 					<a href="#{progressionAnchor(p.id)}">
-						<GameText word={page.wordOf(p)} otherwise={m.progressionKinds[p.progressionKind]} {page} />
-						{#if !page.wordOf(p)}{m.systems.numberHere(p.id)}{/if}
+						<GameText word={page.nameOf(p) === null ? null : page.wordOf(p)} otherwise={m.progressionKinds[p.progressionKind]} {page} />
+						{#if page.nameOf(p) === null}{m.systems.numberHere(p.id)}{/if}
 					</a>
 				</li>
 			{/each}

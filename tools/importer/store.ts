@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { conceal } from '../../src/lib/contracts/conceal.ts';
 import { referencesOf } from '../../src/lib/contracts/references.ts';
-import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import { languagesFor, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
 	PROJECTION_VERSION,
 	type EntityRef,
@@ -55,7 +55,7 @@ export type SearchRow = {
 	key: string;
 };
 
-/** Names as the pages choose them: in the language itself, else in English, else in Japanese. */
+/** Names as the pages choose them: see `languagesFor`. */
 export function searchRows(texts: TextRow[]): SearchRow[] {
 	const names = new Map<string, Map<Locale, TextRow>>();
 	for (const t of texts) {
@@ -67,7 +67,7 @@ export function searchRows(texts: TextRow[]): SearchRow[] {
 	}
 	return LOCALES.flatMap((locale) =>
 		[...names.values()].flatMap((own) => {
-			const t = own.get(locale) ?? own.get('en') ?? own.get('ja');
+			const t = languagesFor(locale).flatMap((l) => own.get(l) ?? [])[0];
 			return t
 				? [{ ref: t.ref, locale, name: t.text, writtenIn: t.locale, key: searchKey(t.text, t.locale) }]
 				: [];

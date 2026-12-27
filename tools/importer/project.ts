@@ -322,9 +322,9 @@ export function project(
 				throw new Rejected('item_references_do_not_match_items', where);
 			const items =
 				c.item_refs?.map((r) =>
-					// An item without any text has no name to show and gets no link either.
+					// Without a text in any language. The export can still say which one it is.
 					r.reference_state === 'no_text'
-						? ({ state: 'unresolved' } as const)
+						? byId(r.item_id, true, where, 'item')
 						: byIdState(r.reference_state, r.item_id, true, where, 'item')
 				) ?? null;
 			return { kind: 'choice', options: c.items.length, items, quantity: amount };

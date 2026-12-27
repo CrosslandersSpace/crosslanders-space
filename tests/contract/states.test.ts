@@ -34,13 +34,17 @@ describe('stated references', () => {
 		expect(quest!.via).toEqual({ state: 'unavailable' });
 	});
 
-	it('give a thing without any text no link', async () => {
-		const p = await accepted((f) => {
-			lampOf(f).acquisition[0].costs[1].item_refs[1].reference_state = 'no_text';
-		});
-		expect(get(p, 'item', '12').acquisition[0]!.costs![1]).toMatchObject({
-			items: [item('11'), { state: 'unresolved' }]
-		});
+	it('lead to a thing without any text if they have its ID', async () => {
+		const second = async (item_id: number | null) => {
+			const p = await accepted((f) => {
+				Object.assign(lampOf(f).acquisition[0].costs[1].item_refs[1], { reference_state: 'no_text', item_id });
+			});
+			const [, cost] = get(p, 'item', '12').acquisition[0]!.costs!;
+			return cost?.kind === 'choice' ? cost.items![1] : null;
+		};
+		expect(await second(null)).toEqual({ state: 'unresolved' });
+		expect(await second(12)).toEqual(item('12'));
+		expect(await second(999_999)).toEqual({ state: 'unavailable' });
 	});
 
 	it('carry the condition of a reward and of a gift', async () => {

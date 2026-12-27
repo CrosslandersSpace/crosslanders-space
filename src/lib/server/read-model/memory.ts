@@ -124,8 +124,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 					(ids === undefined || ids.includes(e.id))
 			);
 			const { texts } = indexOf(locale);
-			const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
-			return { total: all.length, named: named.length, ids: named.slice(offset, offset + limit).map((e) => e.id) };
+			const { named = [], nameless = [] } = Object.groupBy(all, (e) => (texts.get(entityKey(e))?.some(isName) ? 'named' : 'nameless'));
+			return { total: all.length, named: named.length, ids: [...named, ...nameless].slice(offset, offset + limit).map((e) => e.id) };
 		},
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {

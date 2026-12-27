@@ -266,7 +266,11 @@ const en = {
 	pageNumber: (n: number) => `Page ${n}`,
 	previous: 'Previous page',
 	next: 'Next page',
-	unnamed: (n: number) => `${n} more without a confirmed name`,
+	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
+	/** Under a list that has them at its end. */
+	unnamed: (n: number) => `Without a confirmed name, at the end of the list: ${n}`,
+	/** Before the name of a language, for a text that is not in the one of the reader. */
+	shownIn: 'shown in',
 	method: {
 		buy: 'Buy',
 		reward_table: 'Reward',
@@ -544,7 +548,9 @@ const ja: Messages = {
 	pageNumber: (n) => `${n}ページ`,
 	previous: '前のページ',
 	next: '次のページ',
-	unnamed: (n) => `ほかに名称未確認が${n}件`,
+	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
+	unnamed: (n) => `名称未確認のもの(一覧の最後): ${n}件`,
+	shownIn: '表示言語:',
 	method: {
 		buy: '購入',
 		reward_table: '報酬',

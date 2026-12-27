@@ -1,5 +1,6 @@
 import type { Locale } from './locales.ts';
 import { viewById, type ViewId } from './views.ts';
+import type { Word } from '../hints.ts';
 import type { EntityRef, EntityType, LabelGap, Target } from './web.ts';
 
 /** Types with a page of their own. The others are shown inside a related page. Errands: see `errand`. */
@@ -38,13 +39,12 @@ export function placePath(
 	return `/${locale}/${viewById(place.view).path}${id}${page}#${progressionAnchor(place.progression)}`;
 }
 
-/** A link exists only for a resolved target with a public name. Otherwise the reason is kept. */
+/** A link exists only for a resolved target, with or without a name. Otherwise the reason is kept. */
 export function targetDisplay(
 	target: Target | LabelGap,
-	nameOf: (ref: EntityRef) => string | null,
+	wordOf: (ref: EntityRef) => Word,
 	pathOf: (ref: EntityRef) => string | null
-): { known: true; name: string; href: string | null } | { known: false; state: LabelGap['state'] } {
+): { known: true; word: Word; href: string | null } | { known: false; state: LabelGap['state'] } {
 	if (target.state !== 'resolved') return { known: false, state: target.state };
-	const name = nameOf(target.ref);
-	return name === null ? { known: false, state: 'no_text' } : { known: true, name, href: pathOf(target.ref) };
+	return { known: true, word: wordOf(target.ref), href: pathOf(target.ref) };
 }

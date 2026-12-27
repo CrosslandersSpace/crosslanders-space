@@ -121,7 +121,7 @@ describe('read model', () => {
 		expect(await page('G02', '4')).toMatchObject({ given: null });
 	});
 
-	it('reaches every named quest of a giver once and counts the others', async () => {
+	it('reaches every quest of a giver once, those without a name last', async () => {
 		const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '4')!;
 		const quests = Array.from({ length: 120 }, (_, i): WebQuest => ({
 			...quest,
@@ -141,7 +141,7 @@ describe('read model', () => {
 		expect(await read(1)).toMatchObject({ total: 119, unnamed: 1, paging: { page: 1, pages: 3 } });
 		const ids = [];
 		for (const n of [1, 2, 3]) ids.push(...(await read(n))!.rows.map((r) => r.id));
-		expect(ids).toEqual(quests.map((q) => q.id).filter((id) => id !== '101' && id !== '219'));
+		expect(ids).toEqual(quests.map((q) => q.id).filter((id) => id !== '101' && id !== '219').concat('101'));
 		expect(await read(4)).toBeNull();
 	});
 
@@ -235,7 +235,7 @@ describe('read model', () => {
 		expect(list.kinds.map((k) => [k.questKind, k.quests])).toEqual([['side_quest', 8], ['errand', 1], ['unknown', 1]]);
 		for (const { questKind, quests } of list.kinds) {
 			const part = await read(questKind);
-			expect(part.total + part.unnamed).toBe(quests);
+			expect(part.total).toBe(quests);
 			expect(part.rows.every((r) => r.questKind === questKind)).toBe(true);
 			expect(part.conditions.kind).toBe(questKind);
 		}

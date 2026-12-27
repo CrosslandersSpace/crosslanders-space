@@ -1,4 +1,4 @@
-import type { Locale } from '../../contracts/locales.ts';
+import { languagesFor } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
 import {
@@ -200,7 +200,6 @@ const QUEST_OUTLINE = `jsonb_build_object(
 )`;
 
 /** The language asked for, then English, then Japanese, as on every page. */
-const languages = (locale: Locale) => [...new Set([locale, 'en', 'ja'])];
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
 
 export type OpenSource = PageSource & { close(): Promise<void> };
@@ -294,7 +293,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	const words: PageSource['words'] = async ({ own, named, labels, kinds }, locale) => {
 		const refs = [...own, ...named];
 		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [] };
-		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languages(locale), labels, kinds];
+		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languagesFor(locale), labels, kinds];
 		return (await ask(WORDS, '', parameters))!;
 	};
 
@@ -326,7 +325,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		words,
 		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
-			const parameters: unknown[] = [type, languages(locale), offset, limit];
+			const parameters: unknown[] = [type, languagesFor(locale), offset, limit];
 			const also = (column: string, value: string | string[] | undefined) => {
 				if (value === undefined) return '';
 				const n = parameters.push(value) + 1;
@@ -335,10 +334,10 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			const where = `${also('quest_kind', questKind)} ${also('giver_id', giver)} ${also('entity_id', ids)}`;
 			return (await ask(
 				`jsonb_build_object('total', count(*), 'named', count(*) filter (where f.named),
-					'ids', coalesce(jsonb_agg(f.entity_id order by f.position)
-						filter (where f.named and f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
+					'ids', coalesce(jsonb_agg(f.entity_id order by f.k)
+						filter (where f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
 				`from (
-					select n.*, count(*) filter (where n.named) over (order by n.position) as k
+					select n.*, row_number() over (order by n.named desc, n.position) as k
 					from (
 						select e.entity_id, e.position, exists (
 							select from game.localized_text t

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT, searchQuery, type Conditions } from '../search-address.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
@@ -54,7 +55,7 @@
 				{#each groups as group (group.kind)}
 					<optgroup label={m.search.kinds[group.kind]}>
 						{#each group.choices as { key, word } (key)}
-							<option value={key} lang={word?.fallback ?? page.locale}>{word?.text}</option>
+							<option value={key} lang={word?.fallback ?? page.locale}>{word && optionText(word)}</option>
 						{/each}
 					</optgroup>
 				{/each}
@@ -93,4 +94,4 @@
 {/if}
 
 <SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
-{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
