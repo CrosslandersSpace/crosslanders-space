@@ -79,7 +79,16 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
 - `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters and patterns tell the kinds apart, never a colour alone.
-- No export states where the story goes on yet. The kind is there, and only invented quests have it.
+- No export states where the story goes on. Only invented quests have this kind; the articles of the editors say it, see below.
+
+## Articles
+
+- An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
+- `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
+- Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
+- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors.
+- Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
+- The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
 
 ## Rules of the import
 

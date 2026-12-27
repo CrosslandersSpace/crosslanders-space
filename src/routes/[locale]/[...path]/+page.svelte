@@ -5,6 +5,7 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import Guide from '../../../lib/components/Guide.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
@@ -65,6 +66,7 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
+			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(filter?.text ? `: ${filter.text}` : '') +
@@ -94,6 +96,8 @@
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
+		{:else if content.kind === 'guide'}
+			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
