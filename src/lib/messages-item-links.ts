@@ -7,6 +7,8 @@ export const itemLinksEn = {
 		acquire_recycle: 'From recycling other items',
 		acquire_collect: 'From handing in other items',
 		shop_section: 'In a section of these shops',
+		cost_of_buy: 'Cost of getting these characters',
+		cost_of_craft: 'Cost of making these characters',
 		recycle_for: 'Recycling it gives',
 		collect_for: 'Handing it in gives',
 		dyes: 'As a dye',
@@ -23,12 +25,16 @@ export const itemLinksEn = {
 		dyes: (n: number) => `Entries in the game files that take it: ${n}`,
 		other: (n: number) => `Entries in the game files: ${n}`
 	},
+	/** Several conditions of which none can be named: the number of entries for each. */
+	nameless: (conditions: number, entries: string) => `Entries in the game files for ${conditions} conditions that have no name here: ${entries}`,
 	entriesNote: 'Entries also include things that are not published here. There is no list of them.',
 	colours: { item: 'For the item', accent: 'For the accent color', part: 'For a part' },
 	/** The condition follows. */
 	oneKind: (n: number) => `One kind of item that meets a condition. ${n === 1 ? '1 item on this site meets it' : `${n} items on this site meet it`}.`,
 	oneKindNote: 'The game files do not say which kind it is.',
 	oneOf: 'One of',
+	/** Of one ID, such as a thing in several sizes. */
+	severalSettings: 'The game files have several settings for this item. Not every line belongs to each of them.',
 	/** In a list of the page: what this release has no field for. */
 	field: 'recycling, handing in, what it dyes, what needs it',
 	stations: 'Where it may be made',
@@ -40,6 +46,8 @@ export const itemLinksJa: typeof itemLinksEn = {
 		acquire_recycle: 'ほかのアイテムのリサイクルで入手',
 		acquire_collect: 'ほかのアイテムの引き渡しで入手',
 		shop_section: '売り場の区分に載っている店',
+		cost_of_buy: 'これで入手できるキャラクター',
+		cost_of_craft: 'これで制作できるキャラクター',
 		recycle_for: 'リサイクルで得られるもの',
 		collect_for: '引き渡しで得られるもの',
 		dyes: '染料としての用途',
@@ -55,10 +63,12 @@ export const itemLinksJa: typeof itemLinksEn = {
 		dyes: (n) => `これを使えるゲームデータ上の項目: ${n}件`,
 		other: (n) => `ゲームデータ上の項目: ${n}件`
 	},
+	nameless: (conditions, entries) => `ここに名称のない条件${conditions}種類の、それぞれのゲームデータ上の項目: ${entries}件`,
 	entriesNote: '項目の件数には、ここで公開していないものも含みます。項目の一覧はありません。',
 	colours: { item: '全体の色', accent: 'アクセントカラー', part: '一部の色' },
 	oneKind: (n) => `条件に合うアイテムのうち1種類。このサイトで条件に合うものは${n}件です。`,
 	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
+	severalSettings: 'このアイテムにはゲームデータ上の設定が複数あります。すべての行がそれぞれの設定に当てはまるとは限りません。',
 	oneOf: '次のうちのひとつ',
 	field: 'リサイクル、引き渡し、染料としての用途、これを必要とするもの',
 	stations: '制作できる可能性がある場所',

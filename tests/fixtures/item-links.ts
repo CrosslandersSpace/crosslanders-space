@@ -36,7 +36,8 @@ export function withItemLinks(f: Fixture): void {
 				{ kind: 'recycle_for', match: 'items', choice: [named(12), named(null)] },
 				{ kind: 'dyes', match: 'tags', config_item_count: 25, colours: 'accent', ...condition('all') },
 				{ kind: 'needed_by', times: 4, ...named(null) },
-				{ kind: 'unlocks', ...named(12) }
+				{ kind: 'unlocks', ...named(12) },
+				{ kind: 'cost_of_buy', character_id: 21, reference_state: 'resolved', quantity: 55 }
 			]),
 			ways('candidate', [
 				{ kind: 'dye_of_station', ...named(12) },

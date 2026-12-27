@@ -34,7 +34,20 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(lines.find((x) => x.includes(l.oneKind(6)))).toBeDefined();
 		expect(lines.find((x) => x.startsWith(`${l.colours.accent}:`))).toContain(l.entries.dyes(25));
 		expect(text).toContain(m.sameEntries(4));
-		expect(text).toContain(m.item.gets('3'));
+		expect(text).toContain(m.item.gets('×3'));
+	});
+	it('conditions without a name share one line, and several settings are said', async () => {
+		const tag = (label: number) => [{ role: 'any' as const, state: 'no_text' as const, label }];
+		const dyes = changed((copy) => {
+			const link = (label: number, entries: number) => ({ kind: 'dyes' as const, entries, tags: tag(label), byCondition: true as const, colours: 'part' as const });
+			item(copy).moreUses = [
+				{ state: 'confirmed_source', value: [link(1, 2), link(2, 89)], reasons: [] },
+				{ state: 'confirmed_source', value: [link(3, 7)], reasons: [] }
+			];
+		});
+		const { lines, text } = await main(link, dyes);
+		expect(lines).toContain(`${l.colours.part}: ${l.nameless(3, '89 / 7 / 2')}`);
+		expect(text).toContain(l.severalSettings);
 	});
 	it('a long list shows ten and counts the rest', async () => {
 		const many = changed((copy) => {

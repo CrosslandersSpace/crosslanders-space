@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
-	import type { ItemLink, LinkKind } from '../contracts/item-links.ts';
+	import { SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
 	import type { Claim, ClaimReason } from '../contracts/systems.ts';
+	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
@@ -19,46 +20,68 @@
 		link_meaning_only_from_pattern: ['dye_of_station', 'step_of_tool', 'song_for']
 	};
 	type Row = { link: ItemLink; state: Pick<Claim<unknown>, 'state' | 'reasons'> };
+	/** Numbers for conditions of which no part has a name: a line for each would only repeat that. */
+	type Shown = Row & { nameless?: number[] };
+	const joined = (own: Row[]): Shown[] => {
+		const isNameless = ({ link }: Row) => link.entries !== undefined && !!link.tags?.length && link.tags.every((t) => t.state !== 'resolved');
+		const lines = Map.groupBy(own, (r) => (isNameless(r) ? JSON.stringify([r.link.colours, r.state]) : r));
+		return [...lines.values()].map((all) =>
+			all.length === 1 ? all[0]! : { ...all[0]!, nameless: all.map((r) => r.link.entries!).sort((a, b) => b - a) }
+		);
+	};
 	const rows = $derived(
 		claims.flatMap(({ state, reasons, value }) =>
 			(value ?? []).map((link): Row => ({ link, state: { state, reasons: reasons.filter((r) => ABOUT[r]?.includes(link.kind) ?? true) } }))
 		)
 	);
 	const groups = $derived(
-		[...Map.groupBy(rows, (r) => r.link.kind)].map(([kind, all]) => {
+		[...SOURCE_KINDS, ...USE_LINK_KINDS].flatMap((kind) => {
+			const all = rows.filter((r) => r.link.kind === kind);
+			if (all.length === 0) return [];
 			// Settings of one item can say the same thing twice.
-			const own = all.filter((r, i) => all.findIndex((o) => JSON.stringify(o) === JSON.stringify(r)) === i);
+			const own = joined(all.filter((r, i) => all.findIndex((o) => JSON.stringify(o) === JSON.stringify(r)) === i));
 			const states = own.map((r) => r.state).filter((s, i, list) => list.findIndex((o) => sameSureness(o, s)) === i);
-			return { kind, own, states };
+			const settings = claims.filter((c) => c.state === 'confirmed_source' && c.value?.some((l) => l.kind === kind)).length;
+			return [{ kind, own, states, settings }];
 		})
 	);
 	const entriesOf = (kind: LinkKind) => (kind === 'acquire_recycle' || kind === 'acquire_collect' || kind === 'dyes' ? m.entries[kind] : m.entries.other);
-	const gives = (kind: LinkKind) => kind === 'recycle_for' || kind === 'collect_for';
+	const amountOf = (kind: LinkKind) => {
+		const { gets, needs } = page.m.item;
+		if (kind === 'recycle_for' || kind === 'collect_for') return gets;
+		return kind === 'cost_of_buy' ? needs.buy : kind === 'cost_of_craft' ? needs.craft : needs.quest;
+	};
 </script>
 
-{#snippet list(own: Row[], several: boolean)}
+{#snippet list(own: Shown[], several: boolean)}
 	<ul>
-		{#each own as { link, state }, i (i)}
+		{#each own as { link, state, nameless }, i (i)}
 			<li>
 				{#if link.colours}{m.colours[link.colours]}:{/if}
-				{#if link.target}<TargetLink target={link.target} {page} />{/if}
-				{#if link.choice}{m.oneOf}: {#each link.choice as target, j (j)}{j > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{/each}{/if}
-				{#if link.published !== undefined}<Digits text={m.oneKind(link.published)} {page} />{/if}
-				{#if link.entries !== undefined}<Digits text={entriesOf(link.kind)(link.entries)} {page} />{/if}
-				{#if link.quantity !== undefined}
-					– <Digits text={(gives(link.kind) ? page.m.item.gets : page.m.item.needs.quest)(String(link.quantity))} {page} />
-				{/if}
-				{#if link.byCondition}({page.m.meetsCondition}){/if}
-				{#if link.tags}<Tags tags={link.tags} inline {page} />{/if}
-				{#if link.times}{page.m.sameEntries(link.times)}{/if}
+				{#if nameless}
+					<Digits text={m.nameless(nameless.length, nameless.join(' / '))} {page} />
+				{:else}{@render what(link)}{/if}
 				{#if several}<ClaimState claim={state} {page} />{/if}
 			</li>
 		{/each}
 	</ul>
 {/snippet}
+{#snippet what(link: ItemLink)}
+	{#if link.target}<TargetLink target={link.target} {page} />{/if}
+	{#if link.choice}{m.oneOf}: {#each link.choice as target, j (j)}{j > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{/each}{/if}
+	{#if link.published !== undefined}<Digits text={m.oneKind(link.published)} {page} />{/if}
+	{#if link.entries !== undefined}<Digits text={entriesOf(link.kind)(link.entries)} {page} />{/if}
+	{#if link.quantity !== undefined}
+		– <Digits text={amountOf(link.kind)(quantityText({ state: 'given', value: link.quantity }, page.m))} {page} />
+	{/if}
+	{#if link.byCondition}({page.m.meetsCondition}){/if}
+	{#if link.tags}<Tags tags={link.tags} inline {page} />{/if}
+	{#if link.times}{page.m.sameEntries(link.times)}{/if}
+{/snippet}
 
-{#each groups as { kind, own, states } (kind)}
+{#each groups as { kind, own, states, settings } (kind)}
 	<h3>{m.kind[kind]} <Digits text={`(${own.length})`} {page} /></h3>
+	{#if settings > 1}<p class="note">{m.severalSettings}</p>{/if}
 	{#if states.length === 1}<ClaimState block claim={states[0]!} {page} />{/if}
 	{@render list(own.slice(0, LIMIT), states.length > 1)}
 	{#if own.length > LIMIT}
@@ -68,5 +91,5 @@
 		</details>
 	{/if}
 	{#if own.some((r) => r.link.published !== undefined)}<p class="note">{m.oneKindNote}</p>{/if}
-	{#if own.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}
 {/each}
+{#if rows.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}

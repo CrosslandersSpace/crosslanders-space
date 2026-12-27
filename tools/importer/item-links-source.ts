@@ -9,6 +9,7 @@ const way = <Kind extends string>(kinds: readonly Kind[]) =>
 		kind: oneOf(kinds),
 		/** Which of the other fields it has depends on what it names. */
 		item_id: optional(nullable(id)),
+		character_id: optional(nullable(id)),
 		target_id: optional(nullable(id)),
 		reference_state: optional(nullable(referenceState)),
 		choice: optional(thing.choice),

@@ -1,6 +1,7 @@
 /** Sources and uses of items and stations of recipes: from source records to web records. Every field is written out here. */
 import { ONLY_CANDIDATES, type ItemLink, type ItemLinks, type RecipeStations } from '../../src/lib/contracts/item-links.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
+import type { EntityType } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Resolver } from './claims.ts';
 import type { ItemLinksSource, RecipeStationsSource } from './item-links-source.ts';
 import { Rejected } from './problems.ts';
@@ -23,14 +24,17 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 		const tags = (w.tag_refs ?? []).map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where, t.target_ref) }));
 		const named = w.reference_state != null;
 		const choice = w.choice ?? [];
-		const id = (isShop ? w.target_id : w.item_id) ?? null;
-		if ((isShop ? w.item_id : w.target_id) != null || (!named && id !== null)) throw wrong();
+		// The field that is there says what kind of thing it is, also when nothing is resolved.
+		const fields = [w.item_id, w.character_id, w.target_id].filter((v) => v !== undefined);
+		const id = fields[0] ?? null;
+		if (fields.length > Number(named) || (w.target_id !== undefined) !== (isShop && named)) throw wrong();
+		const allowed: EntityType[] = isShop ? ['character', 'item'] : [w.character_id === undefined ? 'item' : 'character'];
 		// One thing, or a number of entries, or a condition with a choice, tags or both.
 		if (Number(named) + Number(w.config_item_count !== undefined || tags.length > 0 || choice.length > 0) !== 1) throw wrong();
 		for (const n of [w.quantity, w.config_item_count, w.times]) if (n === 0) throw new Rejected('link_counts_nothing', where);
 		return {
 			kind: w.kind,
-			...(named && { target: isShop ? target(w.reference_state!, id, where, 'character', 'item') : target(w.reference_state!, id, where, 'item') }),
+			...(named && { target: target(w.reference_state!, id, where, ...allowed) }),
 			...(choice.length > 0 && { choice: choice.map((c) => target(c.reference_state, c.item_id, where, 'item')) }),
 			...(tags.length > 0 && { tags }),
 			...(w.items_in_package !== undefined && { published: w.items_in_package }),

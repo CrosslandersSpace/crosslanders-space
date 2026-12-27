@@ -49,7 +49,8 @@ describe('an item', () => {
 			{ kind: 'recycle_for', choice: [to('item', '12'), { state: 'unavailable' }] },
 			{ kind: 'dyes', tags: tag('all'), entries: 25, byCondition: true, colours: 'accent' },
 			{ kind: 'needed_by', target: { state: 'unavailable' }, times: 4 },
-			{ kind: 'unlocks', target: to('item', '12') }
+			{ kind: 'unlocks', target: to('item', '12') },
+			{ kind: 'cost_of_buy', target: to('character', '21'), quantity: 55 }
 		]);
 		expect(open).toMatchObject({ state: 'candidate', reasons: ['link_meaning_only_from_pattern'] });
 	});
@@ -94,6 +95,9 @@ describe('a package does not get in', () => {
 		['with a station, confirmed', (d) => (d.recipes![0]!.stations = [stations('confirmed_source', [12])]), 'held', 'candidate_stated_as_confirmed'],
 		['with a way that names nothing', uses('confirmed_source', { kind: 'unlocks' }), 'rejected', 'link_names_nothing_or_two_things'],
 		['with a way that names two things', uses('confirmed_source', { kind: 'unlocks', config_item_count: 2, ...named(12) }), 'rejected', 'link_names_nothing_or_two_things'],
+		['with a use that names a quest', uses('confirmed_source', { kind: 'unlocks', ...named(31) }), 'rejected', 'reference_to_wrong_type'],
+		['with a character where an item belongs', uses('confirmed_source', { kind: 'unlocks', ...named(21) }), 'rejected', 'reference_to_wrong_type'],
+		['with an item and a character', uses('confirmed_source', { kind: 'unlocks', character_id: 21, ...named(12) }), 'rejected', 'link_names_nothing_or_two_things'],
 		['with a shop where an item belongs', uses('confirmed_source', { kind: 'unlocks', target_id: 21, reference_state: 'resolved' }), 'rejected', 'link_names_nothing_or_two_things'],
 		['with a number of nothing', uses('confirmed_source', { kind: 'recycle_for', quantity: 0, ...named(12) }), 'rejected', 'link_counts_nothing'],
 		['with an empty list of ways', uses('confirmed_source'), 'rejected', 'value_contradicts_its_state'],
