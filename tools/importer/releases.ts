@@ -55,3 +55,26 @@ export function obstacle(release: Release, channel: Channel, rollback: boolean):
 	if (rollback) return seen ? null : 'release_was_never_active';
 	return seen ? 'release_was_replaced' : null;
 }
+
+export type Holding = Release & {
+	/** Rows of a load that is not complete. */
+	staged: number;
+	/** Rows of the release itself. */
+	stored: number;
+	/** Why it has to stay. null: its data can be removed, if it has any. */
+	needed: 'shown' | 'to_return_to' | null;
+};
+
+/** What each release takes up, newest first. */
+export async function listHoldings(db: Database): Promise<Holding[]> {
+	const { rows } = await db.query<{ release: string; staged: number; stored: number; back: boolean }>(
+		`select release_id::text as release, staged::float8 as staged, stored::float8 as stored,
+			coalesce(release_id = ops.release_to_return_to(), false) as back
+		from ops.held_rows()`
+	);
+	const held = new Map(rows.map((r) => [r.release, r]));
+	return (await listReleases(db)).map((release) => {
+		const { staged, stored, back } = held.get(release.release)!;
+		return { ...release, staged, stored, needed: release.channels.length > 0 ? 'shown' : back ? 'to_return_to' : null };
+	});
+}
