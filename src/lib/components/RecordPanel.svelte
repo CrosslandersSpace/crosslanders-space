@@ -2,14 +2,12 @@
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { RecordAxis, RecordRef } from '../records/model.ts';
-	import RecordScript from './RecordScript.svelte';
 
 	/** What the reader notes about one thing. The script fills it in; the server knows nothing of it. */
 	let { of, axes, page }: { of: RecordRef; axes: readonly RecordAxis[]; page: PageContext } = $props();
 	const r = $derived(page.m.records);
 </script>
 
-<RecordScript />
 <details class="card records" data-records="panel" data-type={of.type} data-id={of.id}>
 	<summary>{r.title}<span data-part="summary"></span></summary>
 	<p data-when="off">{r.off}</p>

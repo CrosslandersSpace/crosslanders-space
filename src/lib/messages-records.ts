@@ -1,5 +1,5 @@
 import type { FileProblem } from './records/backup.ts';
-import type { Field, RecordAxis } from './records/model.ts';
+import type { Field, RecordAxis, RecordType } from './records/model.ts';
 import type { RecordProblem } from './records/store.ts';
 
 /*
@@ -11,7 +11,7 @@ export const recordsEn = {
 	/** Before the script runs, and if it never does. */
 	off: 'To keep records of your own, this site needs JavaScript and the storage of your browser. Everything else on this page works without them.',
 	where: 'Your records are only in this browser on this device. They are not sent to the site. They are lost if the data of this site is cleared in the browser.',
-	toBackup: 'Backup and restore',
+	toBackup: 'All my records, backup and restore',
 	axes: { obtained: 'Obtained', owned: 'Owned now', learned: 'Learned', unlocked: 'Unlocked' } satisfies Record<RecordAxis, string>,
 	/** Each answer in words that stand alone. */
 	yes: { obtained: 'Obtained', owned: 'Owned', learned: 'Learned', unlocked: 'Unlocked', favorite: 'Favourite' } satisfies Record<Field, string>,
@@ -46,10 +46,45 @@ export const recordsEn = {
 		undo: 'Take this back',
 		undone: 'Taken back.'
 	},
+	/** After an undo. */
+	left: (n: number) => `Changed since and therefore left as they are: ${n}`,
 	own: 'My records',
+	/** Of the things that the present game data has. `percent`: null if there is no whole to have a share of. */
+	share: (axis: string, yes: number, total: number, percent: string | null) => `${axis}: ${yes} of ${total}${percent === null ? '' : ` (${percent})`}`,
+	/** The whole is not known. */
+	counted: (axis: string, yes: number) => `${axis}: ${yes}`,
+	restOf: (no: string, count: number, none: number) => `${no}: ${count}, nothing noted: ${none}`,
+	/** Between two sentences. */
+	stop: '. ',
+	under: (percent: string) => `under ${percent}`,
+	overview: {
+		title: 'What I have noted',
+		loading: 'The names are being loaded.',
+		noNames: 'The names cannot be loaded right now. The things are called by their number, categories cannot be chosen, and how many there are in all is not known.',
+		share: 'Share collected',
+		shareNote: 'Counted among all things of the present game data that the choice of type and category leaves. Not every one of them has to be obtainable. Things about which nothing is noted are not counted as missing.',
+		filter: 'Narrow my records',
+		type: 'Type',
+		types: { item: 'Items', recipe: 'Recipes' } satisfies Record<RecordType, string>,
+		category: 'Category of the item',
+		state: 'My note',
+		any: 'No choice',
+		stateNone: (axis: string) => `${axis}: nothing noted`,
+		gone: 'Not in the present game data',
+		favorites: 'Only favourites',
+		list: 'My records, one by one',
+		listNote: 'Only things about which you have noted something.',
+		found: (n: number) => (n === 1 ? '1 record' : `${n} records`),
+		page: (n: number, of: number) => `Page ${n} of ${of}`,
+		before: 'Previous page',
+		next: 'Next page',
+		forget: 'Delete note',
+		forgetOne: (name: string) => `Delete note: ${name}`,
+		forgotten: 'The note was deleted.'
+	},
 	kept: (n: number) => (n === 0 ? 'Nothing is noted on this device yet.' : `Something is noted about ${n} things on this device.`),
 	backup: {
-		title: 'Backup',
+		title: 'Backup and restore',
 		note: 'The file has the numbers of the things on this site and what you noted, and nothing else.',
 		save: 'Save a backup file',
 		saved: (n: number) => `The file has ${n} records. Your browser says where it was saved.`,
@@ -85,6 +120,7 @@ export const recordsEn = {
 		done: 'The file was restored.',
 		cancelled: 'Nothing was changed.'
 	},
+	recipe: 'Recipe',
 	/** A thing that has no name here. */
 	number: (id: string) => `Number ${id}`,
 	goneThing: (id: string) => `Number ${id} (not in the present game data)`
@@ -94,7 +130,7 @@ export const recordsJa: typeof recordsEn = {
 	title: '自分の記録',
 	off: '自分の記録を付けるには、JavaScriptとブラウザの保存領域が必要です。このページのほかの機能は、なくても使えます。',
 	where: '記録は、この端末のこのブラウザだけに保存されます。サイトには送信されません。ブラウザでこのサイトのデータを消去すると、記録も消えます。',
-	toBackup: 'バックアップと復元',
+	toBackup: '記録の一覧・バックアップと復元',
 	axes: { obtained: '取得', owned: '所持', learned: '習得', unlocked: '解放' },
 	yes: { obtained: '取得済み', owned: '所持', learned: '習得済み', unlocked: '解放済み', favorite: 'お気に入り' },
 	no: { obtained: '未取得', owned: '未所持', learned: '未習得', unlocked: '未解放', favorite: 'お気に入りではない' },
@@ -128,10 +164,41 @@ export const recordsJa: typeof recordsEn = {
 		undo: '元に戻す',
 		undone: '元に戻しました。'
 	},
+	left: (n) => `その後に変更されたため、そのままにしたもの: ${n}件`,
 	own: '自分の記録',
+	share: (axis, yes, total, percent) => `${axis}: ${total}件中${yes}件${percent === null ? '' : ` (${percent})`}`,
+	counted: (axis, yes) => `${axis}: ${yes}件`,
+	restOf: (no, count, none) => `${no}: ${count}件、未入力: ${none}件`,
+	stop: '。',
+	under: (percent) => `${percent}未満`,
+	overview: {
+		title: '記録した内容',
+		loading: '名称を読み込んでいます。',
+		noNames: '現在、名称を読み込めません。対象は番号で表示します。分類は選べず、全体の件数も分かりません。',
+		share: '収集の割合',
+		shareNote: '現在のゲームデータにある対象のうち、選んだ種類と分類に当てはまるものすべてに対する割合です。すべてが入手できるとは限りません。未入力の対象は、持っていないものとして数えません。',
+		filter: '自分の記録を絞り込む',
+		type: '種類',
+		types: { item: 'アイテム', recipe: 'レシピ' },
+		category: 'アイテムの分類',
+		state: '記録の内容',
+		any: '指定なし',
+		stateNone: (axis) => `${axis}: 未入力`,
+		gone: '現在のゲームデータにないもの',
+		favorites: 'お気に入りだけ',
+		list: '記録の一覧',
+		listNote: '何かを記録した対象だけを表示します。',
+		found: (n) => `${n}件の記録`,
+		page: (n, of) => `${of}ページ中${n}ページ目`,
+		before: '前のページ',
+		next: '次のページ',
+		forget: '記録を削除',
+		forgetOne: (name) => `記録を削除: ${name}`,
+		forgotten: '記録を削除しました。'
+	},
 	kept: (n) => (n === 0 ? 'この端末には、まだ記録がありません。' : `この端末には、${n}件の対象についての記録があります。`),
 	backup: {
-		title: 'バックアップ',
+		title: 'バックアップと復元',
 		note: 'ファイルに入るのは、このサイトでの番号と、自分で記録した内容だけです。',
 		save: 'バックアップファイルを保存',
 		saved: (n) => `${n}件の記録をファイルに書き出しました。保存先はブラウザで確認できます。`,
@@ -167,6 +234,7 @@ export const recordsJa: typeof recordsEn = {
 		done: 'ファイルを復元しました。',
 		cancelled: '何も変更しませんでした。'
 	},
+	recipe: 'レシピ',
 	number: (id) => `番号 ${id}`,
 	goneThing: (id) => `番号 ${id} (現在のゲームデータにはありません)`
 };

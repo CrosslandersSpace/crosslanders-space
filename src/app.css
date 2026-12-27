@@ -216,7 +216,8 @@ small {
 	border: 1px solid var(--control);
 	border-radius: 0.2rem;
 }
-.search button {
+.search button,
+.own button {
 	background: var(--button);
 }
 /* In the header: the field and its button on one line. */
@@ -357,6 +358,19 @@ article li {
 	height: 1.25rem;
 	flex: none;
 	accent-color: var(--link);
+}
+/* Also in a form with fields as wide as itself. */
+.choice input {
+	min-height: 0;
+	margin: 0;
+}
+.own button {
+	font: inherit;
+	min-height: 2.75rem;
+	padding-inline: 1rem;
+	color: var(--text);
+	border: 1px solid var(--control);
+	border-radius: 0.2rem;
 }
 /* Only as high as what is in it. */
 .own:empty {

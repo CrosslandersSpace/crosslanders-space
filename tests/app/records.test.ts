@@ -2,6 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup } from '../../src/lib/records/backup.ts';
 import { changed, type OwnRecord } from '../../src/lib/records/model.ts';
+import { answersOf, chosenOf, shareOf, thingsOf, thingsWith, type Choice } from '../../src/lib/records/overview.ts';
 import { DATABASE, openRecords, RecordError, STEPS, type RecordStore } from '../../src/lib/records/store.ts';
 
 const [MONDAY, TUESDAY, FRIDAY] = ['2030-01-07', '2030-01-08', '2030-01-11'].map((day) => `${day}T10:00:00.000Z`) as [string, string, string];
@@ -50,7 +51,7 @@ describe('the records on the device', () => {
 	it('are forgotten when nothing is noted any more', async () => {
 		const store = await opened(new IDBFactory());
 		await store.change([{ ref: ref('7'), set: { owned: true } }]);
-		expect(await store.change([{ ref: ref('7'), set: { owned: undefined } }])).toEqual([]);
+		expect((await store.change([{ ref: ref('7'), set: { owned: undefined } }])).records).toEqual([]);
 		expect(await store.all()).toEqual([]);
 	});
 	it.each([
@@ -59,7 +60,7 @@ describe('the records on the device', () => {
 	])('stay as they were, all of them, if one of many cannot be written (%s)', async (name, expected) => {
 		const factory = new IDBFactory();
 		const store = await opened(factory);
-		const before = await store.change([{ ref: ref('1'), set: { owned: true } }], MONDAY);
+		const { records: before } = await store.change([{ ref: ref('1'), set: { owned: true } }], MONDAY);
 		const objects = await writesOf(factory);
 		const put = objects.put;
 		let writes = 0;
@@ -84,15 +85,38 @@ describe('the records on the device', () => {
 	it('are not overwritten from a comparison that is no longer true', async () => {
 		const factory = new IDBFactory();
 		const [one, two] = [await opened(factory), await opened(factory)];
-		const seen = await one.change([{ ref: ref('1'), set: { owned: true } }]);
-		const after = await two.change([{ ref: ref('2'), set: { owned: true } }]);
+		const { records: seen } = await one.change([{ ref: ref('1'), set: { owned: true } }]);
+		const { records: after } = await two.change([{ ref: ref('2'), set: { owned: true } }]);
 		expect(await problem(one.put([item('1', { owned: false })], seen))).toBe('meanwhile');
 		expect(await one.all()).toEqual(after);
+	});
+	it('are taken back only where they are still as they were left, also after another tab', async () => {
+		const factory = new IDBFactory();
+		const [one, two] = [await opened(factory), await opened(factory)];
+		await one.change([{ ref: ref('1'), set: { owned: false, favorite: true } }]);
+		const { steps } = await one.change(['1', '2', '3', '4'].map((id) => ({ ref: ref(id), set: { owned: true } })));
+		expect(steps).toHaveLength(4);
+		await two.change([{ ref: ref('2'), set: { owned: false } }, { ref: ref('3'), set: { owned: undefined } }, { ref: ref('4'), set: { obtained: true } }]);
+		const { records, left } = await one.undo(steps);
+		expect(left).toBe(2);
+		// The first has its answer from before, the second that of the other tab, and of the last only the other question is left.
+		expect(records).toMatchObject([
+			{ type: 'item', id: '1', owned: false, favorite: true },
+			{ type: 'item', id: '2', owned: false },
+			{ type: 'item', id: '4', obtained: true }
+		]);
+		expect(records[2]).not.toHaveProperty('owned');
+	});
+	it('say what a step changed, and nothing about what was so already', async () => {
+		const store = await opened(new IDBFactory());
+		await store.change([{ ref: ref('1'), set: { owned: true } }]);
+		const { steps } = await store.change([{ ref: ref('1'), set: { owned: true } }, { ref: ref('2'), set: { owned: true } }]);
+		expect(steps).toEqual([{ ref: ref('2'), field: 'owned', from: undefined, to: true }]);
 	});
 	it('of an older version of the site are kept by the next one, which a tab with the older one does not hold up', async () => {
 		const factory = new IDBFactory();
 		const old = await opened(factory);
-		const before = await old.change([{ ref: ref('1'), set: { owned: true } }]);
+		const { records: before } = await old.change([{ ref: ref('1'), set: { owned: true } }]);
 		const next = await opened(factory, [...STEPS, (db) => db.createObjectStore('more')]);
 		expect(await next.all()).toEqual(before);
 		// The older tab can no longer write, and says so.
@@ -154,12 +178,17 @@ describe('a backup', () => {
 		['damaged', record({ owned: 'yes' })],
 		['damaged', record({ owned: null })],
 		['damaged', record({ owned: undefined })],
-		['damaged', record({ learned: true })],
 		['damaged', record({ favorite: false })],
 		['damaged', record({ changed: '2030-01-07' })],
 		['damaged', record({ name: 'x' })],
 		['too_large', ' '.repeat(MAX_BYTES) + file({})]
 	])('is refused as a whole if it is %s', (expected, text) => expect(readBackup(text)).toEqual({ problem: expected }));
+	it('keeps an answer to a question that its type does not have (any more)', () => {
+		const old = [item('3', { learned: true, unlocked: false })];
+		const read = readBackup(writeBackup(old, FRIDAY));
+		expect(read).toEqual({ records: old, written: FRIDAY });
+		expect(merged([item('3', { owned: true })], old, new Map())).toEqual([item('3', { owned: true, learned: true, unlocked: false })]);
+	});
 	it('of an older version is read, step by step', () => {
 		const older = JSON.stringify({ format: 'crosslanders-space-records', version: 1, saved: FRIDAY, have: ['1'] });
 		const steps = {
@@ -186,5 +215,56 @@ describe('a backup', () => {
 		expect(merged(here, theirs, new Map())).toBeNull();
 		expect(merged(here, theirs, new Map([[first, 'file']]))).toBeNull();
 		expect(merged(here, theirs, new Map([[first, 'file'], [second, 'here']]))).toEqual([item('1', { owned: false, obtained: true }, FRIDAY)]);
+	});
+});
+
+describe('what a reader has noted, among everything', () => {
+	const things = thingsOf({
+		language: 'en',
+		categories: [{ kind: 'rarity', name: 'Plain' }, { kind: 'food', name: 'Soup' }],
+		names: { item: [['1', [0], 'Reed'], ['2', [0, 1], 'Olda', 'ja'], ['3', []], ['4', [1], 'Bow']], recipe: [['1', [], 'Recipe: Reed']] },
+		emotes: ['4']
+	});
+	const mine = [
+		item('1', { owned: true, favorite: true }),
+		item('2', { owned: false, favorite: true }),
+		item('4', { obtained: true, favorite: true }),
+		item('99', { owned: true }),
+		{ type: 'recipe' as const, id: '1', learned: true, changed: MONDAY }
+	];
+	const free: Choice = { type: null, category: null, state: null, favorite: false };
+	const ids = (choice: Partial<Choice>, known: typeof things | null = things) => chosenOf(mine, known, { ...free, ...choice }).map((r) => `${r.type}:${r.id}`);
+
+	it('I03V-T: nothing noted is counted apart and never found as no', () => {
+		expect(answersOf(mine, 'owned', thingsWith(things, 'owned', free))).toEqual({ yes: 1, no: 1, none: 2 });
+		expect(ids({ state: { axis: 'owned', answer: 'no' } })).toEqual(['item:2']);
+		expect(ids({ state: { axis: 'owned', answer: 'none' } })).toEqual(['item:4']);
+	});
+	it('has the favourites that are owned, not owned, or not known to be either', () => {
+		const answers = (['yes', 'no', 'none'] as const).map((answer) => ids({ favorite: true, state: { axis: 'owned', answer } }));
+		expect(answers).toEqual([['item:1'], ['item:2'], ['item:4']]);
+	});
+	it('has a question only for things that it makes sense for', () => {
+		expect(thingsWith(things, 'unlocked', free)).toEqual([ref('4')]);
+		expect(ids({ state: { axis: 'unlocked', answer: 'none' } })).toEqual(['item:4']);
+		expect(ids({ state: { axis: 'learned', answer: 'none' } })).toEqual([]);
+	});
+	it('can be narrowed by type and category, for the share as for the list', () => {
+		expect(ids({ type: 'recipe' })).toEqual(['recipe:1']);
+		expect(ids({ category: 0 })).toEqual(['item:1', 'item:2']);
+		expect(answersOf(mine, 'owned', thingsWith(things, 'owned', { type: null, category: 1 }))).toEqual({ yes: 0, no: 1, none: 1 });
+		expect(thingsWith(things, 'owned', { type: 'recipe', category: null })).toEqual([]);
+	});
+	it('I03V-T: has things that are gone, but not in the share, and does not guess without the names', () => {
+		expect(ids({ state: 'gone' })).toEqual(['item:99']);
+		expect(ids({ state: 'gone' }, null)).toEqual([]);
+		expect(ids({}, null)).toHaveLength(5);
+	});
+	it('never has a share that is more than it is, nor one of nothing', () => {
+		expect(shareOf({ yes: 1999, no: 0, none: 1 })).toBe(999);
+		expect(shareOf({ yes: 1, no: 0, none: 4000 })).toBe(0);
+		expect(shareOf({ yes: 0, no: 0, none: 0 })).toBeNull();
+		// The same thing twice in a collection is one thing.
+		expect(answersOf(mine, 'owned', [ref('1'), ref('1'), ref('3')])).toEqual({ yes: 1, no: 0, none: 1 });
 	});
 });

@@ -1,7 +1,7 @@
 import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
-import type { Notes, OwnRecord } from '../lib/records/model.ts';
-import { fieldsOf } from '../lib/records/model.ts';
+import { FIELDS, keyOf, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
+import { shareOf, type Answers, type Things } from '../lib/records/overview.ts';
 
 /** What the parts of a page share. */
 export type Own = {
@@ -37,10 +37,41 @@ export function say(place: HTMLElement, words: string) {
 export const problemOf = (error: unknown): RecordProblem => (error instanceof RecordError ? error.problem : 'failed');
 
 /** What is noted, in one line. */
-export const wordsOf = (m: RecordMessages, type: OwnRecord['type'], notes: Notes | undefined): string =>
-	fieldsOf(type)
+export const wordsOf = (m: RecordMessages, notes: Notes | undefined): string =>
+	FIELDS
 		.flatMap((f) => (notes?.[f] === undefined ? [] : [notes[f] ? m.yes[f] : m.no[f]]))
 		.join(' · ');
+
+/** `things`: null if the names could not be loaded, so that nobody can say what is gone. */
+export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {
+	const thing = things?.get(keyOf(ref));
+	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : things && !thing ? m.goneThing(ref.id) : m.number(ref.id);
+	// A recipe has the name of what it makes, and an item can have the same number.
+	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);
+}
+
+const percent = (tenths: number) => new Intl.NumberFormat(document.documentElement.lang, { style: 'percent', maximumFractionDigits: 1 }).format(tenths / 1000);
+/** `whole`: how many there are in all is known. Otherwise there is no share, only what was noted. */
+export function shareWords(m: RecordMessages, axis: RecordAxis, answers: Answers, whole: boolean): string {
+	const { yes, no, none } = answers;
+	const share = shareOf(answers);
+	const words = !whole || share === null ? null : share === 0 && yes > 0 ? m.under(percent(1)) : percent(share);
+	return `${whole ? m.share(m.axes[axis], yes, yes + no + none, words) : m.counted(m.axes[axis], yes)}${m.stop}${m.restOf(m.no[axis], no, none)}`;
+}
+
+/** Takes back what a button has changed, but nothing that was changed since. `then` gets the focus, because the button goes. */
+export async function takeBack({ m, store, records, show }: Own, steps: Step[], button: HTMLElement, status: HTMLElement, then: HTMLElement) {
+	try {
+		const { records: after, left } = await store.undo(steps);
+		show(after);
+		say(status, [...(left < steps.length ? [m.many.undone] : []), ...(left > 0 ? [m.left(left)] : [])].join(' '));
+		button.hidden = true;
+		then.focus();
+	} catch (error) {
+		show(records());
+		say(status, m.problem[problemOf(error)]);
+	}
+}
 
 export async function openOwn(): Promise<Own> {
 	const store = await openRecords(typeof indexedDB === 'undefined' ? undefined : indexedDB);

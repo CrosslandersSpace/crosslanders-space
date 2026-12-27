@@ -3,11 +3,14 @@
  * Nothing here knows a browser or a server.
  */
 
-/** What can be noted, with the questions that make sense for it. */
+/** What can be noted, with the questions that make sense for it. The only place that says so, with `axesFor`. */
 export const AXES_OF = {
 	item: ['obtained', 'owned', 'unlocked'],
 	recipe: ['learned']
 } as const;
+/** Nothing can be unlocked of an item that is no emote. An answer that was once given to such a question is still kept. */
+export const axesFor = (type: keyof typeof AXES_OF, emote: boolean): RecordAxis[] =>
+	[...AXES_OF[type]].filter((axis) => axis !== 'unlocked' || emote);
 export type RecordType = keyof typeof AXES_OF;
 export type RecordAxis = (typeof AXES_OF)[RecordType][number];
 /** An ID alone says nothing: each type counts for itself. */
@@ -28,9 +31,10 @@ export type Field = (typeof FIELDS)[number];
 
 /** `undefined`: back to nothing noted. A field that is not named stays as it is. */
 export type Change = { ref: RecordRef; set: { [F in Field]?: Notes[F] | undefined } };
+/** One answer that a change has replaced. `undefined`: there was none, or there is none any more. */
+export type Step = { ref: RecordRef; field: Field; from: boolean | undefined; to: boolean | undefined };
 
 export const isRecordType = (type: unknown): type is RecordType => typeof type === 'string' && Object.hasOwn(AXES_OF, type);
-export const fieldsOf = (type: RecordType): Field[] => [...AXES_OF[type], 'favorite'];
 export const keyOf = ({ type, id }: RecordRef) => `${type}:${id}`;
 export const notesOf = (record: Notes | undefined): Notes =>
 	Object.fromEntries(FIELDS.flatMap((f) => (record?.[f] === undefined ? [] : [[f, record[f]]])));

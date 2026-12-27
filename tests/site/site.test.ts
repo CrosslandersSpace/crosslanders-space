@@ -275,7 +275,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			const { names } = (await response.json()) as NameIndex;
 			const items = projection.entities.filter((e) => e.type === 'item').map((e) => e.id);
 			expect(names.item.map(([id]) => id)).toEqual(items);
-			if (language === 'en') expect(names.item.find(([id]) => id === '11')).toEqual(['11', nameOf('item', '11')]);
+			if (language === 'en') expect(names.item.find(([id]) => id === '11')).toEqual(['11', expect.any(Array), nameOf('item', '11')]);
 			expect(JSON.stringify(names)).not.toMatch(/int_|TEMP/);
 		}
 		expect((await fetch(`${origin}/xx/names`)).status).toBe(404);

@@ -1,4 +1,4 @@
-import { FIELDS, fieldsOf, inOrder, isEmpty, isRecordType, keyOf, notesOf, type Field, type Notes, type OwnRecord, type RecordRef } from './model.ts';
+import { FIELDS, inOrder, isEmpty, isRecordType, keyOf, notesOf, type Field, type Notes, type OwnRecord, type RecordRef } from './model.ts';
 
 /*
  * The file that a reader keeps. It has the format, typed IDs and what the reader noted, and nothing else:
@@ -43,9 +43,9 @@ function readRecord(value: unknown): OwnRecord | null {
 	if (!isObject(value)) return null;
 	const { type, id, changed } = value;
 	if (!isRecordType(type) || typeof id !== 'string' || !ID.test(id) || !isTime(changed)) return null;
-	const fields = fieldsOf(type);
-	if (!hasOnly(value, ['type', 'id', 'changed', ...fields])) return null;
-	const right = fields.every((f) => value[f] === undefined || value[f] === true || (f !== 'favorite' && value[f] === false));
+	// Any known question: one that this type no longer has may have been answered before.
+	if (!hasOnly(value, ['type', 'id', 'changed', ...FIELDS])) return null;
+	const right = FIELDS.every((f) => value[f] === undefined || value[f] === true || (f !== 'favorite' && value[f] === false));
 	const notes = notesOf(value as Notes);
 	return right && !isEmpty(notes) ? { type, id, ...notes, changed } : null;
 }

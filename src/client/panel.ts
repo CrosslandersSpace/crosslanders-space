@@ -9,7 +9,7 @@ export function connectPanel(root: HTMLElement, { m, store, records, show, onSho
 	const fields = [...form.querySelectorAll('input')];
 	onShow((all) => {
 		const own = all.find((r) => keyOf(r) === keyOf(ref));
-		find(root, 'summary').textContent = `: ${wordsOf(m, ref.type, own) || m.nothing}`;
+		find(root, 'summary').textContent = `: ${wordsOf(m, own) || m.nothing}`;
 		for (const input of fields) {
 			const noted = own?.[input.name as Field];
 			input.checked = input.type === 'checkbox' ? noted === true : input.value === (noted === undefined ? '' : noted ? 'yes' : 'no');
@@ -20,7 +20,7 @@ export function connectPanel(root: HTMLElement, { m, store, records, show, onSho
 		const { name, type, value, checked } = target as HTMLInputElement;
 		const answer = type === 'checkbox' ? checked || undefined : value === '' ? undefined : value === 'yes';
 		try {
-			show(await store.change([{ ref, set: { [name]: answer } }]));
+			show((await store.change([{ ref, set: { [name]: answer } }])).records);
 			say(status, m.saved);
 		} catch (error) {
 			// The fields say what is noted, not what was asked for.

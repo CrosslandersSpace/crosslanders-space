@@ -1,21 +1,37 @@
-import { keyOf, notesOf, type Change, type Field, type OwnRecord, type RecordRef } from '../lib/records/model.ts';
-import { element, find, problemOf, say, wordsOf, type Own } from './page.ts';
+import { keyOf, type Field, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
+import { answersOf } from '../lib/records/overview.ts';
+import { element, find, problemOf, say, shareWords, takeBack, wordsOf, type Own } from './page.ts';
+
+/** The questions that make sense for every item. */
+const AXES: RecordAxis[] = ['obtained', 'owned'];
 
 /** What is noted about each thing of a list, and the same note for many of them at once. */
-export function connectList(root: HTMLDetailsElement, { m, store, records, show, onShow }: Own) {
-	const rows = [...document.querySelectorAll<HTMLElement>('[data-record]')].map((place) => {
+export function connectList(root: HTMLDetailsElement, own: Own) {
+	const { m, store, records, show, onShow } = own;
+	const rows = [...document.querySelectorAll<HTMLElement>('[data-record]')].map((place, i) => {
 		const [type, id] = place.dataset.record!.split(':') as [RecordRef['type'], string];
-		const box = element('input', { type: 'checkbox', id: `select-${type}-${id}` });
+		const box = element('input', { type: 'checkbox', id: `select-${i}` });
 		const name = place.closest('li')?.querySelector('a')?.textContent?.trim() || m.number(id);
 		box.setAttribute('aria-label', m.many.selectOne(name));
 		const choice = element('label', { htmlFor: box.id, className: 'choice', hidden: true }, box, m.many.select);
 		const words = element('span');
 		place.append(words, choice);
-		return { ref: { type, id }, box, choice, words };
+		return { place, ref: { type, id } as RecordRef, box, choice, words };
 	});
+	/** Of each collection. The same thing can be in it more than once. */
+	const shares = [...document.querySelectorAll<HTMLElement>('[data-share]')].map((place) => ({
+		place,
+		whole: place.dataset.share === 'whole',
+		things: rows.filter((r) => place.parentElement!.contains(r.place)).map((r) => r.ref)
+	}));
 	onShow((all) => {
 		const known = new Map(all.map((r) => [keyOf(r), r]));
-		for (const { ref, words } of rows) words.textContent = wordsOf(m, ref.type, known.get(keyOf(ref)));
+		for (const { ref, words } of rows) words.textContent = wordsOf(m, known.get(keyOf(ref)));
+		for (const { place, things, whole } of shares) {
+			const answers = AXES.map((axis) => ({ axis, answers: answersOf(all, axis, things) })).filter((a) => a.answers.yes + a.answers.no > 0);
+			place.replaceChildren(...answers.map((a) => element('li', {}, shareWords(m, a.axis, a.answers, whole))));
+			place.hidden = answers.length === 0;
+		}
 	});
 
 	const form = find<HTMLFormElement>(root, 'form');
@@ -23,7 +39,8 @@ export function connectList(root: HTMLDetailsElement, { m, store, records, show,
 	const status = find(root, 'status');
 	const undo = find<HTMLButtonElement>(root, 'undo');
 	const count = find(root, 'count');
-	const selected = () => rows.filter((r) => r.box.checked);
+	/** One thing can stand on the page several times. */
+	const selected = () => [...new Map(rows.filter((r) => r.box.checked).map((r) => [keyOf(r.ref), r.ref])).values()];
 	const tell = () => (count.textContent = m.many.count(selected().length));
 	const select = (all: boolean) => {
 		for (const { box } of rows) box.checked = all;
@@ -39,18 +56,7 @@ export function connectList(root: HTMLDetailsElement, { m, store, records, show,
 	openRows();
 	tell();
 
-	let back: Change[] = [];
-	const save = async (changes: Change[], words: string) => {
-		try {
-			show(await store.change(changes));
-			say(status, words);
-			return true;
-		} catch (error) {
-			show(records());
-			say(status, m.problem[problemOf(error)]);
-			return false;
-		}
-	};
+	let back: Step[] = [];
 	form.addEventListener('submit', async (event) => {
 		event.preventDefault();
 		const chosen = selected();
@@ -61,19 +67,17 @@ export function connectList(root: HTMLDetailsElement, { m, store, records, show,
 		}
 		const [field, answer] = what.value.split(':') as [Field, 'yes' | 'no' | 'none'];
 		const value = answer === 'none' ? undefined : answer === 'yes';
-		const before = new Map(records().map((r) => [keyOf(r), r] as [string, OwnRecord]));
-		const old = (ref: RecordRef) => notesOf(before.get(keyOf(ref)))[field];
-		const changes = chosen.map(({ ref }): Change => ({ ref, set: { [field]: value } }));
-		const replaced = chosen.filter(({ ref }) => old(ref) !== undefined && old(ref) !== value).length;
-		const undoing = chosen.filter(({ ref }) => old(ref) !== value).map(({ ref }): Change => ({ ref, set: { [field]: old(ref) } }));
-		const words = [m.many.done(chosen.length), ...(replaced > 0 ? [m.many.replaced(replaced)] : [])].join(' ');
-		if (!(await save(changes, words))) return;
-		back = undoing;
-		undo.hidden = back.length === 0;
+		try {
+			const saved = await store.change(chosen.map((ref) => ({ ref, set: { [field]: value } })));
+			show(saved.records);
+			back = saved.steps;
+			const replaced = back.filter((s) => s.from !== undefined).length;
+			say(status, [m.many.done(chosen.length), ...(replaced > 0 ? [m.many.replaced(replaced)] : [])].join(' '));
+			undo.hidden = back.length === 0;
+		} catch (error) {
+			show(records());
+			say(status, m.problem[problemOf(error)]);
+		}
 	});
-	undo.addEventListener('click', async () => {
-		if (!(await save(back, m.many.undone))) return;
-		undo.hidden = true;
-		what.focus();
-	});
+	undo.addEventListener('click', () => takeBack(own, back, undo, status, what));
 }

@@ -10,7 +10,8 @@
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { record, page }: { record: Exclude<ListRecord, WebProgression>; page: PageContext } = $props();
+	/** `own`: with places for the reader's own records of what a collection has. */
+	let { record, own = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
 	const marks = $derived(record.type === 'shop' ? listMarks(record.stock.map((offer) => offer.costs)) : []);
@@ -52,9 +53,16 @@
 		<h3>{m.contents}</h3>
 		<ul class="links">
 			{#each record.items ?? record.members ?? [] as target, i (i)}
-				<li><TargetLink {target} {page} /></li>
+				<li>
+					<TargetLink {target} {page} />
+					{#if own && target.state === 'resolved' && target.ref.type === 'item'}<span class="own" data-record="item:{target.ref.id}"></span>{/if}
+				</li>
 			{/each}
 		</ul>
+		{#if own && record.items?.length}
+			<!-- What the reader has of it. The whole is known only if every member is. -->
+			<ul class="note" data-share={record.items.every((t) => t.state === 'resolved') ? 'whole' : 'part'} hidden></ul>
+		{/if}
 		{#if record.rewards}
 			<h3>{m.rewards}</h3>
 			<Slots

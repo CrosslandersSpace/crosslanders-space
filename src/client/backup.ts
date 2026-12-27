@@ -1,35 +1,16 @@
-import type { NameIndex } from '../lib/contracts/names.ts';
 import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup, type FileProblem } from '../lib/records/backup.ts';
-import type { OwnRecord, RecordRef } from '../lib/records/model.ts';
-import { element, find, problemOf, say, type Own } from './page.ts';
-
-type Name = { text: string; language: string | null };
-/** null: the names could not be loaded. The answer is the same for every reader: it is never asked for single things. */
-async function loadNames(address: string): Promise<((ref: RecordRef) => Name | 'gone' | null) | null> {
-	try {
-		const answer = await fetch(address, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-		if (!answer.ok) return null;
-		const index = (await answer.json()) as NameIndex;
-		const known = new Map(Object.entries(index.names).map(([type, rows]) => [type, new Map(rows.map(([id, ...name]) => [id, name]))]));
-		return ({ type, id }) => {
-			const name = known.get(type)?.get(id);
-			if (!name) return 'gone';
-			const [text, language] = name;
-			return text === undefined ? null : { text, language: language ?? index.language };
-		};
-	} catch {
-		return null;
-	}
-}
+import { keyOf, type OwnRecord } from '../lib/records/model.ts';
+import { thingsOf, type Things } from '../lib/records/overview.ts';
+import { loadNames } from './names.ts';
+import { element, find, nameIn, problemOf, say, type Own } from './page.ts';
 
 /** Saving all records as a file, and taking one back. */
-export function connectBackup(root: HTMLElement, { m, store, records, show, onShow }: Own) {
+export function connectBackup(root: HTMLElement, { m, store, records, show }: Own) {
 	const t = m.backup;
 	const language = document.documentElement.lang;
 	const time = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
 	const when = (at: string) => time.format(new Date(at));
 
-	onShow((all) => (find(root, 'kept').textContent = m.kept(all.length)));
 	const saved = find(root, 'saved');
 	find(root, 'save').addEventListener('click', async () => {
 		let all: OwnRecord[];
@@ -57,7 +38,8 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 	let turn = 0;
 	let file: { records: OwnRecord[]; written: string } | null = null;
 	let seen: OwnRecord[] = [];
-	let nameOf: Awaited<ReturnType<typeof loadNames>> = null;
+	/** null: the names could not be loaded. */
+	let things: Things | null = null;
 
 	const close = (words: string) => {
 		file = null;
@@ -67,11 +49,6 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 		field.value = '';
 		say(status, words);
 	};
-	const nameIn = (ref: RecordRef): HTMLElement => {
-		const name = nameOf?.(ref);
-		if (name === 'gone') return element('span', {}, m.goneThing(ref.id));
-		return name ? element('span', { lang: name.language ?? '' }, name.text) : element('span', {}, m.number(ref.id));
-	};
 
 	/** Compares with what is noted now. Choices that were made before stay, as long as they still fit. */
 	function draw() {
@@ -79,7 +56,7 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 		const made = new Map([...conflicts.querySelectorAll('input')].filter((i) => i.checked).map((i) => [i.name, i.value]));
 		seen = records();
 		const found = compare(seen, theirs);
-		const gone = nameOf ? theirs.filter((r) => nameOf!(r) === 'gone').length : 0;
+		const gone = things ? theirs.filter((r) => !things!.has(keyOf(r))).length : 0;
 		const lines = [
 			t.written(when(written)),
 			t.added(found.added.length),
@@ -87,7 +64,7 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 			t.onlyHere(found.onlyHere),
 			t.conflicts(found.conflicts.length),
 			...(gone > 0 ? [t.gone(gone)] : []),
-			...(nameOf ? [] : [t.noNames])
+			...(things ? [] : [t.noNames])
 		];
 		facts.replaceChildren(...lines.map((line) => element('li', {}, line)));
 		conflicts.replaceChildren(
@@ -102,7 +79,7 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 				return element(
 					'fieldset',
 					{},
-					element('legend', {}, nameIn(c.ref)),
+					element('legend', {}, nameIn(m, things, c.ref)),
 					option('here', t.here(answer(c.here), when(c.hereChanged))),
 					option('file', t.inFile(answer(c.file), when(c.fileChanged)))
 				);
@@ -124,13 +101,13 @@ export function connectBackup(root: HTMLElement, { m, store, records, show, onSh
 		if (chosen.size > MAX_BYTES) return refuse(t.problem['too_large' satisfies FileProblem]);
 		say(status, t.reading);
 		// Asked for with every file, whatever is in it.
-		const [text, names] = await Promise.all([chosen.text().catch(() => null), loadNames(root.dataset.names!)]);
+		const [text, names] = await Promise.all([chosen.text().catch(() => null), loadNames()]);
 		if (mine !== turn) return;
 		if (text === null) return refuse(t.unreadable);
 		const read = readBackup(text);
 		if ('problem' in read) return refuse(t.problem[read.problem]);
 		file = read;
-		nameOf = names;
+		things = names && thingsOf(names);
 		const nothing = draw();
 		say(status, nothing ? t.nothingNew : '');
 		find(root, 'title').focus();

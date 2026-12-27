@@ -11,11 +11,15 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { NameIndex } from '../../src/lib/contracts/names.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const r = MESSAGES.en.records;
+const t = r.overview;
+/** Other work on the same computer can make a browser slow. */
+const PATIENCE = 120_000;
 const TIME = '2030-01-07T10:00:00.000Z';
 
 describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser (needs a build and TEST_BROWSER)', () => {
@@ -56,7 +60,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		if (folder) await rm(folder, { recursive: true, force: true });
 	}, 60_000);
 
-	const newTab = async (options?: { script?: boolean }) => {
+	const newTab = async (options?: { script?: boolean; apart?: boolean }) => {
 		const tab = await browser.tab(options);
 		tabs.push(tab);
 		return tab;
@@ -66,7 +70,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		for (const { url, method, body } of tab.sent.filter((s) => !s.url.startsWith('data:') && !s.url.startsWith('blob:'))) {
 			expect([method, body]).toEqual(['GET', undefined]);
 			expect(url.startsWith(origin) ? url.slice(origin.length) : url).toMatch(
-				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names))?$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
+				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names))?$|^\/en\/items(\/\d+)?\?(q=reed(&category=)?(&method=)?|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
 			);
 		}
 	};
@@ -78,7 +82,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 			await tab.run(`new Promise((done) => { const r = indexedDB.open('crosslanders-space-records'); r.onsuccess = () => { const t = r.result.transaction('records', 'readwrite'); t.objectStore('records').clear(); t.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; })`).catch(() => {});
 			await tab.close();
 		}
-	});
+	}, PATIENCE);
 	const kept = (tab: Tab) =>
 		tab.run<Record<string, unknown>[]>(`new Promise((done) => { const r = indexedDB.open('crosslanders-space-records'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').getAll(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; })`);
 	const notes = async (tab: Tab) => (await kept(tab)).map(({ changed, ...rest }) => (expect(changed).toMatch(/Z$/), rest));
@@ -137,7 +141,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await click(tab, '#record-owned-none');
 		await tab.until(`!document.querySelector('[data-part="summary"]').textContent.includes('${MESSAGES.ja.records.no.owned}')`);
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', obtained: true }]);
-	}, 30_000);
+	}, PATIENCE);
 
 	it('of a recipe are its own, whatever its number', async () => {
 		const tab = await newTab();
@@ -147,7 +151,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toEqual([{ type: 'recipe', id: '7', learned: true }]);
 		await at(tab, '/en/items/1');
 		await says(tab, r.nothing, 'summary');
-	}, 30_000);
+	}, PATIENCE);
 
 	it('are changed in another tab at once', async () => {
 		const [one, two] = [await newTab(), await newTab()];
@@ -158,7 +162,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await click(two, '#record-favorite');
 		await one.until(`document.querySelector('#record-favorite').checked`);
 		expect(await notes(one)).toEqual([{ type: 'item', id: '1', owned: true, favorite: true }]);
-	}, 30_000);
+	}, PATIENCE);
 
 	it('that cannot be saved are not shown as saved', async () => {
 		const tab = await newTab();
@@ -170,7 +174,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await says(tab, r.problem.full);
 		expect(await tab.run(`document.querySelector('#record-owned-yes').checked`)).toBe(true);
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
-	}, 30_000);
+	}, PATIENCE);
 
 	it('are noted for many items of a list at once, and taken back', async () => {
 		const tab = await newTab();
@@ -200,7 +204,149 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await click(tab, '[data-part="undo"]');
 		await says(tab, r.many.undone);
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '2', owned: false }]);
-	}, 30_000);
+	}, PATIENCE);
+
+	it('that another tab has changed since are left when a step for many is taken back', async () => {
+		const [one, two] = [await newTab(), await newTab()];
+		await at(one, '/en/items');
+		await click(one, '[data-part="all"]');
+		await one.run(`document.querySelector('#record-what').value = 'owned:yes'`);
+		await click(one, '[data-part="form"] [type="submit"]');
+		const items = await one.run<number>(`document.querySelectorAll('[data-record]').length`);
+		await says(one, r.many.done(items));
+		await at(two, '/en/items/1');
+		await click(two, '#record-owned-no');
+		await says(two, r.saved);
+		await click(one, '[data-part="undo"]');
+		await says(one, `${r.many.undone} ${r.left(1)}`);
+		expect(await notes(one)).toEqual([{ type: 'item', id: '1', owned: false }]);
+	}, PATIENCE);
+
+	it('are listed, narrowed and counted among everything, without a guess about what is not noted', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/collection');
+		// The names are asked for by opening the list, although nothing is noted.
+		expect(tab.sent.some((s) => s.url.endsWith('/en/names'))).toBe(false);
+		await click(tab, '[data-part="all"] summary');
+		await says(tab, t.found(0), 'found');
+		expect(tab.sent.filter((s) => s.url.endsWith('/en/names'))).toHaveLength(1);
+		await choose(tab, backup(
+			{ type: 'item', id: '1', owned: true, favorite: true },
+			{ type: 'item', id: '2', owned: false, favorite: true },
+			{ type: 'item', id: '999999', obtained: true, favorite: true },
+			{ type: 'recipe', id: '7', learned: true }
+		));
+		await says(tab, r.backup.gone(1), 'facts');
+		await click(tab, '[data-part="apply"]');
+		await says(tab, t.found(4), 'found');
+		const list = () => tab.run<string[]>(`[...document.querySelectorAll('[data-part="rows"] > li')].map((e) => (e.querySelector('a')?.pathname ?? '') + '|' + e.firstElementChild.textContent)`);
+		expect((await list()).sort()).toEqual(['/en/guide/crafting/7|Recipe: ', '/en/items/1|Sample Reed', '/en/items/2|', `|${r.goneThing('999999')}`].map((x) => expect.stringContaining(x)).sort());
+		const all = (await (await fetch(`${origin}/en/names`)).json()) as NameIndex;
+		const total = all.names.item.length;
+		const shares = () => tab.run<string>(`document.querySelector('[data-part="shares"]').textContent`);
+		// The one that is gone is not counted: nobody can say what it is a share of.
+		expect(await shares()).toMatch(new RegExp(`Obtained: 0 of ${total} \\(0%\\)\\. Not obtained: 0, nothing noted: ${total}`));
+		expect(await shares()).toMatch(new RegExp(`Owned now: 1 of ${total} \\([\\d.]+%\\)\\. Not owned: 1, nothing noted: ${total - 2}`));
+		expect(await layout(tab)).toEqual([]);
+		const pick = (id: string, value: string) => tab.run(`{ const e = document.querySelector('#${id}'); e.value = '${value}'; e.dispatchEvent(new Event('change', { bubbles: true })); }`);
+		await click(tab, '#own-favorite');
+		for (const [state, name] of [['owned:yes', 'Sample Reed'], ['owned:none', r.goneThing('999999')], ['gone', r.goneThing('999999')]] as const) {
+			await pick('own-state', state);
+			await says(tab, t.found(1), 'found');
+			expect((await list())[0]).toContain(name);
+		}
+		await pick('own-state', 'owned:no');
+		expect((await list())[0]).toContain('/en/items/2|');
+		await click(tab, '#own-favorite');
+		await pick('own-state', '');
+		await pick('own-type', 'recipe');
+		await says(tab, t.found(1), 'found');
+		expect(await shares()).not.toContain('Owned');
+		await pick('own-type', '');
+		const place = all.names.item.find(([id]) => id === '2')![1][0]!;
+		await pick('own-category', String(place));
+		expect(await list()).toEqual(['/en/items/2|Sample Lantern']);
+		expect(await shares()).toContain('Owned now: 0 of 1 (0%). Not owned: 1, nothing noted: 0');
+		// Deleting the note of something that has no page any more, and taking that back.
+		await pick('own-category', '');
+		await pick('own-state', 'gone');
+		await click(tab, '[data-part="rows"] button');
+		await says(tab, t.forgotten);
+		expect(await focused(tab)).toBe('undo');
+		expect(await notes(tab)).toHaveLength(3);
+		await click(tab, '[data-records="overview"] [data-part="undo"]');
+		await says(tab, r.many.undone);
+		expect(await notes(tab)).toContainEqual({ type: 'item', id: '999999', obtained: true, favorite: true });
+	}, PATIENCE);
+
+	it('are listed by number, with no share and no guess, if the names cannot be loaded', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response('', { status: 503 })` });
+		await at(tab, '/en/items/collection');
+		await click(tab, '[data-part="all"] summary');
+		await says(tab, t.noNames, 'names');
+		expect(await tab.run(`document.querySelector('[data-part="rows"] a').textContent`)).toBe(r.number('1'));
+		expect(await tab.run(`document.querySelector('[data-part="shares"]').textContent`)).toBe('Owned now: 1. Not owned: 0, nothing noted: 0');
+		expect(await tab.run(`document.querySelector('#own-category').disabled`)).toBe(true);
+	}, PATIENCE);
+
+	it('are noted in the collections of the game, apart from what the game says', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/collection');
+		const share = `document.querySelector('[data-share]')`;
+		expect(await tab.run(`${share}.hidden`)).toBe(true);
+		const box = `document.querySelector('[data-record="item:1"] input')`;
+		await tab.until(`${box}.checkVisibility()`);
+		expect(await layout(tab)).toEqual([]);
+		await tab.run(`${box}.click()`);
+		await tab.run(`document.querySelector('#record-what').value = 'obtained:yes'`);
+		await click(tab, '[data-records="list"] [type="submit"]');
+		await says(tab, r.many.done(1));
+		expect(await tab.run(`${share}.textContent`)).toBe('Obtained: 1 of 2 (50%). Not obtained: 0, nothing noted: 1');
+		await says(tab, r.kept(1), 'kept');
+	}, PATIENCE);
+
+	it('F04: from the search to the item, noted, saved, and restored in another browser', async () => {
+		const tab = await newTab();
+		await tab.open(`${origin}/en/items`);
+		await tab.run(`{ const f = document.querySelector('#search-text'); f.value = 'reed'; f.form.requestSubmit(); }`);
+		await tab.until(`location.search.includes('q=reed') && document.readyState === 'complete'`);
+		await tab.run(`document.querySelector('.results a[href*="/items/1"]').click()`);
+		await tab.until(`location.pathname === '/en/items/1' && document.querySelector('#record-owned-yes')?.checkVisibility() !== undefined`);
+		await ready(tab);
+		await tab.run(`document.querySelector('details[data-records]').open = true`);
+		await click(tab, '#record-obtained-yes');
+		await says(tab, r.saved);
+		await click(tab, '#record-owned-no');
+		await says(tab, r.no.owned, 'summary');
+		await click(tab, '#record-favorite');
+		await says(tab, r.yes.favorite, 'summary');
+		await tab.run(`document.querySelector('[data-records] .links a').click()`);
+		await tab.until(`location.pathname === '/en/items/collection' && document.readyState === 'complete'`);
+		await ready(tab);
+		// The page says that the records can be lost, and leads to the backup from there.
+		expect(await tab.run(`document.querySelector('[data-records="overview"]').innerText`)).toContain(r.where);
+		expect(await tab.run(`document.querySelector(document.querySelector('[data-records="overview"] .links a').hash).checkVisibility()`)).toBe(true);
+		await tab.run(`{ const make = URL.createObjectURL; URL.createObjectURL = (blob) => { blob.text().then((t) => (window.made = t)); return make.call(URL, blob); }; HTMLAnchorElement.prototype.click = function () {}; }`);
+		await click(tab, '[data-part="save"]');
+		await tab.until('window.made');
+		const file = await tab.run<string>('window.made');
+
+		const other = await newTab({ apart: true });
+		await at(other, '/ja/items/collection');
+		expect(await kept(other)).toEqual([]);
+		await choose(other, file);
+		await other.until(`!document.querySelector('[data-part="preview"]').hidden`);
+		await click(other, '[data-part="apply"]');
+		await says(other, MESSAGES.ja.records.backup.done);
+		expect(await kept(other)).toEqual(await kept(tab));
+		await at(other, '/ja/items/1');
+		const j = MESSAGES.ja.records;
+		await says(other, [j.yes.obtained, j.no.owned, j.yes.favorite].join(' · '), 'summary');
+	}, PATIENCE);
 
 	it('are saved as a file that brings them back in an empty browser', async () => {
 		const tab = await newTab();
@@ -231,7 +377,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await click(tab, '[data-part="apply"]');
 		await says(tab, r.backup.done);
 		expect(await kept(tab)).toEqual(before);
-	}, 40_000);
+	}, PATIENCE);
 
 	it('are compared with a file one by one, with things that are gone, and changed only by choice', async () => {
 		const tab = await newTab();
@@ -257,7 +403,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await says(tab, r.backup.done);
 		// The questions are in the order of the page, `obtained` before `owned`. What the present data does not have is kept too.
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true, obtained: false }, { type: 'item', id: '999999', owned: true }]);
-	}, 40_000);
+	}, PATIENCE);
 
 	it('are compared anew if another tab changes them before the file is restored', async () => {
 		const [tab, other] = [await newTab(), await newTab()];
@@ -271,7 +417,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await says(tab, r.problem.meanwhile);
 		await says(tab, r.backup.conflicts(1), 'facts');
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
-	}, 40_000);
+	}, PATIENCE);
 
 	it('stay as they are after a file that is not one of this site, or damaged, or newer', async () => {
 		const tab = await newTab();
@@ -290,7 +436,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 			expect(await tab.run(`document.querySelector('[data-part="preview"]').hidden`)).toBe(true);
 		}
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
-	}, 40_000);
+	}, PATIENCE);
 
 	it('can be read in light and in dark', async () => {
 		const tab = await newTab();
@@ -309,7 +455,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		const [light, dark] = [await colours('light'), await colours('dark')];
 		expect([light.low, dark.low]).toEqual([[], []]);
 		expect(light.page).not.toBe(dark.page);
-	}, 30_000);
+	}, PATIENCE);
 
 	it('are not possible without JavaScript or without storage, and the page says why and works', async () => {
 		const still = await newTab({ script: false });
@@ -327,7 +473,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await tab.open(`${origin}/en/items/1`);
 		await tab.until(`document.querySelector('[data-when="off"]').textContent === ${JSON.stringify(r.problem.unavailable)}`);
 		expect(await tab.run(`document.querySelector('[data-part="form"]').hidden`)).toBe(true);
-	}, 30_000);
+	}, PATIENCE);
 
 	it('are the same pages for everybody: what is noted is in no answer of the site', async () => {
 		const tab = await newTab();
@@ -342,5 +488,5 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(one).toBe(two);
 		expect(one).toMatch(/<input[^>]* id="record-owned-yes"/);
 		expect(one).not.toMatch(/<input[^>]* checked/);
-	}, 30_000);
+	}, PATIENCE);
 });

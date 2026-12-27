@@ -146,12 +146,14 @@ What a reader notes (obtained, owned, unlocked, learned, favourite) is only in t
 
 - `src/lib/records/`: `model.ts` says what can be noted about which type, `store.ts` is the database, `backup.ts` the file and the comparison with it. `src/client/` is the script. `RecordScript.svelte` loads it, as one file of its own.
 - The HTML of the server has every control, hidden, and the reason why records are not possible. The script takes the reason away only when the storage works. So a page without JavaScript or storage works as before.
-- Nothing noted is a missing field and never `false`. A record belongs to a type and an ID. An ID that a later release does not have stays, and is shown as such.
+- Nothing noted is a missing field and never `false`. A record belongs to a type and an ID. An ID that a later release does not have stays, and is shown as such. So does an answer to a question that its type no longer has.
+- `axesFor` in `model.ts` is the only place that says which questions a thing has. `overview.ts` counts and narrows: nothing noted is counted apart, a share is one of the things that the present data has, and there is none if the whole is not known.
+- Taking back a step for many things leaves every answer that was changed since, and says how many.
 - A write counts when its transaction is complete. A change names only its own field, so that two tabs do not overwrite each other.
-- The page of the backup asks for the names of all things (`/<language>/names`), which is the same request and the same answer for every reader. It does so with every chosen file, whatever is in it. Never ask for the names of single things: that would tell what a reader has.
+- I03V asks for the names and categories of all things (`/<language>/names`) when the reader opens the list of records or chooses a file, whatever is noted or in the file. It is the same request and the same answer for every reader. Never ask for the names of single things: that would tell what a reader has.
 - A backup is read as a whole or not at all. Then the page shows what it would change. Two different answers are chosen one by one; there is no rule for all of them, because that is an open decision of the Owner. If another tab changes something meanwhile, the comparison is made anew.
 - To change the format: a new version, and a step from the one before it (`STEPS` in `backup.ts` and `store.ts`). Never change a step that was published.
-- `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser.
+- `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser. The job `browser` runs it with the Chrome of the runner.
 
 ## Landmarks, tournaments, tutorials and announcements
 
