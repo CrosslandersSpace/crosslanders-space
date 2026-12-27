@@ -86,6 +86,7 @@ const complete = (f: Fixture) => {
 	withValues(f);
 	f.manifest.schema_version = schema_version;
 	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
+	f.datasets.items![1]!.sell = [{ item: 'int_lamp', option: 0, costs: [structuredClone(f.datasets.shops![0]!.stock[0].costs[0])] }];
 };
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
 

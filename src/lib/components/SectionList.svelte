@@ -97,7 +97,7 @@
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
 {:else if content.section === 'sales'}
-	<p class="note">{page.m.filter.salesNote}{#if content.sales.some((s) => s.sell.length > 1)} {page.m.filter.salesOptions}{/if}</p>
+	<p class="note">{[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)}</p>
 	<ul>
 		{#each content.sales as s (s.ref.id)}
 			<li>

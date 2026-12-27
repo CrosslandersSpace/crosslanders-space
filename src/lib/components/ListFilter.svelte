@@ -52,7 +52,8 @@
 	<summary>{f.title}</summary>
 	<!-- Made anew for every address: a choice that was taken back must not stay in a field. -->
 	{#key hrefWith({})}
-		<form class="search" role="search" aria-label={f.title} action={here} method="get">
+		<!-- What was found is below the form: the address leads there. -->
+		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
 			<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
 			<input
@@ -91,9 +92,9 @@
 {#if filter.active || filter.ignored}
 	{#if filter.ignored}<p>{m.search.ignored}</p>{/if}
 	{#if filter.tooLong}
-		<p id="filter-problem">{m.search.tooLong(MAX_TEXT)}</p>
+		<p id="found"><span id="filter-problem">{m.search.tooLong(MAX_TEXT)}</span></p>
 	{:else}
-		<p><Digits text={f.found(filter.found, filter.all)} {page} /></p>
+		<p id="found"><Digits text={f.found(filter.found, filter.all)} {page} /></p>
 		{#if filter.text}<p>{f.ways[filter.way]}: {filter.text}</p>{/if}
 		{#if filter.text && filter.way.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
 		{#if filter.found === 0}<p>{f.nothing} {m.search.nothingAdvice}</p>{/if}
