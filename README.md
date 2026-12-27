@@ -40,8 +40,10 @@ npm run release    # loading and publishing: shows its commands
 | --- | --- |
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
+| `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
+| `tools/editorial/` | The list of what editors have to read again |
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
@@ -86,9 +88,13 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
 - `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
 - Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
-- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors.
+- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors, see below.
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
+- `confirmed` of a text or a connection says whether the editors have a source for it. If not, the page says that it is not confirmed.
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
+- An article about the world and the story (`/guide/world`) can have steps, in an order and a number of its own. A section of a step is on the page only if the reader has chosen that step or a later one. What is not chosen is not looked up, so it is in no part of the answer; the articles are in no search. The title and the summary of an article, its sections without a step and the names of its steps are seen by everybody, and their editors have to keep them free of spoilers. IDs are seen too.
+- The pages make no chapter and no order of the story out of the data.
+- `npm run articles:review -- <package directory> [articles.json]` lists the parts of articles that an export changes. It prints IDs and codes only, and writes nothing.
 
 ## Rules of the import
 

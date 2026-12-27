@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { GUIDE_PLACES } from '../contracts/articles.ts';
-	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { GuideContent, ShownArticle } from '../server/editorial/guide.ts';
+	import type { GuideContent } from '../server/editorial/guide.ts';
 	import ArticleBlock from './ArticleBlock.svelte';
+	import ArticleState from './ArticleState.svelte';
 
 	/** The beginner guide: all places with their summaries, or one of them. `here`: its address without a choice. */
 	let { content, here, language, page }: { content: GuideContent; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
@@ -23,12 +23,6 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-{#snippet state(article: ShownArticle)}
-	<p class="note">
-		{m.translation[article.translation](LOCALE_NAMES[article.lang])} · {m.revision(article.revision)}
-	</p>
-{/snippet}
-
 {#if content.sample}<p class="note">{m.sample}</p>{/if}
 {#if content.place === null}
 	<h2>{m.choose}</h2>
@@ -58,7 +52,7 @@
 	<h2>{m.places[content.place]}</h2>
 	{#each content.places[0]!.articles as article (article.id)}
 		<h3 id={article.id} lang={article.lang}>{article.title}</h3>
-		{@render state(article)}
+		<ArticleState {article} {page} />
 		<ArticleBlock block={article.summary} lang={article.lang} {page} />
 		{#each article.sections ?? [] as section (section.id)}
 			<h4 id={section.id} lang={article.lang}>{section.title}</h4>

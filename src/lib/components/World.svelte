@@ -1,0 +1,57 @@
+<script lang="ts">
+	import type { WorldTopic } from '../contracts/articles.ts';
+	import { viewById } from '../contracts/views.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { WorldContent } from '../server/editorial/world.ts';
+	import ArticleBlock from './ArticleBlock.svelte';
+	import ArticleState from './ArticleState.svelte';
+
+	/** The world and the story: all articles with their summaries, or one of them as far as the reader wants to go. */
+	let { content, here, language, page }: { content: WorldContent; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	const m = $derived(page.m.articles);
+	const article = $derived(content.article);
+	const own = $derived(`${here}?article=${article?.id}`);
+	/** Where the facts about a topic are. */
+	const FACTS: Partial<Record<WorldTopic, 'G05' | 'G11'>> = { people: 'G05', places: 'G11' };
+	const topics = $derived(
+		content.article === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
+	);
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+{#if content.sample}<p class="note">{m.sample}</p>{/if}
+<p class="note">{m.worldNote}</p>
+{#if article === null || content.article === null}
+	{#each topics as { topic, articles, facts } (topic)}
+		<h2>{m.topic[topic]}</h2>
+		{#if facts}<p class="links"><a href="/{page.locale}/{facts.path}">{facts.title[language]}</a></p>{/if}
+		{#each articles as article (article.id)}
+			<h3 lang={article.lang}><a href="{here}?article={article.id}">{article.title}</a></h3>
+			<ArticleBlock block={article.summary} lang={article.lang} {page} />
+		{:else}
+			<p class="unknown">{m.none}</p>
+		{/each}
+	{/each}
+{:else}
+	<h2 id={article.id} lang={article.lang}>{article.title}</h2>
+	<ArticleState {article} {page} />
+	<ArticleBlock block={article.summary} lang={article.lang} {page} />
+	<!-- Before anything of the story. -->
+	{#if content.steps.length > 0}
+		<h3 id="how-far">{m.howFar}</h3>
+		<nav aria-labelledby="how-far">
+			<ul>
+				<li><a href={own} aria-current={content.step === null ? 'page' : undefined}>{m.noSpoilers}</a></li>
+				{#each content.steps as { id, title } (id)}
+					<li><a href="{own}&step={id}" aria-current={content.step === id ? 'page' : undefined} lang={article.lang}>{title}</a></li>
+				{/each}
+			</ul>
+		</nav>
+		<p class="note">{m.howFarNote}</p>
+	{/if}
+	{#each article.sections ?? [] as section (section.id)}
+		<h3 id={section.id} lang={article.lang}>{section.title}</h3>
+		{#each section.blocks as block (block.id)}<ArticleBlock {block} lang={article.lang} {page} />{/each}
+	{/each}
+	<p class="links"><a href={here}>{m.allArticles}</a></p>
+{/if}

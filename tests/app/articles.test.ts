@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import type { WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { factOf, fingerprintOf } from '../../src/lib/server/editorial/facts.ts';
-import { blocksToReview } from '../../src/lib/server/editorial/guide.ts';
+import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -13,8 +13,8 @@ import { elements, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en.articles;
-const [garden, draft] = sampleArticles as [Article, Article];
-const change = (over: (article: Article) => void, from = garden): Article => {
+const [garden, draft, tale] = sampleArticles as [GuideArticle, GuideArticle, WorldArticle];
+const change = <A extends Article = GuideArticle>(over: (article: A) => void, from = garden as Article as A): A => {
 	const copy = structuredClone(from);
 	over(copy);
 	return copy;
@@ -145,6 +145,7 @@ describe('the facts in an article', () => {
 	it('that no longer hold are listed for the editors', async () => {
 		const found = await blocksToReview(await sampleArticleSource.articles('G01'), createMemorySource(sample));
 		expect(found).toEqual([
+			{ article: 'sample-garden', block: 'sample-garden-first', because: 'name_gone' },
 			{ article: 'sample-garden', block: 'sample-garden-old', because: 'changed' },
 			{ article: 'sample-garden', block: 'sample-garden-gone', because: 'gone' }
 		]);
@@ -165,9 +166,9 @@ describe('a connection that the editors state', () => {
 describe('an article with a mistake', () => {
 	const block = (a: Article, kind: Block['kind']) => a.sections.flatMap((s) => s.blocks).find((b) => b.kind === kind) as never;
 	it('does not exist among the samples', () => {
-		for (const article of [garden, draft]) expect(problemsOf(article)).toEqual([]);
+		for (const article of [garden, draft, tale]) expect(problemsOf(article)).toEqual([]);
 	});
-	it.each<[string, (a: Article) => void]>([
+	it.each<[string, (a: GuideArticle) => void]>([
 		['id_used_twice', (a) => (a.sections[1]!.id = a.sections[0]!.id)],
 		['invalid_id', (a) => (a.id = 'Not An ID')],
 		['unknown_place', (a) => (a.place = 'moon' as never)],
@@ -191,5 +192,121 @@ describe('an article with a mistake', () => {
 		const { body } = await village([change((a) => (a.words[1]!.texts['sample-garden-first'] = ['<b>bold</b>']))]);
 		expect(elements(body, 'b')).toEqual([]);
 		expect(textOf(body)).toContain('bold');
+	});
+});
+
+describe('the world and the story', () => {
+	const w = MESSAGES.en.articles;
+	const at = (step?: string, locale = 'en') => `/${locale}/guide/world?article=sample-tale${step ? `&step=${step}` : ''}`;
+	/** What each step brings, in both languages. */
+	const PARTS = {
+		'sample-tale-one': ['Only who chose the first half', 'The middle of the sample', '前半を選んだ人だけ', '見本の中ほど', 'sample-tale-middle', 'sample-tale-guess', 'sample-tale-on"'],
+		'sample-tale-two': ['Only who chose all', 'The end of the sample', '最後まで選んだ人だけ', '見本の結び', 'sample-tale-end', 'sample-tale-last', 'sample-tale-who']
+	};
+	/** Everything that the server sends: the head, the text, every attribute, and the data of the page. */
+	const sent = async (address: string) => {
+		const { title, body, data } = await openPage(address);
+		const attributes = (e: typeof body): string => JSON.stringify(e.attributes) + e.children.map((c) => ('attributes' in c ? attributes(c) : '')).join('');
+		return title + textOf(body) + attributes(body) + JSON.stringify(data);
+	};
+
+	it.each(['en', 'ja', 'de'])('sends nothing of a step that was not chosen (%s)', async (locale) => {
+		for (const [address, hidden] of [
+			[`/${locale}/guide/world`, Object.values(PARTS).flat()],
+			[at(undefined, locale), Object.values(PARTS).flat()],
+			[at('sample-tale-one', locale), PARTS['sample-tale-two']]
+		] as const) {
+			const all = await sent(address);
+			for (const part of hidden) expect(all, `${address} ${part}`).not.toContain(part);
+		}
+		const everything = await sent(at('sample-tale-two', locale));
+		for (const ids of Object.values(PARTS)) for (const id of ids.slice(4)) expect(everything).toContain(id);
+	});
+	it('does not send the names in it either', async () => {
+		const name = 'Sample Resident';
+		const person = sample.texts.find((t) => t.ref.type === 'character' && t.ref.id === '3' && t.field === 'name' && t.locale === 'en')?.text ?? name;
+		expect(await sent(at('sample-tale-one'))).toContain(person);
+		for (const address of ['/en/guide/world', at()]) expect(await sent(address)).not.toContain(person);
+	});
+	it('has nothing of an article in a search', async () => {
+		for (const query of ['first half', 'middle of the sample', '前半', 'invented world', 'sample-tale']) {
+			for (const path of ['search', 'items']) {
+				const all = await sent(`/en/${path}?q=${encodeURIComponent(query)}`);
+				for (const part of Object.values(PARTS).flat()) expect(all.replaceAll(query, '')).not.toContain(part);
+				expect(all).not.toContain('article=sample-tale');
+			}
+		}
+	});
+	it('asks how far to go before anything of the story, and says that a step has the ones before it', async () => {
+		const text = textOf((await openPage(at('sample-tale-two'))).body);
+		const order = [w.howFar, 'Everybody can read this far.', 'The middle of the sample', 'The end of the sample'].map((part) => text.indexOf(part));
+		expect(order.every((n, i) => n > (order[i - 1] ?? 0))).toBe(true);
+		expect(text).toContain(w.howFarNote);
+	});
+	it('takes the steps from the article, however many there are', async () => {
+		for (const n of [0, 1, 5]) {
+			const steps = Array.from({ length: n }, (_, i) => `part-${i}`);
+			const article = change<WorldArticle>((a) => {
+				a.steps = steps;
+				a.sections = steps.map((step) => ({ id: `in-${step}`, step, blocks: [{ id: `text-${step}`, kind: 'text', confirmed: true, rests: [] }] }));
+				a.words = [{
+					...a.words[0]!,
+					titles: Object.fromEntries(steps.map((s) => [`in-${s}`, s])),
+					steps: Object.fromEntries(steps.map((s) => [s, `Up to ${s}`])),
+					texts: { 'sample-tale-summary': ['x'], ...Object.fromEntries(steps.map((s) => [`text-${s}`, [`Text of ${s}.`]])) }
+				}];
+			}, tale);
+			expect(problemsOf(article)).toEqual([]);
+			const open = (step?: string) => openPage(at(step), sampleReader, createArticleSource([article], true));
+			expect(textOf((await open()).body).includes(w.howFar)).toBe(n > 0);
+			for (const [i, step] of steps.entries())
+				expect(textOf((await open(step)).body).match(/Text of part-\d/g)).toEqual(steps.slice(0, i + 1).map((s) => `Text of ${s}`));
+		}
+	});
+	it('keeps the choice in the address of the other languages', async () => {
+		const { body } = await openPage(at('sample-tale-one'));
+		expect(elements(body, 'a').map((a) => a.attributes.href)).toContain(at('sample-tale-one', 'ja'));
+	});
+	it.each(['?article=none', '?article=sample-garden', '?article=', '?step=sample-tale-one', '?article=sample-tale&step=later', '?article=sample-tale&step=', '?article=sample-tale&page=2'])(
+		'has no page for %s',
+		async (query) => {
+			expect((await openPage(`/en/guide/world${query}`)).status).toBe(404);
+		}
+	);
+	it('answers for an article that is not approved as for none', async () => {
+		const secret = change<WorldArticle>((a) => (a.words[0]!.approval = 'draft'), tale);
+		const { status, body } = await openPage(at(), sampleReader, createArticleSource([secret]));
+		expect(status).toBe(404);
+		expect(textOf(body)).toBe(textOf((await openPage('/en/guide/world?article=none')).body));
+	});
+	it('says what is not confirmed, and that no order comes from the game', async () => {
+		const text = textOf((await openPage(at('sample-tale-one'))).body);
+		expect(text).toContain(`is in it. ${w.unconfirmed}`);
+		expect(text).toContain(w.storyNote);
+		expect(text).toContain(w.orderUnconfirmed);
+		expect(text).toContain(w.worldNote);
+		expect(textOf((await openPage(at())).body)).not.toContain(w.unconfirmed);
+		// Of the other article, whose editors are sure.
+		expect(textOf((await openPage('/en/guide/start?place=village')).body)).not.toContain(w.orderUnconfirmed);
+	});
+	it('makes no connection of quests out of the data', async () => {
+		const { articles, ...rest } = (await openPage('/en/guide/world', readerOf(sample))).data.content as { articles?: unknown; topics: { articles: unknown[] }[] };
+		expect(articles).toBeUndefined();
+		expect(rest.topics.flatMap((t) => t.articles)).toEqual([]);
+	});
+	it.each<[string, (a: WorldArticle) => void]>([
+		['unknown_step', (a) => (a.sections[1]!.step = 'other')],
+		['step_without_section', (a) => a.steps.push('more')],
+		['id_used_twice', (a) => (a.steps[1] = a.steps[0]!)],
+		['words_missing', (a) => delete a.words[0]!.steps!['sample-tale-one']],
+		['unknown_place', (a) => (a.topic = 'endings' as never)],
+		['not_said_whether_confirmed', (a) => delete (a.summary as { confirmed?: boolean }).confirmed]
+	])('does not show an article with a mistake in its steps (%s)', async (code, over) => {
+		const article = change<WorldArticle>(over, tale);
+		expect(problemsOf(article)).toContain(code);
+		expect(await createArticleSource([article]).articles('G14')).toEqual([]);
+	});
+	it('has no steps in the beginner guide', () => {
+		expect(problemsOf(change((a) => (a.sections[0]!.step = 'one')))).toContain('unknown_step');
 	});
 });

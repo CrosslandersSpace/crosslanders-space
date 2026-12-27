@@ -116,6 +116,8 @@ const ADDRESSES = [
 			'/guide/quests?kind=errand&linked=level&giver=3',
 			'/guide/quests?giver=999',
 			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
+			'/guide/world?article=sample-tale',
+			'/guide/world?article=sample-tale&step=sample-tale-two',
 			'/guide/quests?map=groups',
 			'/guide/quests?map=83',
 			'/guide/quests?map=88',
