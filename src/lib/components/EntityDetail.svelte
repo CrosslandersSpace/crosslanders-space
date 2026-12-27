@@ -3,6 +3,7 @@
 	import { sameSureness } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
+	import { aboutField } from '../gaps.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
@@ -20,6 +21,7 @@
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import RecordText from './RecordText.svelte';
 	import QuestConnections from './QuestConnections.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
@@ -41,9 +43,9 @@
 			entity.giftAccept !== null &&
 			(entity.giftAccept.direct.length > 0 || (entity.giftAccept.tags ?? []).length > 0)
 	);
-	const description = $derived(
-		page.textOf(entity, 'description') ?? page.textOf(entity, 'bio')
-	);
+	const about = $derived(aboutField(entity, page));
+	/** There is one, and no language can show it: that is not the same as none. */
+	const withheld = $derived(!about && 'withheld' in entity && entity.withheld?.some((field) => field === 'description' || field === 'bio'));
 	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
 	/** What a mount or an emote says about how to get it. */
@@ -91,7 +93,7 @@
 	});
 	/** In one sentence at the end, instead of a heading for each with the same words below it. */
 	const silent = $derived.by(() => {
-		const parts: [string, boolean][] = [[m.description, entity.type !== 'recipe' && !description]];
+		const parts: [string, boolean][] = [[m.description, entity.type !== 'recipe' && !about && !withheld]];
 		if (entity.type === 'item')
 			parts.push(
 				[m.acquisition, entity.acquisition.length === 0 && waysClaims.length === 0],
@@ -146,9 +148,12 @@
 
 {#if entity.type === 'recipe'}
 	<RecipeOptions recipe={entity} level={2} {page} />
-{:else if description}
+{:else if about}
 	<h2>{m.description}</h2>
-	<p><GameText word={description} {page} /></p>
+	<RecordText of={entity} field={about} {page} />
+{:else if withheld}
+	<h2>{m.description}</h2>
+	<p class="unknown">{m.unknown}</p>
 {/if}
 
 {#if entity.type === 'item'}
