@@ -41,6 +41,7 @@ const WORDS = new Set<string>([
 	...systems.EMPTY_CLAIM_STATES,
 	...systems.CLAIM_REASONS,
 	...systems.AMOUNT_UNITS,
+	...systems.STATED_RECIPIENTS,
 	...guidance.BETTER,
 	...guidance.CONDITIONS_READ,
 	...links.SOURCE_KINDS,

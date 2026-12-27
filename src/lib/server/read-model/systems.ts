@@ -63,7 +63,7 @@ const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials', 'announcements'
 
 /** An offering can have dozens of recipients: a list counts them, the page of the item names them. */
 export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & {
-	recipients: Claim<{ kinds: NonNullable<Offering[number]['recipients']['value']>['kinds']; count: number }>;
+	recipients: Claim<{ kinds: NonNullable<Offering[number]['recipients']['value']>['kinds']; count: number; stated?: NonNullable<Offering[number]['recipients']['value']>['stated'] }>;
 	suitability: Claim<{ minLevel: number | null; maxLevel: number | null }> | null;
 };
 export type SectionContent = { kind: 'section'; filter: Filter | null; paging: Paging; texts: PageTexts } & (
@@ -85,7 +85,7 @@ function mapClaim<A, B>(claim: Claim<A>, change: (value: A) => B): Claim<B> {
 export const offeringRow = (o: Offering[number]): OfferingRow => ({
 	settings: o.settings,
 	contribution: o.contribution,
-	recipients: mapClaim(o.recipients, ({ kinds, recipients }) => ({ kinds, count: recipients.length })),
+	recipients: mapClaim(o.recipients, ({ kinds, recipients, stated }) => ({ kinds, count: recipients.length, ...(stated && { stated }) })),
 	suitability: o.suitability && mapClaim(o.suitability, ({ minLevel, maxLevel }) => ({ minLevel, maxLevel }))
 });
 

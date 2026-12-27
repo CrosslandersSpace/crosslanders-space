@@ -246,6 +246,23 @@ describe('on the page', () => {
 		expect(text).not.toContain(m.numberHere('103'));
 	});
 
+	it('shows the level that a text gives beside the one of the settings, on the page and in the list', async () => {
+		const [offering] = sampleSystems['2'].offering!;
+		const recipients = {
+			state: 'candidate' as const,
+			value: { kinds: [], recipients: [], stated: { who: 'friend' as const, level: 6 } },
+			reasons: ['recipient_only_stated_in_a_text' as const, 'stated_level_differs_from_setting' as const]
+		};
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
+		const own = { ...offering!, recipients };
+		const offerings = [{ ref: { type: 'item' as const, id: '101' }, variants: [offeringRow(own)] }];
+		for (const { text } of [
+			await words('OfferingFacts', { offering: own, page }),
+			await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page })
+		])
+			for (const said of [m.statedFor.friend(6), m.minLevel(4), m.reason.stated_level_differs_from_setting]) expect(text).toContain(said);
+	});
+
 	it('an offering to nobody that is stated has no count of 0', async () => {
 		const [offering] = sampleSystems['2'].offering!;
 		const none = { state: 'candidate' as const, value: { kinds: ['player' as const], count: 0 }, reasons: ['no_recipient_in_config' as const] };

@@ -204,6 +204,7 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - What the export calls connections is on the pages already, so it is only checked.
 - How the game itself has placed furniture in its set pieces is a count and always a candidate. It never reads as a rule or as something that players can do.
 - What the game client does with a value (the checks before something is handed in to a tournament, the points of an offering on its screen, the tests of a tutorial) is said as that: no rule of the server. The checks come all together or not at all, and a tutorial is confirmed only when every test was read. null means that nobody has read it.
+- Where only a text of the game says for whom an offering is, the page says that. If its level is not the one of the settings, both are shown and nothing is corrected. The level that seems to give an emote is joined to it by names alone: always a candidate, else the package is held.
 
 ### Sources, uses and stations
 

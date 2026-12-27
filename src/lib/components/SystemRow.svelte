@@ -71,7 +71,8 @@
 				{#if o.recipients.value}
 					{[
 						o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(page.m.search.between),
-						o.recipients.value.count > 0 ? m.recipientCount(o.recipients.value.count) : ''
+						o.recipients.value.count > 0 ? m.recipientCount(o.recipients.value.count) : '',
+						o.recipients.value.stated ? m.statedFor[o.recipients.value.stated.who](o.recipients.value.stated.level) : ''
 					]
 						.filter((w) => w !== '')
 						.join(' · ') || page.m.gap.not_given}
