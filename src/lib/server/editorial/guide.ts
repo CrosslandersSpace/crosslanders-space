@@ -50,7 +50,8 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 	const unique = (refs: EntityRef[]) => [...new Map(refs.map((r) => [entityKey(r), r])).values()];
 	const records = new Map((await source.entities(unique(facts.map((f) => f.about)))).map((e) => [entityKey(e), e]));
 	const named = unique([...terms, ...blocks.flatMap((b) => (b.kind === 'quest_connection' ? [b.from, b.to] : []))]);
-	const known = new Set([...records.keys(), ...(await source.facts(named)).map((f) => entityKey(f.ref))]);
+	// `facts` would leave out what there is nothing to know about.
+	const known = new Set([...records.keys(), ...(await source.resultFacts(named)).map((f) => entityKey(f.ref))]);
 	const values = new Map(
 		facts.flatMap((f) => {
 			const record = records.get(entityKey(f.about));

@@ -20,10 +20,11 @@ import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
+import { ENTITY_TYPES } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
-import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
-import { noArticles } from '../../src/lib/server/editorial/source.ts';
+import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
@@ -247,6 +248,13 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
 					expect(map === null).toBe(quest === '999999');
 				}
+			// Things of every type can be named in an article.
+			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
+			const article = structuredClone(sampleArticles[0]!);
+			article.words[0]!.texts['sample-garden-first'] = named.map((term) => ({ term }));
+			article.words = article.words.slice(0, 1);
+			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
+			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
 	});
