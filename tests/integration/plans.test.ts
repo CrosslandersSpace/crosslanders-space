@@ -107,6 +107,7 @@ describe('a large release', () => {
 			expect(page).toMatchObject({ entity: { backlinks: [{ kind: 'quest', total: AIMED }] } });
 			await readPage(source, view('I02V'), '1', 'de');
 			await readPage(source, view('G03'), '10001', 'de');
+			expect(await readPage(source, view('I03V'), null, 'de')).toMatchObject({ kind: 'records' });
 		});
 		expect(wholeTables(found), outline(found)).toEqual([]);
 		expect(indexes(found)).toContain('reference_target');
