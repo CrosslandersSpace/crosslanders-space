@@ -23,8 +23,8 @@ describe('I02V one item', () => {
 	it('I02V-T: a direct use, a use through a condition and the condition itself look different', async () => {
 		const reed = await openMain('/en/items/101');
 		const uses = lines(reed);
-		expect(uses).toContain(`Round lamp – ${m.item.needs.craft('×4')}`);
-		expect(uses).toContain(`Long bench – ${m.item.needs.craft('×5')} (${m.meetsCondition})`);
+		expect(uses).toContain(`Round lamp – ${m.item.needs.craft('×4')} · ${m.item.recipe}: Round lamp`);
+		expect(uses).toContain(`Long bench – ${m.item.needs.craft('×5')} (${m.meetsCondition}) · ${m.role.any}: Earths · ${m.item.recipe}: Long bench`);
 		expect(uses.some((l) => l.startsWith(`${m.preference.like}: Olda`) && l.includes(m.meetsCondition))).toBe(true);
 		const lamp = await openMain('/en/items/103');
 		expect(lines(lamp)).toContain(`Something earthen – ${m.quantityUnknown} (${m.meetsCondition})`);

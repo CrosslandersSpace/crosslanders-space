@@ -108,12 +108,14 @@ describe('R04 and R12 tags in a line', () => {
 		const line = elements(page, 'div').find((d) => flat(d).startsWith(m.search.kinds.decor_category))!;
 		expect(flat(line)).toContain(`Gift ${m.sameTags(2)} / Lights`);
 		const details = elements(line, 'details')[0]!;
+		// A mark that follows stands apart from it.
+		expect(flat(await open('/en/items/120'))).not.toMatch(/\S·/);
 		expect(all(details, 'summary')).toEqual([m.namelessLabels(2, true)]);
-		for (const n of [73, 74]) expect(flat(details)).toContain(m.namelessLabel(n));
+		expect(flat(details)).toContain(m.labelNumbers('73, 74'));
 	});
 	it('call a single one by its number', async () => {
 		const page = await open('/en/items/132', change((p) => itemOf(p, '132').classification.splice(2, 1)));
-		expect(flat(page)).toContain(`Gift ${m.sameTags(2)} / ${m.namelessLabel(74)} / Lights`);
+		expect(flat(page)).toContain(`Gift ${m.sameTags(2)} / ${m.unnamedLabel(74)} / Lights`);
 	});
 });
 

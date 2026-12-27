@@ -138,8 +138,11 @@ const en = {
 	/** Behind a name that several tags of the game have. */
 	sameTags: (n: number) => `(${n} tags)`,
 	/** `more`: names stand before it. */
-	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a name`,
-	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a name`,
+	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a confirmed name`,
+	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a confirmed name`,
+	/** Which ones they are. A number of a label holds for one version of the data. */
+	labelNumbers: (numbers: string) => `Their numbers in this version of the data: ${numbers}`,
+	unnamedLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
@@ -481,6 +484,8 @@ const ja: Messages = {
 	sameTags: (n) => `(タグ${n}件)`,
 	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
 	namelessLabels: (n, more) => `${more ? 'ほか、' : ''}名称未確認${n}件`,
+	labelNumbers: (numbers) => `現在のデータでの番号: ${numbers}`,
+	unnamedLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
