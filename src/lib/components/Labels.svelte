@@ -1,11 +1,31 @@
+<!-- No space at the end: a bracket can follow. -->
 <script lang="ts">
 	import type { LabelRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import GameText from './GameText.svelte';
 
-	let { labels, page }: { labels: LabelRef[]; page: PageContext } = $props();
+	/**
+	 * Labels of the game in a line. Several with one name have it once, and those without a name are counted, with their
+	 * numbers behind an opening part: so this cannot stand inside a `<p>`. `conditions`: they are what a condition asks for.
+	 */
+	let { labels, conditions = false, page }: { labels: LabelRef[]; conditions?: boolean; page: PageContext } = $props();
+	const m = $derived(page.m);
+	const words = $derived(labels.map((l) => page.labelOf(l)));
+	const isNameless = (word: (typeof words)[number]) => 'text' in word && !!word.nameless;
+	const nameless = $derived(words.filter(isNameless));
+	/** A single one takes no more room with its number than without. */
+	const counted = $derived(nameless.length > 1);
+	const named = $derived(
+		[...Map.groupBy(words.filter((w) => !counted || !isNameless(w)), (w) => ('text' in w ? JSON.stringify([w.text, w.fallback]) : w)).values()].map((same) => ({
+			word: same[0]!,
+			count: same.length
+		}))
+	);
 </script>
 
-{#each labels as l, i (i)}{i > 0 ? ' / ' : ''}<GameText word={page.labelOf(l)} {page} />{:else}<span class="unknown"
-		>{page.m.gap.not_given}</span
-	>{/each}
+{#each named as { word, count }, i (i)}{i > 0 ? ' / ' : ''}<GameText {word} {page} />{#if count > 1}{` ${m.sameTags(count)}`}{/if}{/each}{#if counted}
+	<details class="names">
+		<summary>{(conditions ? m.namelessConditions : m.namelessLabels)(nameless.length, named.length > 0)}</summary>
+		{#each nameless as word, i (i)}{i > 0 ? ' / ' : ''}<GameText {word} {page} />{/each}
+	</details>
+{/if}{#if labels.length === 0}<span class="unknown">{m.gap.not_given}</span>{/if}

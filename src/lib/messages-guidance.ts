@@ -6,6 +6,8 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 export const guidanceEn = {
 	/** What a record without a name is called. */
 	tutorial: (id: string) => `Tutorial ${id}`,
+	/** `begin`: of its first text. */
+	tutorialNamed: (begin: string, id: string) => `“${begin}” – Tutorial ${id}`,
 	announcement: (id: string) => `Announcement ${id}`,
 	notRead: (titles: string) => `Not read from the game files yet: ${titles}. ${statesEn.notNone}`,
 	/** Above what is still missing on a page. */
@@ -53,7 +55,7 @@ export const guidanceEn = {
 	playerRequirements: 'what a player needs to take part',
 	tutorials:
 		'Texts of the tutorials, by step and by what the game is played with. For which of these a text is was inferred.',
-	untitled: 'The tutorials have no titles here. The numbers are those of this site.',
+	untitled: 'The tutorials have no titles here. The words in quotation marks are the beginning of the first text of each. The numbers are those of this site.',
 	texts: 'Texts',
 	step: (n: number) => `Step ${n}`,
 	message: (n: number) => `Text ${n}`,
@@ -79,6 +81,7 @@ export type GuidanceMessages = typeof guidanceEn;
 
 export const guidanceJa: GuidanceMessages = {
 	tutorial: (id) => `チュートリアル ${id}`,
+	tutorialNamed: (begin, id) => `「${begin}」 – チュートリアル ${id}`,
 	announcement: (id) => `告知 ${id}`,
 	notRead: (titles) => `ゲームデータからまだ読み取っていない項目: ${titles}。${statesJa.notNone}`,
 	open: '分かっていないこと',
@@ -118,7 +121,7 @@ export const guidanceJa: GuidanceMessages = {
 	playerRequirements: '参加に必要な条件',
 	tutorials:
 		'チュートリアルの文章を、手順と操作方法ごとに示します。どの操作方法向けかは推定です。',
-	untitled: 'ここではチュートリアルに題名がありません。番号はこのサイトのものです。',
+	untitled: 'ここではチュートリアルに題名がありません。「」内は、それぞれの最初の文章の冒頭です。番号はこのサイトのものです。',
 	texts: '文章',
 	step: (n) => `手順${n}`,
 	message: (n) => `文章${n}`,

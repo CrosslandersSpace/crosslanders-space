@@ -32,12 +32,18 @@ const village = (articles: Article[], locale = 'en', reader = sampleReader) =>
 	openPage(`/${locale}/guide/start?place=village`, reader, createArticleSource(articles, true));
 
 describe('the beginner guide', () => {
-	it('has its places in the decided order, also those without an article', async () => {
+	it('has its places in the decided order, and names those without an article once', async () => {
 		const { body } = await openPage('/en/guide/start');
 		const list = elements(body, 'ol')[0]!;
 		const links = elements(list, 'a').map((a) => a.attributes.href).filter((h) => h?.includes('place='));
-		expect(links).toEqual(GUIDE_PLACES.map((p) => `/en/guide/start?place=${p}`));
-		expect(textOf(list).split(m.none)).toHaveLength(GUIDE_PLACES.length);
+		const written = GUIDE_PLACES.filter((p) => links.includes(`/en/guide/start?place=${p}`));
+		expect(written.length).toBeGreaterThan(0);
+		expect(links).toEqual(written.map((p) => `/en/guide/start?place=${p}`));
+		const open = GUIDE_PLACES.filter((p) => !written.includes(p)).map((p) => m.places[p]);
+		expect(textOf(body).split(m.noneAbout(open.join(', ')))).toHaveLength(2);
+		expect(textOf(body)).not.toContain(m.none);
+		// Their addresses are there all the same.
+		expect(textOf((await openPage(`/en/guide/start?place=${GUIDE_PLACES.find((p) => !written.includes(p))}`)).body)).toContain(m.none);
 	});
 	it('begins with the summary, and keeps the rest for the page of the place', async () => {
 		const start = await openPage('/en/guide/start');
@@ -52,7 +58,8 @@ describe('the beginner guide', () => {
 		expect(textOf((await openPage('/en/guide/start')).body)).toContain(m.sample);
 		const real = await openPage('/en/guide/start', readerOf(sample));
 		expect(textOf(real.body)).not.toContain('sample of an article');
-		expect(textOf(elements(real.body, 'ol')[0]!).split(m.none)).toHaveLength(GUIDE_PLACES.length + 1);
+		expect(textOf(real.body).split(m.none)).toHaveLength(2);
+		expect(textOf(real.body)).not.toContain(m.choose);
 		expect(await noArticles.articles('G01')).toEqual([]);
 	});
 	it('names things in the language of the reader and marks the language of every part', async () => {

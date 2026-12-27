@@ -7,6 +7,7 @@ import {
 	QUEST_KINDS,
 	USES,
 	type EntityRef,
+	type ItemUse,
 	type Target,
 	type TextRow,
 	type WebItem,
@@ -15,7 +16,7 @@ import {
 	type WithheldTexts
 } from '../../contracts/web.ts';
 import type { BacklinkGroups, CharacterPage, CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
-import type { Backlink, Backlinks, CharacterDetail, Cut, ItemDetail, ProgressionOutline, QuestDetail, Window } from './source.ts';
+import type { Backlink, Backlinks, CharacterDetail, CollectionOutline, Cut, ItemDetail, Made, ProgressionOutline, QuestDetail, Window } from './source.ts';
 
 /* How lists are ordered, grouped and cut into pages, wherever the records come from. */
 
@@ -24,6 +25,8 @@ export const RECORDS_PER_PAGE = 10;
 /** Of a list of short entries. */
 export const ROWS_PER_PAGE = 50;
 const OFFERS_PER_PAGE = 100;
+/** With all that stands inside the cards of a page. */
+const COLLECTIONS_PER_PAGE = 70;
 export const RELATIONS_PER_PAGE = 50;
 /** An errand takes many lines. */
 export const ERRANDS_PER_PAGE = 20;
@@ -145,6 +148,42 @@ export function sliceShops<Shop extends { stock: { length: number } }>(
 	return rows ? { rows, paging: { page, pages: pages.length } } : null;
 }
 
+/** Merchants with a name first, as in the list of people. Whoever cuts the list or links into it takes this order. */
+export const namedShopsFirst = <Shop extends { named: boolean }>(shops: Shop[]): Shop[] => [...shops.filter((s) => s.named), ...shops.filter((s) => !s.named)];
+
+/** What stands in the list of collections as one card, with all that stands inside it. */
+export type CollectionCard = { id: string; parts: CollectionCard[] };
+/** `part`: what has to be opened on that page to see it, a group inside a category. */
+export type CollectionSpot = { page: number; part: string | null };
+/**
+ * The list of collections: a group stands inside its category and a set inside its group. What belongs to nothing that
+ * is there has a card of its own. Whoever links into the list asks here for the place.
+ */
+export function collectionCards(all: CollectionOutline[]): { pages: CollectionCard[][]; spots: Map<string, CollectionSpot> } {
+	const kinds = new Map(all.map((c) => [c.id, c.kind]));
+	const aboveOf = ({ kind, categories, groups }: CollectionOutline) => {
+		const above = kind === 'group' ? (['category', categories] as const) : kind === 'set' ? (['group', groups] as const) : null;
+		return above?.[1]?.flatMap((t) => (t.state === 'resolved' && kinds.get(t.ref.id) === above[0] ? t.ref.id : []))[0] ?? null;
+	};
+	const inside = Map.groupBy(all, aboveOf);
+	const cardOf = ({ id }: CollectionOutline): CollectionCard => ({ id, parts: (inside.get(id) ?? []).map(cardOf) });
+	const sizeOf = (card: CollectionCard): number => 1 + card.parts.reduce((n, part) => n + sizeOf(part), 0);
+	const cards = (inside.get(null) ?? []).map(cardOf).map((card) => ({ ...card, stock: { length: sizeOf(card) } }));
+	const pages: CollectionCard[][] = [];
+	const spots = new Map<string, CollectionSpot>();
+	for (let page = 1; ; page++) {
+		const found = sliceShops(cards, page, { offers: COLLECTIONS_PER_PAGE });
+		if (!found) return { pages, spots };
+		pages.push(found.rows.map(({ id, parts }) => ({ id, parts })));
+		const place = (card: CollectionCard, part: string | null, top: boolean) => {
+			const own = !top && kinds.get(card.id) === 'group' ? card.id : part;
+			spots.set(card.id, { page, part: own });
+			for (const one of card.parts) place(one, own, false);
+		};
+		for (const card of found.rows) place(card, null, true);
+	}
+}
+
 /** The page of a relation list that is asked for: only the list named in the address leaves its first page. */
 const pageIn = (key: string, { list, page }: Window) => (key === list ? page : 1);
 const cut = <Row>(all: Row[], key: string, window: Window): Cut<Row> => {
@@ -197,7 +236,7 @@ function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Windo
 }
 /** On which page of the list of all shops those of one merchant are. */
 function shopPlaces(outline: NonNullable<Backlinks['shops']>): BacklinkGroups['shops'] {
-	const all = outline.map((s) => ({ ...s, stock: { length: s.offers } }));
+	const all = namedShopsFirst(outline).map((s) => ({ ...s, stock: { length: s.offers } }));
 	const places: BacklinkGroups['shops'] = [];
 	if (!all.some((s) => s.own)) return places;
 	for (let page = 1; ; page++) {
@@ -253,7 +292,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 }
 
 /** null: the address names a list or a page that the item does not have. */
-export function itemPage({ rest, acquisition, uses, ...links }: ItemDetail, window: Window): ItemPage | null {
+export function itemPage({ rest, acquisition, uses, makes = [], ...links }: ItemDetail, window: Window): ItemPage | null {
 	const group = <Kind extends string, Row>(prefix: string, kinds: readonly Kind[], cuts: Partial<Record<Kind, Cut<Row>>>) =>
 		kinds.flatMap((kind): (RelationGroup<Kind, Row> | null)[] => {
 			const found = cuts[kind];
@@ -265,15 +304,36 @@ export function itemPage({ rest, acquisition, uses, ...links }: ItemDetail, wind
 	const got = group('get', ACQUISITION_METHODS, acquisition);
 	const used = group('use', USES, uses);
 	const groups = [...got, ...used];
-	const found = backlinkGroups(links, window);
+	// What the uses have already leads to its recipe from there. Only the others need a list of their own.
+	const backlinks = { ...links.backlinks };
+	for (const kind of ['recipe', 'building'] as const) {
+		const others = makes.filter((o) => o.kind === kind && !o.listed).map(({ ref, state, condition }): Backlink => ({ ref, state, condition, at: null }));
+		if (others.length > 0) backlinks[kind] = cut(others, `in-${kind}`, window);
+	}
+	const found = backlinkGroups({ ...links, backlinks }, window);
 	if (!found || groups.includes(null)) return null;
 	if (window.list === null ? window.page !== 1 : !found.named && !groups.some((g) => g?.key === window.list)) return null;
 	return {
 		...rest,
 		acquisition: got.filter((g) => g !== null),
 		uses: used.filter((g) => g !== null),
+		makes: madeBy(uses.craft?.rows ?? [], makes),
 		backlinks: found.backlinks,
 		shops: found.shops
+	};
+}
+
+/** What the uses shown on this page belong to, and how many of all uses do. */
+function madeBy(rows: ItemUse[], makes: Made[]): ItemPage['makes'] {
+	const listed = makes.filter((o) => o.listed);
+	if (listed.length === 0) return null;
+	const shown = new Set(rows.flatMap((u) => (u.target.state === 'resolved' ? entityKey(u.target.ref) : [])));
+	return {
+		recipes: listed.filter((o) => o.kind === 'recipe').length,
+		buildings: listed.filter((o) => o.kind === 'building').length,
+		rows: listed.flatMap(({ ref, kind, output, state, condition }) =>
+			output && output !== 'not_shown' && shown.has(entityKey(output)) ? [{ ref, kind, product: output.id, state, condition }] : []
+		)
 	};
 }
 

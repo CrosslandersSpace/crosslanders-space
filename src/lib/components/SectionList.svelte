@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { legendOf, sameSureness, type Sureness } from '../claims.ts';
+	import { legendOf, sameSureness, saysNoWay, type Sureness } from '../claims.ts';
 	import { hasGaps } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
@@ -52,6 +52,7 @@
 			{ title: m.acquisition, said: legendOf(all.flatMap((s) => [...(s.emote ?? []), ...(s.mount ?? [])]).map((e) => e.acquisition)) }
 		];
 	});
+	const leftOut = $derived('rows' in content && content.section === 'emotes' && content.rows.some((r) => r.systems.emote?.some((e) => saysNoWay(e, said))));
 	/** Names that several rows of this page have. */
 	const twins = $derived.by(() => {
 		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : content.section === 'sales' ? content.sales : [];
@@ -96,6 +97,7 @@
 {#if note}<p class="note">{m.notes[note]}</p>{/if}
 {#each more.filter((w) => w !== '') as words (words)}<p class="note">{words}</p>{/each}
 {#each lines as line, i (i)}<Legend {...line} {page} />{/each}
+{#if leftOut}<p class="note">{m.withoutLine(m.acquisition)}</p>{/if}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
 {:else if content.section === 'sales'}

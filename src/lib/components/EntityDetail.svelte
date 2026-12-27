@@ -7,6 +7,7 @@
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
 	import { aimUnknown, countSame, joinRows, listMarks, listsTwice, onlyValues, quantityText, type JoinedRow } from '../display.ts';
+	import { aimInHint, languageOf, type Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
@@ -197,6 +198,18 @@
 			: []
 	);
 	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? null) : null);
+	const makes = $derived(entity.type === 'item' ? (entity.makes?.rows ?? []) : []);
+	/** Why there is none is not said, so it does not tell two lines apart. */
+	const shownMerchant = ({ merchant }: { merchant: Target }): Target => (merchant.state === 'resolved' ? merchant : { state: 'not_given' });
+	const recipesOf = (product: string) => makes.filter((r) => r.kind === 'recipe' && r.product === product);
+	/** What its recipe or its building says of the material, without which one it is: so that equal lines stay equal. */
+	const madeWith = (target: Target) =>
+		target.state !== 'resolved' ? [] : makes.filter((r) => r.product === target.ref.id).map(({ kind, state, condition }) => ({ kind, state, condition }));
+	/** The condition of all of them that have one, which is then said once. */
+	const sharedTags = $derived.by(() => {
+		const all = makes.flatMap((r) => (r.condition?.kind === 'condition' && r.condition.tags?.length ? [r.condition.tags] : []));
+		return all.length > 1 && all.every((tags) => JSON.stringify(tags) === JSON.stringify(all[0])) ? all[0]! : null;
+	});
 	/** Then it is said once above the entries. */
 	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
 	/** What a number counts stands beside it; a missing one is only that. */
@@ -229,12 +242,18 @@
 {/snippet}
 
 <!-- Different things with one name. Each stays within reach by its number. -->
-{#snippet sameNamed(twins: JoinedRow<unknown>['twins'])}
+<!-- `word`: of what is made, for those who hear the links alone. -->
+{#snippet recipeLinks(id: string, word: Word)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
+	{#each recipesOf(id) as { ref } (ref.id)}· <a href={page.pathOf(ref)}>{m.item.recipe}<span class="raw">: <span lang={languageOf(word, page.locale)}>{word.text}</span></span></a>{/each}
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{/snippet}
+{#snippet sameNamed(twins: JoinedRow<unknown>['twins'], recipes = false)}
 	{#if twins.length > 0}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
 		<p class="note">
 			{m.item.sameNamed(twins.length)}:
-			{#each twins as { target, count }, i (target.ref.id)}{i > 0 ? m.search.between : ''}<a href={page.pathOf(target.ref)}>{target.ref.id}</a>{#if count > 1}{` ${m.sameEntries(count)}`}{/if}{/each}
+			{#each twins as { target, count }, i (target.ref.id)}{i > 0 ? m.search.between : ''}<a href={page.pathOf(target.ref)}>{target.ref.id}</a>{#if count > 1}{` ${m.sameEntries(count)}`}{/if}{#if recipes}{@render recipeLinks(target.ref.id, { text: target.ref.id, fallback: null, ours: true })}{/if}{/each}
 		</p>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/if}
@@ -253,9 +272,9 @@
 {#if entity.type === 'item'}
 	<ItemTexts item={entity} description={about ? (page.textOf(entity, about)?.text ?? null) : null} {page} />
 	{#if classes.length > 0}
-		<p>
+		<div class="line">
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
-		</p>
+		</div>
 	{/if}
 	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
 	<PageParts
@@ -303,8 +322,14 @@
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
 		{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
+		{#if group.kind === 'craft' && entity.makes}
+			<p class="note"><Digits text={m.item.makes(entity.makes.recipes, entity.makes.buildings)} {page} /></p>
+			{#if sharedTags}
+				<div class="note line">{m.item.sharedCondition}<Tags tags={sharedTags} inline {page} /></div>
+			{:else if entity.makes.rows.some((r) => r.condition?.kind === 'condition')}<p class="note">{m.item.ownCondition}</p>{/if}
+		{/if}
 		<ul>
-			{#each joinRows(group.rows, 'target', nameOf) as { row: u, count, twins }, i (i)}
+			{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, count, twins }, i (i)}
 				<li>
 					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 					<TargetLink target={u.target} {page} />
@@ -313,7 +338,18 @@
 					{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
 					{#if u.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
-					{@render sameNamed(twins)}
+					{#each u.made as { kind, state, condition }, j (j)}
+						{#if kind === 'building'}· {m.item.building}{/if}
+						{#if condition?.kind === 'choice'}
+							· {m.amongOptions(condition.options)}
+						{:else if condition && !(sharedTags && condition.kind === 'condition' && condition.tags?.length)}
+							{#if condition.kind === 'target'}({m.conditional}){:else if !condition.tags?.length}· {m.condition}{/if}
+							<Tags tags={condition.tags} inline {page} />
+						{/if}
+						{#if state && state !== 'confirmed_source'}<ClaimState claim={{ state, reasons: [] }} {page} />{/if}
+					{/each}
+					{#if group.kind === 'craft' && u.target.state === 'resolved' && twins.length === 0}{@render recipeLinks(u.target.ref.id, page.wordOf(u.target.ref) ?? { text: u.target.ref.id, fallback: null, ours: true })}{/if}
+					{@render sameNamed(twins, group.kind === 'craft')}
 				</li>
 			{/each}
 		</ul>
@@ -375,8 +411,8 @@
 		<section class="card">
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
-			<!-- "Target: target not confirmed" would say it twice. -->
-			{#if !onlyValues(o)}<p>{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></p>{/if}
+			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
+			{#if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
 			<ObjectiveValues objective={o} {page} />
 			{#if o.matches && o.matches.total > 0}
 				<h4 id={o.matches.key}>{m.matches} <Digits text={`(${o.matches.total})`} {page} /></h4>

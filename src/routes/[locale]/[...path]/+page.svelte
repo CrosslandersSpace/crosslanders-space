@@ -38,6 +38,7 @@
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
+	import type { ListedCollection } from '../../../lib/server/read-model/read.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -64,7 +65,8 @@
 	/** What the reader can note something about here. */
 	const noted = $derived(content.kind === 'entity' && isRecordType(content.entity.type) ? { type: content.entity.type, id: content.entity.id } : null);
 	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
-	const marked = $derived(content.kind === 'records' && content.records.some((r) => r.type === 'collection' && r.items?.some((t) => t.state === 'resolved')));
+	const hasItems = (c: ListedCollection): boolean => (c.items ?? []).some((t) => t.state === 'resolved') || c.parts.some(hasItems);
+	const marked = $derived(content.kind === 'records' && content.records.some((r) => r.type === 'collection' && hasItems(r)));
 	const shops = $derived(content.kind === 'records' ? joinShops(content.records.filter((r) => r.type === 'shop')) : []);
 	const from = $derived(readBack(address.url.searchParams));
 	const levelLinks = $derived(

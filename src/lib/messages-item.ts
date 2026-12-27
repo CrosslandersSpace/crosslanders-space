@@ -15,6 +15,14 @@ export const itemEn = {
 	sameNamed: (n: number) => `${n} with this name, by their number on this site`,
 	forPieces: (amount: string) => `for ${amount} of it`,
 	merchant: 'Merchant',
+	/** A link behind what is made. */
+	recipe: 'Recipe',
+	building: 'as material for the building',
+	/** Above what is made with it. */
+	makes: (recipes: number, buildings: number) =>
+		`${[...(recipes > 0 ? [`Recipes on this site: ${recipes}`] : []), ...(buildings > 0 ? [`buildings: ${buildings}`] : [])].join(', ')}, counted over all pages of this list. For an entry without a link to a recipe, this site has none.`,
+	sharedCondition: 'Where an entry is listed as meeting a condition and leads to a recipe or is a building, that takes anything that meets this condition',
+	ownCondition: 'Where a condition follows, the recipe or the building takes anything that meets it. This item is listed as one that does.',
 	/** Links to lists that are narrowed to the name of this item. */
 	find: {
 		offer: 'Compare the merchants that offer it',
@@ -39,6 +47,12 @@ export const itemJa: typeof itemEn = {
 	sameNamed: (n) => `同じ名称のもの${n}件(このサイトでの番号)`,
 	forPieces: (amount) => `受け取る数 ${amount}`,
 	merchant: '商人',
+	recipe: 'レシピ',
+	building: '建築物の材料',
+	makes: (recipes, buildings) =>
+		`${[...(recipes > 0 ? [`このサイトのレシピ: ${recipes}件`] : []), ...(buildings > 0 ? [`建築物: ${buildings}件`] : [])].join('、')}(この一覧の全ページの合計)。レシピへのリンクがない項目は、このサイトにレシピがありません。`,
+	sharedCondition: '条件に合うものとして掲載している項目のうち、レシピへのリンクがあるものと建築物は、次の条件に合うものを材料にします',
+	ownCondition: '条件が付いているレシピや建築物は、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	find: {
 		offer: 'これを取り扱う商人を比べる',
 		cost: 'これで支払える商人をすべて見る',

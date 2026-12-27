@@ -9,8 +9,9 @@
 	 * What the reader has noted as no and, in a list of its own, what nothing is noted about. The second is no list of
 	 * what is missing: the site does not know that. `collection`: only of the collection that this stands in, with how
 	 * many of its members are left out because their name is not for readers. The page has said all about records before.
+	 * `level`: of the headings.
 	 */
-	let { collection = null, page }: { collection?: { id: string; uncounted: number } | null; page: PageContext } = $props();
+	let { collection = null, level = 3, page }: { collection?: { id: string; uncounted: number } | null; level?: 3 | 4; page: PageContext } = $props();
 	const r = $derived(page.m.records);
 	const t = $derived(r.open);
 	const id = $derived(collection ? `open-${collection.id}` : 'open');
@@ -46,9 +47,9 @@
 	<!-- Without the names there are no lists, so they wait for them. -->
 	<div data-part="lists" hidden={!collection}>
 		{#if !collection}<p class="note">{t.note}</p>{/if}
-		<h3 id="{id}-no" data-part="title-no">{t.no('')}</h3>
+		<svelte:element this={`h${level}`} id="{id}-no" data-part="title-no">{t.no('')}</svelte:element>
 		<RecordRows part="no" label="{id}-no" {page} />
-		<h3 id="{id}-none" data-part="title-none">{t.none('')}</h3>
+		<svelte:element this={`h${level}`} id="{id}-none" data-part="title-none">{t.none('')}</svelte:element>
 		{#if !collection}<p class="note">{t.noneNote}</p>{/if}
 		<RecordRows part="none" label="{id}-none" {page} />
 		<ul class="note" data-part="left"></ul>

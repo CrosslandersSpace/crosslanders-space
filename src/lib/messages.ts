@@ -135,6 +135,11 @@ const en = {
 	listedTwice: 'A reward that stands here twice is listed twice in the game files. Whether a player gets both is not confirmed.',
 	/** Behind an entry that stands for several with nothing to tell them apart. */
 	sameEntries: (n: number) => `(${n} entries, all the same here)`,
+	/** Behind a name that several tags of the game have. */
+	sameTags: (n: number) => `(${n} tags)`,
+	/** `more`: names stand before it. */
+	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a name`,
+	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a name`,
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
@@ -169,7 +174,7 @@ const en = {
 		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
 		group: 'Group',
 		category: 'Category',
-		grant: 'When this reward is given is not confirmed.'
+		grant: 'When the rewards here are given is not confirmed.'
 	},
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
@@ -473,6 +478,9 @@ const ja: Messages = {
 	entryNumber: (n) => `(${n}件目)`,
 	listedTwice: '同じ報酬が2回出てくる場合は、ゲームデータに2回登録されています。両方もらえるかどうかは未確認です。',
 	sameEntries: (n) => `(${n}件。ここでは違いが分かりません)`,
+	sameTags: (n) => `(タグ${n}件)`,
+	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
+	namelessLabels: (n, more) => `${more ? 'ほか、' : ''}名称未確認${n}件`,
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
@@ -504,7 +512,7 @@ const ja: Messages = {
 		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
 		group: 'グループ',
 		category: 'カテゴリ',
-		grant: 'この報酬を受け取れる条件は未確認です。'
+		grant: 'ここに示す報酬を受け取れる条件は未確認です。'
 	},
 	contents: '内容',
 	incompleteMark: '未完成',
