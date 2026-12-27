@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { GAME_VERSION, PROJECTION_VERSION, type WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from './guard.ts';
 import { applyDelta, type Applied, type DeltaReport } from './delta.ts';
+import type { GameTexts } from '../../src/lib/server/editorial/facts.ts';
+import { gameTextsOf } from './game-texts.ts';
 import { decodePackage, readPackage, type Manifest, type ReadOptions } from './package.ts';
 import { Problems, Rejected, type Issue } from './problems.ts';
 import { project } from './project.ts';
@@ -47,13 +49,14 @@ export function fingerprintOf(chain: Pick<Manifest, 'sha256' | 'releaseKey'>[], 
 }
 
 /**
- * Verifies and projects one package. Records are returned only when it is accepted. A list of changes needs `onto`,
+ * Verifies and projects one package. Records are returned only when it is accepted. `texts` is only for the tools of
+ * the editors, and no part of a release. A list of changes needs `onto`,
  * and `control` to be accepted.
  */
 export async function importPackage(
 	root: string,
 	options: ReadOptions & { onto?: string[]; control?: string } = {}
-): Promise<{ report: ImportReport; projection: WebProjection | null }> {
+): Promise<{ report: ImportReport; projection: WebProjection | null; texts: GameTexts | null }> {
 	const problems = new Problems();
 	const report: ImportReport = {
 		status: 'rejected',
@@ -105,7 +108,7 @@ export async function importPackage(
 				report.status = 'accepted';
 				report.fingerprint = fingerprintOf([...(report.delta?.base ?? []), pack.manifest]);
 				report.issues = problems.list();
-				return { report, projection };
+				return { report, projection, texts: gameTextsOf(pack.texts) };
 			}
 		}
 		report.status = 'held';
@@ -115,5 +118,5 @@ export async function importPackage(
 		const first = error.missing !== null && applied?.removed.has(error.missing) ? [new Rejected('delta_removes_what_is_referred_to', error.issue.where).issue] : [];
 		report.issues = [...first, error.issue, ...problems.list()];
 	}
-	return { report, projection: null };
+	return { report, projection: null, texts: null };
 }

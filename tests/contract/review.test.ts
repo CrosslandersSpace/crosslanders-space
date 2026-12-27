@@ -1,11 +1,14 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GuideArticle } from '../../src/lib/contracts/articles.ts';
+import { seenIn } from '../../src/lib/server/editorial/show.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { importPackage } from '../../tools/importer/import.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
-import { fixture, withPackage } from '../fixtures/package.ts';
+import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
 
 const review = (...args: string[]) =>
 	new Promise<{ code: number; out: string; err: string }>((resolve) =>
@@ -40,6 +43,49 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 			};
 			expect(await review(path, await fileOf([plain]))).toMatchObject({ code: 0, out: '1 articles, 0 with a mistake, 0 parts to read again.\n' });
 		});
+	});
+	it('finds a text, a price and goods that are other ones in the next export, or withheld, and rewrites nothing', async () => {
+		const first = fixture();
+		first.datasets.shops![0]!.character_id = 21;
+		const rests = await withPackage(first, async (path) => {
+			const { projection, texts } = await importPackage(path);
+			const refs = [
+				{ text: { key: 'IntTerm', locale: 'ja' } },
+				{ text: { key: 'IntKey_5', locale: 'en' } },
+				{ fact: { about: { type: 'item', id: '12' }, field: 'item.acquisition' } },
+				{ fact: { about: { type: 'character', id: '21' }, field: 'character.shop' } }
+			] as const;
+			const seen = await seenIn(createMemorySource(projection!), texts!, [...refs]);
+			return refs.map((r, i) => ({ ...r, seen: seen[i]! }));
+		});
+		const article: GuideArticle = {
+			id: 'plain', view: 'G01', place: 'village', revision: 1,
+			summary: { id: 'plain-summary', kind: 'text', confirmed: true, rests: [] },
+			sections: [{ id: 'plain-one', blocks: rests.map((r, i) => ({ id: `plain-block-${i}`, kind: 'text', confirmed: true, rests: [r] })) }],
+			words: [{ locale: 'ja', revision: 1, approval: 'draft', title: 'x', titles: {}, texts: {} }]
+		};
+		const content = JSON.stringify([article]);
+		// The words of the game are in none of it.
+		expect(content).not.toMatch(/Term\(|Bring a lamp/);
+		const file = await fileOf(content);
+		const next = (over: (f: Fixture) => void) => {
+			const f = structuredClone({ datasets: first.datasets });
+			const release = { ...first, ...f };
+			over(release);
+			return withPackage(release, async (path) => (await review(path, file)).out.split('\n').flatMap((l) => /^plain (plain-block-\d): (\w+), source 1 /.exec(l)?.slice(1).join(' ') ?? []));
+		};
+		const text = (f: Fixture, locale: string, key: string) => f.datasets[`localization/${locale}`]!.find((t) => t.key === key)!;
+		expect(await next(() => {})).toEqual([]);
+		expect(await next((f) => (text(f, 'ja', 'IntTerm').text = 'Another'))).toEqual(['plain-block-0 text_changed']);
+		// It was written from the Japanese text.
+		expect(await next((f) => (text(f, 'en', 'IntTerm').text = 'Another'))).toEqual([]);
+		expect(await next((f) => (text(f, 'en', 'IntTerm').text = '[TEMP] Term'))).toEqual(['plain-block-0 text_gone']);
+		expect(await next((f) => (text(f, 'ja', 'IntTerm').text_state = 'unfinished'))).toEqual(['plain-block-0 text_gone']);
+		expect(await next((f) => (f.datasets['localization/en'] = f.datasets['localization/en']!.filter((t) => t.key !== 'IntKey_5')))).toEqual(['plain-block-1 text_gone']);
+		expect(await next((f) => (f.datasets.items![1]!.acquisition[1].quantity = 4))).toEqual(['plain-block-2 changed']);
+		expect(await next((f) => (f.datasets.shops![0]!.stock[0].quantity = 2))).toEqual(['plain-block-3 changed']);
+		expect(await next((f) => (f.datasets.shops![0]!.character_id = null))).toEqual(['plain-block-3 changed']);
+		expect(await readFile(file, 'utf8')).toBe(content);
 	});
 	it('says which article has a mistake, and refuses what is no list of them', async () => {
 		await withPackage(fixture(), async (path) => {

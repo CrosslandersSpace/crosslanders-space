@@ -13,6 +13,8 @@ import { importPackage } from '../importer/import.ts';
 import { folderStore } from './folder.ts';
 
 const REASONS = {
+	text_changed: 'a text of the game is another one than when it was written; the site cannot tell and still shows the part',
+	text_gone: 'a text of the game is not in the export, or withheld in it; the site cannot tell and still shows the part',
 	changed: 'the fact is another one than when the article was approved; the part is not shown',
 	gone: 'the record is not in the export; the part is not shown',
 	name_gone: 'a thing in the text is not in the export; the text shows it as not confirmed'
@@ -46,15 +48,16 @@ Without either it takes the invented samples of this repository, drafts included
 		console.error('Refused: the file has no list of articles.');
 		return 1;
 	}
-	const { projection, report } = await importPackage(directory).catch(() => ({ projection: null, report: { status: 'not readable' } }));
-	if (!projection) {
+	const { projection, texts, report } = await importPackage(directory).catch(() => ({ projection: null, texts: null, report: { status: 'not readable' } }));
+	if (!projection || !texts) {
 		console.error(`Refused: the package is ${report.status}. The command check of npm run release says why.`);
 		return 2;
 	}
 	const sound = articles.filter((a) => !mistakes.some((m) => m.id === a.id));
-	const found = await blocksToReview(sound, createMemorySource(projection));
+	const found = await blocksToReview(sound, createMemorySource(projection), texts);
 	for (const { id, problems } of mistakes) console.log(`${/^[a-z0-9-]+$/.test(id) ? id : 'an article without a valid ID'}: ${problems.join(', ')}`);
-	for (const { article, block, because } of found) console.log(`${article} ${block}: ${because} (${REASONS[because]})`);
+	for (const { article, block, because, sources } of found)
+		console.log(`${article} ${block}: ${because}${sources ? `, source ${sources.join(', ')}` : ''} (${REASONS[because]})`);
 	console.log(`${articles.length} articles, ${mistakes.length} with a mistake, ${found.length} parts to read again.`);
 	return mistakes.length + found.length > 0 ? 1 : 0;
 }
