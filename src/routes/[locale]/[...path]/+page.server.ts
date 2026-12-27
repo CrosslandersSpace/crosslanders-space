@@ -1,11 +1,13 @@
 import { error, redirect } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
+import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
+import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
 import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../../lib/server/read-model/read.ts';
@@ -31,6 +33,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale), sections: [] }
+				: view.id === 'G14'
+					? { content: place.page === 1 ? await readWorld(articles, source, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'G02'
 					? {
 							content: map
@@ -40,7 +44,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 						}
 				: entityId !== null
 					? { content: await readPage(source, view, entityId, locale, place.page, list), sections: [] }
-					: await readWithSections(source, view, locale, place.page, list);
+					: await readWithSections(source, view, locale, place.page, list, undefined, readFilter(url.searchParams));
 		return { release: source.release, owner, content, sections };
 	});
 	if (entityId !== null && owner !== view.id)

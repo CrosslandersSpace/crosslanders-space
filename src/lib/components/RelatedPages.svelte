@@ -1,0 +1,39 @@
+<script lang="ts">
+	import { viewById, type View, type ViewId } from '../contracts/views.ts';
+	import type { PageContext } from '../page-context.ts';
+
+	/** Pages that go on from here. Each pair is named on both; a page without data yet is on none. */
+	let { view, page }: { view: View; page: PageContext } = $props();
+	const PAIRS: [ViewId, ViewId][] = [
+		['G04', 'G02'],
+		['G04', 'G10'],
+		['G05', 'G02'],
+		['G05', 'G10'],
+		['G06', 'G07'],
+		['G06', 'G10'],
+		['G06', 'I01V'],
+		['G07', 'I01V'],
+		['G07', 'G08'],
+		['G07', 'G11'],
+		['G08', 'G05'],
+		['G09', 'G10'],
+		['G09', 'I01V'],
+		['G10', 'G15'],
+		['G11', 'G12'],
+		['G12', 'G05'],
+		['G13', 'G15'],
+		['I01V', 'I03V']
+	];
+	const related = $derived(PAIRS.flatMap(([a, b]) => (a === view.id ? viewById(b) : b === view.id ? viewById(a) : [])));
+	const m = $derived(page.m);
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the path of a view -->
+{#if related.length > 0}
+	<nav aria-label={m.filter.related}>
+		<h2>{m.filter.related}</h2>
+		<ul>
+			{#each related as v (v.id)}<li><a href="/{page.locale}/{v.path}">{v.title[m.tag === 'ja' ? 'ja' : 'en']}</a></li>{/each}
+		</ul>
+	</nav>
+{/if}

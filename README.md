@@ -40,8 +40,10 @@ npm run release    # loading and publishing: shows its commands
 | --- | --- |
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
+| `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
+| `tools/editorial/` | The list of what editors have to read again |
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
@@ -86,9 +88,13 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
 - `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
 - Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
-- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors.
+- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors, see below.
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
+- `confirmed` of a text or a connection says whether the editors have a source for it. If not, the page says that it is not confirmed.
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
+- An article about the world and the story (`/guide/world`) can have steps, in an order and a number of its own. A section of a step is on the page only if the reader has chosen that step or a later one. What is not chosen is not looked up, so it is in no part of the answer; the articles are in no search. The title and the summary of an article, its sections without a step and the names of its steps are seen by everybody, and their editors have to keep them free of spoilers. IDs are seen too.
+- The pages make no chapter and no order of the story out of the data.
+- `npm run articles:review -- <package directory> [articles.json]` lists the parts of articles that an export changes. It prints IDs and codes only, and writes nothing.
 
 ## Rules of the import
 
@@ -120,6 +126,17 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
+
+## Narrowing lists
+
+Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.
+
+- What a record names and what only meets a condition of it are two ways (`material`, `material_condition`). Never join them: a possibility is not a stated use.
+- An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
+- The marks of a list are asked for once in a release and kept (`CategoryCache`).
+- A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.
+- The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `map`, `only`) and lead back in the same way.
+- The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
 
 ## Landmarks, tournaments, tutorials and announcements
 
@@ -307,7 +324,7 @@ All pages of one release are the same for everyone, so a finished page can be ke
 - **The key has the build, the release, the path with the language, and the query.** The release is in it as `game.release_mark()`, a digest of its number and content, because another store counts its releases from 1 again. The key is a digest too, so it can be read by nobody.
 - **Only complete answers of one release**: status 200, no change of the release and no failure of the store on the way. Not error pages, the frame of a page during an outage, the sample, or the health answer.
 - **No searches.** An address with `q`, `category`, `method` or `type` is outside of all this and says `no-store`: the keys would be a record of the searches, and there is no limit to them.
-- **Only known addresses.** The key is made from the values that were read. An address with anything else in it, or written in another way, has nothing to do with kept pages: it says `no-store`. What is not known may be a choice that a page got later, as the kinds and the map of the quests, and the kept page is one without it. `page-address.ts` has to learn a choice before it is kept.
+- **Only known addresses.** The key is made from the values that were read. An address with anything else in it, or written in another way, has nothing to do with kept pages: it says `no-store`. What is not known may be a choice that a page got later, and the kept page is one without it. `page-address.ts` has to learn a choice before it is kept, and only learns those where a wrong value is a page that is not there: the list, the part of the guide, and the article with its step, so that a page with more of the story is never the answer to a reader who did not ask for it. The way back (`from`, which can have a search in it) and the conditions of the lists are not among them.
 - **Browsers ask again**: `no-cache` with an `ETag`, which is the key. The answer 304 comes only after the question to the store.
 - **Nothing else that changes.** An article is part of the build (`inBuild` in `src/lib/server/editorial/source.ts`), so a new one is a new key. A page with an article from anywhere else is not kept, or a withdrawn approval would stay visible.
 - **Nothing depends on the reader.** A page that sets a cookie, `cache-control` or any header not known here is not kept. As soon as a page shows something of an account, it must say `private`.

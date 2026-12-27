@@ -246,7 +246,8 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const name = nameOf('item', '11')!;
 		for (const language of LANGUAGES)
 			for (const path of ['items', 'search']) {
-				const link = `href="/${language}/items/11"`;
+				// A result also carries the way back to this search.
+				const link = `href="/${language}/items/11?from=`;
 				expect(await ask(`/${language}/${path}?q=${encodeURIComponent(name)}`, 200, language), path).toContain(link);
 				expect(await ask(`/${language}/${path}?q=zzzzqq`, 200, language), path).not.toContain(link);
 			}

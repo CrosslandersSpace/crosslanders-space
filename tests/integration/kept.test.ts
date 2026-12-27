@@ -128,6 +128,45 @@ describe('a kept page', () => {
 		}
 	});
 
+	it('with a part of the story is never the answer to a reader who did not ask for it', async () => {
+		await publish(one);
+		const { pages, kept } = memoryPages();
+		const articles = sampleArticleSource;
+		const story = (await articles.articles('G14')).find((a) => a.steps.length > 1)!;
+		const plain = `/en/guide/world?article=${story.id}`;
+		const addresses = [...story.steps.map((s) => `${plain}&step=${s}`).reverse(), plain, '/en/guide/world'];
+		const fresh = new Map<string, string>();
+		for (const a of addresses) fresh.set(a, (await ask(a, { articles })).html);
+		expect(new Set(fresh.values()).size).toBe(addresses.length);
+		// The page that tells most is kept first.
+		const tags: string[] = [];
+		for (const made of [1, 0])
+			for (const a of addresses) {
+				const got = await ask(a, { pages, articles });
+				expect(got, a).toMatchObject({ made, html: fresh.get(a) });
+				tags.push(got.tag!);
+			}
+		expect(kept.size).toBe(addresses.length);
+		// Nor may a browser go on showing the page with the story for the one without it.
+		expect(new Set(tags).size).toBe(addresses.length);
+		for (const tag of tags.slice(0, story.steps.length))
+			expect((await ask(plain, { pages, articles, request: { headers: { 'if-none-match': tag } } })).status).toBe(200);
+		// A step that is not there, or said twice.
+		for (const more of ['&step=nothing', `&step=${story.steps[0]}&step=${story.steps[1]}`]) expect((await ask(plain + more, { pages, articles })).tag).toBeNull();
+		expect(kept.size).toBe(addresses.length);
+	});
+
+	it('is never the answer to a way back or a condition of a list', async () => {
+		await publish(one);
+		const { pages, kept } = memoryPages();
+		const paths = [PAGE, '/en/guide/crafting', '/en/guide/people', '/en/guide/tasks', '/en/guide/economy'];
+		for (const path of paths) await ask(path, { pages });
+		for (const path of paths)
+			for (const more of [`from=${encodeURIComponent('items?q=lamp')}`, 'from=x', 'kind=role:gifts', 'kind=x', 'by=name'])
+				expect(await ask(`${path}?${more}`, { pages }), `${path} ${more}`).toMatchObject({ made: 1, tag: null });
+		expect(kept.size).toBe(paths.length);
+	});
+
 	it('is not made for a list that a view does not have, in any view', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
