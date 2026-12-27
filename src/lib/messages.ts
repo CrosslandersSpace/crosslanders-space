@@ -3,6 +3,7 @@ import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { peopleEn, peopleJa } from './messages-people.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
@@ -42,6 +43,7 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	people: peopleEn,
 	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
@@ -159,6 +161,7 @@ const en = {
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
 		quest: 'In the objectives of these quests',
+		speaker: peopleEn.speaksIn,
 		completion: questsEn.relation.completion_requires.from,
 		guide_step: questsEn.relation.guide_step.from,
 		narrative_transition: questsEn.relation.narrative_transition.to,
@@ -338,6 +341,7 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	people: peopleJa,
 	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
@@ -448,6 +452,7 @@ const ja: Messages = {
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
+		speaker: peopleJa.speaksIn,
 		completion: questsJa.relation.completion_requires.from,
 		guide_step: questsJa.relation.guide_step.from,
 		narrative_transition: questsJa.relation.narrative_transition.to,

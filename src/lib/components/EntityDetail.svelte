@@ -23,6 +23,7 @@
 	import PageLinks from './PageLinks.svelte';
 	import RecordText from './RecordText.svelte';
 	import QuestConnections from './QuestConnections.svelte';
+	import QuestSpeakers from './QuestSpeakers.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
@@ -104,11 +105,12 @@
 			parts.push(
 				[m.objectives, entity.objectives.length === 0],
 				[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
-				[m.rewards, entity.rewards.length === 0]
+				[m.rewards, entity.rewards.length === 0],
+				[m.people.speakers, entity.speakers?.length === 0]
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
-			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
+			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const classes = $derived(
@@ -238,6 +240,7 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
+	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<QuestConnections quest={entity} {pages} {heading} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
@@ -282,4 +285,5 @@
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
 {/if}
+{#if entity.type === 'character' && !entity.speakersRead}<p class="unknown">{m.questMap.notInRelease(m.people.speaksIn)}</p>{/if}
 {#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
