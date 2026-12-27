@@ -1,5 +1,6 @@
 /** The facts that exports got last: marks, conditions without a value, states, lengths, activities, places. */
 import { describe, expect, it } from 'vitest';
+import { NAME_GAP } from '../../src/lib/contracts/name-gap.ts';
 import { referencesOf } from '../../src/lib/contracts/references.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
@@ -39,6 +40,27 @@ describe('the facts', () => {
 		]);
 		expect(get(projection, '11').respawn).toMatchObject([{ state: 'unknown', value: null }]);
 	});
+	it('give items the texts about using and looking at them, each stored once and none by its key', async () => {
+		const { projection } = await load();
+		const [rub, press] = get(projection, '11').howToUse;
+		expect([rub, press]).toMatchObject([
+			{ state: 'confirmed_source', reasons: [], value: label },
+			{ state: 'candidate', reasons: ['use_only_stated_in_a_text'], value: label }
+		]);
+		expect(get(projection, '11').howToUse).toHaveLength(2);
+		expect(get(projection, '11').inspectTexts).toBeNull();
+		// Two items with one text have one word for it.
+		expect(get(projection, '12').howToUse).toEqual([rub]);
+		expect(get(projection, '12').inspectTexts).toEqual([label, { state: 'unavailable' }]);
+		const textsOf = (l: { label: number }) => projection!.labels.filter((r) => r.label === l.label).map((r) => r.text);
+		expect(textsOf(rub.value)).toEqual(['Rub it on a stone.']);
+		expect(textsOf(press.value)).toEqual([`Takes ${NAME_GAP.en} hands.`]);
+	});
+	it('leave out a text of an item that is not finished', async () => {
+		const { projection } = await load((f) => (f.datasets['localization/en']!.find((t) => t.id === 'IntHum')!.text = 'TEMP'));
+		const [hum] = get(projection, '12').inspectTexts;
+		expect(projection!.labels.filter((r) => r.label === hum.label)).toEqual([]);
+	});
 	it('name the festival of a special activity only where the export does', async () => {
 		const { projection } = await load();
 		const festival = { state: 'resolved', ref: { type: 'progression', id: '51' } };
@@ -55,7 +77,7 @@ describe('the facts', () => {
 		const { projection: older, report } = await load(undefined, beforeRecorded);
 		expect(report.status).toBe('accepted');
 		for (const [id, fields] of Object.entries({
-			'11': ['tradeMarks', 'purchaseCondition', 'cooperation', 'respawn'],
+			'11': ['howToUse', 'inspectTexts', 'tradeMarks', 'purchaseCondition', 'cooperation', 'respawn'],
 			'31': ['memberGate', 'specialActivity'],
 			'51': ['beaconStates', 'friendLevels'],
 			'71': ['items'],
@@ -166,6 +188,7 @@ describe('a package is held', () => {
 		['a state that its list does not have', 'state_is_not_that_of_its_text', (d) => (d.progressions![0]!.beacon_states.states[1].shown_in[0].level = 0)],
 		['a list that is not there', 'state_is_not_that_of_its_text', (d) => (d.progressions![0]!.beacon_states.states[0].shown_in[0].list = 9)],
 		['a text of another record', 'text_of_another_record', (d) => (d.tournaments![0]!.activity.rules.texts[0].text_key = 'IntGlide')],
+		['a text of an item without its key', 'reference_contradicts_its_state', (d) => (d.items![0]!.how_to_use[0].reference_state = 'unavailable')],
 		['a text without its key', 'reference_contradicts_its_state', (d) => (d.tournaments![0]!.activity.rules.texts[0].text_key = null)],
 		['another name of a place', 'name_of_another_record', (d) => (d.landmarks![0]!.place.name_key = 'IntOther')],
 		['a box with two sides', 'box_without_three_sides', (d) => d.landmarks![0]!.discovery.box_cells.pop()],

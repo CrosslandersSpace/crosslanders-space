@@ -263,10 +263,15 @@ export function project(
 	const available = new Set<string>();
 	/** Texts that belong to no public ID and are no tags: what a dialogue calls a speaker, and what is said about a state. */
 	const loose = new Set<string>();
+	/** Of the glossary only what an item here has as a text of its own. Many items share one, so it is stored once. */
+	const itemTexts = new Set(
+		source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(i.inspect_texts ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
+	);
+	const itemText = (t: SourceText) => (t.dataset === 'glossary' && t.field === 'text' && itemTexts.has(t.id) ? `item|${t.id}` : null);
 	for (const list of texts.values())
 		for (const t of list) {
 			available.add(`${t.dataset}|${t.id}|${t.field}`);
-			const word = looseText(t);
+			const word = looseText(t) ?? itemText(t);
 			if (word) loose.add(word);
 		}
 
@@ -457,6 +462,8 @@ export function project(
 		purchase_condition: fieldOf(source.items, 'purchase_condition'),
 		trade_marks: fieldOf(source.items, 'trade_marks'),
 		cooperation: fieldOf(source.items, 'cooperation'),
+		how_to_use: fieldOf(source.items, 'how_to_use'),
+		inspect_texts: fieldOf(source.items, 'inspect_texts'),
 		respawn: fieldOf(source.resources, 'respawn')
 	};
 	const knownOfProgressions = { beacon_states: fieldOf(source.progressions, 'beacon_states'), friend_levels: fieldOf(source.progressions, 'friend_levels') };
@@ -516,7 +523,7 @@ export function project(
 				};
 			}),
 			...(own && { systems: own }),
-			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems),
+			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item, knownOfLinks)
 		});
 	}
@@ -845,13 +852,15 @@ export function project(
 			const word = t.dataset === 'glossary' && t.id.startsWith(KIND_KEY) ? t.id.slice(KIND_KEY.length) : '';
 			// Only of kinds that a quest here has: a name alone could tell of something not published.
 			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
-			if (t.dataset === 'glossary' && !questKind) {
+			const ofItems = itemText(t);
+			if (t.dataset === 'glossary' && !questKind && !ofItems) {
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
 			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers';
 			const plain = plainText(t.text, locale);
-			const one = isName ? nameOfOne(plain) : null;
+			// In a text of an item too, what the game fills in is shown as a gap: it is a word for many, without a template of its own.
+			const one = isName ? nameOfOne(plain) : ofItems ? plain : null;
 			const clean = one === null ? plain : showGaps(one, locale);
 			const gaps = splitGaps(clean);
 			// Every text keeps its gaps; what is left between them is checked like any text. A name with a gap is an ordinary name.
@@ -877,7 +886,7 @@ export function project(
 				else kinds.push({ questKind, locale, text: clean });
 				continue;
 			}
-			const labelKey = looseText(t) ?? (t.dataset === 'tags' && t.field === 'name' ? t.id : null);
+			const labelKey = looseText(t) ?? ofItems ?? (t.dataset === 'tags' && t.field === 'name' ? t.id : null);
 			if (labelKey !== null) {
 				const label = labelNumbers.get(labelKey);
 				if (label === undefined) withhold('label_not_used');

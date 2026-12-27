@@ -20,6 +20,7 @@
 	import ItemMarks from './ItemMarks.svelte';
 	import ItemParts from './ItemParts.svelte';
 	import ItemSystems from './ItemSystems.svelte';
+	import ItemTexts from './ItemTexts.svelte';
 	import ListsWith from './ListsWith.svelte';
 	import Labels from './Labels.svelte';
 	import Matches from './Matches.svelte';
@@ -120,7 +121,7 @@
 		if (entity.type === 'item')
 			parts.push(
 				[m.acquisition, !hasWays],
-				[m.uses, !hasUses],
+				[m.uses, !hasUses && !entity.howToUse?.some((c) => c.value)],
 				[m.sell, entity.sell.length === 0],
 				[m.recorded.trade, entity.tradeMarks === null]
 			);
@@ -158,6 +159,8 @@
 				])
 			: entity.type === 'item'
 				? titlesOf([
+						[m.recorded.howToUse, entity.howToUse === undefined],
+						[m.recorded.inspect, entity.inspectTexts === undefined],
 						[m.recorded.trade, entity.tradeMarks === undefined],
 						[m.recorded.cooperation, entity.cooperation === undefined],
 						[m.recorded.purchase, entity.purchaseCondition === undefined && entity.acquisition.some((g) => g.kind === 'buy')],
@@ -218,6 +221,7 @@
 {/if}
 
 {#if entity.type === 'item'}
+	<ItemTexts item={entity} description={about ? (page.textOf(entity, about)?.text ?? null) : null} {page} />
 	{#if classes.length > 0}
 		<p>
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}

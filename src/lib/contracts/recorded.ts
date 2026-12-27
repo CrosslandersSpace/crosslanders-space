@@ -20,6 +20,10 @@ export type ItemFacts = {
 	cooperation?: Variant<(typeof COOPERATION_MARKS)[number]>[] | null;
 	/** Only of a resource: when it is there again. No export has a value. */
 	respawn?: Claim<never>[] | null;
+	/** What the game says about how to use it. The state is that of the use, not of the text: a candidate has nothing but the text for it. */
+	howToUse?: Claim<LabelRef>[] | null;
+	/** What the game can say when one looks at it. When which one, or whether only one, is not known. It is no description. */
+	inspectTexts?: LabelRef[] | null;
 };
 
 /** `list`: place of a list of `StateTexts`, from 0. null: not one of them. */

@@ -18,7 +18,10 @@ const open = nullable(oneOf(['unknown']));
 export const itemFacts = {
 	purchase_condition: variants({ condition: nothing }),
 	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))) }),
-	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) })
+	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) }),
+	/** Fields of the config item, with the key of the text. The words themselves are texts of the glossary. */
+	how_to_use: optional(nullable(list(claimed({ config_items: count, text_key: nullable(key), reference_state: oneOf(['resolved', 'unavailable']) })))),
+	inspect_texts: optional(nullable(list(object({ config_items: count, texts: list(textRef) }))))
 };
 export const respawn = variants({ interval: nothing });
 

@@ -512,7 +512,8 @@ const shops = object({
 	)
 });
 
-const glossary = object({ key, group: ignored });
+/** Left out of `item_texts`: what was read out of a text, in codes. The items lead to the text itself. */
+const glossary = object({ key, group: ignored, item_texts: optional(ignored) });
 
 const ownerId: Decoder<string> = (v, at, ctx) =>
 	typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx);

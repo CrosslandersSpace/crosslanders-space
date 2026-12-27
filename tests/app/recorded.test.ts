@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { placesInLists } from '../../src/lib/state-texts.ts';
+import { sampleItemTexts } from '../../src/lib/server/read-model/sample-recorded.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
@@ -14,7 +15,7 @@ const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(
 /** An export from before all of these. */
 const older = changed((copy) => {
 	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
-		for (const field of ['purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
+		for (const field of ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
 		if (e.type === 'guild_role') delete e.items;
 		delete e.festival?.period;
 	}
@@ -32,6 +33,30 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(r.tradeOpen);
 		expect(line(lines, r.cooperation)).toContain(reason.effect_not_confirmed);
 		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
+	});
+	it('an item has the words of the game about using it and looking at it, each once', async () => {
+		const { text, lines } = await main(`/${locale}/items/1`);
+		const said = (label: number) => (sampleItemTexts.find((t) => t.label === label && t.locale === locale) ?? sampleItemTexts.find((t) => t.label === label)!).text;
+		for (const words of [r.howToUse, r.inspect, r.inspectOpen, m.systems.template, said(33)]) expect(text).toContain(words);
+		const [sure, open] = [32, 31].map((label) => lines.filter((l) => l.startsWith(said(label))));
+		expect(sure).toEqual([said(32)]);
+		expect(open).toEqual([`${said(31)} ${state.candidate}${m.systems.space}${reason.use_only_stated_in_a_text}`]);
+		expect((await main(`/${locale}/items/2`)).text).not.toContain(r.howToUse);
+	});
+	it('an item with one text for looking at it does not speak of several', async () => {
+		const one = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'item' && e.id === '1') e.inspectTexts = e.inspectTexts!.slice(0, 1);
+		});
+		const { text } = await main(`/${locale}/items/1`, one);
+		expect(text).toContain(r.inspectWhen);
+		expect(text).not.toContain(r.inspectOpen);
+	});
+	it('an item does not say a text twice that is its description', async () => {
+		const same = changed((copy) => {
+			for (const t of copy.texts) if (t.ref.id === '1' && t.field === 'description') t.text = sampleItemTexts.find((l) => l.label === 31 && l.locale === t.locale)?.text ?? t.text;
+		});
+		const { text } = await main(`/${locale}/items/1`, same);
+		expect(text.split(sampleItemTexts.find((l) => l.label === 31 && l.locale === locale)!.text)).toHaveLength(2);
 	});
 	it('an item without a mark is not called tradable or not', async () => {
 		const { text, lines } = await main(`/${locale}/items/2`);
@@ -107,7 +132,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			for (const title of titles) expect(text.split(m.questMap.notInRelease('').slice(0, 12)).slice(1).some((s) => s.includes(title)), `${path} ${title}`).toBe(true);
 			return text;
 		};
-		expect(await says('items/1', r.trade, r.cooperation, r.respawn)).not.toContain(r.marks);
+		expect(await says('items/1', r.howToUse, r.inspect, r.trade, r.cooperation, r.respawn)).not.toContain(r.marks);
 		await says('items/2', r.purchase);
 		await says('guide/tasks/4', r.member, r.special);
 		// Said once above them all, not for each.

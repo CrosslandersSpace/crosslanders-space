@@ -20,6 +20,16 @@ export function withRecorded(f: Fixture): void {
 		config_items
 	}));
 	pebble!.trade_marks = [trade('not_tradable'), trade('tradable', 2)];
+	const used = (text_key: string, reasons: string[] = []) => ({ ...claim(reasons.length > 0 ? 'candidate' : 'confirmed_source', { text_key }, reasons, 'resolved'), config_items: 1, reference_state: 'resolved' });
+	pebble!.how_to_use = [used('IntRub'), used('IntPress', ['use_only_stated_in_a_text']), used('IntRub')];
+	lamp!.how_to_use = [used('IntRub')];
+	lamp!.inspect_texts = [
+		{ config_items: 2, texts: [textRef('IntHum'), textRef(null)] },
+		{ config_items: 1, texts: [textRef('IntHum')] }
+	];
+	d.glossary!.push(...['IntRub', 'IntPress', 'IntHum'].map((key) => ({ key, group: 'IntGroup', item_texts: { items: { how_to_use: 1 }, stated: { use: 'int_rub' } } })));
+	const words = (id: string, text: string) => ({ dataset: 'glossary', id, field: 'text', key: id, text });
+	f.datasets['localization/en']!.push(words('IntRub', 'Rub it on a <b>stone</>.'), words('IntPress', 'Takes {IntHands} hands.'), words('IntHum', 'It hums.'));
 	lamp!.cooperation = [{ ...claim('candidate', { mark: 'cooperative_source', effect_state: 'not_given' }, ['effect_not_confirmed'], 'resolved'), config_items: 1 }];
 	d.resources![0]!.respawn = [{ ...claim('unknown', { interval: null }, ['no_respawn_field_in_resource_entry', 'rest_of_config_not_understood']), config_items: 4 }];
 	Object.assign(d.progressions![0]!, {
