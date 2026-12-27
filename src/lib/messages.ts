@@ -210,11 +210,15 @@ const en = {
 		collection: 'In these collections',
 		collection_reward: 'Reward of these collections',
 		guild_role: 'Named for these guild roles',
-		sale: 'Received for selling these items'
+		sale: 'Received for selling these items',
+		festival_quest: 'Likely quests of this festival'
 	},
 	amongOptions: (n: number) => `one of ${n} options`,
 	/** Above recipes that ask for a condition and not for one item. */
 	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
+	/** Before the condition that all of them have. */
+	recipesShare: 'Every recipe shown here takes anything that meets this condition. This item is listed as one that does',
+	buildingsShare: 'Every building shown here takes anything that meets this condition. This item is listed as one that does',
 	buildingConditions: 'Where a condition follows, the building takes anything that meets it. This item is listed as one that does.',
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
@@ -315,6 +319,7 @@ const en = {
 	/** Our own sum, on the page of a person. */
 	pointsUpTo: (n: string) => `added up to this level: ${n}`,
 	pointsUpToUnknown: 'added up to this level: not confirmed',
+	pointsNoSum: 'The sum of the points up to each level is not confirmed.',
 	pointsNote: 'Points are per level, not a running total. Their unit is not confirmed.',
 	unlocks: 'Unlocks',
 	pages: 'Pages',
@@ -540,10 +545,13 @@ const ja: Messages = {
 		collection: '含まれているコレクション',
 		collection_reward: '報酬になっているコレクション',
 		guild_role: '指定されているギルドの役職',
-		sale: '売却すると受け取れるアイテム'
+		sale: '売却すると受け取れるアイテム',
+		festival_quest: 'この祭典のものと推定されるクエスト'
 	},
 	amongOptions: (n) => `${n}種類のうちのひとつ`,
 	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
+	recipesShare: 'ここに示すレシピは、すべて次の条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています',
+	buildingsShare: 'ここに示す建築物は、すべて次の条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています',
 	buildingConditions: '条件が付いている建築物は、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
@@ -641,6 +649,7 @@ const ja: Messages = {
 	level: 'レベル',
 	pointsUpTo: (n) => `このレベルまでの合計: ${n}`,
 	pointsUpToUnknown: `このレベルまでの合計: ${statesJa.unknown}`,
+	pointsNoSum: '各レベルまでのポイントの合計は未確認です。',
 	pointsNote: 'ポイントはレベルごとの値で、累計ではありません。単位は未確認です。',
 	unlocks: '解放',
 	pages: 'ページ',

@@ -10,7 +10,7 @@ describe('G06 merchants and currencies', () => {
 	it('finds a merchant by name, by what is offered and by what an offer costs', async () => {
 		expect(await merchants('q=merla')).toEqual(['Merla']);
 		expect(await merchants('q=lamp&by=offer')).toEqual(['Merla']);
-		expect(await merchants('q=reed&by=offer')).toEqual([m.gap.unresolved]);
+		expect(await merchants('q=reed&by=offer')).toEqual([`${m.item.merchant}: ${m.gap.unresolved}`]);
 		expect(await merchants('q=glass&by=cost')).toEqual(['Merla']);
 		expect(await merchants('q=clay&by=cost')).toEqual([]);
 		expect(await merchants('q=clay&by=cost_condition')).toEqual(['Merla']);
@@ -52,7 +52,7 @@ describe('G06 merchants and currencies', () => {
 	it('G06-T: a merchant that is not known has no link', async () => {
 		const page = await openMain('/en/guide/economy');
 		const headings = elements(page, 'h2').filter((h) => /^shop-/.test(h.attributes.id ?? ''));
-		expect(headings.map((h) => [textOf(h), elements(h, 'a').length])).toEqual([['Merla', 1], [m.gap.unresolved, 0]]);
+		expect(headings.map((h) => [textOf(h), elements(h, 'a').length])).toEqual([['Merla', 1], [`${m.item.merchant}: ${m.gap.unresolved}`, 0]]);
 	});
 
 	it('leads from a currency to what gives it, and from an item to both sides', async () => {

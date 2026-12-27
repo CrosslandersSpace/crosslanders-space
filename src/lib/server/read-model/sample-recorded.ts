@@ -59,7 +59,7 @@ const FACTS: Record<string, object> = {
 	},
 	'4': {
 		memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] },
-		specialActivity: { state: 'candidate', value: { festival: to('progression', '8') }, reasons: ['festival_by_icon_dates_not_in_config'] }
+		specialActivity: { state: 'candidate', value: { festival: to('progression', '14') }, reasons: ['festival_by_icon_dates_not_in_config'] }
 	},
 	'5': { specialActivity: { state: 'candidate', value: { festival: null }, reasons: ['festival_quest_by_client_which_and_dates_not_in_config'] } },
 	'7': { stations: [{ state: 'candidate', value: [to('item', '1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }] },

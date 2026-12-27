@@ -7,6 +7,7 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
  * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
  * materials of what is built; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
  * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
+ * `festival_quest`: as the festival that it is likely for;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -27,7 +28,8 @@ export const REFERENCE_KINDS = [
 	'collection',
 	'collection_reward',
 	'guild_role',
-	'sale'
+	'sale',
+	'festival_quest'
 ] as const;
 export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
 
@@ -91,6 +93,8 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 				claimed(e.guideSteps, (stages) => stages.flatMap((s) => s.quests), (t, state) => add('guide_step', t, ['quest'], { state }));
 			if (e.recipeUnlocks)
 				claimed(e.recipeUnlocks, (all) => all.map((u) => u.item), (t, state) => add('recipe_unlock', t, ['item'], { state }));
+			if (e.specialActivity)
+				claimed(e.specialActivity, (v) => [v.festival], (t, state) => add('festival_quest', t, ['progression'], { state }));
 			for (const { kind, target } of e.relations ?? [])
 				add(kind === 'unknown' ? 'unknown_relation' : kind, target, ['quest']);
 		} else if (e.type === 'item') {

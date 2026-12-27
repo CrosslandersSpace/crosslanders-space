@@ -47,7 +47,7 @@ import { NO_FILTER, type ReadFilter } from '../../filters.ts';
 import { narrow, type Filter } from './narrow.ts';
 import { createMemorySource } from './memory.ts';
 import { sample } from './sample.ts';
-import type { PageSource } from './source.ts';
+import type { FestivalQuest, PageSource } from './source.ts';
 import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 /** `fallback` is set when the text is not in the requested language. */
@@ -163,8 +163,8 @@ type WithDetail = WebItem | WebQuest | WebCharacter;
 export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage | CharacterPage) & WithheldTexts);
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
-/** `aims`: the quests with an objective that names it. */
-export type ShownProgression = WebProgression & { aims: Target[] };
+/** `aims`: the quests with an objective that names it. `festivalQuests`: those that are likely for this festival. */
+export type ShownProgression = WebProgression & { aims: Target[]; festivalQuests: FestivalQuest[] };
 export type ListRecord = WebCollection | ShownProgression | WebRecipe | ListedShop;
 
 /** What the ID in the address of a detail page stands for. */
@@ -229,7 +229,7 @@ export async function namesPage(
 }
 
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
-	(await source.progressionRecords(ids)).map(({ record, aims }) => ({ ...record, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
+	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
 async function readEntity(
 	source: PageSource,

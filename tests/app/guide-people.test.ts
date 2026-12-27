@@ -55,13 +55,20 @@ describe('G05 people and gifts', () => {
 			const entities = world.entities.map((e) =>
 				e.type === 'progression' ? { ...e, levels: points.map((p, i) => ({ level: i + 1, points: p === null ? NONE : given(p), rewards: null, unlocks: [], quests: [] })) } : e
 			);
-			return elements(await openMain('/en/guide/people/301', { ...world, entities }), 'li').map(textOf).filter((t) => t.startsWith(m.level));
+			return elements(await openMain('/en/guide/people/301', { ...world, entities }), 'li').map(textOf).filter((t) => t.startsWith(`${m.level} `));
 		};
 		expect((await levels([10, 25])).map((t) => t.includes(m.pointsUpTo('35')))).toEqual([false, true]);
 		const gap = await levels([10, null, 5]);
 		expect(gap[1]).toContain(m.gap.unknown);
 		expect(gap[2]).not.toContain(m.pointsUpTo('15'));
 		expect(gap[2]).toContain(m.pointsUpToUnknown);
+		// No level has a sum: that is said once above them, and still said.
+		const none = await levels([null, 5, 5]);
+		expect(none.some((t) => t.includes(m.pointsUpToUnknown))).toBe(false);
+		const entities = world.entities.map((e) =>
+			e.type === 'progression' ? { ...e, levels: [NONE, given(5), given(5)].map((points, i) => ({ level: i + 1, points, rewards: null, unlocks: [], quests: [] })) } : e
+		);
+		expect(words(await openMain('/en/guide/people/301', { ...world, entities }))).toContain(m.pointsNoSum);
 	});
 	it('G05-T: there is nothing to enter about a friendship of one’s own', async () => {
 		expect(elements(await openMain('/en/guide/people/301'), 'form', 'input', 'button')).toEqual([]);

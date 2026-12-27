@@ -29,6 +29,7 @@ export const questsEn = {
 	/** With a kind of objective and a name. */
 	apartNote: 'The kind and the name can belong to two different objectives of a quest.',
 	apply: 'Show',
+	noGiver: 'Entries that name no one under “Given by”: who gives them is not stated.',
 	inOrder: 'The order of the list says nothing about the order in the game.',
 	map: 'Map of connections',
 	mapOf: (n: number) => `Map of connections (${n} groups)`,
@@ -133,6 +134,7 @@ export const questsJa: QuestMessages = {
 	conditionNote: 'これらのクエストの目標は条件を指定しています。探しているものは、その条件に合うものとして載っています。',
 	apartNote: '目標の種類と名称は、同じクエストの別々の目標に当てはまる場合があります。',
 	apply: '表示',
+	noGiver: '「依頼主」がない項目では、依頼主は記載されていません。',
 	inOrder: '一覧の並びは、ゲーム内の順序を示すものではありません。',
 	map: 'つながりの図',
 	mapOf: (n) => `つながりの図 (${n}組)`,

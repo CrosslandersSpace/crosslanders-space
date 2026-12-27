@@ -54,7 +54,8 @@ export const recordedEn = {
 	memberOpen: 'What the game checks is not confirmed.',
 	special: 'Special activity',
 	specialSaid: 'The game handles this quest like a festival quest. It does the same for other special activities.',
-	likelyFestival: 'Likely festival'
+	likelyFestival: 'Likely festival',
+	festivalQuestsNote: 'The page of each quest says why. Other quests of the festival may not be in this list.'
 };
 
 export const recordedJa: typeof recordedEn = {
@@ -103,5 +104,6 @@ export const recordedJa: typeof recordedEn = {
 	memberOpen: 'ゲームが何を確認するかは未確認です。',
 	special: '特別な活動',
 	specialSaid: 'ゲームはこのクエストを、祭典のクエストと同じように扱います。祭典以外の特別な活動も、同じ扱いです。',
-	likelyFestival: '推定される祭典'
+	likelyFestival: '推定される祭典',
+	festivalQuestsNote: '推定の根拠は、各クエストのページに記載しています。ほかにもこの祭典のクエストがあるかもしれません。'
 };

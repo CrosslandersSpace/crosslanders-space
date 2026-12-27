@@ -79,7 +79,8 @@ describe('a kept page', () => {
 	it('costs a caller nothing, and is there for one who has to wait', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
-		const { bindings, calls } = counters();
+		// All of it is one moment, however long the store takes.
+		const { bindings, calls } = counters(() => 0);
 		const allowed = countIn(bindings, '192.0.2.1');
 		for (let i = 0; i < LIMITS.searches.limit; i++) expect((await ask('/en/search?q=a', { pages, allowed })).status).toBe(200);
 		const refused = await ask('/en/search?q=a', { pages, allowed });

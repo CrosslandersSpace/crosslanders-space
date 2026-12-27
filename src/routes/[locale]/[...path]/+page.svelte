@@ -26,12 +26,14 @@
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
+	import { joinShops } from '../../../lib/display.ts';
 	import { backTo, readBack } from '../../../lib/back.ts';
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
+	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
@@ -63,7 +65,11 @@
 	const noted = $derived(content.kind === 'entity' && isRecordType(content.entity.type) ? { type: content.entity.type, id: content.entity.id } : null);
 	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
 	const marked = $derived(content.kind === 'records' && content.records.some((r) => r.type === 'collection' && r.items?.some((t) => t.state === 'resolved')));
+	const shops = $derived(content.kind === 'records' ? joinShops(content.records.filter((r) => r.type === 'shop')) : []);
 	const from = $derived(readBack(address.url.searchParams));
+	const levelLinks = $derived(
+		content.kind !== 'entity' ? [] : content.progressions.slice(0, 1).map((p) => [progressionAnchor(p.id), m.progression, true] as const)
+	);
 	const entityPage = $derived(content.kind === 'entity' || content.kind === 'not_connected');
 	const back = $derived(entityPage ? '' : backTo(data.view.path, queryOf(number)));
 	const page = $derived(
@@ -94,6 +100,10 @@
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
 </script>
 
+<!-- On the page of a person the levels stand before what other pages say. -->
+{#snippet levels()}
+	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
+{/snippet}
 {#if noted || data.view.id === 'I03V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
@@ -110,8 +120,8 @@
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
-			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {page} />
-			<ProgressionList progressions={content.progressions} {page} />
+			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
+			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
@@ -161,7 +171,9 @@
 				{/if}
 				<!-- A list has one type of record. -->
 				<ProgressionList progressions={content.records.filter((r) => r.type === 'progression')} listed {page} />
-				{#each content.records.filter((r) => r.type !== 'progression') as record, i (`${content.paging.page}/${i}`)}
+				{#if shops.length > 1}<p class="note">{m.stockNote}</p>{/if}
+				{#each shops as { shop, places } (shop.position)}<RecordCard record={shop} {places} noted={shops.length > 1} {page} />{/each}
+				{#each content.records.filter((r) => r.type !== 'progression' && r.type !== 'shop') as record, i (`${content.paging.page}/${i}`)}
 					<RecordCard {record} own={data.view.id === 'I03V'} {page} />
 				{/each}
 			{/if}
