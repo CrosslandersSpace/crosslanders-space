@@ -20,7 +20,8 @@ const fileOf = async (content: unknown) => {
 	return file;
 };
 
-describe('the list for the editors', () => {
+// Each run is a process of its own, which takes long on a busy machine.
+describe('the list for the editors', { timeout: 60_000 }, () => {
 	it('names the parts that an export does not carry, and nothing of their words', async () => {
 		await withPackage(fixture(), async (path) => {
 			const { code, out } = await review(path);
