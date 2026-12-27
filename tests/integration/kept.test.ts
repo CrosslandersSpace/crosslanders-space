@@ -1,6 +1,9 @@
 /** The rules of the README for kept pages, each with real pages of a store. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { entityPath } from '../../src/lib/contracts/links.ts';
+import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import type { Pages } from '../../src/lib/server/answer.ts';
 import { readHealth } from '../../src/lib/server/health.ts';
 import { createStoreReader, sampleReader } from '../../src/lib/server/read-model/reader.ts';
@@ -48,6 +51,8 @@ async function operate(task: () => Promise<unknown>): Promise<void> {
 }
 const withdraw = (release: string) => operate(() => withdrawRelease(db, release, 'rights'));
 const store = (between?: Parameters<typeof visitor>[1]) => createStoreReader(async () => visitor(db, between));
+/** Names of the lists that a page links to. */
+const readHtmlLinks = (html: string) => [...html.matchAll(/[?&;]list=([\w-]+)/g)].map((m) => m[1]!);
 const ask = (address: string, options: Visit = {}) => visit(address, store(), options);
 
 describe('a kept page', () => {
@@ -80,16 +85,16 @@ describe('a kept page', () => {
 	it('of a list that is limited to a part is not the one of the whole list', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
-		const quest = sample.entities.find((e) => e.type === 'quest')!;
-		const limited = `/en/guide/quests?list=${quest.questKind}`;
-		const whole = await ask('/en/guide/quests', { pages });
+		const currency = readHtmlLinks((await ask('/en/guide/economy')).html)[0]!;
+		const limited = `/en/guide/economy?list=${currency}`;
+		const whole = await ask('/en/guide/economy', { pages });
 		const part = await ask(limited, { pages });
 		expect([part.status, part.made, kept.size]).toEqual([200, 1, 2]);
 		expect(part.html).not.toBe(whole.html);
 		expect(await ask(limited, { pages })).toMatchObject({ made: 0, html: part.html });
 	});
 
-	it('is not kept twice for an address that says more or the same in another way', async () => {
+	it('has nothing to do with an address that says more, or the same in another way', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
 		const others = [`${PAGE}?x=1`, `${PAGE}?page=1`, `${PAGE}?utm=a&utm=b`, `${PAGE}?release=1`];
@@ -98,9 +103,53 @@ describe('a kept page', () => {
 			expect([made.status, made.made, made.tag], a).toEqual([200, 1, null]);
 		}
 		expect(kept.size).toBe(0);
-		const { html } = await ask(PAGE, { pages });
-		for (const a of others) expect(await ask(a, { pages }), a).toMatchObject({ made: 0, html });
+		await ask(PAGE, { pages });
+		// Nor is the kept page the answer: what the address says besides may be a choice of the page.
+		for (const a of others) expect(await ask(a, { pages }), a).toMatchObject({ made: 1, tag: null });
 		expect(kept.size).toBe(1);
+	});
+
+	it('is never the answer to a choice of the quests or the guide', async () => {
+		await publish(one);
+		const { pages } = memoryPages();
+		const giver = sample.entities.find((e) => e.type === 'character')!.id;
+		for (const [path, choices] of [
+			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing', 'map=groups', 'map=groups&only=x']],
+			['/en/guide/start', ['place=x', 'part=x']]
+		] as const) {
+			await ask(path, { pages });
+			expect((await ask(path, { pages })).made).toBe(0);
+			for (const choice of choices) {
+				const address = `${path}?${choice}`;
+				const got = await ask(address, { pages });
+				expect([got.made, got.tag], address).toEqual([1, null]);
+				expect(got.html, address).toBe((await ask(address)).html);
+			}
+		}
+	});
+
+	it('is not made for a list that a view does not have, in any view', async () => {
+		await publish(one);
+		const { pages, kept } = memoryPages();
+		for (const { path, entityId } of VIEWS)
+			if (entityId !== 'required') expect((await ask(`/en/${path}?list=nothing`, { pages })).tag, path).toBeNull();
+		for (const { type, id } of sample.entities) {
+			const path = entityPath({ type, id }, 'en');
+			if (path) expect((await ask(`${path}?list=nothing`, { pages }).catch(() => ({ tag: null }))).tag, path).toBeNull();
+		}
+		expect(kept.size).toBe(0);
+	});
+
+	it('has no article whose approval could be withdrawn without a new build', async () => {
+		await publish(one);
+		const { pages, kept } = memoryPages();
+		const outside = { ...sampleArticleSource, inBuild: false };
+		for (let again = 0; again < 2; again++) expect(await ask('/en/guide/start', { pages, articles: outside })).toMatchObject({ status: 200, made: 1, tag: null });
+		expect(kept.size).toBe(0);
+		// Pages without articles do not care, and articles of the build go with the build.
+		expect((await ask(PAGE, { pages, articles: outside })).tag).not.toBeNull();
+		expect((await ask('/en/guide/start', { pages, articles: sampleArticleSource })).tag).not.toBeNull();
+		expect(kept.size).toBe(2);
 	});
 
 	it('is never one of a search', async () => {

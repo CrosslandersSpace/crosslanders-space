@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
+import type { CalendarEntry } from '../../src/lib/contracts/quest-relations.ts';
 import type {
 	EntityRef,
 	EntityType,
@@ -37,7 +38,7 @@ import {
 	type TagRefs,
 	type ValueTargetSource
 } from './source.ts';
-import type { Resolver } from './claims.ts';
+import { claimReader, type Resolver } from './claims.ts';
 import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
@@ -375,6 +376,7 @@ export function project(
 		problems
 	};
 	const systems = projectSystems(source, resolver);
+	const { claim, given } = claimReader(resolver);
 	const guidance = projectGuidance(source, resolver);
 
 	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
@@ -464,6 +466,45 @@ export function project(
 		});
 	}
 
+	/** Each stage of the guidance and of its quest once, also those that name no quest. */
+	const guideSteps = ({ guide_steps: raw, objectives }: Source['quests'][number]) => {
+		const where = 'quests[].guide_steps';
+		return (
+			raw &&
+			claim(raw, [raw.steps], where, () => {
+				const steps = given(raw.steps, where);
+				const last = Math.max(-1, ...steps.map((s) => s.stage), ...objectives.map((o) => o.stage));
+				return Array.from({ length: last + 1 }, (_, stage) => ({
+					stage,
+					quests: steps
+						.filter((s) => s.stage === stage)
+						.map((s) => byIdState(s.reference_state, s.quest_id, true, `${where}.steps[]`, 'quest'))
+				}));
+			})
+		);
+	};
+	/** What owns a text is known only after all records. */
+	const calendarGuidance = ({ id, calendar_guidance: raw }: Source['quests'][number]) => {
+		const where = 'quests[].calendar_guidance';
+		return (
+			raw &&
+			claim(raw, [raw.entries], where, () =>
+				given(raw.entries, where).map(({ expression, reference_state: state, ref }): CalendarEntry => {
+					if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
+					const nowhere = { expression, part: null, field: null };
+					if (ref === null) return { ...nowhere, target: { state: state === 'resolved' ? 'unresolved' : state } };
+					const owned = owners.get(`${ref.dataset}|${ref.id}`) ?? [];
+					// A text of several records belongs to each of them.
+					const owner = owned.find((o) => o.ref.type === 'quest' && o.ref.id === String(id)) ?? owned[0];
+					const field = Object.hasOwn(fields, ref.dataset) ? fields[ref.dataset]![ref.field] : undefined;
+					if (owner && field) return { expression, target: { state: 'resolved', ref: owner.ref }, part: owner.part, field };
+					problems.warn('text_without_published_owner', where);
+					return { ...nowhere, target: { state: 'unavailable' } };
+				})
+			)
+		);
+	};
+
 	for (const quest of source.quests)
 		entities.push({
 			type: 'quest',
@@ -519,10 +560,16 @@ export function project(
 					tags: tagList(r.quest_tag_refs, null, 'quests[].completion_requires[].quest_tag_refs[]'),
 					quantity: quantity(r.quantity)
 				})) ?? null,
-			progressions: quest.progressions.map((p) => ({
-				target: progressionTarget(p.progression, 'quests[].progressions[]'),
-				level: p.level
-			})),
+			progressions: quest.progression_levels
+				? quest.progression_levels.map((p) => ({
+						target: byIdState(p.reference_state, p.progression_id, p.progression !== null, 'quests[].progression_levels[]', 'progression'),
+						level: p.level
+					}))
+				: quest.progressions.map((p) => ({
+						target: progressionTarget(p.progression, 'quests[].progressions[]'),
+						level: p.level
+					})),
+			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
 			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
 		});
 
@@ -660,6 +707,11 @@ export function project(
 		tournaments: { name: 'name', description: 'description' },
 		announcements: { title: 'title', description: 'description', button: 'button' }
 	};
+	const calendars = new Map(
+		source.quests.flatMap((q) => (q.calendar_guidance === undefined ? [] : [[String(q.id), calendarGuidance(q) ?? null] as const]))
+	);
+	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
+
 	/** Datasets whose texts may keep gaps that nobody can fill here. A name never does. */
 	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.

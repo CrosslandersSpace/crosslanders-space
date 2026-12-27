@@ -2,6 +2,7 @@
  * Records of a product export, format version 1. PRIVATE: they contain internal names.
  * Nothing under `src/` may import this file; `project.ts` is the only way to the web contract.
  */
+import { CALENDAR_EXPRESSIONS } from '../../src/lib/contracts/quest-relations.ts';
 import type { ProgressionKind, QuestKind } from '../../src/lib/contracts/web.ts';
 import {
 	ACQUISITION_METHODS,
@@ -38,7 +39,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
-import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
+import { claimed, itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
@@ -239,6 +240,9 @@ const valueNumber = object({
 	unit_state: oneOf(UNIT_STATES)
 });
 
+/** The texts of the languages have their IDs as words. */
+const textId: Decoder<string> = (v, at, ctx) => (typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx));
+
 const quests = object({
 	id,
 	name: key,
@@ -294,6 +298,43 @@ const quests = object({
 		)
 	),
 	progressions: list(object({ progression: key, level: count })),
+	/** The same with the state of each reference. It lists; it is no condition. */
+	progression_levels: optional(
+		list(
+			object({
+				progression: nullable(key),
+				progression_id: nullable(id),
+				level: count,
+				reference_state: referenceState,
+				meaning: oneOf(['listed_only'])
+			})
+		)
+	),
+	guide_steps: optional(
+		nullable(
+			claimed({
+				order_basis: nullable(oneOf(['stage'])),
+				order_in_stage: nullable(oneOf(['not_given'])),
+				steps: nullable(list(object({ stage: count, quest_id: nullable(id), reference_state: referenceState })))
+			})
+		)
+	),
+	calendar_guidance: optional(
+		nullable(
+			claimed({
+				entries: nullable(
+					list(
+						object({
+							kind: oneOf(['calendar_guidance']),
+							expression: oneOf(CALENDAR_EXPRESSIONS),
+							reference_state: referenceState,
+							ref: nullable(object({ dataset: key, id: textId, field: key }))
+						})
+					)
+				)
+			})
+		)
+	),
 	reward_tables: list(key)
 });
 

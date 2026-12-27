@@ -24,6 +24,8 @@ type Tools = {
 	pages: Pages | null;
 	/** Of this build of the site: another one makes other pages. */
 	build: string;
+	/** The page was made with something that neither the build nor the release tells apart. */
+	outside: () => boolean;
 	/** Runs behind the answer. */
 	later: (task: Promise<unknown>) => void;
 	record: (record: FailureRecord) => void;
@@ -90,7 +92,7 @@ export async function answer(asked: Asked, make: () => Promise<Response>, tools:
 
 		const made = await make();
 		const complete = made.status === 200 && store!.whole()?.mark === release.mark;
-		if (!complete || !address.exact || [...made.headers.keys()].some((name) => !KNOWN.has(name)))
+		if (!complete || tools.outside() || [...made.headers.keys()].some((name) => !KNOWN.has(name)))
 			return { response: made, tag: null };
 		const page: Kept = {
 			html: await made.text(),

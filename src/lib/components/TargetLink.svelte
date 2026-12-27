@@ -1,3 +1,4 @@
+<!-- Nothing follows the name, not even a space: it can stand inside a sentence. -->
 <script lang="ts">
 	import { targetDisplay } from '../contracts/links.ts';
 	import type { LabelGap, Target } from '../contracts/web.ts';
@@ -16,5 +17,4 @@
 	<a href={shown.href}>{#if word}<WordText {word} {page} />{:else}{shown.name}{/if}</a>
 {:else}
 	{#if word}<WordText {word} {page} />{:else}{shown.name}{/if}
-{/if}
-{#if shown.known && word?.fallback}<small>[{word.fallback}]</small>{/if}
+{/if}{#if shown.known && word?.fallback}<small>&nbsp;[{word.fallback}]</small>{/if}

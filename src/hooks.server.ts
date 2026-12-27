@@ -5,6 +5,8 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
 import { answer, type Pages } from './lib/server/answer.ts';
 import { connectTo } from './lib/server/connect.ts';
+import { sampleArticleSource } from './lib/server/editorial/sample.ts';
+import { noArticles, watched } from './lib/server/editorial/source.ts';
 import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
@@ -34,13 +36,23 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
 	const reader = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
+	const articles = watched(SPACE_DATABASE ? noArticles : sampleArticleSource);
 	locals.data = reader;
+	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
 	try {
 		const { response, tag } = await answer(
 			{ request, url, params, route: event.route.id, data: event.isDataRequest },
 			make,
-			{ reader, pages: openPages(), build: version, later: waitUntil, record: writeRecord, broken: () => locals.broken ?? null }
+			{
+				reader,
+				pages: openPages(),
+				build: version,
+				outside: articles.outside,
+				later: waitUntil,
+				record: writeRecord,
+				broken: () => locals.broken ?? null
+			}
 		);
 		setHeaders(response.headers, { dev, tag });
 		return response;

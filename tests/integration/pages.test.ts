@@ -12,12 +12,20 @@ import type {
 	WebProjection,
 	WebQuest
 } from '../../src/lib/contracts/web.ts';
+import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
+import { LINK_CHOICES } from '../../src/lib/quest-address.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
+import { ENTITY_TYPES } from '../../src/lib/contracts/web.ts';
+import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
+import { readGuide } from '../../src/lib/server/editorial/guide.ts';
+import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
+import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
@@ -33,6 +41,7 @@ import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelea
 import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
+import { withQuestGuidance } from '../fixtures/quests.ts';
 
 let db: TestDatabase;
 beforeAll(async () => {
@@ -79,6 +88,7 @@ async function imported(change: (f: Fixture) => void = withStates): Promise<WebP
 /** With the systems, the values of objectives, and an errand that has them too. */
 const complete = (f: Fixture) => {
 	withGuidance(f);
+	withQuestGuidance(f);
 	const { schema_version } = f.manifest;
 	withValues(f);
 	f.manifest.schema_version = schema_version;
@@ -220,6 +230,33 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 					await all(null);
 				}
 			}
+		const outline = await both('quests', (s) => s.questOutline());
+		const quests = projection.entities.flatMap((e) => (e.type === 'quest' ? [e.id] : []));
+		for (const locale of locales) {
+			const conditions = [
+				...[null, ...Object.keys(outline.kinds)].flatMap((kind) => [null, ...LINK_CHOICES].map((linked) => ({ kind, linked, giver: null }))),
+				...[...outline.givers.map((g) => g.id), '999999'].map((giver) => ({ kind: null, linked: null, giver }))
+			];
+			for (const c of conditions)
+				for (let n = 1; ; n++) {
+					const read = { ...c, ignored: false } as Parameters<typeof readQuests>[1];
+					if (!(await both(`${JSON.stringify(c)} ${locale} ${n}`, (s) => readQuests(s, read, locale, n)))) break;
+					pages++;
+				}
+			for (const quest of [null, ...quests.slice(0, 8), '999999'])
+				for (const only of [null, ...EDGE_KINDS]) {
+					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
+					expect(map === null).toBe(quest === '999999');
+				}
+			// Things of every type can be named in an article.
+			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
+			const article = structuredClone(sampleArticles[0]!);
+			article.words[0]!.texts['sample-garden-first'] = named.map((term) => ({ term }));
+			article.words = article.words.slice(0, 1);
+			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
+			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
+			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
+		}
 	});
 	await reader.close();
 	return pages;
@@ -255,7 +292,6 @@ describe('the store and the memory give the same pages', () => {
 	}, 300_000);
 });
 
-const G02 = VIEWS.find((v) => v.id === 'G02')!;
 const G05 = VIEWS.find((v) => v.id === 'G05')!;
 const read = (source: PageSource) => readPage(source, G05, '3', 'en');
 const outage = async (connect: () => Promise<Connection>) => {
@@ -355,7 +391,7 @@ describe('one page', () => {
 			return { ...connection, close: async () => (closed++, connection.close()) };
 		});
 		await readRelease(reader);
-		await reader.read((source) => readPage(source, G02, null, 'en'));
+		await reader.read((source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'en', 1));
 		await reader.close();
 		await reader.close();
 		expect([opened, closed]).toEqual([1, 1]);
@@ -372,7 +408,7 @@ type Refusal = { status: number; body: { outage?: string } };
 async function open(data: Reader, address: string): Promise<SearchPage> {
 	const url = new URL(address, 'http://localhost');
 	const [locale, ...path] = url.pathname.slice(1).split('/');
-	const event = { params: { locale, path: path.join('/') }, url, locals: { data } } as never;
+	const event = { params: { locale, path: path.join('/') }, url, locals: { data, articles: noArticles } } as never;
 	try {
 		return (await (path[0] === 'search' ? loadSearch(event) : loadView(event))) as unknown as SearchPage;
 	} finally {

@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HintText from '../../src/lib/components/HintText.svelte';
 import ObjectiveValues from '../../src/lib/components/ObjectiveValues.svelte';
+import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
@@ -59,6 +60,7 @@ describe('styles', () => {
 		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
+		expect(css).toMatch(/svg a:focus-visible rect \{\s*stroke: var\(--link\);\s*stroke-width: 5/);
 		// Also with the smallest words that one is in.
 		const rem = (pattern: RegExp) => Number(pattern.exec(css)![1]);
 		const words = rem(/\nfooter \{[^}]*font-size: ([\d.]+)rem/) * rem(/line-height: ([\d.]+);/);
@@ -94,6 +96,15 @@ const ADDRESSES = [
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
 			'/items?q=a&method=craft',
+			'/guide/quests?kind=side_quest&linked=quest',
+			'/guide/quests?kind=errand&linked=level&giver=3',
+			'/guide/quests?giver=999',
+			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
+			'/guide/quests?map=groups',
+			'/guide/quests?map=83',
+			'/guide/quests?map=88',
+			'/guide/quests?map=83&only=unknown',
+			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/search',

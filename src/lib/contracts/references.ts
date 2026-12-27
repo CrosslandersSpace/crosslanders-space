@@ -4,11 +4,16 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
 /**
  * How a record names another one, for the page of the named one. Only what that page does not have in its
  * own record. `quest`: in an objective; `completion`: as a quest that completion refers to; `recipe`: among
- * the materials; `harvest`: as the tool; `sale`: as what selling gives. A name that is alike is never a reason.
+ * the materials; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
+ * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
+ * A name that is alike is never a reason.
  */
 export const REFERENCE_KINDS = [
 	'quest',
 	'completion',
+	'guide_step',
+	'narrative_transition',
+	'unknown_relation',
 	'recipe',
 	'offering',
 	'harvest',
@@ -73,6 +78,10 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 					if ('target' in thing && !isGiver(thing.target)) add('quest', thing.target, ['character', 'item', 'progression']);
 			}
 			for (const { target } of e.completionRequires ?? []) add('completion', target, ['quest']);
+			if (e.guideSteps)
+				claimed(e.guideSteps, (stages) => stages.flatMap((s) => s.quests), (t, state) => add('guide_step', t, ['quest'], { state }));
+			for (const { kind, target } of e.relations ?? [])
+				add(kind === 'unknown' ? 'unknown_relation' : kind, target, ['quest']);
 		} else if (e.type === 'item') {
 			for (const o of e.systems?.offering ?? [])
 				claimed(o.recipients, (v) => v.recipients, (t, state) => add('offering', t, ['character'], { state }));

@@ -1,3 +1,4 @@
+import type { ArticleSource } from './lib/server/editorial/source.ts';
 import type { Reader } from './lib/server/read-model/reader.ts';
 import type { Outage } from './lib/server/read-model/source.ts';
 
@@ -11,6 +12,7 @@ declare global {
 			data: Reader;
 			/** An error in the code of a page, with its place there. */
 			broken?: { place: string | null };
+			articles: ArticleSource;
 		}
 	}
 }

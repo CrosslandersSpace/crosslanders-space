@@ -17,15 +17,19 @@ export function viewName({ route, params }: Asked): string {
 export type PageAddress = {
 	/** The one spelling of the address, made only from what the page reads. */
 	address: string;
-	/** The address was written like this. Otherwise the page may repeat what else was in it. */
-	exact: boolean;
 	/** The release that the list of the address began with. */
 	release: string | null;
 };
 /** What a reader searches for, in either search. */
 const CONDITIONS = ['q', 'category', 'method', 'type'];
 
-/** null: this page is never kept. */
+/** Views that do not refuse a list they do not have: there would be no limit to the pages. */
+const WITHOUT_LIST = ['G01', 'G02', 'I01V'];
+
+/**
+ * null: this page has nothing to do with kept ones. So it is for every address with something that is not
+ * known here: it may be a choice that a page got later, and the kept page is one without it.
+ */
 export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	const asked = url.searchParams;
 	const place = readPlace(asked);
@@ -44,11 +48,11 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 		if (!found) return null;
 		path = `/${locale}/${found.view.path}${found.entityId === null ? '' : `/${found.entityId}`}`;
 		const list = asked.get('list');
-		if (list !== null && found.view.id !== 'I01V') used.set('list', list);
+		if (list !== null && !WITHOUT_LIST.includes(found.view.id)) used.set('list', list);
 		if (place.page > 1) used.set('page', String(place.page));
 		if (found.view.id === 'I01V' && place.release) used.set('release', (release = place.release));
 	}
 	const query = used.toString();
 	const same = asked.size === used.size && [...used].every(([name, value]) => asked.get(name) === value);
-	return { address: path + (query && `?${query}`), exact: url.pathname === path && same, release };
+	return url.pathname === path && same ? { address: path + (query && `?${query}`), release } : null;
 }
