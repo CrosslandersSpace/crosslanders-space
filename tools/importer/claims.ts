@@ -46,6 +46,9 @@ const SILENT = new Set([
 	'missing_locales',
 	'no_name_key',
 	'not_stated',
+	// Every text of the record was read. The page says of each part that is missing that it is not stated.
+	'texts_read_state_none',
+	'record_has_no_text',
 	'number_meaning_not_shown',
 	'point_unit_unknown',
 	// What this project counts as an activity: the page says it once.

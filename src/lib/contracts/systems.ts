@@ -87,7 +87,12 @@ export const CLAIM_REASONS = [
 	'no_item_category_in_client_config',
 	'target_crosslanders_id_shared',
 	'final_ranking_not_read',
-	'amount_as_shown_award_not_observed'
+	'amount_as_shown_award_not_observed',
+	'level_inferred_from_its_text_and_the_table_name',
+	'no_level_states_the_reward_of_the_table',
+	'recipient_only_stated_in_a_text',
+	'stated_level_differs_from_setting',
+	'default_dye_and_no_accept_condition'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -177,10 +182,16 @@ export type Resource = {
 export type HarvestSource = { settings: number; tool: Claim<Target> }[];
 
 export const RECIPIENT_KINDS = ['beacon', 'npc', 'npc_onboarding', 'player', 'spirit'] as const;
+export const STATED_RECIPIENTS = ['friend', 'player'] as const;
 /** Cost, amount and rewards are three different things: never add or convert them. */
 export type Offering = {
 	settings: number;
-	recipients: Claim<{ kinds: ((typeof RECIPIENT_KINDS)[number] | 'unknown')[]; recipients: Target[] }>;
+	/** `stated`: for whom it is, and from which friend level on, where only a text says so. The level of the settings is in `suitability`. */
+	recipients: Claim<{
+		kinds: ((typeof RECIPIENT_KINDS)[number] | 'unknown')[];
+		recipients: Target[];
+		stated?: { who: (typeof STATED_RECIPIENTS)[number]; level: number | null };
+	}>;
 	suitability: Claim<{
 		preferences: { recipient: Target; preferences: Preference[] }[];
 		minLevel: number | null;

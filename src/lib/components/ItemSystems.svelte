@@ -144,7 +144,7 @@
 						{j > 0 ? ' / ' : ''}{page.m.method[way.method]}: <TargetLink target={way.via} {page} />
 						{#if way.level !== null}({page.m.level} {way.level}){/if}
 						{#if way.quantity.state === 'given'}<Digits text={m.raw(way.quantity.value)} {page} />{/if}
-					{:else}{#if listed && g.acquisition.reasons.includes('reward_table_grantor_not_found')}{m.inRewardList}{/if}{/each}
+					{:else}{#if listed && g.acquisition.reasons.some((r) => r === 'reward_table_grantor_not_found' || r === 'no_level_states_the_reward_of_the_table')}{m.inRewardList}{/if}{/each}
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
 			{/if}

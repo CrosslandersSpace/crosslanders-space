@@ -102,6 +102,12 @@ export function projectSystems(
 			// The names of files alone prove nothing about the look. What was read from them does, for itself.
 			if (look && !look.definition) neverConfirmed(look, `${where}[].appearance`);
 			const at = `${where}[].acquisition`;
+			// Only names join such a level to the list of rewards: it is a reward, and never a sure one.
+			const inferred = (gain?.ways ?? []).filter((w) => w.relation === 'level_text_states_the_reward');
+			if (gain && inferred.length > 0) {
+				neverConfirmed(gain, at);
+				if (inferred.some((w) => w.target_kind !== 'progression' || w.level === null)) throw new Rejected('value_contradicts_its_state', at);
+			}
 			return {
 				settings: config_items,
 				nameState: nameState(name, `${where}[].name`),
@@ -111,7 +117,10 @@ export function projectSystems(
 				acquisition: gain
 					? claim(gain, [gain.ways], at, () =>
 							given(gain.ways, at).map((w) => ({
-								method: w.relation.slice('acquire_'.length) as AcquisitionMethod,
+								method:
+									w.relation === 'level_text_states_the_reward'
+										? ('reward_table' as const)
+										: (w.relation.slice('acquire_'.length) as AcquisitionMethod),
 								viaKind: w.target_kind === 'none' ? ('not_given' as const) : w.target_kind,
 								via: target(w.reference_state, w.target_id, at, ...(VIA_TYPE[w.target_kind] ?? [])),
 								quantity: w.quantity === null ? { state: 'not_given' } : { state: 'given', value: w.quantity },
@@ -200,6 +209,22 @@ export function projectSystems(
 				})
 			};
 		});
+	/** Said by a text alone. That its level is not the one of the settings is said, and neither is corrected. */
+	const statedRecipient = ({ recipients, suitability }: SystemRecords['offerings'][number]['variants'][number], where: string) => {
+		const who = recipients.stated_recipient ?? null;
+		const level = recipients.stated_friend_level ?? null;
+		const set = suitability?.min_level ?? null;
+		const says = (reason: string) => recipients.reasons.includes(reason);
+		if (
+			(who === null && level !== null) ||
+			(who !== null) !== says('recipient_only_stated_in_a_text') ||
+			(level !== null && set !== null && level !== set) !== says('stated_level_differs_from_setting')
+		)
+			throw new Rejected('value_contradicts_its_state', where);
+		if (who === null) return undefined;
+		neverConfirmed(recipients, where);
+		return { who, level };
+	};
 	const offering = (id: number): ItemSystems['offering'] =>
 		offerings.get(id)?.variants.map((v) => {
 			const at = 'offerings[].variants[]';
@@ -208,11 +233,13 @@ export function projectSystems(
 			const { recipients, suitability, offering_cost: cost, contribution } = v;
 			if (cost) neverConfirmed(cost, `${at}.offering_cost`);
 			if (contribution) neverConfirmed(contribution, `${at}.contribution`);
+			const stated = statedRecipient(v, `${at}.recipients`);
 			return {
 				settings: v.config_items,
 				recipients: claim(recipients, [recipients.kinds, recipients.recipients], `${at}.recipients`, () => ({
 					kinds: (recipients.kinds ?? []).map((k) => k ?? ('unknown' as const)),
-					recipients: (recipients.recipients ?? []).map((r) => recipient(r, `${at}.recipients`))
+					recipients: (recipients.recipients ?? []).map((r) => recipient(r, `${at}.recipients`)),
+					...(stated && { stated })
 				})),
 				suitability: suitability
 					? claim(

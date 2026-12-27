@@ -42,7 +42,10 @@
 {#if o.recipients.state !== 'not_observed'}
 	<h3>{m.recipients}</h3>
 	{#if o.recipients.value}
-		<p>{m.kinds}: {o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(between) || page.m.gap.not_given}</p>
+		{#if o.recipients.value.kinds.length > 0 || !o.recipients.value.stated}
+			<p>{m.kinds}: {o.recipients.value.kinds.map((k) => m.recipientKinds[k]).join(between) || page.m.gap.not_given}</p>
+		{/if}
+		{#if o.recipients.value.stated}<p>{m.statedFor[o.recipients.value.stated.who](o.recipients.value.stated.level)}</p>{/if}
 		{#if o.recipients.value.recipients.length > 0}<Matches targets={o.recipients.value.recipients} {page} />{/if}
 	{/if}
 	<ClaimState block claim={o.recipients} {page} />

@@ -7,6 +7,7 @@ import {
 	PHASES,
 	PLAYS,
 	RECIPIENT_KINDS,
+	STATED_RECIPIENTS,
 	RESOURCE_GROUPS,
 	SEEN_AS,
 	SEEN_ON,
@@ -98,7 +99,7 @@ const gained = <T>(definition: Decoder<T>) => ({
 				ways: nullable(
 					list(
 						object({
-							relation: oneOf(ACQUISITION_METHODS.map((m) => `acquire_${m}` as const)),
+							relation: oneOf([...ACQUISITION_METHODS.map((m) => `acquire_${m}` as const), 'level_text_states_the_reward']),
 							target_kind: oneOf([...VIA_KINDS, 'none']),
 							target_id: nullable(id),
 							reference_state: nullable(referenceState),
@@ -208,7 +209,9 @@ export const systemDatasets = {
 		variants: variants({
 			recipients: claimed({
 				kinds: nullable(list(nullable(oneOf(RECIPIENT_KINDS)))),
-				recipients: nullable(list(object(recipientRef)))
+				recipients: nullable(list(object(recipientRef))),
+				stated_recipient: optional(nullable(oneOf(STATED_RECIPIENTS))),
+				stated_friend_level: optional(nullable(count))
 			}),
 			suitability: optional(
 				claimed({

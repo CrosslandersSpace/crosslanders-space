@@ -37,6 +37,23 @@ describe('what the client does', () => {
 		expect(contributionOf((await load()).projection)).toMatchObject({ amount: 70, unit: 'recipient_progression_points' });
 		expect(contributionOf((await load(undefined, withLore)).projection)).toMatchObject({ amount: 70, unit: 'unknown' });
 	});
+	it('keeps apart what a text says of the recipient and what the settings say', async () => {
+		const offeringOf = (p: WebProjection | null) => p!.entities.flatMap((e) => (e.type === 'item' ? (e.systems?.offering ?? []) : []))[0]!;
+		const { recipients, suitability } = offeringOf((await load()).projection);
+		expect(recipients).toMatchObject({ state: 'candidate', value: { stated: { who: 'friend', level: 6 } } });
+		expect(recipients.reasons).toContain('stated_level_differs_from_setting');
+		expect(suitability!.value).toMatchObject({ minLevel: 5 });
+		expect(offeringOf((await load(undefined, withLore)).projection).recipients.value).not.toHaveProperty('stated');
+	});
+	it('takes a level whose text names the reward as a reward that is not sure', async () => {
+		const { projection } = await load();
+		const emote = projection!.entities.flatMap((e) => (e.type === 'item' ? (e.systems?.emote ?? []) : []))[0]!;
+		expect(emote.acquisition).toMatchObject({
+			state: 'candidate',
+			reasons: ['level_inferred_from_its_text_and_the_table_name'],
+			value: [{ method: 'reward_table', viaKind: 'progression', level: 2, via: { state: 'resolved' } }, {}]
+		});
+	});
 	it('says how far the tests of a tutorial were read', async () => {
 		expect(get((await load()).projection, '84').conditions).toEqual({ state: 'candidate', value: 'tests_partly_read', reasons: [] });
 		const { projection, report } = await load((d) =>
@@ -51,6 +68,8 @@ describe('a package does not get in', () => {
 	const entry = (over: object): Change => (d) => Object.assign(d.tournaments![0]!.entry, over);
 	const conditions = (over: object): Change => (d) => Object.assign(d.tutorials![0]!.display_conditions, over);
 	const contribution = (over: object): Change => (d) => Object.assign(d.offerings![0]!.variants[0].contribution, over);
+	const recipients = (over: object): Change => (d) => Object.assign(d.offerings![0]!.variants[0].recipients, over);
+	const gain = (d: Fixture['datasets']) => d.items!.find((i) => i.emote)!.emote[0].acquisition;
 	it.each<[string, Change, string]>([
 		['with only some of the checks', entry({ length_seconds: null }), 'value_contradicts_its_state'],
 		['with a length of nothing', entry({ length_seconds: 0 }), 'value_contradicts_its_state'],
@@ -61,6 +80,14 @@ describe('a package does not get in', () => {
 		['with a tutorial read in part and called confirmed', conditions({ state: 'confirmed_source' }), 'candidate_stated_as_confirmed'],
 		['with a tutorial read in full and called a candidate', conditions({ conditions_state: 'tests_read' }), 'candidate_stated_as_confirmed'],
 		['with a tutorial read in part without a reason', conditions({ reasons: [] }), 'value_contradicts_its_state'],
+		['with a recipient of a text without its reason', recipients({ reasons: ['stated_level_differs_from_setting'] }), 'value_contradicts_its_state'],
+		['with a level of a text without a recipient', recipients({ stated_recipient: null }), 'value_contradicts_its_state'],
+		['with two levels that differ and no word about it', recipients({ reasons: ['recipient_only_stated_in_a_text'] }), 'value_contradicts_its_state'],
+		['with two levels that agree and are said to differ', recipients({ stated_friend_level: 5 }), 'value_contradicts_its_state'],
+		['with a recipient of a text called confirmed', recipients({ state: 'confirmed_source' }), 'candidate_stated_as_confirmed'],
+		['with a recipient that nobody knows', recipients({ stated_recipient: 'int_new' }), 'unknown_value'],
+		['with an inferred level called confirmed', (d) => (gain(d).state = 'confirmed_source'), 'candidate_stated_as_confirmed'],
+		['with an inferred level without the level', (d) => (gain(d).ways[0].level = null), 'value_contradicts_its_state'],
 		['with a unit without its reason', contribution({ reasons: [] }), 'value_contradicts_its_state'],
 		['with a unit without an amount', contribution({ amount: null }), 'value_contradicts_its_state']
 	])('%s', async (_, change, code) => {
