@@ -76,6 +76,18 @@ export const thingsWith = (things: Things, axis: RecordAxis, { type, category }:
 		.filter((t) => !t.withheld && t.axes.includes(axis) && (type === null || t.ref.type === type) && (category === null || t.categories.includes(category)))
 		.map((t) => t.ref);
 
+/** An answer to a question that the things of a list must have. */
+export type Wish = { axis: RecordAxis; answer: keyof Answers };
+/** Of these items those that have all of the answers, in their order. Nothing noted is an answer of its own and never `no`. */
+export function fitting<T extends { id: string }>(records: readonly OwnRecord[], wishes: readonly Wish[], items: readonly T[]): T[] {
+	const known = new Map(records.flatMap((r) => (r.type === 'item' ? [[r.id, r]] : [])));
+	const answerOf = (id: string, axis: RecordAxis): keyof Answers => {
+		const noted = known.get(id)?.[axis];
+		return noted === undefined ? 'none' : noted ? 'yes' : 'no';
+	};
+	return items.filter(({ id }) => wishes.every(({ axis, answer }) => answerOf(id, axis) === answer));
+}
+
 /** Two lists that are never one: what the reader has said no to, and what nothing is noted about. */
 export type Open = { no: RecordRef[]; none: RecordRef[] };
 /** Of these things, each once and in their order. */

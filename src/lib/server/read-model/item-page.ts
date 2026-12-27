@@ -23,11 +23,13 @@ export async function readItems(
 	source: PageSource,
 	{ tooLong, ignored, ...read }: ReadConditions,
 	locale: Locale,
-	place: Place
+	place: Place,
+	/** How many results a page has; by default as many as on the site. */
+	size?: number
 ): Promise<SearchContent | null> {
 	const known = await source.search.categories();
 	const conditions = { ...read, categories: read.categories.filter((c) => known.some(({ key }) => key === c)) };
-	const found = await readResults(source, tooLong ? null : { ...conditions, types: ['item'] }, locale, place);
+	const found = await readResults(source, tooLong ? null : { ...conditions, types: ['item'] }, locale, place, size);
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,

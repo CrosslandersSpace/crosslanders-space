@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { sameNameWords } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
 	import Digits from './Digits.svelte';
@@ -62,10 +63,8 @@
 				{/if}
 				{#if twin}
 					<p class="note">
-						{m.search.sameName(ref.id)}
-						{#if methods}
-							{m.search.method}: {methods.map((k) => m.method[k]).join(m.search.between) || m.unknown}
-						{:else if quest?.giver}
+						{sameNameWords(m, ref.id, methods)}
+						{#if quest?.giver}
 							{m.giver}: <TargetLink target={quest.giver} {page} />
 						{/if}
 					</p>

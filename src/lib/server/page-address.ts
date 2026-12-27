@@ -12,6 +12,7 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]') return 'home';
 	if (route === '/[locale]/search') return 'search';
 	if (route === '/[locale]/names') return 'names';
+	if (route === '/[locale]/found') return 'found';
 	return resolveView(params.path ?? '')?.view.id ?? 'unknown';
 }
 

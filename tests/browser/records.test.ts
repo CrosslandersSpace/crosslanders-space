@@ -70,7 +70,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		for (const { url, method, body } of tab.sent.filter((s) => !s.url.startsWith('data:') && !s.url.startsWith('blob:'))) {
 			expect([method, body]).toEqual(['GET', undefined]);
 			expect(url.startsWith(origin) ? url.slice(origin.length) : url).toMatch(
-				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names))?$|^\/en\/items(\/\d+)?\?(q=reed(&category=)?(&method=)?|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
+				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names|found))?$|^\/(en|ja|de)\/found\?(q=[\w%]+|category=rarity%3Asample-grade)$|^\/(en|ja|de)\/items(\/\d+)?\?(q=[\w%]+(&category=)?(&method=)?|category=rarity%3Asample-grade|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
 			);
 		}
 	};
@@ -480,6 +480,192 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await at(other, '/ja/items/1');
 		const j = MESSAGES.ja.records;
 		await says(other, [j.yes.obtained, j.no.owned, j.yes.favorite].join(' · '), 'summary');
+	}, PATIENCE);
+
+	const narrow = '[data-records="narrow"]';
+	const n = r.narrow;
+	const pick = (tab: Tab, axis: string, answer: string) =>
+		tab.run(`{ const e = document.querySelector('#narrow-${axis}'); e.value = '${answer}'; e.dispatchEvent(new Event('change', { bubbles: true })); }`);
+	const heading = (tab: Tab, ...answers: string[]) => tab.until(`document.querySelector('#narrow-title').checkVisibility() && document.querySelector('#narrow-title').textContent === ${JSON.stringify(n.results(answers))}`);
+	const shown = (tab: Tab) => tab.run<string[]>(`[...document.querySelectorAll('.results > li')].filter((e) => e.checkVisibility()).map((e) => e.querySelector('a').getAttribute('href') + '|' + e.innerText.replace(/\\s+/g, ' ').trim())`);
+	const asked = (tab: Tab) => tab.sent.filter((s) => s.url.includes('/found')).map((s) => s.url.slice(origin.length));
+	const nothing = r.overview.stateNone(r.axes.owned);
+
+	it('I01V-T: narrow the results of the search to owned, not owned and nothing noted, which are three things', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/2');
+		await click(tab, '#record-owned-no');
+		await click(tab, '#record-obtained-yes');
+		await says(tab, `${r.yes.obtained} · ${r.no.owned}`, 'summary');
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		const every = await shown(tab);
+		expect(every.length).toBeGreaterThan(1);
+		// Nothing is asked for before the reader narrows.
+		expect(asked(tab)).toEqual([]);
+		// With the keyboard alone. The focus stays in the field.
+		await tab.run(`document.querySelector('#narrow-owned').focus()`);
+		await tab.key('ArrowDown');
+		await heading(tab, r.yes.owned);
+		expect(await countOf(tab, narrow, 'narrow-rows')).toBe(n.count(0, every.length));
+		expect(await shown(tab)).toEqual([]);
+		await tab.key('ArrowDown');
+		await heading(tab, r.no.owned);
+		expect(await focused(tab)).toBe('narrow-owned');
+		expect(await countOf(tab, narrow, 'narrow-rows')).toBe(n.count(1, every.length));
+		expect(await shown(tab)).toEqual(every.filter((row) => row.startsWith('/en/items/2|')));
+		expect(await tab.run(`document.querySelector('[data-part="narrow-none"]').checkVisibility()`)).toBe(false);
+		await tab.key('ArrowDown');
+		await heading(tab, nothing);
+		expect(await shown(tab)).toEqual(every.filter((row) => !row.startsWith('/en/items/2|')));
+		expect(await tab.run(`document.querySelector('[data-part="narrow-none"]').innerText`)).toBe(n.noneNote);
+		expect(await layout(tab)).toEqual([]);
+		// Both questions together.
+		await pick(tab, 'owned', 'no');
+		await pick(tab, 'obtained', 'yes');
+		await heading(tab, r.no.owned, r.yes.obtained);
+		expect(await shown(tab)).toHaveLength(1);
+		await pick(tab, 'obtained', 'none');
+		await heading(tab, r.no.owned, r.overview.stateNone(r.axes.obtained));
+		expect(await shown(tab)).toHaveLength(0);
+		await pick(tab, 'obtained', '');
+		await pick(tab, 'owned', '');
+		await says(tab, n.off, 'narrow-status');
+		expect(await shown(tab)).toEqual(every);
+		// One request, whatever was chosen.
+		expect(asked(tab)).toEqual(['/en/found']);
+	}, PATIENCE);
+
+	it('I01V-T: the narrowed results are those of the search, in the same words, order and languages', async () => {
+		const tab = await newTab();
+		for (const path of ['/en/items', '/ja/items', '/de/items', '/en/items?q=sample', `/en/items?q=${encodeURIComponent('サンプル')}`, '/de/items?q=LANTERN', '/ja/items?category=rarity%3Asample-grade']) {
+			await tab.open(origin + path);
+			await ready(tab);
+			// Without the choice of the page before.
+			await pick(tab, 'owned', '');
+			await tab.until(`document.querySelector('[data-part="every"]').checkVisibility()`);
+			const every = await shown(tab);
+			await pick(tab, 'owned', 'none');
+			await tab.until(`document.querySelector('#narrow-title').checkVisibility()`);
+			expect(await shown(tab), path).toEqual(every);
+			expect(await tab.run(`[...document.querySelectorAll('.results > li [lang]')].filter((e) => e.checkVisibility()).map((e) => e.lang + e.textContent)`), path).toEqual(
+				await tab.run(`[...document.querySelectorAll('[data-part="every"] .results > li [lang]')].map((e) => e.lang + e.textContent)`)
+			);
+		}
+	}, PATIENCE);
+
+	it('I01V-T: the choice is kept for the tab only, and never in an address, a link or a request', async () => {
+		const [tab, other] = [await newTab(), await newTab({ apart: true })];
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		await pick(tab, 'owned', 'yes');
+		await heading(tab, r.yes.owned);
+		expect(await tab.run('location.href')).toBe(`${origin}/en/items`);
+		// Another search in the same tab.
+		await tab.run(`{ const f = document.querySelector('#search-text'); f.value = 'reed'; f.form.requestSubmit(); }`);
+		await tab.until(`location.search.includes('q=reed') && document.readyState === 'complete'`);
+		await heading(tab, r.yes.owned);
+		expect(await shown(tab)).toHaveLength(1);
+		expect(await tab.run(`document.querySelector('#narrow-owned').value`)).toBe('yes');
+		expect(await tab.run('document.documentElement.outerHTML.match(/(href|action)="[^"]*(own|narrow|obtain)[^"]*"/)')).toBeNull();
+		// Somebody who has noted nothing and chooses something else asks for the same.
+		await other.open(`${origin}/en/items`);
+		await ready(other);
+		await pick(other, 'obtained', 'none');
+		await heading(other, r.overview.stateNone(r.axes.obtained));
+		await other.open(await tab.run<string>('location.href'));
+		await heading(other, r.overview.stateNone(r.axes.obtained));
+		expect(asked(tab)).toEqual(['/en/found', '/en/found?q=reed']);
+		expect(asked(other)).toEqual(asked(tab));
+		const headers = (t: Tab) => t.sent.filter((s) => s.url.includes('/found')).map((s) => s.headers);
+		expect(headers(tab)).toEqual(headers(other));
+		expect(JSON.stringify(headers(tab))).not.toMatch(/referer|cookie/i);
+		// Taken back, and then not there any more.
+		await pick(tab, 'owned', '');
+		await says(tab, n.off, 'narrow-status');
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		expect(await tab.run('sessionStorage.length')).toBe(0);
+		expect(asked(tab)).toHaveLength(2);
+	}, PATIENCE);
+
+	it('I01V-T: thousands of narrowed results have pages without repeats and gaps, and can be noted', async () => {
+		const tab = await newTab();
+		const total = 4000;
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response(JSON.stringify({ language: 'en', categories: [{ text: 'Few' }],
+			items: Array.from({ length: ${total} }, (_, i) => ({ id: String(${total} - i), name: { text: 'Thing ' + i }, categories: [0] })) }))` });
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		await pick(tab, 'owned', 'none');
+		await heading(tab, nothing);
+		const rows = () => tab.run<string[]>(`[...document.querySelectorAll('[data-part="narrow-rows"] [data-record]')].map((e) => e.dataset.record.slice(5))`);
+		const found = (count: number, page: number, pages: number) => says(tab, `${n.count(count, total)} – ${t.page(page, pages)}`, 'found');
+		await found(total - 1, 1, 80);
+		expect(await layout(tab)).toEqual([]);
+		const seen: string[] = [];
+		for (let page = 1; ; page++) {
+			seen.push(...(await rows()));
+			if (page === 80) break;
+			await tab.run(`document.querySelector('[data-part="narrow-rows"] [data-part="next"]').focus()`);
+			await tab.key('Enter');
+			await found(total - 1, page + 1, 80);
+			expect(await focused(tab)).toBe('found');
+		}
+		expect(seen).toEqual(Array.from({ length: total - 1 }, (_, i) => String(total - i)));
+		// Back from a thing: the same page of the list.
+		await tab.run(`document.querySelector('[data-part="narrow-rows"] a[href="/en/items/2"]').click()`);
+		await tab.until(`location.pathname === '/en/items/2' && document.readyState === 'complete'`);
+		await tab.run('history.back()');
+		await tab.until(`location.pathname === '/en/items' && document.readyState === 'complete' && document.querySelector('#narrow-title')`);
+		await found(total - 1, 80, 80);
+		// Noted for those on this page only: they leave the list, and come back with the step.
+		await click(tab, '[data-records="list"] summary');
+		await tab.until(`document.querySelector('[data-part="narrow-rows"] .choice')?.checkVisibility()`);
+		expect(await layout(tab)).toEqual([]);
+		await click(tab, '[data-records="list"] [data-part="all"]');
+		await says(tab, r.many.count(49), 'count');
+		await tab.run(`document.querySelector('#record-what').value = 'owned:no'`);
+		await click(tab, '[data-records="list"] [type="submit"]');
+		await says(tab, r.many.done(49));
+		await found(total - 50, 79, 79);
+		await says(tab, r.many.count(0), 'count');
+		await click(tab, '[data-records="list"] [data-part="undo"]');
+		await found(total - 1, 79, 80);
+		expect(await notes(tab)).toHaveLength(1);
+	}, PATIENCE);
+
+	it('I01V-T: all results stay, and the page says so, if they cannot be narrowed', async () => {
+		const tab = await newTab();
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response('', { status: 503 })` });
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		const every = await shown(tab);
+		await pick(tab, 'owned', 'no');
+		await says(tab, n.failed, 'narrow-status');
+		expect(await shown(tab)).toEqual(every);
+		expect(await tab.run(`document.querySelector('#narrow-owned').value`)).toBe('');
+	}, PATIENCE);
+
+	it('I01V-T: without JavaScript the search is as it was, and nothing speaks of narrowing', async () => {
+		const still = await newTab({ script: false });
+		await still.open(`${origin}/en/items?q=sample`);
+		const { root } = (await still.send('DOM.getDocument', { depth: -1 })) as { root: { nodeId: number } };
+		const html = async (selector: string) => {
+			const { nodeId } = await still.send('DOM.querySelector', { nodeId: root.nodeId, selector }) as { nodeId: number };
+			return ((await still.send('DOM.getOuterHTML', { nodeId })) as { outerHTML: string }).outerHTML;
+		};
+		expect(await html('[data-part="narrow"]')).toMatch(/^<form[^>]* hidden/);
+		expect(await html('[data-part="narrowed"]')).toMatch(/^<div[^>]* hidden/);
+		expect(await html('[data-part="every"]')).not.toMatch(/^<div[^>]* hidden/);
+		expect(await html('[data-part="every"]')).toContain('Sample Reed');
+		await still.close();
+		tabs.pop();
 	}, PATIENCE);
 
 	it('are saved as a file that brings them back in an empty browser', async () => {

@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
+import type { FoundIndex } from '../../src/lib/contracts/found.ts';
 import type { NameIndex } from '../../src/lib/contracts/names.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -44,11 +45,11 @@ const HEADERS = {
 	'x-robots-tag': 'noindex, nofollow'
 };
 
-/** The pages where a reader can note something also have a script of this site, and the one of the backup may ask for the names. */
+/** The pages where a reader can note something also have a script of this site, and two may ask for something: for the names, and for all results of a search. */
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
 	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'G07'].includes(view)) return POLICY;
-	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
+	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */
@@ -282,6 +283,22 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			expect(JSON.stringify(names)).not.toMatch(/int_|TEMP/);
 		}
 		expect((await fetch(`${origin}/xx/names`)).status).toBe(404);
+		await allClosed();
+	});
+
+	it('sends all results of a search at once, and nothing without data', async () => {
+		const name = nameOf('item', '11')!;
+		for (const query of ['', `?q=${encodeURIComponent(name.toUpperCase())}`]) {
+			const response = await fetch(`${origin}/en/found${query}`);
+			expect(response.status).toBe(200);
+			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+			const { items } = (await response.json()) as FoundIndex;
+			const html = await ask(`/en/items${query}`, 200, 'en');
+			expect(items.find((i) => i.id === '11')?.name).toEqual({ text: name });
+			expect(html).toContain(MESSAGES.en.search.count(items.length));
+			expect(JSON.stringify(items)).not.toMatch(/int_|TEMP/);
+		}
+		expect((await fetch(`${origin}/xx/found`)).status).toBe(404);
 		await allClosed();
 	});
 

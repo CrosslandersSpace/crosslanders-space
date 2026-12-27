@@ -72,6 +72,18 @@ export const recordsEn = {
 		gone: (n: number) => `Noted as “no”, but not in the present game data: ${n}. You find them among your records.`,
 		noNames: 'The names cannot be loaded right now, and without them there is no list of all things. Close this and open it again to try once more.'
 	},
+	/** The search of the items, narrowed by the reader's own records. */
+	narrow: {
+		title: 'Narrow by my records',
+		note: 'This applies to all pages of the results. Your choice is not sent to the site: the browser keeps it for this tab only.',
+		loading: 'All results are being loaded.',
+		on: 'The results are narrowed by your records.',
+		off: 'All results are shown.',
+		failed: 'The results cannot be narrowed right now, so all of them are shown. Choose again to try once more.',
+		results: (answers: string[]) => `Narrowed by my records: ${answers.join(' + ')}`,
+		count: (n: number, total: number) => `${n} of the ${total} items found`,
+		noneNote: '“Nothing noted” means that you have not answered the question. The site does not know whether you have these items.'
+	},
 	overview: {
 		title: 'What I have noted',
 		loading: 'The names are being loaded.',
@@ -204,6 +216,17 @@ export const recordsJa: typeof recordsEn = {
 		withheldHere: (n) => `このサイトで名称を表示していないため、どちらの一覧にも含めていないもの: ${n}件`,
 		gone: (n) => `「いいえ」と記録していて、現在のゲームデータにないもの: ${n}件。記録の一覧で確認できます。`,
 		noNames: '現在、名称を読み込めないため、一覧を表示できません。いったん閉じて開き直すと、もう一度読み込みます。'
+	},
+	narrow: {
+		title: '自分の記録で絞り込む',
+		note: '検索結果のすべてのページが対象です。選んだ内容はサイトに送信されず、このタブでだけブラウザが覚えています。',
+		loading: '検索結果をすべて読み込んでいます。',
+		on: '自分の記録で絞り込んでいます。',
+		off: 'すべての検索結果を表示しています。',
+		failed: '現在、絞り込みができないため、すべての検索結果を表示しています。選び直すと、もう一度試します。',
+		results: (answers) => `自分の記録で絞り込み: ${answers.join(' + ')}`,
+		count: (n, total) => `見つかった${total}件のうち${n}件`,
+		noneNote: '「未入力」は、その項目にまだ答えていないという意味です。持っているかどうかは、このサイトには分かりません。'
 	},
 	overview: {
 		title: '記録した内容',

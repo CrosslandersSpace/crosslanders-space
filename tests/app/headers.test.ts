@@ -21,13 +21,13 @@ describe('the headers of every page', () => {
 		expect(headers.get('referrer-policy')).toBe('no-referrer');
 	});
 
-	it('allow a script of this site only where the reader can note something, and a request only to back it up', () => {
+	it('allow a script of this site only where the reader can note something, and a request only for the names and the results', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				id === 'I03V' ? ["script-src 'self'", "connect-src 'self'"] : ['I01V', 'I02V', 'G07'].includes(id) ? ["script-src 'self'"] : []
+				['I01V', 'I03V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : ['I02V', 'G07'].includes(id) ? ["script-src 'self'"] : []
 			);
-		for (const other of ['start', 'home', 'search', 'names', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
+		for (const other of ['start', 'home', 'search', 'names', 'found', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});
 
 	it('replace what a page has set itself', () => {
