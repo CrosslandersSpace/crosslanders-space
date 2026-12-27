@@ -306,6 +306,8 @@ Still to be decided, because no setting in this repository controls it:
 
 The message of an error is never written, because it can have a value, an address or words of the reader; `code` and `place` are what is left of it. `handleError` in `src/hooks.server.ts` takes the place of the one of SvelteKit, which writes the whole error.
 
+How somebody could be told of a failure on a deployed site is a proposal for the Owner: `docs/failure-notice.md`.
+
 **Health.** `/health` asks the store which release is public and says `state` and `release`, nothing else:
 
 | `state` | Status |
@@ -321,6 +323,8 @@ It does not make a page, so it does not notice an error in one. It is open to ev
 
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
+- A request opens one connection, and a second one only if the release changes while it reads. It asks 3 to 10 questions one after the other, 3 of them to begin, and one more to close (`tests/integration/busy.test.ts`). A page without data of its own asks the first three too, for the frame. Nothing here limits how many requests there are at once: the site opens as many connections as it answers requests, so the limit of the pooler must be higher than that.
+- A request does not wait for the store without end (`LIMITS` in `src/lib/server/connect.ts`): 5 seconds for a connection and its first answer, 15 for everything it reads. A pooler with no connection left takes the reader and says nothing, so the first answer is what counts. After that the reader gets the page that says that the data cannot be reached, never an empty list or "nothing found": the same test takes the answer away at each question of each view. Measured with invented data, everything on one PC and a pooler with a single connection: 100 requests at once all got their page within 3.5 seconds; of 200, 155 got it and 45 the page about the outage, the last after 6.4 seconds. This says nothing about a hosted store.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
