@@ -93,7 +93,7 @@ describe('one state has one wording', () => {
 
 describe('one thing has one word', () => {
 	it('for levels, stages and gifts in Japanese', () => {
-		expect(keysOf(texts.filter((t) => /贈り物|プレゼント/.test(t.ja)))).toEqual([]);
+		expect(keysOf(texts.filter((t) => /贈り物|プレゼント|進行/.test(t.ja)))).toEqual([]);
 		// A stage is a part of a quest. The levels of a person, a guild or a festival are レベル.
 		for (const { key, en, ja } of texts) {
 			if (ja.includes('段階')) expect(en, key).toMatch(/\bstages?\b|\bsteps of the guidance\b/i);

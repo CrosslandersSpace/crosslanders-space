@@ -16,6 +16,6 @@ export const peopleJa: PeopleMessages = {
 	speakersNote: '文章の中にせりふがある相手だけを示します。依頼主や、何かを求めている相手を示すものではありません。',
 	unknownSpeakers: (n) => `未確認の話者: ${n}`,
 	speaksIn: '文章の中で話すクエスト',
-	holders: 'ギフトの設定でこの進行が指定されている相手',
+	holders: 'ギフトの設定でこのレベルの一覧が指定されている相手',
 	unknownHolders: (n) => `未確認 ${n}件`
 };
