@@ -232,6 +232,7 @@ describe('names that are nearly what was typed', () => {
 
 	it.each([
 		['two letters swapped', 'spaeker', 'en', ['Speaker', 'Outdoor Speaker']],
+		['the only pairs of a short word spoiled', 'rboe', 'de', ['Robe']],
 		['a letter missing', 'speker', 'en', ['Speaker', 'Outdoor Speaker']],
 		['a letter too many', 'shorttcake', 'en', ['Shortcake']],
 		['a wrong letter', 'lautsprexher', 'en', ['Lautsprecher']],

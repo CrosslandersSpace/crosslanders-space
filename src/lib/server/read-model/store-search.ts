@@ -177,35 +177,39 @@ select (select id::text from published) as release,
 	) as hits`;
 
 /*
- * \candidatesIn of near.ts. $1: the pairs of letters. $2: how many of them a name must have. $3: types. $4: how many
- * letters the text has. $5: all languages in order.
+ * candidatesIn of near.ts. $1: how much a name must share with the text. $2: types. $3: how many letters the text has.
+ * $4: all languages in order. From $5 on: the parts looked for. Only their number and weights change the statement, never what is in them:
+ * a list of them would be opened again for every name, which takes much longer.
  */
-const NEAR = `
+const near = (weights: number[]) => `
 with ${PUBLISHED},
 product as materialized (
 	select e.payload #>> '{output,ref,type}' as type, e.payload #>> '{output,ref,id}' as id
 	from game.entity e
-	where e.${OF_RELEASE} and e.entity_type = 'recipe' and 'recipe' = any ($3::text[]) and e.payload #>> '{output,state}' = 'resolved'
+	where e.${OF_RELEASE} and e.entity_type = 'recipe' and 'recipe' = any ($2::text[]) and e.payload #>> '{output,state}' = 'resolved'
 ),
 compared as (
 	select n.entity_type, n.entity_id, n.locale, n.written_in,
 		case when n.written_in = 'ja' then translate(n.search_key, '${SMALL_KANA}', '${LARGE_KANA}') else n.search_key end as key
 	from game.search_entry n
-	where n.${OF_RELEASE} and n.locale = n.written_in and ((n.entity_type::text = any ($3::text[]) and n.entity_type <> 'recipe')
-		or ('recipe' = any ($3::text[]) and (n.entity_type::text, n.entity_id::text) in (select type, id from product)))
+	where n.${OF_RELEASE} and n.locale = n.written_in and ((n.entity_type::text = any ($2::text[]) and n.entity_type <> 'recipe')
+		or ('recipe' = any ($2::text[]) and (n.entity_type::text, n.entity_id::text) in (select type, id from product)))
+),
+counted as (
+	select c.*, ${weights.map((weight, i) => `(strpos(c.key, $${i + 5}::text) > 0)::integer * ${weight}`).join(' + ')} as shared
+	from compared c
 ),
 candidate as (
-	select c.*, p.shared, abs(length(c.key) - $4::integer) as longer
-	from compared c
-	cross join lateral (select count(*) as shared from unnest($1::text[]) pair where strpos(c.key, pair) > 0) p
-	where p.shared >= $2::integer
-	order by p.shared desc, longer, c.entity_id::text::numeric, array_position($5::text[], c.locale::text)
+	select c.*, abs(length(c.key) - $3::integer) as longer
+	from counted c
+	where c.shared >= $1::integer
+	order by c.shared desc, longer, c.entity_id::text::numeric, array_position($4::text[], c.locale::text)
 	limit ${CANDIDATES}
 )
 select (select id::text from published) as release,
 	(
 		select coalesce(jsonb_agg(jsonb_build_object('locale', n.locale, 'text', n.name, 'key', n.search_key)
-			order by c.shared desc, c.longer, c.entity_id::text::numeric, array_position($5::text[], c.locale::text)), '[]')
+			order by c.shared desc, c.longer, c.entity_id::text::numeric, array_position($4::text[], c.locale::text)), '[]')
 		from candidate c
 		join game.search_entry n on n.${OF_RELEASE} and n.locale = c.locale and n.entity_type = c.entity_type and n.entity_id = c.entity_id
 	) as names`;
@@ -254,12 +258,12 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		async near({ text, types, locale }) {
 			const rule = nearRule(searchKey(text));
 			if (!rule) return [];
-			const { names } = await ask<{ release: string | null; names: Candidate[] }>(NEAR, [
-				rule.pairs,
+			const { names } = await ask<{ release: string | null; names: Candidate[] }>(near(rule.parts.map((p) => p.weight)), [
 				rule.least,
 				[...types],
 				rule.letters.length,
-				[...LOCALES]
+				[...LOCALES],
+				...rule.parts.map((p) => p.text)
 			]);
 			return nearest(names, rule, locale);
 		}

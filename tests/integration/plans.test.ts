@@ -105,6 +105,11 @@ describe('a large release', () => {
 			// In the order of the entities, with all that is compared.
 			expect(indexes(found)).toContain('search_entry_by_entity');
 		}
+		// What nothing is found for, compared with every name.
+		for (const types of [SEARCH_TYPES, ['recipe']] as const) {
+			const near = await plans(async ({ search }) => expect(await search.near({ types, text: 'lmap', locale: 'de' })).not.toEqual([]));
+			expect(wholeTables(near), outline(near)).toEqual([]);
+		}
 	}, 60_000);
 
 	it('finds what names a thing through an index, for the most named one too', async () => {

@@ -4,7 +4,7 @@ import type { SearchType } from '../../search-address.ts';
 /*
  * Names that are written nearly like a text that nothing was found for. They are suggestions and never results.
  * The memory and the store each give the names that share the most pairs of letters with the text (`candidatesIn` is
- * the rule in words of the program, `NEAR` in `store-search.ts` the same in SQL); `nearest` then compares letters.
+ * the rule in words of the program, `near` in `store-search.ts` the same in SQL); `nearest` then compares letters.
  */
 
 export type NearQuery = { text: string; types: readonly SearchType[]; locale: Locale };
@@ -15,29 +15,34 @@ export type Candidate = NearName & { key: string };
 /** How many names are compared letter by letter, and how many are suggested. */
 export const CANDIDATES = 400;
 const SUGGESTED = 5;
+/** Each pair of letters is looked for in every name. Few names are longer than this. */
+const LONGEST = 40;
 
 /** In a key all kana are katakana. Here a long-vowel mark counts for nothing, and a small kana for the large one. */
 export const SMALL_KANA = 'ァィゥェォッャュョヮー';
 export const LARGE_KANA = 'アイウエオツヤユヨワ';
 const loose = (key: string) => key.replace(/[ァィゥェォッャュョヮー]/g, (c) => LARGE_KANA[SMALL_KANA.indexOf(c)] ?? '');
 
-/** What is looked for: null if the text is too short to say what is near it. */
+/** What is looked for: null if the text is too short to say what is near it, or too long to look for it. */
 export function nearRule(key: string) {
 	const letters = [...loose(key)];
-	const errors = letters.length < 3 ? 0 : letters.length < 7 ? 1 : 2;
+	const errors = letters.length < 3 || letters.length > LONGEST ? 0 : letters.length < 7 ? 1 : 2;
 	if (errors === 0) return null;
 	const pairs = [...new Set(letters.slice(1).map((c, i) => letters[i]! + c))].filter((p) => !p.includes(' '));
-	// One error spoils three pairs at the most: two letters in the wrong order.
-	return pairs.length === 0 ? null : { key, letters, errors, pairs, least: Math.max(1, pairs.length - 3 * errors) };
+	if (pairs.length === 0) return null;
+	// Two letters in the wrong order spoil three pairs, and so all that a short text has: `lmap` shares none with `lamp`.
+	const swapped = errors > 1 ? [] : letters.slice(1).map((c, i) => [...letters.slice(0, i), c, letters[i]!, ...letters.slice(i + 2)].join(''));
+	const parts = [...pairs.map((text) => ({ text, weight: 1 })), ...[...new Set(swapped)].filter((s) => s !== letters.join('')).map((text) => ({ text, weight: pairs.length }))];
+	return { key, letters, errors, parts, least: Math.max(1, pairs.length - 3 * errors) };
 }
 export type NearRule = NonNullable<ReturnType<typeof nearRule>>;
 
 /** `names` can have the same name several times. The order is that of the statement of the store. */
-export function candidatesIn(names: Iterable<Candidate & { id: string }>, { letters, pairs, least }: NearRule): Candidate[] {
+export function candidatesIn(names: Iterable<Candidate & { id: string }>, { letters, parts, least }: NearRule): Candidate[] {
 	const found: (Candidate & { id: string; shared: number; longer: number })[] = [];
 	for (const name of names) {
 		const key = loose(name.key);
-		const shared = pairs.reduce((n, p) => n + Number(key.includes(p)), 0);
+		const shared = parts.reduce((n, { text, weight }) => n + (key.includes(text) ? weight : 0), 0);
 		if (shared >= least) found.push({ ...name, shared, longer: Math.abs([...key].length - letters.length) });
 	}
 	return found
@@ -63,7 +68,7 @@ function errorsIn(text: string[], name: string[]): number {
 	return Math.min(...last);
 }
 
-/** Only those with the fewest errors; the language of the reader first, then English. */
+/** Only those with the fewest errors, and of these the ones in the language of the reader, else in English, else in any. */
 export function nearest(candidates: Candidate[], { key, letters, errors }: NearRule, locale: Locale): NearName[] {
 	// The text is right: something else, like a condition, is why nothing was found.
 	if (candidates.some((c) => c.key.includes(key))) return [];
@@ -77,9 +82,11 @@ export function nearest(candidates: Candidate[], { key, letters, errors }: NearR
 		fewest = wrong;
 		near.set(c.text, { ...c, errors: wrong });
 	}
-	return [...near.values()]
-		.filter((c) => c.errors === fewest)
-		.sort((a, b) => place(a.locale) - place(b.locale) || [...a.text].length - [...b.text].length)
+	const best = [...near.values()].filter((c) => c.errors === fewest);
+	const language = Math.min(...best.map((c) => place(c.locale)));
+	return best
+		.filter((c) => place(c.locale) === language)
+		.sort((a, b) => [...a.text].length - [...b.text].length)
 		.slice(0, SUGGESTED)
 		.map(({ locale, text }) => ({ locale, text }));
 }
