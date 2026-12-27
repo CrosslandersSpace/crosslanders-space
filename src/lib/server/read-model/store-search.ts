@@ -208,7 +208,7 @@ candidate as (
 )
 select (select id::text from published) as release,
 	(
-		select coalesce(jsonb_agg(jsonb_build_object('locale', n.locale, 'text', n.name, 'key', n.search_key)
+		select coalesce(jsonb_agg(jsonb_build_object('id', c.entity_id::text, 'locale', n.locale, 'text', n.name, 'key', n.search_key)
 			order by c.shared desc, c.longer, c.entity_id::text::numeric, array_position($4::text[], c.locale::text)), '[]')
 		from candidate c
 		join game.search_entry n on n.${OF_RELEASE} and n.locale = c.locale and n.entity_type = c.entity_type and n.entity_id = c.entity_id
@@ -255,7 +255,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			]);
 			return { total, hits };
 		},
-		async near({ text, types, locale }) {
+		async near({ text, types, ...where }) {
 			const rule = nearRule(searchKey(text));
 			if (!rule) return [];
 			const { names } = await ask<{ release: string | null; names: Candidate[] }>(near(rule.parts.map((p) => p.weight)), [
@@ -265,7 +265,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				[...LOCALES],
 				...rule.parts.map((p) => p.text)
 			]);
-			return nearest(names, rule, locale);
+			return nearest(names, rule, where);
 		}
 	};
 }

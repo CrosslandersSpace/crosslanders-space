@@ -235,7 +235,7 @@ export function createNameSearch(
 			}))
 		};
 	};
-	const near = ({ text, types, locale }: NearQuery): NearName[] => {
+	const near = async ({ text, types, ...where }: NearQuery): Promise<NearName[]> => {
 		const rule = nearRule(searchKey(text));
 		if (!rule) return [];
 		// Each thing once, although a recipe has the name of what it makes.
@@ -247,12 +247,12 @@ export function createNameSearch(
 			if (own) things.set(keyOf(ref), own);
 		}
 		const all = [...things].flatMap(([key, own]) => [...own.values()].map((n) => ({ ...n, id: key.slice(key.indexOf('|') + 1) })));
-		return nearest(candidatesIn(all, rule), rule, locale);
+		return nearest(candidatesIn(all, rule), rule, where);
 	};
 	return {
 		release,
 		find: async (query) => find(query),
-		near: async (query) => near(query),
+		near,
 		categories: async () => categories
 	};
 }

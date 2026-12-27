@@ -254,6 +254,23 @@ describe('the list of the quests', () => {
 		expect(await find({ text: 'Sample Neighbour', way: 'goal' })).toEqual([['5', '92'], null]);
 		expect(await find({ text: 'Invented Seeds', way: 'name' })).toEqual([['81'], null]);
 	});
+	it('suggests names written nearly like the text, if they find a quest in the same way', async () => {
+		const near = async (query: string) => {
+			const { body } = await openPage(`/en/guide/quests?${query}`);
+			const list = elements(body, 'ul').find((u) => u.attributes['aria-labelledby'] === 'near');
+			return list ? elements(list, 'a').map((a) => a.attributes.href) : [];
+		};
+		const here = '/en/guide/quests';
+		expect(await near('q=sample+errnad&giver=3')).toEqual([`${here}?q=Sample+Errand`]);
+		expect(await near('q=sample+rede&by=goal')).toEqual([`${here}?q=Sample+Reed&by=goal`]);
+		// It is one of the names, and no objective names it.
+		expect(await near('q=sample+lantren&by=goal')).toEqual([]);
+		// A person, by an objective about them.
+		expect(await near('q=sample+nieghbour&by=goal')).toEqual([`${here}?q=Sample+Neighbour&by=goal`]);
+		expect(await near('q=sample+lantren&by=unlock')).toEqual([`${here}?q=Sample+Lantern&by=unlock`]);
+		// The text is right, and the person gives no such quest.
+		expect(await near('q=sample+visit&giver=3')).toEqual([]);
+	});
 	it('keeps what a recipe makes apart from what is a reward', async () => {
 		const { entities } = structuredClone(sample);
 		const quest = entities.find((e): e is WebQuest => e.id === '4')!;

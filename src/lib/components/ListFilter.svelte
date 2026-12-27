@@ -8,6 +8,7 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
+	import NearNames from './NearNames.svelte';
 
 	/**
 	 * The form that narrows a list: a plain form, so it works without scripts and its result is an address.
@@ -113,6 +114,7 @@
 		{#if filter.text && filter.way?.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
 		{#if filter.found === 0}
 			<p>{f.nothing} {m.search.nothingAdvice}</p>
+			<NearNames names={filter.near} level={2} hrefOf={(text) => hrefWith({ text, marks: [] })} {page} />
 			{#if filter.text}<p class="links"><a href={resolve('/[locale]/search', { locale: page.locale }) + siteQuery({ text: filter.text, type: null })}>{m.search.site}: {filter.text}</a></p>{/if}
 		{/if}
 		{#if filter.foreign.total > 0}

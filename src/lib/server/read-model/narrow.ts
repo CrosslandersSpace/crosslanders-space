@@ -2,6 +2,7 @@ import { alike } from '../../alike.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import { NO_TEXT, WAYS, type FilteredList, type FilterOption, type Mark, type ReadFilter, type Way } from '../../filters.ts';
 import { MAX_RESULTS, type SearchType } from '../../search-address.ts';
+import type { NearName } from './near.ts';
 import { byGroup, type OutlineRow, type Relation } from './outline.ts';
 import type { NameHit } from './search.ts';
 import type { PageSource } from './source.ts';
@@ -25,6 +26,8 @@ export type Filter = Pick<ReadFilter, 'text' | 'tooLong' | 'ignored'> & {
 	all: number;
 	/** What the text finds by the other half of the same relation: named, or only meeting a condition. */
 	other: { way: Way; found: number } | null;
+	/** If no name has the text in it: names written nearly like it that find something in this list, without its marks. */
+	near: NearName[];
 };
 /** `ids`: what is left, in the order to be shown; null: nothing narrows the list. */
 export type Narrowed = { filter: Filter; ids: string[] | null };
@@ -78,17 +81,23 @@ const isNameless = (k: Mark) => ('name' in k && k.name.state === 'no_text') || (
 /** What the text finds: a set of IDs in the order to be shown. */
 async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
 	const { type, relation, named } = by(list, way);
-	const { hits } = await source.search.find({
-		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS
-	});
+	const types = [relation ? type : NAMES_OF[list]];
+	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS });
 	const ids = hits.map((h) => h.ref.id);
-	if (!relation) return { ids, other: [], hits };
-	const holders = ids.length > 0 ? await source.holders(relation, ids) : [];
+	if (ids.length === 0) {
+		const inList = new Set(rows.map((r) => r.id));
+		const fits = async (things: string[]) =>
+			relation ? (await source.holders(relation, things)).some((h) => h.named === named && inList.has(h.id)) : things.some((id) => inList.has(id));
+		// Every recipe is in its list, and its name is that of another thing.
+		return { ids, other: [], hits, near: await source.search.near({ text, types, locale, ...(!types.includes('recipe') && { fits }) }) };
+	}
+	if (!relation) return { ids, other: [], hits, near: [] };
+	const holders = await source.holders(relation, ids);
 	const of = (which: boolean) => {
 		const found = new Set(holders.filter((h) => h.named === which).map((h) => h.id));
 		return rows.flatMap(({ id }) => (found.has(id) ? id : []));
 	};
-	return { ids: of(named), other: of(!named), hits: [] };
+	return { ids: of(named), other: of(!named), hits: [], near: [] };
 }
 
 /** `within`: only these are in the list at all, if it is limited by something else already. */
@@ -139,7 +148,8 @@ export async function narrow(
 			foreign: { total: foreign.length, first: foreign.slice(0, FOREIGN) },
 			found: left.length,
 			all: all.length,
-			other: otherWay ? { way: otherWay, found: found.other.filter((id) => fits(byId.get(id)!, chosen)).length } : null
+			other: otherWay ? { way: otherWay, found: found.other.filter((id) => fits(byId.get(id)!, chosen)).length } : null,
+			near: found?.near ?? []
 		},
 		ids: active || tooLong ? left.map((r) => r.id) : null
 	};

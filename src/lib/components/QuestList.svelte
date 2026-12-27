@@ -8,6 +8,7 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
+	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import WordText from './WordText.svelte';
@@ -163,6 +164,7 @@
 	<p id="quest-problem">{m.search.tooLong(MAX_TEXT)}</p>
 {:else if content.total === 0}
 	<p>{m.search.nothing}</p>
+	<NearNames names={content.near} hrefOf={(text) => here + questQuery({ ...ALL_QUESTS, text, way: conditions.way })} {page} />
 {:else}
 	<p class="note">{m.questMap.inOrder}</p>
 	{#if openGivers}<p class="note">{m.questMap.noGiver}</p>{/if}

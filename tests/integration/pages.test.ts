@@ -266,7 +266,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					: [
 							...OBJECTIVE_KINDS.map((goal) => ({ goal })),
 							...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
-							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz'].map((text) => ({ text, way }))),
+							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz', 'raed', 'olad'].map((text) => ({ text, way }))),
 							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }
 						])
 			];
@@ -438,7 +438,7 @@ describe('the filters of the lists', () => {
 				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
 				const filters = [
 					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
-					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz', 'smaple', 'caly', 'raed', 'hta'].map((q) => `by=${by}&q=${q}`)),
 					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
 					'kind=role:nobody',
 					`q=${'x'.repeat(101)}`
