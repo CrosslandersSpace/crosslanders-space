@@ -24,6 +24,7 @@ import type {
 	WebShop
 } from '../../src/lib/contracts/web.ts';
 import { projectGuidance } from './guidance.ts';
+import { itemLinksReader } from './item-links.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
@@ -443,6 +444,9 @@ export function project(
 		typeOf: (id) => types.get(id),
 		problems
 	};
+	const links = itemLinksReader(resolver);
+	const knownOfLinks = { sources: fieldOf(source.items, 'sources'), uses: fieldOf(source.items, 'uses') };
+	const knowsStations = fieldOf(source.recipes, 'stations');
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
 	const systems = projectSystems(source, resolver, details.dye);
 	const { claim, given } = claimReader(resolver);
@@ -510,7 +514,8 @@ export function project(
 				};
 			}),
 			...(own && { systems: own }),
-			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems)
+			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems),
+			...links.item(item, knownOfLinks)
 		});
 	}
 
@@ -682,7 +687,8 @@ export function project(
 				option: o.option,
 				station: o.station === null ? NOT_GIVEN : { state: 'unresolved' },
 				costs: o.costs.map((c) => slot(c, 'recipes[].options[].costs[]'))
-			}))
+			})),
+			...links.recipe(recipe, knowsStations)
 		});
 
 	let progressionsWithoutId = 0;

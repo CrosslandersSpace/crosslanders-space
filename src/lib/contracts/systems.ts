@@ -77,6 +77,15 @@ export const CLAIM_REASONS = [
 	'period_named_by_text_rule_unconfirmed',
 	'no_harvest_settings_in_client_config',
 	'harvest_settings_name_no_tool',
+	'link_meaning_only_from_pattern',
+	'yield_only_selected_by_tags',
+	'shop_section_does_not_say_it_is_sold',
+	'station_only_from_menu_category',
+	'no_station_named_and_no_category_fits',
+	'availability_condition_but_no_source_named',
+	'world_object_without_item_category',
+	'no_item_category_in_client_config',
+	'target_crosslanders_id_shared',
 	'final_ranking_not_read',
 	'amount_as_shown_award_not_observed'
 ] as const;

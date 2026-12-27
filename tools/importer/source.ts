@@ -40,6 +40,7 @@ import {
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
+import { itemLinks, recipeStations } from './item-links-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
@@ -146,7 +147,8 @@ const items = object({
 			preference: optional(oneOf(PREFERENCES))
 		})
 	),
-	...itemSystems
+	...itemSystems,
+	...itemLinks
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -382,7 +384,8 @@ const recipes = object({
 	output_id: nullable(id),
 	output_quantity: optional(nullable(count)),
 	output_quantity_state: optional(quantityState),
-	options: list(object({ option: count, station: nullable(key), costs: list(cost) }))
+	options: list(object({ option: count, station: nullable(key), costs: list(cost) })),
+	...recipeStations
 });
 
 /** null: none is stated. A new kind does not stop an import, like a new kind of quest. */

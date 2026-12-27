@@ -67,6 +67,9 @@ const SILENT = new Set([
 	'no_rarity_tag',
 	'no_resource_class_tag',
 	'no_season_tag',
+	// The page says of every item without a way or a use that none is stated.
+	'no_source_field_names_the_item',
+	'no_use_field_names_the_item',
 	'no_title_key',
 	'no_tool_stated',
 	'nothing_named',

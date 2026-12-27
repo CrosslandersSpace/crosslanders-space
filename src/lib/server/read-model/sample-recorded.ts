@@ -1,7 +1,8 @@
 import type { ActivityPart } from '../../contracts/recorded.ts';
-import type { WebEntity } from '../../contracts/web.ts';
+import type { EntityRef, WebEntity } from '../../contracts/web.ts';
 
 /** Invented, like everything in `sample.ts`: the facts that exports got last, on the records that they are about. */
+const to = (type: EntityRef['type'], id: string) => ({ state: 'resolved', ref: { type, id } });
 const silent = (): ActivityPart => ({ state: 'not_observed', value: null, reasons: [] });
 const calm = { title: { state: 'resolved', label: 4 }, body: { state: 'resolved', label: 5 } } as const;
 
@@ -13,15 +14,36 @@ const FACTS: Record<string, object> = {
 			{ settings: 2, claim: { state: 'candidate', value: ['tradable'], reasons: ['name_of_tag_only'] } }
 		],
 		cooperation: [{ settings: 1, claim: { state: 'candidate', value: 'cooperative_source', reasons: ['effect_not_confirmed'] } }],
-		respawn: [{ state: 'unknown', value: null, reasons: ['no_respawn_field_in_resource_entry', 'rest_of_config_not_understood'] }]
+		respawn: [{ state: 'unknown', value: null, reasons: ['no_respawn_field_in_resource_entry', 'rest_of_config_not_understood'] }],
+		moreSources: [
+			{ state: 'confirmed_source', value: [{ kind: 'acquire_recycle', entries: 40 }], reasons: [] },
+			{ state: 'candidate', value: [{ kind: 'shop_section', target: to('character', '3') }], reasons: ['shop_section_does_not_say_it_is_sold'] }
+		],
+		moreUses: [
+			{
+				state: 'confirmed_source',
+				value: [
+					{ kind: 'recycle_for', target: to('item', '2'), quantity: 3 },
+					{ kind: 'collect_for', tags: [{ role: 'any', state: 'resolved', label: 2 }], published: 6 },
+					{ kind: 'needed_by', target: { state: 'unavailable' }, times: 4 },
+					{ kind: 'dyes', entries: 25, byCondition: true, tags: [{ role: 'all', state: 'resolved', label: 2 }], colours: 'accent' }
+				],
+				reasons: []
+			},
+			{ state: 'candidate', value: [{ kind: 'song_for', target: to('item', '2') }], reasons: ['link_meaning_only_from_pattern'] }
+		]
 	},
-	'2': { purchaseCondition: [{ state: 'unknown', value: null, reasons: ['no_condition_field_in_purchase_options', 'rest_of_config_not_understood'] }] },
+	'2': {
+		purchaseCondition: [{ state: 'unknown', value: null, reasons: ['no_condition_field_in_purchase_options', 'rest_of_config_not_understood'] }],
+		moreSources: [{ state: 'not_observed', value: null, reasons: ['world_object_without_item_category'] }]
+	},
 	'3': {
 		nature: { state: 'candidate', value: 'spirit', reasons: ['only_an_unexplained_tag_says_it'] },
 		relations: [{ kind: 'speaks', others: [], withoutId: 1 }],
 		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] }
 	},
 	'4': { memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] } },
+	'7': { stations: [{ state: 'candidate', value: [to('item', '1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }] },
 	'9': {
 		beaconStates: {
 			state: 'candidate',
@@ -64,7 +86,8 @@ const FACTS: Record<string, object> = {
 	}
 };
 const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
-	item: ['purchaseCondition', 'tradeMarks', 'cooperation'],
+	item: ['purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
+	recipe: ['stations'],
 	character: ['nature', 'relations', 'sameName'],
 	quest: ['memberGate'],
 	progression: ['beaconStates', 'friendLevels'],

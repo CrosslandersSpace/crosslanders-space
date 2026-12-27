@@ -7,6 +7,7 @@
 import type { CharacterLore } from './lore.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
+import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts } from './recorded.ts';
@@ -177,7 +178,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts;
+} & ItemFacts & ItemLinks;
 
 export type GiftRule = {
 	preference: Preference;
@@ -349,7 +350,7 @@ export type WebRecipe = {
 	output: Target;
 	outputQuantity: Quantity;
 	options: { option: number; station: Target; costs: Slot[] }[];
-};
+} & RecipeStations;
 
 export type ProgressionLevel = {
 	level: number;
