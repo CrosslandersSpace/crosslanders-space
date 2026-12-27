@@ -135,13 +135,22 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		},
 		// Only a store has operators.
 		notShown: async () => false,
+		things: async (type) =>
+			published.entities.flatMap((e) => {
+				if (e.type !== type) return [];
+				const item = e.type === 'item' ? e : null;
+				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
+				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
+			}),
+		allNames: async (type, locale) =>
+			[...indexOf(locale).texts.values()].flat().flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};
 			const givers = new Map<string, number>();
 			for (const { questKind, giver } of quests) {
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
-				if (giver.state === 'resolved') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
+				if (giver.state === 'resolved' && giver.ref.type === 'character') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
 			}
 			return {
 				kinds,

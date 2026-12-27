@@ -3,8 +3,11 @@ import type { QuestEdge } from './quest-relations.ts';
 /* What follows from the connections of quests, and nothing more: which belong together, and which lead to which. */
 
 export type Edge = QuestEdge;
-/** A connection of an unknown kind does not say which of the two comes first. */
-export const leads = (edge: Pick<Edge, 'kind'>) => edge.kind !== 'unknown';
+/**
+ * Whether one of the two comes first. A connection of an unknown kind does not say it, and a guidance only points to
+ * its steps: it puts them into no order with its quest.
+ */
+export const leads = (edge: Pick<Edge, 'kind'>) => edge.kind !== 'unknown' && edge.kind !== 'guide_step';
 
 /** Quests that are joined by connections, over any number of others. The largest group first. */
 export function groupsOf(edges: Edge[]): Edge[][] {

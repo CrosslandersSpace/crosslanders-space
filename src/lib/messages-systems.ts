@@ -61,7 +61,8 @@ export const systemsEn = {
 		description_and_hint_not_told_apart: 'The game files do not say which text describes and which one is a hint.',
 		condition_types_not_understood: 'There are conditions, but what they mean is not understood.',
 		no_condition: 'No condition is stated.',
-		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.'
+		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.',
+		completion_reference_unresolved: 'It also names something that could not be resolved.'
 	},
 	/** In a line of its own a gap gets the full sentence, behind a title this short one. */
 	notStated: 'Not stated in the game files.',
@@ -244,7 +245,8 @@ export const systemsJa: SystemsMessages = {
 		description_and_hint_not_told_apart: 'どの文章が説明でどれがヒントかは、ゲームデータでは区別できません。',
 		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
 		no_condition: '条件の記載がありません。',
-		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。'
+		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。',
+		completion_reference_unresolved: 'ほかに、特定できていないものも指定されています。'
 	},
 	notStated: 'ゲームデータに記載がありません。',
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',

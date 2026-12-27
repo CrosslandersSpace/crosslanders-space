@@ -1,0 +1,122 @@
+import type { FoundIndex, FoundItem } from '../lib/contracts/found.ts';
+import type { RecordAxis } from '../lib/records/model.ts';
+import { fitting, type Answers, type Wish } from '../lib/records/overview.ts';
+import { element, find, languageMark, say, type Own } from './page.ts';
+import { connectPaged } from './paged.ts';
+
+/** Kept by the browser for this tab only: a search loads the page anew, and the choice must never be in its address. */
+const KEPT = 'crosslanders-space-narrow';
+const remembered = () => {
+	try {
+		return sessionStorage.getItem(KEPT) ?? '';
+	} catch {
+		return '';
+	}
+};
+const remember = (words: string) => {
+	try {
+		if (words) sessionStorage.setItem(KEPT, words);
+		else sessionStorage.removeItem(KEPT);
+	} catch {
+		// Then the choice is good for this page only.
+	}
+};
+/** Which page of the list is open, for this entry of the history. */
+type Opened = { narrow?: { choice: string; page: number } } | null;
+
+/** The results of the search narrowed by what is noted about them. */
+export function connectNarrow(root: HTMLElement, own: Own) {
+	const { m, records, onShow, listed } = own;
+	const t = m.narrow;
+	const fields = [...find(root, 'narrow').querySelectorAll('select')];
+	const status = find(root, 'narrow-status');
+	const every = find(root, 'every');
+	const part = find(root, 'narrowed');
+	let index: FoundIndex | null = null;
+	let loading: Promise<FoundIndex | null> | null = null;
+
+	const wishes = (): Wish[] => fields.flatMap((f) => (f.value ? [{ axis: f.dataset.axis as RecordAxis, answer: f.value as keyof Answers }] : []));
+	const choice = () => fields.map((f) => `${f.dataset.axis}:${f.value}`).join(' ');
+	const row = ({ id, name, categories, match, same }: FoundItem) => {
+		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless(id));
+		const place = element('span', { className: 'own' });
+		place.dataset.record = `item:${id}`;
+		const tags = element('ul', { className: 'tags note', ariaLabel: root.dataset.tags! });
+		tags.append(
+			...categories.map((i) => {
+				const { text, language } = index!.categories[i]!;
+				return element('li', {}, language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
+			})
+		);
+		return element(
+			'li',
+			{},
+			link,
+			...languageMark(m, name?.language),
+			place,
+			...(match ? [element('p', {}, `${match.words} `, element('span', { lang: match.language! }, match.text))] : []),
+			...(categories.length > 0 ? [tags] : []),
+			...(same ? [element('p', { className: 'note' }, same)] : [])
+		);
+	};
+	const paged = connectPaged(part, m, (n) => t.count(n, index!.items.length), row, (page) => {
+		history.replaceState({ ...(history.state as Opened), narrow: { choice: choice(), page } }, '');
+		listed();
+	});
+
+	/** `page`: the one to open; null: the reader stays where they are. */
+	function draw(page: number | null) {
+		const wanted = wishes();
+		if (!index || wanted.length === 0) return;
+		find(root, 'narrow-title').textContent = t.results(wanted.map(({ axis, answer }) => (answer === 'none' ? m.overview.stateNone(m.axes[axis]) : m[answer][axis])));
+		find(root, 'narrow-none').hidden = !wanted.some((w) => w.answer === 'none');
+		if (part.hidden) say(status, t.on);
+		part.hidden = false;
+		paged.show(fitting(records(), wanted, index.items), page !== null, page ?? 1);
+	}
+	function showEvery(words: string) {
+		every.hidden = false;
+		part.hidden = true;
+		say(status, words);
+		listed();
+	}
+	async function apply(page: number) {
+		const narrowed = wishes().length > 0;
+		remember(narrowed ? choice() : '');
+		if (!narrowed) return showEvery(t.off);
+		// At once: what is not narrowed must not look as if it were.
+		every.hidden = true;
+		if (!index) {
+			listed();
+			say(status, t.loading);
+			index = await (loading ??= load(root.dataset.found!));
+			// Meanwhile the reader can have taken the choice back.
+			if (wishes().length === 0) return;
+			if (!index) {
+				loading = null;
+				for (const field of fields) field.value = '';
+				remember('');
+				return showEvery(t.failed);
+			}
+		}
+		draw(page);
+	}
+	find(root, 'narrow').addEventListener('submit', (event) => event.preventDefault());
+	find(root, 'narrow').addEventListener('change', () => void apply(1));
+	onShow(() => draw(null));
+
+	const kept = new Map(remembered().split(' ').map((w) => w.split(':') as [string, string]));
+	for (const field of fields) {
+		const answer = kept.get(field.dataset.axis!) ?? '';
+		// A word that this field does not have chooses nothing.
+		field.value = [...field.options].some((o) => o.value === answer) ? answer : '';
+	}
+	const opened = (history.state as Opened)?.narrow;
+	if (wishes().length > 0) void apply(opened?.choice === choice() ? opened.page : 1);
+}
+
+/** The request has the conditions of the page and nothing of the reader: neither what is chosen here nor what is noted. */
+const load = (address: string): Promise<FoundIndex | null> =>
+	fetch(address, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+		.then((answer) => (answer.ok ? (answer.json() as Promise<FoundIndex>) : null))
+		.catch(() => null);

@@ -19,6 +19,7 @@ import type {
 	WebCharacter,
 	WebCollection,
 	WebEntity,
+	WithheldTexts,
 	WebItem,
 	WebProgression,
 	WebQuest,
@@ -28,6 +29,7 @@ import type {
 import {
 	characterPage,
 	currencyLists,
+	entityKey,
 	ERRANDS_PER_PAGE,
 	itemPage,
 	LINKS_PER_PAGE,
@@ -62,6 +64,8 @@ export type PageTexts = {
 	products: { recipe: string; output: EntityRef }[];
 	/** Where the progressions named here are shown. */
 	places: Place[];
+	/** On which page of their list the collections named here are; only on that list. */
+	collections?: { id: string; page: number }[];
 	/** IDs of what has a name that readers do not get. */
 	withheld: string[];
 	/** Withdrawn by an operator. `names`: IDs of what is named here without its name. `texts`: some of what this page shows in full. */
@@ -156,7 +160,7 @@ export type QuestPage = Omit<WebQuest, 'objectives' | 'completionRequires' | 'pr
 	onMap: boolean;
 };
 type WithDetail = WebItem | WebQuest | WebCharacter;
-export type PageEntity = Exclude<WebEntity, WithDetail> | ItemPage | QuestPage | CharacterPage;
+export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage | CharacterPage) & WithheldTexts);
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
 /** `aims`: the quests with an objective that names it. */
@@ -379,6 +383,12 @@ export async function readPage(
 	if (!paging) return null;
 	const own = records.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
 	const texts = await textsOf(source, [records, []], own, locale);
+	if (recordType === 'collection') {
+		const named = mentionsIn(records, []).refs;
+		texts.collections = (await source.things('collection')).flatMap(({ id }, i) =>
+			named.has(entityKey({ type: 'collection', id })) ? [{ id, page: Math.floor(i / RECORDS_PER_PAGE) + 1 }] : []
+		);
+	}
 	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging, texts };
 }
 

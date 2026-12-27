@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { SearchType } from '../../search-address.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
@@ -15,13 +16,14 @@ import type {
 	WebProgression,
 	WebQuest,
 	WebRelease,
-	WebShop
+	WebShop,
+	WithheldTexts
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import type { Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
-import type { NameSearch } from './search.ts';
+import type { Category, NameSearch } from './search.ts';
 
 /** `list` names the relation list that `page` counts in; all others show their first page. */
 export type Window = { list: string | null; page: number; size: number };
@@ -45,7 +47,7 @@ export type ItemDetail = Backlinks & {
 };
 export type QuestDetail = Backlinks & {
 	type: 'quest';
-	rest: Omit<WebQuest, 'objectives'>;
+	rest: Omit<WebQuest, 'objectives'> & WithheldTexts;
 	objectives: { goal: Omit<Objective, 'targetMatches'>; matches: Cut<Target> | null }[];
 };
 /** What a page has to know about an entity it only mentions. */
@@ -115,6 +117,10 @@ export interface PageSource {
 	notShown(ref: EntityRef): Promise<boolean>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
+	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
+	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
+	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
+	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;

@@ -38,6 +38,10 @@ describe('workflows', () => {
 	it.each(files)('%s runs only on GitHub-hosted runners without privileges', (name) => {
 		expect(violations(readFileSync(new URL(name, directory), 'utf8'))).toEqual([]);
 	});
+	it('run the tests in a browser, which are skipped without their variable', () => {
+		const browser = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  browser:$/m)[1];
+		expect(browser).toMatch(/run: npm run build\n\s+- run: npm test -- tests\/browser --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n/);
+	});
 	it('run the tests of the store on a server too', () => {
 		// Without the variable of tests/fixtures/database.ts these tests would be skipped and the job pass.
 		const store = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  store:$/m)[1];

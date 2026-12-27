@@ -54,7 +54,8 @@ describe('the connections of a quest', () => {
 		expect(connectionsOf(guide)[0]!.rows.map((r) => [r.stage, r.target])).toEqual([[0, to('1')], [0, to('2')], [1, null], [2, to('3')]]);
 		const edges = edgesOf([guide]);
 		expect(edges.map((e) => [e.from, e.to, e.stage])).toEqual([['1', '9', 0], ['2', '9', 0], ['3', '9', 2]]);
-		expect(columnsOf(edges).columns).toEqual([['1', '2', '3'], ['9']]);
+		// It says no order of them and of its own quest.
+		expect(columnsOf(edges).columns).toEqual([['1', '9', '2', '3']]);
 		// Quests that it also needs for its completion make no circle.
 		const both = { ...guide, completionRequires: needs('9', '1', '2').completionRequires };
 		expect(columnsOf(edgesOf([both])).circles).toEqual([]);
@@ -98,7 +99,13 @@ describe('the groups and columns', () => {
 		expect(columnsOf(chain('ac', 'ab', 'bc')).columns).toEqual([['a'], ['b'], ['c']]);
 	});
 	it('take no order from a connection of an unknown kind', () => {
-		expect(columnsOf([edge('a', 'b', 'unknown'), edge('b', 'c', 'guide_step')]).columns).toEqual([['a', 'b'], ['c']]);
+		expect(columnsOf([edge('a', 'b', 'unknown'), edge('b', 'c', 'narrative_transition')]).columns).toEqual([['a', 'b'], ['c']]);
+	});
+	it('take no order and no circle from a guidance', () => {
+		const steps = [edge('a', 'c', 'guide_step'), edge('c', 'a', 'guide_step'), edge('b', 'c', 'guide_step')];
+		expect(columnsOf(steps)).toEqual({ columns: [['a', 'c', 'b']], circles: [] });
+		// Beside a need the need alone counts.
+		expect(columnsOf([...steps, edge('b', 'a')]).columns).toEqual([['c', 'b'], ['a']]);
 	});
 	it('are not broken by circles, and give them no beginning', () => {
 		const { columns, circles } = columnsOf(chain('ab', 'bc', 'cb', 'cd', 'ee', 'ed'));
@@ -126,7 +133,8 @@ describe('the drawing', () => {
 		const { boxes, lines, width, height } = draw({ columns }, edges, (id) => (id === 'b' ? 6 : 1));
 		expect(boxes.map((b) => b.id).sort()).toEqual(questsOf(edges).sort());
 		expect(lines).toHaveLength(edges.length);
-		expect(lines.every((l) => (l.head === null) === (l.kind === 'unknown'))).toBe(true);
+		expect(lines.every((l) => (l.head === null) === ['unknown', 'guide_step'].includes(l.kind))).toBe(true);
+		expect(lines.every((l) => (l.ring !== null) === (l.kind === 'guide_step'))).toBe(true);
 		expect(new Set(lines.map((l) => l.path)).size).toBe(lines.length);
 		// The letters of the two lines from a to x are apart.
 		const [one, two] = lines.filter((_, i) => edges[i]!.from === 'a' && edges[i]!.to === 'x');
@@ -138,6 +146,22 @@ describe('the drawing', () => {
 			for (const o of boxes) if (o !== b && o.x === b.x) expect(o.y >= b.y + b.height || o.y + o.height <= b.y).toBe(true);
 		}
 		expect(JSON.stringify([boxes, lines])).not.toMatch(/null,null|NaN|undefined/);
+	});
+});
+
+describe('the ring of a guidance', () => {
+	const ringAt = (edges: QuestEdge[], id: string) => {
+		const { boxes, lines } = draw(columnsOf(edges), edges, () => 1);
+		const { x, y } = lines.find((l) => l.ring)!.ring!;
+		const box = boxes.find((b) => b.id === id)!;
+		return y > box.y && y < box.y + box.height && Math.min(Math.abs(x - box.x), Math.abs(x - box.x - box.width)) === 5;
+	};
+	it('is at the quest that it points to, wherever that stands', () => {
+		const step = edge('step', 'guide', 'guide_step');
+		expect(ringAt([step], 'step')).toBe(true);
+		expect(ringAt([step, edge('step', 'guide')], 'step')).toBe(true);
+		expect(ringAt([edge('guide', 'step'), step], 'step')).toBe(true);
+		expect(ringAt([edge('guide', 'step'), step], 'guide')).toBe(false);
 	});
 });
 
@@ -232,9 +256,10 @@ describe('the map', () => {
 		expect(entry('Invented Garden')).toContain(`(${en.questMap.chosen})`);
 		expect(entry('Invented Garden')).toContain(en.questMap.moreOnPage(2));
 		expect(entry('Invented Tale')).toContain(`${relation.narrative_transition.to} Invented Harvest`);
-		// One line in the drawing for each: 3 needed, 2 steps, 1 of the story, 1 unknown.
+		// One line in the drawing for each: 3 needed, 2 steps, 1 of the story, 1 unknown. A step has no arrow.
 		expect(elements(regionOf(body), 'path').filter((p) => p.attributes.class === 'line')).toHaveLength(7);
-		expect(elements(regionOf(body), 'path').filter((p) => p.attributes.class === 'head')).toHaveLength(6);
+		expect(elements(regionOf(body), 'path').filter((p) => p.attributes.class === 'head')).toHaveLength(4);
+		expect(elements(regionOf(body), 'circle').filter((c) => c.attributes.class === 'ring')).toHaveLength(2);
 	});
 	it('tells kinds apart by a letter and by words, not by a colour', async () => {
 		const { body } = await openPage('/ja/guide/quests?map=83');
@@ -246,6 +271,13 @@ describe('the map', () => {
 				(kind, i) => `${'ABC?'[i]} ${MESSAGES.ja.questMap.line[kind]}`
 			)
 		);
+	});
+	it('gives a guidance no arrow, and says that levels and days are not drawn', async () => {
+		const { body } = await openPage('/en/guide/quests?map=83&only=guide_step');
+		expect(elements(body, 'path').filter((p) => p.attributes.class === 'head')).toEqual([]);
+		// Two in the drawing and one in the legend.
+		expect(elements(body, 'circle')).toHaveLength(3);
+		expect(textOf(body)).toContain(en.questMap.notDrawn);
 	});
 	it('can be limited to one kind of connection', async () => {
 		const { body } = await openPage('/en/guide/quests?map=83&only=guide_step');
@@ -295,6 +327,17 @@ describe('the page of a quest', () => {
 		expect(textOf((await openPage('/en/guide/tasks/4')).body)).toContain(older);
 		expect(garden).not.toContain(en.questMap.notInRelease('').slice(0, 30));
 		expect(await at('85')).toContain(`${relation.unknown.from} Invented Seeds`);
+	});
+	it('is named by the level that lists it, as a list and no condition', async () => {
+		for (const locale of ['en', 'ja'] as const) {
+			const { questMap } = MESSAGES[locale];
+			const { body } = await openPage(`/${locale}/guide/people/3`);
+			expect(textOf(body)).toContain(questMap.levelNote);
+			const level = elements(body, 'li').find((l) => textOf(l).includes(`${questMap.atLevel}:`))!;
+			expect(elements(level, 'a').map((a) => a.attributes.href)).toContain(`/${locale}/guide/tasks/4`);
+		}
+		// Levels that list no quest need no word about it.
+		expect(textOf((await openPage('/en/guide/guild')).body)).not.toContain(en.questMap.levelNote);
 	});
 	it('leads back to the list or the map as it was left, also after another quest', async () => {
 		const hrefs = (body: Element) => elements(body, 'a').map((a) => a.attributes.href!);

@@ -50,7 +50,7 @@
 {#each groups as { group, state, rows, conditions } (group.key)}
 	{@render heading(group, m.backlinks[group.kind])}
 	{#if state}<ClaimState block claim={{ state, reasons: [] }} {page} />{/if}
-	{#if conditions}<p class="note">{m.recipeConditions}</p>{/if}
+	{#if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
 	<NamingRows {rows} open={group.paging.page > 1} {page} />
 	{@render pages(group, m.backlinks[group.kind])}
 {/each}

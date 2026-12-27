@@ -5,6 +5,7 @@
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS } from '../contracts/web.ts';
 	import GameText from './GameText.svelte';
+	import RecordNarrow from './RecordNarrow.svelte';
 	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
@@ -93,7 +94,14 @@
 	</ul>
 {/if}
 
-<SearchResults {content} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
-{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
-{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
+{#snippet results()}
+	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
+	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
+{/snippet}
+{#if content.results.length > 0}
+	<RecordNarrow {conditions} {page}>{@render results()}</RecordNarrow>
+{:else}
+	{@render results()}
+{/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}

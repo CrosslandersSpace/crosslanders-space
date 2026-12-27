@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { setHeaders } from '../../src/lib/server/headers';
 
-const headersOf = (dev: boolean, headers = new Headers(), tag: string | null = null) => {
-	setHeaders(headers, { dev, tag });
+const headersOf = (dev: boolean, headers = new Headers(), tag: string | null = null, view = 'G02') => {
+	setHeaders(headers, { dev, tag, view });
 	return headers;
 };
 
@@ -18,6 +19,15 @@ describe('the headers of every page', () => {
 		expect(headers.get('x-content-type-options')).toBe('nosniff');
 		expect(headers.get('x-frame-options')).toBe('DENY');
 		expect(headers.get('referrer-policy')).toBe('no-referrer');
+	});
+
+	it('allow a script of this site only where the reader can note something, and a request only for the names and the results', () => {
+		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
+		for (const { id } of VIEWS)
+			expect(rules(id), id).toEqual(
+				['I01V', 'I03V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : ['I02V', 'G07'].includes(id) ? ["script-src 'self'"] : []
+			);
+		for (const other of ['start', 'home', 'search', 'names', 'found', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});
 
 	it('replace what a page has set itself', () => {

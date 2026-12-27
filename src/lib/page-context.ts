@@ -1,5 +1,5 @@
 import { withBack } from './back.ts';
-import { entityPath, placePath } from './contracts/links.ts';
+import { collectionAnchor, entityPath, listedPath, placePath } from './contracts/links.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
 	EntityRef,
@@ -28,7 +28,7 @@ export type PageContext = {
 	wordOf: (ref: EntityRef) => Word | null;
 	/** null: it has no name in any language, or none for readers. */
 	nameOf: (ref: EntityRef) => string | null;
-	/** null: a type without a page of its own. A progression leads to the page that shows it. */
+	/** null: a type without a page of its own. A progression leads to the page that shows it, and in their list a collection to the other. */
 	pathOf: (ref: EntityRef) => string | null;
 	/** What the game calls a kind of quest; null: it says nothing, so the interface needs its own word. */
 	kindOf: (kind: WebQuest['questKind']) => Word | null;
@@ -42,7 +42,7 @@ export type PageContext = {
 export function pageContext(
 	locale: Locale,
 	m: Messages,
-	{ texts, templates, labels, kinds, errands, products, places, withheld, notShown }: PageTexts,
+	{ texts, templates, labels, kinds, errands, products, places, withheld, notShown, collections = [] }: PageTexts,
 	back = '',
 	/** On the page of a quest: the way back that the links to other quests take along. */
 	onward = ''
@@ -109,6 +109,8 @@ export function pageContext(
 		pathOf: (ref) => {
 			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);
 			if (place) return placePath(place, locale);
+			const list = ref.type === 'collection' && collections.find((c) => c.id === ref.id);
+			if (list) return listedPath('I03V', list.page, collectionAnchor(ref.id), locale);
 			const path = entityPath(ref, locale, ref.type === 'quest' && errands.includes(ref.id));
 			return path && withBack(path, ref.type === 'quest' ? back || onward : back);
 		},

@@ -9,7 +9,7 @@ import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 17;
+export const PROJECTION_VERSION = 19;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -199,6 +199,8 @@ export type WebCharacter = {
 	/** null: no gift information. Not the same as "likes nothing". */
 	gifts: GiftRule[] | null;
 	progressions: Target[];
+	/** The export says who speaks in the texts of quests. Absent: it does not, so nothing is known about this person either. */
+	speakersRead?: true;
 };
 
 export const OBJECTIVE_KINDS = [
@@ -298,6 +300,11 @@ export type WebQuest = {
 		| { stage: number; target: Target; conditional: boolean; tags: Tags; quantity: Quantity }[]
 		| null;
 	progressions: { target: Target; level: number }[];
+	/**
+	 * Who speaks in the texts of the quest, each once. Nothing about who gives it. One that is not known stays an entry.
+	 * Absent: the export has no such field.
+	 */
+	speakers?: Target[];
 	/** What the quest guides through, stage by stage. null: it is no guidance. Absent: the export has no such field. */
 	guideSteps?: GuideSteps | null;
 	/** Words about days. null: there are none. Absent: the export has no such field. */
@@ -323,6 +330,8 @@ export type ProgressionLevel = {
 	rewards: Slot[] | null;
 	unlocks: Target[];
 	quests: Target[];
+	/** Its name or title exists and cannot be shown in any language. */
+	withheld?: TextField[];
 };
 
 /** What a progression belongs to. */
@@ -335,6 +344,8 @@ export type WebProgression = {
 	/** `unknown`: none stated, several stated, or one this site does not know. `not_given`: no such field. */
 	progressionKind: ProgressionKind | 'unknown' | 'not_given';
 	character: Target | { state: 'several' };
+	/** Who the settings for gifts name for it: people and things. Absent: the export has no such field. */
+	holders?: Target[];
 	levels: ProgressionLevel[];
 	/** Only of a festival, and only if the export describes it. */
 	festival?: Festival;
@@ -367,7 +378,9 @@ export type WebShop = {
 /**
  * `nameWithheld`: there is a name, but in every language it is unfinished or internal. Such a thing is in no list of
  * names, is not found and not linked. Without this and without a name it simply has none, and is shown as such.
+ * `withheld`: its other texts that exist and cannot be shown in any language. Neither says why.
  */
+export type WithheldTexts = { nameWithheld?: true; withheld?: TextField[] };
 export type WebEntity = (WebItem
 	| WebCharacter
 	| WebQuest
@@ -375,7 +388,7 @@ export type WebEntity = (WebItem
 	| WebProgression
 	| WebCollection
 	| WebGuildRole
-	| GuidanceEntity) & { nameWithheld?: true };
+	| GuidanceEntity) & WithheldTexts;
 
 export const TEXT_FIELDS = [
 	'name',

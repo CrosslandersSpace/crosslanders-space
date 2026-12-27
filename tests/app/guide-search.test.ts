@@ -7,7 +7,7 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const found = async (query: string, projection?: WebProjection) => {
-	const list = elements(await openMain(`/en/items${query}`, projection), 'ul').find((u) => u.attributes.class === 'results');
+	const list = elements(await openMain(`/en/items${query}`, projection), 'ul').find((u) => u.attributes.class === 'results' && !u.attributes['data-part']);
 	return list ? elements(list, 'li').filter((l) => l.parent === list).map((l) => textOf(elements(l, 'a')[0]!)) : [];
 };
 
@@ -32,9 +32,12 @@ describe('I01V finding items', () => {
 	});
 	it('I01V-T: nobody is told that they do not own something, because the site does not know', async () => {
 		const page = await openMain('/en/items');
-		const choices = elements(page, 'select').flatMap((s) => elements(s, 'option')).map(textOf);
+		// The reader's own notes are a different thing, and not in the search.
+		const [search] = elements(page, 'form').filter((f) => f.attributes['aria-label'] === MESSAGES.en.search.items);
+		const choices = elements(search!, 'select').flatMap((s) => elements(s, 'option')).map(textOf);
 		expect(choices.join(' ')).not.toMatch(/own|collected|missing/i);
-		expect(words(await openMain('/en/items?owned=no'))).not.toMatch(/not owned/i);
+		// With JavaScript off, and to everybody the same: an answer of a reader is nowhere in it.
+		expect(words(await openMain('/en/items?owned=no'))).toBe(words(page));
 	});
 	it('I01V-T: the pages of one search have every item once', async () => {
 		const ids = Array.from({ length: 130 }, (_, i) => 1101 + i);

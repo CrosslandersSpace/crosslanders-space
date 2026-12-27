@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { sameNameWords } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
 	import Digits from './Digits.svelte';
@@ -13,6 +14,7 @@
 		content,
 		conditional,
 		types = false,
+		own = false,
 		clear,
 		hrefOf,
 		page
@@ -20,6 +22,8 @@
 		content: ResultPage;
 		conditional: boolean;
 		types?: boolean;
+		/** The reader can note something about each of them. The script finds its place by the ID. */
+		own?: boolean;
 		clear: string;
 		hrefOf: (page: number) => string;
 		page: PageContext;
@@ -43,6 +47,7 @@
 		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
 			<li>
 				<TargetLink target={{ state: 'resolved', ref }} {page} />
+				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}
 					<p>
 						{m.search.foundAs(LOCALE_NAMES[match.locale])}
@@ -58,10 +63,8 @@
 				{/if}
 				{#if twin}
 					<p class="note">
-						{m.search.sameName(ref.id)}
-						{#if methods}
-							{m.search.method}: {methods.map((k) => m.method[k]).join(m.search.between) || m.unknown}
-						{:else if quest?.giver}
+						{sameNameWords(m, ref.id, methods)}
+						{#if quest?.giver}
 							{m.giver}: <TargetLink target={quest.giver} {page} />
 						{/if}
 					</p>

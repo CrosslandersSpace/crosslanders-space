@@ -3,6 +3,8 @@ import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { peopleEn, peopleJa } from './messages-people.ts';
+import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
@@ -49,6 +51,8 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	people: peopleEn,
+	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -143,10 +147,19 @@ const en = {
 	rewards: 'Rewards',
 	givenQuests: 'Quests this person gives',
 	gifts: 'Gifts',
+	giftHint: 'Gift hint',
+	giftHintNote: 'The game says this in its own words. Which item it means is not confirmed.',
 	giftAccept: 'Condition to accept a gift',
 	giftAcceptNote:
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
+	/** Words of this site: the export has only codes. */
+	collection: {
+		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
+		group: 'Group',
+		category: 'Category',
+		grant: 'When this reward is given is not confirmed.'
+	},
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
 	incompleteMark: 'incomplete',
@@ -161,15 +174,19 @@ const en = {
 	listNumber: (n: number) => `List ${n}`,
 	asList: (n: number, things: number) => `The same ${things} as in list ${n}`,
 	levels: (n: number) => `List of levels (${n})`,
+	/** Above a text that all levels have. */
+	everyLevel: 'On every level:',
 	/** What names the thing of a page on another page. */
 	backlinksTitle: 'Named on other pages',
 	backlinks: {
 		quest: 'In the objectives of these quests',
+		speaker: peopleEn.speaksIn,
 		completion: questsEn.relation.completion_requires.from,
 		guide_step: questsEn.relation.guide_step.from,
 		narrative_transition: questsEn.relation.narrative_transition.to,
 		unknown_relation: questsEn.relation.unknown.to,
 		recipe: 'Material in these recipes',
+		building: 'Material for these buildings',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
@@ -180,6 +197,7 @@ const en = {
 	amongOptions: (n: number) => `one of ${n} options`,
 	/** Above recipes that ask for a condition and not for one item. */
 	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
+	buildingConditions: 'Where a condition follows, the building takes anything that meets it. This item is listed as one that does.',
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
@@ -272,19 +290,18 @@ const en = {
 	pointsUpToUnknown: 'added up to this level: not confirmed',
 	pointsNote: 'Points are per level, not a running total. Their unit is not confirmed.',
 	unlocks: 'Unlocks',
-	quests: 'Quests',
 	pages: 'Pages',
 	pageNumber: (n: number) => `Page ${n}`,
 	previous: 'Previous page',
 	next: 'Next page',
-	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
+	nameless: recordsEn.nameless,
 	/** The number is only good within one release. */
-	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
+	namelessLabel: recordsEn.namelessLabel,
 	/** Under a list that has them at its end. */
 	unnamed: (n: number) => `Without a confirmed name, at the end of the list: ${n}`,
 	notListed: (n: number) => `Not in this list: ${n}`,
 	/** Before the name of a language, for a text that is not in the one of the reader. */
-	shownIn: 'shown in',
+	shownIn: recordsEn.shownIn,
 	method: {
 		buy: 'Buy',
 		reward_table: 'Reward',
@@ -353,6 +370,8 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	people: peopleJa,
+	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',
@@ -443,10 +462,18 @@ const ja: Messages = {
 	rewards: '報酬',
 	givenQuests: 'この人物が依頼主のクエスト',
 	gifts: 'ギフト',
+	giftHint: 'ギフトのヒント',
+	giftHintNote: 'ゲーム内の文章です。どのアイテムを指すかは未確認です。',
 	giftAccept: '受取条件',
 	giftAcceptNote:
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
+	collection: {
+		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
+		group: 'グループ',
+		category: 'カテゴリ',
+		grant: 'この報酬を受け取れる条件は未確認です。'
+	},
 	contents: '内容',
 	incompleteMark: '未完成',
 	inferredMark: '推定',
@@ -459,14 +486,17 @@ const ja: Messages = {
 	listNumber: (n) => `リスト${n}`,
 	asList: (n, things) => `リスト${n}と同じ${things}件`,
 	levels: (n) => `段階の一覧 (${n}件)`,
+	everyLevel: '全レベルに共通:',
 	backlinksTitle: 'ほかのページでの記載',
 	backlinks: {
 		quest: '目標に出てくるクエスト',
+		speaker: peopleJa.speaksIn,
 		completion: questsJa.relation.completion_requires.from,
 		guide_step: questsJa.relation.guide_step.from,
 		narrative_transition: questsJa.relation.narrative_transition.to,
 		unknown_relation: questsJa.relation.unknown.to,
 		recipe: '材料に使うレシピ',
+		building: '材料に使う建築物',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',
@@ -476,6 +506,7 @@ const ja: Messages = {
 	},
 	amongOptions: (n) => `${n}種類のうちのひとつ`,
 	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
+	buildingConditions: '条件が付いている建築物は、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:
@@ -566,16 +597,15 @@ const ja: Messages = {
 	pointsUpToUnknown: 'この段階までの合計: 未確認',
 	pointsNote: 'ポイントは段階ごとの値で、累計ではありません。単位は未確認です。',
 	unlocks: '解放',
-	quests: 'クエスト',
 	pages: 'ページ',
 	pageNumber: (n) => `${n}ページ`,
 	previous: '前のページ',
 	next: '次のページ',
-	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
-	namelessLabel: (n) => `名称未確認(分類 ${n})`,
+	nameless: recordsJa.nameless,
+	namelessLabel: recordsJa.namelessLabel,
 	unnamed: (n) => `名称未確認のもの(一覧の最後): ${n}件`,
 	notListed: (n) => `この一覧にないもの: ${n}件`,
-	shownIn: '表示言語:',
+	shownIn: recordsJa.shownIn,
 	method: {
 		buy: '購入',
 		reward_table: '報酬',

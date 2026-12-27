@@ -1,18 +1,15 @@
-/** What only a server can answer: PGlite has one connection, another planner and no logins. */
+/** What only a server can answer: PGlite has one connection and no logins. */
 import pg from 'pg';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { EntityRef, Target, TextRow, WebEntity, WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
-import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
-import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { PageSource, SourceUnavailable } from '../../src/lib/server/read-model/source.ts';
-import type { ImportReport } from '../../tools/importer/import.ts';
 import {
 	approveRelease,
 	loadRelease,
@@ -21,6 +18,7 @@ import {
 	withdrawRelease,
 	type Database
 } from '../../tools/importer/store.ts';
+import { input } from '../fixtures/large.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
 import { whole as record } from '../fixtures/withdrawn.ts';
 import { liftWithdrawal, withdrawRecord } from '../../tools/importer/withdrawals.ts';
@@ -32,21 +30,6 @@ const connectAsClient = async (connectionString: string) => {
 	return client;
 };
 
-let count = 0;
-/** What a load takes. Each call is another release, also of the same projection. */
-function input(projection: WebProjection) {
-	const projectedRecords: Record<string, number> = {};
-	for (const { type } of [...projection.entities, ...projection.shops])
-		projectedRecords[type] = (projectedRecords[type] ?? 0) + 1;
-	const sha256 = String(++count).padStart(64, '0');
-	const report = {
-		status: 'accepted',
-		fingerprint: sha256,
-		manifest: { sha256, releaseKey: null, legacy: false, schemaVersion: 1, datasetRevision: 1, gameVersion: null },
-		projectedRecords
-	} as unknown as ImportReport;
-	return { report, projection };
-}
 /** Two releases that differ in every text. */
 const version = (gameVersion: string): WebProjection => ({
 	...sample,
@@ -512,212 +495,4 @@ describe.skipIf(!NATIVE)('behind a pooler in transaction mode (needs a server in
 		await state();
 		expect(pooler.abandoned).toBe(1);
 	}, 30_000);
-});
-
-const none = { state: 'not_given' } as const;
-const to = (type: EntityRef['type'], id: number): Target => ({ state: 'resolved', ref: { type, id: String(id) } });
-const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
-const ITEMS = 4000;
-const QUESTS = 1500;
-const RECIPES = 1000;
-const PEOPLE = 300;
-/** So many quests aim at the first person, and none of them is given by that person. */
-const AIMED = 400;
-const aim = (i: number): WebQuest['objectives'][number] => ({
-	...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.objectives.length > 0)!.objectives[0]!,
-	target: to('character', 20_000 + (i % PEOPLE && i < AIMED + 2 ? 0 : 1 + (i % (PEOPLE - 1)))),
-	targetTags: null,
-	targetMatches: null,
-	hintArgs: null,
-	things: null,
-	numbers: null
-});
-
-/** An invented release of the size of a whole game. The first item is used by every quest. */
-function whole(gameVersion: string): WebProjection {
-	const uses = many(QUESTS, (i): WebItem['uses'][number] => ({
-		use: 'quest',
-		match: 'item',
-		target: to('quest', 10_000 + i),
-		merchant: none,
-		quantity: none,
-		purchaseQuantity: none,
-		preference: 'not_given'
-	}));
-	const entities: WebEntity[] = [
-		...many(ITEMS, (i): WebItem => ({
-			type: 'item',
-			id: String(1 + i),
-			maxStack: none,
-			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 + (i % 5) } }],
-			acquisition: [],
-			sell: [],
-			uses: i === 0 ? uses : [uses[i % QUESTS]!]
-		})),
-		...many(QUESTS, (i): WebQuest => ({
-			type: 'quest',
-			id: String(10_000 + i),
-			questKind: i % 3 ? 'errand' : 'campaign',
-			giver: to('character', 20_000 + (i % PEOPLE)),
-			acceptCondition: 'unknown',
-			repeatRule: 'unknown',
-			errandGroup: null,
-			objectives: [aim(i)],
-			completionRequires: null,
-			progressions: [],
-			rewards: []
-		})),
-		...many(PEOPLE, (i): WebEntity => ({ type: 'character', id: String(20_000 + i), giftAccept: null, gifts: null, progressions: [] })),
-		...many(RECIPES, (i): WebEntity => ({ type: 'recipe', id: String(30_000 + i), output: to('item', 1 + i), outputQuantity: none, options: [] }))
-	];
-	const WORDS = ['Moss', 'Lamp', 'Reed', 'Straw', 'Oak', 'Clay', 'Bell'];
-	const texts = entities.flatMap(({ type, id }, i): TextRow[] => {
-		if (type === 'recipe') return [];
-		const ref = { type, id };
-		const name = `${WORDS[i % 7]} ${WORDS[(i >> 3) % 7]} ${i}`;
-		return [
-			...(['en', 'ja', 'de', 'fr'] as const).map((locale) => ({ ref, part: null, field: 'name' as const, locale, text: `${name} ${locale}` })),
-			{ ref, part: null, field: 'description' as const, locale: 'en' as const, text: 'Invented words about it. '.repeat(4) }
-		];
-	});
-	return {
-		release: { gameVersion },
-		entities,
-		shops: [],
-		texts,
-		templates: [],
-		labels: many(5, (i) => ({ label: 1 + i, locale: 'en' as const, text: `Rarity ${1 + i}` })),
-		kinds: [],
-		textStates: []
-	};
-}
-
-type Plan = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: Plan[] };
-const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
-
-describe.skipIf(!NATIVE)('a large release (needs a server in TEST_POSTGRES)', () => {
-	let db: TestDatabase;
-	beforeAll(async () => {
-		db = await openDatabase('plain_owner');
-		const importer = await connectAs(db, 'space_importer');
-		const operator = await connectAs(db, 'space_operator');
-		// Kept releases lie beside the one that is read.
-		for (const v of ['1.0', '1.1', '1.2']) {
-			const { release } = await loadRelease(importer, input(whole(v)));
-			await approveRelease(operator, release);
-			await publishRelease(operator, release, (await readPointer(operator, 'public')).generation);
-		}
-		await importer.close();
-		await operator.close();
-	}, 300_000);
-	afterAll(() => db?.close());
-
-	it('has statistics from its load, made by an owner that is no superuser for a login that is not the owner', async () => {
-		const { rows: owners } = await db.query(
-			`select distinct r.rolname, r.rolsuper from pg_class c join pg_roles r on r.oid = c.relowner
-			where c.relnamespace = 'game'::regnamespace and c.relkind = 'r'`
-		);
-		expect(owners).toEqual([{ rolname: 'plain_owner', rolsuper: false }]);
-		for (const table of ['entity', 'localized_text', 'search_entry', 'label', 'reference']) {
-			const { rows } = await db.query<{ known: number; there: number; columns: number }>(
-				`select (select reltuples::integer from pg_class where oid = 'game.${table}'::regclass) as known,
-					(select count(*)::integer from game.${table}) as there,
-					(select count(*)::integer from pg_stats where schemaname = 'game' and tablename = '${table}') as columns`
-			);
-			const [{ known, there, columns }] = rows as [{ known: number; there: number; columns: number }];
-			expect(there, table).toBeGreaterThan(0);
-			expect(Math.abs(known - there) / there, table).toBeLessThan(0.05);
-			expect(columns, table).toBeGreaterThan(3);
-		}
-	});
-
-	/** The plans of all statements of a request, as the login of the website gets them. */
-	async function plans(use: (source: PageSource) => Promise<unknown>): Promise<Plan[]> {
-		const url = await loginFor(db, 'anon');
-		const found: Plan[] = [];
-		const reader = createStoreReader(async () => {
-			const connection = await connectTo(url)();
-			return {
-				close: connection.close,
-				query: async <Row>(sql: string, parameters?: unknown[]) => {
-					if (/\bgame\.(entity|search_entry|localized_text|reference)\b/.test(sql)) {
-						const { rows } = await connection.query<{ 'QUERY PLAN': [{ Plan: Plan }] }>(`explain (format json) ${sql}`, parameters);
-						found.push(...nodes(rows[0]!['QUERY PLAN'][0].Plan));
-					}
-					return connection.query<Row>(sql, parameters);
-				}
-			};
-		});
-		try {
-			await reader.read(use);
-		} finally {
-			await reader.close();
-		}
-		return found;
-	}
-	const LARGE = ['entity', 'search_entry', 'localized_text', 'reference'];
-	const wholeTables = (found: Plan[]) =>
-		found.filter((n) => n['Node Type'].includes('Seq Scan') && LARGE.includes(n['Relation Name']!)).map((n) => n['Relation Name']);
-	/** For the log of a failure: nobody can ask the server afterwards. */
-	const outline = (found: Plan[]) =>
-		found.flatMap((n) => (n['Relation Name'] || n['Index Name'] ? [`${n['Node Type']} ${n['Relation Name'] ?? ''} ${n['Index Name'] ?? ''}`] : [])).join('; ');
-	const indexes = (found: Plan[]) => new Set(found.flatMap((n) => n['Index Name'] ?? []));
-
-	it('is searched through indexes', async () => {
-		for (const locale of ['de', 'ko'] as const) {
-			const found = await plans(async ({ search }) => {
-				const query = { types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale, offset: 0, limit: 50 };
-				expect((await search.find(query)).total).toBeGreaterThan(1000);
-			});
-			expect(wholeTables(found), outline(found)).toEqual([]);
-			// In the order of the entities, with all that is compared.
-			expect(indexes(found)).toContain('search_entry_by_entity');
-		}
-	}, 60_000);
-
-	it('finds what names a thing through an index, for the most named one too', async () => {
-		const found = await plans(async (source) => {
-			const page = await readPage(source, view('G05'), '20000', 'de');
-			expect(page).toMatchObject({ entity: { backlinks: [{ kind: 'quest', total: AIMED }] } });
-			await readPage(source, view('I02V'), '1', 'de');
-			await readPage(source, view('G03'), '10001', 'de');
-		});
-		expect(wholeTables(found), outline(found)).toEqual([]);
-		expect(indexes(found)).toContain('reference_target');
-	}, 60_000);
-
-	it('gives its largest pages through indexes', async () => {
-		const pages = [
-			['I02V', (source: PageSource) => readPage(source, view('I02V'), '1', 'de')],
-			['G02', (source: PageSource) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)]
-		] as const;
-		for (const [id, read] of pages) {
-			const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
-			expect(found.length, id).toBeGreaterThan(0);
-			expect(wholeTables(found), outline(found)).toEqual([]);
-			expect([...indexes(found)].filter((name) => /^(entity|localized_text)_/.test(name)), id).not.toEqual([]);
-		}
-	}, 60_000);
-
-	it('is read through indexes too while something is withdrawn', async () => {
-		const operator = await connectAs(db, 'space_operator');
-		const numbers = [await withdrawRecord(operator, record('item', '2'), 'a test'), await withdrawRecord(operator, record('character', '20001'), 'a test')];
-		numbers.push(await withdrawRecord(operator, { ref: { type: 'quest', id: '10003' }, field: 'name', part: null }, 'a test'));
-		try {
-			const reads: [string, (source: PageSource) => Promise<unknown>][] = [
-				['item', (source) => readPage(source, view('I02V'), '1', 'de')],
-				['person', (source) => readPage(source, view('G05'), '20000', 'de')],
-				['quests', (source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)],
-				['search', ({ search }) => search.find({ types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale: 'de', offset: 0, limit: 50 })],
-				['withdrawn', (source) => source.notShown({ type: 'item', id: '2' })]
-			];
-			for (const [id, read] of reads) {
-				const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
-				expect(wholeTables(found), `${id}: ${outline(found)}`).toEqual([]);
-			}
-		} finally {
-			for (const number of numbers) await liftWithdrawal(operator, number, 'a test');
-			await operator.close();
-		}
-	}, 60_000);
 });

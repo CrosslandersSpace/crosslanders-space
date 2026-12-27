@@ -45,8 +45,12 @@ export const connectTo = (connectionString: string, limits = LIMITS): Connect =>
 		return {
 			// Never with a name: behind a pooler a prepared statement would stay for others, or be missing.
 			query: async <Row>(sql: string, parameters: unknown[] = []) => {
+				// The driver takes no limit of 0. With the smallest one a fast statement would still get its answer, and
+				// so would all after it. Nothing is sent, so nothing is running and the transaction can be ended.
+				const left = until - Date.now();
+				if (left <= 0) throw new Error('Query read timeout');
 				try {
-					const { rows } = await client.query(timed(sql, parameters, Math.max(1, until - Date.now())));
+					const { rows } = await client.query(timed(sql, parameters, left));
 					until = end!;
 					return { rows: rows as Row[] };
 				} catch (error) {

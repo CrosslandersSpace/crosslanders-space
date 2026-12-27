@@ -4,14 +4,22 @@
 	import { collectionAnchor, shopAnchor } from '../contracts/links.ts';
 	import { listMarks, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import CollectionPlace from './CollectionPlace.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import RecordOpen from './RecordOpen.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { record, page }: { record: Exclude<ListRecord, WebProgression>; page: PageContext } = $props();
+	/** `own`: with places for the reader's own records of what a collection has. */
+	let { record, own = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
+	/** Nothing can be noted here about a member whose name is not for readers. */
+	const uncounted = $derived(
+		new Set((record.type === 'collection' ? record.items ?? [] : []).flatMap((t) => (t.state === 'resolved' && !page.wordOf(t.ref) ? [t.ref.id] : []))).size
+	);
+	const marked = $derived(record.type === 'collection' && (record.items ?? []).some((t) => t.state === 'resolved' && page.wordOf(t.ref)));
 	const OPEN_LIMIT = 5;
 	const marks = $derived(record.type === 'shop' ? listMarks(record.stock.map((offer) => offer.costs)) : []);
 </script>
@@ -49,14 +57,24 @@
 		{/if}
 	{:else}
 		<h2 id={collectionAnchor(record.id)}><GameText word={page.wordOf(record)} {page} /></h2>
+		<CollectionPlace collection={record} {page} />
 		<h3>{m.contents}</h3>
 		<ul class="links">
 			{#each record.items ?? record.members ?? [] as target, i (i)}
-				<li><TargetLink {target} {page} /></li>
+				<li>
+					<TargetLink {target} {page} />
+					{#if own && target.state === 'resolved' && target.ref.type === 'item' && page.wordOf(target.ref)}<span class="own" data-record="item:{target.ref.id}"></span>{/if}
+				</li>
 			{/each}
 		</ul>
+		{#if own && record.items?.length}
+			<!-- What the reader has of it. The whole is known only if every member is. Those whose name is not shown are left out. -->
+			<ul class="note" data-share={record.items.every((t) => t.state === 'resolved') ? 'whole' : 'part'} data-uncounted={uncounted} hidden></ul>
+			{#if marked}<RecordOpen collection={{ id: record.id, uncounted }} {page} />{/if}
+		{/if}
 		{#if record.rewards}
 			<h3>{m.rewards}</h3>
+			{#if record.grantCondition === 'not_given'}<p class="unknown">{m.collection.grant}</p>{/if}
 			<Slots
 				slots={record.rewards.map((r) => ({ kind: 'target', conditional: false, tags: null, ...r }))}
 				{page}

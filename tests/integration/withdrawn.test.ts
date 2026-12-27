@@ -14,6 +14,10 @@ import type { ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, removeRelease, rollbackRelease } from '../../tools/importer/store.ts';
 import { liftWithdrawal, listWithdrawals, withdrawRecord, type Subject } from '../../tools/importer/withdrawals.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor, type Role, type TestDatabase } from '../fixtures/database.ts';
+import type { FoundIndex } from '../../src/lib/contracts/found.ts';
+import type { NameIndex } from '../../src/lib/contracts/names.ts';
+import { chosenOf, thingsOf } from '../../src/lib/records/overview.ts';
+import type { OwnRecord } from '../../src/lib/records/model.ts';
 import { memoryPages, visit, type Visit } from '../fixtures/visit.ts';
 import { textOf, whole } from '../fixtures/withdrawn.ts';
 
@@ -253,6 +257,130 @@ describe('the pages', () => {
 		expect(kept.size).toBe(1);
 		await lift(number);
 		expect(await ask(PAGE, { pages, request: { headers: { 'if-none-match': first.tag! } } })).toMatchObject({ status: 200, made: 1, html: first.html });
+	});
+
+	it('of others that were kept lose it too, and those that do not name it stay the same', async () => {
+		await publish(marked);
+		const { pages, kept } = memoryPages();
+		const addresses = ['/en/items', '/en/guide/crafting', '/en/guide/help'];
+		const before = new Map<string, Awaited<ReturnType<typeof ask>>>();
+		for (const a of addresses) before.set(a, await ask(a, { pages }));
+		expect(kept.size).toBe(addresses.length);
+		expect(before.get('/en/items')!.html).toContain(SECRET);
+		const number = await withdraw(whole('item', ITEM));
+		for (const a of addresses) {
+			const { html, tag } = before.get(a)!;
+			const now = await ask(a, { pages, request: { headers: { 'if-none-match': tag! } } });
+			expect(now, a).toMatchObject({ status: 200, made: 1 });
+			expect(now.html, a).not.toContain(SECRET);
+			if (!html.includes(SECRET)) expect(now.html, a).toBe(html);
+			// Kept again, as it is now.
+			expect(await ask(a, { pages }), a).toMatchObject({ made: 0, html: now.html });
+		}
+		await lift(number);
+		for (const a of addresses) expect((await ask(a, { pages })).html, a).toBe(before.get(a)!.html);
+	}, 60_000);
+
+	describe('of the own records of a reader', () => {
+		const item = sample.entities.find((e) => e.type === 'item' && e.id === ITEM)!;
+		const recipe = sample.entities.find((e) => e.type === 'recipe')!;
+		const target = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } }) as const;
+		/** Item 9001 has a name of its own, and there is a recipe for it and one for the marked item. */
+		const both: WebProjection = {
+			...marked,
+			entities: [
+				...marked.entities,
+				{ ...item, id: '9001' },
+				{ ...recipe, id: '9101', output: target(ITEM) } as typeof recipe,
+				{ ...recipe, id: '9102', output: target('9001') } as typeof recipe
+			],
+			texts: [...marked.texts, { ref: { type: 'item', id: '9001' }, part: null, field: 'name', locale: 'en', text: 'Second Qworple' }]
+		};
+		const read = async <T>(path: string) => {
+			const { pages, kept } = memoryPages();
+			const answer = await ask(path, { pages });
+			// Without a tag it is sent with `no-store`.
+			expect(answer, path).toMatchObject({ status: 200, tag: null });
+			expect(kept.size, path).toBe(0);
+			return { text: answer.html, index: JSON.parse(answer.html) as T };
+		};
+		const listed = ({ names }: NameIndex, type: 'item' | 'recipe') => names[type].map(([id]) => id);
+
+		it('the names have neither what is withdrawn nor what makes it, and of a withdrawn name only the number', async () => {
+			await publish(both);
+			const before = await read<NameIndex>('/en/names');
+			expect(listed(before.index, 'item')).toEqual(expect.arrayContaining([ITEM, '9001']));
+			expect(listed(before.index, 'recipe')).toEqual(expect.arrayContaining(['9101', '9102']));
+			const numbers = [await withdraw(whole('item', ITEM)), await withdraw(textOf('item', '9001', 'name'))];
+			for (const locale of LOCALES) {
+				const { text, index } = await read<NameIndex>(`/${locale}/names`);
+				for (const word of [SECRET, 'Qworple', REASON]) expect(text).not.toContain(word);
+				expect([...listed(index, 'item'), ...index.withheld.item, ...index.emotes]).not.toContain(ITEM);
+				for (const [type, id] of [['item', '9001'], ['recipe', '9101'], ['recipe', '9102']] as const) {
+					expect(listed(index, type)).not.toContain(id);
+					expect(index.withheld[type]).toContain(id);
+				}
+			}
+			for (const number of numbers) await lift(number);
+			expect((await read('/en/names')).text).toBe(before.text);
+		});
+
+		it('all results of a search are without it, and say of a withdrawn name what the page says', async () => {
+			await publish(both);
+			const before = await read<FoundIndex>('/en/found');
+			await withdraw(whole('item', ITEM));
+			await withdraw(textOf('item', '9001', 'name'));
+			for (const locale of LOCALES)
+				for (const query of ['', `?q=${SECRET}`, '?q=Qworple', `?q=${ITEM}`, '?q=9001']) {
+					const { text, index } = await read<FoundIndex>(`/${locale}/found${query}`);
+					for (const word of [SECRET, 'Qworple', REASON]) expect(text).not.toContain(word);
+					const ids = index.items.map((i) => i.id);
+					expect(ids).not.toContain(ITEM);
+					expect(ids.includes('9001'), query).toBe(query === '' || query === '?q=9001');
+					const { notShown } = messagesFor(locale).messages;
+					for (const i of index.items) if (i.id === '9001') expect(i.name).toEqual({ text: notShown.name('9001'), language: null });
+					if (query === '') expect(ids).toHaveLength(before.index.items.length - 1);
+				}
+		});
+
+		it('a record about it stays with the reader, without a name and as something the site does not show', async () => {
+			await publish(both);
+			const mine = [ITEM, '9001', '2'].map((id) => ({ type: 'item', id, owned: true, changed: '2030-01-07T10:00:00.000Z' }) as OwnRecord);
+			const gone = { type: null, category: null, state: 'gone', favorite: false } as const;
+			expect(chosenOf(mine, thingsOf((await read<NameIndex>('/en/names')).index), gone)).toEqual([]);
+			await withdraw(whole('item', ITEM));
+			await withdraw(textOf('item', '9001', 'name'));
+			const things = thingsOf((await read<NameIndex>('/en/names')).index);
+			expect(chosenOf(mine, things, gone)).toEqual([mine[0]]);
+			expect(things.get('item:9001')).toMatchObject({ name: null, withheld: true });
+			expect(chosenOf(mine, things, { ...gone, state: null })).toEqual(mine);
+			// The words do not say that the game no longer has it.
+			for (const language of ['en', 'ja'] as const) {
+				const { records, gap } = messagesFor(language).messages;
+				expect(records.goneThing('1')).toContain(language === 'en' ? gap.not_shown : '現在表示していません');
+			}
+		});
+	});
+
+	it('of a building do not name a withdrawn material, and those of the material not a withdrawn building', async () => {
+		const building = sample.entities.find((e) => e.type === 'item' && e.systems?.building !== undefined)!;
+		await publish(marked);
+		const [house, material] = [`/en/items/${building.id}`, PAGE];
+		expect(JSON.stringify(building)).toContain(`"ref":{"type":"item","id":"${ITEM}"}`);
+		expect(building.id).not.toBe(ITEM);
+		expect((await ask(house)).html).toContain(SECRET);
+		expect((await ask(material)).html).toContain(`/en/items/${building.id}`);
+		const number = await withdraw(whole('item', ITEM));
+		const page = await ask(house);
+		expect(page.status).toBe(200);
+		expect(page.html).not.toContain(SECRET);
+		expect(page.html).not.toMatch(new RegExp(`/items/${ITEM}(?!\\d)`));
+		expect(page.html).toContain(m.gap.not_shown);
+		await lift(number);
+		await withdraw(whole('item', building.id));
+		const left = await ask(material);
+		expect(left.status).toBe(200);
+		expect(left.html).not.toMatch(new RegExp(`/items/${building.id}(?!\\d)`));
 	});
 
 	it('nowhere have its name or a link to it, in any language', async () => {

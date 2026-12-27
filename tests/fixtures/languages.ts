@@ -5,6 +5,7 @@ import { sample } from '../../src/lib/server/read-model/sample.ts';
 const said = (type: EntityRef['type'], id: string, field: TextField, texts: Partial<Record<Locale, string>>, part: TextRow['part'] = null) =>
 	Object.entries(texts).map(([locale, text]) => ({ ref: { type, id }, part, field, locale: locale as Locale, text }));
 const [goal, message] = [{ kind: 'objective', position: 0 }, { kind: 'message', position: 0 }] as const;
+const level = (position: number) => ({ kind: 'level', position }) as const;
 
 const find = <T extends WebEntity>(type: T['type'], id: string) => sample.entities.find((e) => e.type === type && e.id === id) as T;
 const to = (type: EntityRef['type'], id: string) => ({ state: 'resolved', ref: { type, id } }) as const;
@@ -35,7 +36,7 @@ const withheld: WebEntity[] = [
 export const patchy: WebProjection = {
 	...sample,
 	entities: [
-		...sample.entities.map((e): WebEntity => (e.type === 'item' && e.id === '1' ? { ...e, classification: [series(8), series(9)] } : e)),
+		...sample.entities.map((e): WebEntity => (e.type === 'item' && e.id === '1' ? { ...e, classification: [series(8), series(9)], withheld: ['description'] } : e)),
 		...withheld
 	],
 	texts: [
@@ -44,9 +45,14 @@ export const patchy: WebProjection = {
 		...said('item', '2', 'description', { tr: 'Uydurma bir fener.', fr: 'Une lanterne inventée.' }),
 		// Not in English.
 		...said('character', '3', 'name', { 'zh-Hans': '虚构邻居', ko: '지어낸 이웃', de: 'Erfundener Nachbar' }),
+		...said('character', '3', 'gift_hint', { it: 'Ama una luce inventata.' }),
+		...said('progression', '8', 'description', { en: 'Invented words of a level.', tr: 'Uydurma seviye.' }, level(1)),
 		...said('quest', '4', 'name', { ja: '架空の用事', it: 'Commissione inventata' }),
 		...said('quest', '4', 'hint', { it: 'Raccogli le canne.' }, goal),
 		...said('tutorial', '18', 'message_default', { pl: 'Możesz szybować.' }, message)
 	],
-	templates: sample.templates.filter((t) => t.ref.type === 'quest' && t.part?.position === 0)
+	templates: [
+		...sample.templates.filter((t) => t.ref.type === 'quest' && t.part?.position === 0),
+		{ ref: { type: 'progression', id: '8' }, part: level(2), field: 'description', locale: 'fr', segments: ['Il faut ', null, ' roseaux.'] }
+	]
 };

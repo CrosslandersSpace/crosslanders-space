@@ -190,6 +190,18 @@ const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
 	),
 	'quest', case when e.entity_type = 'quest'
 		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
+/*
+ * Item by item, and only the facts are sorted. As a join the planner reads the whole table for thousands of results,
+ * and sorts the records themselves.
+ */
+const RESULT_FACTS_OF = `from (
+	select w.n, ${RESULT_FACTS} as fact
+	from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
+	cross join lateral (
+		select x.* from game.entity x where x.release_id = $1 and x.entity_type = w.type and x.entity_id = w.id offset 0
+	) e
+	offset 0
+) f`;
 
 const questsWith = (condition: string) => `(
 	select ${array('e.entity_id', 'e.position')} from game.entity e
@@ -207,10 +219,8 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			select giver_id, count(*) as n from game.entity
 			where release_id = $1 and entity_type = 'quest' and giver_id is not null group by giver_id
 		) g
-		-- Not somebody who is withdrawn.
-		where exists (
-			select from game.entity c where c.release_id = $1 and c.entity_type = 'character' and c.entity_id = g.giver_id
-		)
+		-- A thing can give a quest too, and the list is of people. Nor is somebody who is withdrawn.
+		where exists (select from game.entity c where c.release_id = $1 and c.entity_type = 'character' and c.entity_id = g.giver_id)
 	),
 	'links', (
 		select ${array(`jsonb_build_object('kind', r.kind, 'from', r.from_id, 'to', r.to_id)`, 'r.position')}
@@ -365,7 +375,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			return [...told, ...(await list<EntityFacts>(facts, 'w.n', WANTED, typesAndIds(wanted)))];
 		},
 		resultFacts: async (refs) =>
-			refs.length > 0 ? list(RESULT_FACTS, 'w.n', WANTED, typesAndIds(refs)) : [],
+			refs.length > 0 ? list('f.fact', 'f.n', RESULT_FACTS_OF, typesAndIds(refs)) : [],
 		words,
 		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
@@ -401,8 +411,26 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			))!;
 		},
 		notShown: async ({ type, id: number }) => hides && ((await ask<boolean>('game.is_not_shown($2, $3)', '', [type, number])) ?? false),
+		allNames: (type, locale) =>
+			list(
+				`jsonb_build_object('id', n.entity_id, 'text', n.name, 'fallback', nullif(n.written_in::text, $3::text))`,
+				'n.entity_id',
+				'from game.search_entry n where n.release_id = $1 and n.entity_type = $2 and n.locale = $3',
+				[type, locale]
+			),
 		count: async (type) =>
 			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
+		things: (type) =>
+			list(
+				`jsonb_build_object('id', e.entity_id, 'emote', coalesce(e.systems ? 'emote', false), 'classes', (
+					select ${array(`jsonb_build_object('kind', c.value -> 'kind', 'label', c.value #> '{label,label}')`, 'c.n')}
+					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
+					where c.value #> '{label,label}' is not null
+				))`,
+				'e.position',
+				'from game.entity e where e.release_id = $1 and e.entity_type = $2',
+				[type]
+			),
 		questOutline: async () => (await ask<QuestOutline>(QUEST_OUTLINE))!,
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
