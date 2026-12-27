@@ -6,6 +6,7 @@
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
 	import Digits from './Digits.svelte';
+	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -167,6 +168,7 @@
 			<li>
 				<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
 				{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
+				{#if row.match}<FoundAs match={row.match} {page} />{/if}
 				<p class="note">
 					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
 					· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}

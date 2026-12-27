@@ -122,6 +122,9 @@ describe('G11 exploring and travel', () => {
 	it('finds a place by its name in any language, and has the ways to travel beside it', async () => {
 		expect(await entries('/en/guide/explore?q=pier')).toEqual(['Heron pier']);
 		expect(await entries('/en/guide/explore?q=桟橋')).toEqual(['Heron pier']);
+		// Why it is there: the page shows another name.
+		expect(words(await openMain('/en/guide/explore?q=桟橋'))).toContain(m.search.foundAs('日本語'));
+		expect(words(await openMain('/en/guide/explore?q=pier'))).not.toContain(m.filter.foreign(1));
 		expect(await entries('/en/guide/explore?list=mounts')).toEqual(['Dapple goat']);
 		expect(follow(await openMain('/en/items/114'), m.filter.toList(m.systems.sections.mounts))).toBe('/en/guide/explore?list=mounts');
 	});

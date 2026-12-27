@@ -71,7 +71,7 @@ export function pageContext(
 	};
 	const labelOf: PageContext['labelOf'] = (l) => {
 		if (!('label' in l)) return { gap: l.state };
-		if (l.state === 'no_text') return { text: m.namelessLabel(l.label), fallback: null, ours: true, nameless: true };
+		if (l.state === 'no_text') return { text: m.namelessLabel, fallback: null, ours: true, nameless: true };
 		return labels.find((row) => row.label === l.label) ?? { gap: 'no_text' };
 	};
 	const hintOf: PageContext['hintOf'] = (quest, { position, hintArgs }) => {

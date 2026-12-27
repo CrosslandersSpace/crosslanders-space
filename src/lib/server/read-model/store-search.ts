@@ -1,10 +1,11 @@
 import { LOCALES } from '../../contracts/locales.ts';
-import { searchKey } from '../../contracts/search-key.ts';
+import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
 import type { LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
+import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
 import type { OutlineRow } from './outline.ts';
 import type { QuestOutline } from './source.ts';
-import { categoriesOf, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
+import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, PLACES, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
 
 /**
  * Asks one statement that returns one row, with the rights of a visitor. The row names its release;
@@ -51,8 +52,13 @@ select (select id::text from published) as release,
 		from game.label l where l.${OF_RELEASE} and l.label in (select label from used)
 	) as labels`;
 
+/** SQL for the key with a space in the place of what stands between words. */
+const spaced = (key: string) => `translate(${key}, '${BETWEEN_WORDS.replaceAll("'", "''")}', '${' '.repeat(BETWEEN_WORDS.length)}')`;
+/** One number has the place and, below this, the language: the least one is the best name. */
+const LANGUAGE = 100;
+
 /*
- * $1 and $2: the general and the Turkish key of the text. $3: types. $4: the language of the reader.
+ * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
@@ -60,25 +66,23 @@ select (select id::text from published) as release,
 const FIND = `
 with ${PUBLISHED},
 candidate as (
-	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, w.key, n.locale = $4::text as shown,
+	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, n.locale = $4::text as shown,
 		-- A name stands once in its own language, and again for each language that borrows it.
 		-- Without a text the names that the reader sees are enough.
-		strpos(n.search_key, w.key) > 0
-			and case when $1::text = '' then n.locale = $4::text else n.locale = n.written_in end as fits
+		strpos(n.search_key, $1::text) > 0 and (n.locale = $4::text or ($1::text <> '' and n.locale = n.written_in)) as fits
 	from game.search_entry n
-	cross join lateral (select case when n.written_in = 'tr' then $2::text else $1::text end as key) w
 	where n.${OF_RELEASE}
 ),
 best as materialized (
-	-- The best name; of equally good ones the first in the order of the languages. The name that the
-	-- reader sees comes from the same pass: a common letter would look up thousands of them one by one.
+	-- The best name, by the order in search.ts; of equally good ones the first in the order of the languages.
 	select entity_type::text as type, entity_id::text as id,
 		min(
-			case when search_key = key then 0 when starts_with(search_key, key) then 1 else 2 end * 100
-				+ array_position($5::text[], locale::text)
-		) filter (where fits) as rank_and_language,
-		min(search_key) filter (where shown) as shown,
-		min(written_in) filter (where shown) as written_in
+			(array[${PLACES.join()}])[
+				case when search_key = $1::text or $1::text = '' then 0 when starts_with(search_key, $1::text) then 3
+					when $2::boolean or strpos(${spaced('search_key')}, ' ' || ${spaced('$1::text')}) > 0 then 6 else 9 end
+				+ case when shown then 1 when written_in = 'en' then 2 else 3 end
+			] * ${LANGUAGE} + array_position($5::text[], locale::text)
+		) filter (where fits) as place_and_language
 	from candidate
 	where fits or shown
 	group by entity_type, entity_id
@@ -93,7 +97,7 @@ recipe as materialized (
 -- Names of recipes as this reader sees them. Looked up once: as a part of the last select the
 -- planner may read it again for every result.
 recipe_shown as materialized (
-	select r.id, o.search_key
+	select r.id, o.search_key, o.name
 	from recipe r
 	join game.search_entry o
 		on o.${OF_RELEASE} and o.locale = $4::text and o.entity_type = r.name_type and o.entity_id = r.name_id
@@ -136,40 +140,75 @@ nameless as (
 			) end
 ),
 hit as materialized (
-	select type, id, null::text as name_type, null::text as name_id, 3 as rank, null::text as locale, null::text as shown, 3 as shown_rank
+	select type, id, null::text as name_type, null::text as name_id, ${BY_NUMBER} as place, null::text as locale
 	from nameless
 	union all
-	select t.*, b.rank_and_language / 100 as rank, ($5::text[])[b.rank_and_language % 100] as locale,
-		b.shown,
-		case when b.shown = w.key then 0 when starts_with(b.shown, w.key) then 1
-			when strpos(b.shown, w.key) > 0 then 2 else 3 end as shown_rank
+	select t.*, b.place_and_language / ${LANGUAGE}, ($5::text[])[b.place_and_language % ${LANGUAGE}]
 	from target t
 	join best b on b.type = t.name_type and b.id = t.name_id
-	cross join lateral (select case when b.written_in = 'tr' then $2::text else $1::text end as key) w
 ),
 page as (
-	select * from hit order by rank, id::numeric, type offset $6::bigint limit $7::bigint
+	select * from hit order by place, id::numeric, type offset $6::bigint limit $7::bigint
 )
 select (select id::text from published) as release,
 	(select count(*)::integer from hit) as total,
 	(
 		select coalesce(jsonb_agg(jsonb_build_object(
 			'ref', jsonb_build_object('type', p.type, 'id', p.id),
-			'match', case when p.rank < p.shown_rank then (
+			-- In the language of the reader stands the name that is shown.
+			'match', case when p.locale <> $4::text then (
 				select jsonb_build_object('locale', n.locale, 'text', n.name)
 				from game.search_entry n
 				where n.${OF_RELEASE} and n.locale = p.locale and n.entity_type = p.name_type and n.entity_id = p.name_id
 			) end,
 			'twin', case when p.type = 'recipe' then exists (
-				select from recipe_shown o where o.search_key = p.shown and o.id <> p.id
+				select from recipe_shown o where o.search_key = s.search_key and o.name = s.name and o.id <> p.id
 			) else exists (
 				select from game.search_entry o
 				where o.${OF_RELEASE} and o.locale = $4::text and o.entity_type = p.type
-					and o.search_key = p.shown and o.entity_id <> p.id
+					and o.search_key = s.search_key and o.name = s.name and o.entity_id <> p.id
 			) end
-		) order by p.rank, p.id::numeric, p.type), '[]')
+		) order by p.place, p.id::numeric, p.type), '[]')
 		from page p
+		left join lateral (
+			select n.search_key, n.name from game.search_entry n
+			where n.${OF_RELEASE} and n.locale = $4::text and n.entity_type = p.name_type and n.entity_id = p.name_id
+		) s on true
 	) as hits`;
+
+/*
+ * \candidatesIn of near.ts. $1: the pairs of letters. $2: how many of them a name must have. $3: types. $4: how many
+ * letters the text has. $5: all languages in order.
+ */
+const NEAR = `
+with ${PUBLISHED},
+product as materialized (
+	select e.payload #>> '{output,ref,type}' as type, e.payload #>> '{output,ref,id}' as id
+	from game.entity e
+	where e.${OF_RELEASE} and e.entity_type = 'recipe' and 'recipe' = any ($3::text[]) and e.payload #>> '{output,state}' = 'resolved'
+),
+compared as (
+	select n.entity_type, n.entity_id, n.locale, n.written_in,
+		case when n.written_in = 'ja' then translate(n.search_key, '${SMALL_KANA}', '${LARGE_KANA}') else n.search_key end as key
+	from game.search_entry n
+	where n.${OF_RELEASE} and n.locale = n.written_in and ((n.entity_type::text = any ($3::text[]) and n.entity_type <> 'recipe')
+		or ('recipe' = any ($3::text[]) and (n.entity_type::text, n.entity_id::text) in (select type, id from product)))
+),
+candidate as (
+	select c.*, p.shared, abs(length(c.key) - $4::integer) as longer
+	from compared c
+	cross join lateral (select count(*) as shared from unnest($1::text[]) pair where strpos(c.key, pair) > 0) p
+	where p.shared >= $2::integer
+	order by p.shared desc, longer, c.entity_id::text::numeric, array_position($5::text[], c.locale::text)
+	limit ${CANDIDATES}
+)
+select (select id::text from published) as release,
+	(
+		select coalesce(jsonb_agg(jsonb_build_object('locale', n.locale, 'text', n.name, 'key', n.search_key)
+			order by c.shared desc, c.longer, c.entity_id::text::numeric, array_position($5::text[], c.locale::text)), '[]')
+		from candidate c
+		join game.search_entry n on n.${OF_RELEASE} and n.locale = c.locale and n.entity_type = c.entity_type and n.entity_id = c.entity_id
+	) as names`;
 
 /** The search of the in-memory index, answered by the store. */
 export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}, mark = release): NameSearch {
@@ -198,9 +237,10 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				categories.map((key) =>
 					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
+			const key = searchKey(text);
 			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(FIND, [
-				searchKey(text),
-				searchKey(text, 'tr'),
+				key,
+				isUnspaced(key),
 				[...types],
 				locale,
 				[...LOCALES],
@@ -210,6 +250,18 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				method
 			]);
 			return { total, hits };
+		},
+		async near({ text, types, locale }) {
+			const rule = nearRule(searchKey(text));
+			if (!rule) return [];
+			const { names } = await ask<{ release: string | null; names: Candidate[] }>(NEAR, [
+				rule.pairs,
+				rule.least,
+				[...types],
+				rule.letters.length,
+				[...LOCALES]
+			]);
+			return nearest(names, rule, locale);
 		}
 	};
 }

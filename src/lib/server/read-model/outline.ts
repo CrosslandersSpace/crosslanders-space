@@ -1,4 +1,4 @@
-import { searchKey } from '../../contracts/search-key.ts';
+import { plainKey } from '../../contracts/search-key.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
 import { GROUPS, NO_TEXT, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
@@ -62,7 +62,7 @@ export function namelessKeys(uses: { group: string; label: number; id: string }[
 
 /** `texts`: the labels in English, or in another language if there is no English. */
 export function outlineOf(rows: RawRow[], texts: { label: number; text: string }[]): OutlineRow[] {
-	const slugs = new Map(texts.map(({ label, text }) => [label, searchKey(text).replaceAll(' ', '-')]));
+	const slugs = new Map(texts.map(({ label, text }) => [label, plainKey(text).replaceAll(' ', '-')]));
 	const unnamed = namelessKeys(
 		rows.flatMap(({ id, marks }) => marks.flatMap((k) => ('label' in k && k.nameless ? { group: k.group, label: k.label, id } : [])))
 	);

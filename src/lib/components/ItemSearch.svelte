@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT, searchQuery, type Conditions } from '../search-address.ts';
@@ -16,8 +17,9 @@
 		const word = page.labelOf(choice.name);
 		return 'text' in word ? word : null;
 	};
+	const same = $derived(alike(content.categories, (c) => c.kind, (c) => c.name.state === 'no_text'));
 	const groups = $derived(
-		[...Map.groupBy(content.categories, (c) => c.kind)].map(([kind, choices]) => ({
+		[...Map.groupBy(content.categories.filter((c) => !same.has(c)), (c) => c.kind)].map(([kind, choices]) => ({
 			kind,
 			choices: choices
 				.map((c) => ({ key: c.key, word: nameOf(c) }))
@@ -61,7 +63,7 @@
 					</optgroup>
 				{/each}
 			</select>
-			<p class="note" id="search-category-note">{m.search.categoryNote}</p>
+			<p class="note" id="search-category-note">{m.search.categoryNote} {#if same.size > 0}{m.alikeLabels(same.size)}{/if}</p>
 		{/if}
 		<label for="search-method">{m.search.method}</label>
 		<select id="search-method" name="method">
@@ -95,7 +97,7 @@
 {/if}
 
 {#snippet results()}
-	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
+	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} nearHref={(text) => here + searchQuery({ text, categories: [], method: null })} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}

@@ -186,13 +186,21 @@ describe('the search in the store', () => {
 			...parts.map((p) => p.toUpperCase())
 		];
 		let found = 0;
+		let suggested = 0;
 		const same = async (query: NameQuery) => {
 			const expected = await memory.find(query);
 			found += expected.hits.length;
 			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
+			const near = await memory.near(query);
+			suggested += near.length;
+			expect(await store.near(query), JSON.stringify(query)).toEqual(near);
 		};
 		for (const text of texts) for (const locale of LOCALES) await same({ ...ALL, text, locale });
 		expect(found).toBeGreaterThan(5000);
+		// Written wrongly, with kana of the other size and without long marks too.
+		for (const text of ['lmap', 'lampligt', 'stasse', 'strazse', 'lampda', 'lánpara', 'ランブ', 'らンプー', 'ランフ', 'lamp lmap', 'żółyt', 'caña caño'])
+			for (const locale of LOCALES) for (const types of [SEARCH_TYPES, ['item'], ['recipe'], ['quest', 'character']] as const) await same({ ...ALL, text, locale, types });
+		expect(suggested).toBeGreaterThan(300);
 
 		const pairs = categories.flatMap((a) => [[a.key], ...categories.map((b) => [a.key, b.key])]);
 		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
@@ -274,6 +282,7 @@ describe('the search in the store', () => {
 		for (const locale of LOCALES)
 			for (const text of ['int_lamp', 'temp', '[', '_'])
 				expect((await search.find({ ...ALL, text, locale })).total, text).toBe(0);
+		for (const text of ['int_lmap', 'itn_lamp', '[tepm] int']) expect(await search.near({ ...ALL, text }), text).toEqual([]);
 		for (const { ref } of (await search.find({ ...ALL, limit: 1000 })).hits)
 			expect(result.projection!.entities.some((e) => e.type === ref.type && e.id === ref.id)).toBe(true);
 	});

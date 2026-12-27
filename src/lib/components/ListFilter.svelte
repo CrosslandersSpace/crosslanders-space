@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { filterQuery, NO_TEXT, WAYS, type FilterConditions, type Mark, type Way } from '../filters.ts';
 	import { languageOf, optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { MAX_TEXT } from '../search-address.ts';
+	import { MAX_TEXT, siteQuery } from '../search-address.ts';
 	import type { Filter } from '../server/read-model/narrow.ts';
 	import Digits from './Digits.svelte';
+	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
 
 	/**
@@ -95,7 +97,7 @@
 						</optgroup>
 					{/each}
 				</select>
-				<p class="note" id="filter-kind-note">{m.search.categoryNote}</p>
+				<p class="note" id="filter-kind-note">{m.search.categoryNote} {#if filter.unnamed > 0}{m.alikeLabels(filter.unnamed)}{/if}</p>
 			{/if}
 			<button type="submit">{f.submit}</button>
 		</form>
@@ -109,7 +111,21 @@
 		<p id="found"><Digits text={f.found(filter.found, filter.all)} {page} /></p>
 		{#if filter.text && filter.way}<p>{f.ways[filter.way]}: {filter.text}</p>{/if}
 		{#if filter.text && filter.way?.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
-		{#if filter.found === 0}<p>{f.nothing} {m.search.nothingAdvice}</p>{/if}
+		{#if filter.found === 0}
+			<p>{f.nothing} {m.search.nothingAdvice}</p>
+			{#if filter.text}<p class="links"><a href={resolve('/[locale]/search', { locale: page.locale }) + siteQuery({ text: filter.text, type: null })}>{m.search.site}: {filter.text}</a></p>{/if}
+		{/if}
+		{#if filter.foreign.total > 0}
+			<details>
+				<summary><Digits text={f.foreign(filter.foreign.total)} {page} /></summary>
+				{#if filter.foreign.total > filter.foreign.first.length}<p>{f.foreignFirst(filter.foreign.first.length)}</p>{/if}
+				<ul>
+					{#each filter.foreign.first as { ref, match } (ref.id)}
+						<li><GameText word={page.wordOf(ref)} {page} /><FoundAs {match} {page} /></li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
 	{/if}
 	<ul class="links">
 		{#each chosen as k (k.key)}

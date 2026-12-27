@@ -1,10 +1,9 @@
 import type { FoundIndex, FoundItem, FoundWord } from '../contracts/found.ts';
 import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
-import type { LabelRef } from '../contracts/web.ts';
 import type { Word } from '../hints.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext } from '../page-context.ts';
-import { sameNameWords } from '../same-name.ts';
+import { categoryWords, sameNameWords } from '../same-name.ts';
 import type { ReadConditions } from '../search-address.ts';
 import { itemQuery } from './read-model/item-page.ts';
 import { textsOf } from './read-model/read.ts';
@@ -31,10 +30,9 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 
 	const categories: FoundWord[] = [];
 	const places = new Map<string, number>();
-	const placeOf = (label: LabelRef) => {
-		const key = JSON.stringify(label);
+	const placeOf = (word: ReturnType<typeof page.labelOf>) => {
+		const key = JSON.stringify(word);
 		if (!places.has(key)) {
-			const word = page.labelOf(label);
 			places.set(key, categories.push('text' in word ? wordOf(word) : { text: m.gap[word.gap], language: null }) - 1);
 		}
 		return places.get(key)!;
@@ -45,7 +43,7 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 			id: ref.id,
 			// That a name is withdrawn is said in our words, as on the page. Without a name at all the script has its own.
 			...(name && (!name.nameless || texts.notShown.names.includes(ref.id)) && { name: wordOf(name) }),
-			categories: labels.map(placeOf),
+			categories: categoryWords(page, labels).map(placeOf),
 			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
 			...(twin && { same: sameNameWords(m, ref.id, methods) })
 		};

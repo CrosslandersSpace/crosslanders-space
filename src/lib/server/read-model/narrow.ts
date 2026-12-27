@@ -1,7 +1,9 @@
+import { alike } from '../../alike.ts';
 import type { Locale } from '../../contracts/locales.ts';
-import { WAYS, type FilteredList, type FilterOption, type Mark, type ReadFilter, type Way } from '../../filters.ts';
+import { NO_TEXT, WAYS, type FilteredList, type FilterOption, type Mark, type ReadFilter, type Way } from '../../filters.ts';
 import { MAX_RESULTS, type SearchType } from '../../search-address.ts';
 import { byGroup, type OutlineRow, type Relation } from './outline.ts';
+import type { NameHit } from './search.ts';
 import type { PageSource } from './source.ts';
 
 /** What a filter does to a list, for its form and its words. */
@@ -14,6 +16,10 @@ export type Filter = Pick<ReadFilter, 'text' | 'tooLong' | 'ignored'> & {
 	chosen: Mark[];
 	/** Marks that would leave something, in the order of their groups. */
 	options: FilterOption[];
+	/** So many more have no name, and could not be told apart. */
+	unnamed: number;
+	/** Entries that are found only by a name in another language, the first ones of them. */
+	foreign: { total: number; first: { ref: NameHit['ref']; match: NonNullable<NameHit['match']> }[] };
 	/** With all conditions, of all records of the list. */
 	found: number;
 	all: number;
@@ -66,6 +72,9 @@ const waysOf = (list: FilteredList): readonly Way[] => WAYS[list];
 const otherHalf = (list: FilteredList, way: Way): Way | null =>
 	waysOf(list).find((w) => w !== way && by(list, w).relation !== null && by(list, w).relation === by(list, way).relation) ?? null;
 
+const FOREIGN = 20;
+const isNameless = (k: Mark) => ('name' in k && k.name.state === 'no_text') || ('word' in k && k.word === NO_TEXT);
+
 /** What the text finds: a set of IDs in the order to be shown. */
 async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
 	const { type, relation, named } = by(list, way);
@@ -73,13 +82,13 @@ async function findText(source: PageSource, list: Exclude<FilteredList, 'tutoria
 		text, types: [relation ? type : NAMES_OF[list]], categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS
 	});
 	const ids = hits.map((h) => h.ref.id);
-	if (!relation) return { ids, other: [] };
+	if (!relation) return { ids, other: [], hits };
 	const holders = ids.length > 0 ? await source.holders(relation, ids) : [];
 	const of = (which: boolean) => {
 		const found = new Set(holders.filter((h) => h.named === which).map((h) => h.id));
 		return rows.flatMap(({ id }) => (found.has(id) ? id : []));
 	};
-	return { ids: of(named), other: of(!named) };
+	return { ids: of(named), other: of(!named), hits: [] };
 }
 
 /** `within`: only these are in the list at all, if it is limited by something else already. */
@@ -111,7 +120,10 @@ export async function narrow(
 		for (const r of inOrder)
 			if (fits(r, others)) for (const k of r.marks) if (k.group === group) counts.set(k.key, (counts.get(k.key) ?? 0) + 1);
 	}
-	const options = [...known.values()].sort(byGroup).flatMap((k) => (counts.has(k.key) ? { ...k, count: counts.get(k.key)! } : []));
+	const same = alike([...known.values()], (k) => k.group, isNameless);
+	const useful = [...known.values()].sort(byGroup).filter((k) => counts.has(k.key));
+	const options = useful.flatMap((k) => (same.has(k) ? [] : { ...k, count: counts.get(k.key)! }));
+	const foreign = (found?.hits ?? []).flatMap(({ ref, match }) => (match && left.some((r) => r.id === ref.id) ? { ref, match } : []));
 	const otherWay = found && way && otherHalf(list, way);
 	return {
 		filter: {
@@ -123,6 +135,8 @@ export async function narrow(
 			active,
 			chosen,
 			options,
+			unnamed: useful.length - options.length,
+			foreign: { total: foreign.length, first: foreign.slice(0, FOREIGN) },
 			found: left.length,
 			all: all.length,
 			other: otherWay ? { way: otherWay, found: found.other.filter((id) => fits(byId.get(id)!, chosen)).length } : null
