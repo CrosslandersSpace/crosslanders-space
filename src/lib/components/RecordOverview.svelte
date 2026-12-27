@@ -1,8 +1,9 @@
 <script lang="ts">
 	import type { PageContext } from '../page-context.ts';
-	import { CLASSIFICATION_KINDS } from '../contracts/web.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { AXES_OF, type RecordAxis, type RecordType } from '../records/model.ts';
+	import RecordCategories from './RecordCategories.svelte';
+	import RecordRows from './RecordRows.svelte';
 
 	/** Everything the reader has noted, and what share of the game that is. The script fills it in. */
 	let { page }: { page: PageContext } = $props();
@@ -32,7 +33,7 @@
 			<label for="own-category">{t.category}</label>
 			<select id="own-category" data-part="category" disabled>
 				<option value="">{t.any}</option>
-				{#each CLASSIFICATION_KINDS as kind (kind)}<optgroup label={page.m.search.kinds[kind]} data-kind={kind} hidden></optgroup>{/each}
+				<RecordCategories {page} />
 			</select>
 			<label for="own-state">{t.state}</label>
 			<select id="own-state" data-part="state">
@@ -51,15 +52,9 @@
 		<h3>{t.share}</h3>
 		<ul data-part="shares"></ul>
 		<p class="note">{t.shareNote}</p>
-		<h3>{t.list}</h3>
+		<h3 id="own-list">{t.list}</h3>
 		<p class="note">{t.listNote}</p>
-		<p data-part="found" role="status" tabindex="-1"></p>
-		<ul class="results" data-part="rows"></ul>
-		<div class="search" data-part="pages" hidden>
-			<button type="button" data-part="before">{t.before}</button>
-			<span data-part="number"></span>
-			<button type="button" data-part="next">{t.next}</button>
-		</div>
+		<RecordRows part="list" label="own-list" {page} />
 		<p data-part="status" role="status"></p>
 		<div class="search"><button type="button" data-part="undo" hidden>{r.many.undo}</button></div>
 	</details>

@@ -17,6 +17,7 @@
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordMany from '../../../lib/components/RecordMany.svelte';
+	import RecordOpen from '../../../lib/components/RecordOpen.svelte';
 	import RecordOverview from '../../../lib/components/RecordOverview.svelte';
 	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RecordScript from '../../../lib/components/RecordScript.svelte';
@@ -124,6 +125,7 @@
 		{:else}
 			{#if data.view.id === 'I03V'}
 				<RecordOverview {page} />
+				<RecordOpen {page} />
 				<RecordBackup {page} />
 				<h2>{m.collections}</h2>
 				{#if marked}<RecordMany below {page} />{/if}
