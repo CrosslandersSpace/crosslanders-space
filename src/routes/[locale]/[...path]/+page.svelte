@@ -14,13 +14,19 @@
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
+	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
+	import RecordMany from '../../../lib/components/RecordMany.svelte';
+	import RecordOverview from '../../../lib/components/RecordOverview.svelte';
+	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
+	import RecordScript from '../../../lib/components/RecordScript.svelte';
 	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { backTo, readBack } from '../../../lib/back.ts';
+	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
@@ -51,6 +57,10 @@
 		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
+	/** What the reader can note something about here. */
+	const noted = $derived(content.kind === 'entity' && isRecordType(content.entity.type) ? { type: content.entity.type, id: content.entity.id } : null);
+	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
+	const marked = $derived(content.kind === 'records' && content.records.some((r) => r.type === 'collection' && r.items?.some((t) => t.state === 'resolved')));
 	const from = $derived(readBack(address.url.searchParams));
 	const entityPage = $derived(content.kind === 'entity' || content.kind === 'not_connected');
 	const back = $derived(entityPage ? '' : backTo(data.view.path, queryOf(number)));
@@ -82,6 +92,7 @@
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
 </script>
 
+{#if noted || data.view.id === 'I03V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
@@ -95,6 +106,7 @@
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
+			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {page} />
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
@@ -110,6 +122,12 @@
 		{:else if content.kind === 'quest_map'}
 			<QuestMap {content} {here} {page} />
 		{:else}
+			{#if data.view.id === 'I03V'}
+				<RecordOverview {page} />
+				<RecordBackup {page} />
+				<h2>{m.collections}</h2>
+				{#if marked}<RecordMany below {page} />{/if}
+			{/if}
 			{#if data.sections.length > 1}
 				<Sections
 					sections={data.sections}
@@ -139,7 +157,7 @@
 				<!-- A list has one type of record. -->
 				<ProgressionList progressions={content.records.filter((r) => r.type === 'progression')} listed {page} />
 				{#each content.records.filter((r) => r.type !== 'progression') as record, i (`${content.paging.page}/${i}`)}
-					<RecordCard {record} {page} />
+					<RecordCard {record} own={data.view.id === 'I03V'} {page} />
 				{/each}
 			{/if}
 			<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n)} {m} />

@@ -13,6 +13,7 @@
 		content,
 		conditional,
 		types = false,
+		own = false,
 		clear,
 		hrefOf,
 		page
@@ -20,6 +21,8 @@
 		content: ResultPage;
 		conditional: boolean;
 		types?: boolean;
+		/** The reader can note something about each of them. The script finds its place by the ID. */
+		own?: boolean;
 		clear: string;
 		hrefOf: (page: number) => string;
 		page: PageContext;
@@ -43,6 +46,7 @@
 		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
 			<li>
 				<TargetLink target={{ state: 'resolved', ref }} {page} />
+				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}
 					<p>
 						{m.search.foundAs(LOCALE_NAMES[match.locale])}

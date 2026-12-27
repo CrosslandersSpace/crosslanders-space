@@ -30,6 +30,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { readNames } from '../../src/lib/server/names.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -264,6 +265,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[]): P
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
+			for (const type of ['item', 'recipe'] as const)
+				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type ? e.id : [])).sort());
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}

@@ -21,7 +21,7 @@ import type { FilteredList } from '../../filters.ts';
 import type { Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
-import type { NameSearch } from './search.ts';
+import type { Category, NameSearch } from './search.ts';
 
 /** `list` names the relation list that `page` counts in; all others show their first page. */
 export type Window = { list: string | null; page: number; size: number };
@@ -110,6 +110,8 @@ export interface PageSource {
 	): Promise<{ total: number; named: number; withheld: number; ids: string[] }>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
+	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
+	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;

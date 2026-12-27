@@ -3,6 +3,7 @@ import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
@@ -41,6 +42,7 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -267,14 +269,14 @@ const en = {
 	pageNumber: (n: number) => `Page ${n}`,
 	previous: 'Previous page',
 	next: 'Next page',
-	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
+	nameless: recordsEn.nameless,
 	/** The number is only good within one release. */
-	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
+	namelessLabel: recordsEn.namelessLabel,
 	/** Under a list that has them at its end. */
 	unnamed: (n: number) => `Without a confirmed name, at the end of the list: ${n}`,
 	notListed: (n: number) => `Not in this list: ${n}`,
 	/** Before the name of a language, for a text that is not in the one of the reader. */
-	shownIn: 'shown in',
+	shownIn: recordsEn.shownIn,
 	method: {
 		buy: 'Buy',
 		reward_table: 'Reward',
@@ -336,6 +338,7 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',
@@ -552,11 +555,11 @@ const ja: Messages = {
 	pageNumber: (n) => `${n}ページ`,
 	previous: '前のページ',
 	next: '次のページ',
-	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
-	namelessLabel: (n) => `名称未確認(分類 ${n})`,
+	nameless: recordsJa.nameless,
+	namelessLabel: recordsJa.namelessLabel,
 	unnamed: (n) => `名称未確認のもの(一覧の最後): ${n}件`,
 	notListed: (n) => `この一覧にないもの: ${n}件`,
-	shownIn: '表示言語:',
+	shownIn: recordsJa.shownIn,
 	method: {
 		buy: '購入',
 		reward_table: '報酬',

@@ -216,7 +216,8 @@ small {
 	border: 1px solid var(--control);
 	border-radius: 0.2rem;
 }
-.search button {
+.search button,
+.own button {
 	background: var(--button);
 }
 /* In the header: the field and its button on one line. */
@@ -335,4 +336,55 @@ main :is(p, li, h2, h3) > a {
 }
 article li {
 	margin-block: 0.4rem;
+}
+/* Also where a rule above gives an element another way to be shown. */
+[hidden] {
+	display: none !important;
+}
+.records {
+	padding-block-end: 0.25rem;
+}
+.records fieldset {
+	border: 1px solid var(--line);
+	border-radius: 0.2rem;
+	margin: 0 0 0.5rem;
+	padding: 0 0.75rem;
+}
+/* The box or the button and its word are one target. */
+.choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	margin-inline-end: 1.25rem;
+}
+.choice input {
+	width: 1.25rem;
+	height: 1.25rem;
+	flex: none;
+	accent-color: var(--link);
+}
+/* Also in a form with fields as wide as itself. */
+.choice input {
+	min-height: 0;
+	margin: 0;
+}
+.own button {
+	font: inherit;
+	min-height: 2.75rem;
+	padding-inline: 1rem;
+	color: var(--text);
+	border: 1px solid var(--control);
+	border-radius: 0.2rem;
+}
+/* Only as high as what is in it. */
+.own:empty {
+	display: none;
+}
+.own {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 1rem;
+	color: var(--quiet);
 }
