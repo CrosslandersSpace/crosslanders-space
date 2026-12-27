@@ -6,6 +6,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import NamingRows from './NamingRows.svelte';
+	import Tags from './Tags.svelte';
 
 	/** What names the thing of this page elsewhere, where nothing above says it. The snippets are those of the page. */
 	let {
@@ -25,10 +26,18 @@
 			const states = [...new Set(group.rows.map((r) => r.state ?? 'confirmed_source'))];
 			/** How sure all of them are: then it is said once. */
 			const state = states.length === 1 ? states[0]! : null;
+			const [first] = group.rows;
+			/** The condition of all of them, which is then said once too. */
+			const shared =
+				group.rows.length > 1 && first?.condition?.kind === 'condition' && first.condition.tags?.length &&
+				group.rows.every((r) => JSON.stringify(r.condition) === JSON.stringify(first.condition))
+					? first.condition.tags
+					: null;
 			return {
 				group,
 				state,
-				rows: group.rows.map((r) => ({ ref: r.ref, state: state ? null : r.state, condition: r.condition, list: r.page })),
+				shared,
+				rows: group.rows.map((r) => ({ ref: r.ref, state: state ? null : r.state, condition: shared ? null : r.condition, list: r.page })),
 				conditions: group.rows.some((r) => r.condition?.kind === 'condition')
 			};
 		})
@@ -47,10 +56,12 @@
 		{/each}
 	</ul>
 {/if}
-{#each groups as { group, state, rows, conditions } (group.key)}
+{#each groups as { group, state, shared, rows, conditions } (group.key)}
 	{@render heading(group, m.backlinks[group.kind])}
 	{#if state}<ClaimState block claim={{ state, reasons: [] }} {page} />{/if}
-	{#if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
+	{#if shared}
+		<p class="note">{group.kind === 'building' ? m.buildingsShare : m.recipesShare}<Tags tags={shared} inline {page} /></p>
+	{:else if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
 	<NamingRows {rows} open={group.paging.page > 1} {page} />
 	{@render pages(group, m.backlinks[group.kind])}
 {/each}

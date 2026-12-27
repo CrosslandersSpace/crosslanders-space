@@ -36,6 +36,8 @@
 	const ways = $derived(QUEST_WAYS.filter((way) => way !== 'unlock' || content.unlocks.some((u) => u.unlock === 'recipe')));
 	const kinds = $derived(content.kinds.map((k) => ({ ...k, word: page.kindOf(k.questKind) })));
 	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref) })));
+	/** Several of them do not say who gives them. That is said once, and their lines name no one. */
+	const openGivers = $derived(content.rows.filter((r) => r.giver.state === 'not_given').length > 1);
 	/** How far the conditions go. */
 	const notes = $derived(
 		[
@@ -162,6 +164,7 @@
 	<p>{m.search.nothing}</p>
 {:else}
 	<p class="note">{m.questMap.inOrder}</p>
+	{#if openGivers}<p class="note">{m.questMap.noGiver}</p>{/if}
 	<ul class="results">
 		{#each rows as row (row.ref.id)}
 			<li>
@@ -169,7 +172,7 @@
 				{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
 				<p class="note">
 					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
-					· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}
+					{#if !openGivers || row.giver.state !== 'not_given'}· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}{/if}
 				</p>
 				{#if row.onMap && row.word}
 					<p class="links"><a href={here + mapQuery(row.ref.id)}>{m.questMap.onMap}<span class="raw">: <WordText word={row.word} {page} /></span></a></p>

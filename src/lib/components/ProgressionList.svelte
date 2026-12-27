@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { legendOf } from '../claims.ts';
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { Target, WebProgression } from '../contracts/web.ts';
 	import { hasGaps, levelTexts } from '../gaps.ts';
 	import { isUnplaced, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
+	import type { FestivalQuest } from '../server/read-model/source.ts';
 	import GameText from './GameText.svelte';
+	import Legend from './Legend.svelte';
 	import Progression from './Progression.svelte';
 
 	/** `listed`: on a page for one kind. What holds for all of them is said once, above them. */
@@ -12,7 +15,7 @@
 		progressions,
 		listed = false,
 		page
-	}: { progressions: (WebProgression & { aims?: Target[] })[]; listed?: boolean; page: PageContext } = $props();
+	}: { progressions: (WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] })[]; listed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	/** What this release has no field for, although some of these could have it. */
 	const missing = $derived(
@@ -25,6 +28,7 @@
 			] as const
 		).flatMap(([title, open]) => (open ? [title] : []))
 	);
+	const said = $derived(listed ? legendOf(progressions.map((p) => p.festival?.period)) : []);
 	const notes = $derived(
 		[
 			progressions.some((p) => p.festival) ? m.systems.festivalNote : '',
@@ -41,7 +45,6 @@
 	);
 </script>
 
-{#if listed && notes}<p class="note">{notes}</p>{/if}
 {#if listed && progressions.length > 1}
 	<nav aria-label={m.systems.onThisPage}>
 		<ul>
@@ -56,6 +59,9 @@
 		</ul>
 	</nav>
 {/if}
+<!-- The ways to them come first: what holds for all of them is long. -->
+{#if listed && notes}<p class="note">{notes}</p>{/if}
+{#each said as claim, i (i)}<Legend titles={[m.recorded.period]} {claim} {page} />{/each}
 {#each progressions as progression, i (progression.id)}
-	<Progression {progression} {listed} closed={listed && progressions.length > 1} note={!listed && i === 0 ? notes : null} {page} />
+	<Progression {progression} {listed} closed={listed && progressions.length > 1} note={!listed && i === 0 ? notes : null} {said} {page} />
 {/each}

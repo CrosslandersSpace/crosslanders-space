@@ -84,6 +84,8 @@ export type QuestOutline = {
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */
+/** `state`: of the claim of the quest. */
+export type FestivalQuest = { ref: EntityRef; state: ClaimState | null };
 export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
 export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
 /** `own`: all their texts. `named`: only their names. */
@@ -129,8 +131,8 @@ export interface PageSource {
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
-	/** `aims`: the quests with an objective that names the progression. */
-	progressionRecords(ids: string[]): Promise<{ record: WebProgression; aims: EntityRef[] }[]>;
+	/** `aims`: the quests with an objective that names the progression. `festivalQuests`: those that are likely for it. */
+	progressionRecords(ids: string[]): Promise<{ record: WebProgression; aims: EntityRef[]; festivalQuests: FestivalQuest[] }[]>;
 	errandOutline(): Promise<{ id: string; list: LabelRef }[]>;
 	errands(ids: string[]): Promise<ErrandList['errands']>;
 	/** Items that have this system, each with this one only. */

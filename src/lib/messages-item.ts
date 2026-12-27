@@ -9,6 +9,10 @@ export const itemEn = {
 	gets: (amount: string) => `gives ${amount}`,
 	/** What is needed of this item. */
 	needs: { quest: (amount: string) => `asks for ${amount}`, craft: (amount: string) => `takes ${amount}`, buy: (amount: string) => `costs ${amount}` },
+	/** Above entries that all have it. */
+	allByCondition: 'All entries shown here are listed as meeting a condition.',
+	/** Before their numbers. */
+	sameNamed: (n: number) => `${n} with this name, by their number on this site`,
 	forPieces: (amount: string) => `for ${amount} of it`,
 	merchant: 'Merchant',
 	/** Links to lists that are narrowed to the name of this item. */
@@ -31,6 +35,8 @@ export const itemJa: typeof itemEn = {
 	stackNote: '所持できる総数の上限ではありません。総数の上限は未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
+	allByCondition: 'ここに示す項目は、すべて条件に合うものとして掲載しています。',
+	sameNamed: (n) => `同じ名称のもの${n}件(このサイトでの番号)`,
 	forPieces: (amount) => `受け取る数 ${amount}`,
 	merchant: '商人',
 	find: {

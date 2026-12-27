@@ -30,7 +30,7 @@
 {/snippet}
 
 {#if relations.length > 0}
-	<h2>{m.relations}</h2>
+	<h2 id="part-relations">{m.relations}</h2>
 	<p class="note">{m.relationsNote}</p>
 	{#each relations as { kind, others, withoutId } (kind)}
 		<h3>{m.relation[kind]} <Digits text={`(${others.length + withoutId})`} {page} /></h3>

@@ -11,7 +11,7 @@ import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { viewById } from '../../src/lib/contracts/views.ts';
 import type { Objective, Slot, Target, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
-import { groupDigits, joinNameless, listMarks, listsTwice, timesBefore } from '../../src/lib/display.ts';
+import { countSame, groupDigits, joinRows, joinShops, listMarks, listsTwice, timesBefore } from '../../src/lib/display.ts';
 import type { Hint } from '../../src/lib/hints.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -45,10 +45,12 @@ describe('large numbers', () => {
 	});
 	it('are there once for the eye and once, as in the data, for a screen reader', () => {
 		const html = show(Digits, { text: '×12000', page });
-		const [seen, read] = elements(html, 'span');
+		// The first one holds all of it together.
+		const [, seen, read] = elements(html, 'span');
 		expect([textOf(seen!), seen!.attributes['aria-hidden']]).toEqual(['12,000', 'true']);
 		expect([textOf(read!), read!.attributes.class, read!.attributes['aria-hidden']]).toEqual(['12000', 'raw', undefined]);
 		expect(textOf(html)).toBe('×12,00012000');
+		expect(elements(show(Digits, { text: '×12', page }), 'span')).toEqual([]);
 	});
 });
 
@@ -61,7 +63,7 @@ describe('entries that are the same', () => {
 		expect(rows).toHaveLength(4);
 		expect(rows.map((r) => r.includes(m.entryNumber(2)))).toEqual([false, false, true, false]);
 	});
-	it('become one with their number only if nothing says what they lead to', () => {
+	it('become one with their number if they lead to the same thing or to nothing that is named', () => {
 		const rows = [
 			{ via: { state: 'unresolved' } as Target, n: 1 },
 			{ via: item('1'), n: 1 },
@@ -70,14 +72,33 @@ describe('entries that are the same', () => {
 			{ via: { state: 'unresolved' } as Target, n: 2 },
 			{ via: { state: 'unavailable' } as Target, n: 1 }
 		];
-		const joined = joinNameless(rows, 'via', (t) => t.state === 'resolved');
-		expect(joined.map((j) => [j.row.via.state, j.row.n, j.count])).toEqual([
-			['unresolved', 1, 2],
-			['resolved', 1, 1],
-			['resolved', 1, 1],
-			['unresolved', 2, 1],
-			['unavailable', 1, 1]
+		const joined = joinRows(rows, 'via', (t) => (t.state === 'resolved' ? t.ref.id : null));
+		// What is named comes first.
+		expect(joined.map((j) => [j.row.via.state, j.row.n, j.count, j.twins])).toEqual([
+			['resolved', 1, 2, []],
+			['unresolved', 1, 2, []],
+			['unresolved', 2, 1, []],
+			['unavailable', 1, 1, []]
 		]);
+	});
+	it('keep every one of several things with the same name', () => {
+		const rows = [item('1'), item('2'), item('1'), item('3')].map((via, i) => ({ via, n: i === 3 ? 2 : 1 }));
+		const joined = joinRows(rows, 'via', () => 'Sample');
+		expect(joined.map((j) => [j.row.n, j.count, j.twins])).toEqual([
+			[1, 1, [{ target: item('1'), count: 2 }, { target: item('2'), count: 1 }]],
+			[2, 1, []]
+		]);
+	});
+	it('are one card if they are merchants without a name and offer the same, and keep all their places', () => {
+		const shop = (position: number, merchant: Target, coin = '1') => ({
+			type: 'shop' as const, position, merchant, currencies: [item(coin)], stock: []
+		});
+		const open: Target = { state: 'unresolved' };
+		const cards = joinShops([shop(0, open), shop(1, item('9')), shop(2, open), shop(3, item('9')), shop(4, open, '2'), shop(5, { state: 'not_given' })]);
+		expect(cards.map((c) => c.places)).toEqual([[0, 2], [1], [3], [4], [5]]);
+	});
+	it('are counted as whole lists', () => {
+		expect(countSame([[entry('1')], [entry('2')], [entry('1')]]).map((c) => c.count)).toEqual([2, 1]);
 	});
 });
 

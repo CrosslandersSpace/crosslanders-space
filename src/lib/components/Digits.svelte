@@ -7,8 +7,11 @@
 	 * screen reader gets the number as it is in the data.
 	 */
 	let { text, page }: { text: string; page: Pick<PageContext, 'm'> } = $props();
+	const parts = $derived(groupDigits(text, page.m.tag));
 </script>
 
-{#each groupDigits(text, page.m.tag) as part, i (i)}{#if part.grouped === null}{part.text}{:else}<span aria-hidden="true"
-			>{part.grouped}</span
-		><span class="raw">{part.text}</span>{/if}{/each}
+<!-- One element around all of it: in a link that lays out its parts, brackets would stand apart from their number. -->
+{#snippet all()}{#each parts as part, i (i)}{#if part.grouped === null}{part.text}{:else}<span aria-hidden="true"
+				>{part.grouped}</span
+			><span class="raw">{part.text}</span>{/if}{/each}{/snippet}
+{#if parts.length > 1}<span>{@render all()}</span>{:else}{@render all()}{/if}

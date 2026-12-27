@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { legendOf, type Sureness } from '../claims.ts';
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { Target, WebProgression } from '../contracts/web.ts';
 	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
+	import type { FestivalQuest } from '../server/read-model/source.ts';
 	import BeaconStates from './BeaconStates.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
@@ -14,18 +16,20 @@
 	import StateTexts from './StateTexts.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. */
+	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. */
 	let {
 		progression,
 		listed = false,
 		note = null,
 		closed = false,
+		said = [],
 		page
-	}: { progression: WebProgression & { aims?: Target[] }; listed?: boolean; note?: string | null; closed?: boolean; page: PageContext } = $props();
+	}: { progression: WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] }; listed?: boolean; note?: string | null; closed?: boolean; said?: Sureness[]; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const word = $derived(page.nameOf(progression) === null ? null : page.wordOf(progression));
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
+	const festivalQuests = $derived((progression.festivalQuests ?? []).map(({ ref, state }) => ({ ref, state: state ?? 'confirmed_source', reasons: [] })));
 	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
 	/** Who is the person of the progression already is not said again. */
 	const holders = $derived((progression.holders ?? []).filter((h) => JSON.stringify(h) !== JSON.stringify(progression.character)));
@@ -37,6 +41,8 @@
 	};
 	/** On the page of a person, where somebody plans the way through all levels. */
 	const sums = $derived(listed ? null : pointsUpTo(progression.levels));
+	/** No level has one: that is said once. */
+	const noSum = $derived(sums !== null && sums.length > 2 && sums.every((s) => s === null));
 	const textOf = (field: 'name' | 'title', level: number) => page.textOf(progression, field, levelPart(level));
 	const together = $derived(sameOnAllLevels(progression, page));
 	const isDescribed = (level: number) =>
@@ -52,9 +58,6 @@
 {#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
 	<p>{m.progressionCharacter}: <TargetLink target={progression.character} {page} /></p>
-{/if}
-{#if holders.length > 0}
-	<p>{m.people.holders}: {#each knownHolders as target, i (i)}{i > 0 ? m.search.between : ''}<TargetLink {target} {page} />{/each}{#if holders.length > knownHolders.length}{knownHolders.length > 0 ? m.search.between : ''}<span class="unknown">{m.people.unknownHolders(holders.length - knownHolders.length)}</span>{/if}</p>
 {/if}
 {#if festival}
 	{#if festival.nameState !== 'confirmed_source'}
@@ -72,11 +75,12 @@
 {#if festival?.period}
 	<p>
 		{m.recorded.period}: {#each festival.period.value ?? [] as { days, statedBy }, i (i)}{i > 0 ? ' / ' : ''}{m.recorded.days(days)} ({statedBy.map((s) => m.recorded.statedBy[s]).join(m.search.between)}){/each}
-		<ClaimState claim={festival.period} {page} />
+		<ClaimState claim={festival.period} {said} {page} />
 	</p>
 {/if}
 {#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
 {#if note}<p class="note">{note}</p>{/if}
+{#if noSum}<p class="note">{m.pointsNoSum}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
 {#if together}
@@ -98,7 +102,7 @@
 				{/if}
 				<p>
 					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.gap.unknown} {page} />
-					{#if sums && i > 0}
+					{#if sums && i > 0 && !noSum}
 						· <Digits text={sums[i] === null || sums[i] === undefined ? m.pointsUpToUnknown : m.pointsUpTo(String(sums[i]))} {page} />
 					{/if}
 					{#if rewardsOf(progression, l)}· {m.rewards}:{/if}
@@ -126,6 +130,15 @@
 	</details>
 {:else}
 	{@render levels()}
+{/if}
+{#if holders.length > 0}
+	<p>{m.people.holders}: {#each knownHolders as target, i (i)}{i > 0 ? m.search.between : ''}<TargetLink {target} {page} />{/each}{#if holders.length > knownHolders.length}{knownHolders.length > 0 ? m.search.between : ''}<span class="unknown">{m.people.unknownHolders(holders.length - knownHolders.length)}</span>{/if}</p>
+{/if}
+{#if festivalQuests.length > 0}
+	<h3>{m.backlinks.festival_quest}</h3>
+	{#each legendOf(festivalQuests) as claim, i (i)}<ClaimState block {claim} {page} />{/each}
+	<p class="note">{m.recorded.festivalQuestsNote}</p>
+	<NamingRows rows={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ref: q.ref } : q))} {page} />
 {/if}
 {#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}

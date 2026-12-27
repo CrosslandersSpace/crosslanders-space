@@ -12,8 +12,11 @@
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `own`: with places for the reader's own records of what a collection has. */
-	let { record, own = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; page: PageContext } = $props();
+	/**
+	 * `own`: with places for the reader's own records of what a collection has.
+	 * `places`: of all merchants for which this one stands, itself first. `noted`: the page has the note about what is offered.
+	 */
+	let { record, own = false, places = [], noted = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; places?: number[]; noted?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	/** Nothing can be noted here about a member whose name is not for readers. */
 	const uncounted = $derived(
@@ -29,7 +32,11 @@
 		<h2><TargetLink target={{ state: 'resolved', ref: { type: 'recipe', id: record.id } }} {page} /></h2>
 		<RecipeOptions recipe={record} level={3} {page} />
 	{:else if record.type === 'shop'}
-		<h2 id={shopAnchor(record.position)}><TargetLink target={record.merchant} {page} /></h2>
+		<!-- A bare "not confirmed" would be a heading that says nothing. -->
+		<h2 id={shopAnchor(record.position)}>{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} /></h2>
+		{#if places.length > 1}
+			<p>{#each places.slice(1) as place (place)}<span id={shopAnchor(place)}></span>{/each}{m.filter.sameOffers(places.length)}</p>
+		{/if}
 		<p>{m.currencies}:</p>
 		<ul class="links">
 			{#each record.currencies as target, i (i)}<li><TargetLink {target} {page} /></li>{:else}
@@ -37,7 +44,7 @@
 			{/each}
 		</ul>
 		{#if record.stock.length > 0}
-			<p>{m.stockNote}</p>
+			{#if !noted}<p>{m.stockNote}</p>{/if}
 			<!-- Closed when long: a merchant can offer more than a hundred things. -->
 			<details open={record.stock.length <= OPEN_LIMIT}>
 				<summary>{m.offers(record.stock.length)}</summary>

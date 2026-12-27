@@ -1,5 +1,7 @@
 import { languagesFor } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
+import type { ReferenceKind } from '../../contracts/references.ts';
+import type { ClaimState } from '../../contracts/systems.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
 import {
 	SourceUnavailable,
@@ -452,20 +454,21 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`from game.entity where release_id = $1 and entity_type = 'progression'`
 			),
 		progressionRecords: async (ids) => {
-			type Row = { record: WebProgression; aims: WithFacts[] };
-			const found = await list<Row>(
-				`jsonb_build_object('record', e.payload, 'aims', (
-					select ${array(`jsonb_build_object('ref', ${FROM}, 'facts', ${FACTS})`, 'r.position')}
+			type Row = { record: WebProgression; aims: WithFacts[]; festivalQuests: (WithFacts & { state: ClaimState | null })[] };
+			const naming = (kind: ReferenceKind, more: string) => `(
+					select ${array(`jsonb_build_object('ref', ${FROM}, 'facts', ${FACTS}${more})`, 'r.position')}
 					from game.reference r
-					where r.release_id = $1 and r.to_type = 'progression' and r.to_id = e.entity_id and r.kind = 'quest'
-				))`,
+					where r.release_id = $1 and r.to_type = 'progression' and r.to_id = e.entity_id and r.kind = '${kind}'
+				)`;
+			const found = await list<Row>(
+				`jsonb_build_object('record', e.payload, 'aims', ${naming('quest', '')}, 'festivalQuests', ${naming('festival_quest', ", 'state', r.state")})`,
 				'w.n',
 				WANTED,
 				[ids.map(() => 'progression'), ids]
 			);
-			return found.map(({ record, aims }) => {
-				for (const aim of aims) remember(aim);
-				return { record, aims: aims.map((a) => a.ref) };
+			return found.map(({ record, aims, festivalQuests }) => {
+				for (const quest of [...aims, ...festivalQuests]) remember(quest);
+				return { record, aims: aims.map((a) => a.ref), festivalQuests: festivalQuests.map(({ ref, state }) => ({ ref, state })) };
 			});
 		},
 		errandOutline: () =>

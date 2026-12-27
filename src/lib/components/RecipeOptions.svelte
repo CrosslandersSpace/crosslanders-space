@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Target, WebRecipe } from '../contracts/web.ts';
-	import { joinNameless, quantityText } from '../display.ts';
+	import { joinRows, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
@@ -14,12 +14,10 @@
 	/** Without a value and a reason there is nothing to say beyond that no station is stated. */
 	const stations = $derived((recipe.stations ?? []).filter((c) => c.value || c.reasons.length > 0));
 	type Shown = { target: Target; count: number };
-	const isKnown = (target: Target) => target.state === 'resolved' && page.wordOf(target.ref) !== null;
-	/** Those with a name first; the others are only counted. */
+	/** By the thing and not by its name: two stations with one name stay two. */
+	const keyOf = (target: Target) => (target.state === 'resolved' && page.wordOf(target.ref) ? target.ref.id : null);
 	const shown = (targets: Target[]): Shown[] =>
-		joinNameless(targets.map((target) => ({ target })), 'target', isKnown)
-			.map(({ row, count }) => ({ target: row.target, count }))
-			.sort((a, b) => Number(isKnown(b.target)) - Number(isKnown(a.target)));
+		joinRows(targets.map((target) => ({ target })), 'target', keyOf).map(({ row, count }) => ({ target: row.target, count }));
 	const several = $derived(recipe.options.length > 1);
 </script>
 

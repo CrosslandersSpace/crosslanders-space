@@ -1,11 +1,12 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
-	import { sameSureness } from '../claims.ts';
+	import { sameSureness, systemParts } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { ItemLinks } from '../contracts/item-links.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
-	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
+	import { aimUnknown, countSame, joinRows, listMarks, listsTwice, onlyValues, quantityText, type JoinedRow } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
@@ -18,15 +19,16 @@
 	import HintText from './HintText.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
-	import ItemParts from './ItemParts.svelte';
-	import ItemSystems from './ItemSystems.svelte';
+		import ItemSystems from './ItemSystems.svelte';
 	import ItemTexts from './ItemTexts.svelte';
 	import ListsWith from './ListsWith.svelte';
 	import Labels from './Labels.svelte';
 	import Matches from './Matches.svelte';
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
+	import NamingRows from './NamingRows.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import PageParts from './PageParts.svelte';
 	import RecordText from './RecordText.svelte';
 	import QuestConnections from './QuestConnections.svelte';
 	import QuestSpeakers from './QuestSpeakers.svelte';
@@ -36,14 +38,27 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`. */
+	/**
+	 * `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`.
+	 * `levels`: those of a person, with `levelLinks` to them.
+	 */
 	let {
 		entity,
 		given,
 		here,
 		keep = '',
+		levels,
+		levelLinks = [],
 		page
-	}: { entity: PageEntity; given: GivenQuests | null; here: string; keep?: string; page: PageContext } = $props();
+	}: {
+		entity: PageEntity;
+		given: GivenQuests | null;
+		here: string;
+		keep?: string;
+		levels?: Snippet;
+		levelLinks?: (readonly [id: string, title: string, there: boolean])[];
+		page: PageContext;
+	} = $props();
 	const m = $derived(page.m);
 	/** Something can be said about accepting: named items, or a condition the export describes. */
 	const acceptKnown = $derived(
@@ -61,6 +76,7 @@
 		: entity.withheld?.includes('gift_hint') ? 'withheld'
 		: null
 	);
+	const hasGifts = $derived(entity.type === 'character' && !!(giftHint || entity.giftAccept || entity.gifts?.length));
 	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 
 	/** What a mount or an emote says about how to get it. */
@@ -99,7 +115,7 @@
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
-		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via', isKnown) }));
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinRows(group.rows, 'via', nameOf) }));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
 	});
@@ -180,7 +196,9 @@
 			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
 			: []
 	);
-	const isKnown = (target: Target) => target.state === 'resolved' && page.wordOf(target.ref) !== null;
+	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? null) : null);
+	/** Then it is said once above the entries. */
+	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
 	/** What a number counts stands beside it; a missing one is only that. */
 	const amount = (quantity: Quantity, words: (amount: string) => string) =>
 		quantity.state === 'given' ? words(quantityText(quantity, m)) : m.quantityUnknown;
@@ -210,6 +228,18 @@
 	/>
 {/snippet}
 
+<!-- Different things with one name. Each stays within reach by its number. -->
+{#snippet sameNamed(twins: JoinedRow<unknown>['twins'])}
+	{#if twins.length > 0}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
+		<p class="note">
+			{m.item.sameNamed(twins.length)}:
+			{#each twins as { target, count }, i (target.ref.id)}{i > 0 ? m.search.between : ''}<a href={page.pathOf(target.ref)}>{target.ref.id}</a>{#if count > 1}{` ${m.sameEntries(count)}`}{/if}{/each}
+		</p>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
+{/snippet}
+
 {#if entity.type === 'recipe'}
 	<RecipeOptions recipe={entity} level={2} {page} />
 {:else if about}
@@ -227,10 +257,19 @@
 			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
 		</p>
 	{/if}
-	<ItemParts {entity} ways={hasWays} uses={hasUses} {page} />
 	<p>{m.item.stack(entity.maxStack)} <span class="note">{m.item.stackNote}</span></p>
-	<ItemMarks item={entity} {page} />
-	{#if entity.systems}<ItemSystems systems={entity.systems} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
+	<PageParts
+		parts={[
+			['part-ways', m.acquisition, hasWays],
+			['part-uses', m.uses, hasUses],
+			['part-sell', m.sell, entity.sell.length > 0],
+			...systemParts(entity.systems ?? {}).map(({ system, titles }) => [`part-${system}`, titles.map((t) => m.systems.titles[t]).join(m.search.between), true] as const),
+			['part-named', m.backlinksTitle, entity.backlinks.length > 0 || entity.shops.length > 0]
+		]}
+		{page}
+	/>
+	<!-- It holds for all that follows, so it stands above it. -->
+	{#if systemParts(entity.systems ?? {}).length > 0}<p class="note">{m.systems.basis}</p>{/if}
 	{#if hasWays}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}
@@ -238,14 +277,16 @@
 		{#each group.kind === 'buy' ? (entity.purchaseCondition ?? []) : [] as claim, i (i)}
 			<p>{m.recorded.purchase}: <ClaimState {claim} {page} /></p>
 		{/each}
+		{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
 		<ul>
-			{#each rows as { row: a, count, marks }, i (i)}
+			{#each rows as { row: a, count, twins, marks }, i (i)}
 				<li>
 					<TargetLink target={a.via} {page} />
 					{#if a.level !== null}({m.level} {a.level}){/if}
 					– <Digits text={amount(a.quantity, m.item.gets)} {page} />
-					{#if a.match === 'tags'}({m.meetsCondition}){/if}
+					{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
+					{@render sameNamed(twins)}
 					{#if a.costs}
 						<p class="part">{m.costs}</p>
 						<Slots slots={a.costs} {marks} {page} />
@@ -261,16 +302,18 @@
 	{#if hasUses}<h2 id="part-uses">{m.uses}</h2>{/if}
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
+		{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
 		<ul>
-			{#each joinNameless(group.rows, 'target', isKnown) as { row: u, count }, i (i)}
+			{#each joinRows(group.rows, 'target', nameOf) as { row: u, count, twins }, i (i)}
 				<li>
 					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 					<TargetLink target={u.target} {page} />
 					{#if u.use !== 'gift'}– <Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
 					{#if u.purchaseQuantity.state === 'given'}· <Digits text={amount(u.purchaseQuantity, m.item.forPieces)} {page} />{/if}
 					{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
-					{#if u.match === 'tags'}({m.meetsCondition}){/if}
+					{#if u.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
+					{@render sameNamed(twins)}
 				</li>
 			{/each}
 		</ul>
@@ -283,7 +326,13 @@
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
 	{/if}
-	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{/each}
+	{#each countSame(entity.sell) as { one, count }, i (i)}
+		<Slots slots={one} {page} />
+		{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
+	{/each}
+	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->
+	{#if entity.systems}<ItemSystems systems={entity.systems} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
+	<ItemMarks item={entity} {page} />
 {:else if entity.type === 'quest'}
 	<ul>
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
@@ -360,22 +409,28 @@
 			{#if entity.nature.state === 'confirmed_source'}– {m.lore.byText}{:else}<ClaimState claim={entity.nature} {page} />{/if}
 		</p>
 	{/if}
+	<PageParts
+		parts={[
+			[given?.key ?? '', m.givenQuests, given !== null && given.total + given.withheld > 0],
+			['part-gifts', m.gifts, hasGifts],
+			['part-gift-xp', m.details.giftXp, !!entity.giftXp],
+			...levelLinks,
+			['part-relations', m.lore.relations, (entity.relations ?? []).length > 0],
+			['part-named', m.backlinksTitle, entity.shops.length > 0 || entity.backlinks.some((b) => !isQuestLink(b.kind))]
+		]}
+		{page}
+	/>
 	{#if given && given.total + given.withheld > 0}
 		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
 		{#if given.rows.length > 0}
-			<ul class="links">
-				{#each given.rows as ref (ref.id)}
-					<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
-				{/each}
-			</ul>
+			<NamingRows rows={given.rows.map((ref) => ({ ref }))} open={given.paging.page > 1} {page} />
 		{/if}
 		{#if given.unnamed > 0}<p class="note">{m.unnamed(given.unnamed)}</p>{/if}
 		{#if given.notShown > 0}<p class="note">{m.notShown.names(given.notShown)}</p>{/if}
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
-	<CharacterRelations character={entity} {page} />
-	{#if giftHint || entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}
+	{#if hasGifts}<h2 id="part-gifts">{m.gifts}</h2>{/if}
 	{#if giftHint}
 		<h3>{m.giftHint}</h3>
 		{#if giftHint === 'shown'}
@@ -404,6 +459,8 @@
 		{/if}
 	{/each}
 	{#if entity.giftXp}<GiftXp claim={entity.giftXp} {page} />{/if}
+	{@render levels?.()}
+	<CharacterRelations character={entity} {page} />
 {/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}

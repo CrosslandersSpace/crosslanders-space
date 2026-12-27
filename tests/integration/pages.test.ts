@@ -34,7 +34,7 @@ import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readFound } from '../../src/lib/server/found.ts';
 import { readNames } from '../../src/lib/server/names.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
-import { REFERENCE_KINDS } from '../../src/lib/contracts/references.ts';
+import { REFERENCE_KINDS, referencesOf } from '../../src/lib/contracts/references.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { SiteSearchContent } from '../../src/lib/server/read-model/site-search.ts';
@@ -349,6 +349,8 @@ describe('the store and the memory give the same pages', () => {
 		const projection = smallSample('1.0');
 		await publish(projection);
 		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
+		// So both of them list the likely quests of a festival.
+		expect(referencesOf(projection.entities).filter((r) => r.kind === 'festival_quest')).toHaveLength(1);
 	}, 120_000);
 
 	it('of texts that are there in some languages only, or in none', async () => {
@@ -360,7 +362,9 @@ describe('the store and the memory give the same pages', () => {
 		const projection = large();
 		await publish(projection);
 		expect(await compare(projection, ['ja', 'fr'])).toBeGreaterThan(1000);
-		expect([...backlinksSeen].sort()).toEqual(REFERENCE_KINDS.map((kind) => `in-${kind}`).sort());
+		// A festival has no page of its own: its quests stand in the list of festivals.
+		expect([...backlinksSeen].sort()).toEqual(REFERENCE_KINDS.filter((kind) => kind !== 'festival_quest').map((kind) => `in-${kind}`).sort());
+		expect(backlinksSeen.has('in-festival_quest')).toBe(false);
 	}, 300_000);
 });
 

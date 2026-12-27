@@ -1,4 +1,4 @@
-import type { Claim, ClaimReason, ClaimState, Resource } from './contracts/systems.ts';
+import { ITEM_SYSTEMS, type Claim, type ClaimReason, type ClaimState, type ItemSystems, type Resource } from './contracts/systems.ts';
 
 export type Sureness = { state: ClaimState; reasons: ClaimReason[] };
 
@@ -36,4 +36,15 @@ export function mergeRarities(resource: Resource): { resource: Resource; merged:
 		reasons: []
 	};
 	return { resource: [{ ...first!, settings: 1, rarity }], merged: true };
+}
+
+type System = (typeof ITEM_SYSTEMS)[number];
+/** The parts of a page about the systems of an item. Placement and cells without a value for one reason are said together. */
+export function systemParts(systems: ItemSystems): { system: System; titles: System[] }[] {
+	const { placement, footprint } = systems;
+	const together = !!placement && !!footprint && !placement.value && !footprint.value && sameSureness(placement, footprint);
+	return ITEM_SYSTEMS.filter((s) => systems[s] !== undefined && !(together && s === 'footprint')).map((system) => ({
+		system,
+		titles: together && system === 'placement' ? [system, 'footprint'] : [system]
+	}));
 }

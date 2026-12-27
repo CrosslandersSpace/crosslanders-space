@@ -126,6 +126,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		for (const words of [r.specialSaid, r.likelyFestival, state.candidate, reason.festival_by_icon_dates_not_in_config]) expect(likely).toContain(words);
 		expect(open).toBe(`${r.special}: ${r.specialSaid} ${reason.festival_quest_by_client_which_and_dates_not_in_config}`);
 	});
+	it('a festival lists the quests that are likely for it, and says how sure that is', async () => {
+		const { text, hrefs } = await main(`/${locale}/guide/activities`);
+		const after = text.slice(text.indexOf(m.backlinks.festival_quest));
+		expect(text.split(m.backlinks.festival_quest)).toHaveLength(2);
+		for (const words of [state.candidate, r.festivalQuestsNote]) expect(after).toContain(words);
+		expect(hrefs.filter((h) => h?.startsWith(`/${locale}/guide/tasks/4`))).toHaveLength(1);
+		// A quest without a festival is in no such list.
+		expect(hrefs.some((h) => h?.startsWith(`/${locale}/guide/quests/5`))).toBe(false);
+		expect((await main(`/${locale}/guide/activities`, older)).text).not.toContain(m.backlinks.festival_quest);
+	});
 	it('an older release says that it does not have them', async () => {
 		const says = async (path: string, ...titles: string[]) => {
 			const { text } = await main(`/${locale}/${path}`, older);

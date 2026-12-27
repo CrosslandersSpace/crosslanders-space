@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { mergeRarities, sameSureness, type Sureness } from '../claims.ts';
+	import { mergeRarities, sameSureness, systemParts, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
-	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems } from '../contracts/systems.ts';
+	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
@@ -15,6 +15,7 @@
 	import TargetLink from './TargetLink.svelte';
 
 	/**
+	 * The page says above it that all of this was read from the game files.
 	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
 	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
 	 * `respawn`: when a resource is there again.
@@ -42,11 +43,7 @@
 	};
 	const footprint = $derived(systems.footprint);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
-	/** Placement and cells that are both without a value for the same reason are said together. */
-	const together = $derived(
-		!!systems.placement && !!footprint && !systems.placement.value && !footprint.value && sameSureness(systems.placement, footprint)
-	);
-	const present = $derived(ITEM_SYSTEMS.filter((s) => systems[s] !== undefined && !(together && s === 'footprint')));
+	const parts = $derived(systemParts(systems));
 	/** Without the reason that the placement right above gives already. */
 	const footprintClaim = $derived(
 		footprint && {
@@ -65,6 +62,11 @@
 			.flatMap((g) => g.movement ?? [])
 			.filter((c, i, all) => c.state !== 'not_applicable' && all.findIndex((o) => sameSureness(o, c)) === i)
 	);
+	/** Two that are open for the same reason have one line. */
+	const seasonAndRarity = ({ season, rarity }: Resource[number]) =>
+		season && rarity && !season.value && !rarity.value && sameSureness(season, rarity)
+			? [{ title: [m.season, m.rarity].join(page.m.search.between), claim: season }]
+			: [{ title: m.season, claim: season }, { title: m.rarity, claim: rarity }];
 	/** A general note is for something that is there. */
 	const noteOf = (system: (typeof ITEM_SYSTEMS)[number]) => {
 		if ((system === 'placement' || system === 'footprint') && !systems[system]?.value) return null;
@@ -98,10 +100,9 @@
 	<p class="note">{m.motionBasis}</p>
 {/snippet}
 
-{#if !listed && present.length > 0}<p class="note">{m.basis}</p>{/if}
-{#each present as system (system)}
+{#each parts as { system, titles } (system)}
 	{#if !listed}
-		<h2>{m.titles[system]}{#if together && system === 'placement'}{page.m.search.between}{m.titles.footprint}{/if}</h2>
+		<h2 id="part-{system}">{titles.map((t) => m.titles[t]).join(page.m.search.between)}</h2>
 		{#if LISTS[system]}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 			<p class="links"><a href="/{page.locale}/{viewById(LISTS[system][0]).path}?list={LISTS[system][1]}">{page.m.filter.toList(m.sections[LISTS[system][1]])}</a></p>
@@ -172,7 +173,7 @@
 			<ul>
 				{#each r.classes.value ?? [] as c, j (j)}<li>{m.groups[c.group]}: <Labels labels={[c]} {page} /></li>{/each}
 				{#if r.classes.state !== 'confirmed_source'}<li>{m.groups.unknown}: <ClaimState claim={r.classes} {page} /></li>{/if}
-				{#each [{ title: m.season, claim: r.season }, { title: m.rarity, claim: r.rarity }] as { title, claim } (title)}
+				{#each seasonAndRarity(r) as { title, claim } (title)}
 					{#if claim}
 						<li>
 							{title}:
