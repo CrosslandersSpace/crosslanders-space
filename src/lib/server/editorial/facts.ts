@@ -1,5 +1,5 @@
-import type { FactField, FactRef, FactState } from '../../contracts/articles.ts';
-import type { Objective, Quantity, Slot, Target, WebEntity } from '../../contracts/web.ts';
+import { FACT_FIELDS, type FactField, type FactState, type SourceField, type SourceRef, type TextRef } from '../../contracts/articles.ts';
+import type { Acquisition, Objective, ProgressionLevel, Quantity, Slot, Target, WebEntity, WebShop } from '../../contracts/web.ts';
 
 /** What the release of a page says about one field of one record. */
 export type Fact = { state: FactState; value: FactValue | null };
@@ -40,14 +40,55 @@ export function factOf(record: WebEntity, field: FactField): Fact {
 	return NOTHING;
 }
 
+/** What words can be written from, also where no block shows it. */
+export type SourceFact = {
+	state: FactState;
+	value:
+		| FactValue
+		/** In no order: that of an export says nothing. */
+		| { kind: 'ways'; set: Acquisition[] }
+		| { kind: 'shops'; set: Pick<WebShop, 'currencies' | 'stock'>[] }
+		| { kind: 'rewards'; set: Slot[][] }
+		| { kind: 'levels'; rows: Pick<ProgressionLevel, 'level' | 'rewards' | 'unlocks'>[] }
+		| null;
+};
+const isShown = (field: SourceField): field is FactField => Object.hasOwn(FACT_FIELDS, field);
+const setOf = <Row>(set: Row[], value: SourceFact['value']): SourceFact => (set.length > 0 ? { state: 'given', value } : NOTHING);
+
+/** `shops`: those of the record, if it is a merchant. */
+export function sourceFactOf(record: WebEntity, field: SourceField, shops: WebShop[]): SourceFact {
+	if (isShown(field)) return factOf(record, field);
+	if (record.type === 'item') {
+		const set = field === 'item.prices' ? record.acquisition.filter((a) => a.method === 'buy') : record.acquisition;
+		return setOf(set, { kind: 'ways', set });
+	}
+	if (record.type === 'character') {
+		const set = shops.map(({ currencies, stock }) => ({ currencies, stock }));
+		return setOf(set, { kind: 'shops', set });
+	}
+	if (record.type === 'quest') return setOf(record.rewards.flat(), { kind: 'rewards', set: record.rewards });
+	if (record.type === 'progression') {
+		const rows = record.levels.map(({ level, rewards, unlocks }) => ({ level, rewards, unlocks }));
+		return setOf(rows.flatMap((r) => [...(r.rewards ?? []), ...r.unlocks]), { kind: 'levels', rows });
+	}
+	return NOTHING;
+}
+
+/**
+ * The texts of an export by their key, each as a digest. null: there is no such text, or it is
+ * withheld. Only the tools have this: a release on the site has no keys.
+ */
+export type GameTexts = (text: TextRef) => Promise<string | null>;
+
 /** The English word of each label, by its number in one release. */
 export type LabelWords = ReadonlyMap<number, string>;
 
 /**
  * A fact in one spelling, to see later whether it is still the same. The numbers of labels change with every
- * release, so their English words stand for them. null: it cannot be compared, because a label has none.
+ * release, so their English words stand for them. The items that meet a condition are left out if it is described:
+ * a new item is no other condition. null: it cannot be compared, because a label has none.
  */
-export function fingerprintOf(fact: Fact, words: LabelWords): string | null {
+export function fingerprintOf(fact: SourceFact, words: LabelWords): string | null {
 	let comparable = true;
 	const spell = (value: unknown, key = ''): unknown => {
 		if (key === 'label' && typeof value === 'number') {
@@ -55,12 +96,17 @@ export function fingerprintOf(fact: Fact, words: LabelWords): string | null {
 			if (word === undefined) comparable = false;
 			return word;
 		}
-		if (Array.isArray(value)) return value.map((v) => spell(v));
+		if (Array.isArray(value)) {
+			const spelled = value.map((v) => spell(v));
+			return key === 'set' || key === 'stock' ? spelled.map((v) => JSON.stringify(v)).sort() : spelled;
+		}
 		if (typeof value !== 'object' || value === null) return value;
-		return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, spell(v, k)]));
+		const described = 'tags' in value && value.tags !== null;
+		const fields = Object.entries(value).filter(([k]) => k !== 'matches' || !described);
+		return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, spell(v, k)]));
 	};
 	const text = JSON.stringify(spell(fact));
 	return comparable ? text : null;
 }
 
-export const factKey = ({ about, field }: FactRef) => `${field}|${about.id}`;
+export const factKey = ({ about, field }: SourceRef) => `${field}|${about.id}`;

@@ -81,6 +81,25 @@ const splitGaps = (text: string) => text.split(/\{([^{}]*)\}/);
  * The game's marks for a text that is not finished, by the rule of the export. Capitals and whole
  * words only: Temple, temporary, temperature or "TEMP FOR HIRE" are ordinary words.
  */
+/** Localization keys whose texts are shown in no language. Nothing is remembered between imports. */
+export function withheldKeys(texts: Map<Locale, SourceText[]>) {
+	// Only the export says that a key is internal: an internal text alone does not hide its translations.
+	const internalKeys = new Set<string>();
+	for (const list of texts.values())
+		for (const t of list) if (t.key !== null && t.display_state === 'internal_text') internalKeys.add(t.key);
+	// A key is unfinished in every language if the export says so or its English text is marked. The
+	// second part covers packages without the field.
+	const unfinishedKeys = new Set<string>();
+	for (const [locale, list] of texts)
+		for (const t of list)
+			if (
+				t.key !== null &&
+				(t.display_state === 'unfinished' ||
+					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(nameOfOne(t.text) ?? t.text))))
+			)
+				unfinishedKeys.add(t.key);
+	return { internalKeys, unfinishedKeys };
+}
 export const hasUnfinishedMarker = (text: string) =>
 	text.includes('[TEMP]') ||
 	/^\s*TEMP(?: FOR [0-9][0-9.]*)?\s*$/.test(text) ||
@@ -777,21 +796,7 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	// Only the export says that a key is internal: an internal text alone does not hide its translations.
-	const internalKeys = new Set<string>();
-	for (const list of texts.values())
-		for (const t of list) if (t.key !== null && t.display_state === 'internal_text') internalKeys.add(t.key);
-	// A key is unfinished in every language if the export says so or its English text is marked. The
-	// second part covers packages without the field. Nothing is remembered between imports.
-	const unfinishedKeys = new Set<string>();
-	for (const [locale, list] of texts)
-		for (const t of list)
-			if (
-				t.key !== null &&
-				(t.display_state === 'unfinished' ||
-					(locale === 'en' && (t.text_state === 'unfinished' || hasUnfinishedMarker(nameOfOne(t.text) ?? t.text))))
-			)
-				unfinishedKeys.add(t.key);
+	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
 
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];

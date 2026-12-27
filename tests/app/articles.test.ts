@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type Source, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
-import type { WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { EntityRef, Slot, Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { factOf, fingerprintOf } from '../../src/lib/server/editorial/facts.ts';
-import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
+import { factOf, fingerprintOf, type GameTexts } from '../../src/lib/server/editorial/facts.ts';
+import { blocksToReview, seenIn } from '../../src/lib/server/editorial/show.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -21,6 +21,7 @@ const change = <A extends Article = GuideArticle>(over: (article: A) => void, fr
 	return copy;
 };
 const readerOf = (projection: WebProjection): Reader => ({ read: (use) => use(createMemorySource(projection)), close: async () => {} });
+const noTexts: GameTexts = async () => null;
 /** The sample release with one quest changed. */
 const withQuest = (id: string, over: Partial<WebQuest>): WebProjection => ({
 	...sample,
@@ -165,7 +166,7 @@ describe('the facts in an article', () => {
 			a.sections = [];
 			a.summary = { id: 'written', kind: 'text', confirmed: true, rests: [{ fact: { about, field: 'recipe.materials' }, seen }] };
 		});
-		const reviewed = async (next: WebProjection) => (await blocksToReview([article], createMemorySource(next))).map((b) => b.because);
+		const reviewed = async (next: WebProjection) => (await blocksToReview([article], createMemorySource(next), noTexts)).map((b) => b.because);
 		expect(await reviewed(first)).toEqual([]);
 		expect(await reviewed(release(7, { en: 'Wood', ja: '木材' }))).toEqual([]);
 		expect(await reviewed(release(1, { en: 'Stone' }))).toEqual(['changed']);
@@ -174,12 +175,106 @@ describe('the facts in an article', () => {
 		expect(await reviewed(release(1, { ja: '木' }))).toEqual(['changed']);
 	});
 	it('that no longer hold are listed for the editors', async () => {
-		const found = await blocksToReview(await sampleArticleSource.articles('G01'), createMemorySource(sample));
+		const found = await blocksToReview(await sampleArticleSource.articles('G01'), createMemorySource(sample), noTexts);
 		expect(found).toEqual([
 			{ article: 'sample-garden', block: 'sample-garden-first', because: 'name_gone' },
-			{ article: 'sample-garden', block: 'sample-garden-old', because: 'changed' },
+			{ article: 'sample-garden', block: 'sample-garden-old', because: 'changed', sources: [1] },
 			{ article: 'sample-garden', block: 'sample-garden-gone', because: 'gone' }
 		]);
+	});
+});
+
+describe('what words were written from without showing it', () => {
+	const to = (type: EntityRef['type'], id: string): Target => ({ state: 'resolved', ref: { type, id } });
+	const pay = (value: number): Slot => ({ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: { state: 'given', value } });
+	type Entity = WebProjection['entities'][number];
+	const withEntity = <T extends Entity['type']>(type: T, over: (e: Extract<Entity, { type: T }>) => Partial<Entity>, id?: string): WebProjection => {
+		const first = id ?? sample.entities.find((e) => e.type === type)!.id;
+		return { ...sample, entities: sample.entities.map((e) => (e.type === type && e.id === first ? ({ ...e, ...over(e as never) } as Entity) : e)) };
+	};
+	const lantern = (costs: Slot[] | null, method: 'buy' | 'craft' = 'buy') =>
+		withEntity('item', (e) => ({ acquisition: [{ ...e.acquisition[0]!, method, viaKind: 'merchant', via: to('character', '3'), match: 'item', level: null, quantity: { state: 'not_given' }, costs }] }), '2');
+	const shop = (over: Partial<WebProjection['shops'][number]>): WebProjection => ({ ...sample, shops: [{ ...sample.shops[0]!, ...over }, ...sample.shops.slice(1)] });
+	const without = (type: EntityRef['type'], id: string): WebProjection => ({ ...sample, entities: sample.entities.filter((e) => e.type !== type || e.id !== id) });
+
+	/** An article written from this in the first release, as a reader of the second one gets it and as its editors do. */
+	async function after(field: SourceField, about: EntityRef, first: WebProjection, next: WebProjection) {
+		const [seen] = await seenIn(createMemorySource(first), noTexts, [{ fact: { about, field } }]);
+		expect(seen).toContain('"given"');
+		const article = change((a) => (a.sections[0]!.blocks[0] = { id: 'sample-garden-first', kind: 'text', confirmed: true, rests: [{ fact: { about, field }, seen: seen! }] }));
+		expect(problemsOf(article)).toEqual([]);
+		const shown = textOf((await village([article], 'en', readerOf(next))).body).includes('A sample text.');
+		const review = (await blocksToReview([article], createMemorySource(next), noTexts)).find((b) => b.block === 'sample-garden-first');
+		return { shown, because: review?.because === 'name_gone' ? null : (review?.because ?? null) };
+	}
+	const same = { shown: true, because: null };
+	const changed = { shown: false, because: 'changed' };
+	const gone = { shown: false, because: 'gone' };
+	const ITEM: EntityRef = { type: 'item', id: '2' };
+	const MERCHANT: EntityRef = { type: 'character', id: '3' };
+
+	it('is a price, and nothing else of how to get the thing', async () => {
+		const was = lantern([pay(50)]);
+		expect(await after('item.prices', ITEM, was, was)).toEqual(same);
+		expect(await after('item.prices', ITEM, was, lantern([pay(60)]))).toEqual(changed);
+		expect(await after('item.prices', ITEM, was, lantern(null))).toEqual(changed);
+		expect(await after('item.prices', ITEM, was, lantern([pay(50)], 'craft'))).toEqual(changed);
+		const also = withEntity('item', () => {
+			const [buy] = was.entities.flatMap((e) => (e.type === 'item' && e.id === '2' ? e.acquisition : []));
+			return { acquisition: [{ ...buy!, method: 'craft' }, buy!] };
+		}, '2');
+		expect(await after('item.prices', ITEM, was, also)).toEqual(same);
+		expect(await after('item.acquisition', ITEM, was, also)).toEqual(changed);
+		expect(await after('item.prices', ITEM, was, without('item', '2'))).toEqual(gone);
+	});
+	it('is a shop with its goods, known by its merchant', async () => {
+		const [offer] = sample.shops[0]!.stock;
+		const more = { ...offer!, target: to('item', '1') };
+		expect(await after('character.shop', MERCHANT, shop({ stock: [offer!, more] }), shop({ stock: [more, offer!] }))).toEqual(same);
+		expect(await after('character.shop', MERCHANT, sample, shop({ stock: [offer!, more] }))).toEqual(changed);
+		expect(await after('character.shop', MERCHANT, sample, shop({ stock: [{ ...offer!, costs: [pay(10)] }] }))).toEqual(changed);
+		expect(await after('character.shop', MERCHANT, sample, { ...sample, shops: [] })).toEqual(changed);
+		expect(await after('character.shop', MERCHANT, sample, without('character', '3'))).toEqual(gone);
+	});
+	it('is a reward', async () => {
+		const quest: EntityRef = { type: 'quest', id: '81' };
+		expect(await after('quest.rewards', quest, withQuest('81', { rewards: [[pay(1)], [pay(2)]] }), withQuest('81', { rewards: [[pay(2)], [pay(1)]] }))).toEqual(same);
+		expect(await after('quest.rewards', quest, withQuest('81', { rewards: [[pay(1)]] }), withQuest('81', { rewards: [] }))).toEqual(changed);
+		const levels = (rewards: Slot[]) => withEntity('progression', (e) => ({ levels: [{ ...e.levels[0]!, rewards }] }));
+		const about: EntityRef = { type: 'progression', id: sample.entities.find((e) => e.type === 'progression')!.id };
+		expect(await after('progression.rewards', about, levels([pay(1)]), levels([pay(1)]))).toEqual(same);
+		expect(await after('progression.rewards', about, levels([pay(1)]), levels([pay(2)]))).toEqual(changed);
+	});
+	it('does not change with the things that meet the same condition, if that is described', async () => {
+		const any = (matches: Target[], described = true): Slot => ({ kind: 'condition', tags: described ? [{ role: 'any', state: 'no_text', label: 1 }] : null, matches, quantity: { state: 'not_given' } });
+		const words = [{ label: 1, locale: 'en' as const, text: 'Wood' }];
+		const release = (slot: Slot) => ({ ...lantern([slot]), labels: words });
+		expect(await after('item.prices', ITEM, release(any([])), release(any([to('item', '1')])))).toEqual(same);
+		expect(await after('item.prices', ITEM, release(any([], false)), release(any([to('item', '1')], false)))).toEqual(changed);
+	});
+
+	it('is a text of the game, which only the editors can compare', async () => {
+		const [before, now] = ['a'.repeat(64), 'b'.repeat(64)];
+		const article = change((a) => {
+			a.sections = [];
+			a.summary = { id: 'written', kind: 'text', confirmed: true, rests: [
+				{ fact: { about: { type: 'quest', id: '81' }, field: 'quest.accept_condition' }, seen: '{"state":"unknown","value":null}' },
+				{ text: { key: 'IntTerm', locale: 'ja' }, seen: before }
+			] };
+			for (const w of a.words.slice(0, 2)) Object.assign(w, { titles: {}, texts: { written: ['Written from a text.'] } });
+			a.words = a.words.slice(0, 2);
+		});
+		expect(problemsOf(article)).toEqual([]);
+		const review = (texts: GameTexts, release = sample) => blocksToReview([article], createMemorySource(release), texts);
+		const found = (because: string, sources: number[]) => [{ article: 'sample-garden', block: 'written', because, sources }];
+		expect(await review(async ({ key, locale }) => (key === 'IntTerm' && locale === 'ja' ? before : null))).toEqual([]);
+		expect(await review(async () => now)).toEqual(found('text_changed', [2]));
+		expect(await review(noTexts)).toEqual(found('text_gone', [2]));
+		// What takes the part off the page comes first, and the list has all the reasons.
+		expect(await review(async () => now, withQuest('81', { acceptCondition: 'not_read' }))).toEqual(found('changed', [1, 2]));
+		const { body, data } = await village([article]);
+		expect(textOf(body)).toContain('Written from a text.');
+		expect(textOf(body) + JSON.stringify(data)).not.toMatch(/IntTerm|aaaaaaaa/);
 	});
 });
 
@@ -196,6 +291,7 @@ describe('a connection that the editors state', () => {
 
 describe('an article with a mistake', () => {
 	const block = (a: Article, kind: Block['kind']) => a.sections.flatMap((s) => s.blocks).find((b) => b.kind === kind) as never;
+	const rest = (a: GuideArticle, source: Source) => a.summary.rests.push(source);
 	it('does not exist among the samples', () => {
 		for (const article of [garden, draft, tale]) expect(problemsOf(article)).toEqual([]);
 	});
@@ -206,6 +302,13 @@ describe('an article with a mistake', () => {
 		['unknown_block', (a) => (a.sections[0]!.blocks[0] = { id: 'x', kind: 'later' } as never)],
 		['invalid_fact', (a) => ((block(a, 'fact') as { fact: { field: string } }).fact.field = 'quest.shortest_days')],
 		['invalid_fact', (a) => ((block(a, 'fact') as { fact: { about: object } }).fact.about = { type: 'item', id: '1' })],
+		// A page has no words for these: only the words of a block can be written from them.
+		['invalid_fact', (a) => ((block(a, 'fact') as { fact: object }).fact = { about: { type: 'item', id: '1' }, field: 'item.prices' })],
+		['invalid_fact', (a) => rest(a, { fact: { about: { type: 'quest', id: '81' }, field: 'item.prices' }, seen: '' })],
+		['invalid_text_source', (a) => rest(a, { text: { key: 'IntTerm', locale: 'ja' }, seen: 'The words themselves' })],
+		['invalid_text_source', (a) => rest(a, { text: { key: 'IntTerm', locale: 'ja' }, seen: 'a'.repeat(64), words: 'The words themselves' } as never)],
+		['invalid_text_source', (a) => rest(a, { text: { key: ' ', locale: 'ja' }, seen: 'a'.repeat(64) })],
+		['invalid_text_source', (a) => rest(a, { text: { key: 'IntTerm', locale: 'xx' as never }, seen: 'a'.repeat(64) })],
 		['invalid_connection', (a) => ((block(a, 'quest_connection') as { relation: string }).relation = 'acceptance_requires')],
 		['invalid_connection', (a) => ((block(a, 'quest_connection') as { to: object }).to = { type: 'item', id: '1' })],
 		['words_missing', (a) => delete a.words[1]!.texts['sample-garden-first']],

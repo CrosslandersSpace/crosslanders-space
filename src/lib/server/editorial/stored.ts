@@ -37,7 +37,7 @@ export interface ArticleStore {
 }
 
 /** The same for the same content, whatever the order of the fields. */
-async function digestOf(value: unknown): Promise<string> {
+export async function digestOf(value: unknown): Promise<string> {
 	const spelled = JSON.stringify(value, (_, v: unknown) =>
 		typeof v === 'object' && v !== null && !Array.isArray(v)
 			? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))

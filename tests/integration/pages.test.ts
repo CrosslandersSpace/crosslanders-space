@@ -23,7 +23,8 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
-import { GUIDE_PLACES, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { seenIn } from '../../src/lib/server/editorial/show.ts';
 import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
@@ -242,6 +243,14 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					await all(null);
 				}
 			}
+		// What an article was written from is the same, and is gone with the record.
+		const fields = Object.entries(SOURCE_FIELDS) as [SourceField, EntityRef['type']][];
+		const rests = projection.entities.flatMap(({ type, id }) => fields.flatMap(([field, of]) => (of === type ? [{ fact: { about: { type, id }, field } }] : [])));
+		const seen = await both('what articles rest on', (s) => seenIn(s, async () => null, rests));
+		for (const [i, { fact }] of rests.entries())
+			if (withdrawn.some((w) => w.field === null && w.ref.type === fact.about.type && w.ref.id === fact.about.id)) expect(seen[i], fact.about.id).toBeNull();
+		for (const field of ['item.prices', 'item.acquisition', 'progression.rewards'])
+			if (withdrawn.length === 0) expect(seen.some((s, i) => rests[i]!.fact.field === field && s?.includes('"given"')), field).toBe(true);
 		const outline = await both('quests', (s) => s.questOutline());
 		const quests = projection.entities.flatMap((e) => (e.type === 'quest' ? [e.id] : []));
 		for (const locale of locales) {

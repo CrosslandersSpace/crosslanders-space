@@ -1,10 +1,10 @@
-import { ORIGINAL, type Article, type Block, type FactField, type FactRef, type PublishedArticle, type Section } from '../../contracts/articles.ts';
+import { ORIGINAL, type Article, type Block, type FactField, type PublishedArticle, type Section, type SourceRef, type TextRef } from '../../contracts/articles.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef, Target } from '../../contracts/web.ts';
 import { entityKey } from '../read-model/lists.ts';
 import type { PageSource } from '../read-model/source.ts';
 import { mentionsIn } from '../read-model/texts.ts';
-import { factKey, factOf, fingerprintOf, type Fact } from './facts.ts';
+import { factKey, factOf, fingerprintOf, sourceFactOf, type Fact, type GameTexts } from './facts.ts';
 
 export type ShownBlock = { id: string } & (
 	| { kind: 'text'; confirmed: boolean; parts: (string | { target: Target })[] }
@@ -26,9 +26,22 @@ export type ShownArticle = {
 	/** null: not on this page. */
 	sections: { id: string; title: string; blocks: ShownBlock[] }[] | null;
 };
+/** The shops of the merchants that are asked about, by merchant. */
+async function shopsOf(source: PageSource, facts: SourceRef[]) {
+	const merchants = new Map(facts.filter((f) => f.field === 'character.shop').map((f) => [entityKey(f.about), f.about]));
+	const found = [...merchants].map(async ([key, ref]) => {
+		const detail = await source.detail(ref, { list: null, page: 1, size: 1 });
+		const positions = (detail?.shops ?? []).filter((s) => s.own).map((s) => s.position);
+		return [key, positions.length > 0 ? await source.shops(positions) : []] as const;
+	});
+	return new Map(await Promise.all(found));
+}
+const factsIn = (block: Block): SourceRef[] =>
+	block.kind === 'text' ? block.rests.flatMap((r) => ('fact' in r ? [r.fact] : [])) : block.kind === 'fact' ? [block.fact] : [];
+
 /** What the blocks name, as far as this release has it. */
 async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]) {
-	const facts = blocks.flatMap((b): FactRef[] => (b.kind === 'text' ? b.rests.map((r) => r.fact) : b.kind === 'fact' ? [b.fact] : []));
+	const facts = blocks.flatMap(factsIn);
 	const unique = (refs: EntityRef[]) => [...new Map(refs.map((r) => [entityKey(r), r])).values()];
 	const records = new Map((await source.entities(unique(facts.map((f) => f.about)))).map((e) => [entityKey(e), e]));
 	const named = unique([...terms, ...blocks.flatMap((b) => (b.kind === 'quest_connection' ? [b.from, b.to] : []))]);
@@ -36,18 +49,27 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 	const known = new Set([...records.keys(), ...(await source.resultFacts(named)).map((f) => entityKey(f.ref))]);
 	const withdrawn = new Set<string>();
 	for (const ref of named) if (!known.has(entityKey(ref)) && (await source.notShown(ref))) withdrawn.add(entityKey(ref));
+	const shops = await shopsOf(source, facts);
 	const values = new Map(
 		facts.flatMap((f) => {
 			const record = records.get(entityKey(f.about));
-			return record ? [[factKey(f), factOf(record, f.field)] as const] : [];
+			return record ? [[factKey(f), sourceFactOf(record, f.field, shops.get(entityKey(f.about)) ?? [])] as const] : [];
 		})
 	);
-	const { labels } = mentionsIn(blocks.flatMap((b) => (b.kind === 'text' ? b.rests.map((r) => values.get(factKey(r.fact))) : [])), []);
+	const { labels } = mentionsIn(blocks.flatMap((b) => (b.kind === 'text' ? factsIn(b).map((f) => values.get(factKey(f))) : [])), []);
 	const english = labels.length > 0 ? (await source.words({ own: [], named: [], labels, kinds: [] }, 'en')).labels : [];
 	const labelWords = new Map(english.flatMap((l) => (l.fallback === null ? [[l.label, l.text] as const] : [])));
 	return {
-		factOf: (f: FactRef) => values.get(factKey(f)),
-		labelWords,
+		/** What a block shows. */
+		factOf: (f: { about: EntityRef; field: FactField }): Fact | undefined => {
+			const record = records.get(entityKey(f.about));
+			return record && factOf(record, f.field);
+		},
+		/** undefined: there is no such record. null: it cannot be compared. */
+		seenNow: (f: SourceRef) => {
+			const fact = values.get(factKey(f));
+			return fact && fingerprintOf(fact, labelWords);
+		},
 		targetOf: (ref: EntityRef): Target =>
 			known.has(entityKey(ref)) ? { state: 'resolved', ref } : { state: withdrawn.has(entityKey(ref)) ? 'not_shown' : 'unresolved' }
 	};
@@ -55,16 +77,17 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 type Records = Awaited<ReturnType<typeof recordsOf>>;
 
 /** Why a block may not say what it said when it was approved. null: nothing speaks against it. */
-function objectionTo(block: Block, { factOf, targetOf, labelWords }: Records): 'changed' | 'gone' | null {
+function objectionTo(block: Block, { factOf, targetOf, seenNow }: Records): 'changed' | 'gone' | null {
 	if (block.kind === 'fact') {
 		const fact = factOf(block.fact);
 		return !fact ? 'gone' : fact.state === block.seen ? null : 'changed';
 	}
 	if (block.kind === 'quest_connection')
 		return [block.from, block.to].every((ref) => targetOf(ref).state === 'resolved') ? null : 'gone';
-	const facts = block.rests.map((r) => ({ seen: r.seen, fact: factOf(r.fact) }));
-	if (facts.some((f) => !f.fact)) return 'gone';
-	return facts.every((f) => fingerprintOf(f.fact!, labelWords) === f.seen) ? null : 'changed';
+	// Of the texts of the game this release has no keys: whether they changed is for the editors to look up.
+	const facts = block.rests.flatMap((r) => ('fact' in r ? [{ seen: r.seen, now: seenNow(r.fact) }] : []));
+	if (facts.some((f) => f.now === undefined)) return 'gone';
+	return facts.every((f) => f.now === f.seen) ? null : 'changed';
 }
 
 /** `sections`: the ones for this page. What is not among them is not even looked up. null: the article is only announced. */
@@ -112,8 +135,19 @@ export async function showArticles(
 const translationOf = ({ outdated }: PublishedArticle, shown: Locale, wanted: Locale): TranslationState =>
 	shown !== wanted ? (outdated.includes(wanted) ? 'outdated' : 'missing') : shown === ORIGINAL ? 'original' : 'translated';
 
-/** For the editors: the blocks that a release takes off the pages, or in which a thing has lost its name. */
-export async function blocksToReview(articles: Article[], source: PageSource) {
+/** What these are now, as an article has to say it in `seen`. null: there is none, or it cannot be compared. */
+export async function seenIn(source: PageSource, texts: GameTexts, rests: ({ fact: SourceRef } | { text: TextRef })[]): Promise<(string | null)[]> {
+	const all: Block = { id: 'all', kind: 'text', confirmed: true, rests: rests.map((r) => ({ ...r, seen: '' })) };
+	const { seenNow } = await recordsOf(source, [all], []);
+	return Promise.all(rests.map(async (r) => ('text' in r ? texts(r.text) : (seenNow(r.fact) ?? null))));
+}
+
+/**
+ * For the editors: the blocks that a release takes off the pages, those written from a text of the game that is
+ * another one or withheld now, and those in which a thing has lost its name. `sources`: which of `rests` are the
+ * reason, from 1.
+ */
+export async function blocksToReview(articles: Article[], source: PageSource, texts: GameTexts) {
 	const all = articles.flatMap((a) =>
 		[a.summary, ...a.sections.flatMap((s) => s.blocks)].map((block) => ({
 			article: a.id,
@@ -125,9 +159,17 @@ export async function blocksToReview(articles: Article[], source: PageSource) {
 		}))
 	);
 	const records = await recordsOf(source, all.map((a) => a.block), all.flatMap((a) => a.terms));
-	return all.flatMap(({ article, block, terms }) => {
+	const found = all.map(async ({ article, block, terms }) => {
+		const rests = block.kind === 'text' ? block.rests : [];
+		const now = await Promise.all(rests.map((r) => ('text' in r ? texts(r.text) : records.seenNow(r.fact))));
+		const sources = rests.flatMap((r, i) => (now[i] === r.seen ? [] : [i + 1]));
+		const inTexts = sources.filter((n) => 'text' in rests[n - 1]!);
 		const lost = terms.some((t) => records.targetOf(t).state !== 'resolved');
-		const because = objectionTo(block, records) ?? (lost ? ('name_gone' as const) : null);
-		return because ? [{ article, block: block.id, because }] : [];
+		const because =
+			objectionTo(block, records) ??
+			(inTexts.length > 0 ? (inTexts.some((n) => now[n - 1] === null) ? ('text_gone' as const) : ('text_changed' as const)) : null) ??
+			(lost ? ('name_gone' as const) : null);
+		return because ? [{ article, block: block.id, because, ...(sources.length > 0 ? { sources } : {}) }] : [];
 	});
+	return (await Promise.all(found)).flat();
 }

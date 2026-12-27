@@ -1,4 +1,4 @@
-import type { Locale } from './locales.ts';
+import { isLocale, type Locale } from './locales.ts';
 import { ENTITY_TYPES, type EntityRef } from './web.ts';
 
 /*
@@ -24,16 +24,34 @@ export const FACT_FIELDS = {
 } as const satisfies Record<string, EntityRef['type']>;
 export type FactField = keyof typeof FACT_FIELDS;
 export type FactRef = { about: EntityRef; field: FactField };
+/**
+ * What the words of a block can be written from. More than a block can show: `item.prices` is only what buying
+ * costs, and a shop has no ID of its own, so it is known by its merchant.
+ */
+export const SOURCE_FIELDS = {
+	...FACT_FIELDS,
+	'item.prices': 'item',
+	'item.acquisition': 'item',
+	'character.shop': 'character',
+	'quest.rewards': 'quest',
+	'progression.rewards': 'progression'
+} as const satisfies Record<string, EntityRef['type']>;
+export type SourceField = keyof typeof SOURCE_FIELDS;
+export type SourceRef = { about: EntityRef; field: SourceField };
+/** A text of the game by its key, in one language. The text itself never is in an article. */
+export type TextRef = { key: string; locale: Locale };
+/** `seen`: what it was when the words were written: a fingerprint of the fact, or a digest of the text. */
+export type Source = { fact: SourceRef; seen: string } | { text: TextRef; seen: string };
 /** `given`: there is a value. The others say why there is none, and are never the same as "none". */
 export const FACT_STATES = ['given', 'unknown', 'not_read', 'not_given'] as const;
 export type FactState = (typeof FACT_STATES)[number];
 
 export type Block = { id: string } & (
 	/**
-	 * `rests`: facts that the words were written from, as they were then (`fingerprintOf`).
+	 * `rests`: what the words were written from, as it was then.
 	 * `confirmed` false: an interpretation, or something nobody has a source for. The page says so.
 	 */
-	| { kind: 'text'; confirmed: boolean; rests: { fact: FactRef; seen: string }[] }
+	| { kind: 'text'; confirmed: boolean; rests: Source[] }
 	/** `seen`: the state of the fact when the article was approved. */
 	| { kind: 'fact'; fact: FactRef; seen: FactState }
 	/** Said by the editors, not by the game. `confirmed`: whether they are sure that the story goes on this way. */
@@ -80,6 +98,7 @@ export type Article = GuideArticle | WorldArticle;
 
 export const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const ENTITY_ID = /^[1-9][0-9]{0,15}$/;
+const DIGEST = /^[0-9a-f]{64}$/;
 const isRef = (ref: EntityRef) => ENTITY_TYPES.includes(ref.type) && ENTITY_ID.test(ref.id);
 
 /** What is wrong with an article, in codes. One with a problem is not shown at all. */
@@ -98,13 +117,17 @@ export function problemsOf(article: Article): string[] {
 	if (steps.some((s) => !used.includes(s))) problems.add('step_without_section');
 	if (article.summary.kind !== 'text') problems.add('summary_is_no_text');
 
-	const isFact = ({ about, field }: FactRef) => isRef(about) && Object.hasOwn(FACT_FIELDS, field) && FACT_FIELDS[field] === about.type;
+	const isFact = ({ about, field }: SourceRef, fields: Record<string, EntityRef['type']>) =>
+		isRef(about) && Object.hasOwn(fields, field) && fields[field] === about.type;
+	const isText = ({ key, locale }: TextRef) => typeof key === 'string' && key.trim() !== '' && isLocale(locale);
 	for (const b of blocks) {
 		if (b.kind !== 'fact' && typeof b.confirmed !== 'boolean') problems.add('not_said_whether_confirmed');
 		if (b.kind === 'text') {
-			if (!b.rests.every((r) => isFact(r.fact))) problems.add('invalid_fact');
+			if (!b.rests.every((r) => 'text' in r || isFact(r.fact, SOURCE_FIELDS))) problems.add('invalid_fact');
+			// A digest and nothing else: here somebody could put the words of the game themselves.
+			if (!b.rests.every((r) => !('text' in r) || (isText(r.text) && DIGEST.test(r.seen) && Object.keys(r).length === 2))) problems.add('invalid_text_source');
 		} else if (b.kind === 'fact') {
-			if (!isFact(b.fact) || !FACT_STATES.includes(b.seen)) problems.add('invalid_fact');
+			if (!isFact(b.fact, FACT_FIELDS) || !FACT_STATES.includes(b.seen)) problems.add('invalid_fact');
 		} else if (b.kind === 'quest_connection') {
 			const ends = [b.from, b.to];
 			// Another kind would be a statement about the game, which only a release makes.
