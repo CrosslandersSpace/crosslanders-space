@@ -127,6 +127,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			const named = all.filter((e) => texts.get(entityKey(e))?.some(isName));
 			return { total: all.length, named: named.length, ids: named.slice(offset, offset + limit).map((e) => e.id) };
 		},
+		ids: async (type) => published.entities.flatMap((e) => (e.type === type ? e.id : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};

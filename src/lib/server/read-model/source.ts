@@ -110,6 +110,8 @@ export interface PageSource {
 	): Promise<{ total: number; named: number; ids: string[] }>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
+	/** The IDs of all of a type, with or without a name, in the order of the export. */
+	ids(type: EntityRef['type']): Promise<string[]>;
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;
