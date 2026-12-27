@@ -58,7 +58,8 @@ describe.skipIf(GIVEN)('taking in a release', () => {
 		await withPackages([more, tomorrow], async (previous, next) => {
 			const { forAPerson, difference } = await rehearse({ previous: previous!, next: next! });
 			expect(difference.item).toMatchObject({ removed: ['13'] });
-			expect(forAPerson).toContainEqual('1 records of the type item are gone');
+			// Both packages lack the same languages, which is no news.
+			expect(forAPerson).toEqual(['1 records of the type item are gone']);
 		});
 	}, 300_000);
 

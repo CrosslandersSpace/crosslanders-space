@@ -97,8 +97,10 @@ export async function rehearse({ previous, next, list, articles, say = () => {} 
 	const reports: ImportReport[] = [];
 	for (const root of [previous, next]) reports.push(await done<ImportReport>(null, 'check', root));
 	const [first, second] = reports as [ImportReport, ImportReport];
-	const warnings = [...new Set(second.issues.map((i) => i.code))].filter((code) => code !== 'manifest_not_compared_with_an_approved_hash');
-	if (warnings.length > 0) forAPerson.push(`the check of the new package has warnings: ${warnings.join(', ')}`);
+	// What the check says of the present package too was accepted with it. Else a person would hear the same each time.
+	const known = new Set(first.issues.map((i) => `${i.code} ${i.where}`));
+	const warnings = [...new Set(second.issues.filter((i) => !known.has(`${i.code} ${i.where}`)).map((i) => (i.where ? `${i.code} (${i.where})` : i.code)))];
+	if (warnings.length > 0) forAPerson.push(`the check has ${warnings.length} warnings that the present package does not have: ${warnings.slice(0, 12).join(', ')}${warnings.length > 12 ? ' and more' : ''}`);
 	const how = list ? [list, '--onto', previous, '--control', next] : [next];
 	if (list) await done(null, 'check', ...how);
 	step(`1. Both packages are accepted${list ? ', and the list of changes leads from one to the other' : ''}`);

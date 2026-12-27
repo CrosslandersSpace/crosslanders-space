@@ -318,7 +318,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 8. `rollback` to the release before, where every page is as it was, and forward again.
 9. The new package alone, in the second empty store, gives the same pages.
 
-Exit code 0: do it with the real store. 1: a step did not go as it has to, so do not. 2: every step went well, and it names what a person has to read or decide first, such as warnings of the check, records that are gone, or parts of articles. It prints counts and codes, and no words of the game.
+Exit code 0: do it with the real store. 1: a step did not go as it has to, so do not. 2: every step went well, and it names what a person has to read or decide first, such as warnings of the check that the present package does not have, records that are gone, or parts of articles. It prints counts and codes, and no words of the game.
 
 The same rehearsal runs in the CI with invented packages, on PGlite and on a PostgreSQL server (`tests/integration/rehearsal.test.ts`). It makes the pages as the site does, but in Node and not in the Workers runtime; that is what `tests/site` is for.
 
