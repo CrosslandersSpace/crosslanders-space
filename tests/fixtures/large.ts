@@ -30,6 +30,8 @@ const isWithheld = (i: number) => i < ITEMS && i % 200 === 7;
 const PEOPLE = 300;
 /** So many quests aim at the first person, and none of them is given by that person. */
 export const AIMED = 400;
+/** Speaks in every quest. */
+export const SPEAKER = 20_000 + PEOPLE - 1;
 /** The first person has a progression with so many levels, each with a text about it, and so has the house. */
 export const LEVELS = 29;
 const aim = (i: number): WebQuest['objectives'][number] => ({
@@ -73,6 +75,7 @@ export function whole(gameVersion: string): WebProjection {
 			repeatRule: 'unknown',
 			errandGroup: null,
 			objectives: [aim(i)],
+			speakers: [to('character', SPEAKER)],
 			completionRequires: null,
 			progressions: [],
 			rewards: []

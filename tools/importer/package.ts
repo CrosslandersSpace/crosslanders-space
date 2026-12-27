@@ -86,6 +86,8 @@ const validationShape = object({
 	publication_rules_sha256: ignored,
 	/** Counts of what the export left out because of its internal name. Nothing here depends on it. */
 	withheld_by_name: ignored,
+	/** How the builder compared its references with the records. Nothing here depends on it. */
+	claim_references: ignored,
 	records: (v, at, ctx) => {
 		if (typeof v !== 'object' || v === null || Array.isArray(v))
 			throw new Rejected('invalid_field', at);

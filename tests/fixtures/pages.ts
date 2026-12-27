@@ -40,7 +40,7 @@ export function longReader(): Reader {
 		id: String(1000 + i),
 		uses: i === 0 ? ids.flatMap(() => item.uses.slice(0, 1)) : item.uses
 	}));
-	const quests = ids.map((i): WebQuest => ({ ...quest, id: String(2000 + i), giver: { state: 'resolved', ref: { type: 'character', id: '3' } } }));
+	const quests = ids.map((i): WebQuest => ({ ...quest, id: String(2000 + i), giver: { state: 'resolved', ref: { type: 'character', id: '3' } }, speakers: [] }));
 	const added = [...items, ...quests];
 	const source = createMemorySource({
 		...sample,

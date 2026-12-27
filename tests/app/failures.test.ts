@@ -67,7 +67,7 @@ describe('the place of an error in the code', () => {
 });
 
 describe('the record of a failed request', () => {
-	const WORDS = ['hunter2', 'morning', 'lamp', 'anna', '203.0.113.7', 'Firefox', 'db.example', 'cookie-value', 'items/11', '999'];
+	const WORDS = ['hunter2', 'morning', 'lamp', 'anna', '203.0.113.7', 'Firefox', 'db.example', 'cookie-value', 'items/11', '987654321'];
 	const request: RequestInit = {
 		headers: {
 			'user-agent': 'Firefox',
@@ -88,7 +88,7 @@ describe('the record of a failed request', () => {
 	];
 	const addresses = [
 		'/en/search?q=lamp&type=anna',
-		'/en/items?q=lamp&category=theme:anna&release=999',
+		'/en/items?q=lamp&category=theme:anna&release=987654321',
 		'/en/items/11?list=anna&session=hunter2',
 		'/en?name=anna',
 		'/lamp/anna',

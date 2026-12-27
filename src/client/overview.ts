@@ -1,9 +1,10 @@
-import { FIELDS, inOrder, keyOf, type OwnRecord, type RecordAxis, type RecordType, type Step } from '../lib/records/model.ts';
+import { FIELDS, keyOf, type OwnRecord, type RecordAxis, type RecordType, type Step } from '../lib/records/model.ts';
 import { answersOf, chosenOf, thingsOf, thingsWith, type Answers, type Choice, type Things } from '../lib/records/overview.ts';
+import { byName, fillCategories } from './choices.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, problemOf, say, shareWords, shownIn, takeBack, wordsOf, type Own } from './page.ts';
+import { connectPaged } from './paged.ts';
 
-const PER_PAGE = 50;
 const AXES: RecordAxis[] = ['obtained', 'owned', 'unlocked', 'learned'];
 
 /** All records of the reader, what share of the game they are, and a way to narrow them. */
@@ -15,13 +16,11 @@ export function connectOverview(root: HTMLElement, own: Own) {
 	const category = find<HTMLSelectElement>(root, 'category');
 	const state = find<HTMLSelectElement>(root, 'state');
 	const favorite = find<HTMLInputElement>(root, 'favorite');
-	const found = find(root, 'found');
 	const status = find(root, 'status');
 	const undo = find<HTMLButtonElement>(root, 'undo');
 	let things: Things | null = null;
 	/** Whether the names were asked for, with whatever answer. */
 	let ready = false;
-	let page = 1;
 	let back: Step[] = [];
 
 	const choice = (): Choice => {
@@ -33,16 +32,6 @@ export function connectOverview(root: HTMLElement, own: Own) {
 			favorite: favorite.checked
 		};
 	};
-	const order = new Intl.Collator(document.documentElement.lang, { numeric: true });
-	/** By name; those without one follow, by number. */
-	const sorted = (list: OwnRecord[]) => {
-		const nameOf = (r: OwnRecord) => things?.get(keyOf(r))?.name?.text;
-		return inOrder(list).sort((a, b) => {
-			const [x, y] = [nameOf(a), nameOf(b)];
-			return x === undefined || y === undefined ? Number(x === undefined) - Number(y === undefined) : order.compare(x, y);
-		});
-	};
-
 	function row(record: OwnRecord): HTMLElement {
 		const name = nameIn(m, things, record);
 		// What is gone has no page any more, and nothing leads to a thing whose name is not shown.
@@ -69,7 +58,8 @@ export function connectOverview(root: HTMLElement, own: Own) {
 			element('span', { className: 'own' }, element('span', {}, wordsOf(m, record)), forget)
 		);
 	}
-	function draw() {
+	const paged = connectPaged(find(root, 'list'), m, t.found, row);
+	function draw(anew = false) {
 		if (!ready || !all.open) return;
 		const chosen = choice();
 		const shares = AXES.flatMap((axis) => {
@@ -80,17 +70,7 @@ export function connectOverview(root: HTMLElement, own: Own) {
 			return [element('li', {}, shareWords(m, axis, answers, things !== null))];
 		});
 		find(root, 'shares').replaceChildren(...shares);
-		const list = sorted(chosenOf(records(), things, chosen));
-		const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
-		page = Math.min(page, pages);
-		find(root, 'rows').replaceChildren(...list.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(row));
-		const number = pages > 1 ? t.page(page, pages) : '';
-		const words = [t.found(list.length), ...(number ? [number] : [])].join(' – ');
-		if (found.textContent !== words) found.textContent = words;
-		find(root, 'pages').hidden = pages === 1;
-		find(root, 'number').textContent = number;
-		find<HTMLButtonElement>(root, 'before').disabled = page === 1;
-		find<HTMLButtonElement>(root, 'next').disabled = page === pages;
+		paged.show(byName(chosenOf(records(), things, chosen), things), anew);
 	}
 
 	async function open() {
@@ -102,32 +82,13 @@ export function connectOverview(root: HTMLElement, own: Own) {
 		things = index && thingsOf(index);
 		ready = true;
 		say(find(root, 'names'), index ? '' : t.noNames);
-		index?.categories.forEach((c, i) => {
-			const group = category.querySelector<HTMLOptGroupElement>(`[data-kind="${c.kind}"]`)!;
-			group.append(
-				'name' in c
-					? element('option', { value: String(i), lang: c.language ?? index.language }, c.name)
-					: element('option', { value: String(i) }, m.namelessLabel(c.label))
-			);
-			group.hidden = false;
-		});
-		category.disabled = !index;
+		fillCategories(category, index, m);
 		draw();
 	}
 	all.addEventListener('toggle', () => void open());
 	find(root, 'choice').addEventListener('submit', (event) => event.preventDefault());
-	find(root, 'choice').addEventListener('change', () => {
-		page = 1;
-		draw();
-	});
-	const turn = (step: number) => {
-		page += step;
-		draw();
-		found.focus();
-	};
-	find(root, 'before').addEventListener('click', () => turn(-1));
-	find(root, 'next').addEventListener('click', () => turn(1));
-	undo.addEventListener('click', () => takeBack(own, back, undo, status, found));
+	find(root, 'choice').addEventListener('change', () => draw(true));
+	undo.addEventListener('click', () => takeBack(own, back, undo, status, paged.found));
 	onShow((now) => {
 		find(root, 'kept').textContent = m.kept(now.length);
 		draw();

@@ -146,7 +146,8 @@ export const sample: WebProjection = {
 				{ preference: 'favorite', direct: [to('item', '2')], candidates: [to('item', '2')], conditional: false, tags: null },
 				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true, tags: null }
 			],
-			progressions: [to('progression', '8')]
+			progressions: [to('progression', '8')],
+			speakersRead: true
 		},
 		{
 			type: 'quest',
@@ -156,6 +157,7 @@ export const sample: WebProjection = {
 			acceptCondition: 'not_read',
 			repeatRule: 'unknown',
 			errandGroup: { state: 'resolved', label: 2 },
+			speakers: [to('character', '3'), { state: 'unresolved' }],
 			objectives: [
 				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '1' } }], things: null, numbers: null, target: to('item', '1'), level: null, quantity: amount(6) },
 				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], things: null, numbers: null, target: { state: 'unresolved' }, level: null, quantity: unknown }
@@ -234,6 +236,7 @@ export const sample: WebProjection = {
 			id: '8',
 			progressionKind: 'character',
 			character: to('character', '3'),
+			holders: [to('character', '3')],
 			levels: [
 				{ level: 1, points: unknown, rewards: null, unlocks: [], quests: [] },
 				{

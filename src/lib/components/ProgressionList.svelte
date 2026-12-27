@@ -20,6 +20,7 @@
 			progressions.length > 0 ? m.pointsNote : '',
 			progressions.some((p) => p.levels.some((l) => rewardsOf(p, l))) ? m.systems.rawNote : '',
 			listed && progressions.some(isUnplaced) ? m.unplaced : '',
+			progressions.length > 0 && progressions.every((p) => p.holders === undefined) ? m.questMap.notInRelease(m.people.holders) : '',
 			// The page of a person says it above all its texts.
 			listed && hasGaps(page, levelTexts(progressions)) ? m.systems.template : ''
 		]

@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup } from '../../src/lib/records/backup.ts';
 import { changed, type OwnRecord } from '../../src/lib/records/model.ts';
-import { answersOf, chosenOf, shareOf, thingsOf, thingsWith, type Choice } from '../../src/lib/records/overview.ts';
+import { answersOf, chosenOf, openOf, shareOf, thingsOf, thingsWith, type Choice } from '../../src/lib/records/overview.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { readNames } from '../../src/lib/server/names.ts';
@@ -266,6 +266,11 @@ describe('what a reader has noted, among everything', () => {
 		expect(ids({ state: 'gone' })).toEqual(['item:99']);
 		expect(ids({ state: 'gone' }, null)).toEqual([]);
 		expect(ids({}, null)).toHaveLength(5);
+	});
+	it('I03V-T: has what was said no to and what nothing is noted about in two lists, each thing in at most one', () => {
+		const asked = [ref('3'), ref('1'), ref('2'), ref('4'), ref('2')];
+		expect(openOf(mine, 'owned', asked)).toEqual({ no: [ref('2')], none: [ref('3'), ref('4')] });
+		expect(openOf([], 'owned', asked)).toEqual({ no: [], none: [ref('3'), ref('1'), ref('2'), ref('4')] });
 	});
 	it('has things whose name is not shown, which are not gone, and in no share', () => {
 		const five = item('5', { owned: true });

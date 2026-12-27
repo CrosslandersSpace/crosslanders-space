@@ -39,6 +39,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
+import { giverRef, namedRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed, itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
@@ -259,6 +260,8 @@ const quests = object({
 	kind_name: optional(questKind),
 	giver: nullable(key),
 	giver_id: nullable(id),
+	giver_ref: giverRef,
+	speaker_refs: namedRefs,
 	states: optional(
 		object({
 			kind: oneOf(['unknown_code']),
@@ -289,6 +292,7 @@ const quests = object({
 			target_item: nullable(key),
 			target_item_id: nullable(id),
 			target_item_reference_state: idState,
+			target_refs: targetRefs,
 			progression: nullable(key),
 			level: nullable(count)
 		})
@@ -373,6 +377,7 @@ const progressions = object({
 	/** These two and `states.kind` are older; the next four replace them. */
 	character: nullable(key),
 	character_id: nullable(id),
+	holder_refs: namedRefs,
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */
