@@ -64,7 +64,16 @@ export const systemsEn = {
 		condition_types_not_understood: 'There are conditions, but what they mean has not been interpreted.',
 		no_condition: 'No condition is stated.',
 		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.',
-		completion_reference_unresolved: 'It also names something that could not be resolved.'
+		completion_reference_unresolved: 'It also names something that could not be resolved.',
+		no_dye_settings_in_client_config: 'The game files have no settings for dyeing it.',
+		no_default_dye_in_client_config: 'The game files name no dye that it has at first.',
+		tagged_no_dye: 'It has a tag against dyeing. What the game does with this tag is not confirmed.',
+		default_dye_without_accepted_dyes: 'It has a dye at first, but the game files do not say which dyes it takes.',
+		selection_rule_not_in_config: 'When which list is used is not in the game files.',
+		recipe_reward_label_without_recipe_reference: 'The reward only names it as a recipe. It does not say which recipe.',
+		listed_by_progression_level_condition_unconfirmed: 'A level lists this quest. Whether that is a condition to accept it is not confirmed.',
+		name_label_only_repeat_rule_unconfirmed: 'Only a name in the game files says so. No rule was found.',
+		period_label_only_refresh_time_unknown: 'Only a name in the game files says so. No time was found.'
 	},
 	/** In a line of its own a gap gets the full sentence, behind a title this short one. */
 	notStated: 'Not stated in the game files.',
@@ -103,7 +112,8 @@ export const systemsEn = {
 		house: 'House expansion',
 		resource: 'As a resource',
 		harvestSource: 'Gathering from it',
-		offering: 'As an offering'
+		offering: 'As an offering',
+		dye: 'Dyeing'
 	},
 	notes: {
 		building: 'Whether it can be built now is not confirmed.',
@@ -117,7 +127,8 @@ export const systemsEn = {
 		harvestSource:
 			'The tool is the one stated for the thing that is harvested. Which resources it gives, and which tool a resource needs, are not confirmed. Nor is whether or when it can be gathered from again.',
 		offering:
-			'Cost, amount and rewards are different numbers. They are not added up here, and the total that a beacon needs is not in the game files.'
+			'Cost, amount and rewards are different numbers. They are not added up here, and the total that a beacon needs is not in the game files.',
+		dye: 'What it looks like with a dye is not shown here.'
 	},
 	eachRarity: 'The game files have one entry for each of these rarities.',
 	surfaceNotRead: 'The surfaces that they can be put on were not read yet.',
@@ -248,7 +259,16 @@ export const systemsJa: SystemsMessages = {
 		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
 		no_condition: '条件の記載がありません。',
 		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。',
-		completion_reference_unresolved: 'ほかに、特定できていないものも指定されています。'
+		completion_reference_unresolved: 'ほかに、特定できていないものも指定されています。',
+		no_dye_settings_in_client_config: 'ゲームデータに染色の設定がありません。',
+		no_default_dye_in_client_config: '初期の染料の記載がありません。',
+		tagged_no_dye: '染色しないことを示すタグがあります。ゲーム内でどう扱われるかは未確認です。',
+		default_dye_without_accepted_dyes: '初期の染料はありますが、使える染料の記載がありません。',
+		selection_rule_not_in_config: 'どの一覧がいつ使われるかは、ゲームデータにありません。',
+		recipe_reward_label_without_recipe_reference: '報酬にはレシピとしての名前だけがあり、どのレシピかは示されていません。',
+		listed_by_progression_level_condition_unconfirmed: 'このクエストが載っているレベルがあります。受注条件かどうかは未確認です。',
+		name_label_only_repeat_rule_unconfirmed: 'ゲームデータ上の名前だけが根拠です。規則は見つかっていません。',
+		period_label_only_refresh_time_unknown: 'ゲームデータ上の名前だけが根拠です。時刻は見つかっていません。'
 	},
 	notStated: 'ゲームデータに記載がありません。',
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
@@ -283,7 +303,8 @@ export const systemsJa: SystemsMessages = {
 		house: '家の拡張',
 		resource: '資源としての分類',
 		harvestSource: '採取元として',
-		offering: '供物として'
+		offering: '供物として',
+		dye: '染色'
 	},
 	notes: {
 		building: '現在建てられるかどうかは未確認です。',
@@ -295,7 +316,8 @@ export const systemsJa: SystemsMessages = {
 		resource: '季節は資源を分けるための分類です。入手できる期間ではありません。見つかる場所は未確認です。',
 		harvestSource: '道具は、採取元に対して記載されているものです。得られる資源と、資源ごとに必要な道具は未確認です。再び採取できるか、いつできるかも未確認です。',
 		offering:
-			'費用・貢献の値・報酬は別々の数値です。ここでは合計していません。ビーコンに必要な合計はゲームデータにありません。'
+			'費用・貢献の値・報酬は別々の数値です。ここでは合計していません。ビーコンに必要な合計はゲームデータにありません。',
+		dye: '染色後の見た目は、このサイトでは示していません。'
 	},
 	eachRarity: 'ゲームデータには、レア度ごとに1件ずつ登録されています。',
 	surfaceNotRead: '設置できる面は、まだ読み取っていません。',

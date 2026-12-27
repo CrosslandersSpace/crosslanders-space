@@ -75,7 +75,7 @@ export const WITHHELD: Record<string, string> = {
 	progressions: 'without an ID',
 	reward_tables_without_a_public_owner: 'nothing that is published has them',
 	glossary_has_no_public_id: 'words of the game without a public ID',
-	label_not_used: 'names of tags that no record uses',
+	label_not_used: 'names of tags or speakers that no record needs',
 	name_of_the_progression_is_used: 'a festival has the name of its progression',
 	owner_not_published: 'their record is not in the package',
 	unknown_field: 'a kind of text that no page has a place for',

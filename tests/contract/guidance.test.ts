@@ -8,7 +8,7 @@ import { textProblem } from '../../tools/importer/project.ts';
 import { VERIFIED_SCHEMA } from '../../tools/importer/source.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
-import { withSystems } from '../fixtures/systems.ts';
+import { claim, withSystems } from '../fixtures/systems.ts';
 
 /** The base of the fixtures has two languages and the fields of an older export. */
 const EXPECTED = ['missing_locale', 'field_in_no_record', 'dataset_not_in_this_schema'];
@@ -134,6 +134,57 @@ describe('landmarks, tournaments, tutorials and announcements', () => {
 		expect(own.map((t) => 'text' in t && t.text)).toEqual(['Mill of [filled in by the game]']);
 		expect(report.withheldTexts).not.toHaveProperty('unfilled_placeholder');
 		expect(JSON.stringify(projection)).not.toContain('IntOwner');
+	});
+});
+
+/** What exports say about them since schema 65. */
+function withOrigins(f: Fixture): void {
+	withGuidance(f);
+	at(f, 'tutorials').features = claim('candidate', { named_kinds: ['input_action', 'ui_element'] }, ['feature_link_not_given']);
+	Object.assign(at(f, 'announcements'), {
+		regions: claim('not_observed', { values: null }, ['region_not_in_config']),
+		period: claim('not_observed', { start: null, end: null }, ['period_not_in_config']),
+		source: claim('confirmed_source', { source_kind: 'client_definition' }, ['other_notice_not_in_config'])
+	});
+}
+const numbered = (f: Fixture) => {
+	at(f, 'announcements').period = claim('unknown', { start: null, end: null }, ['raw_number_not_read']);
+	at(f, 'announcements').states.period = 'not_read';
+};
+
+describe('region, period and origin of an announcement, and what a tutorial explains', () => {
+	it('are read, and no kind of a named thing is taken over', async () => {
+		const { report, projection, codes, entity } = await load(undefined, withOrigins);
+		expect(report.status).toBe('accepted');
+		expect(codes).toEqual([same]);
+		expect(entity('announcement', '85')).toMatchObject({ origin: 'client_definition', region: 'not_given', period: 'not_given' });
+		expect(entity('tutorial', '84')).toMatchObject({ feature: 'not_given' });
+		expect(JSON.stringify(projection)).not.toMatch(/input_action|ui_element/);
+		expect(() => assertPublic(projection!)).not.toThrow();
+	});
+	it('keep a number that nobody has interpreted as that, and not as a period', async () => {
+		const { report, codes, entity } = await load(numbered, withOrigins);
+		expect(report.status).toBe('accepted');
+		expect(codes).toEqual([same]);
+		expect(entity('announcement', '85')).toMatchObject({ region: 'not_given', period: 'not_read' });
+	});
+	it('are no statement when an export does not have them', async () => {
+		const { entity } = await load();
+		expect(entity('tutorial', '84')).not.toHaveProperty('feature');
+		expect(entity('announcement', '85')).toMatchObject({ region: 'not_given', period: 'not_given' });
+	});
+	it.each<[string, string, string, (f: Fixture) => void]>([
+		['a period', 'held', 'unknown_value', (f) => (at(f, 'announcements').period = claim('confirmed_source', { start: 5, end: 6 }))],
+		['a region', 'held', 'unknown_value', (f) => (at(f, 'announcements').regions = claim('confirmed_source', { values: ['int_region'] }))],
+		['another origin', 'held', 'unknown_value', (f) => (at(f, 'announcements').source.source_kind = 'int_new')],
+		['a new kind of a named thing', 'held', 'unknown_value', (f) => at(f, 'tutorials').features.named_kinds.push('int_new')],
+		['a confirmed link to a function', 'held', 'candidate_stated_as_confirmed', (f) => (at(f, 'tutorials').features.state = 'confirmed_source')],
+		['two states that disagree', 'rejected', 'value_contradicts_its_state', (f) => (at(f, 'announcements').states.period = 'not_read')]
+	])('%s: the package is %s', async (_, status, code, change) => {
+		const { report, projection } = await load(change, withOrigins);
+		expect(report.status).toBe(status);
+		expect(projection).toBeNull();
+		expect(report.issues.map((i) => i.code)).toContain(code);
 	});
 });
 

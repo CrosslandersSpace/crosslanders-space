@@ -2,7 +2,6 @@
 import {
 	ASSET_KINDS,
 	AXIS_BASES,
-	CLAIM_STATES,
 	EMPTY_CLAIM_STATES,
 	PHASES,
 	PLAYS,
@@ -11,9 +10,10 @@ import {
 	SURFACES,
 	SURFACE_STATES
 } from '../../src/lib/contracts/systems.ts';
-import { ACQUISITION_METHODS, LABEL_GAPS, TAG_ROLES, VIA_KINDS } from '../../src/lib/contracts/web.ts';
+import { ACQUISITION_METHODS, VIA_KINDS } from '../../src/lib/contracts/web.ts';
 import {
 	count,
+	flag,
 	id,
 	ignored,
 	int,
@@ -26,44 +26,13 @@ import {
 	type Decoded,
 	type Decoder
 } from './decode.ts';
+import { claimed, itemRef, referenceState, tag, thing } from './claim-source.ts';
+import { itemDye } from './details-source.ts';
 import { Rejected } from './problems.ts';
 
-/**
- * A value with its state. `not_recorded` is not among the states: it holds the package. The fields
- * of the value are all null when there is none; `systems.ts` checks that.
- */
-export const claimed = <S extends Record<string, Decoder<unknown>>>(shape: S) =>
-	object({
-		state: oneOf([...CLAIM_STATES, ...EMPTY_CLAIM_STATES]),
-		reasons: list(key),
-		/** Whether the original value was understood. For display there is `reference_state`. */
-		references: oneOf(['resolved', 'unresolved', 'not_applicable']),
-		...shape
-	});
-
-const flag: Decoder<boolean> = (v, at, ctx) => {
-	if (typeof v !== 'boolean') throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
-	return v;
-};
-
-export const referenceState = oneOf(['resolved', 'unavailable', 'unresolved']);
-const itemRef = object({ item_id: nullable(id), reference_state: referenceState });
 const recipientRef = { recipient_id: nullable(id), reference_state: referenceState };
-const tagState = oneOf(['resolved', ...LABEL_GAPS]);
-const tag = {
-	reference_state: tagState,
-	tag: nullable(key),
-	/** Which tag it is, if it has no text. Absent in older exports. */
-	target_ref: optional(object({ dataset: key, id: key }))
-};
 const tagRefs = nullable(list(object(tag)));
 
-export const thing = {
-	item_id: nullable(id),
-	reference_state: nullable(referenceState),
-	choice: nullable(list(itemRef)),
-	tag_refs: list(object({ role: oneOf(TAG_ROLES), ...tag }))
-};
 const cost = object({ ...thing, quantity: nullable(count) });
 export const entry = object({ ...thing, entry_quantity: nullable(count) });
 const options = nullable(list(list(cost)));
@@ -176,7 +145,8 @@ export const itemSystems = {
 				purchase_options: options
 			})
 		)
-	)
+	),
+	dye: itemDye
 };
 
 const variants = <S extends Record<string, Decoder<unknown>>>(shape: S) =>

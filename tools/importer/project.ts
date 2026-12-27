@@ -43,6 +43,7 @@ import {
 	type ValueTargetSource
 } from './source.ts';
 import { claimReader, type Resolver } from './claims.ts';
+import { projectDetails } from './details.ts';
 import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
@@ -108,6 +109,14 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 	if (/\{[^{}]*\}/.test(text) || hasFormat(text)) return 'unfilled_placeholder';
 	return null;
 }
+
+/** What such a text is known by here. No tag has a name of this form. null: it is a text of another kind. */
+const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
+	dataset === 'speakers' && field === 'text'
+		? `speakers|${id}`
+		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
+			? `state|${key}`
+			: null;
 
 type TextTarget = { ref: EntityRef; part: TextRow['part'] };
 
@@ -190,7 +199,7 @@ export function project(
 		return target;
 	};
 
-	const refs = namedReader(byIdState, problems);
+	const refs = namedReader(byIdState, problems, (speaker) => wordRef(`speakers|${speaker}`));
 
 	const linked = ({
 		reference_state: state,
@@ -230,8 +239,14 @@ export function project(
 		ids == null ? null : ids.map((id) => stated('resolved', id, where, 'item'));
 
 	const available = new Set<string>();
+	/** Texts that belong to no public ID and are no tags: what a dialogue calls a speaker, and what is said about a state. */
+	const loose = new Set<string>();
 	for (const list of texts.values())
-		for (const t of list) available.add(`${t.dataset}|${t.id}|${t.field}`);
+		for (const t of list) {
+			available.add(`${t.dataset}|${t.id}|${t.field}`);
+			const word = looseText(t);
+			if (word) loose.add(word);
+		}
 
 	/** Internal tag → number of its label in this release. */
 	const labelNumbers = new Map<string, number>();
@@ -240,6 +255,7 @@ export function project(
 		labelNumbers.set(tag, label);
 		return label;
 	};
+	const wordRef = (word: string): LabelRef => (loose.has(word) ? { state: 'resolved', label: numberOf(word) } : { state: 'no_text' });
 	/** `target`: what it is, although no language has a text for it. */
 	const labelRef = (state: LabelRef['state'], tag: string | null, where: string, target?: TargetRef): LabelRef => {
 		if (target && state !== 'no_text') throw new Rejected('reference_contradicts_its_state', where);
@@ -406,7 +422,8 @@ export function project(
 		typeOf: (id) => types.get(id),
 		problems
 	};
-	const systems = projectSystems(source, resolver);
+	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
+	const systems = projectSystems(source, resolver, details.dye);
 	const { claim, given } = claimReader(resolver);
 	const guidance = projectGuidance(source, resolver);
 
@@ -494,7 +511,8 @@ export function project(
 						// With the older field both sides must name each other: it could attach a wrong one.
 						(p.character_ref !== undefined || character.progressions.includes(p.name))
 				)
-				.map((p) => progressionTarget(p.name, 'progressions[].character_ref'))
+				.map((p) => progressionTarget(p.name, 'progressions[].character_ref')),
+			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) })
 		});
 	}
 
@@ -612,6 +630,7 @@ export function project(
 						level: p.level
 					})),
 			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
+			...details.quest(quest),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
 			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
 		});
@@ -651,6 +670,7 @@ export function project(
 			id: String(p.id),
 			progressionKind: progressionKind(p),
 			character,
+			...(p.status_messages !== undefined && { stateTexts: p.status_messages && details.stateTexts(p.status_messages) }),
 			...(p.holder_refs && { holders: refs.holders(p.holder_refs, character) ?? [] }),
 			levels: p.levels.map((l) => ({
 				level: l.level,
@@ -775,6 +795,7 @@ export function project(
 
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];
+	const labelled = new Set<string>();
 	const kinds: KindRow[] = [];
 	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
 	const templates: TemplateRow[] = [];
@@ -796,7 +817,7 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title');
+			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers';
 			const plain = plainText(t.text, locale);
 			const one = isName ? nameOfOne(plain) : null;
 			const clean = one === null ? plain : showGaps(one, locale);
@@ -824,11 +845,16 @@ export function project(
 				else kinds.push({ questKind, locale, text: clean });
 				continue;
 			}
-			if (t.dataset === 'tags' && t.field === 'name') {
-				const label = labelNumbers.get(t.id);
+			const labelKey = looseText(t) ?? (t.dataset === 'tags' && t.field === 'name' ? t.id : null);
+			if (labelKey !== null) {
+				const label = labelNumbers.get(labelKey);
 				if (label === undefined) withhold('label_not_used');
 				else if (problem) withhold(problem);
-				else labels.push({ label, locale, text: clean });
+				// One text can stand at several levels.
+				else if (!labelled.has(`${label}|${locale}`)) {
+					labelled.add(`${label}|${locale}`);
+					labels.push({ label, locale, text: clean });
+				}
 				continue;
 			}
 			const message = t.dataset === 'tutorials' ? guidance.message(t.id, t.field) : undefined;

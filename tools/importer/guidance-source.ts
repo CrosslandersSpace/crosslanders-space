@@ -2,14 +2,10 @@
 import { DIFFERENCES, PLACE_KINDS } from '../../src/lib/contracts/guidance.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
-import { count, id, ignored, key, list, nullable, object, oneOf, type Decoded, type Decoder } from './decode.ts';
-import { Rejected } from './problems.ts';
-import { claimed, entry, thing } from './systems-source.ts';
+import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
+import { claimed, thing } from './claim-source.ts';
+import { entry } from './systems-source.ts';
 
-const flag: Decoder<boolean> = (v, at, ctx) => {
-	if (typeof v !== 'boolean') throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
-	return v;
-};
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
 const nothingYet: Decoder<null> = (v, at, ctx) => {
 	if (v !== null) ctx.problems.hold('unknown_value', at);
@@ -17,6 +13,8 @@ const nothingYet: Decoder<null> = (v, at, ctx) => {
 };
 const notRead = oneOf(['not_read']);
 const notGiven = oneOf(['not_given']);
+/** `not_read`: there is a number that nobody has interpreted. */
+const silentOrNotRead = oneOf(['not_given', 'not_read']);
 
 const name = claimed({ name_key: nullable(key), languages_without_text: nullable(list(oneOf(LOCALES))) });
 /** Which texts have gaps or symbols. The texts themselves show that. */
@@ -77,17 +75,22 @@ export const guidanceDatasets = {
 			steps: nothingYet
 		}),
 		display_conditions: claimed({ conditions_state: nullable(oneOf(['given_not_understood'])) }),
+		/** The kinds of things that the tutorial names. Never which function of the game it explains. */
+		features: optional(claimed({ named_kinds: nullable(list(oneOf(['ui_element', 'input_action', 'in_condition']))) })),
 		templates,
 		states: object({ input_kinds: oneOf(['inferred_from_key_names']), player_group: notGiven })
 	}),
 	announcements: object({
 		id,
 		text: claimed({ title_key: nullable(key), description_key: nullable(key), button_key: nullable(key) }),
+		regions: optional(claimed({ values: nothingYet })),
+		period: optional(claimed({ start: nothingYet, end: nothingYet })),
+		source: optional(claimed({ source_kind: nullable(oneOf(['client_definition'])) })),
 		templates,
 		states: object({
 			origin: oneOf(['client_definition']),
-			region: notGiven,
-			period: notGiven,
+			region: silentOrNotRead,
+			period: silentOrNotRead,
 			currently_shown: notGiven
 		})
 	})

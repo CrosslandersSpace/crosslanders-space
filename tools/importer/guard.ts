@@ -1,3 +1,4 @@
+import * as details from '../../src/lib/contracts/details.ts';
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
@@ -44,6 +45,8 @@ const WORDS = new Set<string>([
 	...systems.PHASES,
 	...systems.RESOURCE_GROUPS,
 	...systems.RECIPIENT_KINDS,
+	...details.PERIODS,
+	...details.ACCEPT_BASES,
 	...guidance.PLACE_KINDS,
 	...guidance.DIFFERENCES,
 	...guidance.INPUTS,

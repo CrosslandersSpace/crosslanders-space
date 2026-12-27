@@ -58,7 +58,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 - A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
 - A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
 - A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
-- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again. Before 18 it knows neither who speaks in a quest nor who the settings for gifts name.
+- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again. Before 18 it knows neither who speaks in a quest nor who the settings for gifts name. Before 19 it has none of the facts under "Dyes, gifts, states and candidates". Before 20 it has no links from a dye to the items that have it at first, and none from an item to the quests with its recipe as a reward.
 
 ## Search
 
@@ -92,7 +92,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - A connection has a kind and a direction, both said in words: needed for completion, step of a guidance, the story goes on, listed at a level. One of a kind that the site does not know is shown as such. None of them is a condition to accept a quest.
 - The page of a quest shows its connections in both directions. Each is stated once, by one of the two; the other end is found like every link back, in `game.reference`.
 - A guidance joins its quest with each of its steps, never the steps with each other. It only points to them: on the map its lines have a ring at the quest that it points to and no arrowhead, and they move no quest into another column. An arrowhead is only for what needs another quest or leads on in the story. A stage that names no quest stays in view. Words about days (`calendarGuidance`) are wording only: they join no quests and are no number of days. They and the levels are never drawn, only said on the page of the quest; the page of the levels names the quests of each level.
-- Who speaks in the texts of a quest (`speakers`) is no statement about who gives it. The two stand apart, on the page of the quest and on that of the person. A speaker that is not known is counted.
+- Who speaks in the texts of a quest (`speakers`) is no statement about who gives it. The two stand apart, on the page of the quest and on that of the person. A speaker that is not known is counted. Where a dialogue calls a speaker something else than the name of the record (`words`), the page shows that word beside the link and says that it is the name in the text: it never becomes the name of the record, and a record without a name stays without one.
 - The later references for the giver and the targets (`tools/importer/named-refs.ts`) say what older fields say in part. A page has one of them. If they name different things, the package is held.
 - Who the settings for gifts name for a progression (`holders`) is shown only besides its person, and called no more than that.
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
@@ -139,10 +139,21 @@ Buildings, placement, footprints, mounts, emotes, houses, resources, places to g
 - A footprint is in cells of the placement grid, not the size of the model. Which number is which direction is not verified in the game.
 - A season is a classification, not a period. A tool is a setting of the thing that is harvested, not a need of a resource.
 - No file states how a single mount moves (`mount[].movement`). The page says so, and that it is not confirmed whether they differ; never read the gap as "all the same". `not_recorded` is a mount or a version that nobody looked at, and is shown as nothing. A value there would be news and holds the package.
-- An emote shows how it plays and the lengths of its parts, from the first export that has them (schema 62, not verified yet), as values of the files that nobody checked in the game. Left out on purpose: whether it follows the music, the number of persons, and what a mount says about its files. None of it tells how something looks.
+- An emote shows how it plays and the lengths of its parts, from the first export that has them (schema 62), as values of the files that nobody checked in the game. Left out on purpose: whether it follows the music, the number of persons, and what a mount says about its files. None of it tells how something looks.
 - The number of a reward entry is raw: it is never shown as an amount. The numbers of an offering are never added up.
 - The description of a role has gaps that nobody can fill: it is a template, and the page says so.
 - The lists come from the same source as the page around them, so a list of the sample cannot stand beside a real release.
+
+### Dyes, gifts, states and candidates
+
+Facts that later exports add to records (`src/lib/contracts/details.ts`, `tools/importer/details.ts`). They are claims like those above.
+
+- An item without dye settings, or with a tag about dyeing, is never called undyeable: the page gives the reason and says that it is open. An item without the field `dye` gets no sentence at all. What the numbers of the parts mean is not confirmed.
+- The experience for gifts is a table of numbers of the files. How they combine and what the server gives is not confirmed, so nothing is calculated from them.
+- The texts about the state of a progression are shown by list and level. Which list is used when is not confirmed, and none says how things are now. The raw number beside them is not taken over; one that is not 1 to 4 holds the package, because it was read wrongly.
+- That a level lists a quest, a word such as "daily" in a name, and the label of a recipe are candidates of a quest. The condition, the rule and the time stay "not confirmed"; a value there would be news and holds the package.
+- The page of a dye lists the items that have it at first, and the page of an item the quests that have its recipe as a reward (`default_dye`, `recipe_unlock` in `references.ts`), the second as candidates.
+- The texts about a state and the words for speakers have no public ID. They are rows of `labels`, numbered for one release.
 
 ## Narrowing lists
 
@@ -185,9 +196,10 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 | --- | --- | --- |
 | tournament | G10 | Entry and rewards are candidates, quantities raw, the kind of a place inferred. Same titles are told apart by number and by what differs |
 | landmark | G11 | Location, discovery and facilities were not read |
-| tutorial | G13 | Texts by step and input. Description and hint cannot be told apart; there are conditions that nobody understands |
-| announcement | G15 | Texts of the client, not the current announcements of the official site. No region and no period |
+| tutorial | G13 | Texts by step and input. Description and hint cannot be told apart; there are conditions that have not been interpreted. For whom it is and which function it explains are not stated |
+| announcement | G15 | Texts of the client, not the current announcements of the official site. No region; the period is not confirmed |
 
+- `period` of an announcement is `not_read` when there is a number that nobody has interpreted. The page says that, and never that it is a period. The number is not in the export. A value for a region, a start or an end would be news and holds the package. What kinds of things a tutorial names (`features.named_kinds`) is checked and not taken over: it names no function of the game.
 - The symbol of a button in a text (any element whose name ends in `icon`) becomes a marker such as `[button]` in the language of the text (`tools/importer/markup.ts`). It never names the button, and its path is dropped. Styles and other pictures leave nothing. A text with a damaged element is withheld, and the guard refuses any element or path.
 - Every text with a gap is a template: a description as well as a hint. Its page shows the gap and says once what it is. A text that stays out is unfinished, internal or damaged; if no language can show it, the record has its field in `withheld`, and the page says that it is not confirmed.
 - The description of a level is a text of the game: what it says about unlocking becomes no condition. If all levels of a progression have the same one, it is said once. A gift hint is no preference, and no item is linked to it.

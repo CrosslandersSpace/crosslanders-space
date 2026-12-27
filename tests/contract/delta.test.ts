@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { REFUSED_DELTA } from '../../tools/importer/explain.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { deltaOf, state, withPackages } from '../fixtures/delta.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
+import { noFirst, withDetails } from '../fixtures/details.ts';
 import type { Fixture } from '../fixtures/package.ts';
 
 type Change = (f: Fixture) => void;
@@ -69,6 +71,22 @@ describe('a list of changes ends as the full package', () => {
 		expect(result.report.delta!.steps).toMatchObject([step]);
 	});
 
+	it('with another first dye and another recipe as a reward, and the links back follow', async () => {
+		const other: Change = (f) => {
+			const dyeOf = (id: number) => f.datasets.items!.find((r) => r.id === id)!.dye[0];
+			dyeOf(13).default_dye = dyeOf(12).default_dye;
+			dyeOf(12).default_dye = noFirst();
+			f.datasets.quests!.find((r) => r.id === 31)!.recipe_unlock.entries[0].item_id = 13;
+		};
+		const links = (p: Result['projection']) =>
+			referencesOf(p!.entities).filter((r) => r.kind === 'default_dye' || r.kind === 'recipe_unlock').map((r) => [r.kind, r.from.id, r.to.id]);
+		const base = state(1, 'a', withDetails);
+		const result = await run([base, state(2, 'b', all(withDetails, other))]);
+		expectEqual(result);
+		expect(result.report.delta!.steps).toMatchObject([{ added: 0, changed: 3, removed: 0 }]);
+		expect(links(result.projection)).toEqual([['default_dye', '13', '11'], ['recipe_unlock', '31', '13']]);
+	});
+
 	it('with a record that is said to be changed because it was there long before', async () => {
 		const result = await run([state(2, 'a', noStranger), state(3, 'b')], (delta) => {
 			for (const c of delta.changes!) if (c.id === '22') c.change = 'changed';
@@ -79,13 +97,17 @@ describe('a list of changes ends as the full package', () => {
 
 	it('also if it names its base and has a digest, without a warning for them', async () => {
 		const states = [state(1, 'a'), state(2, 'b', all(newItem, higherStack))] as const;
-		states.forEach((f) => (f.manifest.state_sha256 = 'f'.repeat(64)));
+		states.forEach((f) => {
+			f.manifest.state_sha256 = 'f'.repeat(64);
+			f.validation.left_out_records = { reason: 'no_crosslanders_id', attributes: { int_attribute: 3 } };
+		});
 		const result = await run([...states], (delta, full) => {
 			delta.manifest.base_release_keys = ['0'.repeat(64), 'a'.repeat(64)];
 			full.manifest.base_release_keys = null;
 		});
 		expectEqual(result);
 		expect(result.report.issues.filter((i) => i.where?.startsWith('manifest'))).toEqual([]);
+		expect(result.report.issues.map((i) => i.code)).not.toContain('unknown_field');
 	});
 
 	it('and never fills a lost text from the old one', async () => {

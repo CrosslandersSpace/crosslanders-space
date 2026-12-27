@@ -1,11 +1,15 @@
 /** A list of changes against a store: it needs the release it begins with, and touches nothing that is public. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { Release } from '../../tools/importer/releases.ts';
 import type { Pointer } from '../../tools/importer/store.ts';
 import { command, done, killedAt } from '../fixtures/commands.ts';
-import { as, asOwner, emptyDatabase, listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fixtures/database.ts';
+import { as, asOwner, emptyDatabase, listen, loginFor, NATIVE, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { deltaOf, state, withPackages } from '../fixtures/delta.ts';
+import { noFirst, withDetails } from '../fixtures/details.ts';
 import type { Fixture } from '../fixtures/package.ts';
+import { elements } from '../fixtures/html.ts';
+import { openPage } from '../fixtures/pages.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
 
 let db: TestDatabase;
@@ -181,6 +185,67 @@ describe('a list of changes', () => {
 			await done(operator, 'restore-record', withdrawal, '--reason', 'test', '--key', 'item/11');
 			expect(await visible()).toBe(1);
 			expect(await words('public')).toContainEqual({ field: 'name', text: 'Another pebble', withdrawn: false });
+		});
+	}, 120_000);
+
+	it('brings other links of a dye and of a recipe, and none to or from what is withdrawn', async () => {
+		const [from, to] = [state(1, 'a', withDetails), state(2, 'b', (f) => {
+			withDetails(f);
+			const dyeOf = (id: number) => f.datasets.items!.find((r) => r.id === id)!.dye[0];
+			dyeOf(13).default_dye = dyeOf(12).default_dye;
+			// The part of the lamp keeps no dye either.
+			dyeOf(12).default_dye = noFirst();
+			f.datasets.quests!.find((r) => r.id === 31)!.recipe_unlock.entries[0].item_id = 13;
+		})];
+		/** As a visitor of the site. */
+		const links = async () => {
+			await as(db, 'anon');
+			try {
+				return (await db.query<{ link: string }>(`select concat_ws(' ', kind, from_id, to_id) as link from game.reference where kind in ('default_dye', 'recipe_unlock') order by 1`)).rows.map((r) => r.link);
+			} finally {
+				await asOwner(db);
+			}
+		};
+		/** Where the pages of all of them lead to. */
+		const pages = { 'item/11': '/en/items/11', 'item/13': '/en/items/13', 'quest/31': '/en/guide/tasks/31' };
+		const leadTo = async (record: keyof typeof pages) => {
+			const found: string[] = [];
+			for (const [other, path] of Object.entries(pages)) {
+				if (other === record) continue;
+				// One for each request. An open one would leave its role on the only connection.
+				const reader = createStoreReader(async () => visitor(db));
+				const { body, status } = await openPage(path, reader).finally(() => reader.close());
+				expect(status, path).toBe(200);
+				if (elements(body, 'main').flatMap((e) => elements(e, 'a')).some((a) => a.attributes.href === pages[record])) found.push(other);
+			}
+			return found;
+		};
+		await withPackages([from, deltaOf(from, to), to], async (base, delta, full) => {
+			await done(importer, 'load', base!);
+			await done(operator, 'approve', '1', '--key', BASE);
+			await done(operator, 'publish', '1', '--channel', 'public', '--generation', '0', '--key', BASE);
+			expect(await links()).toEqual(['default_dye 12 11', 'recipe_unlock 31 12']);
+			await done(importer, 'load', delta!, '--onto', base!, '--control', full!);
+			await expectContent(full!);
+			await done(operator, 'approve', '2', '--key', DELTA);
+			await done(operator, 'publish', '2', '--channel', 'public', '--generation', '1', '--key', DELTA);
+			const all = ['default_dye 13 11', 'recipe_unlock 31 13'];
+			expect(await links()).toEqual(all);
+			await done(operator, 'rollback', '1', '--channel', 'public', '--generation', '2', '--key', BASE);
+
+			let withdrawal = 0;
+			for (const [record, left, by] of [['item/11', [all[1]], ['item/13', 'quest/31']], ['item/13', [], ['item/11', 'quest/31']], ['quest/31', [all[0]], ['item/13']]] as const) {
+				// Withdrawn while the old release is public, and still so in the new one.
+				await done(operator, 'withdraw-record', record, '--reason', 'test', '--key', record);
+				const { generation } = (await list()).channels.public;
+				await done(operator, 'rollback', '2', '--channel', 'public', '--generation', generation, '--key', DELTA);
+				expect(await links(), record).toEqual(left);
+				expect(await leadTo(record), record).toEqual([]);
+				await done(operator, 'restore-record', String(++withdrawal), '--reason', 'test', '--key', record);
+				expect(await links(), record).toEqual(all);
+				expect(await leadTo(record), record).toEqual(by);
+				await done(operator, 'rollback', '1', '--channel', 'public', '--generation', String(Number(generation) + 1), '--key', BASE);
+			}
 		});
 	}, 120_000);
 

@@ -6,6 +6,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
+	import DyeFacts from './DyeFacts.svelte';
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
 	import PlacementFacts from './PlacementFacts.svelte';
@@ -63,6 +64,7 @@
 	/** A general note is for something that is there. */
 	const noteOf = (system: (typeof ITEM_SYSTEMS)[number]) => {
 		if ((system === 'placement' || system === 'footprint') && !systems[system]?.value) return null;
+		if (system === 'dye') return systems.dye!.some((d) => d.dyeing.value) ? m.notes.dye : null;
 		if (system !== 'offering') return m.notes[system];
 		return systems.offering!.some(
 			(o) => o.recipients.value?.kinds.includes('beacon') || o.cost?.value || o.contribution?.value?.rewards
@@ -189,6 +191,11 @@
 		{#each systems.offering! as o, i (i)}
 			{@render which(systems.offering!, i)}
 			<OfferingFacts offering={o} {giftsBelow} {page} />
+		{/each}
+	{:else if system === 'dye'}
+		{#each systems.dye! as d, i (i)}
+			{@render which(systems.dye!, i)}
+			<DyeFacts dye={d} {page} />
 		{/each}
 	{/if}
 	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}

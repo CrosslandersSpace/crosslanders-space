@@ -48,6 +48,7 @@
 				<TutorialTexts {record} listed said={texts} {page} />
 			{:else if record.type === 'announcement'}
 				<RecordText of={record} field="description" named={record.text.value?.description ?? false} {page} />
+				{#if record.region === 'not_read' || record.period === 'not_read'}<p class="unknown">{m.numberNotRead}</p>{/if}
 			{/if}
 		</section>
 	{/each}

@@ -47,8 +47,11 @@ export const guidanceEn = {
 	hint: 'Hint',
 	conditions: 'When it is shown',
 	playerGroup: 'which players it is for',
+	feature: 'which function of the game it explains',
 	announcements:
-		'Texts that are stored in the game. They are not the current announcements of the official site. The game files do not state the region, the period, or whether one of them is shown now.',
+		'Texts that are stored in the game. They are not the current announcements of the official site. The game files do not state the region or whether one of them is shown now. The period is not confirmed.',
+	/** Of one announcement. */
+	numberNotRead: 'A number of this announcement has not been interpreted. Whether it stands for a region or a period is not confirmed.',
 	buttonText: 'Text on the button',
 	noText: 'There is a text, but it cannot be shown.'
 };
@@ -93,8 +96,10 @@ export const guidanceJa: GuidanceMessages = {
 	hint: 'ヒント',
 	conditions: '表示される条件',
 	playerGroup: '対象のプレイヤー',
+	feature: '説明している機能',
 	announcements:
-		'ゲーム内に保存されている文面です。公式サイトの現在の告知ではありません。地域・期間・現在表示されているかどうかは、ゲームデータに記載がありません。',
+		'ゲーム内に保存されている文面です。公式サイトの現在の告知ではありません。地域と、現在表示されているかどうかは、ゲームデータに記載がありません。期間は未確認です。',
+	numberNotRead: 'この告知には、解釈できていない数値があります。地域や期間を表すかどうかは未確認です。',
 	buttonText: 'ボタンの文字',
 	noText: '文章はありますが、表示できません。'
 };

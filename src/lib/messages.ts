@@ -1,5 +1,6 @@
 import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
+import { detailsEn, detailsJa } from './messages-details.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
@@ -54,6 +55,7 @@ const en = {
 	filter: filterEn,
 	item: itemEn,
 	people: peopleEn,
+	details: detailsEn,
 	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
@@ -190,6 +192,8 @@ const en = {
 		unknown_relation: questsEn.relation.unknown.to,
 		recipe: 'Material in these recipes',
 		building: 'Material for these buildings',
+		default_dye: 'Items that have this dye at first',
+		recipe_unlock: 'Quests with its recipe as a reward',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
@@ -374,6 +378,7 @@ const ja: Messages = {
 	filter: filterJa,
 	item: itemJa,
 	people: peopleJa,
+	details: detailsJa,
 	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
@@ -500,6 +505,8 @@ const ja: Messages = {
 		unknown_relation: questsJa.relation.unknown.to,
 		recipe: '材料に使うレシピ',
 		building: '材料に使う建築物',
+		default_dye: '初期の染料として設定されているアイテム',
+		recipe_unlock: 'このアイテムのレシピが報酬のクエスト',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',

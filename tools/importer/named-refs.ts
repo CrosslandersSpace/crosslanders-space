@@ -2,8 +2,9 @@
  * Who gives a quest, what its objectives name, who speaks in its texts, and whose progression it is by the settings
  * for gifts. Later exports have these references beside older fields that say a part of the same.
  */
-import type { EntityType, Target } from '../../src/lib/contracts/web.ts';
-import { id, key, list, nullable, object, oneOf, optional, type Decoder } from './decode.ts';
+import type { Speaker } from '../../src/lib/contracts/details.ts';
+import type { EntityType, LabelRef, Target } from '../../src/lib/contracts/web.ts';
+import { flag, id, key, list, nullable, object, oneOf, optional, type Decoder } from './decode.ts';
 import { Rejected, type Problems } from './problems.ts';
 
 const TYPES = ['character', 'item', 'quest'] as const;
@@ -33,13 +34,20 @@ const read =
 /** All of them are absent in older exports. */
 export const giverRef = optional(nullable(namedRef));
 export const namedRefs = optional(read(list(namedRef)));
+/** `labels`: the texts of the game that name the speaker in the dialogue, each with whether it is the name of the record. */
+const speakerRef = object({
+	...fields,
+	labels: optional(list(object({ ref: object({ dataset: oneOf(['speakers']), id: key, field: oneOf(['text']) }), same_key_as_name: flag })))
+});
+type SpeakerRef = ReturnType<typeof speakerRef>;
+export const speakerRefs = optional(read(list(speakerRef)));
 export const targetRefs = optional(read(list(object({ ...fields, slot: oneOf(['character', 'target']), relation: oneOf(['is', 'one_of']) }))));
 type TargetRefs = ReturnType<typeof targetRefs>;
 
 type ById = (state: 'resolved' | 'unavailable' | 'unresolved', id: number | null, named: boolean, where: string, ...allowed: EntityType[]) => Target;
 
 /** What this file needs of `project.ts`: `byId` checks that a state and an ID agree and that the package has the record. */
-export function namedReader(byId: ById, problems: Problems) {
+export function namedReader(byId: ById, problems: Problems, wordOf: (speaker: string) => LabelRef) {
 	const target = ({ type, reference_state: state, ref, target_ref: nameless }: NamedRef, where: string, ...allowed: EntityType[]): Target => {
 		if ((state === 'resolved') !== (ref !== null) || (state === 'no_text') !== (nameless !== undefined))
 			throw new Rejected('reference_contradicts_its_state', where);
@@ -79,9 +87,19 @@ export function namedReader(byId: ById, problems: Problems) {
 			return later;
 		},
 		/** Each once; one that is not known stays an entry of its own. */
-		speakers: (refs: NamedRef[] | undefined) => {
+		speakers: (refs: SpeakerRef[] | undefined) => {
 			const where = 'quests[].speaker_refs[]';
-			return refs?.map((r) => target(r, where, 'character', 'item')).filter((t, i, all) => t.state !== 'resolved' || all.findIndex((o) => same(o, t)) === i);
+			const all = refs?.map((r) => ({
+				target: target(r, where, 'character', 'item'),
+				// The name of the record is shown for it already.
+				words: (r.labels ?? []).filter((l) => !l.same_key_as_name).map((l) => l.ref.id)
+			}));
+			return all?.flatMap(({ target: t, words }, i): Speaker[] => {
+				const others = t.state === 'resolved' ? all.filter((o) => same(o.target, t)) : [];
+				if (others.length > 0 && others[0] !== all[i]) return [];
+				const own = [...new Set([...words, ...others.flatMap((o) => o.words)])];
+				return [{ ...t, ...(own.length > 0 && { words: own.map(wordOf) }) }];
+			});
 		},
 		holders: (refs: NamedRef[] | undefined, character: { state: string } | Target) => {
 			const where = 'progressions[].holder_refs[]';

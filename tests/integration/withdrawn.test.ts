@@ -402,6 +402,25 @@ describe('the pages', () => {
 		expect(left.html).not.toMatch(new RegExp(`/items/${building.id}(?!\\d)`));
 	});
 
+	it('of a dye and of a recipe as a reward have no link to a withdrawn thing, on either side', async () => {
+		await publish({ ...sample, release: { gameVersion: '1.0' } });
+		const [dye, dyed, quest] = ['/en/items/1', '/en/items/2', '/en/guide/tasks/4'];
+		const links = async (path: string, to: string) => (await ask(path)).html.includes(`"${to}"`);
+		for (const [path, to] of [[dye, dyed], [dyed, dye], [dyed, quest], [quest, dyed]] as const) expect(await links(path, to), `${path} ${to}`).toBe(true);
+		const first = await withdraw(whole('item', '1'));
+		expect(await links(dyed, dye)).toBe(false);
+		expect((await ask(dyed)).html).toContain(m.gap.not_shown);
+		await lift(first);
+		const second = await withdraw(whole('item', '2'));
+		for (const path of [dye, quest]) {
+			expect((await ask(path)).status).toBe(200);
+			expect(await links(path, dyed), path).toBe(false);
+		}
+		await lift(second);
+		await withdraw(whole('quest', '4'));
+		expect(await links(dyed, quest)).toBe(false);
+	});
+
 	it('nowhere have its name or a link to it, in any language', async () => {
 		await publish(marked);
 		const cache: CategoryCache = {};

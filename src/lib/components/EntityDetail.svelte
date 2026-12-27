@@ -12,6 +12,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
 	import ItemParts from './ItemParts.svelte';
 	import ItemSystems from './ItemSystems.svelte';
@@ -24,6 +25,7 @@
 	import RecordText from './RecordText.svelte';
 	import QuestConnections from './QuestConnections.svelte';
 	import QuestSpeakers from './QuestSpeakers.svelte';
+	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
@@ -117,7 +119,7 @@
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
-			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
+			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.details.giftXp, entity.giftXp === null], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const classes = $derived(
@@ -228,8 +230,15 @@
 		<li>
 			{m.acceptance}:
 			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
+			{#if entity.acceptCandidate}<ClaimState claim={entity.acceptCandidate} {page} />{/if}
 		</li>
-		<li>{m.repeat}: <span class="unknown">{m.gap.unknown}</span></li>
+		<li>
+			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
+			{#if entity.repeatWords}<QuestWords claim={entity.repeatWords} {page} />{/if}
+		</li>
+		{#if entity.refreshWords}
+			<li>{m.details.refresh}: <span class="unknown">{m.details.refreshOpen}</span> <QuestWords claim={entity.refreshWords} {page} /></li>
+		{/if}
 	</ul>
 	{#if entity.objectives.length > 0}<h2>{m.objectives}</h2>{/if}
 	<ObjectiveNotes objectives={entity.objectives} hints={entity.objectives.map((o) => page.hintOf(refOf(entity), o))} {page} />
@@ -252,6 +261,18 @@
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
+	{#if entity.recipeUnlocks}
+		<h2>{m.details.recipes}</h2>
+		<ClaimState block claim={entity.recipeUnlocks} {page} />
+		<ul>
+			{#each entity.recipeUnlocks.value ?? [] as { item, recipe }, i (i)}
+				<li>
+					<TargetLink target={item} {page} />
+					{#if recipe.state === 'resolved'}– <TargetLink target={recipe} {page} />{:else}(<span class="unknown">{m.details.recipeUnknown}</span>){/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 {:else if entity.type === 'character'}
 	{#if given && given.total + given.withheld > 0}
 		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
@@ -295,6 +316,7 @@
 			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{/each}
+	{#if entity.giftXp}<GiftXp claim={entity.giftXp} {page} />{/if}
 {/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}

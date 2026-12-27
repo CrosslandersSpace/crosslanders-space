@@ -28,6 +28,8 @@ export const id: Decoder<number> = (v, at, ctx) => {
 	return n > 0 ? n : wrong(at, ctx);
 };
 
+export const flag: Decoder<boolean> = (v, at, ctx) => (typeof v === 'boolean' ? v : wrong(at, ctx));
+
 export const ignored: Decoder<unknown> = (v) => v;
 
 export function nullable<T>(inner: Decoder<T>): Decoder<T | null> {

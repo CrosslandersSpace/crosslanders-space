@@ -10,6 +10,7 @@
 	import NamingRows from './NamingRows.svelte';
 	import RecordText from './RecordText.svelte';
 	import Slots from './Slots.svelte';
+	import StateTexts from './StateTexts.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. */
@@ -118,6 +119,7 @@
 {:else}
 	{@render levels()}
 {/if}
+{#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}
 {#if aims.length > 0}
 	<h3>{m.backlinks.quest}</h3>
 	<NamingRows rows={aims} {page} />

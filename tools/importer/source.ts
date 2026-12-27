@@ -39,9 +39,11 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
-import { giverRef, namedRefs, targetRefs } from './named-refs.ts';
+import { giftXp, questCandidates, statusMessages } from './details-source.ts';
+import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
-import { claimed, itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
+import { claimed } from './claim-source.ts';
+import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
@@ -167,7 +169,8 @@ const characters = object({
 			like: giftRules,
 			dislike: giftRules
 		})
-	)
+	),
+	gift_xp: giftXp
 });
 
 /** The export's word for an objective type, and ours. */
@@ -261,7 +264,8 @@ const quests = object({
 	giver: nullable(key),
 	giver_id: nullable(id),
 	giver_ref: giverRef,
-	speaker_refs: namedRefs,
+	speaker_refs: speakerRefs,
+	...questCandidates,
 	states: optional(
 		object({
 			kind: oneOf(['unknown_code']),
@@ -378,6 +382,7 @@ const progressions = object({
 	character: nullable(key),
 	character_id: nullable(id),
 	holder_refs: namedRefs,
+	status_messages: statusMessages,
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */
@@ -536,9 +541,11 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
  * The newest schema whose export was checked against these definitions. Since 58 the export has one new
  * field: how a mount moves (`mount[].movement`), always without a value, and the page says so. The schemas
  * themselves only added private tables that no export contains:
- * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios.
+ * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios. With 62 to 65
+ * came how emotes play (62), the reason `blank_text` (64), and the fields of `details-source.ts`, `features` of
+ * tutorials, and `regions`, `period` and `source` of announcements, which do not depend on a schema of their own.
  */
-export const VERIFIED_SCHEMA = 61;
+export const VERIFIED_SCHEMA = 65;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

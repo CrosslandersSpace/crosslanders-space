@@ -5,7 +5,8 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
  * How a record names another one, for the page of the named one. Only what that page does not have in its
  * own record. `quest`: in an objective; `speaker`: as who speaks in its texts, also if it is who gives it;
  * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
- * materials of what is built; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
+ * materials of what is built; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
+ * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -18,6 +19,8 @@ export const REFERENCE_KINDS = [
 	'unknown_relation',
 	'recipe',
 	'building',
+	'default_dye',
+	'recipe_unlock',
 	'offering',
 	'harvest',
 	'tournament',
@@ -84,6 +87,8 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			for (const { target } of e.completionRequires ?? []) add('completion', target, ['quest']);
 			if (e.guideSteps)
 				claimed(e.guideSteps, (stages) => stages.flatMap((s) => s.quests), (t, state) => add('guide_step', t, ['quest'], { state }));
+			if (e.recipeUnlocks)
+				claimed(e.recipeUnlocks, (all) => all.map((u) => u.item), (t, state) => add('recipe_unlock', t, ['item'], { state }));
 			for (const { kind, target } of e.relations ?? [])
 				add(kind === 'unknown' ? 'unknown_relation' : kind, target, ['quest']);
 		} else if (e.type === 'item') {
@@ -92,6 +97,10 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			for (const { materials } of e.systems?.building ?? [])
 				if (materials?.value)
 					for (const [target, condition] of named(materials.value.flat())) add('building', target, ['item'], { state: materials.state, condition });
+			for (const { first, dyeing } of e.systems?.dye ?? []) {
+				if (first) claimed(first, (dye) => [dye], (t, state) => add('default_dye', t, ['item'], { state }));
+				claimed(dyeing, (v) => v.parts.map((p) => p.first), (t, state) => add('default_dye', t, ['item'], { state }));
+			}
 			for (const h of e.systems?.harvestSource ?? [])
 				claimed(h.tool, (tool) => [tool], (t, state) => add('harvest', t, ['item'], { state }));
 			for (const slot of e.sell.flat()) if (slot.kind === 'target' && !slot.conditional) add('sale', slot.target, ['item']);
