@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
+import { LIMITS } from '../../src/lib/limits.ts';
+import { countIn } from '../../src/lib/server/callers.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { watched } from '../../src/lib/server/editorial/source.ts';
@@ -15,6 +17,7 @@ import type { ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, rollbackRelease, withdrawRelease } from '../../tools/importer/store.ts';
 import { invented, memoryPlace, publish as publishArticle, withdrawal, type Place } from '../fixtures/article-store.ts';
 import { as, asOwner, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
+import { counters } from '../fixtures/counters.ts';
 import { patchy } from '../fixtures/languages.ts';
 import { memoryPages, visit, type Visit } from '../fixtures/visit.ts';
 
@@ -71,6 +74,24 @@ describe('a kept page', () => {
 		expect(second).toMatchObject({ status: 200, html: first.html, tag: first.tag, records: [] });
 		expect([...second.headers]).toEqual([...first.headers]);
 		expect(second.html).toBe((await ask(PAGE)).html);
+	});
+
+	it('costs a caller nothing, and is there for one who has to wait', async () => {
+		await publish(one);
+		const { pages, kept } = memoryPages();
+		const { bindings, calls } = counters();
+		const allowed = countIn(bindings, '192.0.2.1');
+		for (let i = 0; i < LIMITS.searches.limit; i++) expect((await ask('/en/search?q=a', { pages, allowed })).status).toBe(200);
+		const refused = await ask('/en/search?q=a', { pages, allowed });
+		expect(refused).toMatchObject({ status: 429, tag: null });
+		// Neither the results nor the refusal were kept.
+		expect(kept.size).toBe(0);
+		const counted = calls.length;
+		for (const address of [PAGE, '/en/items', '/en/search', '/en'])
+			for (const made of [1, 0]) expect(await ask(address, { pages, allowed }), address).toMatchObject({ status: 200, made });
+		const { tag } = await ask(PAGE, { pages, allowed });
+		expect((await ask(PAGE, { pages, allowed, request: { headers: { 'if-none-match': tag! } } })).status).toBe(304);
+		expect(calls.length).toBe(counted);
 	});
 
 	it('is one of its own for each language, list and page', async () => {
@@ -288,7 +309,7 @@ describe('a kept page', () => {
 			const { response, tag } = await answer(
 				{ request: new Request(`http://localhost${PAGE}`), url: new URL(PAGE, 'http://localhost'), params: { locale: 'en', path: PAGE.slice(4) }, route: '/[locale]/[...path]', data: false },
 				make,
-				{ reader: store(), pages, build: 'b', articles, later: () => {}, record: () => {}, broken: () => null }
+				{ reader: store(), allowed: async () => true, refuse: () => {}, pages, build: 'b', articles, later: () => {}, record: () => {}, broken: () => null }
 			);
 			expect([response.status, tag, kept.size]).toEqual([200, null, 0]);
 		});

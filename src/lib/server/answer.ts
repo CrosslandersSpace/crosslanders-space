@@ -1,3 +1,5 @@
+import { LIMITS } from '../limits.ts';
+import { limitedAs, type Allowed } from './callers.ts';
 import type { WatchedArticles } from './editorial/source.ts';
 import { failureOf, type Failure, type FailureRecord } from './failures.ts';
 import { pageAddress, viewName } from './page-address.ts';
@@ -21,6 +23,10 @@ type Asked = {
 };
 type Tools = {
 	reader: Reader | StoreReader;
+	/** Counts a call that is a lot of work. false: the caller has to wait. */
+	allowed: Allowed;
+	/** From now on the page gets no data, and says why. */
+	refuse: () => void;
 	/** null: nothing is kept, and every answer says `no-store`. */
 	pages: Pages | null;
 	/** Of this build of the site: another one makes other pages. */
@@ -53,7 +59,7 @@ const KNOWN = new Set(['content-type', 'content-length', 'etag', 'link', 'x-svel
 const pageOf = ({ html, type, link }: Kept) => new Response(html, { headers: { 'content-type': type, ...(link && { link }) } });
 
 /** Answers one request. The rules for kept pages are in the README, "Kept pages". */
-export async function answer(asked: Asked, make: () => Promise<Response>, tools: Tools): Promise<Answer> {
+export async function answer(asked: Asked, makeAny: () => Promise<Response>, tools: Tools): Promise<Answer> {
 	const { request } = asked;
 	const { reader, pages, articles, later } = tools;
 	const store = isStore(reader) ? reader : null;
@@ -72,6 +78,17 @@ export async function answer(asked: Asked, make: () => Promise<Response>, tools:
 			milliseconds: Date.now() - start
 		});
 	let cacheFailed = false;
+
+	/** Only what is made is counted: a kept page costs a caller nothing. */
+	async function make(): Promise<Response> {
+		const as = limitedAs(asked);
+		if (!as || (await tools.allowed(as))) return makeAny();
+		tools.refuse();
+		// An answer for a script has no page around it.
+		const response = as === 'lists' || asked.data ? Response.json({ message: 'too many requests' }, { status: 429 }) : await makeAny();
+		if (response.status === 429) response.headers.set('retry-after', String(LIMITS[as].period));
+		return response;
+	}
 
 	async function keptOrMade(): Promise<Answer> {
 		const unkept = async () => ({ response: await make(), tag: null });

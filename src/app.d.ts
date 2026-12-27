@@ -11,6 +11,8 @@ declare global {
 			notShown?: boolean;
 			/** The place of the articles does not answer. */
 			noArticles?: boolean;
+			/** The caller asks too often: the seconds to wait. */
+			wait?: number;
 		}
 		interface Locals {
 			data: Reader;
