@@ -39,20 +39,27 @@ export function factOf(record: WebEntity, field: FactField): Fact {
 	return NOTHING;
 }
 
-const sorted = (value: unknown): unknown =>
-	Array.isArray(value)
-		? value.map(sorted)
-		: typeof value === 'object' && value !== null
-			? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)]))
-			: value;
+/** The English word of each label, by its number in one release. */
+export type LabelWords = ReadonlyMap<number, string>;
 
 /**
- * A fact in one spelling, to see later whether it is still the same. null: it cannot be compared, because it
- * names a label, and the numbers of labels change with every release.
+ * A fact in one spelling, to see later whether it is still the same. The numbers of labels change with every
+ * release, so their English words stand for them. null: it cannot be compared, because a label has none.
  */
-export function fingerprintOf(fact: Fact): string | null {
-	const text = JSON.stringify(sorted(fact));
-	return text.includes('"label":') ? null : text;
+export function fingerprintOf(fact: Fact, words: LabelWords): string | null {
+	let comparable = true;
+	const spell = (value: unknown, key = ''): unknown => {
+		if (key === 'label' && typeof value === 'number') {
+			const word = words.get(value);
+			if (word === undefined) comparable = false;
+			return word;
+		}
+		if (Array.isArray(value)) return value.map((v) => spell(v));
+		if (typeof value !== 'object' || value === null) return value;
+		return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, spell(v, k)]));
+	};
+	const text = JSON.stringify(spell(fact));
+	return comparable ? text : null;
 }
 
 export const factKey = ({ about, field }: FactRef) => `${field}|${about.id}`;

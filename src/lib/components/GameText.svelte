@@ -2,6 +2,7 @@
 	import type { LabelGap } from '../contracts/web.ts';
 	import type { Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import ShownIn from './ShownIn.svelte';
 	import WordText from './WordText.svelte';
 
 	/**
@@ -17,8 +18,7 @@
 </script>
 
 {#if word && 'text' in word}
-	<WordText {word} {page} />
-	{#if word.fallback}<small>[{word.fallback}]</small>{/if}
+	<WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} />
 {:else}
 	{word ? page.m.gap[word.gap] : (otherwise ?? page.m.unknown)}
 {/if}

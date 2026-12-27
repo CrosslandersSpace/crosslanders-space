@@ -52,9 +52,13 @@ const tags = list(text);
  * without the field is valid. A new field of this kind needs one line here and one in project.ts.
  */
 const labelState = oneOf(['resolved', ...LABEL_GAPS]);
-const labelRef = object({ reference_state: labelState, tag: nullable(key) });
+/** What a reference without a text is of. Private like `tag`: a tag gets the number of its label instead. */
+export const targetRef: Decoder<{ dataset: string; id: string } | undefined> = (v, at, ctx) =>
+	optional(object({ dataset: key, id: (id, where, c) => ownerId(id, where, c) }))(v, at, ctx);
+export type TargetRef = NonNullable<ReturnType<typeof targetRef>>;
+const labelRef = object({ reference_state: labelState, tag: nullable(key), target_ref: targetRef });
 const tagRefs = optional(
-	nullable(list(object({ role: oneOf(TAG_ROLES), reference_state: labelState, tag: nullable(key) })))
+	nullable(list(object({ role: oneOf(TAG_ROLES), reference_state: labelState, tag: nullable(key), target_ref: targetRef })))
 );
 const matches = optional(nullable(list(id)));
 
@@ -76,7 +80,8 @@ const cost = object({
 				object({
 					item: ignored,
 					item_id: nullable(id),
-					reference_state: oneOf([...REFERENCE_STATES, 'no_text'])
+					reference_state: oneOf([...REFERENCE_STATES, 'no_text']),
+					target_ref: targetRef
 				})
 			)
 		)
@@ -220,6 +225,7 @@ const hintArg = object({
 	basis: optional(nullable(oneOf(['inferred']))),
 	reference_state: labelState,
 	ref: nullable(textRef),
+	target_ref: targetRef,
 	/** Only a number has these two, and it has no `ref`. */
 	value: optional(int),
 	unit_state: optional(oneOf(UNIT_STATES))
@@ -230,7 +236,8 @@ const valueTarget = object({
 	subject: nullable(count),
 	relation: oneOf([...THING_RELATIONS, ...TAG_ROLES]),
 	reference_state: oneOf([...REFERENCE_STATES, 'no_text']),
-	ref: nullable(textRef)
+	ref: nullable(textRef),
+	target_ref: targetRef
 });
 const valueNumber = object({
 	slot: oneOf(NUMBER_SLOTS),

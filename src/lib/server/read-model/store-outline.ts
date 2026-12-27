@@ -10,11 +10,12 @@ import type { Relation } from './outline.ts';
 const marks = (from: string, mark: string, where = 'true') =>
 	`select ${mark} as mark from ${from} where ${where}`;
 const label = (group: string, value: string) =>
-	`jsonb_build_object('group', ${group}) || case ${value} ->> 'state' when '${NO_TEXT}' then jsonb_build_object('word', '${NO_TEXT}') else jsonb_build_object('label', ${value} -> 'label') end`;
+	`jsonb_build_object('group', ${group}) || case when ${value} ? 'label' then jsonb_build_object('label', ${value} -> 'label', 'nameless', ${value} ->> 'state' = '${NO_TEXT}') else jsonb_build_object('word', '${NO_TEXT}') end`;
 const word = (group: string, value: string) => `jsonb_build_object('group', '${group}', 'word', ${value})`;
 const row = (id: string, all: string[]) =>
 	`jsonb_build_object('id', ${id}, 'marks', (select coalesce(jsonb_agg(m.mark), '[]') from (${all.join(' union all ')}) m))`;
 const resolved = (value: string) => `${value} ->> 'state' = 'resolved'`;
+/** A label, with or without a name. */
 const labelled = (value: string) => `${value} ->> 'state' in ('resolved', '${NO_TEXT}')`;
 
 const resource = (path: string, group: string, where = 'true') =>

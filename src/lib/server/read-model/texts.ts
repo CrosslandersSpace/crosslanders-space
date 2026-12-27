@@ -74,6 +74,7 @@ export function pageTexts(
 		templates: inOrder(wanted.own, words.templates),
 		labels: wanted.labels.flatMap((label) => words.labels.find((row) => row.label === label) ?? []),
 		kinds: wanted.kinds.flatMap((kind) => words.kinds.find((row) => row.questKind === kind) ?? []),
+		withheld: [...wanted.own, ...wanted.named].flatMap(({ id }) => (words.withheld.includes(id) ? id : [])),
 		errands: allMentioned(mentions).flatMap((ref) => (facts.get(entityKey(ref))?.errand ? [ref.id] : [])),
 		products: productsOf(mentions, facts),
 		places: [...mentions.refs.values()].flatMap((ref) => (ref.type === 'progression' && places.get(ref.id)) || [])

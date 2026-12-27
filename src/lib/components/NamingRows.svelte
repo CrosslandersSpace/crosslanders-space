@@ -7,6 +7,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ShownIn from './ShownIn.svelte';
 	import WordText from './WordText.svelte';
 
 	/**
@@ -25,22 +26,22 @@
 	const m = $derived(page.m);
 	const LIMIT = 10;
 	/** `twin`: another one here has the same name. */
-	const named = $derived.by(() => {
-		const words = rows.map((row) => ({ ...row, word: page.wordOf(row.ref) }));
-		const all = words.map((w) => ({ ...w, twin: w.word !== null && words.filter((o) => o.word?.text === w.word!.text).length > 1 }));
-		// What has no name in any language comes last, with a number instead.
-		return [...all.filter((w) => w.word), ...all.filter((w) => !w.word)];
+	const lines = $derived.by(() => {
+		const words = rows.flatMap((row) => {
+			const word = page.wordOf(row.ref);
+			return word ? [{ ...row, word }] : [];
+		});
+		return words.map((w) => ({ ...w, twin: words.filter((o) => o.word.text === w.word.text).length > 1 }));
 	});
 </script>
 
-{#snippet links(some: typeof named)}
+{#snippet links(some: typeof lines)}
 	<ul class="links">
 		{#each some as { ref, word, twin, state, condition, list } (ref.id)}
 			<li>
 				{#if typeof list === 'number'}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath -->
-					<a href={listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}>{#if word}<WordText {word} {page} />{:else}{m.gap.no_text} {m.systems.numberHere(ref.id)}{/if}</a>
-					{#if word?.fallback}<small>[{word.fallback}]</small>{/if}
+					<a href={listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
 				{:else}
 					<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{/if}
@@ -57,12 +58,13 @@
 	</ul>
 {/snippet}
 
-{#if named.length > 0}
-	{@render links(named.slice(0, LIMIT))}
-	{#if named.length > LIMIT}
+{#if lines.length > 0}
+	{@render links(lines.slice(0, LIMIT))}
+	{#if lines.length > LIMIT}
 		<details {open}>
-			<summary>{m.more(named.length - LIMIT)}</summary>
-			{@render links(named.slice(LIMIT))}
+			<summary>{m.more(lines.length - LIMIT)}</summary>
+			{@render links(lines.slice(LIMIT))}
 		</details>
 	{/if}
 {/if}
+{#if lines.length < rows.length}<p class="note">{m.notListed(rows.length - lines.length)}</p>{/if}

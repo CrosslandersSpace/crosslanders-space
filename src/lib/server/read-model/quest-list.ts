@@ -21,9 +21,11 @@ export type QuestListContent = {
 	/** Groups of connected quests on the map. */
 	groups: number;
 	rows: (Quest & { questKind: WebQuest['questKind']; giver: Target; onMap: boolean })[];
-	/** Of the ones with a name. */
 	total: number;
+	/** Of these, without a name in any language: they come last. */
 	unnamed: number;
+	/** Not among them, because their names are not for readers. */
+	withheld: number;
 	paging: Paging;
 	texts: PageTexts;
 };
@@ -68,8 +70,9 @@ export async function readQuests(
 		givers: people,
 		groups: groupsOf(edges).length,
 		rows,
-		total: found.named,
+		total: found.total,
 		unnamed: found.unnamed,
+		withheld: found.withheld,
 		paging: found.paging,
 		texts: await textsOf(source, [rows, kinds, people], [], locale)
 	};

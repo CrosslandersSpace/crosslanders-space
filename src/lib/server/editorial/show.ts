@@ -3,6 +3,7 @@ import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef, Target } from '../../contracts/web.ts';
 import { entityKey } from '../read-model/lists.ts';
 import type { PageSource } from '../read-model/source.ts';
+import { mentionsIn } from '../read-model/texts.ts';
 import { factKey, factOf, fingerprintOf, type Fact } from './facts.ts';
 
 export type ShownBlock = { id: string } & (
@@ -39,15 +40,19 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 			return record ? [[factKey(f), factOf(record, f.field)] as const] : [];
 		})
 	);
+	const { labels } = mentionsIn(blocks.flatMap((b) => (b.kind === 'text' ? b.rests.map((r) => values.get(factKey(r.fact))) : [])), []);
+	const english = labels.length > 0 ? (await source.words({ own: [], named: [], labels, kinds: [] }, 'en')).labels : [];
+	const labelWords = new Map(english.flatMap((l) => (l.fallback === null ? [[l.label, l.text] as const] : [])));
 	return {
 		factOf: (f: FactRef) => values.get(factKey(f)),
+		labelWords,
 		targetOf: (ref: EntityRef): Target => (known.has(entityKey(ref)) ? { state: 'resolved', ref } : { state: 'unresolved' })
 	};
 }
 type Records = Awaited<ReturnType<typeof recordsOf>>;
 
 /** Why a block may not say what it said when it was approved. null: nothing speaks against it. */
-function objectionTo(block: Block, { factOf, targetOf }: Records): 'changed' | 'gone' | null {
+function objectionTo(block: Block, { factOf, targetOf, labelWords }: Records): 'changed' | 'gone' | null {
 	if (block.kind === 'fact') {
 		const fact = factOf(block.fact);
 		return !fact ? 'gone' : fact.state === block.seen ? null : 'changed';
@@ -56,7 +61,7 @@ function objectionTo(block: Block, { factOf, targetOf }: Records): 'changed' | '
 		return [block.from, block.to].every((ref) => targetOf(ref).state === 'resolved') ? null : 'gone';
 	const facts = block.rests.map((r) => ({ seen: r.seen, fact: factOf(r.fact) }));
 	if (facts.some((f) => !f.fact)) return 'gone';
-	return facts.every((f) => fingerprintOf(f.fact!) === f.seen) ? null : 'changed';
+	return facts.every((f) => fingerprintOf(f.fact!, labelWords) === f.seen) ? null : 'changed';
 }
 
 /** `sections`: the ones for this page. What is not among them is not even looked up. null: the article is only announced. */

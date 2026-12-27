@@ -47,22 +47,21 @@ describe('display', () => {
 	const m = MESSAGES.en;
 	const ref = { type: 'item', id: '12' } as const;
 	const path = (r: Parameters<typeof entityPath>[0]) => entityPath(r, 'en');
-	it('links only a resolved target with a public name', () => {
-		expect(targetDisplay({ state: 'resolved', ref }, () => 'Lamp', path)).toEqual({
+	const word = { text: 'Lamp', fallback: null };
+	it('links only a resolved target, with or without a name', () => {
+		expect(targetDisplay({ state: 'resolved', ref }, () => word, path)).toEqual({ known: true, word, href: '/en/items/12' });
+		const none = pageContext('en', m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] });
+		expect(targetDisplay({ state: 'resolved', ref }, none.wordOf, path)).toEqual({
 			known: true,
-			name: 'Lamp',
+			word: { text: m.nameless('12'), fallback: null, ours: true, nameless: true },
 			href: '/en/items/12'
 		});
-		expect(targetDisplay({ state: 'resolved', ref }, () => null, path)).toEqual({
-			known: false,
-			state: 'no_text'
-		});
 		for (const state of ['unresolved', 'unavailable', 'not_given'] as const)
-			expect(targetDisplay({ state }, () => 'Lamp', path)).toEqual({ known: false, state });
+			expect(targetDisplay({ state }, () => word, path)).toEqual({ known: false, state });
 	});
 	it('gives no link to a type without a page', () => {
 		const target = { state: 'resolved', ref: { type: 'collection', id: '61' } } as const;
-		expect(targetDisplay(target, () => 'Set', path)).toMatchObject({ known: true, href: null });
+		expect(targetDisplay(target, () => word, path)).toMatchObject({ known: true, href: null });
 	});
 	it('shows a missing quantity as unknown and zero as zero', () => {
 		expect(quantityText({ state: 'not_given' }, m)).toBe(m.quantityUnknown);

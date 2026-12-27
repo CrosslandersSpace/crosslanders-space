@@ -42,6 +42,12 @@ export type Pooler = {
 	abandoned: number;
 	/** Clients that are connected now. */
 	clients(): number;
+	/**
+	 * Resolves when the pooler has seen every client close that is connected now. A client is done with its own
+	 * end a moment before the pooler reads it (on Linux always, by about a millisecond). Rejects after `limit`
+	 * milliseconds and says for each client that is left what it did.
+	 */
+	released(limit?: number): Promise<void>;
 	/** Times the connection went from one client to another. */
 	turns: number;
 	/** Names of prepared statements, which the next client would find or miss. */
@@ -82,12 +88,17 @@ export async function openPooler(address: string): Promise<Pooler> {
 		})
 	);
 
-	const clients = new Set<Socket>();
+	/** With what each client has done so far. */
+	const clients = new Map<Socket, { number: number; accepted: number; saidGoodbye: boolean; closed: Promise<void> }>();
+	let accepted = 0;
 	const listener = createServer((client) => {
-		clients.add(client);
+		const closed = new Promise<void>((resolve) => client.once('close', () => resolve()));
+		clients.set(client, { number: ++accepted, accepted: performance.now(), saidGoodbye: false, closed });
 		client.on('error', () => {});
 		client.on('close', () => {
 			clients.delete(client);
+			// Whoever left while waiting gets no turn.
+			for (let i = queue.length; i--; ) if (queue[i]!.client === client) queue.splice(i, 1);
 			if (owner !== client) return;
 			pooler.abandoned++;
 			// Give the connection back to the server, which answers with the end of the transaction.
@@ -97,7 +108,10 @@ export async function openPooler(address: string): Promise<Pooler> {
 			'data',
 			messages(true, (type, data) => {
 				if (type === '') client.write(Buffer.concat([AUTHENTICATED, READY]));
-				else if (type === 'X') client.end();
+				else if (type === 'X') {
+					clients.get(client)!.saidGoodbye = true;
+					client.end();
+				}
 				else {
 					if (type === 'P' && data[5] !== 0) pooler.prepared.push(data.toString('utf8', 5, data.indexOf(0, 5)));
 					queue.push({ client, data });
@@ -111,11 +125,23 @@ export async function openPooler(address: string): Promise<Pooler> {
 	const pooler: Pooler = {
 		url: `postgresql://pooled_login@127.0.0.1:${port}/pooled`,
 		clients: () => clients.size,
+		released: async (limit = 1_000) => {
+			let timer: NodeJS.Timeout | undefined;
+			const late = new Promise<never>((_, reject) => {
+				timer = setTimeout(() => {
+					const left = [...clients.values()].map(
+						(c) => `client ${c.number} of ${accepted}, connected for ${Math.round(performance.now() - c.accepted)} ms, ${c.saidGoodbye ? 'said goodbye' : 'never said goodbye'}`
+					);
+					reject(new Error(`still connected after ${limit} ms: ${left.join('; ')}`));
+				}, limit);
+			});
+			await Promise.race([Promise.all([...clients.values()].map((c) => c.closed)), late]).finally(() => clearTimeout(timer));
+		},
 		abandoned: 0,
 		turns: 0,
 		prepared: [],
 		close: async () => {
-			for (const client of clients) client.destroy();
+			for (const client of clients.keys()) client.destroy();
 			await new Promise((resolve) => listener.close(resolve));
 			server.destroy();
 		}

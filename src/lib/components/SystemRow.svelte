@@ -41,8 +41,11 @@
 <li>
 	<div>
 		<TargetLink target={{ state: 'resolved', ref: of }} {page} />
-		<!-- Several entries with the same name would look like one. -->
-		{#if twin}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
+		<!-- Several entries that are not named, or that have the same name, would look like one. -->
+		{#if page.wordOf(of) === null && page.pathOf(of)}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+			<a href={page.pathOf(of)}>{m.numberHere(of.id)}</a>
+		{:else if twin || page.wordOf(of) === null}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
 		{#each resource as r, i (i)}
 			<p>
 				{#if resource.length > 1}{m.variant(i + 1)}:{/if}

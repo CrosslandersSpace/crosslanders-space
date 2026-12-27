@@ -37,7 +37,8 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 		kinds: [],
 		errands: [],
 		products: [],
-		places: []
+		places: [],
+		withheld: []
 	}).nameOf({ type: 'item', id });
 const states = (p: WebProjection) =>
 	Object.fromEntries(p.textStates.map((t) => [t.locale, [t.textState, t.displayState]]));
@@ -64,6 +65,17 @@ describe('a key that is unfinished in English', () => {
 			ja: [null, 'unfinished']
 		});
 		for (const locale of LOCALES) expect(shown(projection, locale)).toBeNull();
+	});
+
+	it('is not the same as a key without a text: the release tells the two apart, and not why', async () => {
+		const withheld = (p: WebProjection) => p.entities.flatMap((e) => (e.nameWithheld ? e.id : []));
+		expect(withheld((await load((f) => name(f, WORDS))).projection)).toEqual(['12']);
+		expect(withheld((await load((f) => name(f, { en: 'int_signpost', de: 'int_signpost', ja: 'int_signpost' }))).projection)).toEqual(['12']);
+		expect(withheld((await load((f) => name(f, { en: ' ', de: '', ja: '' }))).projection)).toEqual([]);
+		// One good name is enough, unless the key is unfinished in every language.
+		const { projection } = await load((f) => name(f, { en: 'int_signpost', de: '', ja: '葦の道しるべ' }));
+		expect(withheld(projection)).toEqual([]);
+		expect(shown(projection, 'en')).toBe('葦の道しるべ');
 	});
 
 	it('follows the export also where no marker is recognised here', async () => {
@@ -110,7 +122,7 @@ describe('a key that is internal in English', () => {
 	const WORDS: Words = { en: 'Zorble', de: 'Zorbel', ja: '架空の印' };
 	const level = (p: WebProjection, locale: Locale) =>
 		pageContext(locale, MESSAGES.en, {
-			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: []
+			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: []
 		}).textOf({ type: 'progression', id: '51' }, 'name', { kind: 'level', position: 1 });
 
 	it('is hidden in every language and not found by falling back', async () => {

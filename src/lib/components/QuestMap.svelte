@@ -15,7 +15,7 @@
 	/** A group is called by the quest with the most connections that has a name. */
 	const groups = $derived(
 		content.groups.map((quests) => {
-			const first = quests.find((q) => page.wordOf(q.ref)) ?? quests[0]!;
+			const first = quests.find((q) => page.nameOf(q.ref) !== null) ?? quests[0]!;
 			return { ref: first.ref, others: quests.length - 1, isOpen: quests.some((q) => q.ref.id === chosen?.ref.id) };
 		})
 	);
@@ -23,7 +23,7 @@
 	/** What tells a quest apart when its name does not. */
 	const markOf = (ref: EntityRef) => {
 		const name = page.nameOf(ref);
-		return name === null || words.filter((w) => w === name).length > 1 ? m.systems.numberHere(ref.id) : null;
+		return page.wordOf(ref) === null || (name !== null && words.filter((w) => w === name).length > 1) ? m.systems.numberHere(ref.id) : null;
 	};
 	const openOf = (id: string) => group?.unnamed.find((u) => u.id === id)?.count ?? 0;
 	const gapsOf = (id: string) => group?.gaps.find((g) => g.id === id)?.stages ?? [];

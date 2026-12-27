@@ -9,7 +9,7 @@ import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 16;
+export const PROJECTION_VERSION = 17;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -55,7 +55,8 @@ export const LABEL_GAPS = [
 	'unknown'
 ] as const;
 export type LabelGap = { state: (typeof LABEL_GAPS)[number] };
-export type LabelRef = { state: 'resolved'; label: number } | LabelGap;
+/** `no_text` with a number: which one it is, is known, and that it has no name in any language. */
+export type LabelRef = { state: 'resolved'; label: number } | { state: 'no_text'; label: number } | LabelGap;
 
 export const TAG_ROLES = ['all', 'any', 'no'] as const;
 /** One part of a condition: the thing must have all / any / none of the labels with this role. */
@@ -360,15 +361,18 @@ export type WebShop = {
 	stock: { target: Target; option: number; quantity: Quantity; costs: Slot[] }[];
 };
 
-export type WebEntity =
-	| WebItem
+/**
+ * `nameWithheld`: there is a name, but in every language it is unfinished or internal. Such a thing is in no list of
+ * names, is not found and not linked. Without this and without a name it simply has none, and is shown as such.
+ */
+export type WebEntity = (WebItem
 	| WebCharacter
 	| WebQuest
 	| WebRecipe
 	| WebProgression
 	| WebCollection
 	| WebGuildRole
-	| GuidanceEntity;
+	| GuidanceEntity) & { nameWithheld?: true };
 
 export const TEXT_FIELDS = [
 	'name',

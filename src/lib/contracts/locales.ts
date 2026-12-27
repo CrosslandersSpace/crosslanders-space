@@ -17,6 +17,12 @@ export const LOCALES = [
 
 export type Locale = (typeof LOCALES)[number];
 
+/**
+ * The languages that a text of the game is looked for in: the one of the reader, then English, then all others in
+ * the order of LOCALES. Each text for itself: a name can be in another language than the description next to it.
+ */
+export const languagesFor = (locale: Locale): Locale[] => [...new Set<Locale>([locale, 'en', ...LOCALES])];
+
 export function isLocale(value: unknown): value is Locale {
 	return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
 }

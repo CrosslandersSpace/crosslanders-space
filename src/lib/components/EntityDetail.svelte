@@ -73,7 +73,7 @@
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
-		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via') }));
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinNameless(group.rows, 'via', isKnown) }));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
 	});
@@ -106,7 +106,7 @@
 			);
 		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given')]);
 		else if (entity.type === 'character')
-			parts.push([m.givenQuests, given?.total === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
+			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !entity.giftAccept && (entity.gifts ?? []).length === 0]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const classes = $derived(
@@ -114,6 +114,7 @@
 			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
 			: []
 	);
+	const isKnown = (target: Target) => target.state === 'resolved' && page.wordOf(target.ref) !== null;
 	/** What a number counts stands beside it; a missing one is only that. */
 	const amount = (quantity: Quantity, words: (amount: string) => string) =>
 		quantity.state === 'given' ? words(quantityText(quantity, m)) : m.quantityUnknown;
@@ -185,7 +186,7 @@
 	{#each entity.uses as group (group.key)}
 		{@render heading(group, m.use[group.kind])}
 		<ul>
-			{#each joinNameless(group.rows, 'target') as { row: u, count }, i (i)}
+			{#each joinNameless(group.rows, 'target', isKnown) as { row: u, count }, i (i)}
 				<li>
 					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 					<TargetLink target={u.target} {page} />
@@ -237,7 +238,7 @@
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
 {:else if entity.type === 'character'}
-	{#if given && given.total > 0}
+	{#if given && given.total + given.withheld > 0}
 		<h2 id={given.key}>{m.givenQuests} ({given.total})</h2>
 		{#if given.rows.length > 0}
 			<ul class="links">
@@ -246,7 +247,8 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if given.unnamed > 0}<p>{m.unnamed(given.unnamed)}</p>{/if}
+		{#if given.unnamed > 0}<p class="note">{m.unnamed(given.unnamed)}</p>{/if}
+		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
 	{#if entity.giftAccept || entity.gifts?.length}<h2>{m.gifts}</h2>{/if}

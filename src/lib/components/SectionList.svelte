@@ -99,7 +99,7 @@
 		{#each content.sales as s (s.ref.id)}
 			<li>
 				<TargetLink target={{ state: 'resolved', ref: s.ref }} {page} />
-				{#if twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
+				{#if page.wordOf(s.ref) === null || twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
 				{#each s.sell as slots, i (i)}
 					{#if s.sell.length > 1}<p class="part">{m.option(i + 1)}</p>{/if}
 					<Slots {slots} {page} />

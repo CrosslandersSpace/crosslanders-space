@@ -6,7 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { itemEn } from '../messages-item.ts';
 
-	/** The way from one item to the list of everything that has to do with it like this. The list looks for the name. */
+	/** The way from one item to the list of everything that has to do with it like this. The list looks for the name, or for the number of a thing without one. */
 	let { entity, way, page }: { entity: EntityRef; way: (Way & keyof typeof itemEn.find) | null; page: PageContext } = $props();
 	const LISTS = {
 		offer: 'G06',
@@ -19,7 +19,7 @@
 		liked_condition: 'G05',
 		disliked_condition: 'G05'
 	} as const satisfies Record<keyof typeof itemEn.find, ViewId>;
-	const name = $derived(page.nameOf(entity));
+	const name = $derived(page.nameOf(entity) ?? (page.wordOf(entity) ? entity.id : null));
 </script>
 
 {#if way && name && [...name].length <= MAX_TEXT}

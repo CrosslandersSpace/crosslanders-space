@@ -12,8 +12,10 @@ export type SearchContent = ResultPage & {
 	/** What was applied. Nothing is searched for if the text is too long. */
 	conditions: Conditions;
 	categories: CategoryChoice[];
-	/** Items without a name; only counted while no condition is set. */
+	/** Items without a name, which come last; only counted while no condition is set. */
 	unnamed: number;
+	/** Not listed, because their names are not for readers; counted likewise. */
+	withheld: number;
 };
 
 /** null: there is no such page of results. */
@@ -27,12 +29,13 @@ export async function readItems(
 	const conditions = { ...read, categories: read.categories.filter((c) => known.some(({ key }) => key === c)) };
 	const found = await readResults(source, tooLong ? null : { ...conditions, types: ['item'] }, locale, place);
 	if (!found) return null;
-	const categories = known.map(({ key, kind, label }): CategoryChoice => ({
+	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,
 		kind,
-		name: { state: 'resolved', label }
+		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
 	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method;
+	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	return {
 		kind: 'search',
 		conditions,
@@ -40,7 +43,8 @@ export async function readItems(
 		ignored: ignored || conditions.categories.length < read.categories.length,
 		categories,
 		...found,
-		unnamed: free ? (await source.count('item')) - found.total : 0,
+		unnamed: all ? all.total - all.named : 0,
+		withheld: all?.withheld ?? 0,
 		texts: await textsOf(source, [found.results, categories], [], locale)
 	};
 }

@@ -48,13 +48,25 @@ npm run release    # loading and publishing: shows its commands
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
+## Languages of the game texts
+
+A text that is missing, blank or the same as the English one says nothing about the thing it belongs to: it never keeps a thing off a page, a list or the search. What is unfinished or internal is withheld for reasons of its own, as before.
+
+- One order for every text: the language of the reader, English, then the others as they stand in `LOCALES` (Japanese, German, Spanish, Spanish of Spain, French, Italian, Korean, Polish, Portuguese of Brazil, Turkish, Chinese in simplified and in traditional characters). `languagesFor` in `src/lib/contracts/locales.ts` is the only place that has it; the pages, the store, the importer and the search ask it.
+- Each field for itself: a name can be in English and the description next to it in French. A hint that is finished and one with gaps are compared by the same order; in the same language the finished one is taken.
+- A text in another language has that language in its `lang` and in words behind it (`ShownIn.svelte`). Nothing is copied into the language where it is missing.
+- A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
+- A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
+- A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
+- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again.
+
 ## Search
 
 `src/lib/server/read-model/search.ts` is the only place that knows how items are found. The common search and the items page use its interface `NameSearch`, so a database can take the place of the index in memory.
 
-- Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
+- Only names for readers are searched, in all languages. If the name that was found is not the one on the page, the result says it with its language. What has no name in any language is found by its number, and is at the end if nothing is typed. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
-- The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
+- The common search covers what has a page of its own and can have a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
 - `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made. The index `search_entry_by_entity` has the names in the order of the entities, so that a letter that most names have needs no sorting.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
@@ -89,7 +101,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
 - `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
 - Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
-- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors, see below.
+- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. Labels are compared by their English word, because their numbers change with every release; a fact with a label that has none cannot be compared, and its text is not shown. `blocksToReview` lists such blocks for the editors, see below.
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
 - `confirmed` of a text or a connection says whether the editors have a source for it. If not, the page says that it is not confirmed.
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
@@ -167,7 +179,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 | announcement | G15 | Texts of the client, not the current announcements of the official site. No region and no period |
 
 - The symbol of a button in a text (any element whose name ends in `icon`) becomes a marker such as `[button]` in the language of the text (`tools/importer/markup.ts`). It never names the button, and its path is dropped. Styles and other pictures leave nothing. A text with a damaged element is withheld, and the guard refuses any element or path.
-- A text with a gap is a template. A name with a gap is withheld.
+- A text with a gap is a template. A name with a gap is an ordinary name, in the lists and in the search: the gap is shown as words of this site in the language of the name (`src/lib/contracts/name-gap.ts`), without what the files call it. Of a name with forms for a number (`plural`) the form for one is taken, or `other` (`tools/importer/names.ts`). A name that cannot be read is a missing name, not a withheld one.
 - A text part `message` counts the messages of all steps of its tutorial.
 
 ## Rules of the store
@@ -313,6 +325,8 @@ Still to be decided, because no setting in this repository controls it:
 
 The message of an error is never written, because it can have a value, an address or words of the reader; `code` and `place` are what is left of it. `handleError` in `src/hooks.server.ts` takes the place of the one of SvelteKit, which writes the whole error.
 
+How somebody could be told of a failure on a deployed site is a proposal for the Owner: `docs/failure-notice.md`.
+
 **Health.** `/health` asks the store which release is public and says `state` and `release`, nothing else:
 
 | `state` | Status |
@@ -328,6 +342,8 @@ It does not make a page, so it does not notice an error in one. It is open to ev
 
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
+- A request opens one connection, and a second one only if the release changes while it reads. It asks 3 to 10 questions one after the other, 3 of them to begin, and one more to close (`tests/integration/busy.test.ts`). A page without data of its own asks the first three too, for the frame. Nothing here limits how many requests there are at once: the site opens as many connections as it answers requests, so the limit of the pooler must be higher than that.
+- A request does not wait for the store without end (`LIMITS` in `src/lib/server/connect.ts`): 5 seconds for a connection and its first answer, 15 for everything it reads. A pooler with no connection left takes the reader and says nothing, so the first answer is what counts. After that the reader gets the page that says that the data cannot be reached, never an empty list or "nothing found": the same test takes the answer away at each question of each view. Measured with invented data, everything on one PC and a pooler with a single connection: 100 requests at once all got their page within 3.5 seconds; of 200, 155 got it and 45 the page about the outage, the last after 6.4 seconds. This says nothing about a hosted store.
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
 - `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. The pages with the reader's own records have a policy that also allows the one script. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.

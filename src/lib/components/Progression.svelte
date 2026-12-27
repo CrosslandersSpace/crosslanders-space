@@ -19,6 +19,7 @@
 		page
 	}: { progression: WebProgression & { aims?: Target[] }; listed?: boolean; note?: string | null; closed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const word = $derived(page.nameOf(progression) === null ? null : page.wordOf(progression));
 	const OPEN_LIMIT = 5;
 	const festival = $derived(progression.festival);
 	const aims = $derived((progression.aims ?? []).flatMap((t) => (t.state === 'resolved' ? [{ ref: t.ref }] : [])));
@@ -36,8 +37,8 @@
 <!-- On a page for its kind a progression needs neither the word for it nor its kind again. -->
 <h2 id={progressionAnchor(progression.id)}>
 	{#if !listed || !festival}{m.progression}:{/if}
-	<GameText word={page.wordOf(progression)} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
-	{#if listed && !page.wordOf(progression)}{m.systems.numberHere(progression.id)}{/if}
+	<GameText {word} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
+	{#if listed && !word}{m.systems.numberHere(progression.id)}{/if}
 </h2>
 {#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}

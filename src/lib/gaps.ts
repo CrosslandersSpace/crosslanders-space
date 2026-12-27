@@ -1,4 +1,5 @@
 import { messageField } from './contracts/guidance.ts';
+import { comesFirst } from './hints.ts';
 import type { EntityRef, TextField, TextRow } from './contracts/web.ts';
 import type { PageContext } from './page-context.ts';
 import type { GuidanceEntity } from './contracts/guidance.ts';
@@ -8,8 +9,10 @@ type Which = [ref: EntityRef, field: TextField, part?: TextRow['part']];
 /** The text with gaps that a page shows here. null: there is a finished one, or none at all. */
 export function shownTemplate(page: PageContext, ...which: Which) {
 	const text = page.textOf(...which);
-	// A finished text in the language of the reader, or failing that whichever exists.
-	return text && !text.fallback ? null : page.templateOf(...which);
+	const template = page.templateOf(...which);
+	// Whichever is in the better language, and the finished one if both are in the same.
+	const fallback = template?.parts.flatMap((p) => ('text' in p ? [p.fallback] : []))[0] ?? null;
+	return text && template && comesFirst(text, { fallback }, page.locale) ? null : template;
 }
 /** Whether a page that shows these texts has to say once what a gap in them means. */
 export const hasGaps = (page: PageContext, all: Which[]) => all.some((which) => shownTemplate(page, ...which) !== null);

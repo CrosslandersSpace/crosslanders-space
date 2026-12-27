@@ -168,16 +168,16 @@ describe('the list of the quests', () => {
 		expect(await ids({ giver: '3' })).toEqual(['4']);
 		expect(await ids({ linked: 'level' })).toEqual(['81']);
 		expect(await ids({ linked: 'days' })).toEqual(['84']);
-		expect(await ids({ linked: 'quest', kind: 'side_quest' })).toEqual(['81', '82', '83', '84', '85', '86', '87']);
+		expect(await ids({ linked: 'quest', kind: 'side_quest' })).toEqual(['81', '82', '83', '84', '85', '86', '87', '88']);
 		expect(await ids({ giver: '3', kind: 'side_quest' })).toEqual([]);
 	});
-	it('keeps quests without a connection, and counts those without a name', async () => {
+	it('keeps quests without a connection, and has those without a name at the end', async () => {
 		const alone = { ...sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '82')!, id: '90' };
 		const name = { ref: { type: 'quest', id: '90' }, part: null, field: 'name', locale: 'en', text: 'Alone' } as const;
 		const more = createMemorySource({ ...sample, entities: [...sample.entities, alone], texts: [...sample.texts, name] });
 		const list = (await readQuests(more, FREE, 'en', 1))!;
 		expect(list.rows.find((r) => r.ref.id === '90')).toMatchObject({ onMap: false });
-		expect(list.unnamed).toBe(1);
+		expect([list.unnamed, list.rows.at(-1)!.ref.id]).toEqual([1, '88']);
 		const map = await readQuestMap(more, { quest: '90', only: null, ignored: false }, 'en');
 		expect(map).toMatchObject({ group: null, chosen: { ref: { id: '90' } } });
 		expect(map!.groups.flat().some((q) => q.ref.id === '90')).toBe(false);
@@ -206,15 +206,16 @@ describe('the map', () => {
 		for (const [id, quests] of [['83', ['81', '82', '83', '84', '85']], ['86', ['86', '87', '88']]] as const) {
 			const { body, title } = await openPage(`/en/guide/quests?map=${id}`);
 			expect(title).toContain(en.questMap.map);
-			const named = quests.map((q) => `/en/guide/quests/${q}`);
+			// Also 88, which has no name.
+			const paths = quests.map((q) => `/en/guide/quests/${q}`);
 			const pathOf = (a: Element) => a.attributes.href!.split('?')[0]!;
 			const drawn = elements(regionOf(body), 'a').map(pathOf);
-			expect([...drawn].sort()).toEqual(named);
+			expect([...drawn].sort()).toEqual(paths);
 			expect(elements(regionOf(body), 'rect')).toHaveLength(quests.length);
 			const entries = elements(body, 'ul').filter((u) => u.attributes.class === 'results').flatMap((u) => elements(u, 'li').filter((l) => l.parent === u));
 			expect(entries).toHaveLength(quests.length);
 			const listed = new Set(entries.flatMap((e) => elements(e, 'a').map(pathOf)));
-			expect([...listed].sort()).toEqual(named);
+			expect([...listed].sort()).toEqual(paths);
 		}
 	});
 	it('says each connection of the drawing in words at both of its ends', async () => {
