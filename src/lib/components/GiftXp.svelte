@@ -15,7 +15,7 @@
 	]);
 </script>
 
-<h2>{m.giftXp}</h2>
+<h2 id="part-gift-xp">{m.giftXp}</h2>
 <ClaimState block {claim} {page} />
 {#if value}
 	<p class="note">{m.giftXpNote}</p>

@@ -247,6 +247,10 @@ small {
 	flex-wrap: wrap;
 	column-gap: 1rem;
 }
+/* In a list of ways too: they follow each other in the line instead of standing in columns. */
+nav ul.tags {
+	display: flex;
+}
 .results > li {
 	border-top: 1px solid var(--line);
 	margin: 0;

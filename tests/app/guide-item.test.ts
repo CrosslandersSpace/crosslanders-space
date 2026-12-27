@@ -84,7 +84,11 @@ describe('I02V one item', () => {
 	it('has a way to each of its parts', async () => {
 		const reed = await openMain('/en/items/101');
 		const nav = elements(reed, 'nav').find((n) => n.attributes['aria-label'] === m.item.parts)!;
-		expect(elements(nav, 'a').map((a) => a.attributes.href)).toEqual(['#part-ways', '#part-uses', '#part-sell', '#part-named']);
+		const ways = elements(nav, 'a').map((a) => a.attributes.href!.slice(1));
+		// How to get it and what it is for come before everything else.
+		expect(ways.slice(0, 3)).toEqual(['part-ways', 'part-uses', 'part-sell']);
+		const headings = elements(reed, 'h2').flatMap((h) => h.attributes.id ?? []);
+		expect(headings.filter((id) => ways.includes(id))).toEqual(ways);
 		const spade = await openMain('/en/items/106');
 		expect(elements(spade, 'nav').map((n) => n.attributes['aria-label'])).not.toContain(m.item.parts);
 	});

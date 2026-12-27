@@ -1,4 +1,4 @@
-import type { Objective, ObjectiveNumber, ObjectiveThing, Quantity, Slot, Target } from './contracts/web.ts';
+import type { Objective, ObjectiveNumber, ObjectiveThing, Quantity, Slot, Target, WebShop } from './contracts/web.ts';
 import type { Messages } from './messages.ts';
 
 export function quantityText(quantity: Quantity, m: Messages): string {
@@ -29,22 +29,47 @@ export const aimUnknown = (o: Pick<Objective, 'target' | 'targetTags' | 'quantit
 	o.target.state === 'not_given' && !aimsAtCondition(o) && o.quantity.state === 'not_given';
 
 /**
- * Entries that would read word for word the same, because nothing says what they lead to, as one
- * entry with their number. An entry that leads somewhere always stands alone, with or without a name.
+ * Entries that would read word for word the same, as one entry. `count`: how many lead to the same thing, or to
+ * nothing that is named. `twins`: things with one name that differ in nothing else here, the one of `row` first;
+ * empty if there is only one. What is named comes first. `nameOf` null: the site has no words for it.
  */
-export function joinNameless<Key extends string, Row extends Record<Key, Target>>(
+export type JoinedRow<Row> = { row: Row; count: number; twins: { target: ResolvedTarget; count: number }[] };
+type ResolvedTarget = Extract<Target, { state: 'resolved' }>;
+export function joinRows<Key extends string, Row extends Record<Key, Target>>(
 	rows: Row[],
 	key: Key,
-	isKnown: (target: Target) => boolean
-): { row: Row; count: number }[] {
-	const joined = new Map<string, { row: Row; count: number }>();
-	rows.forEach((row, i) => {
-		const same = !isKnown(row[key]) ? JSON.stringify({ ...row, [key]: row[key].state }) : String(i);
-		const found = joined.get(same);
-		if (found) found.count++;
-		else joined.set(same, { row, count: 1 });
+	nameOf: (target: Target) => string | null
+): JoinedRow<Row>[] {
+	const lines = Map.groupBy(rows, (row) => {
+		const name = nameOf(row[key]);
+		return JSON.stringify([name, { ...row, [key]: name === null ? row[key].state : null }]);
 	});
-	return [...joined.values()];
+	const joined = [...lines.values()].map((same) => {
+		const things = Map.groupBy(
+			same.map((row): Target => row[key]).filter((t) => t.state === 'resolved' && nameOf(t) !== null) as ResolvedTarget[],
+			(t) => `${t.ref.type}|${t.ref.id}`
+		);
+		const twins = things.size > 1 ? [...things.values()].map((all) => ({ target: all[0]!, count: all.length })) : [];
+		return { row: same[0]!, count: twins.length > 0 ? 1 : same.length, twins };
+	});
+	const isNamed = ({ row }: { row: Row }) => nameOf(row[key]) !== null;
+	return [...joined.filter(isNamed), ...joined.filter((j) => !isNamed(j))];
+}
+
+/** Lists that say the same, each once with how often it is there. */
+export function countSame<T>(all: T[]): { one: T; count: number }[] {
+	return [...Map.groupBy(all, (one) => JSON.stringify(one)).values()].map((same) => ({ one: same[0]!, count: same.length }));
+}
+
+/** Merchants without a name that offer exactly the same, as one with the places of all of them. The order stays. */
+export function joinShops<Shop extends WebShop & { position: number }>(shops: Shop[]): { shop: Shop; places: number[] }[] {
+	const cards = Map.groupBy(shops, (shop) => {
+		const { position, merchant, currencies, stock } = shop;
+		// `option` only numbers the offers of the whole release.
+		const offers = stock.map(({ target, quantity, costs }) => [target, quantity, costs]);
+		return merchant.state === 'resolved' ? String(position) : JSON.stringify([merchant.state, currencies, offers]);
+	});
+	return [...cards.values()].map((same) => ({ shop: same[0]!, places: same.map((s) => s.position) }));
 }
 
 /** A number without a known unit is shown bare and with the words that say so. Its line has a title already. */

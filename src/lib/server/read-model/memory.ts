@@ -173,7 +173,13 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			ids.flatMap((id) => {
 				const record = entityOf({ type: 'progression', id });
 				return record?.type === 'progression'
-					? [{ record, aims: referencesTo(record).flatMap((r) => (r.kind === 'quest' ? [r.from] : [])) }]
+					? [
+							{
+								record,
+								aims: referencesTo(record).flatMap((r) => (r.kind === 'quest' ? [r.from] : [])),
+								festivalQuests: referencesTo(record).flatMap((r) => (r.kind === 'festival_quest' ? [{ ref: r.from, state: r.state }] : []))
+							}
+						]
 					: [];
 			}),
 		errandOutline: async () => quests.filter(isErrand).map(({ id, errandGroup }) => ({ id, list: errandGroup })),
