@@ -127,7 +127,8 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - Loading makes fresh planner statistics (`ops.promote_release`): without them a search over a full release does not finish in minutes. That function runs with the rights of its owner, the role that runs the migrations. This role must own the tables of `game`, or have `MAINTAIN` on them; otherwise PostgreSQL skips the tables, the load succeeds and searches stay slow until the server analyzes on its own.
 - What names a thing on another page is stored once per release in `game.reference`, made by `src/lib/contracts/references.ts` from the same records that visitors get. The database refuses a reference that is not in its record. A new way of naming needs its word there, in the check of the table and in the messages, and a higher `PROJECTION_VERSION`. A release loaded before the table existed stays readable, without these links. Migrations go to a store before the site that reads them.
 - Going back to a kept release is a separate, explicit act of the operator.
-- Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows are kept, unreadable for every role of the store; deleting them is not decided.
+- Nothing is removed by itself. `ops.remove_release` takes the data of one release and keeps its line and its log. It refuses the releases that a channel shows and the one that visitors would get back to (`ops.release_to_return_to`). A new table with rows of a release has to be added to it and to `ops.held_rows`; `tests/integration/retention.test.ts` notices when one is missing.
+- Withdrawing is final and works at once: a channel that showed the release shows nothing. Its rows stay, unreadable for every role of the store, until the operator removes them.
 - `unavailable` is stored as `unresolved`, because visitors could query it. Texts that are not shown are only counted by state, in `ops`.
 - `searchKey` in `src/lib/contracts/` levels width, case and spacing only. Names and queries must both go through it: a name with the language it is written in, a query once in general and once for the names in Turkish.
 - `npm test` uses PGlite: a PostgreSQL in the test process, with one connection. It covers interleaved loads, not the locks between parallel connections.
@@ -159,6 +160,42 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - `compare` reads records with their texts and the words of their labels. The references between records are a type of their own, so a release from before they were stored differs in them and not in its records. Rows for the search and the states of hidden texts are not compared; the store checks the first against the texts when it loads.
 - The reason of a withdrawal is kept in the log of the store: no private words.
 - `--json` gives the result as data. It has IDs and counts, no texts.
+
+### What an operator does
+
+**The first load.** Steps 1 to 5 above, with `--generation 0`. Before it `/health` says `no_published_release`, and every page is an outage page; that is as it should be. Afterwards look at `/health` (`fine`, with the number of the release), the start page, one list, one item and one search, in Japanese and in English.
+
+**A new version of the CDB.**
+
+1. `check` the new package. If its schema is newer than the verified one, stop: the importer has to learn it first.
+2. If the site was changed too: migrations go to the store first, then the site, then the release.
+3. `load`. Visitors notice nothing.
+4. `compare <number> --package <package>` must say that the release has what the package has. Then read the difference to the public one: many removed records, or a type that falls to 0, are a reason to stop and ask.
+5. `approve` and `publish`. `/health` shows the new number at once. Somebody who was in the middle of a list begins it again, and the page says so.
+6. Look at the pages as after the first load. Leave the old release where it is: it is the one to go back to.
+
+**Going back.** `list` shows the generation, `rollback <number> --channel public` shows what would change, and the same with `--generation` and `--key` does it. No load is needed. The preview does not move with it.
+
+**Withdrawing** is for content that must not be shown any more, not for a mistake: it is final, for this release and for its package. If it is public, publish or go back to another release first, so that there is no outage. Its rows stay in the store until `remove`, and kept pages in their namespace for up to 7 days. No visitor can reach either.
+
+**When it stops in the middle.**
+
+| What happened | What is true | What to do |
+| --- | --- | --- |
+| `load` was refused, killed, or lost its connection | Both channels are as before. `list` says incomplete or failed | The same command again. It begins anew, or finishes if only the last step was missing |
+| A decision ended without `Done.` | It has happened completely or not at all | `list` before anything else, then repeat it if it is missing |
+| `generation_conflict` | Somebody else has switched the channel | `list`, and decide again |
+| `/health` says `store_not_reachable` | Every page is an outage page. Nothing old is shown | The records of failures name the class; see “Failures”. Pages come back by themselves with the store |
+| `/health` says `no_published_release` | Nothing is public | `list`: withdrawn, or never published. `rollback` or `publish` |
+
+**Room.** `unused` shows for each release what it takes up and whether it is needed. `remove <number>` shows what it would take away, and with `--key` it does. **Owner.**
+
+- Never removed: what a channel shows, and the release that was public before.
+- Not needed: older releases, withdrawn ones, and the rows of a load that was interrupted. A failed load has no rows, only its line, which stays.
+- A removed release can be loaded again from its package, and has to be approved again. A withdrawn one cannot.
+- The rows go at once, the space only when the server cleans up. It is then used for the next load; the files hardly get smaller.
+
+**Not tested anywhere, so do not rely on it:** Supabase with its pooler and its limits, TLS to a server on another machine, Hyperdrive, and Workers KV of Cloudflare as the place for kept pages. The tests use a PostgreSQL server or PGlite on the same machine, an imitated pooler, and the KV of the local runtime. A deployment, a login at a provider and the real-time logs have not been tried either.
 
 ### What was checked with a real export
 
