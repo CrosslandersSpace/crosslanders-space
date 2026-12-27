@@ -42,10 +42,11 @@
 	{/if}
 	<h2>{m.conditions}</h2>
 	<ClaimState block claim={record.conditions} {page} />
-	<p class="unknown">{page.m.systems.silent(m.playerGroup)}</p>
+	<p class="unknown">{page.m.systems.silent([m.playerGroup, ...(record.feature ? [m.feature] : [])].join(between))}</p>
 {:else}
-	<!-- This says also that region, period and whether it is shown now are not stated. -->
+	<!-- This says also what is open about region, period and whether it is shown now. -->
 	<p class="note">{m.announcements}</p>
+	{#if record.region === 'not_read' || record.period === 'not_read'}<p class="unknown">{m.numberNotRead}</p>{/if}
 	<ClaimState block claim={record.text} {page} />
 	<!-- The title of the page is the title of the announcement, unless that has gaps. -->
 	{#if page.wordOf(record)?.ours && record.text.value?.title}<RecordText of={record} field="title" {page} />{/if}

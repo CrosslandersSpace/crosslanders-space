@@ -8,5 +8,5 @@
 	const m = $derived(page.m.details);
 </script>
 
-{#if claim.value}{m.namedAs}: {claim.value.map((p) => m.period[p]).join(page.m.search.between)}.{/if}
+{#if claim.value}{m.namedAs}: {claim.value.map((p) => m.period[p]).join(page.m.search.between)} –{/if}
 <ClaimState {claim} {page} />

@@ -1,7 +1,7 @@
 /** Landmarks, tournaments, tutorials and announcements: from source records to web records. */
 import { INPUTS, messageField, type GuidanceEntity, type Place, type WebTutorial } from '../../src/lib/contracts/guidance.ts';
 import type { TextField, TextRow } from '../../src/lib/contracts/web.ts';
-import { claimReader, type Resolver } from './claims.ts';
+import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
 
@@ -65,10 +65,15 @@ export function projectGuidance(
 		};
 	});
 
-	const tutorials = source.tutorials.map(({ id, texts, hint, display_conditions: conditions, states }): WebTutorial => {
+	const tutorials = source.tutorials.map(({ id, texts, hint, display_conditions: conditions, features, states }): WebTutorial => {
 		const where = 'tutorials[].texts';
 		neverConfirmed(texts, where);
 		neverConfirmed(conditions, 'tutorials[].display_conditions');
+		if (features) {
+			const at = 'tutorials[].features';
+			neverConfirmed(features, at);
+			claim(features, [features.named_kinds], at, () => null);
+		}
 		let position = 0;
 		return {
 			type: 'tutorial',
@@ -94,12 +99,23 @@ export function projectGuidance(
 				given(conditions.conditions_state, 'tutorials[].display_conditions')
 			),
 			inputKinds: states.input_kinds,
-			playerGroup: states.player_group
+			playerGroup: states.player_group,
+			// The kinds that it names say nothing to a reader; that no function is named does.
+			...(features && { feature: 'not_given' as const })
 		};
 	});
 
-	const announcements = source.announcements.map(
-		({ id, text, states }): GuidanceEntity => ({
+	/** Neither has a value in any export. The state of the record repeats that of the claim. */
+	const silent = (raw: Raw | undefined, state: 'not_given' | 'not_read', where: string) => {
+		if (!raw) return state;
+		claim(raw, [null], where, () => null);
+		if ((raw.state === 'unknown') !== (state === 'not_read')) throw new Rejected('value_contradicts_its_state', where);
+		return state;
+	};
+	const announcements = source.announcements.map(({ id, text, regions, period, source: from, states }): GuidanceEntity => {
+		// Where the text is from is what `origin` says already.
+		if (from) claim(from, [from.source_kind], 'announcements[].source', () => null);
+		return {
 			type: 'announcement',
 			id: String(id),
 			text: claim(text, [text.title_key, text.description_key, text.button_key], 'announcements[].text', () => ({
@@ -108,11 +124,11 @@ export function projectGuidance(
 				button: text.button_key !== null
 			})),
 			origin: states.origin,
-			region: states.region,
-			period: states.period,
+			region: silent(regions, states.region, 'announcements[].regions'),
+			period: silent(period, states.period, 'announcements[].period'),
 			currentlyShown: states.currently_shown
-		})
-	);
+		};
+	});
 
 	return {
 		entities: [...landmarks, ...tournaments, ...tutorials, ...announcements],

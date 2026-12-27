@@ -541,9 +541,11 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
  * The newest schema whose export was checked against these definitions. Since 58 the export has one new
  * field: how a mount moves (`mount[].movement`), always without a value, and the page says so. The schemas
  * themselves only added private tables that no export contains:
- * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios.
+ * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios. With 62 to 65
+ * came how emotes play (62), the reason `blank_text` (64), and the fields of `details-source.ts`, `features` of
+ * tutorials, and `regions`, `period` and `source` of announcements, which do not depend on a schema of their own.
  */
-export const VERIFIED_SCHEMA = 61;
+export const VERIFIED_SCHEMA = 65;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

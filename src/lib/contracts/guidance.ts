@@ -58,6 +58,8 @@ export type WebTutorial = {
 	conditions: Claim<'given_not_understood'>;
 	inputKinds: 'inferred_from_key_names';
 	playerGroup: 'not_given';
+	/** Which function of the game it explains. Absent: the export has no such field. */
+	feature?: 'not_given';
 };
 
 /** A text in the client. Nothing says whether, where or when it is or was shown. */
@@ -67,8 +69,9 @@ export type WebAnnouncement = {
 	/** Which texts the game files name. */
 	text: Claim<{ title: boolean; description: boolean; button: boolean }>;
 	origin: 'client_definition';
-	region: 'not_given';
-	period: 'not_given';
+	/** `not_read`: a number is there that nobody has interpreted. It need not be a region or a period. */
+	region: 'not_given' | 'not_read';
+	period: 'not_given' | 'not_read';
 	currentlyShown: 'not_given';
 };
 

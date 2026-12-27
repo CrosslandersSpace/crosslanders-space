@@ -25,13 +25,13 @@ const tournament = (id: string, twin: string, rewards: WebTournament['rewards'][
 	limits: 'not_read',
 	playerRequirements: 'not_read'
 });
-const announcement = (id: string, button: boolean): GuidanceEntity => ({
+const announcement = (id: string, button: boolean, period: 'not_given' | 'not_read'): GuidanceEntity => ({
 	type: 'announcement',
 	id,
 	text: { state: 'confirmed_source', value: { title: true, description: true, button }, reasons: [] },
 	origin: 'client_definition',
 	region: 'not_given',
-	period: 'not_given',
+	period,
 	currentlyShown: 'not_given'
 });
 
@@ -56,11 +56,12 @@ export const sampleGuidance: GuidanceEntity[] = [
 		hint: { state: 'unknown', value: null, reasons: ['description_and_hint_not_told_apart'] },
 		conditions: { state: 'candidate', value: 'given_not_understood', reasons: ['condition_types_not_understood'] },
 		inputKinds: 'inferred_from_key_names',
-		playerGroup: 'not_given'
+		playerGroup: 'not_given',
+		feature: 'not_given'
 	},
-	announcement('19', true),
+	announcement('19', true, 'not_given'),
 	/** Its title has a gap, so it cannot be its name. */
-	announcement('20', false)
+	announcement('20', false, 'not_read')
 ];
 
 const text = (type: EntityRef['type'], id: string, field: TextField, en: string, ja: string, position?: number): TextRow[] =>

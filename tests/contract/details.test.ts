@@ -1,6 +1,7 @@
 /** Dyeing, numbers of gifts, texts about a state, candidates of a quest, and what a dialogue calls a speaker. */
 import { describe, expect, it } from 'vitest';
 import type { WebCharacter, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
@@ -128,6 +129,26 @@ describe('the later facts', () => {
 		expect(one.repeatWords).toMatchObject({ state: 'candidate', value: ['daily'] });
 		expect(one.refreshWords).toMatchObject({ state: 'candidate', value: ['daily'] });
 		expect(get<WebQuest>(projection, 'quest', '32')).toMatchObject({ recipeUnlocks: null, acceptCandidate: null, repeatWords: null, refreshWords: null });
+	});
+	it('lead from a dye to what has it at first, once, and from an item to the quests with its recipe', async () => {
+		const links = async (change?: (f: Fixture) => void, prepare?: typeof withDetails) =>
+			referencesOf((await load(change, prepare)).projection!.entities)
+				.filter((r) => r.kind === 'default_dye' || r.kind === 'recipe_unlock')
+				.map((r) => [r.kind, r.from.id, r.to.id, r.state]);
+		const both = [
+			['default_dye', '12', '11', 'confirmed_source'],
+			['recipe_unlock', '31', '12', 'candidate']
+		];
+		expect(await links()).toEqual(both);
+		// Of a part only.
+		expect(
+			await links((f) => {
+				const [dye] = f.datasets.items![1]!.dye;
+				dye.default_dye = noFirst();
+				dye.settings.parts[0].default_dye = { item_id: 11, reference_state: 'resolved' };
+			})
+		).toEqual(both);
+		expect(await links(undefined, withSystems)).toEqual([]);
 	});
 	it('are absent when the export does not have them', async () => {
 		const { projection } = await load(undefined, withSystems);

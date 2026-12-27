@@ -145,7 +145,7 @@ describe('on the page', () => {
 		const { state, reason } = MESSAGES.en.systems;
 		// Once, not under a heading for a hint again.
 		expect(text.split(reason.description_and_hint_not_told_apart)).toHaveLength(2);
-		expect(text).toContain(MESSAGES.en.systems.silent(m.playerGroup));
+		expect(text).toContain(MESSAGES.en.systems.silent(`${m.playerGroup}, ${m.feature}`));
 		expect(text).toContain(`${m.conditions} ${state.candidate} ${reason.condition_types_not_understood}`);
 	});
 
@@ -155,9 +155,13 @@ describe('on the page', () => {
 			const { text } = await record('G15', '19', locale);
 			expect(text).toContain(words);
 			const own = MESSAGES[locale];
+			// Only of an announcement with such a number, on its page and in the list.
+			expect(text).not.toContain(own.guidance.numberNotRead);
+			expect((await record('G15', '20', locale)).text).toContain(own.guidance.numberNotRead);
+			expect((await list('G15', 'announcements', locale)).text.split(own.guidance.numberNotRead)).toHaveLength(2);
 			// Region, period and whether it is shown now, in one sentence and without empty headings.
 			expect(text).toContain(own.guidance.announcements);
-			expect(own.guidance.announcements).toMatch(locale === 'en' ? /region, the period, or whether/ : /地域・期間・現在表示/);
+			expect(own.guidance.announcements).toMatch(locale === 'en' ? /region or whether.*period is not confirmed/ : /地域と、現在表示.*期間は未確認/);
 		}
 	});
 

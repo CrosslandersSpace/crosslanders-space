@@ -64,6 +64,14 @@ describe.each(LOCALES)('in %s', (locale) => {
 		expect(recipes).toContain(m.details.recipeUnknown);
 		expect(recipes).toContain(m.systems.reason.recipe_reward_label_without_recipe_reference);
 	});
+	it('a dye leads to the items that have it at first, and an item to the quests with its recipe, as candidates', async () => {
+		const dye = below((await openPage(`/${locale}/items/1`)).body, m.backlinks.default_dye);
+		expect(dye.flatMap((e) => elements(e, 'a')).map((a) => a.attributes.href)).toEqual([`/${locale}/items/2`]);
+		expect(words(dye)).not.toContain(m.systems.state.candidate);
+		const quests = below((await openPage(`/${locale}/items/2`)).body, m.backlinks.recipe_unlock);
+		expect(quests.flatMap((e) => elements(e, 'a')).map((a) => a.attributes.href)).toEqual([`/${locale}/guide/tasks/4`]);
+		expect(words(quests)).toContain(m.systems.state.candidate);
+	});
 	it('a speaker has the word of the text beside the link', async () => {
 		const text = words(below((await openPage(`/${locale}/guide/quests/85`)).body, m.people.speakers));
 		expect(text).toContain(`${m.details.calledInText}: ${locale === 'en' ? 'Invented Voice' : '架空の声'}`);
