@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { collectionAnchor, listedPath, rolePath } from '../contracts/links.ts';
+	import { collectionPath, rolePath } from '../contracts/links.ts';
 	import type { ReferenceCondition } from '../contracts/references.ts';
 	import type { ClaimState as State } from '../contracts/systems.ts';
 	import type { EntityRef } from '../contracts/web.ts';
@@ -12,14 +12,14 @@
 
 	/**
 	 * Records that name the thing of this page. `list`: the page of a list that shows it, for a type without pages
-	 * of its own. `open`: somebody asked for this part of the list.
+	 * of its own, and `part` what to open there. `open`: somebody asked for this part of the list.
 	 */
 	let {
 		rows,
 		open = false,
 		page
 	}: {
-		rows: { ref: EntityRef; state?: State | null; condition?: ReferenceCondition | null; list?: number | null }[];
+		rows: { ref: EntityRef; state?: State | null; condition?: ReferenceCondition | null; list?: number | null; part?: string | null }[];
 		open?: boolean;
 		page: PageContext;
 	} = $props();
@@ -37,11 +37,11 @@
 
 {#snippet links(some: typeof lines)}
 	<ul class="links">
-		{#each some as { ref, word, twin, state, condition, list } (ref.id)}
+		{#each some as { ref, word, twin, state, condition, list, part } (ref.id)}
 			<li>
 				{#if typeof list === 'number'}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath and rolePath -->
-					<a href={ref.type === 'guild_role' ? rolePath(list, ref.id, page.locale) : listedPath('I03V', list, collectionAnchor(ref.id), page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
+					<a href={ref.type === 'guild_role' ? rolePath(list, ref.id, page.locale) : collectionPath({ page: list, part }, ref.id, page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
 				{:else}
 					<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{/if}

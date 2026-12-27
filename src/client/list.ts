@@ -64,7 +64,8 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 	const selected = () => [...new Map(rows.filter((r) => r.box.checked).map((r) => [keyOf(r.ref), r.ref])).values()];
 	const tell = () => (count.textContent = m.many.count(selected().length));
 	const select = (all: boolean) => {
-		for (const { box } of rows) box.checked = all;
+		// What is folded away is not on the page for somebody who chooses all of it.
+		for (const { place, box } of rows) box.checked = all && place.checkVisibility();
 		tell();
 	};
 	const openRows = () => {

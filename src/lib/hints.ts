@@ -1,5 +1,5 @@
 import { languagesFor, LOCALE_NAMES, type Locale } from './contracts/locales.ts';
-import type { HintArg, LabelGap, TemplateRow } from './contracts/web.ts';
+import type { EntityRef, HintArg, LabelGap, Objective, TemplateRow } from './contracts/web.ts';
 
 /**
  * `name`: the part that is of the game, when the interface has put a word of its own next to it.
@@ -18,8 +18,8 @@ export function comesFirst(a: InLanguage, b: InLanguage, locale: Locale): boolea
 	const order = languagesFor(locale);
 	return order.indexOf(a.fallback ?? locale) <= order.indexOf(b.fallback ?? locale);
 }
-/** `inferred`: words that this site put into a gap, not words of the original text. */
-export type HintPart = (Word & { inferred: boolean }) | { gap: LabelGap['state'] };
+/** `inferred`: words that this site put into a gap, not words of the original text. `ref`: what they name. */
+export type HintPart = (Word & { inferred: boolean; ref?: EntityRef }) | { gap: LabelGap['state'] };
 
 /**
  * A hint for display. Only `complete` may be shown as a sentence. Otherwise the open gaps stay in
@@ -40,7 +40,18 @@ export function fillTemplate(
 		if (!arg) return { gap: 'not_given' };
 		if (arg.state !== 'resolved') return { gap: arg.state };
 		const word = nameOf(arg);
-		return word ? { text: word.text, fallback: word.fallback, inferred: true } : { gap: 'no_text' };
+		return word ? { text: word.text, fallback: word.fallback, inferred: true, ...('ref' in arg && { ref: arg.ref }) } : { gap: 'no_text' };
 	});
 	return { complete: parts.every((p) => 'text' in p), parts };
+}
+
+/**
+ * The part of a complete hint that names exactly what the objective is about, once, if one of it is all that is asked
+ * for. Then the hint can lead there, and a line with the target would only repeat it. null: that line is needed.
+ */
+export function aimInHint(hint: Hint | null, { target, targetTags, quantity }: Pick<Objective, 'target' | 'targetTags' | 'quantity'>): HintPart | null {
+	if (!hint?.complete || target.state !== 'resolved' || (targetTags ?? []).length > 0) return null;
+	if (quantity.state !== 'given' || quantity.value !== 1) return null;
+	const named = hint.parts.filter((p) => 'text' in p && p.ref?.type === target.ref.type && p.ref.id === target.ref.id);
+	return named.length === 1 ? named[0]! : null;
 }

@@ -168,8 +168,8 @@ describe('G12 social and emotes', () => {
 
 describe('G13 controls and settings', () => {
 	it('finds tutorials by what the game is played with, and has no field for a name they do not have', async () => {
-		expect(await entries('/en/guide/help?kind=input:touch')).toEqual([m.guidance.tutorial('801')]);
-		expect(await entries('/en/guide/help?kind=input:default')).toEqual([m.guidance.tutorial('802')]);
+		expect(await entries('/en/guide/help?kind=input:touch')).toEqual([m.guidance.tutorialNamed('Tilt the stick to walk.', '801')]);
+		expect(await entries('/en/guide/help?kind=input:default')).toEqual([m.guidance.tutorialNamed('Rest when you are tired.', '802')]);
 		const page = await openMain('/en/guide/help');
 		expect(elements(page, 'input').filter((i) => i.attributes.name === 'q')).toEqual([]);
 		expect(words(await openMain('/en/guide/help?q=walk'))).toContain(m.search.ignored);

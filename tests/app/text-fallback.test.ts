@@ -125,10 +125,12 @@ describe('a record whose name is not for readers', () => {
 });
 
 describe('a label without a name', () => {
-	it('is called so everywhere without a number, and is no choice if it could be taken for another one', async () => {
-		for (const address of ['/en/items/1', '/en/guide/crafting/43', '/en/items', '/en/items?category=series%3A~1']) {
+	it('has its number in running text, none in a form, and is no choice if it could be taken for another one', async () => {
+		expect(words(await open('/en/items/1'))).toContain(m.labelNumbers('8, 9'));
+		expect(words(await open('/en/guide/crafting/43'))).toContain(m.unnamedLabel(8));
+		for (const address of ['/en/items', '/en/items?category=series%3A~1']) {
 			expect(words(await open(address)), address).toContain(m.namelessLabel);
-			expect(words(await open(address)), address).not.toMatch(/\(label \d/);
+			expect(words(await open(address)), address).not.toMatch(/label \d/);
 		}
 		const items = await open('/en/items');
 		const options = elements(items, 'option').map((o) => o.attributes.value ?? '');

@@ -21,9 +21,9 @@
 
 {#each roles as { role, labels } (role)}
 	{#if inline}
-		· {page.m.role[role]}: <Labels {labels} {page} />
+		{` · ${page.m.role[role]}`}: <Labels {labels} conditions {page} />
 	{:else}
-		<p>{page.m.role[role]}: <Labels {labels} {page} /></p>
+		<div class="line">{page.m.role[role]}: <Labels {labels} conditions {page} /></div>
 	{/if}
 {/each}
 {#if matches}

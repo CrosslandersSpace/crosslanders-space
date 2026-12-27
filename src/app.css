@@ -56,7 +56,8 @@ h3 {
 h4 {
 	font-size: 1rem;
 }
-p {
+p,
+.line {
 	margin: 0.4em 0;
 }
 /* The title of a part inside a list entry. Not a heading: the same words would come up hundreds of times. */
@@ -194,6 +195,27 @@ small {
 .inferred {
 	text-decoration: underline dotted;
 	text-underline-offset: 0.2em;
+}
+/* Goes on in its line until it is open. */
+.names {
+	display: inline-block;
+	vertical-align: baseline;
+}
+table {
+	border-collapse: collapse;
+}
+th,
+td {
+	border-bottom: 1px solid var(--line);
+	padding: 0.4rem 1rem 0.4rem 0;
+	text-align: start;
+	vertical-align: baseline;
+}
+tbody th {
+	font-weight: normal;
+}
+td {
+	font-variant-numeric: tabular-nums;
 }
 /* The line breaks of the game's own text. */
 .template {
@@ -335,7 +357,7 @@ svg text.letter {
 	flex: none;
 }
 /* A larger target for links inside text, without moving the lines apart. */
-main :is(p, li, h2, h3) > a {
+main :is(p, li, h2, h3, .line, .hint > span) > a {
 	padding-block: 0.3rem;
 }
 article li {

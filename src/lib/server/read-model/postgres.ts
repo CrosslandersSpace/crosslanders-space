@@ -7,6 +7,7 @@ import {
 	SourceUnavailable,
 	type Backlink,
 	type CharacterDetail,
+	type CollectionOutline,
 	type Cut,
 	type EntityFacts,
 	type ItemDetail,
@@ -103,24 +104,50 @@ const BACKLINKS = `(
 			select n.*, row_number() over (partition by n.kind order by n.position) as k,
 				case when 'in-' || n.kind = $4 then $5::bigint else 1 end as page
 			from game.reference n
-			where n.release_id = $1 and n.to_type = e.entity_type and n.to_id = e.entity_id
+			-- Those two are told by MAKES.
+			where n.release_id = $1 and n.to_type = e.entity_type and n.to_id = e.entity_id and n.kind not in ('recipe', 'building')
 		) r
 		group by r.kind
 	) grouped
 )`;
+/** Whether the merchant of the shop s has a name in some language. */
+const NAMED = `exists (
+	select from game.localized_text t
+	where t.release_id = $1 and t.entity_type = s.merchant_ref ->> 'type' and t.entity_id = s.merchant_ref ->> 'id'
+		and t.part_kind is null and t.field = 'name'
+)`;
+/** What takes the item e as a material, and whether its uses have what that makes. */
+const MAKES = `(
+	select ${array(
+		`jsonb_build_object('ref', ${FROM}, 'kind', r.kind, 'state', r.state, 'condition', r.condition,
+			'output', o.output, 'listed', coalesce(o.output ->> 'type' = 'item' and o.output ->> 'id' = any (c.crafted), false))`,
+		'r.position'
+	)}
+	from (
+		select array(
+			select u.value #>> '{target,ref,id}' from jsonb_array_elements(e.payload -> 'uses') u (value) where u.value ->> 'use' = 'craft'
+		) as crafted
+	) c
+	join game.reference r on r.release_id = $1 and r.kind in ('recipe', 'building') and r.to_type = 'item' and r.to_id = e.entity_id
+	cross join lateral (
+		select case when r.kind = 'building' then ${FROM} else (
+			select q.output_ref from game.entity q where q.release_id = $1 and q.entity_type = r.from_type and q.entity_id = r.from_id
+		) end as output
+	) o
+)`;
 /** All shops if e is the merchant of one. */
 const SHOPS = `(
 	select case when bool_or(o.own) then
-		jsonb_agg(jsonb_build_object('position', o.position, 'offers', o.offers, 'own', o.own) order by o.position)
+		jsonb_agg(jsonb_build_object('position', o.position, 'offers', o.offers, 'own', o.own, 'named', o.named) order by o.position)
 		else '[]' end
 	from (
-		select s.position, s.offers, coalesce(s.merchant_ref = ${refOf('e')}, false) as own from game.shop s where s.release_id = $1
+		select s.position, s.offers, coalesce(s.merchant_ref = ${refOf('e')}, false) as own, ${NAMED} as named from game.shop s where s.release_id = $1
 	) o
 )`;
-const LINKS = `'backlinks', ${BACKLINKS}, 'shops', ${SHOPS}`;
+const LINKS = `'shops', ${SHOPS}, 'backlinks', ${BACKLINKS}`;
 const DETAIL = {
 	character: `jsonb_build_object('type', 'character', 'rest', e.payload, ${LINKS})`,
-	item: `jsonb_build_object('type', 'item', ${LINKS},
+	item: `jsonb_build_object('type', 'item', ${LINKS}, 'makes', ${MAKES},
 		'rest', e.payload - 'acquisition' - 'uses',
 		'acquisition', ${cuts('acquisition', 'method', 'get')}, 'uses', ${cuts('uses', 'use', 'use')})`,
 	quest: `jsonb_build_object('type', 'quest', ${LINKS}, 'rest', e.payload - 'objectives', 'objectives', ${GOALS})`
@@ -353,6 +380,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	const remembered = <T extends ItemDetail | QuestDetail | CharacterDetail>(detail: T): T => {
 		for (const { rows } of Object.values((detail as Found).backlinks))
 			for (const row of rows) remember(row);
+		if (detail.type === 'item')
+			for (const { ref, kind, output } of detail.makes ?? []) if (kind === 'recipe') known.set(entityKey(ref), { ref, errand: false, output });
 		return detail;
 	};
 
@@ -526,10 +555,16 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			list(`jsonb_build_object('id', h.id, 'named', h.named)`, 'h.position', `from (${HOLDERS[relation]}) h`, [ids]),
 		shopOutline: () =>
 			list(
-				`jsonb_build_object('position', position, 'currencies', currencies, 'stock', jsonb_build_object('length', offers))`,
-				'position',
-				'from game.shop where release_id = $1'
+				`jsonb_build_object('position', s.position, 'named', ${NAMED}, 'currencies', s.currencies, 'stock', jsonb_build_object('length', s.offers))`,
+				's.position',
+				'from game.shop s where s.release_id = $1'
 			),
+		collectionOutline: async () =>
+			(outlines().collections ??= await list<CollectionOutline>(
+				`jsonb_build_object('id', e.entity_id, 'kind', e.payload -> 'kind', 'categories', e.payload -> 'categories', 'groups', e.payload -> 'groups')`,
+				'e.position',
+				`from game.entity e where e.release_id = $1 and e.entity_type = 'collection'`
+			)),
 		shops: (positions) =>
 			list(
 				's.payload',

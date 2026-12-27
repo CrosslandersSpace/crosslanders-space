@@ -13,6 +13,7 @@ type ArticleMessages = {
 	around: string;
 	topics: string;
 	none: string;
+	noneAbout: (titles: string) => string;
 	sample: string;
 	revision: (n: number) => string;
 	/** `language`: of the words that are shown instead. */
@@ -52,6 +53,7 @@ export const articlesEn: ArticleMessages = {
 	around: 'Other places',
 	topics: 'What are you looking for?',
 	none: 'There is no approved article yet.',
+	noneAbout: (titles) => `There is no approved article yet about: ${titles}`,
 	sample: 'Invented sample article. It says nothing about the game.',
 	revision: (n) => `Revision ${n}`,
 	translation: {
@@ -103,6 +105,7 @@ export const articlesJa: ArticleMessages = {
 	around: 'ほかの場所',
 	topics: '知りたいことから探す',
 	none: '承認済みの記事はまだありません。',
+	noneAbout: (titles) => `承認済みの記事がまだないもの: ${titles}`,
 	sample: '架空の見本記事です。実際のゲームの内容ではありません。',
 	revision: (n) => `第${n}版`,
 	translation: {

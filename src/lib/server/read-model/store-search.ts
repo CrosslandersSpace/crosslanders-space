@@ -4,7 +4,7 @@ import type { LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
 import type { OutlineRow } from './outline.ts';
-import type { QuestOutline } from './source.ts';
+import type { CollectionOutline, QuestOutline } from './source.ts';
 import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, PLACES, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
 
 /**
@@ -21,7 +21,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
 export type CategoryCache = {
 	current?: { release: string; mark: string; categories: Category[]; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
-	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline };
+	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[] };
 };
 
 /*

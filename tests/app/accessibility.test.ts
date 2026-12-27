@@ -287,7 +287,7 @@ describe('the names of the game', () => {
 				{ gap: 'no_text' as const }
 			]
 		}) };
-		const { body } = render(HintText, { props: { quest: { type: 'quest', id: '1' }, objective: { position: 0, hintArgs: null }, page } });
+		const { body } = render(HintText, { props: { quest: { type: 'quest', id: '1' }, objective: { position: 0, hintArgs: null, target: { state: 'not_given' }, targetTags: null, quantity: { state: 'not_given' } }, page } });
 		const parts = elements(elements(readHtml(body), 'p')[0]!, 'span').map((e) => [e.attributes.lang, textOf(e)]);
 		expect(parts).toEqual([['en', 'Bring'], ['ja', 'ランプ'], ['de', 'Lampe'], [undefined, `[${MESSAGES.en.gap.no_text}]`],
 			// In words and once each, whose name is in the language that it names.

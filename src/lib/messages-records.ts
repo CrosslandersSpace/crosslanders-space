@@ -33,7 +33,7 @@ export const recordsEn = {
 		form: 'Mark the selected items',
 		select: 'Select',
 		selectOne: (name: string) => `Select: ${name}`,
-		all: 'Select all on this page',
+		all: 'Select all shown here',
 		none: 'Select none',
 		what: 'What to note',
 		choose: 'Please choose',
@@ -154,7 +154,7 @@ export const recordsEn = {
 	/** Without a number: that of a label changes with every release. */
 	namelessLabel: capital(statesEn.nameUnknown),
 	/** Below a field, about what it does not offer. */
-	alikeLabels: (n: number) => `Not offered, because they have no confirmed name and cannot be told apart: ${n}`,
+	alikeLabels: (n: number) => `Not offered, because without a confirmed name they cannot be told apart: ${n}`,
 	shownIn: 'shown in',
 	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
 	/** The names are not loaded. */
@@ -186,7 +186,7 @@ export const recordsJa: typeof recordsEn = {
 		form: '選択したアイテムに記録',
 		select: '選択',
 		selectOne: (name) => `選択: ${name}`,
-		all: 'このページのすべてを選択',
+		all: '表示中のすべてを選択',
 		none: '選択をすべて解除',
 		what: '記録する内容',
 		choose: '選んでください',

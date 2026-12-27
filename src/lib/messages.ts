@@ -139,6 +139,14 @@ const en = {
 	listedTwice: 'A reward that stands here twice is listed twice in the game files. Whether a player gets both is not confirmed.',
 	/** Behind an entry that stands for several with nothing to tell them apart. */
 	sameEntries: (n: number) => `(${n} entries, all the same here)`,
+	/** Behind a name that several tags of the game have. */
+	sameTags: (n: number) => `(${n} tags)`,
+	/** `more`: names stand before it. */
+	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a confirmed name`,
+	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a confirmed name`,
+	/** Which ones they are. A number of a label holds for one version of the data. */
+	labelNumbers: (numbers: string) => `Their numbers in this version of the data: ${numbers}`,
+	unnamedLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
@@ -173,7 +181,7 @@ const en = {
 		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
 		group: 'Group',
 		category: 'Category',
-		grant: 'When this reward is given is not confirmed.'
+		grant: 'When the rewards here are given is not confirmed.'
 	},
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
@@ -451,7 +459,7 @@ const ja: Messages = {
 		nothingAdvice: '表記を確かめる、名称を短くする、条件を外す、のいずれかを試してください。',
 		namelessCategories: (n) => `名称未確認の分類 ${n}件`,
 		near: '表記の近い名称',
-		nearNote: '検索結果ではなく、候補です。',
+		nearNote: '検索結果ではなく、表記が近いだけの名称です。',
 		tooLong: (n) => `検索する文字が長すぎます。${n}文字以内で入力してください。`,
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
 		restarted: 'この一覧を開いたあとにサイトのデータが更新されたため、最初のページから表示し直しています。',
@@ -481,6 +489,11 @@ const ja: Messages = {
 	entryNumber: (n) => `(${n}件目)`,
 	listedTwice: '同じ報酬が2回出てくる場合は、ゲームデータに2回登録されています。両方もらえるかどうかは未確認です。',
 	sameEntries: (n) => `(${n}件。ここでは違いが分かりません)`,
+	sameTags: (n) => `(タグ${n}件)`,
+	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
+	namelessLabels: (n, more) => `${more ? 'ほか、' : ''}名称未確認${n}件`,
+	labelNumbers: (numbers) => `現在のデータでの番号: ${numbers}`,
+	unnamedLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',
@@ -512,7 +525,7 @@ const ja: Messages = {
 		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
 		group: 'グループ',
 		category: 'カテゴリ',
-		grant: 'この報酬を受け取れる条件は未確認です。'
+		grant: 'ここに示す報酬を受け取れる条件は未確認です。'
 	},
 	contents: '内容',
 	incompleteMark: '未完成',

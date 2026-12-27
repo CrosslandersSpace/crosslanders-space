@@ -18,6 +18,9 @@
 					{ words: m.after, place: GUIDE_PLACES[at + 1] }
 				]
 	);
+	/** What has no article yet is only named, once and together. */
+	const written = $derived(content.places.filter((p) => p.articles.length > 0));
+	const open = $derived(content.places.filter((p) => p.articles.length === 0));
 	/** Ways in for somebody who looks for one thing. */
 	const TOPICS = ['G13', 'G02', 'I01V', 'G07', 'G06', 'G05'] as const;
 </script>
@@ -25,21 +28,22 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 {#if content.sample}<p class="note">{m.sample}</p>{/if}
 {#if content.place === null}
-	<h2>{m.choose}</h2>
-	<p class="note">{m.chooseNote}</p>
+	{#if written.length > 0}
+		<h2>{m.choose}</h2>
+		<p class="note">{m.chooseNote}</p>
 	<ol class="results">
-		{#each content.places as { place, articles } (place)}
+		{#each written as { place, articles } (place)}
 			<li>
 				<p class="links"><a href="{here}?place={place}">{m.places[place]}</a></p>
 				{#each articles as article (article.id)}
 					<p class="part" lang={article.lang}>{article.title}</p>
 					<ArticleBlock block={article.summary} lang={article.lang} {page} />
-				{:else}
-					<p class="unknown">{m.none}</p>
 				{/each}
 			</li>
 		{/each}
 	</ol>
+	{/if}
+	{#if open.length > 0}<p class="unknown">{written.length > 0 ? m.noneAbout(open.map((p) => m.places[p.place]).join(page.m.search.between)) : m.none}</p>{/if}
 	<h2 id="topics">{m.topics}</h2>
 	<nav aria-labelledby="topics">
 		<ul>

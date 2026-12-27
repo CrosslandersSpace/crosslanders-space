@@ -16,7 +16,7 @@ import type { FilteredList } from '../../filters.ts';
 import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { Backlink, EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
+import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -85,6 +85,17 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
 			])
 		);
+	/** Named in any language, as `named` of a shop says. */
+	const withName = new Set(projection.texts.flatMap((t) => (t.field === 'name' && t.part === null ? entityKey(t.ref) : [])));
+	const isNamedShop = ({ merchant }: (typeof published.shops)[number]) => merchant.state === 'resolved' && withName.has(entityKey(merchant.ref));
+	const makesOf = (item: Extract<WebEntity, { type: 'item' }>): Made[] => {
+		const used = new Set(item.uses.flatMap((u) => (u.use === 'craft' && u.target.state === 'resolved' ? entityKey(u.target.ref) : [])));
+		return referencesTo(item).flatMap(({ kind, from, state, condition }) => {
+			if (kind !== 'recipe' && kind !== 'building') return [];
+			const output = kind === 'building' ? from : facts([from])[0]!.output;
+			return { ref: from, kind, output, state, condition, listed: output !== null && output !== 'not_shown' && used.has(entityKey(output)) };
+		});
+	};
 	const outlines = new Map<FilteredList, OutlineRow[]>();
 	let search: NameSearch | undefined;
 	return {
@@ -110,10 +121,10 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
 			const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
 			const more = {
-				backlinks: cutBacklinks(backlinksOf(e), window),
-				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]! })) : []
+				backlinks: cutBacklinks(e.type === 'item' ? { ...backlinksOf(e), recipe: [], building: [] } : backlinksOf(e), window),
+				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]!, named: isNamedShop(published.shops[position]!) })) : []
 			};
-			return { ...(e.type === 'item' ? cutItem(e, window) : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
+			return { ...(e.type === 'item' ? { ...cutItem(e, window), makes: makesOf(e) } : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
 		},
 		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
 		facts: async (refs) => facts(refs),
@@ -232,7 +243,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			return outline;
 		},
 		holders: async (relation, ids) => holdersIn(relation, ids, published),
-		shopOutline: async () => published.shops.map(({ currencies, stock }, position) => ({ position, currencies, stock })),
+		shopOutline: async () => published.shops.map((shop, position) => ({ position, named: isNamedShop(shop), currencies: shop.currencies, stock: shop.stock })),
+		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
 	};
 }

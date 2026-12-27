@@ -1,4 +1,4 @@
-import { ITEM_SYSTEMS, type Claim, type ClaimReason, type ClaimState, type ItemSystems, type Resource } from './contracts/systems.ts';
+import { ITEM_SYSTEMS, type Claim, type ClaimReason, type ClaimState, type Gained, type ItemSystems, type Resource } from './contracts/systems.ts';
 
 export type Sureness = { state: ClaimState; reasons: ClaimReason[] };
 
@@ -48,3 +48,7 @@ export function systemParts(systems: ItemSystems): { system: System; titles: Sys
 		titles: together && system === 'placement' ? [system, 'footprint'] : [system]
 	}));
 }
+
+/** A list of emotes leaves out the line about how to get one if `said` has told all of it. */
+export const saysNoWay = ({ acquisition }: Gained, said: Sureness[]) =>
+	!!acquisition && !acquisition.value && acquisition.state === 'not_observed' && said.some((s) => sameSureness(s, acquisition));

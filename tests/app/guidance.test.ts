@@ -139,7 +139,7 @@ describe('on the page', () => {
 
 	it('a tutorial has its texts by step and input, and no hint and no condition in words', async () => {
 		const { text, page, record: tutorial } = await record('G13', '18');
-		expect(page.wordOf(tutorial)).toEqual({ text: 'Tutorial 18', fallback: null, ours: true });
+		expect(page.wordOf(tutorial)).toEqual({ text: '“You can glide.” – Tutorial 18', fallback: null, name: 'You can glide.' });
 		expect(text).toMatch(/Step 1 You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
 		expect(text).toContain(m.button);
 		const { state, reason } = MESSAGES.en.systems;
@@ -224,7 +224,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">Tutorial 18<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">“<span lang="en">You can glide\.<\/span>” – Tutorial 18<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

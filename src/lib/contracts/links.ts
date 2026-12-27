@@ -31,8 +31,13 @@ export const shopAnchor = (position: number) => `shop-${position}`;
 export const roleAnchor = (id: string) => `role-${id}`;
 export const rolePath = (page: number, id: string, locale: Locale) =>
 	`/${locale}/${viewById('G09').path}?list=roles${page > 1 ? `&page=${page}` : ''}#${roleAnchor(id)}`;
-export const listedPath = (view: ViewId, page: number, anchor: string, locale: Locale) =>
-	`/${locale}/${viewById(view).path}${page > 1 ? `?page=${page}` : ''}#${anchor}`;
+/** `list`: what has to be open on that page. */
+export const listedPath = (view: ViewId, page: number, anchor: string, locale: Locale, list: string | null = null) => {
+	const query = [...(list ? [`list=${list}`] : []), ...(page > 1 ? [`page=${page}`] : [])].join('&');
+	return `/${locale}/${viewById(view).path}${query && `?${query}`}#${anchor}`;
+};
+export const collectionPath = ({ page, part = null }: { page: number; part?: string | null }, id: string, locale: Locale) =>
+	listedPath('I03V', page, collectionAnchor(id), locale, part && collectionAnchor(part));
 
 export function placePath(
 	place: { progression: string; view: ViewId; entityId: string | null; page: number },

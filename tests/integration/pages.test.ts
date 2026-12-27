@@ -48,6 +48,7 @@ import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDat
 import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
+import { reading } from '../fixtures/reading.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { patchy as withoutRelease } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
@@ -236,9 +237,10 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 							const goals = ((entity?.objectives ?? []) as { position: number }[]).map((o) => `goal-${o.position}`);
 							for (const { key } of groups) if (key.startsWith('in-')) backlinksSeen.add(key);
 							const keys = [...currencies, ...kinds, ...groups].map((g) => g.key);
+							const folded = view.id === 'I03V' ? projection.entities.flatMap((e) => (e.type === 'collection' ? [`collection-${e.id}`] : [])) : [];
 							const beside = sections.flatMap((s) => s.key ?? []);
 							for (const key of beside) sectionsSeen.add(key);
-							for (const key of [...keys, ...beside, ...goals, 'quests', 'nothing']) await all(key);
+							for (const key of [...keys, ...beside, ...goals, ...folded, 'quests', 'nothing']) await all(key);
 						}
 					};
 					await all(null);
@@ -334,6 +336,11 @@ describe('the store and the memory give the same pages', () => {
 		const projection = await imported();
 		await publish(projection);
 		expect(await compare(projection, LOCALES)).toBeGreaterThan(300);
+	}, 120_000);
+
+	it('of a release in which much could be said twice', async () => {
+		await publish(reading);
+		expect(await compare(reading, ['en', 'ja'])).toBeGreaterThan(150);
 	}, 120_000);
 
 	it('of an imported package with game systems and values of objectives', async () => {

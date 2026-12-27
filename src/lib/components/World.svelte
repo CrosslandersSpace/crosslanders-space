@@ -16,22 +16,30 @@
 	const topics = $derived(
 		content.article === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
 	);
+	/** What has no article yet is only named, once and together. */
+	const written = $derived(topics.filter((t) => t.articles.length > 0));
+	const open = $derived(topics.filter((t) => t.articles.length === 0));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 {#if content.sample}<p class="note">{m.sample}</p>{/if}
 <p class="note">{m.worldNote}</p>
 {#if article === null || content.article === null}
-	{#each topics as { topic, articles, facts } (topic)}
+	{#each written as { topic, articles, facts } (topic)}
 		<h2>{m.topic[topic]}</h2>
 		{#if facts}<p class="links"><a href="/{page.locale}/{facts.path}">{facts.title[language]}</a></p>{/if}
 		{#each articles as article (article.id)}
 			<h3 lang={article.lang}><a href="{here}?article={article.id}">{article.title}</a></h3>
 			<ArticleBlock block={article.summary} lang={article.lang} {page} />
-		{:else}
-			<p class="unknown">{m.none}</p>
 		{/each}
 	{/each}
+	{#if open.length > 0}
+		<p class="unknown">{written.length > 0 ? m.noneAbout(open.map((t) => m.topic[t.topic]).join(page.m.search.between)) : m.none}</p>
+		<!-- What the data has about them is there all the same. -->
+		<ul class="links">
+			{#each open as { topic, facts } (topic)}{#if facts}<li><a href="/{page.locale}/{facts.path}">{facts.title[language]}</a></li>{/if}{/each}
+		</ul>
+	{/if}
 {:else}
 	<h2 id={article.id} lang={article.lang}>{article.title}</h2>
 	<ArticleState {article} {page} />

@@ -155,9 +155,9 @@ describe('the item search', () => {
 		const dyes = createNameSearch({
 			entities: ['1', '2', '3', '4', '5', '6', '7'].map((id) => item(id)),
 			texts: [
-				...named('1', { en: 'Plain Tile', tr: 'Obsidyen Karo' }),
+				...named('1', { en: 'Plain Tile', tr: 'Kadyel Karo' }),
 				...named('2', { en: 'Meadyear Tile', ja: '草の板' }),
-				...named('3', { en: 'Large Dye-Sign', ja: '大きな看板' }),
+				...named('3', { en: 'Old Dye-Vat', ja: '古い桶' }),
 				...named('4', { en: 'Bench', ja: '長椅子', fr: 'Dyeing' }),
 				...named('5', { en: 'Dyer', ja: '染物屋' }),
 				...named('6', { en: 'Dye', ja: '染料' }),
@@ -220,20 +220,20 @@ describe('names that are nearly what was typed', () => {
 	const shop = createNameSearch({
 		entities: ['1', '2', '3', '4', '5'].map((id) => item(id, [], id === '1' ? ['buy'] : [])),
 		texts: [
-			...named('1', { en: 'Outdoor Speaker', ja: 'スピーカー', de: 'Lautsprecher' }),
+			...named('1', { en: 'Garden Whistler', ja: 'スピーカー', de: 'Lautsprecher' }),
 			...named('2', { en: 'Shortcake', ja: 'ショートケーキ' }),
-			...named('3', { en: 'Speaker', ja: '小さなスピーカー' }),
+			...named('3', { en: 'Whistler', ja: '小さなスピーカー' }),
 			...named('4', { ja: 'ローブ', de: 'Robe' }),
-			...named('5', { en: 'Speaker', ja: 'スピーカーの箱' })
+			...named('5', { en: 'Whistler', ja: 'スピーカーの箱' })
 		],
 		labels: []
 	});
 	const near = async (text: string, locale: Locale = 'en', more: Partial<NameQuery> = {}) => (await shop.near({ types: ['item'], text, locale, ...more })).map((n) => n.text);
 
 	it.each([
-		['two letters swapped', 'spaeker', 'en', ['Speaker', 'Outdoor Speaker']],
+		['two letters swapped', 'whitsler', 'en', ['Whistler', 'Garden Whistler']],
 		['the only pairs of a short word spoiled', 'rboe', 'de', ['Robe']],
-		['a letter missing', 'speker', 'en', ['Speaker', 'Outdoor Speaker']],
+		['a letter missing', 'whisler', 'en', ['Whistler', 'Garden Whistler']],
 		['a letter too many', 'shorttcake', 'en', ['Shortcake']],
 		['a wrong letter', 'lautsprexher', 'en', ['Lautsprecher']],
 		['large kana for small ones', 'シヨートケーキ', 'ja', ['ショートケーキ']],
@@ -246,15 +246,15 @@ describe('names that are nearly what was typed', () => {
 
 	it('says nothing for a short text, for one that is like nothing, and for one that is written right', async () => {
 		for (const text of ['', 'q', 'zz', 'ロブ', 'xylophone', '%%%%', ' \u3000 ']) expect(await near(text), text).toEqual([]);
-		expect(await near('speaker')).toEqual([]);
-		expect(await near('spaeker', 'en', { types: ['quest'] })).toEqual([]);
+		expect(await near('whistler')).toEqual([]);
+		expect(await near('whitsler', 'en', { types: ['quest'] })).toEqual([]);
 	});
 
 	it('is on the page as a suggestion, never as a result, and leads to a search for the name alone', async () => {
 		const source: PageSource = { ...sampleSource, search: shop };
-		const conditions = readConditions(new URLSearchParams('q=spaeker&method=buy'));
+		const conditions = readConditions(new URLSearchParams('q=whitsler&method=buy'));
 		expect(await readItems(source, conditions, 'en', { page: 1, release: null })).toMatchObject({
-			total: 0, results: [], near: [{ locale: 'en', text: 'Speaker' }, { locale: 'en', text: 'Outdoor Speaker' }]
+			total: 0, results: [], near: [{ locale: 'en', text: 'Whistler' }, { locale: 'en', text: 'Garden Whistler' }]
 		});
 		// The text is right, and only the way to get it does not fit.
 		expect(await readItems(source, readConditions(new URLSearchParams('q=shortcake&method=buy')), 'en', { page: 1, release: null })).toMatchObject({ total: 0, near: [] });
