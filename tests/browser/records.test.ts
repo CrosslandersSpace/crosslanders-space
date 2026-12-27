@@ -582,7 +582,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(asked(other)).toEqual(asked(tab));
 		const headers = (t: Tab) => t.sent.filter((s) => s.url.includes('/found')).map((s) => s.headers);
 		expect(headers(tab)).toEqual(headers(other));
-		expect(JSON.stringify(headers(tab))).not.toMatch(/referer|cookie/i);
+		// The browser names an empty referrer when it sends none.
+		for (const sent of headers(tab)) expect(Object.entries(sent).filter(([name, value]) => /referer|cookie/i.test(name) && value !== '')).toEqual([]);
 		// Taken back, and then not there any more.
 		await pick(tab, 'owned', '');
 		await says(tab, n.off, 'narrow-status');
