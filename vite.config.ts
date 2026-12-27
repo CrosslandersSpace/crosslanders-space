@@ -30,6 +30,7 @@ export default defineConfig({
 	test: {
 		include: ['tests/**/*.test.ts'],
 		environment: 'node',
-		maxWorkers: 2
+		// A runner of GitHub has 4 processors for this alone. Elsewhere other work goes on beside it.
+		maxWorkers: process.env.CI ? 3 : 2
 	}
 });
