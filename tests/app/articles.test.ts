@@ -11,6 +11,7 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { elements, textOf } from '../fixtures/html.ts';
+import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en.articles;
@@ -178,7 +179,7 @@ describe('the facts in an article', () => {
 		const found = await blocksToReview(await sampleArticleSource.articles('G01'), createMemorySource(sample), noTexts);
 		expect(found).toEqual([
 			{ article: 'sample-garden', block: 'sample-garden-first', because: 'name_gone' },
-			{ article: 'sample-garden', block: 'sample-garden-old', because: 'changed', sources: [1] },
+			{ article: 'sample-garden', block: 'sample-garden-old', because: 'changed', sources: [{ source: 1, changed: ['state'], added: [] }] },
 			{ article: 'sample-garden', block: 'sample-garden-gone', because: 'gone' }
 		]);
 	});
@@ -253,6 +254,16 @@ describe('what words were written from without showing it', () => {
 		expect(await after('item.prices', ITEM, release(any([], false)), release(any([to('item', '1')], false)))).toEqual(changed);
 	});
 
+	// The same cases with a database are in pages.test.ts.
+	it.each(FACT_CHANGES.map((c) => [c.name, c.field, c] as const))('is judged by what it said then: %s (%s)', async (_name, _field, c) => {
+		const seen = await seenOf(createMemorySource(c.first), c);
+		expect(seen).not.toBeNull();
+		expect(await judge(createMemorySource(c.next), c, seen!)).toMatchObject(wantedOf(c));
+		expect(await judge(createMemorySource(c.first), c, seen!)).toMatchObject({ because: null, at: [], shown: true });
+	});
+	it('is a changed one if it was no fingerprint', async () => {
+		for (const seen of ['', 'null', '[]', 'x']) expect(await judge(createMemorySource(FACT_CHANGES[0]!.first), FACT_CHANGES[0]!, seen)).toMatchObject({ because: 'changed', shown: false });
+	});
 	it('is a text of the game, which only the editors can compare', async () => {
 		const [before, now] = ['a'.repeat(64), 'b'.repeat(64)];
 		const article = change((a) => {
@@ -266,7 +277,7 @@ describe('what words were written from without showing it', () => {
 		});
 		expect(problemsOf(article)).toEqual([]);
 		const review = (texts: GameTexts, release = sample) => blocksToReview([article], createMemorySource(release), texts);
-		const found = (because: string, sources: number[]) => [{ article: 'sample-garden', block: 'written', because, sources }];
+		const found = (because: string, sources: number[]) => [{ article: 'sample-garden', block: 'written', because, sources: sources.map((source) => ({ source, changed: [source === 1 ? 'state' : 'text'], added: [] })) }];
 		expect(await review(async ({ key, locale }) => (key === 'IntTerm' && locale === 'ja' ? before : null))).toEqual([]);
 		expect(await review(async () => now)).toEqual(found('text_changed', [2]));
 		expect(await review(noTexts)).toEqual(found('text_gone', [2]));

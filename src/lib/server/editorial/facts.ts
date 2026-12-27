@@ -83,30 +83,114 @@ export type GameTexts = (text: TextRef) => Promise<string | null>;
 /** The English word of each label, by its number in one release. */
 export type LabelWords = ReadonlyMap<number, string>;
 
+/** Stands for a label without an English word. Never the same as anything, itself included. */
+const WORDLESS = { wordless: true };
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isWordless = (value: unknown) => isRecord(value) && value.wordless === true;
+
 /**
- * A fact in one spelling, to see later whether it is still the same. The numbers of labels change with every
- * release, so their English words stand for them. The items that meet a condition are left out if it is described:
- * a new item is no other condition. null: it cannot be compared, because a label has none.
+ * The numbers of labels change with every release, so their English words stand for them. The items that meet a
+ * condition are left out if it is described: a new item is no other condition. So is the number of a label that has
+ * no name in any language: nothing in two releases says whether it is the same one.
  */
+function spell(value: unknown, wordOf: (label: number) => string | undefined, key = ''): unknown {
+	if (key === 'label' && typeof value === 'number') return wordOf(value) ?? WORDLESS;
+	if (Array.isArray(value)) {
+		const spelled = value.map((v) => spell(v, wordOf));
+		return isSet(key) ? spelled.map((v) => JSON.stringify(v)).sort() : spelled;
+	}
+	if (!isRecord(value)) return value;
+	const fields = Object.entries(value).filter(([k]) => !(k === 'matches' && isDescribed(value)) && !(k === 'label' && value.state === 'no_text'));
+	return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, spell(v, wordOf, k)]));
+}
+/** Lists in no order. Each of their entries is spelled as a text of its own. */
+const isSet = (key: string) => key === 'set' || key === 'stock';
+/** Lists that have what is proven so far, and say of nothing that it is not there. In no order either. */
+const isOpen = (key: string) => key === 'things' || key === 'numbers';
+const isDescribed = (value: Record<string, unknown>) => Array.isArray(value.tags);
+
+/** A fact in one spelling, to see later whether it is still the same. null: it cannot be compared, because a label has no English word. */
 export function fingerprintOf(fact: SourceFact, words: LabelWords): string | null {
 	let comparable = true;
-	const spell = (value: unknown, key = ''): unknown => {
-		if (key === 'label' && typeof value === 'number') {
-			const word = words.get(value);
-			if (word === undefined) comparable = false;
-			return word;
-		}
-		if (Array.isArray(value)) {
-			const spelled = value.map((v) => spell(v));
-			return key === 'set' || key === 'stock' ? spelled.map((v) => JSON.stringify(v)).sort() : spelled;
-		}
-		if (typeof value !== 'object' || value === null) return value;
-		const described = 'tags' in value && value.tags !== null;
-		const fields = Object.entries(value).filter(([k]) => k !== 'matches' || !described);
-		return Object.fromEntries(fields.sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, spell(v, k)]));
-	};
-	const text = JSON.stringify(spell(fact));
-	return comparable ? text : null;
+	const spelled = spell(fact, (label) => {
+		const word = words.get(label);
+		comparable &&= word !== undefined;
+		return word;
+	});
+	return comparable ? JSON.stringify(spelled) : null;
+}
+
+/** Places in a fact, by the names of its fields. */
+export type Difference = { changed: string[]; added: string[] };
+
+/** What stands where a release does not say something. */
+const GAPS: unknown[] = ['not_given', 'unknown', 'not_read', 'unresolved', 'unavailable', 'not_shown'];
+const isGap = (value: unknown, key: string) =>
+	isOpen(key) && Array.isArray(value) ? value.length === 0 : value == null || (key !== 'label' && GAPS.includes(value));
+
+/**
+ * How a fact differs from its fingerprint. `added`: it says something now of which it said nothing, for example in a
+ * field that did not exist then. Everything else is `changed`.
+ */
+export function differenceOf(seen: string, fact: SourceFact, words: LabelWords): Difference {
+	let was: unknown;
+	try {
+		was = JSON.parse(seen);
+	} catch {
+		// Not compared below: it is no fingerprint.
+	}
+	// Words that rest on a fact without a value rest on the gap itself: with a value they no longer hold.
+	if (!isRecord(was) || was.state !== fact.state) return { changed: ['state'], added: [] };
+	return compare(was.value, spell(fact.value, (label) => words.get(label)), 'value', '');
+}
+function compare(was: unknown, now: unknown, at: string, key: string): Difference {
+	const changed = { changed: [at], added: [] };
+	if (isGap(was, key)) return { changed: [], added: isGap(now, key) ? [] : [at] };
+	if (isWordless(was) || isWordless(now)) return changed;
+	if (Array.isArray(was) && Array.isArray(now)) {
+		if (isSet(key)) return compareSets(was.map(entryOf), now.map(entryOf), at, false);
+		if (isOpen(key)) return compareSets(was, now, at, true);
+		if (was.length !== now.length) return changed;
+		return join(was.map((v, i) => compare(v, now[i], `${at}.${i}`, '')));
+	}
+	if (isRecord(was) && isRecord(now)) {
+		const keys = [...new Set([...Object.keys(was), ...Object.keys(now)])];
+		return join(
+			keys
+				// These items stood for a condition that was not described yet.
+				.filter((k) => k !== 'matches' || isDescribed(was) || !isDescribed(now))
+				.map((k) => compare(was[k], now[k], `${at}.${k}`, k))
+		);
+	}
+	return was === now ? { changed: [], added: [] } : changed;
+}
+const entryOf = (spelled: unknown): unknown => JSON.parse(String(spelled));
+const join = (all: Difference[]): Difference => ({ changed: all.flatMap((d) => d.changed), added: all.flatMap((d) => d.added) });
+
+/** Each of the old ones needs one of its own that says the same or more. `open`: others beside them are new information. */
+function compareSets(was: unknown[], now: unknown[], at: string, open: boolean): Difference {
+	const changed = { changed: [at], added: [] };
+	if (open ? was.length > now.length : was.length !== now.length) return changed;
+	const found = was.map((v) => now.map((n) => compare(v, n, at, '')));
+	/** By the one of now: the one of then that it stands for. */
+	const taken = new Map<number, number>();
+	const place = (i: number, tried: Set<number>): boolean =>
+		// The ones that are the same come first, so that nothing is called new that is not.
+		found[i]!
+			.map((d, n) => ({ d, n }))
+			.filter(({ d }) => d.changed.length === 0)
+			.sort((a, b) => a.d.added.length - b.d.added.length)
+			.some(({ n }) => {
+				if (tried.has(n)) return false;
+				tried.add(n);
+				const other = taken.get(n);
+				if (other !== undefined && !place(other, tried)) return false;
+				taken.set(n, i);
+				return true;
+			});
+	if (!was.every((_, i) => place(i, new Set()))) return changed;
+	const more = now.length > was.length ? [at] : [];
+	return { changed: [], added: [...new Set([...[...taken].flatMap(([n, i]) => found[i]![n]!.added), ...more])] };
 }
 
 export const factKey = ({ about, field }: SourceRef) => `${field}|${about.id}`;
