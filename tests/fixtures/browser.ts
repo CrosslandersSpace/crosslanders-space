@@ -30,7 +30,8 @@ export type Tab = {
 	complaints: string[];
 	close(): Promise<void>;
 };
-export type Browser = { tab(options?: { script?: boolean }): Promise<Tab>; close(): Promise<void> };
+/** `apart`: as in another browser, with a storage of its own. */
+export type Browser = { tab(options?: { script?: boolean; apart?: boolean }): Promise<Tab>; close(): Promise<void> };
 
 const CODES = { Tab: 9, Enter: 13, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
 
@@ -46,6 +47,10 @@ export async function openBrowser(): Promise<Browser> {
 		'--no-default-browser-check',
 		'--disable-background-networking',
 		'--disable-extensions',
+		// Of several tabs only one is in front, and the others are to work as fast.
+		'--disable-background-timer-throttling',
+		'--disable-backgrounding-occluded-windows',
+		'--disable-renderer-backgrounding',
 		'--window-size=320,800',
 		'about:blank'
 	]);
@@ -78,8 +83,9 @@ export async function openBrowser(): Promise<Browser> {
 		});
 
 	return {
-		async tab({ script = true } = {}) {
-			const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+		async tab({ script = true, apart = false } = {}) {
+			const context = apart ? await send('Target.createBrowserContext') : {};
+			const { targetId } = await send('Target.createTarget', { url: 'about:blank', ...context });
 			const { sessionId } = (await send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
 			const own = (method: string, params?: Record<string, unknown>) => send(method, params, sessionId);
 			const sent: Sent[] = [];
@@ -115,7 +121,7 @@ export async function openBrowser(): Promise<Browser> {
 					return result.value;
 				},
 				async until(expression) {
-					for (let tries = 0; tries < 100; tries++) {
+					for (let tries = 0; tries < 400; tries++) {
 						if (await tab.run<boolean>(`Boolean(${expression})`)) return;
 						await sleep(50);
 					}

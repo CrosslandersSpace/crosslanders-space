@@ -32,6 +32,24 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The reader's own records in the Chrome that the image of the runner has, on the build with the sample data.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- tests/browser
+        env:
+          TEST_BROWSER: 1
+
   # The same tests of the store as above, but on a server, and those that need parallel connections.
   store:
     runs-on: ubuntu-latest
