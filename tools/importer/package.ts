@@ -45,6 +45,25 @@ export type Package = {
 	/** Records per dataset as counted here, including datasets that are held. */
 	counts: Record<string, number>;
 };
+/** The files of a package as they are: every size, hash and name is checked, no record was read. */
+export type Files = {
+	manifest: Manifest;
+	/** Of a delta: the revision that its changes begin after. */
+	baseRevision: number | null;
+	/** Hash of the rules by which the builder chose what is in the package. */
+	rules: string | null;
+	/** Records of the whole state, which are more than those in the files of a delta. */
+	records: number;
+	/** Changes that the manifest counts. null: not comparable with the list. */
+	revisionChanges: number | null;
+	validation: ReturnType<typeof validationShape>;
+	/** By dataset, languages as `localization/ja`; without a file that is over a limit. */
+	data: Map<string, Uint8Array>;
+	/** Every listed dataset, with the records its file should have. */
+	expected: Map<string, number | null>;
+	changes: Uint8Array | null;
+	expectedChanges: number | null;
+};
 
 const SHA256 = /^[0-9a-f]{64}$/;
 const DATA_FILE = /^(data|localization)\/([A-Za-z0-9_-]+)\.jsonl\.zst$/;
@@ -83,7 +102,7 @@ const validationShape = object({
 	unresolved_references: count,
 	references_to_unpublished: count,
 	references_to_unpublished_examples: ignored,
-	publication_rules_sha256: ignored,
+	publication_rules_sha256: optional(nullable(key)),
 	/** Counts of what the export left out because of its internal name. Nothing here depends on it. */
 	withheld_by_name: ignored,
 	/** How the builder compared its references with the records. Nothing here depends on it. */
@@ -95,7 +114,7 @@ const validationShape = object({
 	}
 });
 
-const changeShape = object({
+export const changeShape = object({
 	dataset: key,
 	id: key,
 	change: oneOf(['added', 'changed', 'retired']),
@@ -112,7 +131,7 @@ function parseJson(data: Uint8Array, where: string): unknown {
 	}
 }
 
-function* lines(data: Uint8Array, where: string, limits: Limits, problems: Problems) {
+export function* lines(data: Uint8Array, where: string, limits: Limits, problems: Problems) {
 	let start = 0;
 	let line = 0;
 	while (start < data.length) {
@@ -125,7 +144,8 @@ function* lines(data: Uint8Array, where: string, limits: Limits, problems: Probl
 			problems.hold('limit_exceeded', where);
 			return;
 		}
-		yield { line, value: parseJson(data.subarray(start, end), `${where} (line ${line})`) };
+		const bytes = data.subarray(start, end);
+		yield { line, bytes, value: parseJson(bytes, `${where} (line ${line})`) };
 		start = end + 1;
 	}
 }
@@ -150,7 +170,7 @@ async function inventory(root: string): Promise<Map<string, number>> {
 type Raw = ReturnType<typeof manifestShape>;
 
 /** Accepts the current format and its earlier name. Contradicting names are an error. */
-function checkFormat(raw: Raw, problems: Problems): boolean {
+function checkFormat(raw: Raw, mode: 'full' | 'delta', problems: Problems): boolean {
 	const legacy = raw.format === 'gdb-export';
 	if (raw.format !== 'cdb-export' && !legacy) problems.hold('unknown_format', 'manifest.format');
 	else if (legacy ? raw.cdb_version !== undefined : raw.gdb_version !== undefined)
@@ -159,21 +179,33 @@ function checkFormat(raw: Raw, problems: Problems): boolean {
 		throw new Rejected('missing_builder_version', 'manifest');
 	if (raw.format_version !== 1) problems.hold('unknown_format_version', 'manifest.format_version');
 	if (raw.compression !== 'zstd') problems.hold('unknown_compression', 'manifest.compression');
-	if (raw.mode === 'delta') problems.hold('delta_not_supported', 'manifest.mode');
-	else if (raw.mode !== 'full') problems.hold('unknown_mode', 'manifest.mode');
+	if (raw.mode !== 'full' && raw.mode !== 'delta') problems.hold('unknown_mode', 'manifest.mode');
+	else if (mode === 'delta') {
+		if (raw.mode === 'full') throw new Rejected('not_a_delta', 'manifest.mode');
+		if (raw.base_revision == null) throw new Rejected('delta_without_base_revision', 'manifest');
+		if (raw.base_revision > raw.dataset_revision) throw new Rejected('invalid_field', 'manifest.base_revision');
+	} else if (raw.mode === 'delta') problems.hold('delta_without_base', 'manifest.mode');
 	else if (raw.base_revision != null) throw new Rejected('full_with_base_revision', 'manifest');
 	return legacy;
 }
+
+export type ReadOptions = { expectedManifestSha256?: string; limits?: Limits };
 
 /**
  * Reads and verifies a package. Throws `Rejected` for a broken one. Returns null when the format
  * itself is held, because its files cannot be interpreted then.
  */
-export async function readPackage(
+export async function readPackage(root: string, problems: Problems, options: ReadOptions = {}): Promise<Package | null> {
+	const files = await readFiles(root, problems, options);
+	return files && decodePackage(files, problems, options.limits);
+}
+
+/** The first half: everything that can be said without knowing a record. */
+export async function readFiles(
 	root: string,
 	problems: Problems,
-	options: { expectedManifestSha256?: string; limits?: Limits } = {}
-): Promise<Package | null> {
+	options: ReadOptions & { mode?: 'full' | 'delta' } = {}
+): Promise<Files | null> {
 	const limits = options.limits ?? DEFAULT_LIMITS;
 	const ctx = { problems, line: 1 };
 	const found = await inventory(root);
@@ -188,7 +220,7 @@ export async function readPackage(
 		throw new Rejected('manifest_hash_mismatch', 'manifest.json');
 
 	const raw = manifestShape(parseJson(manifestBytes, 'manifest.json'), 'manifest', ctx);
-	const legacy = checkFormat(raw, problems);
+	const legacy = checkFormat(raw, options.mode ?? 'full', problems);
 	if (problems.held) return null;
 	if (raw.release_key === undefined) problems.warn('release_key_missing', 'manifest');
 	else if (!SHA256.test(raw.release_key)) throw new Rejected('invalid_field', 'manifest.release_key');
@@ -212,13 +244,13 @@ export async function readPackage(
 		if (path !== 'manifest.json' && !listed.has(path)) throw new Rejected('unlisted_file', 'package');
 	for (const path of PLAIN_FILES) if (!listed.has(path)) throw new Rejected('missing_file', path);
 
-	const source = Object.fromEntries(Object.keys(DATASETS).map((k) => [k, []])) as unknown as Source;
-	const texts = new Map<Locale, SourceText[]>();
-	const counts: Record<string, number> = {};
-	let changes = 0;
-	let validation: ReturnType<typeof validationShape> | undefined;
-
+	const data = new Map<string, Uint8Array>();
+	const expected = new Map<string, number | null>();
+	let changes: Uint8Array | null = null;
+	let expectedChanges: number | null = null;
+	let validation: Files['validation'] | undefined;
 	for (const file of raw.files) {
+		if (file.dataset) expected.set(file.dataset, file.records ?? null);
 		if (file.bytes !== found.get(file.path)) throw new Rejected('size_mismatch', file.path);
 		if (file.bytes > limits.fileBytes) {
 			problems.hold('limit_exceeded', file.path);
@@ -228,32 +260,60 @@ export async function readPackage(
 		if (stored.length !== file.bytes) throw new Rejected('size_mismatch', file.path);
 		if (sha256(stored) !== file.sha256) throw new Rejected('hash_mismatch', file.path);
 
-		if (file.path === 'validation.json') {
+		if (file.path === 'validation.json')
 			validation = validationShape(parseJson(stored, file.path), 'validation', ctx);
-			continue;
-		}
-		let expanded: Uint8Array = stored;
-		if (file.dataset) {
+		else if (!file.dataset) {
+			changes = stored;
+			expectedChanges = file.records ?? null;
+		} else
 			try {
-				expanded = zstdDecompressSync(stored, { maxOutputLength: limits.expandedBytes });
+				data.set(file.dataset, zstdDecompressSync(stored, { maxOutputLength: limits.expandedBytes }));
 			} catch (error) {
 				if ((error as NodeJS.ErrnoException).code !== 'ERR_BUFFER_TOO_LARGE')
 					throw new Rejected('damaged_compression', file.path);
 				problems.hold('limit_exceeded', file.path);
-				continue;
 			}
-		}
+	}
+	const r = raw.revision_changes;
+	return {
+		manifest: {
+			sha256: manifestSha,
+			legacy,
+			schemaVersion: raw.schema_version,
+			datasetRevision: raw.dataset_revision,
+			releaseKey: raw.release_key ?? null,
+			gameVersion: raw.game_version ?? null
+		},
+		baseRevision: raw.base_revision ?? null,
+		rules: validation!.publication_rules_sha256 ?? null,
+		records: raw.records,
+		// Those of the last revision, while the list of a delta has those of every revision since its base.
+		revisionChanges: r && raw.mode === 'full' ? r.added + r.changed + r.retired : null,
+		validation: validation!,
+		data,
+		expected,
+		changes,
+		expectedChanges
+	};
+}
 
-		const dataset = file.dataset ?? 'changes';
+/** The second half: reads every record of a whole state. */
+export function decodePackage(files: Files, problems: Problems, limits: Limits = DEFAULT_LIMITS): Package {
+	const { manifest, validation } = files;
+	const source = Object.fromEntries(Object.keys(DATASETS).map((k) => [k, []])) as unknown as Source;
+	const texts = new Map<Locale, SourceText[]>();
+	const counts: Record<string, number> = {};
+	for (const [dataset, data] of [...files.data, ...(files.changes ? [['changes', files.changes] as const] : [])]) {
+		const isChanges = data === files.changes;
 		const locale = dataset.startsWith('localization/') ? dataset.slice(13) : null;
-		const name = locale === null && Object.hasOwn(DATASETS, dataset) ? (dataset as DatasetName) : null;
+		const name = !isChanges && locale === null && Object.hasOwn(DATASETS, dataset) ? (dataset as DatasetName) : null;
 		if (locale !== null && !isLocale(locale)) problems.hold('unknown_locale', dataset);
-		if (file.dataset && locale === null && name === null) problems.hold('unknown_dataset', dataset);
+		if (!isChanges && locale === null && name === null) problems.hold('unknown_dataset', dataset);
 
 		let records = 0;
 		const keys = new Set<string>();
 		const rows: unknown[] = [];
-		for (const { line, value } of lines(expanded, dataset, limits, problems)) {
+		for (const { line, value } of lines(data, dataset, limits, problems)) {
 			records++;
 			const at = { problems, line };
 			let identity: string;
@@ -265,16 +325,18 @@ export async function readPackage(
 				const record = localization(value, 'localization', at);
 				identity = JSON.stringify([record.dataset, record.id, record.field]);
 				if (isLocale(locale)) rows.push(record);
-			} else if (!file.dataset) {
+			} else if (isChanges) {
 				const record = changeShape(value, 'changes', at);
 				identity = JSON.stringify([record.dataset, record.id]);
 			} else continue; // Unknown dataset: counted, never interpreted.
 			if (keys.has(identity)) throw new Rejected('duplicate_record', `${dataset} (line ${line})`);
 			keys.add(identity);
 		}
-		if (records !== file.records) throw new Rejected('record_count_mismatch', dataset);
-		if (!file.dataset) {
-			changes = records;
+		if (records !== (isChanges ? files.expectedChanges : files.expected.get(dataset)))
+			throw new Rejected('record_count_mismatch', dataset);
+		if (isChanges) {
+			if (files.revisionChanges !== null && files.revisionChanges !== records)
+				throw new Rejected('record_count_mismatch', 'changes');
 			continue;
 		}
 		counts[dataset] = records;
@@ -283,35 +345,32 @@ export async function readPackage(
 	}
 
 	for (const name of Object.keys(DATASETS) as DatasetName[]) {
-		if (raw.schema_version < (ADDED_WITH_SCHEMA[name] ?? 0) && !(name in counts)) {
+		if (manifest.schemaVersion < (ADDED_WITH_SCHEMA[name] ?? 0) && !(name in counts)) {
 			problems.warn('dataset_not_in_this_schema', name);
 			continue;
 		}
-		if (!listed.has(`data/${name}.jsonl.zst`)) throw new Rejected('missing_dataset', name);
+		if (!files.expected.has(name)) throw new Rejected('missing_dataset', name);
 		// Valid as a file, but losing a whole dataset needs a person to look at it.
 		if (counts[name] === 0) problems.hold('empty_dataset', name);
 	}
 	// The pages say "not given" for these. Whoever loads the package has to know that it is all of them.
 	for (const where of problems.absent)
 		if (!/^(manifest|localization)\b/.test(where)) problems.warn('field_in_no_record', where);
-	const listedLocales = LOCALES.filter((l) => listed.has(`localization/${l}.jsonl.zst`));
+	const listedLocales = LOCALES.filter((l) => files.expected.has(`localization/${l}`));
 	if (listedLocales.length === 0 && !problems.held) throw new Rejected('missing_dataset', 'localization');
 	for (const locale of LOCALES)
 		if (!listedLocales.includes(locale)) problems.warn('missing_locale', `localization/${locale}`);
 
 	const total = Object.values(counts).reduce((a, b) => a + b, 0);
 	if (total > limits.totalRecords) problems.hold('limit_exceeded', 'package');
-	const r = raw.revision_changes;
-	if (r && r.added + r.changed + r.retired !== changes)
-		throw new Rejected('record_count_mismatch', 'changes');
-	if (validation!.integrity_check !== 'ok' || validation!.foreign_key_violations !== 0)
+	if (validation.integrity_check !== 'ok' || validation.foreign_key_violations !== 0)
 		throw new Rejected('source_validation_failed', 'validation.json');
-	if (validation!.unresolved_references > 0)
+	if (validation.unresolved_references > 0)
 		problems.warn('source_reports_unresolved_references', 'validation.json');
 	// A file over a limit was not counted, so totals cannot be compared; it is held already.
 	if (!problems.list().some((i) => i.code === 'limit_exceeded')) {
-		if (total !== raw.records) throw new Rejected('record_count_mismatch', 'manifest.records');
-		const reported = validation!.records;
+		if (total !== files.records) throw new Rejected('record_count_mismatch', 'manifest.records');
+		const reported = validation.records;
 		if (
 			reported.size !== Object.keys(counts).length ||
 			Object.entries(counts).some(([k, n]) => reported.get(k) !== n)
@@ -319,17 +378,5 @@ export async function readPackage(
 			throw new Rejected('record_count_mismatch', 'validation.json');
 	}
 
-	return {
-		manifest: {
-			sha256: manifestSha,
-			legacy,
-			schemaVersion: raw.schema_version,
-			datasetRevision: raw.dataset_revision,
-			releaseKey: raw.release_key ?? null,
-			gameVersion: raw.game_version ?? null
-		},
-		source,
-		texts,
-		counts
-	};
+	return { manifest, source, texts, counts };
 }

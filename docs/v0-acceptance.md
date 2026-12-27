@@ -22,7 +22,7 @@ Where each of the 18 checks of the architecture (WAC01 to WAC18) stands, and whi
 | WAC10 Totals | pass | pass | – | `package.test.ts`: “counts that differ from the source validation”, “an empty dataset”, “a missing required dataset”; `commands.test.ts`: “show a dataset that nobody knows, and what of an accepted package is left out” | – |
 | WAC11 Repeatable | pass | pass | – | `package.test.ts`: “has the same fingerprint every time and another one for another release”; `store.test.ts`: “writes nothing when the same release comes again”, “does not bring a replaced release back” | The fingerprint has empty places for the rules on rights and for the assets, which do not exist yet. Publication |
 | WAC12 Switch | pass | pass | pass | `store.test.ts`: “a broken load”, “two loads at once”; `commands.test.ts`: a load whose process is killed; `native.test.ts`: “two loads”, “two switches” | Loads at the same time only with invented data |
-| WAC13 Delta | not_run | not_run | not_run | `package.test.ts`: “a delta” is held | Not built. V0 works with full exports. See below |
+| WAC13 Delta | pass | part | not_run | `tests/contract/delta.test.ts`: “a list of changes ends as the full package”, “…is refused”, “…is held”; `tests/integration/delta.test.ts`: loaded, approved, published, refused and killed. On the PC with real exports: five cases over none to four revisions, record by record equal to the full export of the same state | Loads only together with that full export. Real exports so far have no removed record, none that came back and no other set of languages. A real list was not loaded into a store. Publication |
 | WAC14 Unchanging reads | pass | part | part | `pages.test.ts`: “comes from one release, wherever another one is published during the request”, “start again with a notice when the release changed between two pages…”; `kept.test.ts`; `native.test.ts`: “a visitor” | A switch in the middle of a request only with invented data. Rights are withdrawn for a whole release, not for one record. Publication |
 | WAC15 Access | part | – | part | `store.test.ts`: “access”; `native.test.ts`: “is held by row security to the published release…” | Visitor, importer and operator are shown. The owner of a record and another reader: waits for `feat/personal-records`. V2 |
 | WAC16 Independent data | part | not_run | not_run | `pages.test.ts`: “of a record that a release no longer has is not there…” (the article stays); `articles.test.ts`: “the facts in an article” | Personal records: waits for `feat/personal-records`. Posts are V4 |
@@ -31,14 +31,11 @@ Where each of the 18 checks of the architecture (WAC01 to WAC18) stands, and whi
 
 Nothing in the last column holds up internal work. The gaps for a publication are named there.
 
-## What a delta would need (WAC13)
+## What a delta still needs (WAC13)
 
-A delta is held today, whatever is in it, and nothing of it is read. Missing are:
+A list of changes can be loaded on the package that it begins with, if the result equals the full export of the new state. What is not certain is refused, and the way back is that full export. It is no replacement for it: the specification asks for the comparison, and the export itself gives no other proof. For that the builder would have to write into the manifest of a list
 
-- the release it is based on, identified exactly, and a refusal if that is not the one in the store or the scope is another one;
-- records that replace the old one as a whole; a record that is not in the delta stays;
-- texts that are replaced by record and field in all languages at once, and what happens when a language comes or goes;
-- records that are retired, and ones that come back;
-- a change of the rules alone, without new data, and several revisions in one step;
-- the proof that the result equals the full export: the counts and a digest of what the pages read;
-- a way back to a full import whenever one of these is not certain.
+- the release key or a digest of the state that it begins with. The number of a revision is not enough: two real exports with the same number have different quests;
+- a digest of the whole state that it leads to, so that the result can be checked without the full export.
+
+A withdrawal of single records is not part of this yet: `feat/withdraw-record`.

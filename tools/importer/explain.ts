@@ -4,7 +4,8 @@ import type { Issue } from './problems.ts';
 /** Every code that holds a package or warns about it. */
 export const EXPLAINED: Record<string, string> = {
 	candidate_stated_as_confirmed: 'The export calls something confirmed that it only ever inferred. Somebody has to look at what changed.',
-	delta_not_supported: 'This is a list of changes. Only a full export can be loaded.',
+	delta_without_base: 'This is a list of changes. Name the package that it is applied to with --onto.',
+	delta_without_control: 'Nothing shows yet that the result is what a full export would be. Name a full export of the same state with --control, or load that one instead.',
 	empty_dataset: 'The dataset is there and has no records. The site would lose all of them.',
 	limit_exceeded: 'Larger than any export so far.',
 	not_recorded: 'The export was made without reading this, so nobody knows what is missing. It needs a new export after an update.',
@@ -41,8 +42,30 @@ export const EXPLAINED: Record<string, string> = {
 	unknown_reason: 'A new reason behind a state. The pages show the state without it.'
 };
 
+/** Codes that reject a list of changes. A full export of the new state always goes instead. */
+export const REFUSED_DELTA: Record<string, string> = {
+	control_is_of_another_state: 'The full export to compare with has another revision, schema, game version or other rules.',
+	delta_adds_what_is_there: 'It adds a record that the base has already, so it was made for another base.',
+	delta_change_outside_its_revisions: 'It lists a change that is not between its two revisions.',
+	delta_change_without_record: 'It lists a change and does not have the record.',
+	delta_counts_differ: 'The result has another number of records than the export says, so the base is not the one it was made for.',
+	delta_differs_from_full: 'The result is not what the full export of the same state has.',
+	delta_gap: 'It begins at a later revision than the base ends. One before it is missing.',
+	delta_leaves_records_over: 'It has a language or dataset no more, and does not say so of every record.',
+	delta_record_without_change: 'It has a record that is not in its list of changes.',
+	delta_removes_what_is_not_there: 'It removes a record that the base does not have, so it was made for another base.',
+	delta_removes_what_is_referred_to: 'It removes a record that another one still names.',
+	delta_removes_what_it_brings: 'It removes a record and has it.',
+	delta_repeated: 'The base has these changes already.',
+	delta_rules_differ: 'The rules that choose what is in an export are others than those of the base, or not known. Only a full export has everything then.',
+	delta_without_base_revision: 'It does not say what it begins with.',
+	delta_wrong_base: 'It begins at an earlier revision than the base ends.',
+	not_a_delta: 'This is a full export. It needs no --onto.'
+};
+
 export const explain = ({ level, code }: Pick<Issue, 'level' | 'code'>): string =>
 	EXPLAINED[code] ??
+	REFUSED_DELTA[code] ??
 	(level === 'rejected' ? 'The package is damaged, incomplete or contradicts itself. It needs a new export.' : 'Not explained yet.');
 
 /** Why something of an accepted package is not on the site. */
