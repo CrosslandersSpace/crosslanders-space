@@ -6,7 +6,7 @@ export const filterEn = {
 	by: 'What the name is',
 	ways: {
 		name: 'An entry of this list',
-		material: 'A material that the recipe names',
+		material: 'A material, named itself',
 		material_condition: 'Something that meets a condition for a material',
 		liked: 'A favorite or liked gift, named itself',
 		liked_condition: 'Something that meets the condition for a liked gift',
@@ -51,7 +51,7 @@ export const filterJa: typeof filterEn = {
 	by: '名称が指すもの',
 	ways: {
 		name: 'この一覧の項目',
-		material: 'レシピが指定している材料',
+		material: '材料(直接の指定)',
 		material_condition: '材料の条件に合うもの',
 		liked: '大好き・好きな贈り物(直接の指定)',
 		liked_condition: '好きな贈り物の条件に合うもの',
