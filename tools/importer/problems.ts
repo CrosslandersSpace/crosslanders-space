@@ -12,6 +12,8 @@ export class Rejected extends Error {
 
 export class Problems {
 	readonly #issues = new Map<string, Issue & { count: number }>();
+	/** Fields that a package may lack, and whether any record had them. */
+	readonly #optional = new Map<string, boolean>();
 
 	#add(level: Issue['level'], code: string, where?: string) {
 		const key = `${level}|${code}|${where ?? ''}`;
@@ -24,6 +26,13 @@ export class Problems {
 	}
 	warn(code: string, where?: string) {
 		this.#add('warning', code, where);
+	}
+	optional(where: string, present: boolean) {
+		if (present || !this.#optional.has(where)) this.#optional.set(where, present);
+	}
+	/** Fields that no record had although their place was there. */
+	get absent() {
+		return [...this.#optional].filter(([, present]) => !present).map(([where]) => where);
 	}
 	get held() {
 		return [...this.#issues.values()].some((i) => i.level === 'held');

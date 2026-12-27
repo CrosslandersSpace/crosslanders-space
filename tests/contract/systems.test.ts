@@ -5,6 +5,9 @@ import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
 import { claim, withSystems } from '../fixtures/systems.ts';
 
+/** The base of the fixtures has two languages and the fields of an older export. */
+const EXPECTED = ['missing_locale', 'field_in_no_record', 'dataset_not_in_this_schema'];
+
 async function load(change: (f: Fixture) => void = () => {}, prepare = withSystems) {
 	const f = fixture();
 	prepare(f);
@@ -14,7 +17,7 @@ async function load(change: (f: Fixture) => void = () => {}, prepare = withSyste
 		const item = projection?.entities.find((e) => e.type === 'item' && e.id === id);
 		return item?.type === 'item' ? item.systems : undefined;
 	};
-	return { report, projection, systemsOf, codes: report.issues.map((i) => i.code).filter((c) => c !== 'missing_locale') };
+	return { report, projection, systemsOf, codes: report.issues.map((i) => i.code).filter((c) => !EXPECTED.includes(c)) };
 }
 const item = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } });
 const label = { state: 'resolved', label: expect.any(Number) };
@@ -113,6 +116,29 @@ describe('game systems', () => {
 			expect(other.systemsOf('14')!.mount![0]).not.toHaveProperty('movement');
 		}
 	});
+
+	it('take over how an emote plays, and nothing else of its files', async () => {
+		const definition = {
+			play: 'loop',
+			parts: [{ phase: 'enter', seconds: 1.5 }, { phase: 'loop', seconds: 4.3333 }],
+			synced_to_music: true,
+			persons: 1
+		};
+		const read = (f: Fixture, change: Record<string, unknown> = {}) => {
+			Object.assign(at(f, 'items', 3).emote[0].appearance, { state: 'confirmed_source', reasons: [], definition: { ...definition, ...change } });
+			Object.assign(at(f, 'items', 3).mount[0].appearance, { state: 'confirmed_source', reasons: [], definition: [{ own_mesh: true, replaced_materials: 2 }] });
+		};
+		const { report, codes, systemsOf } = await load(read);
+		expect(report.status).toBe('accepted');
+		expect(codes).not.toContain('unknown_field');
+		const { emote, mount } = systemsOf('14')!;
+		expect(emote![0]!.motion).toEqual({ play: definition.play, parts: definition.parts });
+		expect(JSON.stringify([emote, mount])).not.toMatch(/music|persons|mesh|materials/i);
+		expect((await load()).systemsOf('14')!.emote![0]).not.toHaveProperty('motion');
+
+		expect((await load((f) => read(f, { play: 'int_new' }))).codes).toContain('unknown_value');
+		expect((await load((f) => read(f, { parts: [{ phase: 'loop', seconds: '4' }] }))).report.issues[0]).toMatchObject({ level: 'rejected', code: 'invalid_field' });
+	}, 20_000);
 
 	it('do not make up the number of a house', async () => {
 		const [house] = (await load()).systemsOf('13')!.house!;
