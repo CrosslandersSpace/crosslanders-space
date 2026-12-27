@@ -41,6 +41,7 @@
 		types
 		clear={here}
 		hrefOf={(n) => here + siteQuery(conditions, n, content.release)}
+		nearHref={(text) => here + siteQuery({ ...conditions, text })}
 		{page}
 	/>
 {/if}

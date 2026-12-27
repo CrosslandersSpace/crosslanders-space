@@ -4,7 +4,7 @@ import type { RecordType } from '../records/model.ts';
 
 /** `categories`: places in the list of all categories. The language is there only if it is not that of the index. */
 export type NameRow = [id: string, categories: number[], name?: string, language?: Locale];
-/** Without a name in any language it is told apart by the number of its label, as in the search. */
+/** Without a name in any language it has the number of its label, which is good for this index only and never shown. */
 export type NamedCategory = { kind: WebItem['classification'][number]['kind'] } & ({ name: string; language?: Locale } | { label: number });
 /**
  * Everything of the present release that a record can be about, with its name. The answer is the same for all

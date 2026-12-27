@@ -104,6 +104,10 @@ const en = {
 		count: (n: number) => `${n} found`,
 		nothing: statesEn.nothingFound,
 		nothingAdvice: 'Check the spelling, use a shorter part of the name, or remove a condition.',
+		/** Of one result. */
+		namelessCategories: (n: number) => `${n} without a confirmed name`,
+		near: 'Names written nearly like this',
+		nearNote: 'These are suggestions, not results.',
 		tooLong: (n: number) => `The text is too long to search for. Use at most ${n} characters.`,
 		ignored: 'Part of the address is not a condition this site knows. It was left out.',
 		restarted: 'The data of this site has changed since this list was opened. It starts again from the first page.',
@@ -337,6 +341,7 @@ const en = {
 	nameless: recordsEn.nameless,
 	/** The number is only good within one release. */
 	namelessLabel: recordsEn.namelessLabel,
+	alikeLabels: recordsEn.alikeLabels,
 	/** Under a list that has them at its end. */
 	unnamed: (n: number) => `Without a confirmed name, at the end of the list: ${n}`,
 	notListed: (n: number) => `Not in this list: ${n}`,
@@ -456,6 +461,9 @@ const ja: Messages = {
 		count: (n) => `${n}件`,
 		nothing: statesJa.nothingFound,
 		nothingAdvice: '表記を確かめる、名称を短くする、条件を外す、のいずれかを試してください。',
+		namelessCategories: (n) => `名称未確認の分類 ${n}件`,
+		near: '表記の近い名称',
+		nearNote: '検索結果ではなく、表記が近いだけの名称です。',
 		tooLong: (n) => `検索する文字が長すぎます。${n}文字以内で入力してください。`,
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
 		restarted: 'この一覧を開いたあとにサイトのデータが更新されたため、最初のページから表示し直しています。',
@@ -670,6 +678,7 @@ const ja: Messages = {
 	next: '次のページ',
 	nameless: recordsJa.nameless,
 	namelessLabel: recordsJa.namelessLabel,
+	alikeLabels: recordsJa.alikeLabels,
 	unnamed: (n) => `名称未確認のもの(一覧の最後): ${n}件`,
 	notListed: (n) => `この一覧にないもの: ${n}件`,
 	shownIn: recordsJa.shownIn,

@@ -1,5 +1,5 @@
 import { languagesFor, LOCALES, type Locale } from '../../contracts/locales.ts';
-import { searchKey } from '../../contracts/search-key.ts';
+import { isUnspaced, plainKey, searchKey } from '../../contracts/search-key.ts';
 import {
 	CLASSIFICATION_KINDS,
 	type AcquisitionMethod,
@@ -9,6 +9,7 @@ import {
 	type WebItem,
 	type WebProjection
 } from '../../contracts/web.ts';
+import { candidatesIn, nearest, nearRule, type NearName, type NearQuery } from './near.ts';
 import { namelessKeys } from './outline.ts';
 import { SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
 
@@ -39,7 +40,7 @@ export type UsedCategory = Omit<Category, 'key'> & { id: string };
 export type Found = { total: number; hits: NameHit[] };
 /**
  * The search as the pages see it. A database can take the place of the index in memory: it has to
- * keep the order (exact, beginning, part, then ID). What has no name in any language comes after the names, if there
+ * keep the order (`placeOf`, then ID). What has no name in any language comes after the names, if there
  * is no text or if the text is its number. A name that is not for readers finds nothing, and neither does its number.
  */
 export interface NameSearch {
@@ -50,19 +51,29 @@ export interface NameSearch {
 	 * neither repeat nor skip anything within one release. A recipe has no name of its own: it is found by its product.
 	 */
 	find(query: NameQuery): Promise<Found>;
+	/** Names that are written nearly like a text that finds nothing. They are no results. */
+	near(query: NearQuery): Promise<NearName[]>;
 	/** Of the items. */
 	categories(): Promise<Category[]>;
 }
 
+/** How well a name fits: it is the text, begins with it, has it at the beginning of a word, or somewhere. */
+const FITS = ['whole', 'beginning', 'word', 'part'] as const;
+/**
+ * The order of the results, for each of FITS: by the name that the reader sees, by an English one, by one of
+ * another language. A part of a word is last: most of them have nothing to do with the text.
+ */
+export const PLACES = [0, 1, 2, 3, 5, 7, 4, 6, 8, 9, 10, 11] as const;
+/** What stands between words, so that `Lamp` begins a word in `Night-Lamp`. */
+export const BETWEEN_WORDS = `-'"(),.:;!?/&+~[]`;
+
 type Name = { locale: Locale; text: string; key: string };
 type Entry = {
 	ref: NameHit['ref'];
-	/** Every name, one of each spelling. None: it is found by its number. */
-	names: Name[];
+	/** Its names, or those of what a recipe makes. None: it is found by its number. */
 	own: Map<Locale, Name>;
-	/** The keys, each between line ends: one look tells how well the best of them fits. */
+	/** All keys: one look tells whether any of them can fit. A key has no line ends, so nothing reaches over two. */
 	keys: string;
-	turkish: string;
 	categories: Set<string>;
 	methods: Set<AcquisitionMethod>;
 	/** Its name, or the one of what a recipe makes, is not for readers. */
@@ -75,16 +86,15 @@ const keyOf = ({ type, id }: EntityRef) => `${type}|${id}`;
 
 type Shown = Name & { twin: boolean };
 
-const NOT_FOUND = 4;
-/** Without a name, but wanted. */
-const BY_NUMBER = 3;
-/** A key has no line ends, so it never reaches over two of them. */
-const lines = (names: Name[]) => `\n${names.map((n) => n.key).join('\n')}\n`;
-/** The best in these lines. 0: a whole name, 1: the beginning of one, 2: a part of one. */
-function rank(keys: string, wanted: string): number {
-	if (!keys.includes(wanted)) return NOT_FOUND;
-	if (!keys.includes(`\n${wanted}`)) return 2;
-	return keys.includes(`\n${wanted}\n`) ? 0 : 1;
+/** Without a name, but wanted: behind all that has one. */
+export const BY_NUMBER = PLACES.length;
+
+const spaced = (key: string) => [...key].map((c) => (BETWEEN_WORDS.includes(c) ? ' ' : c)).join('');
+/** The place of a name that has the text in it. `seen`: it is the one that the reader sees. */
+function placeOf({ key, locale }: Name, wanted: string, seen: boolean): number {
+	const fits: (typeof FITS)[number] =
+		key === wanted ? 'whole' : key.startsWith(wanted) ? 'beginning' : isUnspaced(wanted) || spaced(key).includes(` ${spaced(wanted)}`) ? 'word' : 'part';
+	return PLACES[FITS.indexOf(fits) * 3 + (seen ? 0 : locale === 'en' ? 1 : 2)]!;
 }
 
 /**
@@ -97,7 +107,7 @@ export function categoriesOf(used: Iterable<UsedCategory>, labels: LabelRow[]) {
 		const known = texts.get(label) ?? new Map<Locale, string>();
 		texts.set(label, known.set(locale, text));
 	}
-	const slug = (text: string | undefined) => (text === undefined ? '' : searchKey(text).replaceAll(' ', '-'));
+	const slug = (text: string | undefined) => (text === undefined ? '' : plainKey(text).replaceAll(' ', '-'));
 	const found = new Map<string, Omit<Category, 'key'>>();
 	const unnamed: { group: string; label: number; id: string }[] = [];
 	for (const { kind, label, nameless, id } of used) {
@@ -132,7 +142,7 @@ export function createNameSearch(
 	const names = new Map<string, Map<Locale, Name>>();
 	for (const { ref, part, field, locale, text } of projection.texts) {
 		if (field !== 'name' || part !== null) continue;
-		const name = { locale, text, key: searchKey(text, locale) };
+		const name = { locale, text, key: searchKey(text) };
 		const known = names.get(keyOf(ref));
 		if (known) known.set(locale, name);
 		else names.set(keyOf(ref), new Map([[locale, name]]));
@@ -154,20 +164,10 @@ export function createNameSearch(
 	for (const e of projection.entities) {
 		if (!isSearched(e)) continue;
 		const own = namesOf(e) ?? new Map<Locale, Name>();
-		const spellings = new Map<string, Name>();
-		for (const locale of LOCALES) {
-			const name = own.get(locale);
-			if (!name) continue;
-			// Turkish names are compared by a rule of their own, so they are never merged.
-			const spelling = `${locale === 'tr' ? 'tr' : ''}|${name.key}`;
-			if (name.key && !spellings.has(spelling)) spellings.set(spelling, name);
-		}
 		entries.push({
 			ref: { type: e.type, id: e.id },
 			own,
-			names: [...spellings.values()],
-			keys: lines([...spellings.values()].filter((n) => n.locale !== 'tr')),
-			turkish: lines([...spellings.values()].filter((n) => n.locale === 'tr')),
+			keys: [...own.values()].map((n) => n.key).join('\n'),
 			categories: new Set(
 				(e.type === 'item' ? e.classification : []).flatMap(({ kind, label }) =>
 					'label' in label ? (keys.get(`${kind}|${label.label}`) ?? []) : []
@@ -190,7 +190,7 @@ export function createNameSearch(
 			const { ref, own } = entry;
 			const name = languagesFor(locale).flatMap((l) => own.get(l) ?? [])[0];
 			if (!name) continue;
-			const alike = `${ref.type}|${name.key}`;
+			const alike = `${ref.type}|${name.text}`;
 			const other = first.get(alike);
 			if (other) other.twin = true;
 			const mine = { ...name, twin: other !== undefined };
@@ -203,40 +203,56 @@ export function createNameSearch(
 
 	const find = ({ text, types, categories: wanted, method, locale, offset, limit }: NameQuery) => {
 		const key = searchKey(text);
-		// Names in Turkish are compared by the Turkish key, all others by the general one.
-		const turkish = searchKey(text, 'tr');
-		const rankOf = (name: Name) => rank(lines([name]), name.locale === 'tr' ? turkish : key);
 		const visible = shown(locale);
-		const ranked: Entry[][] = [[], [], [], []];
+		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
 		for (const entry of entries) {
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;
-			const best = !visible.has(entry)
-				? !entry.withheld && (key === '' || key === entry.ref.id)
-					? BY_NUMBER
-					: NOT_FOUND
-				: key === ''
-					? 0
-					: Math.min(rank(entry.keys, key), rank(entry.turkish, turkish));
-			ranked[best]?.push(entry);
+			const seen = visible.get(entry);
+			if (!seen) {
+				if (!entry.withheld && (key === '' || key === entry.ref.id)) ranked[BY_NUMBER]!.push({ entry, name: null });
+			} else if (key === '') ranked[0]!.push({ entry, name: null });
+			else if (entry.keys.includes(key)) {
+				let place: number = BY_NUMBER;
+				let best: Name | null = null;
+				for (const locale of LOCALES) {
+					const name = entry.own.get(locale);
+					if (!name?.key.includes(key)) continue;
+					const its = placeOf(name, key, name.locale === seen.locale);
+					if (its < place) [place, best] = [its, name];
+				}
+				ranked[place]!.push({ entry, name: best!.locale === seen.locale ? null : best });
+			}
 		}
 		const all = ranked.flat();
 		return {
 			total: all.length,
-			hits: all.slice(offset, offset + limit).map((entry): NameHit => {
-				const seen = visible.get(entry);
-				if (!seen) return { ref: entry.ref, match: null, twin: false };
-				const best = key === '' ? NOT_FOUND : Math.min(...entry.names.map(rankOf));
-				// Of equally good names the one the reader sees is the match.
-				const name = best < rankOf(seen) ? entry.names.find((n) => rankOf(n) === best) : undefined;
-				return { ref: entry.ref, match: name ? { locale: name.locale, text: name.text } : null, twin: seen.twin };
-			})
+			hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
+				ref: entry.ref,
+				match: name && { locale: name.locale, text: name.text },
+				twin: visible.get(entry)?.twin ?? false
+			}))
 		};
+	};
+	const near = ({ text, types, locale }: NearQuery): NearName[] => {
+		const rule = nearRule(searchKey(text));
+		if (!rule) return [];
+		// Each thing once, although a recipe has the name of what it makes.
+		const things = new Map<string, Map<Locale, Name>>();
+		for (const e of projection.entities) {
+			if (!isSearched(e) || !types.includes(e.type)) continue;
+			const ref = e.type !== 'recipe' ? e : e.output.state === 'resolved' ? e.output.ref : null;
+			const own = ref && names.get(keyOf(ref));
+			if (own) things.set(keyOf(ref), own);
+		}
+		const all = [...things].flatMap(([key, own]) => [...own.values()].map((n) => ({ ...n, id: key.slice(key.indexOf('|') + 1) })));
+		return nearest(candidatesIn(all, rule), rule, locale);
 	};
 	return {
 		release,
 		find: async (query) => find(query),
+		near: async (query) => near(query),
 		categories: async () => categories
 	};
 }
