@@ -4,7 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 
 	/** The way to the list: as the reader left it, or the whole list for one who came from elsewhere. */
-	let { from, view, page }: { from: Back | null; view: View; page: PageContext } = $props();
+	let { from, view, page }: { from: Back | null; view: View; page: Pick<PageContext, 'm' | 'locale'> } = $props();
 	const m = $derived(page.m);
 	const language = $derived(m.tag === 'ja' ? 'ja' : 'en');
 	const list = $derived(listOf(view));
