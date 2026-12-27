@@ -15,7 +15,7 @@ export type NameIndex = {
 	categories: NamedCategory[];
 	/** A row without a name: there is none in any language. */
 	names: Record<RecordType, NameRow[]>;
-	/** There is a name that is not for readers. Only the numbers: nothing else of them belongs in here. */
+	/** There is a name that is not for readers, or it is withdrawn, or what a recipe makes is. Only the numbers: nothing else of them belongs in here. */
 	withheld: Record<RecordType, string[]>;
 	/** The items that are emotes: only they can be unlocked. */
 	emotes: string[];

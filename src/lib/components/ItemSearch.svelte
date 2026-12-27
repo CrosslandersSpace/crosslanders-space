@@ -97,6 +97,7 @@
 {#snippet results()}
 	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}
 {#if content.results.length > 0}
 	<RecordNarrow {conditions} {page}>{@render results()}</RecordNarrow>

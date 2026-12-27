@@ -13,6 +13,7 @@ import {
 	type QuestOutline,
 	type Window
 } from './source.ts';
+import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { HOLDERS, OUTLINES } from './store-outline.ts';
@@ -25,7 +26,7 @@ export type Connection = {
 };
 export type Connect = () => Promise<Connection>;
 
-/** Another release was published, or this one withdrawn, since the request began. */
+/** Another release was published, or this one or a record withdrawn or given back, since the request began. */
 export class ReleaseChanged extends Error {}
 
 const MAX_MILLISECONDS = 10_000;
@@ -82,13 +83,18 @@ const FACTS = `(
 	where q.release_id = $1 and r.from_type in ('quest', 'recipe') and q.entity_type = r.from_type and q.entity_id = r.from_id
 )`;
 const FROM = `jsonb_build_object('type', r.from_type, 'id', r.from_id)`;
+/** The place in its list, for the page it is on. Without what is withdrawn before it, if anything is. */
+const PLACE = `case when r.list_position is null or not $7::boolean then r.list_position else (
+	select count(*) from game.entity b join game.entity s on s.release_id = $1 and s.entity_type = r.from_type and s.entity_id = r.from_id
+	where b.release_id = $1 and b.entity_type = r.from_type and b.position < s.position
+) end`;
 /** One page of each kind of naming of the entity e. A release from before the table has none. */
 const BACKLINKS = `(
 	select coalesce(jsonb_object_agg(kind, jsonb_build_object('total', total, 'rows', rows)), '{}')
 	from (
 		select r.kind, count(*) as total,
 			coalesce(jsonb_agg(
-				jsonb_build_object('ref', ${FROM}, 'state', r.state, 'condition', r.condition, 'at', r.list_position, 'facts', ${FACTS})
+				jsonb_build_object('ref', ${FROM}, 'state', r.state, 'condition', r.condition, 'at', ${PLACE}, 'facts', ${FACTS})
 				order by r.position
 			) filter (where r.k > (r.page - 1) * $6 and r.k <= r.page * $6), '[]') as rows
 		from (
@@ -159,7 +165,14 @@ const WORDS = `jsonb_build_object(
 		from unnest($2::text[], $3::text[]) w (type, id)
 		join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id
 		where e.name_withheld
-	)
+	),
+	'notShown', case when $8::boolean then (
+		select coalesce(jsonb_agg(jsonb_build_object('id', w.id,
+			'name', 'name' = any (n.fields) or (w.type = 'announcement' and 'title' = any (n.fields)))), '[]')
+		from unnest($2::text[], $3::text[]) w (type, id)
+		cross join lateral (select game.texts_not_shown(w.type, w.id) as fields) n
+		where cardinality(n.fields) > 0
+	) else '[]' end
 )`;
 /** The entities of the lists $2 and $3, in that order. */
 const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
@@ -206,7 +219,7 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			select giver_id, count(*) as n from game.entity
 			where release_id = $1 and entity_type = 'quest' and giver_id is not null group by giver_id
 		) g
-		-- A thing can give a quest too, and the list is of people.
+		-- A thing can give a quest too, and the list is of people. Nor is somebody who is withdrawn.
 		where exists (select from game.entity c where c.release_id = $1 and c.entity_type = 'character' and c.entity_id = g.giver_id)
 	),
 	'links', (
@@ -222,7 +235,7 @@ const QUEST_OUTLINE = `jsonb_build_object(
 /** The language asked for, then English, then Japanese, as on every page. */
 const typesAndIds = (refs: EntityRef[]) => [refs.map((r) => r.type), refs.map((r) => r.id)];
 
-/** `id`: its number in the store. `mark`: the same only for the same rows in the same store. */
+/** `id`: its number in the store. `mark`: the same only for the same rows in the same store, with the same withdrawn. */
 export type Published = { id: string; mark: string };
 export type OpenSource = PageSource & {
 	readonly published: Published;
@@ -237,7 +250,7 @@ export type OpenSource = PageSource & {
  * The release is fixed when the source is opened. Every later query returns its answer together with
  * the release that is published at that very moment, which is one consistent view within a statement.
  * If it is not the fixed one any more, the answer is thrown away: so a page never mixes releases, and
- * a withdrawn release is gone at once, even for requests that began before.
+ * a withdrawn release is gone at once, even for requests that began before. The same holds for a withdrawn record.
  */
 export async function openPostgresSource(connect: Connect, categories: CategoryCache = {}): Promise<OpenSource> {
 	let connection: Connection;
@@ -249,15 +262,19 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	const close = () => connection.close().catch(() => {});
 	let id: string;
 	let mark: string;
+	let rights: string;
+	/** Something is withdrawn. */
+	let hides: boolean;
 	let release: WebRelease;
 	try {
 		await run(connection, 'begin transaction isolation level read committed read only');
 		await run(connection, `select set_config('role', 'anon', true), set_config('statement_timeout', $1, true)`, [
 			String(MAX_MILLISECONDS)
 		]);
-		const [found] = await run<{ state: string; id: string | null; mark: string | null; game_version: string | null }>(
+		const [found] = await run<{ state: string; id: string | null; mark: string | null; rights: string; hides: boolean; game_version: string | null }>(
 			connection,
 			`select game.release_state() as state, game.visible_release()::text as id, game.release_mark() as mark,
+				game.rights_generation()::text as rights, game.has_withdrawals() as hides,
 				(select game_version from game.release) as game_version`
 		);
 		if (found?.state === 'none' || found?.state === 'withdrawn') {
@@ -268,6 +285,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		}
 		if (!found?.id || !found.mark) throw new SourceUnavailable('failed');
 		({ id, mark } = found as Published);
+		({ rights, hides } = found);
 		const version = found.game_version;
 		release = { gameVersion: version !== null && GAME_VERSION.test(version) ? version : null };
 	} catch (error) {
@@ -276,17 +294,23 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 	}
 
 	const askRow: Ask = async <Row extends { release: string | null }>(sql: string, parameters: unknown[]) => {
-		const [row] = await run<Row>(connection, sql, parameters);
-		if (row?.release !== id) throw new ReleaseChanged();
+		const [row] = await run<Row & { rights: string }>(
+			connection,
+			`select answer.*, game.rights_generation()::text as rights from (${sql}) answer`,
+			parameters
+		);
+		if (row?.release !== id || row.rights !== rights) throw new ReleaseChanged();
 		return row;
 	};
 	/** `result` is one JSON value. $1 is always the release. */
 	const ask = async <T>(result: string, from = '', parameters: unknown[] = []): Promise<T | undefined> => {
-		const row = await askRow<{ release: string | null; result: T | null }>(
-			`select game.visible_release()::text as release, (select ${result} ${from}) as result where $1::bigint is not null`,
+		const sql = `select game.visible_release()::text as release, (select ${result} ${from}) as result where $1::bigint is not null`;
+		const row = await askRow<{ release: string | null; result: T | null; gone?: EntityRef[] }>(
+			// `offset 0`: the answer is made once and then looked through.
+			hides ? `select answer.*, game.not_shown_in(to_jsonb(answer.result)) as gone from (${sql} offset 0) answer` : sql,
 			[id, ...parameters]
 		);
-		return row.result ?? undefined;
+		return withoutWithdrawn(row.result, row.gone ?? []) ?? undefined;
 	};
 	const list = async <T>(of: string, order: string, from: string, parameters: unknown[] = []) =>
 		(await ask<T[]>(array(of, order), from, parameters)) ?? [];
@@ -320,8 +344,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 
 	const words: PageSource['words'] = async ({ own, named, labels, kinds }, locale) => {
 		const refs = [...own, ...named];
-		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [], withheld: [] };
-		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languagesFor(locale), labels, kinds];
+		if (refs.length + labels.length + kinds.length === 0) return { texts: [], templates: [], labels: [], kinds: [], withheld: [], notShown: [] };
+		const parameters = [...typesAndIds(refs), refs.map((_, i) => i < own.length), languagesFor(locale), labels, kinds, hides];
 		return (await ask(WORDS, '', parameters))!;
 	};
 
@@ -330,14 +354,14 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		published: { id, mark },
 		confirm: async () => void (await askRow('select game.visible_release()::text as release', [])),
 		close,
-		search: createStoreNameSearch(askRow, id, categories),
+		search: createStoreNameSearch(askRow, id, categories, mark),
 		detail: async (ref, { list: named, page, size }: Window) => {
 			if (ref.type !== 'item' && ref.type !== 'quest' && ref.type !== 'character') return undefined;
 			const found = await ask<ItemDetail | QuestDetail | CharacterDetail>(
 				DETAIL[ref.type],
 				'from game.entity e where e.release_id = $1 and e.entity_type = $2 and e.entity_id = $3',
 				// The name of the list is compared with those there are, so an unknown one simply finds nothing.
-				[ref.type, ref.id, named ?? '', page, size]
+				[ref.type, ref.id, named ?? '', page, size, hides]
 			);
 			return found && remembered(found);
 		},
@@ -355,7 +379,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		words,
 		names: async ({ type, questKind, giver, ids }, locale, offset, limit) => {
 			// Only the conditions that apply, so that each form of the query can use its index.
-			const parameters: unknown[] = [type, languagesFor(locale), offset, limit];
+			const parameters: unknown[] = [type, languagesFor(locale), offset, limit, hides];
 			const also = (column: string, value: string | string[] | undefined) => {
 				if (value === undefined) return '';
 				const n = parameters.push(value) + 1;
@@ -366,10 +390,13 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`jsonb_build_object('total', count(*) filter (where not f.name_withheld),
 					'named', count(*) filter (where f.named and not f.name_withheld),
 					'withheld', count(*) filter (where f.name_withheld),
+					'notShown', coalesce(jsonb_agg(f.entity_id order by f.k) filter (where f.not_shown), '[]'),
 					'ids', coalesce(jsonb_agg(f.entity_id order by f.k)
 						filter (where not f.name_withheld and f.k > $4::bigint and f.k <= $4::bigint + $5::bigint), '[]'))`,
 				`from (
-					select n.*, row_number() over (order by n.name_withheld, n.named desc, n.position) as k
+					select n.*, row_number() over (order by n.name_withheld, n.named desc, n.position) as k,
+						case when $6::boolean and not n.named and not n.name_withheld
+							then 'name' = any (game.texts_not_shown($2, n.entity_id)) else false end as not_shown
 					from (
 						select e.entity_id, e.position, e.name_withheld, exists (
 							select from game.localized_text t
@@ -383,6 +410,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				parameters
 			))!;
 		},
+		notShown: async ({ type, id: number }) => hides && ((await ask<boolean>('game.is_not_shown($2, $3)', '', [type, number])) ?? false),
 		allNames: (type, locale) =>
 			list(
 				`jsonb_build_object('id', n.entity_id, 'text', n.name, 'fallback', nullif(n.written_in::text, $3::text))`,
@@ -472,7 +500,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 		sales: (ids) =>
 			list(`jsonb_build_object('id', e.entity_id, 'sell', e.payload -> 'sell')`, 'w.n', WANTED, [ids.map(() => 'item'), ids]),
 		outline: async (name) => {
-			if (categories.outlines?.release !== id) categories.outlines = { release: id, lists: {} };
+			if (categories.outlines?.mark !== mark) categories.outlines = { mark, lists: {} };
 			const { lists } = categories.outlines;
 			const { row, order, from } = OUTLINES[name];
 			const known = lists[name];

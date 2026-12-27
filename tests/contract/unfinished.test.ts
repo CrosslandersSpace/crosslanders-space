@@ -38,7 +38,8 @@ const shown = (p: WebProjection, locale: Locale, id = '12') =>
 		errands: [],
 		products: [],
 		places: [],
-		withheld: []
+		withheld: [],
+		notShown: { names: [], texts: false }
 	}).nameOf({ type: 'item', id });
 const states = (p: WebProjection) =>
 	Object.fromEntries(p.textStates.map((t) => [t.locale, [t.textState, t.displayState]]));
@@ -122,7 +123,7 @@ describe('a key that is internal in English', () => {
 	const WORDS: Words = { en: 'Zorble', de: 'Zorbel', ja: '架空の印' };
 	const level = (p: WebProjection, locale: Locale) =>
 		pageContext(locale, MESSAGES.en, {
-			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: []
+			texts: [...inLocale(p.texts, locale, textKey).values()], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false }
 		}).textOf({ type: 'progression', id: '51' }, 'name', { kind: 'level', position: 1 });
 
 	it('is hidden in every language and not found by falling back', async () => {
@@ -174,6 +175,21 @@ it('an unfinished translation alone hides only itself', async () => {
 	expect(report.unfinishedKeys).toBe(0);
 	expect(shown(projection, 'ja')).toBe('葦の道しるべ');
 	expect(shown(projection, 'de')).toBe('Reedy Signpost');
+});
+
+it('tells an empty text, a missing one and one that is the same as in English apart', async () => {
+	const named = async (de: string | null) => {
+		const { report, projection } = await load((f) => {
+			name(f, { en: 'Reedy Signpost', de: de ?? '', ja: '葦の道しるべ' });
+			if (de === null) f.datasets['localization/de'] = f.datasets['localization/de']!.filter((t) => t.id !== 12 || t.field !== 'name');
+		});
+		const row = [...inLocale(projection.texts, 'de', textKey).values()].find((t) => t.ref.type === 'item' && t.ref.id === '12' && t.field === 'name');
+		return { empty: report.withheldTexts.empty ?? 0, text: row?.text, fallback: row?.fallback };
+	};
+	expect(await named('')).toEqual({ empty: 1, text: 'Reedy Signpost', fallback: 'en' });
+	expect(await named(null)).toEqual({ empty: 0, text: 'Reedy Signpost', fallback: 'en' });
+	// Nobody can tell whether it was translated, so it stays a text of its language.
+	expect(await named('Reedy Signpost')).toEqual({ empty: 0, text: 'Reedy Signpost', fallback: null });
 });
 
 it.each(['Temple', 'A temporary lamp', 'High temperature', 'Temp for hire', 'TEMP FOR HIRE', 'TEMPLE FOR ALL', 'TEMP PLACEHOLDERS', 'TEMPERATURE', 'CONTEMP FOR X', 'Tempo'])(

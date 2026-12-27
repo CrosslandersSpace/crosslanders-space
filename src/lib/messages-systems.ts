@@ -1,24 +1,26 @@
+import { capital, statesEn, statesJa } from './messages-states.ts';
+
 /** Interface texts about systems of the game. Our own words; the game's words are in the text rows. */
 export const systemsEn = {
 	/** Of a claim. An empty text: read from the game files, which every page says once. */
 	state: {
 		confirmed_source: '',
-		confirmed_observation: 'Checked in the game.',
-		candidate: 'Candidate: not proven.',
+		confirmed_observation: `${capital(statesEn.checked)}.`,
+		candidate: `${capital(statesEn.candidate)}: not proven.`,
 		conflict: 'Conflict: the game files contradict each other.',
-		unknown: 'Not confirmed.',
-		not_observed: 'The game files say nothing about this. This does not mean there is none.',
-		not_applicable: 'Does not apply.'
+		unknown: `${capital(statesEn.unknown)}.`,
+		not_observed: `The game files say nothing about this. ${statesEn.notNone}`,
+		not_applicable: `${capital(statesEn.notApplicable)}.`
 	},
 	/** Instead of all these words in the rows of a list that explains the mark above them. */
 	mark: {
 		confirmed_source: 'read from the game files',
-		confirmed_observation: 'checked in the game',
-		candidate: 'candidate',
-		conflict: 'conflict',
-		unknown: 'not confirmed',
-		not_observed: 'not stated',
-		not_applicable: 'does not apply'
+		confirmed_observation: statesEn.checked,
+		candidate: statesEn.candidate,
+		conflict: statesEn.conflict,
+		unknown: statesEn.unknown,
+		not_observed: statesEn.notStated,
+		not_applicable: statesEn.notApplicable
 	},
 	/** What such a mark means. */
 	meaning: {
@@ -27,19 +29,19 @@ export const systemsEn = {
 		candidate: 'This is not proven.',
 		conflict: 'The game files contradict each other.',
 		unknown: 'This is not confirmed.',
-		not_observed: 'The game files say nothing about this. This does not mean there is none.',
-		not_applicable: 'This does not exist for these entries.'
+		not_observed: `The game files say nothing about this. ${statesEn.notNone}`,
+		not_applicable: 'This does not apply to these entries.'
 	},
 	/** Behind a reason that says already what is missing. */
-	notNone: 'This does not mean there is none.',
+	notNone: statesEn.notNone,
 	/** Between two sentences. */
 	space: ' ',
-	silent: (titles: string) => `The game files say nothing about: ${titles}. This does not mean there is none.`,
+	silent: (titles: string) => `The game files say nothing about: ${titles}. ${statesEn.notNone}`,
 	reason: {
 		surface_material: 'It is a material for floors, walls, ceilings or roofs.',
 		no_placeable_tag: 'The game files do not say what it can be put on.',
 		surface_tag_and_code_disagree: 'Two settings name different surfaces.',
-		surface_code_not_understood: 'One setting could not be interpreted.',
+		surface_code_not_understood: 'One setting has not been interpreted.',
 		only_on_item_without_placeable_tag: 'The game files do not say what it can be put on.',
 		no_craft_for: 'No materials are stated.',
 		no_acquisition_in_client_config: 'No way to get it was found.',
@@ -51,7 +53,7 @@ export const systemsEn = {
 		several_season_tags: 'It has several season tags.',
 		several_rarity_tags: 'It has several rarities.',
 		condition_on_submitted_item_inferred: 'That this is a condition on what is handed in was inferred.',
-		condition_set_not_resolved: 'How the conditions combine was not worked out.',
+		condition_set_not_resolved: 'How the conditions combine has not been interpreted.',
 		other_requirements_not_read: 'There may be other requirements that were not read.',
 		no_condition_given: 'No condition is stated.',
 		place_meaning_inferred: 'Whether a number is a rank or a share of the participants was inferred.',
@@ -59,7 +61,7 @@ export const systemsEn = {
 		reward_table_not_in_config: 'A list of rewards is named but was not found.',
 		target_without_crosslanders_id: 'Something is named that this site does not know.',
 		description_and_hint_not_told_apart: 'The game files do not say which text describes and which one is a hint.',
-		condition_types_not_understood: 'There are conditions, but what they mean is not understood.',
+		condition_types_not_understood: 'There are conditions, but what they mean has not been interpreted.',
 		no_condition: 'No condition is stated.',
 		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.',
 		completion_reference_unresolved: 'It also names something that could not be resolved.'
@@ -107,8 +109,8 @@ export const systemsEn = {
 		building: 'Whether it can be built now is not confirmed.',
 		placement: 'Other limits, such as a number per place, are not confirmed.',
 		footprint: 'Counted in cells of the placement grid. This is not the size of the model. Shape and rotation are not confirmed.',
-		mount: 'What it looks like is not known here.',
-		emote: 'What it looks like is not known here.',
+		mount: 'What it looks like is not confirmed.',
+		emote: 'What it looks like is not confirmed.',
 		house: 'What a player has to do before is not confirmed.',
 		resource:
 			'The season is only a way to sort resources. It is not the period in which a resource can be had. Where a resource is found is not confirmed.',
@@ -132,8 +134,8 @@ export const systemsEn = {
 	surfaceState: {
 		inferred: 'inferred from the game files',
 		not_told_apart: 'on the floor or on furniture; the game files do not tell which',
-		unknown: 'not confirmed',
-		disputed: 'contradictory',
+		unknown: statesEn.unknown,
+		disputed: statesEn.conflict,
 		not_read: 'not read yet'
 	},
 	disputed: (surface: string) => `One setting says "${surface}", another one does not agree.`,
@@ -161,7 +163,7 @@ export const systemsEn = {
 		npc_onboarding: 'for characters at the beginning',
 		player: 'for players',
 		spirit: 'for spirits',
-		unknown: 'not confirmed'
+		unknown: statesEn.unknown
 	},
 	kinds: 'Kind of offering',
 	recipients: 'Recipients',
@@ -184,51 +186,51 @@ export const systemsEn = {
 	rolePermissions: 'Permissions',
 	rolePermissionsNote: 'What the role is allowed to do was not read.',
 	gap: 'filled in by the game',
-	template: 'Square brackets: the game fills in a value here that this site does not know.'
+	template: 'Square brackets: the game fills in a value here. Which one is not confirmed.'
 };
 export type SystemsMessages = typeof systemsEn;
 
 export const systemsJa: SystemsMessages = {
 	state: {
 		confirmed_source: '',
-		confirmed_observation: 'ゲーム内で確認済みです。',
-		candidate: '候補: 確定していません。',
+		confirmed_observation: `${statesJa.checked}です。`,
+		candidate: `${statesJa.candidate}: 確定していません。`,
 		conflict: '不一致: ゲームデータの中で内容が食い違っています。',
-		unknown: '未確認です。',
-		not_observed: 'ゲームデータに記載がありません。「存在しない」という意味ではありません。',
-		not_applicable: '対象外です。'
+		unknown: `${statesJa.unknown}です。`,
+		not_observed: `ゲームデータに記載がありません。${statesJa.notNone}`,
+		not_applicable: `${statesJa.notApplicable}です。`
 	},
 	mark: {
 		confirmed_source: 'ゲームデータの値',
-		confirmed_observation: 'ゲーム内で確認済み',
-		candidate: '候補',
-		conflict: '不一致',
-		unknown: '未確認',
-		not_observed: '記載なし',
-		not_applicable: '対象外'
+		confirmed_observation: statesJa.checked,
+		candidate: statesJa.candidate,
+		conflict: statesJa.conflict,
+		unknown: statesJa.unknown,
+		not_observed: statesJa.notStated,
+		not_applicable: statesJa.notApplicable
 	},
 	meaning: {
 		confirmed_source: 'ゲームデータから読み取った内容です。',
-		confirmed_observation: 'ゲーム内で確認済みです。',
+		confirmed_observation: `${statesJa.checked}です。`,
 		candidate: '確定していません。',
 		conflict: 'ゲームデータの中で内容が食い違っています。',
-		unknown: '未確認です。',
-		not_observed: 'ゲームデータに記載がありません。「存在しない」という意味ではありません。',
-		not_applicable: 'これらには当てはまりません。'
+		unknown: `${statesJa.unknown}です。`,
+		not_observed: `ゲームデータに記載がありません。${statesJa.notNone}`,
+		not_applicable: 'これらは対象外です。'
 	},
-	notNone: '「存在しない」という意味ではありません。',
+	notNone: statesJa.notNone,
 	space: '',
-	silent: (titles) => `ゲームデータに記載がない項目: ${titles}。「存在しない」という意味ではありません。`,
+	silent: (titles) => `ゲームデータに記載がない項目: ${titles}。${statesJa.notNone}`,
 	reason: {
 		surface_material: '床・壁・天井・屋根の素材です。',
 		no_placeable_tag: '置ける場所の設定がありません。',
 		surface_tag_and_code_disagree: '2つの設定が別々の面を示しています。',
-		surface_code_not_understood: '解釈できない設定があります。',
+		surface_code_not_understood: '解釈できていない設定があります。',
 		only_on_item_without_placeable_tag: '置ける場所の設定がありません。',
 		no_craft_for: '材料の記載がありません。',
 		no_acquisition_in_client_config: '入手方法は見つかっていません。',
 		reward_table_grantor_not_found: '報酬の一覧に含まれていますが、その報酬を得る方法は見つかっていません。',
-		tool_step_meaning_unverified: '道具の段階が何を意味するかは未確認です。',
+		tool_step_meaning_unverified: '道具のステップが何を意味するかは未確認です。',
 		no_recipient_in_config: '相手の記載がありません。',
 		not_a_beacon_offering: 'ビーコンへの供物ではありません。',
 		server_award_unverified: '実際に得られるものは未確認です。',
@@ -256,7 +258,7 @@ export const systemsJa: SystemsMessages = {
 	name: '名称',
 	nav: 'このページの内容',
 	onThisPage: 'このページに載っているもの',
-	base: { G06: '商人', G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
+	base: { G06: '商人', G07: 'レシピ', G08: 'レベル', G09: 'レベル', G10: '祭典' },
 	sections: {
 		sales: '売却',
 		resources: '資源',
@@ -287,8 +289,8 @@ export const systemsJa: SystemsMessages = {
 		building: '現在建てられるかどうかは未確認です。',
 		placement: '設置数の上限など、ほかの制限は未確認です。',
 		footprint: '設置用のマス目で数えた値で、モデルの大きさではありません。形と回転は未確認です。',
-		mount: '見た目は、このサイトでは分かっていません。',
-		emote: '見た目は、このサイトでは分かっていません。',
+		mount: '見た目は未確認です。',
+		emote: '見た目は未確認です。',
 		house: '事前に必要な条件は未確認です。',
 		resource: '季節は資源を分けるための分類です。入手できる期間ではありません。見つかる場所は未確認です。',
 		harvestSource: '道具は、採取元に対して記載されているものです。得られる資源と、資源ごとに必要な道具は未確認です。再び採取できるか、いつできるかも未確認です。',
@@ -307,8 +309,8 @@ export const systemsJa: SystemsMessages = {
 	surfaceState: {
 		inferred: 'ゲームデータからの推定',
 		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
-		unknown: '未確認',
-		disputed: '不一致',
+		unknown: statesJa.unknown,
+		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
 	},
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
@@ -335,7 +337,7 @@ export const systemsJa: SystemsMessages = {
 		npc_onboarding: '序盤の人物向け',
 		player: 'プレイヤー向け',
 		spirit: '精霊向け',
-		unknown: '未確認'
+		unknown: statesJa.unknown
 	},
 	kinds: '供物の種類',
 	recipients: '相手',
@@ -351,11 +353,11 @@ export const systemsJa: SystemsMessages = {
 	rawNote: '報酬の数値はゲームデータの値です。実際にもらえる数は未確認です。',
 	levelPoints: 'ポイント',
 	aimUnknown: '対象と数量は未確認',
-	festivalLevels: '段階の数',
-	festivalRewards: '段階の報酬',
+	festivalLevels: 'レベルの数',
+	festivalRewards: 'レベルの報酬',
 	festivalNote: '開催時期はゲームデータにありません。',
 	rolePermissions: '権限',
 	rolePermissionsNote: '役職ごとにできることは読み取っていません。',
 	gap: 'ゲームが補う値',
-	template: '角括弧の部分には、ゲームが値を補います。その値は、このサイトでは分かりません。'
+	template: '角括弧の部分には、ゲームが値を補います。その値は未確認です。'
 };

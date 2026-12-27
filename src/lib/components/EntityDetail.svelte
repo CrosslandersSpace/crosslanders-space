@@ -184,7 +184,7 @@
 					<TargetLink target={a.via} {page} />
 					{#if a.level !== null}({m.level} {a.level}){/if}
 					– <Digits text={amount(a.quantity, m.item.gets)} {page} />
-					{#if a.match === 'tags'}({m.candidate}){/if}
+					{#if a.match === 'tags'}({m.meetsCondition}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
 					{#if a.costs}
 						<p class="part">{m.costs}</p>
@@ -207,7 +207,7 @@
 					{#if u.use !== 'gift'}– <Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
 					{#if u.purchaseQuantity.state === 'given'}· <Digits text={amount(u.purchaseQuantity, m.item.forPieces)} {page} />{/if}
 					{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
-					{#if u.match === 'tags'}({m.candidate}){/if}
+					{#if u.match === 'tags'}({m.meetsCondition}){/if}
 					{#if count > 1}{m.sameEntries(count)}{/if}
 				</li>
 			{/each}
@@ -227,9 +227,9 @@
 		{#if entity.errandGroup}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
 		<li>
 			{m.acceptance}:
-			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap[entity.acceptCondition]}</span>
+			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
 		</li>
-		<li>{m.repeat}: <span class="unknown">{m.gap[entity.repeatRule]}</span></li>
+		<li>{m.repeat}: <span class="unknown">{m.gap.unknown}</span></li>
 	</ul>
 	{#if entity.objectives.length > 0}<h2>{m.objectives}</h2>{/if}
 	<ObjectiveNotes objectives={entity.objectives} hints={entity.objectives.map((o) => page.hintOf(refOf(entity), o))} {page} />
@@ -263,6 +263,7 @@
 			</ul>
 		{/if}
 		{#if given.unnamed > 0}<p class="note">{m.unnamed(given.unnamed)}</p>{/if}
+		{#if given.notShown > 0}<p class="note">{m.notShown.names(given.notShown)}</p>{/if}
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
@@ -290,7 +291,7 @@
 		{/if}
 		<Tags tags={rule.tags} {page} />
 		{#if rule.conditional}
-			<p>{m.candidate}</p>
+			<p>{m.meetsCondition}</p>
 			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{/each}

@@ -13,12 +13,13 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
 
 /**
  * The categories of one release. It can be kept for as long as the server runs: it is used only
- * after the store has said that this release is still the published one.
+ * after the store has said that this release is still the published one. `mark`: of the release with what
+ * is withdrawn of it, because a record that was given back or taken away changes them.
  */
 export type CategoryCache = {
-	current?: { release: string; categories: Category[]; options: Map<string, { kind: string; label: number }[]> };
+	current?: { release: string; mark: string; categories: Category[]; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
-	outlines?: { release: string; lists: Partial<Record<FilteredList, OutlineRow[]>> };
+	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>> };
 };
 
 /*
@@ -170,9 +171,9 @@ select (select id::text from published) as release,
 	) as hits`;
 
 /** The search of the in-memory index, answered by the store. */
-export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}): NameSearch {
+export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}, mark = release): NameSearch {
 	const load = async () => {
-		const known = cache.current?.release === release ? cache.current : null;
+		const known = cache.current?.mark === mark ? cache.current : null;
 		const { used, labels } = await ask<{
 			release: string | null;
 			used: UsedCategory[];
@@ -184,7 +185,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			used.filter(({ kind, label }) => keys.has(`${kind}|${label}`)),
 			({ kind, label }) => keys.get(`${kind}|${label}`)!
 		);
-		return (cache.current = { release, categories, options });
+		return (cache.current = { release, mark, categories, options });
 	};
 	return {
 		release,

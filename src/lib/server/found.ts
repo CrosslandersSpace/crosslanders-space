@@ -43,7 +43,8 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 		const name = page.wordOf(ref);
 		return {
 			id: ref.id,
-			...(name && !name.nameless && { name: wordOf(name) }),
+			// That a name is withdrawn is said in our words, as on the page. Without a name at all the script has its own.
+			...(name && (!name.nameless || texts.notShown.names.includes(ref.id)) && { name: wordOf(name) }),
 			categories: labels.map(placeOf),
 			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
 			...(twin && { same: sameNameWords(m, ref.id, methods) })

@@ -1,4 +1,5 @@
 import type { FactField, GuidePlace, WorldTopic } from './contracts/articles.ts';
+import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { ShownBlock, TranslationState } from './server/editorial/show.ts';
 
 /** Interface texts around the articles. The articles themselves are written and approved by the editors. */
@@ -69,7 +70,7 @@ export const articlesEn: ArticleMessages = {
 		'recipe.materials': 'Materials'
 	},
 	fromData: 'From the current game data',
-	noValue: { unknown: 'Not confirmed', not_read: 'There is something, but it is not understood yet', not_given: 'Not stated in the game data' },
+	noValue: { unknown: capital(statesEn.unknown), not_read: `Something is stated, but it has ${statesEn.notInterpreted}`, not_given: `${capital(statesEn.notStated)} in the game files` },
 	story: 'The story leads on',
 	storyNote: 'Said by the editors. No condition of the game.',
 	unconfirmed: 'This part is not confirmed.',
@@ -119,7 +120,7 @@ export const articlesJa: ArticleMessages = {
 		'recipe.materials': '材料'
 	},
 	fromData: '現在のゲームデータより',
-	noValue: { unknown: '未確認', not_read: '記載はありますが、内容は未確認です', not_given: 'ゲームデータに記載がありません' },
+	noValue: { unknown: statesJa.unknown, not_read: `記載はありますが、内容を${statesJa.notInterpreted}`, not_given: 'ゲームデータに記載がありません' },
 	story: '物語の続き',
 	storyNote: '編集者による案内です。ゲーム内の条件ではありません。',
 	unconfirmed: 'この部分は未確認です。',

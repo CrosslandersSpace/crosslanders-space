@@ -412,6 +412,54 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	}, 60_000);
 
+	it('does not show a record that is withdrawn, and shows it again', async () => {
+		const own = nameOf('item', '11')!;
+		const reason = 'words for the operator';
+		await done(operator, 'withdraw-record', 'item/11', '--reason', reason, '--key', 'item/11');
+		for (const language of LANGUAGES) {
+			// `ask` says that nobody may keep a page with this status.
+			const page = await ask(`/${language}/items/11`, 404, language);
+			expect(page).toContain(MESSAGES[language].notShown.page);
+			for (const word of [own, reason]) expect(page).not.toContain(word);
+			for (const path of ['items', 'guide/economy', 'guide/crafting', `search?q=${encodeURIComponent(own)}`])
+				expect(await ask(`/${language}/${path}`, 200, language), path).not.toContain('/items/11"');
+			for (const path of ['names', 'found']) {
+				const response = await fetch(`${origin}/${language}/${path}`);
+				expect([response.status, response.headers.get('cache-control'), response.headers.get('etag')], path).toEqual([200, 'no-store', null]);
+				const text = await response.text();
+				for (const word of [own, reason, '"11"']) expect(text, path).not.toContain(word);
+			}
+		}
+		await done(operator, 'restore-record', '1', '--reason', reason, '--key', 'item/11');
+		expect(await ask('/en/items/11', 200, 'en')).toContain(own);
+		await allClosed();
+	}, 60_000);
+
+	it.runIf(KEPT)('gives no kept page with a record that was withdrawn since, not even to a browser that has it', async () => {
+		const own = nameOf('item', '11')!;
+		const get = async (path: string, tag?: string) => {
+			const response = await fetch(origin + path, { headers: tag ? { 'if-none-match': tag } : {} });
+			return { status: response.status, tag: response.headers.get('etag'), cache: response.headers.get('cache-control'), text: await response.text() };
+		};
+		const [page, list] = [await get('/en/items/11'), await get('/en/items')];
+		for (const [path, { tag, text }] of [['/en/items/11', page], ['/en/items', list]] as const) {
+			expect(text, path).toContain(own);
+			expect((await get(path, tag!)).status, path).toBe(304);
+		}
+		await done(operator, 'withdraw-record', 'item/11', '--reason', 'test', '--key', 'item/11');
+		const { withdrawals } = await done(operator, 'withdrawn') as unknown as { withdrawals: { withdrawal: string }[] };
+		const [gone, shorter] = [await get('/en/items/11', page.tag!), await get('/en/items', list.tag!)];
+		expect(gone).toMatchObject({ status: 404, tag: null, cache: 'no-store' });
+		expect(gone.text).toContain(MESSAGES.en.notShown.page);
+		expect(shorter).toMatchObject({ status: 200, cache: 'no-cache' });
+		expect(shorter.tag).not.toBe(list.tag);
+		for (const { text } of [gone, shorter]) expect(text).not.toContain(own);
+		await done(operator, 'restore-record', withdrawals[0]!.withdrawal, '--reason', 'test', '--key', 'item/11');
+		expect((await get('/en/items/11', page.tag!)).text).toBe(page.text);
+		expect((await get('/en/items', list.tag!)).text).toBe(list.text);
+		await allClosed();
+	}, 60_000);
+
 	it('shows nothing of a release that was withdrawn', async () => {
 		await done(operator, 'withdraw', release, '--reason', 'test', '--key', KEY);
 		for (const language of LANGUAGES)

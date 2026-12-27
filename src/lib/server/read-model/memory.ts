@@ -53,7 +53,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 	const facts = (refs: EntityRef[]): EntityFacts[] =>
 		refs.flatMap(({ type, id }) => {
 			const e = entityOf({ type, id });
-			const output = e?.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref : null;
+			const made = e?.type === 'recipe' ? e.output : null;
+			const output = made?.state === 'resolved' ? made.ref : made?.state === 'not_shown' ? made.state : null;
 			return e ? [{ ref: { type, id }, errand: isErrand(e), output }] : [];
 		});
 	const words = ({ own, named, labels, kinds }: WordsWanted, locale: Locale): Words => {
@@ -66,7 +67,8 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			templates: own.flatMap((ref) => index.templates.get(entityKey(ref)) ?? []),
 			labels: labels.flatMap((label) => index.labels.get(String(label)) ?? []),
 			kinds: kinds.flatMap((kind) => index.kinds.get(kind) ?? []),
-			withheld: [...own, ...named].flatMap((ref) => (entityOf(ref)?.nameWithheld ? ref.id : []))
+			withheld: [...own, ...named].flatMap((ref) => (entityOf(ref)?.nameWithheld ? ref.id : [])),
+			notShown: []
 		};
 	};
 
@@ -129,8 +131,10 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				e.nameWithheld ? 'withheld' : texts.get(entityKey(e))?.some(isName) ? 'named' : 'nameless'
 			);
 			const listed = [...named, ...nameless].map((e) => e.id);
-			return { total: listed.length, named: named.length, withheld: withheld.length, ids: listed.slice(offset, offset + limit) };
+			return { total: listed.length, named: named.length, withheld: withheld.length, ids: listed.slice(offset, offset + limit), notShown: [] };
 		},
+		// Only a store has operators.
+		notShown: async () => false,
 		things: async (type) =>
 			published.entities.flatMap((e) => {
 				if (e.type !== type) return [];

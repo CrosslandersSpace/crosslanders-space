@@ -10,8 +10,10 @@ import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer } from '../../tools/importer/store.ts';
+import { liftWithdrawal, withdrawRecord } from '../../tools/importer/withdrawals.ts';
 import { as, asOwner, connectAs, loginFor, NATIVE, openDatabase, visitor, type Role, type TestDatabase } from '../fixtures/database.ts';
 import { AIMED, input, LEVELS, SPEAKER, whole } from '../fixtures/large.ts';
+import { textOf, whole as record } from '../fixtures/withdrawn.ts';
 
 const view = (id: string) => VIEWS.find((v) => v.id === id)!;
 
@@ -20,14 +22,14 @@ const nodes = (plan: Plan): Plan[] => [plan, ...(plan.Plans ?? []).flatMap(nodes
 
 describe('a large release', () => {
 	let db: TestDatabase;
+	/** With the rights of a role: over a connection of its own, or over the only one there is. */
+	const acting = async <T>(role: Role, act: (connection: TestDatabase) => Promise<T>): Promise<T> => {
+		if (!NATIVE) return as(db, role).then(() => act(db)).finally(() => asOwner(db));
+		const own = await connectAs(db, role);
+		return act(own).finally(() => own.close());
+	};
 	beforeAll(async () => {
 		db = await openDatabase('plain_owner');
-		/** With the rights of a role: over a connection of its own, or over the only one there is. */
-		const acting = async <T>(role: Role, act: (connection: TestDatabase) => Promise<T>): Promise<T> => {
-			if (!NATIVE) return as(db, role).then(() => act(db)).finally(() => asOwner(db));
-			const own = await connectAs(db, role);
-			return act(own).finally(() => own.close());
-		};
 		// Kept releases lie beside the one that is read.
 		for (const v of ['1.0', '1.1', '1.2']) {
 			const { release } = await acting('space_importer', (importer) => loadRelease(importer, input(whole(v))));
@@ -181,6 +183,32 @@ describe('a large release', () => {
 			expect(found.length, id).toBeGreaterThan(0);
 			expect(wholeTables(found), outline(found)).toEqual([]);
 			expect([...indexes(found)].filter((name) => /^(entity|localized_text)_/.test(name)), id).not.toEqual([]);
+		}
+	}, 60_000);
+
+	it('is read through indexes too while something is withdrawn', async () => {
+		const numbers = await acting('space_operator', async (operator) => [
+			await withdrawRecord(operator, record('item', '2'), 'a test'),
+			await withdrawRecord(operator, record('character', '20001'), 'a test'),
+			await withdrawRecord(operator, textOf('quest', '10003', 'name'), 'a test')
+		]);
+		try {
+			const reads: [string, (source: PageSource) => Promise<unknown>][] = [
+				['item', (source) => readPage(source, view('I02V'), '1', 'de')],
+				['person', (source) => readPage(source, view('G05'), '20000', 'de')],
+				['quests', (source) => readQuests(source, { kind: null, giver: null, linked: null, ignored: false }, 'de', 1)],
+				['search', ({ search }) => search.find({ types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale: 'de', offset: 0, limit: 50 })],
+				['results', (source) => readFound(source, { text: 'lamp', categories: [], method: null, tooLong: false, ignored: false }, 'de')],
+				['withdrawn', (source) => source.notShown({ type: 'item', id: '2' })]
+			];
+			for (const [id, read] of reads) {
+				const found = await plans(async (source) => expect(await read(source)).toBeTruthy());
+				expect(wholeTables(found), `${id}: ${outline(found)}`).toEqual([]);
+			}
+		} finally {
+			await acting('space_operator', async (operator) => {
+				for (const number of numbers) await liftWithdrawal(operator, number, 'a test');
+			});
 		}
 	}, 60_000);
 });

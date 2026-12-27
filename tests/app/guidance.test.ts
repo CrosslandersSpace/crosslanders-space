@@ -185,7 +185,7 @@ describe('on the page', () => {
 			text: input === 'touch' ? 'Tap to wave.' : 'Press to wave.',
 			fallback: null
 		}));
-		const own = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] }, 'en');
+		const own = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, 'en');
 		const one = { ...tutorial, texts: { ...tutorial.texts, value: [{ step: 0, messages: [{ position: 0, inputs: ['gamepad', 'keyboard', 'touch'] }] }] } };
 		const { text } = await render('TutorialTexts', { record: one, page: own });
 		expect(text).toContain('Controller / Keyboard and mouse Press to wave. Touch screen Tap to wave.');

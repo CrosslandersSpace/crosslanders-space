@@ -7,7 +7,8 @@ import { parseArgs } from 'node:util';
 import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, type Difference } from './compare.ts';
 import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
 import { explain, WITHHELD } from './explain.ts';
-import { importPackage, type ImportReport } from './import.ts';
+import { findBase } from './delta.ts';
+import { fingerprintOf, importPackage, type ImportReport } from './import.ts';
 import { findRelease, listHoldings, listReleases, obstacle, type Holding, type Release } from './releases.ts';
 import {
 	approveRelease,
@@ -22,12 +23,27 @@ import {
 	type Database
 } from './store.ts';
 import type { Issue } from './problems.ts';
+import {
+	affectedBy,
+	liftWithdrawal,
+	listWithdrawals,
+	nameOfSubject,
+	readField,
+	readPart,
+	readRef,
+	withdrawRecord,
+	type Subject,
+	type Withdrawal
+} from './withdrawals.ts';
 
 const USAGE = `Usage: npm run release -- <command>
 
   check <package directory>        checks a package; needs no store
   load <package directory>         writes an accepted package as a new release and shows it in the preview
       --manifest-sha256 <hash>     for both: refuse any other manifest than the approved one
+      --onto <directory>           for a list of changes: the full package it is applied to. More than once:
+                                   then every list between them, in their order
+      --control <directory>        and a full package of the new state, which the result has to equal
   list                             all releases with their state
   unused                           what each release takes up, and which data is not needed any more
   compare <number>                 with the public release
@@ -40,6 +56,13 @@ const USAGE = `Usage: npm run release -- <command>
   rollback <number> --channel <public|preview> --generation <number> --key <release key>
   withdraw <number> --reason <words> --key <release key>
   remove <number> --key <release key>   the data of a release that is not needed any more
+
+  One record, or one text of it, in all releases and in those to come; without --key they only show what would change:
+  withdrawn                        what is withdrawn or was
+  withdraw-record <type>/<number> --reason <words> --key <type>/<number>
+      --text <field>               only this text, in every language
+      --part <kind>:<position>     and only that of one part, such as objective:2
+  restore-record <number of the withdrawal> --reason <words> --key <type>/<number>
 
   --json   the result as data
   --ids    the IDs behind the counts of a comparison
@@ -60,6 +83,9 @@ const EXPLAINED: Record<string, string> = {
 	database_42501: 'The login may not take the role that this command needs.',
 	login_without_role: 'The login may take neither space_importer nor space_operator.',
 	generation_conflict: 'The channel was switched in the meantime. Look again before you decide.',
+	base_not_approved: 'The release that the changes are applied to is not approved, or not complete.',
+	base_not_in_store: 'No release was loaded from the package that the changes are applied to.',
+	base_withdrawn: 'The release that the changes are applied to was withdrawn.',
 	attempt_is_over: 'Another load of the same release has begun and goes on instead.',
 	key_differs: 'The key is not the one of this release.',
 	release_is_active: 'The channel shows this release already.',
@@ -69,7 +95,11 @@ const EXPLAINED: Record<string, string> = {
 	release_was_never_active: 'It was never shown there. Use publish.',
 	release_withdrawn: 'It was withdrawn, which is final.',
 	release_is_to_return_to: 'It is the one to go back to if the public one is wrong.',
-	nothing_to_remove: 'It has no data. Its line and its log stay.'
+	nothing_to_remove: 'It has no data. Its line and its log stay.',
+	unknown_record: 'No release in the store has it.',
+	unknown_text: 'It has no such text in any release in the store.',
+	already_withdrawn: 'It is withdrawn already. The command withdrawn shows it.',
+	not_withdrawn: 'There is no such withdrawal, or it was lifted already.'
 };
 
 class WrongUse extends Error {}
@@ -105,10 +135,23 @@ function describeWithheld(title: string, counts: Record<string, number>): string
 	return some.length > 0 ? [`${title}:`, ...some.map(([code, n]) => `  ${code}: ${n} (${WITHHELD[code] ?? 'not explained yet'})`)] : [];
 }
 
+function describeDelta({ delta }: ImportReport): string[] {
+	if (!delta) return [];
+	const { steps, control } = delta;
+	const differences = Object.entries(control?.differences ?? {}).map(([dataset, n]) => `  ${dataset}: ${n > 0 ? `${n} differ` : 'another order'}`);
+	return [
+		...steps.map(
+			(s) => `Changes from revision ${s.from} to ${s.to}: ${s.added} added, ${s.changed} changed, ${s.removed} removed, ${s.returned} back again, ${s.passed} added and removed in between`
+		),
+		...(control ? [`The result ${control.equal ? 'equals' : 'DIFFERS from'} the full package.`, ...differences] : [])
+	];
+}
+
 function describeReport(report: ImportReport): string[] {
 	const counts = Object.entries(report.projectedRecords).map(([type, n]) => `${type} ${n}`);
 	return [
 		`Package: ${report.status}`,
+		...describeDelta(report),
 		...describeIssues(report.issues),
 		...(report.status === 'accepted'
 			? [
@@ -171,10 +214,14 @@ function readArguments() {
 				'manifest-sha256': { type: 'string' },
 				with: { type: 'string' },
 				package: { type: 'string' },
+				onto: { type: 'string', multiple: true },
+				control: { type: 'string' },
 				channel: { type: 'string' },
 				generation: { type: 'string' },
 				key: { type: 'string' },
 				reason: { type: 'string' },
+				text: { type: 'string' },
+				part: { type: 'string' },
 				json: { type: 'boolean' },
 				ids: { type: 'boolean' }
 			}
@@ -184,8 +231,8 @@ function readArguments() {
 	}
 }
 
-type Options = Partial<Record<'manifest-sha256' | 'with' | 'package' | 'channel' | 'generation' | 'key' | 'reason', string>> &
-	Partial<Record<'json' | 'ids', boolean>>;
+type Options = Partial<Record<'manifest-sha256' | 'with' | 'package' | 'control' | 'channel' | 'generation' | 'key' | 'reason' | 'text' | 'part', string>> &
+	Partial<Record<'json' | 'ids', boolean>> & { onto?: string[] };
 const options: Options = values;
 
 const isNumber = (text: string | undefined): text is string => text !== undefined && /^(0|[1-9]\d{0,17})$/.test(text);
@@ -207,8 +254,16 @@ async function withStore<T>(task: (store: Store) => Promise<T>): Promise<T> {
 const check = (directory: string) => {
 	const expected = options['manifest-sha256'];
 	if (expected !== undefined && !/^[0-9a-f]{64}$/.test(expected)) throw new WrongUse();
-	return importPackage(directory, expected ? { expectedManifestSha256: expected } : {});
+	const { onto, control } = options;
+	if (control !== undefined && !onto) throw new WrongUse();
+	return importPackage(directory, {
+		...(expected ? { expectedManifestSha256: expected } : {}),
+		...(onto ? { onto } : {}),
+		...(control !== undefined ? { control } : {})
+	});
 };
+/** The options that say which package it is. */
+const PACKAGE = ['manifest-sha256', 'onto', 'control'] as const;
 const CODES = { accepted: 0, rejected: 1, held: 2 };
 
 async function load(directory: string): Promise<Result> {
@@ -218,6 +273,8 @@ async function load(directory: string): Promise<Result> {
 	const { report } = imported;
 	if (report.status !== 'accepted') return { lines: describeReport(report), data: { report }, code: CODES[report.status] };
 	return withStore(async (store) => {
+		const base = report.delta?.base;
+		if (base) await store.read(async (db) => findBase(await listReleases(db), base, fingerprintOf));
 		const loaded = await loadRelease(store.as('space_importer'), imported);
 		const [release, pointer] = await store.read(async (db) => [await findRelease(db, loaded.release), await readPointer(db, 'public')] as const);
 		return {
@@ -252,6 +309,7 @@ const list = (): Promise<Result> =>
 
 async function compareRelease(number: string): Promise<Result> {
 	const other = options.with ?? 'public';
+	if (options.package === undefined && PACKAGE.some((name) => options[name] !== undefined)) throw new WrongUse();
 	if (!['public', 'preview'].includes(other) && !isNumber(other)) throw new WrongUse();
 	if (options.package !== undefined) readAddress(process.env);
 	const imported = options.package === undefined ? null : await check(options.package);
@@ -364,9 +422,15 @@ function show(number: string, rollback: boolean): Promise<Result> {
 	});
 }
 
-const withdraw = (number: string) => {
+/** For the log of the store. */
+function readReason(): string | undefined {
 	const { reason } = options;
 	if (reason !== undefined && !/^\S.{0,198}\S$/.test(reason)) throw new WrongUse();
+	return reason;
+}
+
+const withdraw = (number: string) => {
+	const reason = readReason();
 	return decide(number, {
 		role: 'space_operator',
 		missing: ['reason'],
@@ -383,6 +447,84 @@ const withdraw = (number: string) => {
 		act: (db) => withdrawRelease(db, number, reason!)
 	});
 };
+
+const describeWithdrawal = (w: Withdrawal): string[] => [
+	`Withdrawal ${w.withdrawal}: ${nameOfSubject(w)}${w.lifted ? '; LIFTED' : ''}`,
+	`  ${w.withdrawnAt}: ${w.reason}`,
+	...(w.lifted ? [`  lifted ${w.lifted.at}: ${w.lifted.reason}`] : [])
+];
+
+const withdrawn = (): Promise<Result> =>
+	withStore(async (store) => {
+		const withdrawals = await listWithdrawals(store.as('space_operator'));
+		return {
+			data: { withdrawals },
+			lines: withdrawals.length > 0 ? withdrawals.flatMap(describeWithdrawal) : ['Nothing is or was withdrawn, apart from whole releases.']
+		};
+	});
+
+/** Shows the consequences, and goes on only with the record as its key. */
+async function decideRecord(subject: Subject, looked: { lines: string[]; data: object; refused: string | null }, act: (reason: string) => Promise<object>): Promise<Result> {
+	const reason = readReason();
+	const { lines, refused } = looked;
+	const data = { subject, ...looked.data };
+	if (refused)
+		return { lines: [...lines, `Not possible: ${refused}. ${EXPLAINED[refused]}`, 'Nothing was changed.'], data: { ...data, done: false, refused }, code: 1 };
+	const key = `${subject.ref.type}/${subject.ref.id}`;
+	if (options.key === undefined)
+		return { lines: [...lines, `Nothing was changed. To do it, repeat the command with --reason and --key ${key}.`], data: { ...data, done: false } };
+	if (reason === undefined) throw new WrongUse();
+	if (options.key !== key) throw new StoreError('key_differs');
+	if (!options.json) console.log(lines.join('\n'));
+	return { lines: ['Done.'], data: { ...data, ...(await act(reason)), done: true } };
+}
+
+const isSame = (a: Subject, b: Subject) => nameOfSubject(a) === nameOfSubject(b);
+
+function withdrawOne(text: string): Promise<Result> {
+	const ref = readRef(text);
+	const field = options.text === undefined ? null : readField(options.text);
+	const part = options.part === undefined ? null : readPart(options.part);
+	if (!ref || (options.text !== undefined && !field) || (options.part !== undefined && (!part || !field))) throw new WrongUse();
+	readReason();
+	const subject: Subject = { ref, field, part };
+	return withStore(async (store) => {
+		const db = store.as('space_operator');
+		const releases = (await affectedBy(db, subject)).filter((r) => r.there);
+		const known = (await listWithdrawals(db)).find((w) => !w.lifted && isSame(w, subject));
+		const lines = [
+			`Withdrawing ${nameOfSubject(subject)}.`,
+			...releases.map(
+				(r) =>
+					`  release ${r.release}${r.channels.length > 0 ? ` (${r.channels.join(', ')})` : ''}: ${r.texts} texts` +
+					(field ? '' : `; named by ${r.namedBy} other records and shops, which then say that it is not shown`)
+			),
+			'It holds from then on in every release, also in later ones, until restore-record. Nothing is deleted.',
+			'Not covered: its name inside the words of other records or of an article. Look for these and withdraw them too.'
+		];
+		const refused = releases.length === 0 ? 'unknown_record' : field && releases.every((r) => r.texts === 0) ? 'unknown_text' : known ? 'already_withdrawn' : null;
+		return decideRecord(subject, { lines, data: { releases }, refused }, async (reason) => ({ withdrawal: await withdrawRecord(db, subject, reason) }));
+	});
+}
+
+const restoreOne = (number: string): Promise<Result> =>
+	withStore(async (store) => {
+		const db = store.as('space_operator');
+		const all = await listWithdrawals(db);
+		const found = all.find((w) => w.withdrawal === number);
+		if (!found) throw new StoreError('not_withdrawn');
+		const others = all.filter((w) => w !== found && !w.lifted && w.ref.type === found.ref.type && w.ref.id === found.ref.id);
+		const lines = [
+			...describeWithdrawal(found),
+			'Readers get it back at once.',
+			...(others.length > 0 ? ['These still hold for the same record:', ...others.flatMap(describeWithdrawal)] : [])
+		];
+		const { ref, field, part } = found;
+		return decideRecord({ ref, field, part }, { lines, data: { withdrawal: found, others }, refused: found.lifted ? 'not_withdrawn' : null }, async (reason) => {
+			await liftWithdrawal(db, number, reason);
+			return {};
+		});
+	});
 
 const removable = (r: Holding) => r.needed === null && (r.stored > 0 || r.staged > 0 || r.state === 'staging');
 
@@ -438,17 +580,19 @@ async function run(): Promise<Result> {
 	if (rest.length > 0) throw new WrongUse();
 	if (command === 'list' && subject === undefined) return allow(), list();
 	if (command === 'unused' && subject === undefined) return allow(), unused();
+	if (command === 'withdrawn' && subject === undefined) return allow(), withdrawn();
 	if (!subject) throw new WrongUse();
 	if (command === 'check') {
-		allow('manifest-sha256');
+		allow(...PACKAGE);
 		const { report } = await check(subject);
 		return { lines: describeReport(report), data: report, code: CODES[report.status] };
 	}
-	if (command === 'load') return allow('manifest-sha256'), load(subject);
+	if (command === 'load') return allow(...PACKAGE), load(subject);
+	if (command === 'withdraw-record') return allow('text', 'part', 'reason', 'key'), withdrawOne(subject);
 	if (!isNumber(subject)) throw new WrongUse();
 	switch (command) {
 		case 'compare':
-			return allow('with', 'package', 'manifest-sha256', 'ids'), compareRelease(subject);
+			return allow('with', 'package', ...PACKAGE, 'ids'), compareRelease(subject);
 		case 'approve':
 			return allow('key'), approve(subject);
 		case 'publish':
@@ -456,6 +600,8 @@ async function run(): Promise<Result> {
 			return allow('channel', 'generation', 'key', 'ids'), show(subject, command === 'rollback');
 		case 'remove':
 			return allow('key'), remove(subject);
+		case 'restore-record':
+			return allow('reason', 'key'), restoreOne(subject);
 		case 'withdraw':
 			return allow('reason', 'key'), withdraw(subject);
 	}
