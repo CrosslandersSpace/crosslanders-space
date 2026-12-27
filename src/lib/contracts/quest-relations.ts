@@ -3,10 +3,11 @@ import type { Claim } from './systems.ts';
 import type { Quantity, Tags, Target, TextField, TextRow, WebQuest } from './web.ts';
 
 /**
- * How a quest is connected. All but the level join two quests, and lead from one to the other:
+ * How a quest is connected. All but the level join two quests:
  * - `completion_requires`: from a quest to the one that cannot be completed before it is. This says nothing
  *   about accepting either of them.
- * - `guide_step`: from a quest to the one whose guidance has it as a step. The steps are not joined with each other.
+ * - `guide_step`: from a quest to the one whose guidance points to it. It is no condition and no order, so it is drawn
+ *   without an arrow. The steps are not joined with each other.
  * - `narrative_transition`: from a quest to where the story goes on. No condition of the game.
  * - `listed_at_level`: a level of a progression lists the quest. A list, not a condition.
  * - `unknown`: the data states a connection of a kind that this site has no words for. It leads nowhere.
@@ -110,7 +111,7 @@ export type Connection = {
 	/** Anything that meets it, instead of a target. */
 	condition: Tags | undefined;
 };
-/** `direction`: the arrow leads `to` this quest or `from` it. */
+/** `direction`: the quest of the page is the end (`to`) or the beginning (`from`) of the connection. */
 export type ConnectionGroup = { kind: QuestRelationKind; direction: 'to' | 'from'; rows: Connection[] };
 
 /** What one quest states itself. What others state about it are references to it, and stand in `game.reference`. */
@@ -139,7 +140,7 @@ export const EDGE_REFERENCES = {
 } as const satisfies Partial<Record<ReferenceKind, QuestEdge['kind']>>;
 export type QuestLink = { kind: keyof typeof EDGE_REFERENCES; from: string; to: string };
 export const isQuestLink = (kind: ReferenceKind): kind is QuestLink['kind'] => Object.hasOwn(EDGE_REFERENCES, kind);
-/** As on the map, but without the stage: the arrow leads to a quest that needs or guides through the one it names. */
+/** As on the map, but without the stage: it ends at the quest that needs the one it names or points to it. */
 export const edgeOf = ({ kind, from, to }: QuestLink): QuestEdge =>
 	kind === 'completion' || kind === 'guide_step'
 		? { kind: EDGE_REFERENCES[kind], from: to, to: from, stage: null }

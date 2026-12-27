@@ -52,7 +52,7 @@
 {/snippet}
 
 <p class="links"><a href={here}>{m.questMap.list}</a></p>
-<p>{m.questMap.mapNote}</p>
+<p>{m.questMap.mapNote} {m.questMap.notDrawn}</p>
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.kinds.length > 1}
 	<nav aria-label={m.questMap.only}>

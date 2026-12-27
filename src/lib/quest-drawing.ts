@@ -13,6 +13,8 @@ const LEAST = 44;
 const MARGIN = 8;
 /** How far a line inside a column leaves it. */
 const BULGE = 44;
+/** Of the ring at the end of a line. */
+export const RING = 5;
 
 /** Letters of about the width of the font size: those of Chinese, Japanese and Korean. */
 const WIDE = /[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/u;
@@ -53,7 +55,7 @@ const along = (from: { x: number; y: number }, half: number, to: { x: number; y:
 };
 
 export type Box = { id: string; x: number; y: number; width: number; height: number; /** Of each line: its height on the page. */ lines: number[] };
-export type Line = Pick<QuestEdge, 'kind' | 'stage'> & { path: string; /** The arrowhead; null: the line has no direction. */ head: string | null; middle: { x: number; y: number } };
+export type Line = Pick<QuestEdge, 'kind' | 'stage'> & { path: string; /** The arrowhead; null: neither of the two comes first. */ head: string | null; /** Of a guidance: at the quest that it points to. */ ring: { x: number; y: number } | null; middle: { x: number; y: number } };
 export type Drawing = { width: number; height: number; boxes: Box[]; lines: Line[] };
 
 /** What stands in a column: a box, or the place where a line passes between the boxes. */
@@ -115,15 +117,19 @@ export function draw({ columns }: Pick<Columns, 'columns'>, edges: QuestEdge[], 
 		const shift = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 10;
 		const [first, last] = [spots.get(stops[0]!)!, spots.get(stops.at(-1)!)!];
 		const headed = leads(edge);
+		const ringed = edge.kind === 'guide_step';
 		if (first.x === last.x) {
 			const x = first.x + BOX;
 			const own = edge.from === edge.to;
 			const [y1, y2] = [first.middle + (own ? -10 : shift), last.middle + (own ? 10 : shift)];
-			const out = x + BULGE + n * 14;
+			// Beside the last column there is room, so that a long line can keep away from the short ones.
+			const far = columnOf.get(edge.from) === columns.length - 1 ? Math.min(240, Math.abs(y2 - y1) / 4) : 0;
+			const out = x + BULGE + n * 14 + far;
 			return {
 				kind: edge.kind, stage: edge.stage,
 				path: `M${x} ${y1}C${out} ${y1} ${out} ${y2} ${x} ${y2}`,
 				head: headed ? `M${x} ${y2}l8 -5v10z` : null,
+				ring: ringed ? { x: x + RING, y: y1 } : null,
 				middle: { x: x + (out - x) * 0.75, y: (y1 + y2) / 2 }
 			};
 		}
@@ -140,7 +146,10 @@ export function draw({ columns }: Pick<Columns, 'columns'>, edges: QuestEdge[], 
 			// Straight on past the boxes of a column on the way.
 			if (key !== stops.at(-1)) path += `H${(from = { x: x + BOX, y: to.y }).x}`;
 		});
-		return { kind: edge.kind, stage: edge.stage, path, head: headed ? `M${from.x} ${from.y}l-8 -5v10z` : null, middle: middle! };
+		// It is at the quest that the connection comes from, on whichever side that stands.
+		const back = stops[0] !== edge.from;
+		const ring = back ? { x: from.x - RING, y: from.y } : { x: first.x + BOX + RING, y: first.middle + shift };
+		return { kind: edge.kind, stage: edge.stage, path, head: headed ? `M${from.x} ${from.y}l-8 -5v10z` : null, ring: ringed ? ring : null, middle: middle! };
 	});
 
 	const boxes = places.flatMap((column) =>

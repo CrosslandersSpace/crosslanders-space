@@ -305,6 +305,11 @@ svg .line {
 svg .head {
 	fill: var(--quiet);
 }
+svg .ring {
+	fill: var(--page);
+	stroke: var(--quiet);
+	stroke-width: 1.5;
+}
 /* On top of its line, with a clear edge around it. */
 svg text.letter {
 	font-weight: 700;
