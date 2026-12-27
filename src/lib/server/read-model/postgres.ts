@@ -506,7 +506,9 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			const known = lists[name];
 			if (known) return known;
 			const rows = await list<RawRow>(row, order, from);
-			return (lists[name] = outlineOf(rows, (await words({ own: [], named: [], labels: labelsIn(rows), kinds: [] }, 'en')).labels));
+			const labels = labelsIn(rows);
+			const names = labels.length > 0 ? (await words({ own: [], named: [], labels, kinds: [] }, 'en')).labels : [];
+			return (lists[name] = outlineOf(rows, names));
 		},
 		holders: (relation, ids) =>
 			list(`jsonb_build_object('id', h.id, 'named', h.named)`, 'h.position', `from (${HOLDERS[relation]}) h`, [ids]),

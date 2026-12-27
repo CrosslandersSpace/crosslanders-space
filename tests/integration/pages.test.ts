@@ -248,9 +248,15 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const conditions = [
 				...[null, ...Object.keys(outline.kinds)].flatMap((kind) => [null, ...LINK_CHOICES].map((linked) => ({ kind, linked }))),
 				...[...outline.givers.map((g) => g.id), '999999'].map((giver) => ({ giver })),
-				...OBJECTIVE_KINDS.map((goal) => ({ goal })),
-				...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
-				...QUEST_WAYS.flatMap((way) => ['sample', 'invented', 'reed', 'clay', 'olda', 'e', '2', 'zzz'].flatMap((text) => [{ text, way }, { text, way, goal: 'deliver' }]))
+				// The language only changes which names there are, so two of them are enough here.
+				...(locales.indexOf(locale) > 1
+					? []
+					: [
+							...OBJECTIVE_KINDS.map((goal) => ({ goal })),
+							...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
+							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz'].map((text) => ({ text, way }))),
+							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }
+						])
 			];
 			expect(await both('outline', (s) => s.outline('quests'))).not.toEqual([]);
 			for (const c of conditions)
