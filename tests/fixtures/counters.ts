@@ -2,7 +2,7 @@ import { LIMITS } from '../../src/lib/limits.ts';
 import type { Counter } from '../../src/lib/server/callers.ts';
 
 /** The rate limiting bindings as the local runtime of Cloudflare counts: exactly, in windows of the clock. */
-export function counters() {
+export function counters(now: () => number = Date.now) {
 	const calls: { binding: string; key: string }[] = [];
 	const bindings = Object.fromEntries(
 		Object.values(LIMITS).map(({ binding, limit, period }) => {
@@ -10,7 +10,7 @@ export function counters() {
 			const counter: Counter = {
 				limit: async ({ key }) => {
 					calls.push({ binding, key });
-					const at = `${Math.floor(Date.now() / (period * 1000))} ${key}`;
+					const at = `${Math.floor(now() / (period * 1000))} ${key}`;
 					const count = counts.get(at) ?? 0;
 					if (count >= limit) return { success: false };
 					counts.set(at, count + 1);
