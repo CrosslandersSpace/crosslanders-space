@@ -93,6 +93,7 @@
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
+			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
