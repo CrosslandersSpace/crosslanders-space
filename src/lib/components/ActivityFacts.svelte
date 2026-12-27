@@ -18,8 +18,8 @@
 </script>
 
 <h2>{m.activity}</h2>
-<p class="note">{m.activityNote}</p>
 {#if stated.length > 0}
+	<p class="note">{m.activityNote}</p>
 	<ul>
 		{#each stated as { key, claim } (key)}
 			<li>

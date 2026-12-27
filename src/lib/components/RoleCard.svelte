@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Sureness } from '../claims.ts';
 	import type { WebGuildRole } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
@@ -6,7 +7,8 @@
 	import RecordText from './RecordText.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { role, page }: { role: WebGuildRole; page: PageContext } = $props();
+	/** `said`: what the list has explained above its cards. */
+	let { role, said = [], page }: { role: WebGuildRole; said?: Sureness[]; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const named = $derived(role.role.value);
 </script>
@@ -22,6 +24,6 @@
 	{#if role.items}
 		<p class="part">{page.m.recorded.roleItems}</p>
 		<ul class="links">{#each role.items.value?.items ?? [] as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
-		<ClaimState block claim={role.items} {page} />
+		<ClaimState block claim={role.items} {said} {page} />
 	{:else if role.items === null}<p class="unknown">{page.m.nothingAbout(page.m.recorded.roleItems)}</p>{/if}
 </section>

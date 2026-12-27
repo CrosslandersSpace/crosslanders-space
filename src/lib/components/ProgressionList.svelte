@@ -14,6 +14,17 @@
 		page
 	}: { progressions: (WebProgression & { aims?: Target[] })[]; listed?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
+	/** What this release has no field for, although some of these could have it. */
+	const missing = $derived(
+		(
+			[
+				[m.people.holders, progressions.length > 0 && progressions.every((p) => p.holders === undefined)],
+				[m.recorded.period, progressions.some((p) => p.festival && p.festival.period === undefined)],
+				[m.recorded.beaconStates, progressions.some((p) => p.progressionKind === 'guild' && p.beaconStates === undefined)],
+				[m.recorded.friendship, progressions.some((p) => isUnplaced(p) && p.character.state === 'not_given' && p.friendLevels === undefined)]
+			] as const
+		).flatMap(([title, open]) => (open ? [title] : []))
+	);
 	const notes = $derived(
 		[
 			progressions.some((p) => p.festival) ? m.systems.festivalNote : '',
@@ -21,7 +32,7 @@
 			progressions.length > 0 ? m.pointsNote : '',
 			progressions.some((p) => p.levels.some((l) => rewardsOf(p, l))) ? m.systems.rawNote : '',
 			listed && progressions.some(isUnplaced) ? m.unplaced : '',
-			progressions.length > 0 && progressions.every((p) => p.holders === undefined) ? m.questMap.notInRelease(m.people.holders) : '',
+			missing.length > 0 ? m.questMap.notInRelease(missing.join(m.search.between)) : '',
 			// The page of a person says it above all its texts.
 			listed && hasGaps(page, levelTexts(progressions)) ? m.systems.template : ''
 		]

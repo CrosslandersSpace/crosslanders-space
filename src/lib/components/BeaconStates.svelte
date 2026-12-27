@@ -16,7 +16,7 @@
 {#if claim.value}
 	<p class="note">{m.beaconNow}</p>
 	<details>
-		<summary>{m.beaconStates} ({claim.value.length})</summary>
+		<summary>{m.beaconList(claim.value.length)}</summary>
 		<ul>
 			{#each claim.value as { title, body, shownIn }, i (i)}
 				<li>

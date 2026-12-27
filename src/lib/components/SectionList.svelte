@@ -38,6 +38,7 @@
 				{ title: m.contribution, said: legendOf(all.map((v) => (v.contribution?.value ? v.contribution : null))) }
 			];
 		}
+		if (content.section === 'roles') return [{ title: page.m.recorded.roleItems, said: legendOf(content.roles.map((r) => r.items)) }];
 		if (!('rows' in content)) return [];
 		const all = content.rows.map((r) => r.systems);
 		const building = all.flatMap((s) => s.building ?? []);
@@ -112,7 +113,7 @@
 		{/each}
 	</ul>
 {:else if content.section === 'roles'}
-	{#each content.roles as role (role.id)}<RoleCard {role} {page} />{/each}
+	{#each content.roles as role (role.id)}<RoleCard {role} {said} {page} />{/each}
 {:else if content.section === 'offerings'}
 	<ul class="links">
 		{#each content.offerings as o (o.ref.id)}<SystemRow of={o.ref} twin={twins.has(page.nameOf(o.ref))} offering={o.variants} {said} {page} />{/each}

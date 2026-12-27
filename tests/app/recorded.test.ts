@@ -87,9 +87,11 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(await says('items/1', r.trade, r.cooperation, r.respawn)).not.toContain(r.marks);
 		await says('items/2', r.purchase);
 		await says('guide/tasks/4', r.member);
+		// Said once above them all, not for each.
+		const activities = await says('guide/activities', r.period, r.friendship);
+		expect(activities.split(m.questMap.notInRelease('').slice(0, 12))).toHaveLength(2);
 		await says('guide/guild', r.beaconStates);
 		await says('guide/guild?list=roles', r.roleItems);
-		await says('guide/activities', r.period, r.friendship);
 		await says('guide/activities/17', r.activity);
 		await says('guide/help/18', r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);

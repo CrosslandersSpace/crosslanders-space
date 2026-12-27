@@ -37,16 +37,6 @@
 	};
 	/** On the page of a person, where somebody plans the way through all levels. */
 	const sums = $derived(listed ? null : pointsUpTo(progression.levels));
-	/** What only its own kind can have, and this release has no field for. */
-	const notInRelease = $derived(
-		[
-			festival && festival.period === undefined ? m.recorded.period : '',
-			progression.progressionKind === 'guild' && progression.beaconStates === undefined ? m.recorded.beaconStates : '',
-			isUnplaced(progression) && progression.character.state === 'not_given' && progression.friendLevels === undefined ? m.recorded.friendship : ''
-		]
-			.filter((w) => w !== '')
-			.join(m.search.between)
-	);
 	const textOf = (field: 'name' | 'title', level: number) => page.textOf(progression, field, levelPart(level));
 	const together = $derived(sameOnAllLevels(progression, page));
 	const isDescribed = (level: number) =>
@@ -86,7 +76,6 @@
 	</p>
 {/if}
 {#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
-{#if notInRelease}<p class="unknown">{m.questMap.notInRelease(notInRelease)}</p>{/if}
 {#if note}<p class="note">{note}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
