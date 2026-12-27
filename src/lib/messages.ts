@@ -145,6 +145,13 @@ const en = {
 	giftAcceptNote:
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
+	/** Words of this site: the export has only codes. */
+	collection: {
+		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
+		group: 'Group',
+		category: 'Category',
+		grant: 'When this reward is given is not confirmed.'
+	},
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
 	incompleteMark: 'incomplete',
@@ -443,6 +450,12 @@ const ja: Messages = {
 	giftAcceptNote:
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
+	collection: {
+		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
+		group: 'グループ',
+		category: 'カテゴリ',
+		grant: 'この報酬を受け取れる条件は未確認です。'
+	},
 	contents: '内容',
 	incompleteMark: '未完成',
 	inferredMark: '推定',

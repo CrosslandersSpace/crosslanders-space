@@ -171,6 +171,10 @@ What a reader notes (obtained, owned, unlocked, learned, favourite) is only in t
 - To change the format: a new version, and a step from the one before it (`STEPS` in `backup.ts` and `store.ts`). Never change a step that was published.
 - `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser. The job `browser` runs it with the Chrome of the runner.
 
+## The collections of the game
+
+A card says what kind a collection is, in words of this site, and leads to the group and the category it is in (`CollectionPlace.svelte`). The list has pages, so only on that list `readPage` also gives the page of each collection that is named (`collections` of `PageTexts`). When a reward is given is not known, and the card says so.
+
 ## Landmarks, tournaments, tutorials and announcements
 
 Entities of their own, in the files named `guidance`. They are definitions in the game files: not a tournament that is held, and not a message that somebody was shown. Exports need them from schema 58 on.

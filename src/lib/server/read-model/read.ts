@@ -29,6 +29,7 @@ import type {
 import {
 	characterPage,
 	currencyLists,
+	entityKey,
 	ERRANDS_PER_PAGE,
 	itemPage,
 	LINKS_PER_PAGE,
@@ -63,6 +64,8 @@ export type PageTexts = {
 	products: { recipe: string; output: EntityRef }[];
 	/** Where the progressions named here are shown. */
 	places: Place[];
+	/** On which page of their list the collections named here are; only on that list. */
+	collections?: { id: string; page: number }[];
 	/** IDs of what has a name that readers do not get. */
 	withheld: string[];
 };
@@ -369,6 +372,12 @@ export async function readPage(
 	if (!paging) return null;
 	const own = records.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
 	const texts = await textsOf(source, [records, []], own, locale);
+	if (recordType === 'collection') {
+		const named = mentionsIn(records, []).refs;
+		texts.collections = (await source.things('collection')).flatMap(({ id }, i) =>
+			named.has(entityKey({ type: 'collection', id })) ? [{ id, page: Math.floor(i / RECORDS_PER_PAGE) + 1 }] : []
+		);
+	}
 	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging, texts };
 }
 

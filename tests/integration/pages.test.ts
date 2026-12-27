@@ -145,7 +145,8 @@ function large(): WebProjection {
 			progressionKind: progressionKinds[i % 5]!,
 			character: i === 0 ? to('character', 3000) : i % 11 === 0 ? { state: 'several' } : gaps[i % 3]!
 		})),
-		...many(23, (i) => ({ ...collection, id: String(6000 + i) }) as typeof collection)
+		// Sets on three pages, each in a group and a category of another page.
+		...many(23, (i) => ({ ...collection, id: String(6000 + i), groups: [to('collection', 6022 - i)], categories: i % 2 ? [to('collection', 6)] : [] }) as typeof collection)
 	];
 	// Some names are missing in one language, some in two, and some entities have none.
 	const texts = extra.flatMap(({ type, id }, i): TextRow[] =>
