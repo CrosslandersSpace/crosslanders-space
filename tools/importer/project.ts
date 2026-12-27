@@ -26,6 +26,7 @@ import type {
 import { projectGuidance } from './guidance.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
+import { compareLevelLists, stepReference } from './quest-links.ts';
 import { Rejected, type Problems } from './problems.ts';
 import {
 	isQuestKindWord,
@@ -506,7 +507,10 @@ export function project(
 					stage,
 					quests: steps
 						.filter((s) => s.stage === stage)
-						.map((s) => byIdState(s.reference_state, s.quest_id, true, `${where}.steps[]`, 'quest'))
+						.map((s) => {
+							const { state, id } = stepReference(s, `${where}.steps[]`);
+							return byIdState(state, id, true, `${where}.steps[]`, 'quest');
+						})
 				}));
 			})
 		);
@@ -533,6 +537,7 @@ export function project(
 		);
 	};
 
+	compareLevelLists(source, problems);
 	for (const quest of source.quests)
 		entities.push({
 			type: 'quest',

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { EDGE_KINDS, type QuestEdge } from '../contracts/quest-relations.ts';
+	import { leads } from '../contracts/quest-graph.ts';
 	import type { EntityRef } from '../contracts/web.ts';
 	import { languageOf } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { BOX_PADDING, draw, wrap } from '../quest-drawing.ts';
+	import { BOX_PADDING, draw, RING, wrap } from '../quest-drawing.ts';
 	import type { QuestMapContent } from '../server/read-model/quest-list.ts';
 
 	/** A picture without styles or scripts. The list that follows it says the same. `markOf`: what tells equal names apart. */
@@ -19,7 +20,10 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
-	/** A kind has its letter and its pattern everywhere, so that neither colour nor pattern alone says it. */
+	/**
+	 * A kind has its letter and its pattern everywhere, so that neither colour nor pattern alone says it. An arrowhead
+	 * is only for what leads on. A guidance has a ring at the quest that it points to.
+	 */
 	const LOOK: Record<QuestEdge['kind'], { letter: string; dash: string | undefined }> = {
 		completion_requires: { letter: 'A', dash: undefined },
 		guide_step: { letter: 'B', dash: '10 4' },
@@ -74,8 +78,9 @@
 	{#each kinds as kind (kind)}
 		<li>
 			<svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true">
-				<path class="line" d="M2 14H{kind === 'unknown' ? 54 : 46}" stroke-dasharray={LOOK[kind].dash} />
-				{#if kind !== 'unknown'}<path class="head" d="M54 14l-8 -5v10z" />{/if}
+				<path class="line" d="M2 14H{leads({ kind }) ? 46 : 54}" stroke-dasharray={LOOK[kind].dash} />
+				{#if leads({ kind })}<path class="head" d="M54 14l-8 -5v10z" />{/if}
+				{#if kind === 'guide_step'}<circle class="ring" cx={54 - RING} cy="14" r={RING} />{/if}
 				{#if kinds.length > 1}<text class="letter" x="22" y="11">{LOOK[kind].letter}</text>{/if}
 			</svg>
 			<span>{m.questMap.line[kind]}</span>
@@ -90,6 +95,7 @@
 			{#each drawing.lines as line, i (i)}
 				<path class="line" d={line.path} stroke-dasharray={LOOK[line.kind].dash} />
 				{#if line.head}<path class="head" d={line.head} />{/if}
+				{#if line.ring}<circle class="ring" cx={line.ring.x} cy={line.ring.y} r={RING} />{/if}
 			{/each}
 			{#each drawing.lines as line, i (i)}
 				{#if markOfLine(line) !== ''}

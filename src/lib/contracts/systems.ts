@@ -37,7 +37,8 @@ export const CLAIM_REASONS = [
 	'description_and_hint_not_told_apart',
 	'condition_types_not_understood',
 	'no_condition',
-	'no_movement_value_per_mount_in_files'
+	'no_movement_value_per_mount_in_files',
+	'completion_reference_unresolved'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 

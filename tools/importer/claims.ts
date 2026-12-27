@@ -18,6 +18,7 @@ export type Resolver = {
 const SILENT = new Set([
 	'amount_unit_unverified',
 	'axes_not_checked_in_game',
+	'calendar_guidance_only_acceptance_unknown',
 	'blueprint_not_extracted',
 	'floor_or_furniture_not_told_apart',
 	'missing_locales',
