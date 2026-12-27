@@ -10,7 +10,7 @@ import type { Tags, Target } from './web.ts';
 /** Other items are recycled or handed in for it; a shop has it in a section. */
 export const SOURCE_KINDS = ['acquire_recycle', 'acquire_collect', 'shop_section'] as const;
 export const USE_LINK_KINDS = [
-	/** Costs of characters. Those of items are among the uses that the page has. */
+	/** Costs of what the export has among the characters, which can be a thing. Those of items are in `uses`. */
 	'cost_of_buy',
 	'cost_of_craft',
 	'recycle_for',

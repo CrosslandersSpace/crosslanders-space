@@ -39,7 +39,7 @@
 			const all = rows.filter((r) => r.link.kind === kind);
 			if (all.length === 0) return [];
 			// Settings of one item can say the same thing twice.
-			const own = joined(all.filter((r, i) => all.findIndex((o) => JSON.stringify(o) === JSON.stringify(r)) === i));
+			const own = joined([...new Map(all.map((r) => [JSON.stringify(r), r])).values()]);
 			const states = own.map((r) => r.state).filter((s, i, list) => list.findIndex((o) => sameSureness(o, s)) === i);
 			const settings = claims.filter((c) => c.state === 'confirmed_source' && c.value?.some((l) => l.kind === kind)).length;
 			return [{ kind, own, states, settings }];
