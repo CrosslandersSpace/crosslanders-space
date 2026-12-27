@@ -14,13 +14,16 @@
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
+	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
+	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { backTo, readBack } from '../../../lib/back.ts';
+	import { AXES_OF } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
@@ -50,6 +53,7 @@
 		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
+	const unlockable = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
 	const from = $derived(readBack(address.url.searchParams));
 	const entityPage = $derived(content.kind === 'entity' || content.kind === 'not_connected');
 	const back = $derived(entityPage ? '' : backTo(data.view.path, queryOf(number)));
@@ -93,6 +97,12 @@
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
+			{#if content.entity.type === 'item'}
+				<!-- Nothing can be unlocked of most items. -->
+				<RecordPanel of={{ type: 'item', id: content.entity.id }} axes={AXES_OF.item.filter((a) => a !== 'unlocked' || unlockable)} {page} />
+			{:else if content.entity.type === 'recipe'}
+				<RecordPanel of={{ type: 'recipe', id: content.entity.id }} axes={AXES_OF.recipe} {page} />
+			{/if}
 			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {page} />
 			<ProgressionList progressions={content.progressions} {page} />
 		{:else if content.kind === 'search'}
@@ -108,6 +118,10 @@
 		{:else if content.kind === 'quest_map'}
 			<QuestMap {content} {here} {page} />
 		{:else}
+			{#if data.view.id === 'I03V'}
+				<RecordBackup {page} />
+				<h2>{m.collections}</h2>
+			{/if}
 			{#if data.sections.length > 1}
 				<Sections
 					sections={data.sections}

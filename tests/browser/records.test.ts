@@ -1,0 +1,346 @@
+/**
+ * The reader's own records in a real browser, on the site as it is built with the sample data (`npm run build`).
+ * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const r = MESSAGES.en.records;
+const TIME = '2030-01-07T10:00:00.000Z';
+
+describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser (needs a build and TEST_BROWSER)', () => {
+	let browser: Browser;
+	let preview: ChildProcess;
+	let origin: string;
+	let folder: string;
+	const tabs: Tab[] = [];
+
+	beforeAll(async () => {
+		folder = await mkdtemp(join(tmpdir(), 'space-records-'));
+		const server = createServer();
+		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const { port } = server.address() as AddressInfo;
+		await new Promise((resolve) => server.close(resolve));
+		origin = `http://127.0.0.1:${port}`;
+		preview = spawn(
+			process.execPath,
+			['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+			{ cwd: ROOT, env: { ...process.env, VITEST: undefined }, detached: process.platform !== 'win32' }
+		);
+		let log = '';
+		for (const stream of [preview.stdout!, preview.stderr!]) stream.on('data', (data) => (log += data));
+		for (let tries = 0; !(await fetch(`${origin}/en`).then((a) => a.ok, () => false)); tries++) {
+			if (tries === 120 || preview.exitCode !== null) throw new Error(`the site does not start:\n${log}`);
+			await sleep(500);
+		}
+		browser = await openBrowser();
+	}, 120_000);
+	afterAll(async () => {
+		await browser?.close();
+		if (preview?.pid && preview.exitCode === null) {
+			const gone = new Promise((resolve) => preview.once('exit', resolve));
+			if (process.platform === 'win32') await promisify(execFile)('taskkill', ['/F', '/T', '/PID', String(preview.pid)]);
+			else process.kill(-preview.pid, 'SIGTERM');
+			await gone;
+		}
+		if (folder) await rm(folder, { recursive: true, force: true });
+	}, 60_000);
+
+	const newTab = async (options?: { script?: boolean }) => {
+		const tab = await browser.tab(options);
+		tabs.push(tab);
+		return tab;
+	};
+	/** Nothing of a reader is in any request: every address is one of a page as the server links it, and nothing is sent along. */
+	const holdsNothing = (tab: Tab) => {
+		for (const { url, method, body } of tab.sent.filter((s) => !s.url.startsWith('data:') && !s.url.startsWith('blob:'))) {
+			expect([method, body]).toEqual(['GET', undefined]);
+			expect(url.startsWith(origin) ? url.slice(origin.length) : url).toMatch(
+				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names))?$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
+			);
+		}
+	};
+	afterEach(async () => {
+		for (const tab of tabs.splice(0)) {
+			holdsNothing(tab);
+			// Also: the policy of the page forbids nothing that the script needs.
+			expect(tab.complaints).toEqual([]);
+			await tab.run(`new Promise((done) => { const r = indexedDB.open('crosslanders-space-records'); r.onsuccess = () => { const t = r.result.transaction('records', 'readwrite'); t.objectStore('records').clear(); t.oncomplete = () => { r.result.close(); done(); }; }; r.onerror = done; })`).catch(() => {});
+			await tab.close();
+		}
+	});
+	const kept = (tab: Tab) =>
+		tab.run<Record<string, unknown>[]>(`new Promise((done) => { const r = indexedDB.open('crosslanders-space-records'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').getAll(); q.onsuccess = () => { r.result.close(); done(q.result); }; }; })`);
+	const notes = async (tab: Tab) => (await kept(tab)).map(({ changed, ...rest }) => (expect(changed).toMatch(/Z$/), rest));
+	const says = (tab: Tab, words: string, part = 'status') => tab.until(`[...document.querySelectorAll('[data-part="${part}"]')].some((e) => e.textContent.includes(${JSON.stringify(words)}))`);
+	const ready = (tab: Tab) => tab.until(`document.querySelector('[data-records] [data-when="on"]:not([hidden])')`);
+	const at = async (tab: Tab, path: string) => {
+		await tab.open(origin + path);
+		await ready(tab);
+		await tab.run(`document.querySelectorAll('details[data-records]').forEach((d) => (d.open = true))`);
+	};
+	const click = (tab: Tab, selector: string) => tab.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
+	const focused = (tab: Tab) => tab.run<string>(`document.activeElement.id || document.activeElement.dataset.part || document.activeElement.tagName`);
+	const choose = async (tab: Tab, text: string) => {
+		const path = join(folder, `file-${Math.random()}.json`);
+		await writeFile(path, text);
+		const { root } = (await tab.send('DOM.getDocument')) as { root: { nodeId: number } };
+		const { nodeId } = await tab.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#record-file' });
+		await tab.send('DOM.setFileInputFiles', { nodeId, files: [path] });
+	};
+	const backup = (...records: Record<string, unknown>[]) =>
+		JSON.stringify({ format: 'crosslanders-space-records', version: 1, written: TIME, records: records.map((x) => ({ changed: TIME, ...x })) });
+	/** No sideways scrolling, targets of 44 px, names for all fields, each ID once. */
+	const layout = (tab: Tab) =>
+		tab.run<string[]>(`(() => {
+			const bad = [];
+			if (document.documentElement.scrollWidth > innerWidth) bad.push('wide ' + document.documentElement.scrollWidth);
+			const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
+			if (new Set(ids).size < ids.length) bad.push('an ID twice');
+			for (const e of document.querySelectorAll('.records :is(button, select, summary, .choice, input[type=file]), .own .choice'))
+				if (e.checkVisibility() && e.getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 90));
+			for (const e of document.querySelectorAll('.records input, .records select, .own input')) if (!e.labels.length && !e.ariaLabel) bad.push('no name ' + e.outerHTML);
+			return bad;
+		})()`);
+
+	it('are noted on the page of an item, with the keyboard alone, and are there after a reload', async () => {
+		const tab = await newTab();
+		await tab.open(`${origin}/en/items/1`);
+		await ready(tab);
+		await tab.run(`document.querySelector('[data-records] summary').focus()`);
+		await tab.key('Enter');
+		await tab.key('Tab');
+		expect(await focused(tab)).toBe('record-obtained-none');
+		await tab.key('ArrowDown');
+		await says(tab, r.saved);
+		expect(await focused(tab)).toBe('record-obtained-yes');
+		await tab.key('Tab');
+		await tab.key('ArrowDown');
+		await tab.key('ArrowDown');
+		await tab.until(`document.querySelector('#record-owned-no').checked`);
+		await says(tab, `${r.yes.obtained} · ${r.no.owned}`, 'summary');
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', obtained: true, owned: false }]);
+		expect(await layout(tab)).toEqual([]);
+		await at(tab, '/ja/items/1');
+		await says(tab, `${MESSAGES.ja.records.yes.obtained} · ${MESSAGES.ja.records.no.owned}`, 'summary');
+		// Back to nothing noted is not the same as no.
+		await click(tab, '#record-owned-none');
+		await tab.until(`!document.querySelector('[data-part="summary"]').textContent.includes('${MESSAGES.ja.records.no.owned}')`);
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', obtained: true }]);
+	}, 30_000);
+
+	it('of a recipe are its own, whatever its number', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/guide/crafting/7');
+		await click(tab, '#record-learned-yes');
+		await says(tab, r.saved);
+		expect(await notes(tab)).toEqual([{ type: 'recipe', id: '7', learned: true }]);
+		await at(tab, '/en/items/1');
+		await says(tab, r.nothing, 'summary');
+	}, 30_000);
+
+	it('are changed in another tab at once', async () => {
+		const [one, two] = [await newTab(), await newTab()];
+		await at(one, '/en/items/1');
+		await at(two, '/en/items/1');
+		await click(one, '#record-owned-yes');
+		await two.until(`document.querySelector('#record-owned-yes').checked`);
+		await click(two, '#record-favorite');
+		await one.until(`document.querySelector('#record-favorite').checked`);
+		expect(await notes(one)).toEqual([{ type: 'item', id: '1', owned: true, favorite: true }]);
+	}, 30_000);
+
+	it('that cannot be saved are not shown as saved', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await tab.run(`{ IDBObjectStore.prototype.put = () => { throw new DOMException('no', 'QuotaExceededError'); }; }`);
+		await click(tab, '#record-owned-no');
+		await says(tab, r.problem.full);
+		expect(await tab.run(`document.querySelector('#record-owned-yes').checked`)).toBe(true);
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
+	}, 30_000);
+
+	it('are noted for many items of a list at once, and taken back', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/2');
+		await click(tab, '#record-owned-no');
+		await says(tab, r.saved);
+		await tab.open(`${origin}/en/items`);
+		await ready(tab);
+		const boxes = `[...document.querySelectorAll('.own .choice')].filter((e) => e.checkVisibility()).length`;
+		expect(await tab.run(boxes)).toBe(0);
+		await click(tab, '[data-records] summary');
+		const items = await tab.run<number>(`document.querySelectorAll('[data-record]').length`);
+		await tab.until(`${boxes} === ${items}`);
+		expect(items).toBeGreaterThan(1);
+		expect(await layout(tab)).toEqual([]);
+		await click(tab, '[data-part="form"] [type="submit"]');
+		await says(tab, r.many.nothingSelected);
+		await click(tab, '[data-part="all"]');
+		await says(tab, r.many.count(items), 'count');
+		await click(tab, '[data-part="form"] [type="submit"]');
+		await says(tab, r.many.nothingChosen);
+		expect(await focused(tab)).toBe('record-what');
+		await tab.run(`document.querySelector('#record-what').value = 'owned:yes'`);
+		await click(tab, '[data-part="form"] [type="submit"]');
+		await says(tab, `${r.many.done(items)} ${r.many.replaced(1)}`);
+		expect((await notes(tab)).filter((n) => n.owned === true)).toHaveLength(items);
+		await click(tab, '[data-part="undo"]');
+		await says(tab, r.many.undone);
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '2', owned: false }]);
+	}, 30_000);
+
+	it('are saved as a file that brings them back in an empty browser', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-no');
+		await click(tab, '#record-favorite');
+		await says(tab, r.yes.favorite, 'summary');
+		const before = await kept(tab);
+		await at(tab, '/en/items/collection');
+		await says(tab, r.kept(1), 'kept');
+		// The file as the page makes it, instead of where a browser puts it.
+		await tab.run(`{ const make = URL.createObjectURL; URL.createObjectURL = (blob) => { blob.text().then((t) => (window.made = t)); return make.call(URL, blob); }; HTMLAnchorElement.prototype.click = function () { window.name_ = this.download; }; }`);
+		await click(tab, '[data-part="save"]');
+		await says(tab, r.backup.saved(1), 'saved');
+		await tab.until('window.made');
+		const file = await tab.run<string>('window.made');
+		expect(await tab.run('window.name_')).toMatch(/^crosslanders-space-records-\d{4}-\d\d-\d\d\.json$/);
+		expect(JSON.parse(file).records).toEqual(before);
+		await tab.run(`new Promise((done) => { const r = indexedDB.open('crosslanders-space-records'); r.onsuccess = () => { const t = r.result.transaction('records', 'readwrite'); t.objectStore('records').clear(); t.oncomplete = () => { r.result.close(); done(); }; }; })`);
+		await at(tab, '/en/items/collection');
+		await says(tab, r.kept(0), 'kept');
+		await choose(tab, file);
+		await tab.until(`!document.querySelector('[data-part="preview"]').hidden`);
+		expect(await focused(tab)).toBe('record-preview');
+		await says(tab, r.backup.added(2), 'facts');
+		// Looking at it changes nothing yet.
+		expect(await kept(tab)).toEqual([]);
+		await click(tab, '[data-part="apply"]');
+		await says(tab, r.backup.done);
+		expect(await kept(tab)).toEqual(before);
+	}, 40_000);
+
+	it('are compared with a file one by one, with things that are gone, and changed only by choice', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await click(tab, '#record-obtained-yes');
+		await says(tab, `${r.yes.obtained} · ${r.yes.owned}`, 'summary');
+		await at(tab, '/en/items/collection');
+		await choose(tab, backup({ type: 'item', id: '1', owned: false, obtained: false }, { type: 'item', id: '999999', owned: true }));
+		await says(tab, r.backup.conflicts(2), 'facts');
+		await says(tab, r.backup.gone(1), 'facts');
+		const legends = await tab.run<string[]>(`[...document.querySelectorAll('[data-part="conflicts"] legend')].map((e) => e.textContent)`);
+		expect(legends).toEqual(Array(2).fill('Sample Reed'));
+		expect(await tab.run(`document.querySelectorAll('[data-part="conflicts"] input:checked').length`)).toBe(0);
+		expect(await layout(tab)).toEqual([]);
+		await click(tab, '#conflict-0-file');
+		await click(tab, '[data-part="apply"]');
+		await says(tab, r.backup.open(1));
+		expect(await focused(tab)).toBe('conflict-1-here');
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true, obtained: true }]);
+		await click(tab, '#conflict-1-here');
+		await click(tab, '[data-part="apply"]');
+		await says(tab, r.backup.done);
+		// The questions are in the order of the page, `obtained` before `owned`. What the present data does not have is kept too.
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true, obtained: false }, { type: 'item', id: '999999', owned: true }]);
+	}, 40_000);
+
+	it('are compared anew if another tab changes them before the file is restored', async () => {
+		const [tab, other] = [await newTab(), await newTab()];
+		await at(tab, '/en/items/collection');
+		await choose(tab, backup({ type: 'item', id: '1', owned: false }));
+		await says(tab, r.backup.added(1), 'facts');
+		await at(other, '/en/items/1');
+		await click(other, '#record-owned-yes');
+		await says(other, r.saved);
+		await click(tab, '[data-part="apply"]');
+		await says(tab, r.problem.meanwhile);
+		await says(tab, r.backup.conflicts(1), 'facts');
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
+	}, 40_000);
+
+	it('stay as they are after a file that is not one of this site, or damaged, or newer', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		await at(tab, '/en/items/collection');
+		for (const [text, words] of [
+			['{', r.backup.problem.not_json],
+			['{}', r.backup.problem.not_ours],
+			[backup({ type: 'item', id: '1', owned: false }, { type: 'item', id: 'x', owned: false }), r.backup.problem.damaged],
+			[backup().replace('"version":1', '"version":2'), r.backup.problem.newer]
+		] as const) {
+			await choose(tab, text);
+			await says(tab, `${words} ${r.backup.unchanged}`);
+			expect(await tab.run(`document.querySelector('[data-part="preview"]').hidden`)).toBe(true);
+		}
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
+	}, 40_000);
+
+	it('can be read in light and in dark', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		const colours = async (value: string) => {
+			await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
+			return tab.run<{ low: string[]; page: string }>(`(() => {
+				const parts = (c) => c.match(/[\\d.]+/g).map(Number);
+				const light = (c) => { const [r, g, b] = parts(c).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+				const behind = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; const p = parts(c); if (p.length === 3 || p[3] === 1) return c; } return 'rgb(255, 255, 255)'; };
+				const texts = [...document.querySelectorAll('.records, .records *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()));
+				const low = texts.filter((e) => { const [a, b] = [getComputedStyle(e).color, behind(e)].map(light).sort((x, y) => y - x); return (a + 0.05) / (b + 0.05) < 4.5; }).map((e) => e.outerHTML.slice(0, 90));
+				return { low: texts.length > 8 ? low : ['too few texts'], page: behind(document.querySelector('.records')) };
+			})()`);
+		};
+		const [light, dark] = [await colours('light'), await colours('dark')];
+		expect([light.low, dark.low]).toEqual([[], []]);
+		expect(light.page).not.toBe(dark.page);
+	}, 30_000);
+
+	it('are not possible without JavaScript or without storage, and the page says why and works', async () => {
+		const still = await newTab({ script: false });
+		await still.open(`${origin}/en/items/1`);
+		const { root } = (await still.send('DOM.getDocument', { depth: -1 })) as { root: { nodeId: number } };
+		const { nodeId } = await still.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-records]' });
+		const { outerHTML } = (await still.send('DOM.getOuterHTML', { nodeId })) as { outerHTML: string };
+		expect(outerHTML).toContain(r.off);
+		expect(outerHTML).toMatch(/<form[^>]* hidden/);
+		await still.close();
+		tabs.pop();
+
+		const tab = await newTab();
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); }` });
+		await tab.open(`${origin}/en/items/1`);
+		await tab.until(`document.querySelector('[data-when="off"]').textContent === ${JSON.stringify(r.problem.unavailable)}`);
+		expect(await tab.run(`document.querySelector('[data-part="form"]').hidden`)).toBe(true);
+	}, 30_000);
+
+	it('are the same pages for everybody: what is noted is in no answer of the site', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/1');
+		const page = () => tab.run<string>(`fetch(location.href).then((a) => a.text()).catch(() => '')`);
+		await click(tab, '#record-owned-yes');
+		await says(tab, r.saved);
+		// The page itself may ask for nothing: only the one with the backup can.
+		expect(await page()).toBe('');
+		expect(tab.complaints.splice(0).join()).toMatch(/connect-src/);
+		const [one, two] = await Promise.all([1, 2].map(() => fetch(`${origin}/en/items/1`).then((a) => a.text())));
+		expect(one).toBe(two);
+		expect(one).toMatch(/<input[^>]* id="record-owned-yes"/);
+		expect(one).not.toMatch(/<input[^>]* checked/);
+	}, 30_000);
+});

@@ -41,6 +41,7 @@ npm run release    # loading and publishing: shows its commands
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
+| `src/lib/records/`, `src/client/` | The reader's own records: the rules, and the script in the browser |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `tools/editorial/` | The list of what editors have to read again |
@@ -62,7 +63,7 @@ npm run release    # loading and publishing: shows its commands
 
 The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
 
-- Pages load no script (`src/routes/+layout.ts`). Forms, links and `details` do the work. A page that needs a script sets `csr = true` for itself and says why.
+- Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
 - Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
 - Light and dark follow the setting of the device, by `src/app.css` alone. Every colour has a name and a value in both schemes; the test holds the contrast (4.5:1 for text, 3:1 for the edge of a control and the focus).
 - What holds for many entries is said once, above them. Each entry keeps a short mark for its state: a filled-in hint, for example, says so itself.
@@ -138,6 +139,19 @@ Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.
 - The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `map`, `only`) and lead back in the same way.
 - The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
+
+## The reader's own records
+
+What a reader notes (obtained, owned, unlocked, learned, favourite) is only in the IndexedDB of the browser. The server never gets it, so nothing of it can be in an answer, an address, a log or a kept page.
+
+- `src/lib/records/`: `model.ts` says what can be noted about which type, `store.ts` is the database, `backup.ts` the file and the comparison with it. `src/client/` is the script. `RecordScript.svelte` loads it, as one file of its own.
+- The HTML of the server has every control, hidden, and the reason why records are not possible. The script takes the reason away only when the storage works. So a page without JavaScript or storage works as before.
+- Nothing noted is a missing field and never `false`. A record belongs to a type and an ID. An ID that a later release does not have stays, and is shown as such.
+- A write counts when its transaction is complete. A change names only its own field, so that two tabs do not overwrite each other.
+- The page of the backup asks for the names of all things (`/<language>/names`), which is the same request and the same answer for every reader. It does so with every chosen file, whatever is in it. Never ask for the names of single things: that would tell what a reader has.
+- A backup is read as a whole or not at all. Then the page shows what it would change. Two different answers are chosen one by one; there is no rule for all of them, because that is an open decision of the Owner. If another tab changes something meanwhile, the comparison is made anew.
+- To change the format: a new version, and a step from the one before it (`STEPS` in `backup.ts` and `store.ts`). Never change a step that was published.
+- `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser.
 
 ## Landmarks, tournaments, tutorials and announcements
 
@@ -313,7 +327,7 @@ It does not make a page, so it does not notice an error in one. It is open to ev
 - `SPACE_DATABASE` (see `src/env.ts`) is the connection string. Never commit it. For a local run put it into `.dev.vars` (ignored) and build with `npm run build -- --mode store`: `cloudflare.config.ts` declares the name only in that mode, and what is not declared is silently dropped by the local runtime. The login must be allowed to take the role `anon`; every request reads with that role, in a read-only transaction.
 - A request leaves nothing on its connection, because a pooler in transaction mode gives it to somebody else next: role and settings are set for the transaction only, statements have no names, and closing ends the transaction first. The answer to the reader does not wait for that (`waitUntil`).
 - A request keeps the release it began with. Each statement also returns the release that is published at that moment; if it is another one, the answer is dropped and the page is read again from the new release, once.
-- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. A page that needs a script one day needs a policy of its own there. `_headers` is for the files.
+- `src/lib/server/headers.ts` sets the headers of every page: no script, no frame, no referrer, and `no-store` unless it is a kept page. The pages with the reader's own records have a policy that also allows the one script. `_headers` is for the files.
 - No published release, a withdrawn release and a failed connection are three different error pages (503) and also shown in the frame. None of them is an empty list, old data or the sample.
 - The categories of the items are remembered per release. They are used only after the store has confirmed that release, and forgotten when it is found withdrawn.
 - A change of the release during a request is handled here and not seen by the reader. A change between two pages of a search starts the list again and says so.

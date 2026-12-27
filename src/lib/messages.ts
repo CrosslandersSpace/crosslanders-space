@@ -3,6 +3,7 @@ import type { Locale } from './contracts/locales.ts';
 import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
+import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
@@ -41,6 +42,7 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	records: recordsEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -330,6 +332,7 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	records: recordsJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',

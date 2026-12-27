@@ -244,8 +244,9 @@ describe('a list of several pages', () => {
 	});
 	it('says that it started again as a status', async () => {
 		const { body } = await open(LONG.at(-1)!);
-		const [notice] = elements(body).filter((e) => e.attributes.role === 'status');
-		expect(textOf(notice!)).toBe(MESSAGES.ja.search.restarted);
+		const notices = elements(body).filter((e) => e.attributes.role === 'status').map(textOf);
+		// The one for the records of the reader is empty until something is saved.
+		expect(notices.filter(Boolean)).toEqual([MESSAGES.ja.search.restarted]);
 	});
 });
 
@@ -283,9 +284,12 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no scripts', () => {
+it('pages load no script but the one for the records of the reader', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
-	for (const file of globSync('src/**/*.svelte', { cwd: root }))
-		expect(read(file.replaceAll('\\', '/')), file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
+	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
+		const text = read(file.replaceAll('\\', '/'));
+		if (!file.endsWith('RecordScript.svelte')) expect(text, file).not.toMatch(/<script(?! lang="ts">)/);
+		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
+	}
 });
