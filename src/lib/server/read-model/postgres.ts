@@ -515,7 +515,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 						select ${array(
 							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
 								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
-								'things', o.value -> 'things', 'numbers', o.value -> 'numbers', 'named', o.value -> 'named')`,
+								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')
+								|| case when o.value ? 'named' then jsonb_build_object('named', o.value -> 'named') else '{}' end`,
 							'o.n'
 						)}
 						from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)
