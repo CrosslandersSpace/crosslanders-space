@@ -47,6 +47,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 	it('finds a text, a price and goods that are other ones in the next export, or withheld, and rewrites nothing', async () => {
 		const first = fixture();
 		first.datasets.shops![0]!.character_id = 21;
+		first.datasets.shops![0]!.stock.push({ ...first.datasets.shops![0]!.stock[0], option: 1, quantity: 5 });
 		const rests = await withPackage(first, async (path) => {
 			const { projection, texts } = await importPackage(path);
 			const refs = [
@@ -72,7 +73,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 			const f = structuredClone({ datasets: first.datasets });
 			const release = { ...first, ...f };
 			over(release);
-			return withPackage(release, async (path) => (await review(path, file)).out.split('\n').flatMap((l) => /^plain (plain-block-\d): (\w+), source 1 /.exec(l)?.slice(1).join(' ') ?? []));
+			return withPackage(release, async (path) => (await review(path, file)).out.split('\n').flatMap((l) => /^plain (plain-block-\d): (\w+) /.exec(l)?.slice(1).join(' ') ?? []));
 		};
 		const text = (f: Fixture, locale: string, key: string) => f.datasets[`localization/${locale}`]!.find((t) => t.key === key)!;
 		expect(await next(() => {})).toEqual([]);
@@ -83,8 +84,13 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 		expect(await next((f) => (text(f, 'ja', 'IntTerm').text_state = 'unfinished'))).toEqual(['plain-block-0 text_gone']);
 		expect(await next((f) => (f.datasets['localization/en'] = f.datasets['localization/en']!.filter((t) => t.key !== 'IntKey_5')))).toEqual(['plain-block-1 text_gone']);
 		expect(await next((f) => (f.datasets.items![1]!.acquisition[1].quantity = 4))).toEqual(['plain-block-2 changed']);
-		expect(await next((f) => (f.datasets.shops![0]!.stock[0].quantity = 2))).toEqual(['plain-block-3 changed']);
+		expect(await next((f) => (f.datasets.shops![0]!.stock[1].quantity = 6))).toEqual(['plain-block-3 changed']);
+		// Nothing was said of this one, so the part stays.
+		expect(await next((f) => (f.datasets.shops![0]!.stock[0].quantity = 2))).toEqual(['plain-block-3 new_information']);
 		expect(await next((f) => (f.datasets.shops![0]!.character_id = null))).toEqual(['plain-block-3 changed']);
+		first.datasets.shops![0]!.stock[0].quantity = 2;
+		const more = await withPackage(first, (path) => review(path, file));
+		expect(more).toMatchObject({ code: 0, out: expect.stringMatching(/\n {2}source 1 new: value\.set\.stock\.quantity\.state, value\.set\.stock\.quantity\.value\n1 articles, 0 with a mistake, 0 parts to read again\. New information only: 1 parts\.\n$/) });
 		expect(await readFile(file, 'utf8')).toBe(content);
 	});
 	it('says which article has a mistake, and refuses what is no list of them', async () => {

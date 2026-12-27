@@ -4,7 +4,7 @@ import type { EntityRef, Target } from '../../contracts/web.ts';
 import { entityKey } from '../read-model/lists.ts';
 import type { PageSource } from '../read-model/source.ts';
 import { mentionsIn } from '../read-model/texts.ts';
-import { factKey, factOf, fingerprintOf, sourceFactOf, type Fact, type GameTexts } from './facts.ts';
+import { differenceOf, factKey, factOf, fingerprintOf, sourceFactOf, type Difference, type Fact, type GameTexts } from './facts.ts';
 
 export type ShownBlock = { id: string } & (
 	| { kind: 'text'; confirmed: boolean; parts: (string | { target: Target })[] }
@@ -70,6 +70,11 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 			const fact = values.get(factKey(f));
 			return fact && fingerprintOf(fact, labelWords);
 		},
+		/** undefined: there is no such record. */
+		differenceOf: (f: SourceRef, seen: string): Difference | undefined => {
+			const fact = values.get(factKey(f));
+			return fact && differenceOf(seen, fact, labelWords);
+		},
 		targetOf: (ref: EntityRef): Target =>
 			known.has(entityKey(ref)) ? { state: 'resolved', ref } : { state: withdrawn.has(entityKey(ref)) ? 'not_shown' : 'unresolved' }
 	};
@@ -77,7 +82,7 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 type Records = Awaited<ReturnType<typeof recordsOf>>;
 
 /** Why a block may not say what it said when it was approved. null: nothing speaks against it. */
-function objectionTo(block: Block, { factOf, targetOf, seenNow }: Records): 'changed' | 'gone' | null {
+function objectionTo(block: Block, { factOf, targetOf, differenceOf }: Records): 'changed' | 'gone' | null {
 	if (block.kind === 'fact') {
 		const fact = factOf(block.fact);
 		return !fact ? 'gone' : fact.state === block.seen ? null : 'changed';
@@ -85,9 +90,10 @@ function objectionTo(block: Block, { factOf, targetOf, seenNow }: Records): 'cha
 	if (block.kind === 'quest_connection')
 		return [block.from, block.to].every((ref) => targetOf(ref).state === 'resolved') ? null : 'gone';
 	// Of the texts of the game this release has no keys: whether they changed is for the editors to look up.
-	const facts = block.rests.flatMap((r) => ('fact' in r ? [{ seen: r.seen, now: seenNow(r.fact) }] : []));
-	if (facts.some((f) => f.now === undefined)) return 'gone';
-	return facts.every((f) => f.now === f.seen) ? null : 'changed';
+	// What a release says besides is no reason either.
+	const facts = block.rests.flatMap((r) => ('fact' in r ? [differenceOf(r.fact, r.seen)] : []));
+	if (facts.includes(undefined)) return 'gone';
+	return facts.every((d) => d!.changed.length === 0) ? null : 'changed';
 }
 
 /** `sections`: the ones for this page. What is not among them is not even looked up. null: the article is only announced. */
@@ -144,10 +150,16 @@ export async function seenIn(source: PageSource, texts: GameTexts, rests: ({ fac
 
 /**
  * For the editors: the blocks that a release takes off the pages, those written from a text of the game that is
- * another one or withheld now, and those in which a thing has lost its name. `sources`: which of `rests` are the
- * reason, from 1.
+ * another one or withheld now, those in which a thing has lost its name, and those of whose facts it says more than
+ * then (`new_information`), which stay as they are. `sources`: what is different, with the number in `rests`, from 1.
  */
-export async function blocksToReview(articles: Article[], source: PageSource, texts: GameTexts) {
+export type ToReview = {
+	article: string;
+	block: string;
+	because: 'changed' | 'gone' | 'text_changed' | 'text_gone' | 'name_gone' | 'new_information';
+	sources?: ({ source: number } & Difference)[];
+};
+export async function blocksToReview(articles: Article[], source: PageSource, texts: GameTexts): Promise<ToReview[]> {
 	const all = articles.flatMap((a) =>
 		[a.summary, ...a.sections.flatMap((s) => s.blocks)].map((block) => ({
 			article: a.id,
@@ -161,14 +173,21 @@ export async function blocksToReview(articles: Article[], source: PageSource, te
 	const records = await recordsOf(source, all.map((a) => a.block), all.flatMap((a) => a.terms));
 	const found = all.map(async ({ article, block, terms }) => {
 		const rests = block.kind === 'text' ? block.rests : [];
-		const now = await Promise.all(rests.map((r) => ('text' in r ? texts(r.text) : records.seenNow(r.fact))));
-		const sources = rests.flatMap((r, i) => (now[i] === r.seen ? [] : [i + 1]));
-		const inTexts = sources.filter((n) => 'text' in rests[n - 1]!);
-		const lost = terms.some((t) => records.targetOf(t).state !== 'resolved');
-		const because =
+		const now = await Promise.all(
+			rests.map(async (r): Promise<Difference & { text?: 'text_changed' | 'text_gone' }> => {
+				if (!('text' in r)) return records.differenceOf(r.fact, r.seen) ?? { changed: ['record'], added: [] };
+				const digest = await texts(r.text);
+				if (digest === r.seen) return { changed: [], added: [] };
+				return { changed: ['text'], added: [], text: digest === null ? 'text_gone' : 'text_changed' };
+			})
+		);
+		const sources = now.flatMap(({ changed, added }, i) => (changed.length + added.length > 0 ? [{ source: i + 1, changed, added }] : []));
+		const inTexts = now.flatMap((d) => d.text ?? []);
+		const because: ToReview['because'] | null =
 			objectionTo(block, records) ??
-			(inTexts.length > 0 ? (inTexts.some((n) => now[n - 1] === null) ? ('text_gone' as const) : ('text_changed' as const)) : null) ??
-			(lost ? ('name_gone' as const) : null);
+			(inTexts.includes('text_gone') ? 'text_gone' : inTexts[0]) ??
+			(terms.some((t) => records.targetOf(t).state !== 'resolved') ? 'name_gone' : null) ??
+			(sources.length > 0 ? 'new_information' : null);
 		return because ? [{ article, block: block.id, because, ...(sources.length > 0 ? { sources } : {}) }] : [];
 	});
 	return (await Promise.all(found)).flat();
