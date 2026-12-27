@@ -41,7 +41,7 @@ export const itemJa: typeof itemEn = {
 		material_condition: '材料の条件にこれが合うレシピをすべて見る',
 		liked: 'これを好む人物をすべて見る(直接の指定)',
 		disliked: 'これを苦手とする人物をすべて見る(直接の指定)',
-		liked_condition: '好きなギフトの条件にこれが合う人物をすべて見る',
+		liked_condition: '「好き」の条件にこれが合う人物をすべて見る',
 		disliked_condition: '苦手なギフトの条件にこれが合う人物をすべて見る'
 	}
 };
