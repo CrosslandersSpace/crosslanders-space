@@ -13,7 +13,9 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
-import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { isLocale } from '../../src/lib/contracts/locales.ts';
+import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
+import type { NameIndex } from '../../src/lib/contracts/names.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -33,14 +35,21 @@ const KEPT = process.env.TEST_SITE === 'kept';
 const WAITING = 20;
 const LANGUAGES = ['ja', 'en'] as const;
 /** Of every answer that is not a file. */
+const POLICY = "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const HEADERS = {
-	'content-security-policy':
-		"default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+	'content-security-policy': POLICY,
 	'x-content-type-options': 'nosniff',
 	'x-frame-options': 'DENY',
 	'referrer-policy': 'no-referrer',
 	'x-robots-tag': 'noindex, nofollow'
 };
+
+/** The pages where a reader can note something also have a script of this site, and the one of the backup may ask for the names. */
+function policyOf(path: string): string {
+	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
+	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'G07'].includes(view)) return POLICY;
+	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
+}
 
 /** Stands between the site and its store, so that a test can take the store away. */
 async function openWay(to: string) {
@@ -166,7 +175,8 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		expect(html, path).toMatch(new RegExp(`<html lang="${language}">`));
 		expect(Object.fromEntries(response.headers), path).toMatchObject({
 			'content-type': expect.stringMatching(/^text\/html/),
-			...HEADERS
+			...HEADERS,
+			'content-security-policy': policyOf(path)
 		});
 		expect(response.headers.has('set-cookie'), path).toBe(false);
 		// Only a complete page that is no search may be kept, and only by who asks again each time.
@@ -175,7 +185,10 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		if (kept) expect(response.headers.get('etag'), path).toMatch(/^(W\/)?"[0-9a-f]{64}"$/);
 		else expect(response.headers.has('etag'), path).toBe(false);
 		// What the policy forbids would be missing on the page.
-		expect(html, path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
+		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
+		expect(scripts.length, path).toBe(html.includes('data-records=') ? 1 : 0);
+		for (const script of scripts) expect(script, path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
+		expect(html.replace(scripts[0] ?? '', ''), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
 		const all = html + JSON.stringify([...response.headers].filter(([name]) => name !== 'keep-alive'));
 		expect(all, path).not.toMatch(/int_|\bInt[A-Z]|unlock_secret|TEMP/);
@@ -257,6 +270,21 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	}, 60_000);
 
+	it('sends all names for the records of a reader, the same to everybody, and nothing without data', async () => {
+		for (const language of LANGUAGES) {
+			const response = await fetch(`${origin}/${language}/names`);
+			expect(response.status).toBe(200);
+			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+			const { names, withheld } = (await response.json()) as NameIndex;
+			const items = projection.entities.filter((e) => e.type === 'item').map((e) => e.id);
+			expect([...names.item.map(([id]) => id), ...withheld.item].sort()).toEqual(items.sort());
+			if (language === 'en') expect(names.item.find(([id]) => id === '11')).toEqual(['11', expect.any(Array), nameOf('item', '11')]);
+			expect(JSON.stringify(names)).not.toMatch(/int_|TEMP/);
+		}
+		expect((await fetch(`${origin}/xx/names`)).status).toBe(404);
+		await allClosed();
+	});
+
 	it('says that an address leads to nothing', async () => {
 		for (const language of LANGUAGES)
 			for (const path of ['items/999999', 'guide/quests/999999', 'nowhere', 'items?page=0', 'items?page=999', 'guide/quests?page=999', 'search?q=a&page=x'])
@@ -293,7 +321,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			expect(await ask(`${path}?q=x`, 200, 'en')).toContain('Changed behind the site');
 			const again = await fetch(origin + path, { headers: { 'if-none-match': tag } });
 			expect([again.status, await again.text(), again.headers.get('etag')]).toEqual([304, '', tag]);
-			expect(Object.fromEntries(again.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-cache' });
+			expect(Object.fromEntries(again.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf(path), 'cache-control': 'no-cache' });
 		} finally {
 			await rename('Changed behind the site', name);
 		}

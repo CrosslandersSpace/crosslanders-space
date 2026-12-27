@@ -70,7 +70,8 @@
 		{#each progression.levels as l, i (l.level)}
 			<li>
 				<strong><GameText word={textOf('name', l.level)} otherwise={`${m.level} ${l.level}`} {page} /></strong>
-				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{/if}
+				{#if l.withheld?.includes('name')}<span class="unknown">({m.gap.no_text})</span>{/if}
+				{#if textOf('title', l.level)}– <GameText word={textOf('title', l.level)} {page} />{:else if l.withheld?.includes('title')}– <span class="unknown">{m.unknown}</span>{/if}
 				{#if repeated(l.level)}({m.level} {l.level}){/if}
 				<p>
 					{m.systems.levelPoints}: <Digits text={l.points.state === 'given' ? String(l.points.value) : m.unknown} {page} />

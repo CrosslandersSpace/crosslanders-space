@@ -1,8 +1,7 @@
-import { messageField } from './contracts/guidance.ts';
+import { messageField, type GuidanceEntity } from './contracts/guidance.ts';
 import { comesFirst } from './hints.ts';
-import type { EntityRef, TextField, TextRow } from './contracts/web.ts';
+import type { EntityRef, TextField, TextRow, WebEntity } from './contracts/web.ts';
 import type { PageContext } from './page-context.ts';
-import type { GuidanceEntity } from './contracts/guidance.ts';
 
 type Which = [ref: EntityRef, field: TextField, part?: TextRow['part']];
 
@@ -17,8 +16,16 @@ export function shownTemplate(page: PageContext, ...which: Which) {
 /** Whether a page that shows these texts has to say once what a gap in them means. */
 export const hasGaps = (page: PageContext, all: Which[]) => all.some((which) => shownTemplate(page, ...which) !== null);
 
+/** What tells about a thing: its description, of a person the biography. null: neither can be shown, or its page is of another kind. */
+export function aboutField(entity: Pick<WebEntity, 'type' | 'id'>, page: PageContext) {
+	if (entity.type !== 'item' && entity.type !== 'quest' && entity.type !== 'character') return null;
+	return (['description', 'bio'] as const).find((field) => page.textOf(entity, field) || page.templateOf(entity, field)) ?? null;
+}
+
 /** The texts of a record that its page or, if `listed`, its list shows. */
-export function textsShown(record: GuidanceEntity, listed: boolean, page: PageContext): Which[] {
+export function textsShown(record: GuidanceEntity | (Pick<WebEntity, 'id'> & { type: Exclude<EntityRef['type'], GuidanceEntity['type']> }), listed: boolean, page: PageContext): Which[] {
+	const about = aboutField(record, page);
+	if (about) return [[record, about]];
 	if (record.type === 'announcement')
 		return [
 			[record, 'description'],

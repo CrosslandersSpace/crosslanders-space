@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATTRIBUTES_OF, WITHOUT_VIEW } from '../../src/lib/contracts/attributes.ts';
 import { entityPath, targetDisplay } from '../../src/lib/contracts/links.ts';
 import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
@@ -28,6 +29,27 @@ describe('view registry', () => {
 	it('reaches every view by its path', () => {
 		for (const v of VIEWS)
 			expect(resolveView(v.entityId === 'required' ? `${v.path}/1` : v.path)?.view.id).toBe(v.id);
+	});
+});
+
+describe('the attributes of the game data', () => {
+	const main = Object.values(ATTRIBUTES_OF).flatMap((v) => v.main);
+	it('have one responsible view each: 128 in 31 areas, without a gap in the numbers', () => {
+		expect(main).toHaveLength(128);
+		expect(new Set(main).size).toBe(128);
+		const areas = new Map<string, number[]>();
+		for (const [area, n] of [...main, ...WITHOUT_VIEW].map((a) => a.split('.') as [string, string]))
+			areas.set(area, [...(areas.get(area) ?? []), Number(n)]);
+		expect([...areas.keys()].sort()).toEqual(Array.from({ length: 31 }, (_, i) => `I${String(i + 1).padStart(2, '0')}`));
+		for (const [area, numbers] of areas) expect(numbers.sort((a, b) => a - b), area).toEqual(numbers.map((_, i) => i + 1));
+	});
+	it('are shown by the 23 views, each once in a view, and no view shows one that nobody is responsible for', () => {
+		expect(Object.keys(ATTRIBUTES_OF).sort()).toEqual(VIEWS.map((v) => v.id).sort());
+		for (const [view, { main: own, also }] of Object.entries(ATTRIBUTES_OF)) {
+			expect(new Set([...own, ...also]).size, view).toBe(own.length + also.length);
+			expect(also.filter((a) => !main.includes(a)), view).toEqual([]);
+		}
+		expect(WITHOUT_VIEW.filter((a) => main.includes(a))).toEqual([]);
 	});
 });
 

@@ -1,6 +1,6 @@
 /**
  * Pages are finished HTML with one style sheet: no script, no picture but the empty icon, no frame and
- * no request to anywhere. A page that needs more one day gets it for itself, not for all.
+ * no request to anywhere. A page that needs more gets it for itself, not for all: see `OWN_RECORDS`.
  */
 const POLICY = {
 	'default-src': "'none'",
@@ -12,10 +12,21 @@ const POLICY = {
 };
 
 /**
- * `dev`: the development server puts the styles into the page itself. `tag`: see `Answer` in answer.ts.
+ * Pages where the reader can note something. Their script is a file of this site. Only the page of all records
+ * may also ask for something, and only this site: the list of all names.
  */
-export function setHeaders(headers: Headers, { dev, tag }: { dev: boolean; tag: string | null }): void {
-	const policy = dev ? { ...POLICY, 'style-src': "'self' 'unsafe-inline'" } : POLICY;
+const OWN_RECORDS: Record<string, Record<string, string>> = {
+	I01V: { 'script-src': "'self'" },
+	I02V: { 'script-src': "'self'" },
+	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
+	G07: { 'script-src': "'self'" }
+};
+
+/**
+ * `view`: the name of the page from `viewName`. `dev`: the development server puts the styles into the page itself. `tag`: see `Answer` in answer.ts.
+ */
+export function setHeaders(headers: Headers, { dev, tag, view }: { dev: boolean; tag: string | null; view: string }): void {
+	const policy = { ...POLICY, ...OWN_RECORDS[view], ...(dev && { 'style-src': "'self' 'unsafe-inline'" }) };
 	headers.set('content-security-policy', Object.entries(policy).map((rule) => rule.join(' ')).join('; '));
 	headers.set('x-content-type-options', 'nosniff');
 	// For browsers that do not know frame-ancestors.

@@ -757,8 +757,6 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	/** Datasets whose texts may keep gaps that nobody can fill here. A name with a gap is an ordinary name. */
-	const withGaps = new Set(['tournaments', 'announcements', 'tutorials']);
 	// Only the export says that a key is internal: an internal text alone does not hide its translations.
 	const internalKeys = new Set<string>();
 	for (const list of texts.values())
@@ -783,6 +781,7 @@ export function project(
 	const rows: TextRow[] = [];
 	/** Things with a name that is unfinished or internal in at least one language. That we cannot read one is no such reason. */
 	const namesWithheld = new Set<string>();
+	const withheldFields: (TextTarget & { field: TextField })[] = [];
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	/** Names of progressions so far, by ID and language; null: withheld. */
@@ -802,9 +801,8 @@ export function project(
 			const one = isName ? nameOfOne(plain) : null;
 			const clean = one === null ? plain : showGaps(one, locale);
 			const gaps = splitGaps(clean);
-			// Hints, texts of roles and of the guidance records keep their gaps; what is left between them is checked like any text.
-			const isTemplate =
-				!isName && (t.dataset === 'objectives' || t.dataset === 'guild_roles' || withGaps.has(t.dataset)) && gaps.length > 1;
+			// Every text keeps its gaps; what is left between them is checked like any text. A name with a gap is an ordinary name.
+			const isTemplate = !isName && gaps.length > 1;
 			// The export's own word first; the rest also covers packages without it.
 			const textState = t.text_state ?? null;
 			const displayState =
@@ -861,6 +859,8 @@ export function project(
 				withhold(problem);
 				if (field === 'name' && (textState || displayState || !UNREADABLE.has(problem)))
 					for (const { ref, part } of targets) if (part === null) namesWithheld.add(ref.id);
+				if (problem !== 'empty')
+					for (const target of targets) withheldFields.push({ ...target, field });
 				if (textState || displayState)
 					for (const target of targets)
 						textStates.push({ ...target, field, locale, textState, displayState });
@@ -882,6 +882,19 @@ export function project(
 
 	for (const { ref, part, field } of rows) if (field === 'name' && part === null) namesWithheld.delete(ref.id);
 	for (const e of entities) if (namesWithheld.has(e.id)) e.nameWithheld = true;
+	// A text that no language can show: the page says that it is not confirmed. A name and a hint say so by themselves.
+	const placeOf = ({ ref, part, field }: Omit<TextRow, 'locale' | 'text'>) => `${ref.id}|${part?.kind}|${part?.position}|${field}`;
+	const there = new Set([...rows, ...templates].map(placeOf));
+	const byEntity = new Map(entities.map((e) => [e.id, e]));
+	for (const lost of withheldFields) {
+		const place = placeOf(lost);
+		if (there.has(place)) continue;
+		there.add(place);
+		const e = byEntity.get(lost.ref.id);
+		const { part, field } = lost;
+		const owner = part === null && field !== 'name' ? e : part?.kind === 'level' && e?.type === 'progression' ? e.levels.find((l) => l.level === part.position) : undefined;
+		if (owner) owner.withheld = [...(owner.withheld ?? []), field].sort();
+	}
 
 	const unused = new Set(rewardTables.keys());
 	for (const q of source.quests) for (const name of q.reward_tables) unused.delete(name);

@@ -327,6 +327,8 @@ export type ProgressionLevel = {
 	rewards: Slot[] | null;
 	unlocks: Target[];
 	quests: Target[];
+	/** Its name or title exists and cannot be shown in any language. */
+	withheld?: TextField[];
 };
 
 /** What a progression belongs to. */
@@ -373,7 +375,9 @@ export type WebShop = {
 /**
  * `nameWithheld`: there is a name, but in every language it is unfinished or internal. Such a thing is in no list of
  * names, is not found and not linked. Without this and without a name it simply has none, and is shown as such.
+ * `withheld`: its other texts that exist and cannot be shown in any language. Neither says why.
  */
+export type WithheldTexts = { nameWithheld?: true; withheld?: TextField[] };
 export type WebEntity = (WebItem
 	| WebCharacter
 	| WebQuest
@@ -381,7 +385,7 @@ export type WebEntity = (WebItem
 	| WebProgression
 	| WebCollection
 	| WebGuildRole
-	| GuidanceEntity) & { nameWithheld?: true };
+	| GuidanceEntity) & WithheldTexts;
 
 export const TEXT_FIELDS = [
 	'name',

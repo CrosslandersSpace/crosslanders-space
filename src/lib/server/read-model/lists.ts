@@ -11,7 +11,8 @@ import {
 	type TextRow,
 	type WebItem,
 	type WebQuest,
-	type WebShop
+	type WebShop,
+	type WithheldTexts
 } from '../../contracts/web.ts';
 import type { BacklinkGroups, CharacterPage, CurrencyList, GoalPage, InLocale, ItemPage, KindList, Paging, Place, QuestPage, RelationGroup } from './read.ts';
 import type { Backlink, Backlinks, CharacterDetail, Cut, ItemDetail, ProgressionOutline, QuestDetail, Window } from './source.ts';
@@ -210,7 +211,7 @@ export function characterPage({ rest, ...links }: CharacterDetail, window: Windo
 }
 
 /** null: the address names a list or a page that the quest does not have. */
-export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window): QuestPage | null {
+export function questPage({ rest, objectives, ...links }: QuestDetail, window: Window): (QuestPage & WithheldTexts) | null {
 	const found = backlinkGroups(links, window);
 	if (!found) return null;
 	let known = found.named || (window.list === null && window.page === 1);
@@ -224,7 +225,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 	}
 	if (!known) return null;
 	const own = linkedQuest(rest);
-	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, speakers, guideSteps, calendarGuidance, rewards } = rest;
+	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, speakers, guideSteps, calendarGuidance, rewards, withheld } = rest;
 	return {
 		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
 		objectives: goals,
@@ -232,6 +233,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		...(speakers !== undefined && { speakers }),
 		...(guideSteps !== undefined && { guideSteps }),
 		...(calendarGuidance !== undefined && { calendarGuidance }),
+		...(withheld && { withheld }),
 		connections: connectionsOf(own),
 		onMap: (own !== null && edgesOf([own]).length > 0) || found.backlinks.some((b) => isQuestLink(b.kind)),
 		backlinks: found.backlinks,
