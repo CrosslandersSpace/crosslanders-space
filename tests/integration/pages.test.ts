@@ -453,9 +453,14 @@ describe('one page', () => {
 	});
 
 	it('of a record that a release no longer has is not there, and is the same one when the record comes back', async () => {
+		// As the import writes it: what named the record says that it is not available.
+		const unnamed = (_: string, v: unknown) => {
+			const { state, ref } = (v ?? {}) as { state?: string; ref?: EntityRef };
+			return state === 'resolved' && ref?.type === 'quest' && ref.id === '82' ? { state: 'unavailable' } : v;
+		};
 		const without: WebProjection = {
-			...sample,
-			entities: sample.entities.filter((e) => !(e.type === 'quest' && e.id === '82')),
+			...smallSample('1.1'),
+			entities: (JSON.parse(JSON.stringify(sample.entities), unnamed) as typeof sample.entities).filter((e) => !(e.type === 'quest' && e.id === '82')),
 			texts: sample.texts.filter((t) => !(t.ref.type === 'quest' && t.ref.id === '82'))
 		};
 		const article = JSON.stringify(sampleArticles);
@@ -471,7 +476,7 @@ describe('one page', () => {
 				await reader.close();
 			}
 		};
-		await publish(sample);
+		await publish(smallSample('1.0'));
 		const before = await look();
 		expect(before.page).toMatchObject({ kind: 'entity', entity: { id: '82' } });
 		await publish(without);
@@ -481,7 +486,7 @@ describe('one page', () => {
 		// The article is still there. Only what it says of the quest is held back.
 		expect(gone.guide).not.toBe(before.guide);
 		expect(gone.guide).toContain('sample-garden');
-		await publish({ ...sample, release: { gameVersion: '9.9' } });
+		await publish(smallSample('1.2'));
 		const back = await look();
 		expect({ ...back.page, release: null }).toEqual({ ...before.page, release: null });
 		expect(back.guide).toBe(before.guide);
@@ -491,7 +496,7 @@ describe('one page', () => {
 	it('has the largest exact number as it is', async () => {
 		const quantity = { state: 'given', value: Number.MAX_SAFE_INTEGER } as const;
 		await publish({
-			...sample,
+			...smallSample('1.0'),
 			entities: sample.entities.map((e) =>
 				e.type === 'quest' && e.id === '86'
 					? { ...e, completionRequires: [{ stage: 0, target: { state: 'resolved', ref: { type: 'quest', id: '82' } }, conditional: false, tags: null, quantity }] }
