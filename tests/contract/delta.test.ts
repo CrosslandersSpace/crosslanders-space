@@ -1,4 +1,5 @@
 /** A list of changes on a full package has to end as the full package of the same state. */
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { REFUSED_DELTA } from '../../tools/importer/explain.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -141,8 +142,11 @@ describe('a list of changes is refused', () => {
 		});
 	});
 
-	it('with a sentence for every code', () => {
-		expect(Object.values(REFUSED_DELTA).every((s) => s.length > 20)).toBe(true);
+	it('with a sentence for every code, and no sentence is left over', async () => {
+		const sources = await Promise.all(['delta', 'import', 'package'].map((name) => readFile(new URL(`../../tools/importer/${name}.ts`, import.meta.url), 'utf8')));
+		const used = sources.flatMap((s) => [...s.matchAll(/'((?:delta|control|not_a_delta)(?:_[a-z]+)*)'/g)].map((m) => m[1]!));
+		const held = ['delta_without_base', 'delta_without_control'];
+		expect([...new Set(used)].filter((code) => /_/.test(code) && !held.includes(code)).sort()).toEqual(Object.keys(REFUSED_DELTA).sort());
 	});
 });
 
