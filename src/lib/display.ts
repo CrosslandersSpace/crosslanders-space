@@ -29,16 +29,17 @@ export const aimUnknown = (o: Pick<Objective, 'target' | 'targetTags' | 'quantit
 	o.target.state === 'not_given' && !aimsAtCondition(o) && o.quantity.state === 'not_given';
 
 /**
- * Entries that would read word for word the same, because the release does not say what they lead to, as one
+ * Entries that would read word for word the same, because nothing says what they lead to, as one
  * entry with their number. An entry that leads somewhere always stands alone, with or without a name.
  */
 export function joinNameless<Key extends string, Row extends Record<Key, Target>>(
 	rows: Row[],
-	key: Key
+	key: Key,
+	isKnown: (target: Target) => boolean
 ): { row: Row; count: number }[] {
 	const joined = new Map<string, { row: Row; count: number }>();
 	rows.forEach((row, i) => {
-		const same = row[key].state !== 'resolved' ? JSON.stringify({ ...row, [key]: row[key].state }) : String(i);
+		const same = !isKnown(row[key]) ? JSON.stringify({ ...row, [key]: row[key].state }) : String(i);
 		const found = joined.get(same);
 		if (found) found.count++;
 		else joined.set(same, { row, count: 1 });

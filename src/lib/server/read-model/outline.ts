@@ -8,7 +8,7 @@ import { GROUPS, type FilteredList, type Group, type Mark } from '../../filters.
  */
 
 /** A mark as the data has it. Its key follows from its name, because the number of a label is not stable. */
-export type RawMark = { group: Group } & ({ label: number } | { questKind: WebQuest['questKind'] } | { word: string } | { ref: EntityRef });
+export type RawMark = { group: Group } & ({ label: number; nameless: boolean } | { questKind: WebQuest['questKind'] } | { word: string } | { ref: EntityRef });
 export type RawRow = { id: string; marks: RawMark[] };
 /** In the order of the export. */
 export type OutlineRow = { id: string; marks: Mark[] };
@@ -36,11 +36,35 @@ export const byGroup = (a: Mark, b: Mark) =>
 export const isErrand = (e: WebEntity | undefined): e is WebQuest & { errandGroup: LabelRef } =>
 	e?.type === 'quest' && e.errandGroup !== null && e.errandGroup.state !== 'not_given';
 
+/**
+ * Keys for labels without a name, by `<group>|<label>`. Their numbers are good for one release only, so the lowest ID
+ * that has the label stands in the address. Two of one group with the same lowest ID are told apart by a number.
+ */
+export function namelessKeys(uses: { group: string; label: number; id: string }[]): Map<string, string> {
+	const lowest = new Map<string, { group: string; label: number; id: string }>();
+	for (const use of uses) {
+		const key = `${use.group}|${use.label}`;
+		const known = lowest.get(key);
+		if (!known || Number(use.id) < Number(known.id)) lowest.set(key, use);
+	}
+	const keys = new Map<string, string>();
+	for (const alike of Map.groupBy(lowest.entries(), ([, { group, id }]) => `${group}:~${id}`))
+		alike[1]
+			.sort(([, a], [, b]) => a.label - b.label)
+			.forEach(([key], i) => keys.set(key, alike[0] + (i > 0 ? `.${i + 1}` : '')));
+	return keys;
+}
+
 /** `texts`: the labels in English, or in another language if there is no English. */
 export function outlineOf(rows: RawRow[], texts: { label: number; text: string }[]): OutlineRow[] {
 	const slugs = new Map(texts.map(({ label, text }) => [label, searchKey(text).replaceAll(' ', '-')]));
+	const unnamed = namelessKeys(
+		rows.flatMap(({ id, marks }) => marks.flatMap((k) => ('label' in k && k.nameless ? { group: k.group, label: k.label, id } : [])))
+	);
 	const markOf = (raw: RawMark): Mark | null => {
 		const { group } = raw;
+		if ('label' in raw && raw.nameless)
+			return { key: unnamed.get(`${group}|${raw.label}`)!, group, name: { state: 'no_text', label: raw.label } };
 		if ('label' in raw) {
 			const slug = slugs.get(raw.label);
 			return slug ? { key: `${group}:${slug}`, group, name: { state: 'resolved', label: raw.label } } : null;
@@ -57,7 +81,7 @@ export function outlineOf(rows: RawRow[], texts: { label: number; text: string }
 export const labelsIn = (rows: RawRow[]) =>
 	[...new Set(rows.flatMap((r) => r.marks.flatMap((k) => ('label' in k ? k.label : []))))].sort((a, b) => a - b);
 
-const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => (l.state === 'resolved' ? { group, label: l.label } : []));
+const labels = (group: Group, refs: LabelRef[]): RawMark[] => refs.flatMap((l) => ('label' in l ? { group, label: l.label, nameless: l.state === 'no_text' } : []));
 const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t) => (t.state === 'resolved' ? { group, ref: t.ref } : []));
 
 /** The marks of every record of a list, from the projection. */

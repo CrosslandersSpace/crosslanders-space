@@ -39,12 +39,13 @@ export function placePath(
 	return `/${locale}/${viewById(place.view).path}${id}${page}#${progressionAnchor(place.progression)}`;
 }
 
-/** A link exists only for a resolved target, with or without a name. Otherwise the reason is kept. */
+/** A link exists only for a resolved target, unless its name is not for readers. Otherwise the reason is kept. */
 export function targetDisplay(
 	target: Target | LabelGap,
-	wordOf: (ref: EntityRef) => Word,
+	wordOf: (ref: EntityRef) => Word | null,
 	pathOf: (ref: EntityRef) => string | null
 ): { known: true; word: Word; href: string | null } | { known: false; state: LabelGap['state'] } {
 	if (target.state !== 'resolved') return { known: false, state: target.state };
-	return { known: true, word: wordOf(target.ref), href: pathOf(target.ref) };
+	const word = wordOf(target.ref);
+	return word ? { known: true, word, href: pathOf(target.ref) } : { known: false, state: 'no_text' };
 }

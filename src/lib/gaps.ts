@@ -22,7 +22,7 @@ export function textsShown(record: GuidanceEntity, listed: boolean, page: PageCo
 	if (record.type === 'announcement')
 		return [
 			[record, 'description'],
-			...(listed ? [] : [...(page.wordOf(record).ours ? [[record, 'title'] as Which] : []), [record, 'button'] as Which])
+			...(listed ? [] : [...(page.wordOf(record)?.ours ? [[record, 'title'] as Which] : []), [record, 'button'] as Which])
 		];
 	if (record.type === 'tournament') return listed ? [] : [[record, 'description']];
 	if (record.type === 'tutorial')

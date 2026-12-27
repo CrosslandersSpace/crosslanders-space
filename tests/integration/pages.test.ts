@@ -528,7 +528,7 @@ describe('the searches', () => {
 		const cache: CategoryCache = {};
 		const { categories } = (await open(expected, '/en/items')).content as SearchContent;
 		expect(categories.length).toBeGreaterThan(0);
-		const texts = ['', '1', '3', 'laterne', 'nachbar', '虚构', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
+		const texts = ['', '1', '3', '40', '41', '42', '43', 'laterne', 'nachbar', '虚构', 'sample', 'SAMPLE', 'ja', '2', 'en 20', 'e', 'サンプル', '灯り', 'zzz', '%', 'x'.repeat(101)];
 		const q = texts.map((text) => `q=${encodeURIComponent(text)}`);
 		const conditions = [
 			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),

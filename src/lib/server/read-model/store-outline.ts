@@ -9,17 +9,19 @@ import type { Relation } from './outline.ts';
 /** Marks from a JSON array, one for each of its values. */
 const marks = (from: string, mark: string, where = 'true') =>
 	`select ${mark} as mark from ${from} where ${where}`;
-const label = (group: string, value: string) => `jsonb_build_object('group', ${group}, 'label', ${value} -> 'label')`;
+const label = (group: string, value: string) => `jsonb_build_object('group', ${group}, 'label', ${value} -> 'label', 'nameless', ${value} ->> 'state' = 'no_text')`;
 const word = (group: string, value: string) => `jsonb_build_object('group', '${group}', 'word', ${value})`;
 const row = (id: string, all: string[]) =>
 	`jsonb_build_object('id', ${id}, 'marks', (select coalesce(jsonb_agg(m.mark), '[]') from (${all.join(' union all ')}) m))`;
+/** A label with a number, with or without a name. */
+const numbered = (value: string) => `${value} ? 'label'`;
 const resolved = (value: string) => `${value} ->> 'state' = 'resolved'`;
 
 const resource = (path: string, group: string, where = 'true') =>
 	marks(
 		`jsonb_path_query(e.payload, '$.systems.resource[*].${path}.value[*]') v (value)`,
 		label(group, 'v.value'),
-		`${resolved('v.value')} and ${where}`
+		`${numbered('v.value')} and ${where}`
 	);
 
 /** What to select, from where, in which order. */
@@ -29,7 +31,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			marks(
 				`jsonb_array_elements(i.payload -> 'classification') c (value)`,
 				label(`c.value ->> 'kind'`, `(c.value -> 'label')`),
-				resolved(`(c.value -> 'label')`)
+				numbered(`(c.value -> 'label')`)
 			),
 			marks(
 				`jsonb_array_elements(e.payload -> 'options') o (value)`,
@@ -55,7 +57,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 	},
 	errands: {
 		row: row('e.entity_id', [
-			`select ${label(`'errand_list'`, 'e.errand_group')} as mark where ${resolved('e.errand_group')}`,
+			`select ${label(`'errand_list'`, 'e.errand_group')} as mark where ${numbered('e.errand_group')}`,
 			`select jsonb_build_object('group', 'quest_kind', 'questKind', e.quest_kind)`,
 			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`))
 		]),

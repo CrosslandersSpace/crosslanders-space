@@ -50,7 +50,7 @@
 	<p class="note">{m.announcements}</p>
 	<ClaimState block claim={record.text} {page} />
 	<!-- The title of the page is the title of the announcement, unless that has gaps. -->
-	{#if page.wordOf(record).ours && record.text.value?.title}<RecordText of={record} field="title" {page} />{/if}
+	{#if page.wordOf(record)?.ours && record.text.value?.title}<RecordText of={record} field="title" {page} />{/if}
 	<h2>{page.m.description}</h2>
 	<RecordText of={record} field="description" named={record.text.value?.description ?? false} {page} />
 	{#if record.text.value?.button}

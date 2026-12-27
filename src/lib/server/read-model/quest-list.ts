@@ -24,6 +24,8 @@ export type QuestListContent = {
 	total: number;
 	/** Of these, without a name in any language: they come last. */
 	unnamed: number;
+	/** Not among them, because their names are not for readers. */
+	withheld: number;
 	paging: Paging;
 	texts: PageTexts;
 };
@@ -70,6 +72,7 @@ export async function readQuests(
 		rows,
 		total: found.total,
 		unnamed: found.unnamed,
+		withheld: found.withheld,
 		paging: found.paging,
 		texts: await textsOf(source, [rows, kinds, people], [], locale)
 	};

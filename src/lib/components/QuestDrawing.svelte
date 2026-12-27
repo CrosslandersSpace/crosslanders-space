@@ -39,11 +39,12 @@
 				const open = group.unnamed.find((u) => u.id === ref.id);
 				const notes = [
 					ref.id === chosen ? `(${m.questMap.chosen})` : '',
+					word ? '' : m.gap.no_text,
 					markOf(ref) ?? '',
 					open ? m.questMap.moreOnPage(open.count) : ''
 				].filter((n) => n !== '');
-				const name = wrap(word.text);
-				return [ref.id, { word, name, notes, lines: [...name, ...notes.flatMap(wrap)], href: page.pathOf(ref) }] as const;
+				const name = word ? wrap(word.text) : [];
+				return [ref.id, { word, name, notes, lines: [...name, ...notes.flatMap(wrap)], href: word && page.pathOf(ref) }] as const;
 			})
 		)
 	);
@@ -56,7 +57,7 @@
 {#snippet box({ text, ...b }: (typeof boxes)[number])}
 	<rect x={b.x} y={b.y} width={b.width} height={b.height} rx="6" class={b.id === chosen ? 'chosen' : undefined} />
 	{#if text.name.length > 0}
-		<text lang={languageOf(text.word, page.locale)}
+		<text lang={text.word ? languageOf(text.word, page.locale) : undefined}
 			>{#each text.name as line, i (i)}<tspan x={b.x + BOX_PADDING} y={b.lines[i]}>{line}</tspan>{/each}</text
 		>
 	{/if}

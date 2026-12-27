@@ -55,6 +55,8 @@ A text that is missing, blank or the same as the English one says nothing about 
 - Each field for itself: a name can be in English and the description next to it in French. A hint that is finished and one with gaps are compared by the same order; in the same language the finished one is taken.
 - A text in another language has that language in its `lang` and in words behind it (`ShownIn.svelte`). Nothing is copied into the language where it is missing.
 - A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
+- A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
+- A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
 - `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again.
 
 ## Search

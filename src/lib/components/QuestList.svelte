@@ -18,7 +18,10 @@
 	const without = (change: Partial<QuestConditions>) => here + questQuery({ ...conditions, ...change });
 	/** Two people with one name are told apart by their number. */
 	const givers = $derived.by(() => {
-		const people = content.givers.map((g) => ({ ...g, word: page.wordOf(g.ref) }));
+		const people = content.givers.flatMap((g) => {
+			const word = page.wordOf(g.ref);
+			return word ? [{ ...g, word }] : [];
+		});
 		return people
 			.map((g) => ({ ...g, twin: people.some((o) => o.ref.id !== g.ref.id && o.word.text === g.word.text) }))
 			.sort((a, b) => Number(a.word.nameless ?? false) - Number(b.word.nameless ?? false) || a.word.text.localeCompare(b.word.text, page.locale));
@@ -102,7 +105,7 @@
 					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
 					· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}
 				</p>
-				{#if row.onMap}
+				{#if row.onMap && row.word}
 					<p class="links"><a href={here + mapQuery(row.ref.id)}>{m.questMap.onMap}<span class="raw">: <WordText word={row.word} {page} /></span></a></p>
 				{/if}
 			</li>
@@ -110,5 +113,6 @@
 	</ul>
 {/if}
 {#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n)} {m} />

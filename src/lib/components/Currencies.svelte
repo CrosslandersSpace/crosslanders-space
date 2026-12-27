@@ -17,7 +17,7 @@
 		lists.map(({ key, currency, shops }) => ({
 			key,
 			word: currency.state === 'resolved' ? page.wordOf(currency.ref) : null,
-			otherwise: currency.state === 'resolved' ? '' : m.gap[currency.state],
+			otherwise: m.gap[currency.state === 'resolved' ? 'no_text' : currency.state],
 			count: shops
 		}))
 	);

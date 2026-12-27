@@ -57,7 +57,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [] } : content.texts,
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] } : content.texts,
 			back,
 			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
@@ -78,7 +78,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(word ? word.text : viewTitle);
+	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
 </script>
 
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
@@ -126,6 +126,7 @@
 					{/each}
 				</ul>
 				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
 			{:else}

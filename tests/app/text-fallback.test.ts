@@ -80,6 +80,51 @@ describe('a record without a name in any language', () => {
 	});
 });
 
+describe('a record whose name is not for readers', () => {
+	const links = async (address: string) => hrefs(await open(address)).map((h) => h.split('?')[0]!);
+	const said = async (address: string) => {
+		const page = await open(address);
+		return [m.nameless('40'), m.nameless('41'), m.nameless('42'), m.nameless('43')].filter((n) => words(page).includes(n));
+	};
+	it('is in no list of names; the list says only that something is not in it', async () => {
+		for (const [address, id] of [['/en/items', 'items/40'], ['/en/guide/quests', 'guide/quests/41'], ['/en/guide/people', 'guide/people/42'], ['/en/guide/people/3', 'guide/quests/41']] as const) {
+			expect(await links(address), address).not.toContain(`/en/${id}`);
+			expect(await said(address), address).toEqual([]);
+			expect(words(await open(address)), address).toContain(m.notListed(1));
+		}
+		expect(words(await open('/ja/items'))).toContain(MESSAGES.ja.notListed(1));
+	});
+	it('is not found, also not by its number, in the search or in a filter', async () => {
+		for (const id of ['40', '41', '42', '43']) {
+			expect((await links(`/en/search?q=${id}`)).filter((h) => h.endsWith(`/${id}`)), id).toEqual([]);
+			expect(words(await open(`/en/search?q=${id}`)), id).toContain(m.search.nothing);
+		}
+		for (const address of ['/en/items?q=40', '/en/guide/people?q=42', '/en/guide/crafting?q=43', '/en/guide/crafting?q=40&by=material'])
+			expect((await links(address)).filter((h) => /\/4[0-3]$/.test(h)), address).toEqual([]);
+		// In the same places what simply has no name is found.
+		expect(words(await open('/en/guide/crafting?q=1&by=material'))).toContain(m.nameless('1'));
+	});
+	it('is not linked from another page, where the one without a name is', async () => {
+		const page = await open('/en/guide/crafting/43');
+		const items = hrefs(page).filter((h) => /\/items\/\d+/.test(h)).map((h) => h.split('?')[0]);
+		expect(items).toContain('/en/items/1');
+		expect(items).not.toContain('/en/items/40');
+		expect(await said('/en/guide/crafting/43')).toEqual([]);
+	});
+});
+
+describe('a label without a name', () => {
+	it('has one number everywhere, and a place in the conditions that does not depend on it', async () => {
+		expect(words(await open('/en/items/1'))).toContain(m.namelessLabel(8));
+		expect(words(await open('/en/guide/crafting/43'))).toContain(m.namelessLabel(8));
+		const options = elements(await open('/en/items'), 'option').map((o) => [o.attributes.value, textOf(o)]);
+		expect(options).toContainEqual(['series:~1', m.namelessLabel(8)]);
+		expect(options).toContainEqual(['series:~1.2', m.namelessLabel(9)]);
+		const found = await open('/en/items?category=series%3A~1');
+		expect(hrefs(found).filter((h) => /\/items\/\d+/.test(h)).map((h) => h.split('?')[0])).toEqual(['/en/items/1']);
+	});
+});
+
 it('the search finds a name in any language and says which it was', async () => {
 	const page = text(await open('/ja/search?q=flicken'));
 	expect(page).toContain('Patchy Lantern');

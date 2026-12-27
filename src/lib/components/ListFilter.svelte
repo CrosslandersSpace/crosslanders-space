@@ -33,6 +33,7 @@
 		const word = wordOf(k);
 		if (word && 'text' in word) return { text: optionText(word), language: languageOf(word, page.locale) ?? null };
 		if ('questKind' in k) return { text: m.questKinds[k.questKind], language: null };
+		if ('ref' in k) return { text: `${m.gap.no_text} ${m.systems.numberHere(k.ref.id)}`, language: null };
 		if (!('word' in k)) return { text: m.unknown, language: null };
 		if (k.group === 'role') return { text: f.roles[k.word as keyof typeof f.roles], language: null };
 		return { text: m.objectiveKind[k.word as keyof typeof m.objectiveKind], language: null };

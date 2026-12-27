@@ -267,8 +267,11 @@ const en = {
 	previous: 'Previous page',
 	next: 'Next page',
 	nameless: (id: string) => `Name not confirmed (number ${id} on this site)`,
+	/** The number is only good within one release. */
+	namelessLabel: (n: number) => `Name not confirmed (label ${n})`,
 	/** Under a list that has them at its end. */
 	unnamed: (n: number) => `Without a confirmed name, at the end of the list: ${n}`,
+	notListed: (n: number) => `Not in this list: ${n}`,
 	/** Before the name of a language, for a text that is not in the one of the reader. */
 	shownIn: 'shown in',
 	method: {
@@ -549,7 +552,9 @@ const ja: Messages = {
 	previous: '前のページ',
 	next: '次のページ',
 	nameless: (id) => `名称未確認(このサイトでの番号: ${id})`,
+	namelessLabel: (n) => `名称未確認(分類 ${n})`,
 	unnamed: (n) => `名称未確認のもの(一覧の最後): ${n}件`,
+	notListed: (n) => `この一覧にないもの: ${n}件`,
 	shownIn: '表示言語:',
 	method: {
 		buy: '購入',

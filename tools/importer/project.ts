@@ -36,6 +36,7 @@ import {
 	type Source,
 	type SourceText,
 	type TagRefs,
+	type TargetRef,
 	type ValueTargetSource
 } from './source.ts';
 import { claimReader, type Resolver } from './claims.ts';
@@ -226,13 +227,20 @@ export function project(
 
 	/** Internal tag → number of its label in this release. */
 	const labelNumbers = new Map<string, number>();
-	const labelRef = (state: LabelRef['state'], tag: string | null, where: string): LabelRef => {
+	const numberOf = (tag: string) => {
+		const label = labelNumbers.get(tag) ?? labelNumbers.size + 1;
+		labelNumbers.set(tag, label);
+		return label;
+	};
+	/** `target`: what it is, although no language has a text for it. */
+	const labelRef = (state: LabelRef['state'], tag: string | null, where: string, target?: TargetRef): LabelRef => {
+		if (target && state !== 'no_text') throw new Rejected('reference_contradicts_its_state', where);
+		if (state === 'no_text' && target?.dataset === 'tags' && !available.has(`tags|${target.id}|name`))
+			return { state, label: numberOf(target.id) };
 		if (state !== 'resolved') return { state };
 		if (tag === null || !available.has(`tags|${tag}|name`))
 			throw new Rejected('resolved_reference_is_missing', where);
-		let label = labelNumbers.get(tag);
-		if (label === undefined) labelNumbers.set(tag, (label = labelNumbers.size + 1));
-		return { state, label };
+		return { state, label: numberOf(tag) };
 	};
 
 	const tagList = (refs: TagRefs, expected: string[][] | null, where: string): Tags => {
@@ -244,7 +252,7 @@ export function project(
 				expected.flatMap((tags, i) => tags.map(() => (['all', 'any', 'no'] as const)[i])).join()
 		)
 			throw new Rejected('tag_references_do_not_match_tags', where);
-		return refs.map((r) => ({ role: r.role, ...labelRef(r.reference_state, r.tag, where) }));
+		return refs.map((r) => ({ role: r.role, ...labelRef(r.reference_state, r.tag, where, r.target_ref) }));
 	};
 	const isConditional = (c: { all_tags: string[]; any_tags: string[]; no_tags: string[] }) =>
 		c.all_tags.length + c.any_tags.length + c.no_tags.length > 0;
@@ -273,6 +281,14 @@ export function project(
 		problems.hold('unknown_value', `${where}.ref`);
 		return null;
 	};
+	/** The same for a thing. null: not one that this site knows. */
+	const targetOf = ({ dataset, id }: TargetRef, where: string): Target | null =>
+		dataset === 'progressions'
+			? progressionTarget(id, where)
+			: Object.hasOwn(NAMED, dataset)
+				? byId(Number(id), true, where, NAMED[dataset]!)
+				: null;
+	// What a hint names without a text stays a gap in it, whichever thing it is.
 	const hintArg = ({ reference_state: state, ref, value, unit_state: unit }: HintArgSource): HintArg => {
 		const where = 'quests[].objectives[].hint_args[]';
 		if (value !== undefined || unit !== undefined) {
@@ -284,18 +300,25 @@ export function project(
 		const found = referenced(ref, where);
 		if (found === null) return { state: 'unknown' };
 		// Inferred whether or not the export says so; see HintArg.
-		return found.state === 'resolved' ? { ...found, basis: 'inferred' } : found;
+		return found.state === 'resolved' ? { ...found, basis: 'inferred' } : { state: found.state };
 	};
 	const subjectOf = (subject: number | null, expected: boolean, where: string) => {
 		if ((subject !== null) !== expected) throw new Rejected('subject_contradicts_its_slot', where);
 		return subject;
 	};
-	const objectiveThing = ({ slot, subject, relation, reference_state: state, ref }: ValueTargetSource): ObjectiveThing => {
+	const objectiveThing = ({ slot, subject, relation, reference_state: state, ref, target_ref: known }: ValueTargetSource): ObjectiveThing => {
 		const where = 'quests[].objectives[].value_targets[]';
 		if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
 		const about = { slot, subject: subjectOf(subject, slot === 'subject', where) };
-		const found = state === 'resolved' ? referenced(ref, where) : { state };
+		if (known && state !== 'no_text') throw new Rejected('reference_contradicts_its_state', where);
 		const isTag = relation !== 'is' && relation !== 'one_of';
+		if (known && (known.dataset === 'tags') !== isTag) throw new Rejected('reference_to_wrong_type', where);
+		const found =
+			state === 'resolved'
+				? referenced(ref, where)
+				: isTag
+					? labelRef(state, null, where, known)
+					: ((known && targetOf(known, where)) ?? { state });
 		// A held package is not published, so this value is never seen.
 		if (found === null) return { ...about, relation: 'is', target: { state: 'unresolved' } };
 		if (found.state === 'resolved' && 'label' in found !== isTag)
@@ -324,7 +347,7 @@ export function project(
 				c.item_refs?.map((r) =>
 					// Without a text in any language. The export can still say which one it is.
 					r.reference_state === 'no_text'
-						? byId(r.item_id, true, where, 'item')
+						? byId(r.item_id ?? (r.target_ref?.dataset === 'items' ? Number(r.target_ref.id) : null), true, where, 'item')
 						: byIdState(r.reference_state, r.item_id, true, where, 'item')
 				) ?? null;
 			return { kind: 'choice', options: c.items.length, items, quantity: amount };
@@ -392,7 +415,8 @@ export function project(
 				label: labelRef(
 					c.name_key !== null && available.has(`tags|${c.tag}|name`) ? 'resolved' : 'no_text',
 					c.tag,
-					'items[].classification[]'
+					'items[].classification[]',
+					c.name_key === null || !available.has(`tags|${c.tag}|name`) ? { dataset: 'tags', id: c.tag } : undefined
 				)
 			})),
 			acquisition: item.acquisition.map((a) => {
@@ -520,7 +544,8 @@ export function project(
 						labelRef(
 							quest.errand_group_ref.reference_state,
 							quest.errand_group_ref.tag,
-							'quests[].errand_group_ref'
+							'quests[].errand_group_ref',
+							quest.errand_group_ref.target_ref
 						),
 			objectives: quest.objectives.map((o, position) => ({
 				position,
@@ -736,6 +761,8 @@ export function project(
 	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
 	const templates: TemplateRow[] = [];
 	const rows: TextRow[] = [];
+	/** Things with a name that is not shown in at least one language. */
+	const namesWithheld = new Set<string>();
 	const withheldTexts: Record<string, number> = {};
 	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	/** Names of progressions so far, by ID and language; null: withheld. */
@@ -809,6 +836,8 @@ export function project(
 			}
 			if (problem) {
 				withhold(problem);
+				if (field === 'name' && problem !== 'empty')
+					for (const { ref, part } of targets) if (part === null) namesWithheld.add(ref.id);
 				if (textState || displayState)
 					for (const target of targets)
 						textStates.push({ ...target, field, locale, textState, displayState });
@@ -827,6 +856,9 @@ export function project(
 			}
 			for (const target of targets) rows.push({ ...target, field, locale, text: clean });
 		}
+
+	for (const { ref, part, field } of rows) if (field === 'name' && part === null) namesWithheld.delete(ref.id);
+	for (const e of entities) if (namesWithheld.has(e.id)) e.nameWithheld = true;
 
 	const unused = new Set(rewardTables.keys());
 	for (const q of source.quests) for (const name of q.reward_tables) unused.delete(name);

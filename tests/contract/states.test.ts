@@ -47,6 +47,33 @@ describe('stated references', () => {
 		expect(await second(999_999)).toEqual({ state: 'unavailable' });
 	});
 
+	it('say which thing or label it is that has no text, without its internal name', async () => {
+		const tagOf = (id: string) => ({ target_ref: { dataset: 'tags', id } });
+		const p = await accepted((f) => {
+			const { acquisition } = lampOf(f);
+			Object.assign(acquisition[0].costs[2].tag_refs[1], tagOf('int_nameless'));
+			Object.assign(acquisition[0].costs[1].item_refs[1], { reference_state: 'no_text', item_id: null, target_ref: { dataset: 'items', id: 12 } });
+			lampOf(f).classification.push({ kind: 'series', group: 'int_group', tag: 'int_nameless', name_key: null });
+		});
+		const lamp = get(p, 'item', '12');
+		const [, choice, condition] = lamp.acquisition[0]!.costs!;
+		expect(choice).toMatchObject({ items: [item('11'), item('12')] });
+		const nameless = { state: 'no_text', label: expect.any(Number) };
+		expect(condition).toMatchObject({ tags: [{ state: 'resolved' }, { role: 'no', ...nameless }] });
+		// The same label has the same number everywhere.
+		const { label } = (condition as { tags: { label: number }[] }).tags[1]!;
+		expect(lamp.classification.at(-1)!.label).toEqual({ state: 'no_text', label });
+		expect(p.labels.some((l) => l.label === label)).toBe(false);
+		expect(JSON.stringify(p)).not.toMatch(/int_|target_ref/);
+	});
+
+	it('cannot say it in another state', async () => {
+		const { report } = await load((f) => {
+			lampOf(f).acquisition[0].costs[2].tag_refs[0].target_ref = { dataset: 'tags', id: 'int_tag' };
+		});
+		expect(report.status).toBe('rejected');
+	});
+
 	it('carry the condition of a reward and of a gift', async () => {
 		const p = await accepted();
 		expect(get(p, 'quest', '31').rewards[0]![1]).toMatchObject({

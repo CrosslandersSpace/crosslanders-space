@@ -9,7 +9,7 @@ export type ReferenceState = 'resolved' | 'unavailable' | 'unresolved';
 export type Resolver = {
 	/** The state and the ID must agree, and a resolved ID must be in the package. */
 	target: (state: ReferenceState | null, id: number | null, where: string, ...allowed: EntityType[]) => Target;
-	label: (state: LabelRef['state'], tag: string | null, where: string) => LabelRef;
+	label: (state: LabelRef['state'], tag: string | null, where: string, target?: { dataset: string; id: string }) => LabelRef;
 	typeOf: (id: number) => EntityType | undefined;
 	problems: Problems;
 };
@@ -83,7 +83,7 @@ export function claimReader({ target, label, problems }: Resolver) {
 		claim(raw, [raw.name_key], where, () => null).state;
 
 	const slot = (c: Omit<CostSource, 'quantity'>, amount: number | null, where: string): Slot => {
-		const tags = c.tag_refs.map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where) }));
+		const tags = c.tag_refs.map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where, t.target_ref) }));
 		const quantity = amount === null ? ({ state: 'not_given' } as const) : ({ state: 'given', value: amount } as const);
 		if (c.choice !== null) {
 			if (c.item_id !== null || c.reference_state !== null || tags.length > 0)
