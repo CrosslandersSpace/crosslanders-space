@@ -1,4 +1,4 @@
-import { LOCALES, type Locale } from '../../contracts/locales.ts';
+import { languagesFor, LOCALES, type Locale } from '../../contracts/locales.ts';
 import { searchKey } from '../../contracts/search-key.ts';
 import {
 	CLASSIFICATION_KINDS,
@@ -34,7 +34,8 @@ export type Category = {
 export type Found = { total: number; hits: NameHit[] };
 /**
  * The search as the pages see it. A database can take the place of the index in memory: it has to
- * keep the order (exact, beginning, part, then ID).
+ * keep the order (exact, beginning, part, then ID). What has no name in any language comes after the names, if there
+ * is no text or if the text is its number.
  */
 export interface NameSearch {
 	/** The one release of all answers. Only good to tell whether two searches are in the same one. */
@@ -51,7 +52,7 @@ export interface NameSearch {
 type Name = { locale: Locale; text: string; key: string };
 type Entry = {
 	ref: NameHit['ref'];
-	/** Every name, one of each spelling. */
+	/** Every name, one of each spelling. None: it is found by its number. */
 	names: Name[];
 	own: Map<Locale, Name>;
 	/** The keys, each between line ends: one look tells how well the best of them fits. */
@@ -67,7 +68,9 @@ const keyOf = ({ type, id }: EntityRef) => `${type}|${id}`;
 
 type Shown = Name & { twin: boolean };
 
-const NOT_FOUND = 3;
+const NOT_FOUND = 4;
+/** Without a name, but wanted. */
+const BY_NUMBER = 3;
 /** A key has no line ends, so it never reaches over two of them. */
 const lines = (names: Name[]) => `\n${names.map((n) => n.key).join('\n')}\n`;
 /** The best in these lines. 0: a whole name, 1: the beginning of one, 2: a part of one. */
@@ -96,9 +99,12 @@ export function categoriesOf(used: Iterable<Omit<Category, 'key'>>, labels: Labe
 	});
 	const keys = new Map<string, string>();
 	for (const [key, group] of namedAlike)
-		for (const { kind, label } of group)
+		for (const { kind, label } of group) {
 			// Two of one kind with the same name are told apart by their name in another language.
-			keys.set(`${kind}|${label}`, group.length > 1 ? `${key}~${slug(texts.get(label)!.get('ja'))}` : key);
+			const words = texts.get(label)!;
+			const other = LOCALES.find((l) => l !== 'en' && words.has(l));
+			keys.set(`${kind}|${label}`, group.length > 1 ? `${key}~${slug(other && words.get(other))}` : key);
+		}
 	const categories = [...found]
 		.map(([id, category]) => ({ key: keys.get(id)!, ...category }))
 		.filter(({ key }, i, all) => all.findIndex((c) => c.key === key) === i)
@@ -134,8 +140,7 @@ export function createNameSearch(
 	const entries: Entry[] = [];
 	for (const e of projection.entities) {
 		if (!isSearched(e)) continue;
-		const own = namesOf(e);
-		if (!own) continue;
+		const own = namesOf(e) ?? new Map<Locale, Name>();
 		const spellings = new Map<string, Name>();
 		for (const locale of LOCALES) {
 			const name = own.get(locale);
@@ -144,7 +149,6 @@ export function createNameSearch(
 			const spelling = `${locale === 'tr' ? 'tr' : ''}|${name.key}`;
 			if (name.key && !spellings.has(spelling)) spellings.set(spelling, name);
 		}
-		if (spellings.size === 0) continue;
 		entries.push({
 			ref: { type: e.type, id: e.id },
 			own,
@@ -161,7 +165,7 @@ export function createNameSearch(
 	}
 	entries.sort((a, b) => Number(a.ref.id) - Number(b.ref.id));
 
-	/** What a reader of a language sees: that language, else English, else Japanese, as on every page. */
+	/** What a reader of a language sees, as on every page. */
 	const shownIn = new Map<Locale, Map<Entry, Shown>>();
 	const shown = (locale: Locale) => {
 		let result = shownIn.get(locale);
@@ -170,8 +174,7 @@ export function createNameSearch(
 		const first = new Map<string, Shown>();
 		for (const entry of entries) {
 			const { ref, own } = entry;
-			const name = own.get(locale) ?? own.get('en') ?? own.get('ja');
-			// What has no name to show is on no list of names.
+			const name = languagesFor(locale).flatMap((l) => own.get(l) ?? [])[0];
 			if (!name) continue;
 			const alike = `${ref.type}|${name.key}`;
 			const other = first.get(alike);
@@ -190,19 +193,26 @@ export function createNameSearch(
 		const turkish = searchKey(text, 'tr');
 		const rankOf = (name: Name) => rank(lines([name]), name.locale === 'tr' ? turkish : key);
 		const visible = shown(locale);
-		const ranked: Entry[][] = [[], [], []];
+		const ranked: Entry[][] = [[], [], [], []];
 		for (const entry of entries) {
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;
-			if (!visible.has(entry)) continue;
-			ranked[key === '' ? 0 : Math.min(rank(entry.keys, key), rank(entry.turkish, turkish))]?.push(entry);
+			const best = !visible.has(entry)
+				? key === '' || key === entry.ref.id
+					? BY_NUMBER
+					: NOT_FOUND
+				: key === ''
+					? 0
+					: Math.min(rank(entry.keys, key), rank(entry.turkish, turkish));
+			ranked[best]?.push(entry);
 		}
 		const all = ranked.flat();
 		return {
 			total: all.length,
 			hits: all.slice(offset, offset + limit).map((entry): NameHit => {
-				const seen = visible.get(entry)!;
+				const seen = visible.get(entry);
+				if (!seen) return { ref: entry.ref, match: null, twin: false };
 				const best = key === '' ? NOT_FOUND : Math.min(...entry.names.map(rankOf));
 				// Of equally good names the one the reader sees is the match.
 				const name = best < rankOf(seen) ? entry.names.find((n) => rankOf(n) === best) : undefined;

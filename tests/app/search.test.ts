@@ -125,11 +125,13 @@ describe('the item search', () => {
 		expect(await twins('es')).toEqual(['4', '7', '100']);
 	});
 
-	it('finds only names of items, and everything that has one without a condition', async () => {
+	it('finds only names of items, and everything without a condition, what has no name last', async () => {
 		expect(await ids('secretword')).toEqual([]);
 		expect(await ids('questword')).toEqual([]);
-		expect(await ids('')).toEqual(['4', '7', '8', '12', '30', '100']);
-		expect(await ids(' \u3000 ')).toHaveLength(6);
+		expect(await ids('')).toEqual(['4', '7', '8', '12', '30', '100', '9']);
+		expect(await ids(' \u3000 ')).toHaveLength(7);
+		// Its number finds what has no name, and nothing else.
+		expect([await ids('9'), await ids('30'), await ids('９')]).toEqual([['9'], [], ['9']]);
 		// Without a category it is found like any other.
 		expect(await ids('garden')).toEqual(['7']);
 	});

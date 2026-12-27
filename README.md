@@ -47,13 +47,23 @@ npm run release    # loading and publishing: shows its commands
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
 | `tests/` | Tests and the fixture builder, with invented names and numbers |
 
+## Languages of the game texts
+
+A text that is missing, blank or the same as the English one says nothing about the thing it belongs to: it never keeps a thing off a page, a list or the search. What is unfinished or internal is withheld for reasons of its own, as before.
+
+- One order for every text: the language of the reader, English, then the others as they stand in `LOCALES` (Japanese, German, Spanish, Spanish of Spain, French, Italian, Korean, Polish, Portuguese of Brazil, Turkish, Chinese in simplified and in traditional characters). `languagesFor` in `src/lib/contracts/locales.ts` is the only place that has it; the pages, the store, the importer and the search ask it.
+- Each field for itself: a name can be in English and the description next to it in French. A hint that is finished and one with gaps are compared by the same order; in the same language the finished one is taken.
+- A text in another language has that language in its `lang` and in words behind it (`ShownIn.svelte`). Nothing is copied into the language where it is missing.
+- A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
+- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again.
+
 ## Search
 
 `src/lib/server/read-model/search.ts` is the only place that knows how items are found. The common search and the items page use its interface `NameSearch`, so a database can take the place of the index in memory.
 
-- Only names for readers are searched, in all languages. Withheld texts are not in the projection and cannot be found.
+- Only names for readers are searched, in all languages. If the name that was found is not the one on the page, the result says it with its language. What has no name in any language is found by its number, and is at the end if nothing is typed. Withheld texts are not in the projection and cannot be found.
 - Width, compatibility forms, case and spaces are made equal for the comparison only. Accents, kana and variants of characters are not.
-- The common search covers what has a page of its own and a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
+- The common search covers what has a page of its own and can have a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
 - `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made. The index `search_entry_by_entity` has the names in the order of the entities, so that a letter that most names have needs no sorting.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order: whole name, beginning, part, then ID. The conditions are all in the address; categories are named there by their English name, because label numbers change with a release.
@@ -88,7 +98,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.
 - `server/editorial/source.ts` is the only way to the articles, and gives out approved words of the present revision only. Without an approved Japanese original nothing of an article leaves the server. Where approved articles will be stored is not decided. Beside a store there are none; the invented ones are only shown with the invented data, and are called samples.
 - Things of the game are named by their ID and get their name from the release, in the language of the reader. A block for a fact shows what the release of the page says. If the state of the fact is another one than when the article was approved, or its record is gone, the block says that instead.
-- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. `blocksToReview` lists such blocks for the editors, see below.
+- A text that was written from a fact names it in `rests`, with the fact as it was then. If it has changed, the text is not shown. Labels are compared by their English word, because their numbers change with every release; a fact with a label that has none cannot be compared, and its text is not shown. `blocksToReview` lists such blocks for the editors, see below.
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
 - `confirmed` of a text or a connection says whether the editors have a source for it. If not, the page says that it is not confirmed.
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.

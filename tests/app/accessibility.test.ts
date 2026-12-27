@@ -15,6 +15,8 @@ import { sample } from '../../src/lib/server/read-model/sample.ts';
 import type { Section } from '../../src/lib/server/read-model/systems.ts';
 import type { Outage } from '../../src/lib/server/read-model/source.ts';
 import { csr } from '../../src/routes/+layout.ts';
+import { readerOf } from '../fixtures/guide.ts';
+import { patchy } from '../fixtures/languages.ts';
 import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fixtures/html.ts';
 import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
 
@@ -128,7 +130,7 @@ const ADDRESSES = [
 const open = async (address: string) => {
 	const outage = /^(none|withdrawn|failed) /.exec(address)?.[1] as Outage | undefined;
 	const at = address.replace(/^\w+ /, '');
-	const data = outage ? withoutData(outage) : address.startsWith('long ') ? longReader() : undefined;
+	const data = outage ? withoutData(outage) : address.startsWith('long ') ? longReader() : address.startsWith('patchy ') ? readerOf(patchy) : undefined;
 	return { at, ...(await openPage(at, data)) };
 };
 /** Lists of several pages. The last one asks for a page of a release that is gone. */
@@ -140,10 +142,15 @@ const LONG = [
 	'long /ja/search?q=long&page=3',
 	'long /ja/items?q=long&page=2&release=gone'
 ];
+/** With texts in some languages only, and names in none. */
+const PATCHY = [
+	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?map=83', 'guide/crafting'],
+	...['guide/crafting?list=resources', 'guide/tasks/4', 'guide/festivals', 'guide/economy', 'search?q=1']
+].map((path) => `patchy /de/${path}`);
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 const FIELDS = ['input', 'select', 'textarea'];
 
-describe.each([...ADDRESSES, ...LONG, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /'])('the page %s', (address) => {
+describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /'])('the page %s', (address) => {
 	it('has a title, one main heading, and headings in order that are not repeated in lists', async () => {
 		const { title, body } = await open(address);
 		expect(title.trim()).not.toBe('');
@@ -271,6 +278,8 @@ describe('the names of the game', () => {
 		const { body } = render(HintText, { props: { quest: { type: 'quest', id: '1' }, objective: { position: 0, hintArgs: null }, page } });
 		const parts = elements(elements(readHtml(body), 'p')[0]!, 'span').map((e) => [e.attributes.lang, textOf(e)]);
 		expect(parts).toEqual([['en', 'Bring'], ['ja', 'ランプ'], ['de', 'Lampe'], [undefined, `[${MESSAGES.en.gap.no_text}]`],
+			// In words and once each, whose name is in the language that it names.
+			[undefined, MESSAGES.en.shownIn], ['en', 'English'], ['ja', '日本語'],
 			// Our own marks, not in a language of the game.
 			[undefined, `(${MESSAGES.en.inferredMark})`], [undefined, `(${MESSAGES.en.incompleteMark})`]]);
 	});

@@ -82,7 +82,7 @@ export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
 export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
 /** `own`: all their texts. `named`: only their names. */
 export type WordsWanted = { own: EntityRef[]; named: EntityRef[]; labels: number[]; kinds: string[] };
-/** Each text in the language asked for, else in English, else in Japanese. In any order. */
+/** Each text in the first language that has it: see `languagesFor`. In any order. */
 export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds'>;
 
 /**
@@ -100,7 +100,7 @@ export interface PageSource {
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;
 	facts(refs: EntityRef[]): Promise<EntityFacts[]>;
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;
-	/** `total` counts all that fit, `named` those with a name; `ids` are the named ones of one page. */
+	/** `total` counts all that fit, `named` those with a name in any language: they come first in `ids`, which are one page. */
 	names(
 		/** `ids`: only these. */
 		filter: { type: EntityRef['type']; questKind?: WebQuest['questKind']; giver?: string; ids?: string[] },

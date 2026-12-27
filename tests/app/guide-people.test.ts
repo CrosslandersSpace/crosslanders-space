@@ -12,7 +12,8 @@ const people = async (query: string) => {
 
 describe('G05 people and gifts', () => {
 	it('finds a person by name in any language and by what is known about them', async () => {
-		expect(await people('')).toEqual(['Olda', 'Birk', 'Merla']);
+		// The last one has no name in any language.
+		expect(await people('')).toEqual(['Olda', 'Birk', 'Merla', expect.stringMatching(/^Name not confirmed \(number \d+ on this site\)$/)]);
 		expect(await people('q=オルダ')).toEqual(['Olda']);
 		expect(await people('kind=role:gifts')).toEqual(['Olda']);
 		expect(await people('kind=role:quests')).toEqual(['Birk']);

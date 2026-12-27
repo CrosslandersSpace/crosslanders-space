@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { EntityRef, Objective } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
+	import ShownIn from './ShownIn.svelte';
 
 	let {
 		quest,
@@ -12,9 +13,6 @@
 		page: PageContext;
 	} = $props();
 	const hint = $derived(page.hintOf(quest, objective));
-	const fallback = $derived(
-		hint?.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null)
-	);
 	const inferred = $derived(hint?.parts.some((p) => 'text' in p && p.inferred));
 </script>
 
@@ -25,7 +23,7 @@
 					>[{page.m.gap[part.gap]}]</span
 				>{:else}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span
 				>{/if}{/each}
-		{#if fallback}<small>[{fallback}]</small>{/if}
+		<ShownIn languages={hint.parts.map((p) => ('text' in p ? p.fallback : null))} {page} />
 		<!-- In words, not only by the underline, so that everyone gets it. ObjectiveNotes explains them. -->
 		{#if inferred}<span class="unknown">({page.m.inferredMark})</span>{/if}
 		{#if !hint.complete}<span class="unknown">({page.m.incompleteMark})</span>{/if}

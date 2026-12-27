@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { Hint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import ShownIn from './ShownIn.svelte';
 
 	/** A text with gaps. The gaps stay visible, and the page says once what they are. */
 	let { template, page }: { template: Hint; page: PageContext } = $props();
-	const fallback = $derived(template.parts.map((p) => ('text' in p ? p.fallback : null)).find((f) => f !== null));
 </script>
 
 <!-- The parts stay on one line: a space between them would change the text. Each has its own language. -->
@@ -13,5 +13,5 @@
 			>{:else}<span class="unknown"
 				>[{page.m.systems.gap}]</span
 			>{/if}{/each}
-	{#if fallback}<small>[{fallback}]</small>{/if}
+	<ShownIn languages={template.parts.map((p) => ('text' in p ? p.fallback : null))} {page} />
 </p>

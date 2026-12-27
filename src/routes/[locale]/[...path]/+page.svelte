@@ -78,7 +78,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(content.kind === 'entity' ? (word?.text ?? m.unknown) : viewTitle);
+	const title = $derived(word ? word.text : viewTitle);
 </script>
 
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
@@ -125,7 +125,7 @@
 						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
 					{/each}
 				</ul>
-				{#if content.unnamed > 0}<p>{m.unnamed(content.unnamed)}</p>{/if}
+				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
 			{:else}

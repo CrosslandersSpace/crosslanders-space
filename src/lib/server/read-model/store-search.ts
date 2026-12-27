@@ -115,7 +115,22 @@ target as (
 	union all
 	select 'recipe', id, name_type, name_id from recipe where $8::jsonb is null and $9::text is null
 ),
+-- What has no name in any language, if nothing is looked for or its number is.
+nameless as (
+	select e.entity_type::text as type, e.entity_id::text as id
+	from game.entity e
+	where e.${OF_RELEASE} and e.entity_type::text = any ($3::text[]) and ($1::text = '' or e.entity_id::text = $1::text)
+		and (($8::jsonb is null and $9::text is null) or (e.entity_type = 'item' and e.entity_id::text in (select id from allowed)))
+		and case when e.entity_type = 'recipe' then e.entity_id::text not in (select id::text from recipe_shown)
+			else not exists (
+				select from game.search_entry n
+				where n.${OF_RELEASE} and n.locale = $4::text and n.entity_type = e.entity_type and n.entity_id = e.entity_id
+			) end
+),
 hit as materialized (
+	select type, id, null::text as name_type, null::text as name_id, 3 as rank, null::text as locale, null::text as shown, 3 as shown_rank
+	from nameless
+	union all
 	select t.*, b.rank_and_language / 100 as rank, ($5::text[])[b.rank_and_language % 100] as locale,
 		b.shown,
 		case when b.shown = w.key then 0 when starts_with(b.shown, w.key) then 1

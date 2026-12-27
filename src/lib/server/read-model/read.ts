@@ -49,7 +49,7 @@ import type { PageSource } from './source.ts';
 import { allMentioned, factsByKey, mentionsIn, pageTexts, wordsWanted } from './texts.ts';
 
 /** `fallback` is set when the text is not in the requested language. */
-export type InLocale<Row> = Omit<Row, 'locale'> & { fallback: 'ja' | 'en' | null };
+export type InLocale<Row> = Omit<Row, 'locale'> & { fallback: Locale | null };
 export type PageText = InLocale<TextRow>;
 export type PageTexts = {
 	texts: PageText[];
@@ -204,7 +204,7 @@ export async function namesPage(
 	page: number
 ) {
 	const { total, named, ids } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
-	const paging = pagingOf(named, page, LINKS_PER_PAGE);
+	const paging = pagingOf(total, page, LINKS_PER_PAGE);
 	const refs = ids.map((id): EntityRef => ({ type: filter.type, id }));
 	return paging && { total, named, unnamed: total - named, refs, paging };
 }
@@ -286,17 +286,18 @@ async function readErrands(source: PageSource, locale: Locale, page: number, rea
 	return { kind: 'errands', lists: shown, filter, paging: found.paging, texts: await textsOf(source, [shown, filter], [], locale) };
 }
 
-/** People with a name, narrowed: only what is left, and how many of that have no name. */
+/** People, those without a name last. */
 async function readPeople(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
 	const { filter, ids } = await narrow(source, 'people', read, locale);
 	let found = ids === null ? await namesPage(source, { type: 'character' }, locale, page) : null;
 	if (ids) {
-		const named = new Set((await source.names({ type: 'character' }, locale, 0, filter.all)).ids);
-		const shown = ids.filter((id) => named.has(id));
-		const cut = slice(shown, page, LINKS_PER_PAGE);
+		const people = await source.names({ type: 'character' }, locale, 0, filter.all);
+		const nameless = new Set(people.ids.slice(people.named));
+		const named = ids.filter((id) => !nameless.has(id));
+		const cut = slice([...named, ...ids.filter((id) => nameless.has(id))], page, LINKS_PER_PAGE);
 		if (!cut) return null;
 		const refs = cut.rows.map((id): EntityRef => ({ type: 'character', id }));
-		found = { total: ids.length, named: shown.length, unnamed: ids.length - shown.length, refs, paging: cut.paging };
+		found = { total: ids.length, named: named.length, unnamed: ids.length - named.length, refs, paging: cut.paging };
 	}
 	if (!found) return null;
 	const { refs, unnamed, paging } = found;

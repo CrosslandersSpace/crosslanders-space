@@ -1,4 +1,4 @@
-import type { Locale } from '../../contracts/locales.ts';
+import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { connectionsOf, edgesOf, isQuestLink, linkedQuest } from '../../contracts/quest-relations.ts';
 import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
@@ -57,22 +57,20 @@ export function placesOf(all: ProgressionOutline[]): Map<string, Place> {
 	return places;
 }
 
-/** One row per key: in the requested language, else in English, else in Japanese. */
+/** One row per key: in the first language that has it. */
 export function inLocale<Row extends { locale: Locale }>(
 	rows: Row[],
 	locale: Locale,
 	keyOf: (row: Row) => string
 ): Map<string, InLocale<Row>> {
-	const result = new Map<string, InLocale<Row>>();
-	for (const from of [locale, 'en', 'ja'] as const)
-		for (const row of rows) {
-			if (row.locale !== from) continue;
-			const key = keyOf(row);
-			if (result.has(key)) continue;
-			const { locale: written, ...rest } = row;
-			result.set(key, { ...rest, fallback: written === locale ? null : (written as 'en' | 'ja') });
-		}
-	return result;
+	const rank = new Map(languagesFor(locale).map((l, i) => [l, i]));
+	const best = new Map<string, Row>();
+	for (const row of rows) {
+		const key = keyOf(row);
+		const known = best.get(key);
+		if (!known || rank.get(row.locale)! < rank.get(known.locale)!) best.set(key, row);
+	}
+	return new Map([...best].map(([key, { locale: written, ...rest }]) => [key, { ...rest, fallback: written === locale ? null : written }]));
 }
 
 export const textKey = ({ ref, part, field }: Pick<TextRow, 'ref' | 'part' | 'field'>) =>
