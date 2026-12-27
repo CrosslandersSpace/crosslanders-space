@@ -42,6 +42,7 @@ export const GROUPS = [
 	'errand_list',
 	'quest_kind',
 	'goal',
+	'unlock',
 	'station',
 	'tool',
 	'gives',

@@ -19,8 +19,7 @@ import type {
 	WebShop,
 	WithheldTexts
 } from '../../contracts/web.ts';
-import type { FilteredList } from '../../filters.ts';
-import type { Holder, OutlineRow, Relation } from './outline.ts';
+import type { Holder, OutlinedList, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
 import type { Category, NameSearch } from './search.ts';
@@ -135,7 +134,7 @@ export interface PageSource {
 	/** What selling these items gives, in this order. */
 	sales(ids: string[]): Promise<{ id: string; sell: WebItem['sell'] }[]>;
 	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */
-	outline(list: FilteredList): Promise<OutlineRow[]>;
+	outline(list: OutlinedList): Promise<OutlineRow[]>;
 	/** The records that name one of these things, or whose condition one of them meets. In any order. */
 	holders(relation: Relation, ids: string[]): Promise<Holder[]>;
 	shopOutline(): Promise<ShopOutline[]>;

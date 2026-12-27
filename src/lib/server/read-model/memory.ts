@@ -12,8 +12,7 @@ import type {
 	WebProjection,
 } from '../../contracts/web.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
-import type { FilteredList } from '../../filters.ts';
-import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
+import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlinedList, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
 import type { Backlink, EntityFacts, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
@@ -85,7 +84,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
 			])
 		);
-	const outlines = new Map<FilteredList, OutlineRow[]>();
+	const outlines = new Map<OutlinedList, OutlineRow[]>();
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,

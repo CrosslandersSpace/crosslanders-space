@@ -24,18 +24,10 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
-	const { id, connections, onMap, guideSteps, calendarGuidance, speakers } = $derived(quest);
+	const { id, connections, onMap, guideSteps, calendarGuidance } = $derived(quest);
 	/** What other quests state about this one. */
 	const named = $derived(quest.backlinks.filter((b) => isQuestLink(b.kind)));
 	const days = $derived(calendarGuidance?.value ?? []);
-	/** What the release does not have as a field. That is no statement about the quest. */
-	const missing = $derived(
-		[
-			[m.questMap.guidance, guideSteps] as const,
-			[m.questMap.days, calendarGuidance] as const,
-			[m.people.speakers, speakers] as const
-		].flatMap(([words, value]) => (value === undefined ? [words] : []))
-	);
 	const LIMIT = 10;
 	/** A guidance is read as a whole. */
 	const shownOf = ({ kind, direction, rows }: ConnectionGroup) => (kind === 'guide_step' && direction === 'to' ? rows.length : LIMIT);
@@ -102,4 +94,3 @@
 		<p class="links"><a href="/{page.locale}/{viewById('G02').path}{mapQuery(id)}">{m.questMap.showOnMap}</a></p>
 	{/if}
 {/if}
-{#if missing.length > 0}<p class="unknown">{m.questMap.notInRelease(missing.join(m.search.between))}</p>{/if}

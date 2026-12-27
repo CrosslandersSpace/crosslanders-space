@@ -96,6 +96,7 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - The later references for the giver and the targets (`tools/importer/named-refs.ts`) say what older fields say in part. A page has one of them. If they name different things, the package is held.
 - Who the settings for gifts name for a progression (`holders`) is shown only besides its person, and called no more than that.
 - A field that is absent is not in the release, and the page says so. null means that the release states none.
+- The page of a quest has a sentence for each reason why something is not there, and they are never joined: the files were read and name none (`noneInFiles`), or this release does not have the field (`notInRelease`). What stands there and could not be read or confirmed says so in its place.
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
 - `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters, patterns and the ends of the lines tell the kinds apart, never a colour alone.
 - No export states where the story goes on. Only invented quests have this kind; the articles of the editors say it, see below.
@@ -164,7 +165,9 @@ Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text
 - An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
 - The marks of a list are asked for once in a release and kept (`CategoryCache`).
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.
-- The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `map`, `only`) and lead back in the same way.
+- The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `goal`, `unlock`, `q`, `by`, `map`, `only`) and lead back in the same way.
+- The list of the quests finds what an objective names itself (`by=goal`) apart from what only meets a condition of one (`by=goal_condition`), and leads from one to the other. The levels of a person are found by the name of the person. The kind of an objective (`goal`) and the name can belong to two objectives of a quest, which the page says.
+- What a quest unlocks (`unlock`) is never a reward that the files name: `recipe` is a reward that stands for a recipe, a candidate; `completion` means that another quest names it for its completion, which is no condition to accept that one. `by=unlock` finds the item that such a recipe makes.
 - The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
 
 ## The reader's own records

@@ -1,5 +1,5 @@
-import { NO_TEXT, type FilteredList } from '../../filters.ts';
-import type { Relation } from './outline.ts';
+import { NO_TEXT } from '../../filters.ts';
+import type { OutlinedList, Relation } from './outline.ts';
 
 /*
  * The marks and the names of `outline.ts`, asked from the store. $1 is always the release. The marks of a
@@ -35,7 +35,7 @@ const unmarked = (type: string) => ({
 });
 
 /** What to select, from where, in which order. */
-export const OUTLINES: Record<FilteredList, { row: string; from: string; order: string }> = {
+export const OUTLINES: Record<OutlinedList, { row: string; from: string; order: string }> = {
 	recipes: {
 		row: row('e.entity_id', [
 			marks(
@@ -72,6 +72,14 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`))
 		]),
 		from: 'from game.entity e where e.release_id = $1 and e.errand_group is not null',
+		order: 'e.position'
+	},
+	quests: {
+		row: row('e.entity_id', [
+			marks(`jsonb_array_elements(e.payload -> 'objectives') o (value)`, word('goal', `o.value -> 'kind'`)),
+			`select ${word('unlock', `'recipe'`)} where jsonb_path_exists(e.payload, '$.recipeUnlocks.value[*]')`
+		]),
+		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'quest'`,
 		order: 'e.position'
 	},
 	shops: {
@@ -166,6 +174,13 @@ const gifts = (which: string) =>
 		at('e', `$.gifts[*] ? (${which}).candidates[*]`, false)
 	]);
 
+/** What an objective names itself, and what only meets a condition of one. */
+const GOALS = [
+	at('e', '$.objectives[*].target', true),
+	at('e', '$.objectives[*].things[*].target', true),
+	at('e', '$.objectives[*].targetMatches[*]', false)
+];
+
 /** Rows of `id`, `position` and `named`, one for each record that names one of the things $2. */
 export const HOLDERS: Record<Relation, string> = {
 	recipe_material: `
@@ -177,11 +192,14 @@ export const HOLDERS: Record<Relation, string> = {
 	gift_liked: gifts('@.preference != "dislike"'),
 	gift_disliked: gifts('@.preference == "dislike"'),
 	errand_reward: entities(OF_ERRANDS, slots('e', '$.rewards[*][*]')),
-	errand_goal: entities(OF_ERRANDS, [
-		at('e', '$.objectives[*].target', true),
-		at('e', '$.objectives[*].things[*].target', true),
-		at('e', '$.objectives[*].targetMatches[*]', false)
-	]),
+	errand_goal: entities(OF_ERRANDS, GOALS),
+	quest_goal: entities(`e.entity_type = 'quest'`, GOALS),
+	quest_unlock: `
+		select r.from_id::text as id, min(e.position) as position, true as named
+		from game.reference r
+		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
+		where r.release_id = $1 and r.kind = 'recipe_unlock' and r.to_type = 'item' and r.to_id = any ($2::text[])
+		group by r.from_id`,
 	shop_merchant: `
 		select s.position::text as id, s.position, true as named
 		from game.shop s where s.release_id = $1 and s.merchant_ref ->> 'id' = any ($2::text[])`,

@@ -1,13 +1,9 @@
 /** Dyeing, numbers of gifts, texts about a state and candidates of a quest, on their pages. */
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
-import { sample } from '../../src/lib/server/read-model/sample.ts';
-import type { Reader } from '../../src/lib/server/read-model/reader.ts';
 import { groupStateTexts } from '../../src/lib/state-texts.ts';
-import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
-import { openPage } from '../fixtures/pages.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
 
 const LOCALES = ['en', 'ja'] as const;
 /** What follows a heading, up to the next one of the same or a higher rank. */
@@ -18,12 +14,6 @@ const below = (body: Element, title: string) => {
 	return after.slice(0, end < 0 ? undefined : end);
 };
 const words = (part: Element[]) => part.map(textOf).join(' ').replace(/\s+/g, ' ');
-const changed = (change: (copy: WebProjection) => void): Reader => {
-	const copy = structuredClone(sample);
-	change(copy);
-	const source = createMemorySource(copy);
-	return { read: (use) => use(source), close: async () => {} };
-};
 
 describe.each(LOCALES)('in %s', (locale) => {
 	const m = MESSAGES[locale];
@@ -99,9 +89,11 @@ describe('without the fields', () => {
 				if (e.type === 'quest') for (const f of ['recipeUnlocks', 'acceptCandidate', 'repeatWords', 'refreshWords'] as const) delete e[f];
 			}
 		});
-		const { details, systems } = MESSAGES.en;
+		const { details, systems, questMap, search } = MESSAGES.en;
+		const list = [questMap.guidance, questMap.days, details.recipes].join(search.between);
 		for (const path of ['items/1', 'guide/people/3', 'guide/guild', 'guide/tasks/4']) {
-			const text = textOf((await openPage(`/en/${path}`, reader)).body);
+			// A quest names its recipes only as something that this release does not say.
+			const text = textOf((await openPage(`/en/${path}`, reader)).body).replace(questMap.notInRelease(list), '');
 			for (const title of [`${systems.titles.dye} `, details.giftXp, details.stateTexts, details.recipes, details.refreshOpen]) expect(text).not.toContain(title);
 		}
 	});

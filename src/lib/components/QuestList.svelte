@@ -2,7 +2,8 @@
 	import { languageOf, optionText } from '../hints.ts';
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { LINK_CHOICES, mapQuery, questQuery, type QuestConditions } from '../quest-address.ts';
+	import { ALL_QUESTS, LINK_CHOICES, mapQuery, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
+	import { MAX_TEXT } from '../search-address.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -14,7 +15,7 @@
 	let { content, here, page }: { content: QuestListContent; here: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const { conditions } = $derived(content);
-	const any = $derived(conditions.kind !== null || conditions.giver !== null || conditions.linked !== null);
+	const any = $derived(questQuery(conditions) !== '');
 	const without = (change: Partial<QuestConditions>) => here + questQuery({ ...conditions, ...change });
 	/** Two people with one name are told apart by their number. */
 	const givers = $derived.by(() => {
@@ -26,8 +27,25 @@
 			.map((g) => ({ ...g, twin: people.some((o) => o.ref.id !== g.ref.id && o.word.text === g.word.text) }))
 			.sort((a, b) => Number(a.word.nameless ?? false) - Number(b.word.nameless ?? false) || a.word.text.localeCompare(b.word.text, page.locale));
 	});
+	const goals = $derived(
+		content.goals.map((g) => ({ ...g, word: m.objectiveKind[g.goal] })).sort((a, b) => a.word.localeCompare(b.word, page.locale))
+	);
+	/** That a reward stands for a recipe is not proven. */
+	const unlockWord = (unlock: UnlockChoice) => m.questMap.unlocks[unlock] + (unlock === 'recipe' ? ` (${m.systems.mark.candidate})` : '');
+	const wayWord = (way: QuestConditions['way']) => m.questMap.ways[way] + (way === 'unlock' ? ` (${m.systems.mark.candidate})` : '');
+	const ways = $derived(QUEST_WAYS.filter((way) => way !== 'unlock' || content.unlocks.some((u) => u.unlock === 'recipe')));
 	const kinds = $derived(content.kinds.map((k) => ({ ...k, word: page.kindOf(k.questKind) })));
 	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref) })));
+	/** How far the conditions go. */
+	const notes = $derived(
+		[
+			[m.questMap.recipeNote, conditions.unlock === 'recipe' || (conditions.text !== '' && conditions.way === 'unlock')] as const,
+			[m.questMap.completionNote, conditions.unlock === 'completion'] as const,
+			[m.questMap.peopleNote, conditions.text !== '' && conditions.way === 'goal'] as const,
+			[m.questMap.conditionNote, conditions.text !== '' && conditions.way === 'goal_condition'] as const,
+			[m.questMap.apartNote, conditions.goal !== null && conditions.text !== '' && conditions.way.startsWith('goal')] as const
+		].flatMap(([note, applies]) => (applies ? [note] : []))
+	);
 	const person = $derived<EntityRef | null>(conditions.giver ? { type: 'character', id: conditions.giver } : null);
 	const isTwin = ({ id }: EntityRef) => {
 		const name = page.nameOf({ type: 'quest', id });
@@ -64,6 +82,37 @@
 				<option value={choice} selected={choice === conditions.linked}>{m.questMap.linkedTo[choice]}</option>
 			{/each}
 		</select>
+		<label for="quest-goal">{m.questMap.goal}</label>
+		<select id="quest-goal" name="goal">
+			<option value="">{m.questMap.anyGoal}</option>
+			{#each goals as { goal, quests, word } (goal)}
+				<option value={goal} selected={goal === conditions.goal}>{word} ({quests})</option>
+			{/each}
+		</select>
+		{#if content.unlocks.length > 0}
+			<label for="quest-unlock">{m.questMap.unlock}</label>
+			<select id="quest-unlock" name="unlock">
+				<option value="">{m.questMap.anyUnlock}</option>
+				{#each content.unlocks as { unlock, quests } (unlock)}
+					<option value={unlock} selected={unlock === conditions.unlock}>{unlockWord(unlock)} ({quests})</option>
+				{/each}
+			</select>
+		{/if}
+		<label for="quest-text">{m.questMap.text}</label>
+		<input
+			id="quest-text"
+			type="search"
+			name="q"
+			value={conditions.text}
+			maxlength={MAX_TEXT}
+			autocomplete="off"
+			aria-describedby={content.tooLong ? 'quest-problem' : undefined}
+			aria-invalid={content.tooLong ? 'true' : undefined}
+		/>
+		<label for="quest-by">{m.questMap.by}</label>
+		<select id="quest-by" name="by">
+			{#each ways as way (way)}<option value={way} selected={way === conditions.way}>{wayWord(way)}</option>{/each}
+		</select>
 		<button type="submit">{m.questMap.apply}</button>
 	</form>
 {/key}
@@ -87,12 +136,29 @@
 		{#if conditions.linked}
 			<li><a href={without({ linked: null })}>{m.search.remove}: {m.questMap.linked} – {m.questMap.linkedTo[conditions.linked]}</a></li>
 		{/if}
+		{#if conditions.goal}
+			<li><a href={without({ goal: null })}>{m.search.remove}: {m.questMap.goal} – {m.objectiveKind[conditions.goal]}</a></li>
+		{/if}
+		{#if conditions.unlock}
+			<li><a href={without({ unlock: null })}>{m.search.remove}: {m.questMap.unlock} – {unlockWord(conditions.unlock)}</a></li>
+		{/if}
+		{#if conditions.text}
+			<li><a href={without({ text: '', way: ALL_QUESTS.way })}>{m.search.remove}: {wayWord(conditions.way)} – {conditions.text}</a></li>
+		{/if}
 	</ul>
+	{#each notes as note (note)}<p class="note">{note}</p>{/each}
 {/if}
 
 <h2>{m.search.results}: <Digits text={m.search.count(content.total)} {page} /></h2>
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
-{#if content.total === 0}
+{#if content.other}
+	<p class="links">
+		<a href={without({ way: content.other.way })}>{m.questMap.ways[content.other.way]} (<Digits text={String(content.other.found)} {page} />)</a>
+	</p>
+{/if}
+{#if content.tooLong}
+	<p id="quest-problem">{m.search.tooLong(MAX_TEXT)}</p>
+{:else if content.total === 0}
 	<p>{m.search.nothing}</p>
 {:else}
 	<p class="note">{m.questMap.inOrder}</p>

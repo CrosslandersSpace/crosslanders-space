@@ -78,7 +78,8 @@ export function whole(gameVersion: string): WebProjection {
 			speakers: [to('character', SPEAKER)],
 			completionRequires: null,
 			progressions: [],
-			rewards: []
+			rewards: [],
+			...(i % 50 === 0 && { recipeUnlocks: { state: 'candidate' as const, reasons: [], value: [{ item: to('item', 100 + i), recipe: none }] } })
 		})),
 		...many(PEOPLE, (i): WebEntity => ({ type: 'character', id: String(20_000 + i), giftAccept: null, gifts: null, progressions: i === 0 ? [to('progression', 40_000)] : [] })),
 		...many(RECIPES, (i): WebEntity => ({ type: 'recipe', id: String(30_000 + i), output: to('item', 1 + i), outputQuantity: none, options: [] })),

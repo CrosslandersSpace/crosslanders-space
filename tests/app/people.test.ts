@@ -1,12 +1,8 @@
 /** Who speaks in a quest, on its page and on that of the person, and what older releases say about it. */
 import { describe, expect, it } from 'vitest';
-import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
-import { sample } from '../../src/lib/server/read-model/sample.ts';
-import type { Reader } from '../../src/lib/server/read-model/reader.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
-import { openPage } from '../fixtures/pages.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
 
 const { en } = MESSAGES;
 /** What follows a heading, up to the next one. */
@@ -16,12 +12,6 @@ const below = (body: Element, title: string) => {
 	const after = heading.parent!.children.slice(heading.parent!.children.indexOf(heading) + 1).filter((c): c is Element => 'name' in c);
 	const end = after.findIndex((e) => /^h[23]$/.test(e.name));
 	return after.slice(0, end < 0 ? undefined : end);
-};
-const changed = (change: (copy: WebProjection) => void): Reader => {
-	const copy = structuredClone(sample);
-	change(copy);
-	const source = createMemorySource(copy);
-	return { read: (use) => use(source), close: async () => {} };
 };
 
 describe('who speaks in a quest', () => {
@@ -82,7 +72,7 @@ describe('who speaks in a quest', () => {
 		// Read, and nobody found.
 		const nobody = textOf((await openPage('/en/guide/quests/86')).body);
 		expect(nobody).not.toContain(en.questMap.notInRelease(en.people.speakers));
-		expect(nobody).toMatch(new RegExp(`${en.nothingAbout('X').split('X')[0]}[^.]*${en.people.speakers}`));
+		expect(nobody).toMatch(new RegExp(`${en.questMap.noneInFiles('X').split('X')[0]}[^.]*${en.people.speakers}`));
 	});
 });
 

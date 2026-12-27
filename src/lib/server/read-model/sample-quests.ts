@@ -41,7 +41,7 @@ export const sampleQuests: WebQuest[] = [
 			{ stage: 1, quests: [] },
 			{ stage: 2, quests: [{ state: 'unavailable' }] }
 		]
-	}), speakers: [] },
+	}), speakers: [], recipeUnlocks: null },
 	quest('84', [to('82')], [
 		{ kind: 'narrative_transition', target: to('85') },
 		{ kind: 'narrative_transition', target: { state: 'not_given' } }
@@ -53,7 +53,7 @@ export const sampleQuests: WebQuest[] = [
 			{ expression: 'overnight', target: { state: 'unavailable' }, part: null, field: null }
 		]
 	}),
-	{ ...quest('85', [], [{ kind: 'unknown', target: to('81') }]), speakers: [{ state: 'resolved', ref: { type: 'character', id: '3' }, words: [{ state: 'resolved', label: 3 }] }] },
+	{ ...quest('85', [], [{ kind: 'unknown', target: to('81') }]), speakers: [{ state: 'resolved', ref: { type: 'character', id: '3' }, words: [{ state: 'resolved', label: 3 }] }], recipeUnlocks: null },
 	{ ...quest('86', [to('87')]), speakers: [] },
 	quest('87', [to('86')]),
 	// Without a name.
