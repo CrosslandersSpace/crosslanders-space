@@ -45,7 +45,7 @@ import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDat
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
-import { patchy } from '../fixtures/languages.ts';
+import { patchy as withoutRelease } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
 
 let db: TestDatabase;
@@ -100,6 +100,7 @@ const complete = (f: Fixture) => {
 	f.datasets.quests![1]!.errand_group_ref = { reference_state: 'resolved', tag: 'int_tag' };
 	f.datasets.items![1]!.sell = [{ item: 'int_lamp', option: 0, costs: [structuredClone(f.datasets.shops![0]!.stock[0].costs[0])] }];
 };
+const patchy: WebProjection = { ...withoutRelease, release: { gameVersion: '1.0' } };
 const smallSample = (version: string): WebProjection => ({ ...sample, release: { gameVersion: version } });
 
 /** The sample, with lists that are longer than a page and with every kind of gap in them. */
