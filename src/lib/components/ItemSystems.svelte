@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { mergeRarities, sameSureness, type Sureness } from '../claims.ts';
-	import { ITEM_SYSTEMS, type ClaimState as State, type Gained, type ItemSystems } from '../contracts/systems.ts';
+	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
@@ -73,6 +73,14 @@
 	{#if state !== 'confirmed_source'}<p>{m.name}: <ClaimState claim={{ state, reasons: [] }} {page} /></p>{/if}
 {/snippet}
 
+{#snippet animation({ play, parts }: NonNullable<Emote['motion']>)}
+	<p>
+		{m.motion}: {m.play[play]}{#each parts as { phase, seconds }, i (i)}{i > 0 ? ' / ' : ' – '}{m.phase[phase]}
+			{m.seconds(Math.round(seconds * 100) / 100)}{/each}
+	</p>
+	<p class="note">{m.motionBasis}</p>
+{/snippet}
+
 {#if !listed && present.length > 0}<p class="note">{m.basis}</p>{/if}
 {#each present as system (system)}
 	{#if !listed}
@@ -117,6 +125,7 @@
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
 			{/if}
+			{#if !listed && 'motion' in g && g.motion}{@render animation(g.motion)}{/if}
 		{/each}
 		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}
 			<!-- Without "this does not mean there is none": what the gap leaves open is said more exactly here. -->

@@ -348,3 +348,13 @@ describe('what names a thing on another page', () => {
 		for (const id of ['10', '11']) expect(times(text, `Cup ${m.systems.numberHere(id)}`)).toBe(1);
 	});
 });
+
+describe('how an emote plays', () => {
+	it('is told with the lengths of the files, and that nobody checked them in the game', async () => {
+		const { body } = await openPage('/en/items/1');
+		const said = elements(body, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
+		expect(said).toContain('Animation: repeats – start 1.5 s / repeated part 4.33 s');
+		expect(said).toContain('The lengths are those in the game files. They were not checked in the game.');
+		expect(said).toContain('What it looks like is not known here.');
+	});
+});

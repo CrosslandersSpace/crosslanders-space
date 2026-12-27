@@ -94,6 +94,13 @@ export type Gained = {
 	acquisition: Claim<Way[]> | null;
 };
 
+export const PLAYS = ['loop', 'once'] as const;
+export const PHASES = ['enter', 'loop', 'exit', 'once'] as const;
+/** `motion`: as the game files state it, not as seen in the game. Absent: the export does not have it. */
+export type Emote = Gained & {
+	motion?: { play: (typeof PLAYS)[number]; parts: { phase: (typeof PHASES)[number]; seconds: number }[] };
+};
+
 /** `movement` never has a value: no file states one for a single mount. Absent: the export says nothing about it. */
 export type Mount = Gained & { movement?: Claim<never> };
 
@@ -133,7 +140,7 @@ export type ItemSystems = {
 	placement?: Claim<Placement[]>;
 	footprint?: Claim<Footprint>;
 	mount?: Mount[];
-	emote?: Gained[];
+	emote?: Emote[];
 	house?: House[];
 	resource?: Resource;
 	harvestSource?: HarvestSource;
