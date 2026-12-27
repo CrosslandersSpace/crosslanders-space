@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mergeRarities, sameSureness, systemParts, type Sureness } from '../claims.ts';
+	import { mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
@@ -138,7 +138,7 @@
 		{#each systems[system]! as g, i (i)}
 			{@render which(systems[system]!, i)}
 			{@render name(g.nameState)}
-			{#if g.acquisition && !waysListed}
+			{#if g.acquisition && !waysListed && !(listed && system === 'emote' && saysNoWay(g, said))}
 				<p>
 					{#if listed || waysOf(g).length > 0}{m.acquisition}:{/if}
 					{#each waysOf(g) as way, j (j)}
@@ -171,7 +171,7 @@
 		{#each resource.resource as r, i (i)}
 			{@render which(resource.resource, i)}
 			<ul>
-				{#each r.classes.value ?? [] as c, j (j)}<li>{m.groups[c.group]}: <Labels labels={[c]} {page} /></li>{/each}
+				{#each Map.groupBy(r.classes.value ?? [], (c) => c.group) as [group, labels] (group)}<li>{m.groups[group]}: <Labels {labels} {page} /></li>{/each}
 				{#if r.classes.state !== 'confirmed_source'}<li>{m.groups.unknown}: <ClaimState claim={r.classes} {page} /></li>{/if}
 				{#each seasonAndRarity(r) as { title, claim } (title)}
 					{#if claim}

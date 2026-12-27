@@ -27,7 +27,7 @@
 <!-- How the conditions combine is not known, so a single one is not called "all of". -->
 {#snippet entry()}
 	{#if item?.kind === 'condition' && item.tags?.length === 1}
-		<p>{page.m.condition}: <Labels labels={item.tags} {page} /></p>
+		<div class="line">{page.m.condition}: <Labels labels={item.tags} conditions {page} /></div>
 	{:else if item?.kind === 'condition'}
 		<p>{page.m.condition}</p>
 		<Tags tags={item.tags} {page} />

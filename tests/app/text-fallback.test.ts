@@ -126,8 +126,8 @@ describe('a record whose name is not for readers', () => {
 
 describe('a label without a name', () => {
 	it('has one number everywhere, and a place in the conditions that does not depend on it', async () => {
-		expect(words(await open('/en/items/1'))).toContain(m.namelessLabel(8));
-		expect(words(await open('/en/guide/crafting/43'))).toContain(m.namelessLabel(8));
+		expect(words(await open('/en/items/1'))).toContain(m.labelNumbers('8, 9'));
+		expect(words(await open('/en/guide/crafting/43'))).toContain(m.unnamedLabel(8));
 		const options = elements(await open('/en/items'), 'option').map((o) => [o.attributes.value, textOf(o)]);
 		expect(options).toContainEqual(['series:~1', m.namelessLabel(8)]);
 		expect(options).toContainEqual(['series:~1.2', m.namelessLabel(9)]);

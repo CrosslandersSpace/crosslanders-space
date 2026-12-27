@@ -9,6 +9,12 @@
 	let { claim, page }: { claim: GiftXp; page: PageContext } = $props();
 	const m = $derived(page.m.details);
 	const value = $derived(claim.value);
+	/** By tag, with the numbers of both lists beside each other. */
+	const rows = $derived.by(() => {
+		const lists = [value?.base ?? [], value?.favorite ?? []];
+		const labels = new Map(lists.flat().map(({ label }) => [JSON.stringify(label), label]));
+		return [...labels].map(([key, label]) => ({ label, numbers: lists.map((l) => l.filter((r) => JSON.stringify(r.label) === key).map((r) => r.xp)) }));
+	});
 	const percents = $derived([
 		{ title: m.giftXpPercent.like, percent: value?.likePercent ?? null },
 		{ title: m.giftXpPercent.dislike, percent: value?.dislikePercent ?? null }
@@ -19,14 +25,21 @@
 <ClaimState block {claim} {page} />
 {#if value}
 	<p class="note">{m.giftXpNote}</p>
-	{#each [{ title: m.giftXpBase, rows: value.base }, { title: m.giftXpFavorite, rows: value.favorite }] as { title, rows } (title)}
-		{#if rows.length > 0}
-			<h3>{title}</h3>
-			<ul>
-				{#each rows as { label, xp }, i (i)}<li><Labels labels={[label]} {page} />: <Digits text={String(xp)} {page} /></li>{/each}
-			</ul>
-		{/if}
-	{/each}
+	{#if rows.length > 0}
+		<table aria-labelledby="part-gift-xp">
+			<thead><tr><th scope="col">{m.giftXpTag}</th><th scope="col">{m.giftXpBase}</th><th scope="col">{m.giftXpFavorite}</th></tr></thead>
+			<tbody>
+				{#each rows as { label, numbers }, i (i)}
+					<tr>
+						<th scope="row"><Labels labels={[label]} {page} /></th>
+						{#each numbers as all, j (j)}
+							<td>{#if all.length > 0}<Digits text={all.join(' / ')} {page} />{:else}<span class="unknown">{page.m.systems.mark.not_observed}</span>{/if}</td>
+						{/each}
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	{/if}
 	<ul>
 		{#each percents as { title, percent } (title)}
 			<li>{title}: {#if percent === null}<span class="unknown">{page.m.unknown}</span>{:else}<Digits text={`${percent} %`} {page} />{/if}</li>

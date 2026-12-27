@@ -44,8 +44,11 @@ export function wordsWanted(mentions: Mentions, facts: Facts): WordsWanted {
 	// A recipe is called by its product.
 	for (const { output } of productsOf(mentions, facts)) named.set(entityKey(output), output);
 	for (const key of mentions.own.keys()) named.delete(key);
+	// A tutorial is called by the beginning of its first text.
+	const called = [...named].filter(([, ref]) => ref.type === 'tutorial');
+	for (const [key] of called) named.delete(key);
 	return {
-		own: [...mentions.own.values()],
+		own: [...mentions.own.values(), ...called.map(([, ref]) => ref)],
 		named: [...named.values()],
 		labels: mentions.labels,
 		kinds: mentions.kinds
@@ -80,7 +83,7 @@ export function pageTexts(
 				...words.notShown.flatMap((t) => (t.name ? t.id : [])),
 				...allMentioned(mentions).flatMap((ref) => (facts.get(entityKey(ref))?.output === 'not_shown' ? ref.id : []))
 			].sort(inIdOrder),
-			texts: wanted.own.some(({ id }) => words.notShown.some((t) => t.id === id))
+			texts: [...mentions.own.values()].some(({ id }) => words.notShown.some((t) => t.id === id))
 		},
 		errands: allMentioned(mentions).flatMap((ref) => (facts.get(entityKey(ref))?.errand ? [ref.id] : [])),
 		products: productsOf(mentions, facts),

@@ -11,6 +11,7 @@ import type {
 	Objective,
 	Target,
 	WebCharacter,
+	WebCollection,
 	WebEntity,
 	WebItem,
 	WebProgression,
@@ -35,7 +36,7 @@ export type Backlinks = {
 	/** Kinds that cannot be are left out. */
 	backlinks?: Partial<Record<ReferenceKind, Cut<Backlink>>>;
 	/** Of a merchant: all shops in order, because a page of the list ends by their offers. Else empty. */
-	shops?: { position: number; offers: number; own: boolean }[];
+	shops?: { position: number; offers: number; own: boolean; named: boolean }[];
 };
 export type CharacterDetail = Backlinks & { type: 'character'; rest: WebCharacter };
 export type ItemDetail = Backlinks & {
@@ -44,6 +45,17 @@ export type ItemDetail = Backlinks & {
 	/** Only kinds that the item has. */
 	acquisition: Partial<Record<Acquisition['method'], Cut<Acquisition>>>;
 	uses: Partial<Record<ItemUse['use'], Cut<ItemUse>>>;
+	/** Every recipe and building that takes it. */
+	makes?: Made[];
+};
+/** What takes an item as a material. `output`: what it makes; a building is that itself. `listed`: the uses of the item have it. */
+export type Made = {
+	ref: EntityRef;
+	kind: 'recipe' | 'building';
+	output: EntityFacts['output'];
+	state: ClaimState | null;
+	condition: ReferenceCondition | null;
+	listed: boolean;
 };
 export type QuestDetail = Backlinks & {
 	type: 'quest';
@@ -87,7 +99,9 @@ export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' |
 /** `state`: of the claim of the quest. */
 export type FestivalQuest = { ref: EntityRef; state: ClaimState | null };
 export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
-export type ShopOutline = { position: number; currencies: Target[]; stock: { length: number } };
+/** `named`: its merchant has a name in some language. */
+export type ShopOutline = { position: number; named: boolean; currencies: Target[]; stock: { length: number } };
+export type CollectionOutline = Pick<WebCollection, 'id' | 'kind' | 'categories' | 'groups'>;
 /** `own`: all their texts. `named`: only their names. */
 export type WordsWanted = { own: EntityRef[]; named: EntityRef[]; labels: number[]; kinds: string[] };
 /** Each text in the first language that has it: see `languagesFor`. In any order. */
@@ -145,7 +159,10 @@ export interface PageSource {
 	outline(list: FilteredList): Promise<OutlineRow[]>;
 	/** The records that name one of these things, or whose condition one of them meets. In any order. */
 	holders(relation: Relation, ids: string[]): Promise<Holder[]>;
+	/** In the order of the export, as everything that has a `position`. */
 	shopOutline(): Promise<ShopOutline[]>;
+	/** Which collections stand in which. In the order of the export. */
+	collectionOutline(): Promise<CollectionOutline[]>;
 	shops(positions: number[]): Promise<WebShop[]>;
 }
 

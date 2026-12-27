@@ -22,10 +22,10 @@
 </script>
 
 {#each placement.value ?? [] as p, i (i)}
-	<p>
+	<div class="line">
 		{m.putOn}: <Labels labels={p.tags} {page} />
 		{#if listed}<ClaimState claim={placement} {said} {page} />{/if}
-	</p>
+	</div>
 	{#if !listed || p.surfaceState !== 'not_read'}<p>{m.surfaceLabel}: {surfaceOf(p)}</p>{/if}
 {/each}
 {#if !listed || !placement.value?.length}<ClaimState block claim={placement} {said} {page} />{/if}

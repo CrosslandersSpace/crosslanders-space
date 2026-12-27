@@ -112,7 +112,7 @@ describe('hints', () => {
 	it('are complete only when every gap has a name', () => {
 		expect(fillTemplate(['Bring ', 0], [lamp], null, name)).toEqual({
 			complete: true,
-			parts: [{ text: 'Bring ', fallback: null, inferred: false }, { text: 'Lamp', fallback: null, inferred: true }]
+			parts: [{ text: 'Bring ', fallback: null, inferred: false }, { text: 'Lamp', fallback: null, inferred: true, ref: { type: 'item', id: '12' } }]
 		});
 		expect(fillTemplate([0], [lamp], null, () => null)).toEqual({
 			complete: false,

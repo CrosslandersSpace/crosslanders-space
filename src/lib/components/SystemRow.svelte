@@ -26,11 +26,9 @@
 	const READ: Sureness = { state: 'confirmed_source', reasons: [] };
 	const m = $derived(page.m.systems);
 	const resource = $derived(mergeRarities(systems.resource ?? []).resource);
-	/** What is known of a resource, in one line. Classes without a name are said once for each group. */
+	/** What is known of a resource, in one line, with the classes of one group together. */
 	const factsOf = (r: Resource[number]) => [
-		...(r.classes.value ?? [])
-			.filter((c, i, all) => 'text' in page.labelOf(c) || all.findIndex((o) => o.group === c.group && !('text' in page.labelOf(o))) === i)
-			.map((c) => ({ title: m.groups[c.group], labels: [c], claim: READ })),
+		...[...Map.groupBy(r.classes.value ?? [], (c) => c.group)].map(([group, labels]) => ({ title: m.groups[group], labels, claim: READ })),
 		...(r.classes.state === 'confirmed_source' ? [] : [{ title: m.groups.unknown, labels: null, claim: r.classes }]),
 		...[{ title: m.season, claim: r.season }, { title: m.rarity, claim: r.rarity }].flatMap(({ title, claim }) =>
 			claim ? [{ title, labels: claim.value, claim }] : []
@@ -47,14 +45,14 @@
 			<a href={page.pathOf(of)}>{m.numberHere(of.id)}</a>
 		{:else if twin || page.wordOf(of) === null}<span class="unknown">{m.numberHere(of.id)}</span>{/if}
 		{#each resource as r, i (i)}
-			<p>
+			<div class="line">
 				{#if resource.length > 1}{m.variant(i + 1)}:{/if}
 				{#each factsOf(r) as { title, labels, claim }, j (j)}
 					{j > 0 ? ' · ' : ''}{title}:
 					{#if labels}<Labels {labels} {page} />{/if}
 					<ClaimState {claim} {said} {page} />
 				{/each}
-			</p>
+			</div>
 		{/each}
 		{#each systems.harvestSource ?? [] as h, i (i)}
 			<p>

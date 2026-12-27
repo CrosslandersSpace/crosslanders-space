@@ -28,7 +28,7 @@
 	{/each}
 	{#if value.parts.length > 0}<p class="note">{m.partNote}</p>{/if}
 	{#if value.dye}
-		<p>{#if value.dye.length > 0}{m.dyeTags}: <Labels labels={value.dye} {page} />{:else}{m.noDyeTags}{/if}</p>
+		<div class="line">{#if value.dye.length > 0}{m.dyeTags}: <Labels labels={value.dye} {page} />{:else}{m.noDyeTags}{/if}</div>
 	{/if}
 	<ClaimState block claim={dye.dyeing} {page} />
 {:else}

@@ -37,7 +37,7 @@
 				group,
 				state,
 				shared,
-				rows: group.rows.map((r) => ({ ref: r.ref, state: state ? null : r.state, condition: shared ? null : r.condition, list: r.page })),
+				rows: group.rows.map((r) => ({ ref: r.ref, state: state ? null : r.state, condition: shared ? null : r.condition, list: r.page, part: r.part })),
 				conditions: group.rows.some((r) => r.condition?.kind === 'condition')
 			};
 		})
@@ -60,7 +60,7 @@
 	{@render heading(group, m.backlinks[group.kind])}
 	{#if state}<ClaimState block claim={{ state, reasons: [] }} {page} />{/if}
 	{#if shared}
-		<p class="note">{group.kind === 'building' ? m.buildingsShare : m.recipesShare}<Tags tags={shared} inline {page} /></p>
+		<div class="note line">{group.kind === 'building' ? m.buildingsShare : m.recipesShare}<Tags tags={shared} inline {page} /></div>
 	{:else if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
 	<NamingRows {rows} open={group.paging.page > 1} {page} />
 	{@render pages(group, m.backlinks[group.kind])}

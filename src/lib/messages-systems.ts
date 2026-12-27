@@ -123,6 +123,8 @@ export const systemsEn = {
 	basis: 'Read from the game files. Nothing here was checked in the game unless it says so.',
 	variant: (n: number) => `Variant ${n}`,
 	severalValues: 'The game files give several values for this item. Which one holds when is not confirmed.',
+	/** About entries of a list for which one of the marks above holds. */
+	withoutLine: (title: string) => `“${title}” is ${statesEn.notStated} for each entry here that has no such line.`,
 	/** Behind an entry without a name. */
 	numberHere: (id: string) => `(number ${id} on this site)`,
 	name: 'Name',
@@ -371,6 +373,7 @@ export const systemsJa: SystemsMessages = {
 	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
 	variant: (n) => `種類${n}`,
 	severalValues: 'このアイテムには、ゲームデータに複数の値があります。どの値がいつ当てはまるかは未確認です。',
+	withoutLine: (title) => `「${title}」の行がない項目は、すべて「${statesJa.notStated}」です。`,
 	numberHere: (id) => `(このサイトでの番号: ${id})`,
 	name: '名称',
 	nav: 'このページの内容',

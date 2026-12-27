@@ -1,73 +1,80 @@
 import { describe, expect, it } from 'vitest';
-import type { EntityRef, Target, TextRow, WebCollection, WebProjection } from '../../src/lib/contracts/web.ts';
+import type { Target, WebCollection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { RECORDS_PER_PAGE } from '../../src/lib/server/read-model/lists.ts';
 import { cards, hrefs, openMain } from '../fixtures/guide-pages.ts';
-import { world } from '../fixtures/guide.ts';
+import { readerOf } from '../fixtures/guide.ts';
+import { openPage } from '../fixtures/pages.ts';
+import { collections, reading } from '../fixtures/reading.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const to = (id: string): Target => ({ state: 'resolved', ref: { type: 'collection', id } });
-const lamp: Target = { state: 'resolved', ref: { type: 'item', id: '101' } };
-const blank = { type: 'collection', categories: null, groups: null, members: null, items: null, rewards: null, grantCondition: 'not_given' } as const;
-/** A category, its group and, on the next page of the list, a set of the group. */
-const category: WebCollection = { ...blank, id: '900', kind: 'category', members: [to('901')] };
-const group: WebCollection = { ...blank, id: '901', kind: 'group', categories: [to('900')], members: [to('999')] };
-const set: WebCollection = {
-	...blank,
-	id: '999',
-	kind: 'set',
-	categories: [to('900')],
-	groups: [to('901')],
-	items: [lamp],
-	rewards: [{ target: lamp, quantity: { state: 'given', value: 1 } }]
-};
-const between = Array.from({ length: RECORDS_PER_PAGE }, (_, i): WebCollection => ({ ...set, id: String(910 + i), groups: [], rewards: [] }));
-const name = (id: string, text: string, locale: TextRow['locale'] = 'en'): TextRow => ({
-	ref: { type: 'collection', id } as EntityRef, part: null, field: 'name', locale, text
-});
-const shown = (last: WebCollection = set): WebProjection => ({
-	...world,
-	entities: [...world.entities.filter((e) => e.type !== 'collection'), category, group, ...between, last],
-	texts: [...world.texts, name('900', 'Invented hall'), name('901', 'Invented shelf'), name('999', 'Invented lamps')]
-});
-const card = async (address: string, title: string, projection = shown()): Promise<Element> => {
-	const found = cards(await openMain(address, projection), 'h2').get(title);
-	expect(found, title).toBeDefined();
-	return found!;
-};
+const lamp: Target = { state: 'resolved', ref: { type: 'item', id: '109' } };
+const list = '/en/items/collection';
 const lines = (root: Element) => elements(root, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
+const headings = (root: Element, name: string) => elements(root, name).map((h) => textOf(h).replace(/\s+/g, ' ').trim());
 
 describe('I03V the collections of the game', () => {
-	it('says of each what kind it is, in words of this site', async () => {
-		for (const [address, title, kind] of [
-			['/en/items/collection', 'Invented hall', 'category'],
-			['/en/items/collection', 'Invented shelf', 'group'],
-			['/en/items/collection?page=2', 'Invented lamps', 'set']
-		] as const)
-			expect(lines(await card(address, title))[0]).toBe(`${m.questKind}: ${m.collection.kind[kind]}`);
-		const ja = lines(await openMain('/ja/items/collection', shown()));
-		expect(ja).toContain(`${MESSAGES.ja.questKind}: ${MESSAGES.ja.collection.kind.category}`);
+	it('has a card for a category, its groups folded in it in the order of the game, and their sets inside', async () => {
+		const page = await openMain(list, reading);
+		expect(elements(page, 'h2').filter((h) => h.attributes.id?.startsWith('collection-')).map(textOf)).toEqual(['Spades', 'Shore finds']);
+		const card = cards(page, 'h2').get('Shore finds')!;
+		expect(headings(card, 'summary').filter((s) => s.includes('months'))).toEqual(['Warm months (2)', 'Cold months (1)']);
+		const [warm] = elements(card, 'details');
+		expect(warm!.attributes).not.toHaveProperty('open');
+		// The second is not named by the group, but says that it belongs there.
+		expect(headings(warm!, 'h3')).toEqual(['Clays', 'Benches']);
+		expect(hrefs(warm!)).toEqual(['/en/items/102', '/en/items/103', '/en/items/108', '/en/items/104', '/en/items/108']);
+		expect(textOf(warm!)).toContain(m.gap.unresolved);
 	});
-	it('leads from a set to its group and its category, and from them to what is in them', async () => {
-		const last = await card('/en/items/collection?page=2', 'Invented lamps');
-		expect(lines(last)).toEqual(expect.arrayContaining([`${m.collection.group}: Invented shelf`, `${m.collection.category}: Invented hall`]));
-		expect(hrefs(last)).toEqual(expect.arrayContaining(['/en/items/collection#collection-901', '/en/items/collection#collection-900']));
-		expect(hrefs(await card('/en/items/collection', 'Invented shelf'))).toEqual(
-			expect.arrayContaining(['/en/items/collection#collection-900', '/en/items/collection?page=2#collection-999'])
-		);
-		for (const [address, id] of [['/en/items/collection', 'collection-901'], ['/en/items/collection?page=2', 'collection-999']] as const)
-			expect(elements(await openMain(address, shown()), 'h2').filter((h) => h.attributes.id === id)).toHaveLength(1);
+	it('says of each what kind it is, and says again nothing that its place shows', async () => {
+		const page = await openMain(list, reading);
+		const card = cards(page, 'h2').get('Shore finds')!;
+		expect(lines(card)[0]).toBe(`${m.questKind}: ${m.collection.kind.category}`);
+		expect(headings(card, 'h3')[0]).toBe(`${m.contents} (${m.collection.kind.group})`);
+		expect(lines(card).filter((l) => l === `${m.contents}: ${m.collection.kind.set}`)).toHaveLength(2);
+		expect(lines(card).filter((l) => /^(Group|Category):/.test(l))).toEqual([]);
+		const alone = cards(page, 'h2').get('Spades')!;
+		expect(lines(alone)).toEqual(expect.arrayContaining([`${m.questKind}: ${m.collection.kind.set}`, `${m.collection.group}: ${m.gap.unknown}`, `${m.collection.category}: Shore finds`]));
+		expect(hrefs(alone)).toContain(`${list}#collection-900`);
+		// In a second category that it does not stand in, it says so.
+		const two = structuredClone(reading);
+		(two.entities.find((e) => e.id === '920') as WebCollection).categories!.push({ state: 'unresolved' });
+		expect(lines(await openMain(list, two)).filter((l) => l.startsWith(`${m.collection.category}:`))).toHaveLength(2);
 	});
-	it('has no line for what a kind is never in, and says when nothing is noted', async () => {
-		const top = lines(await card('/en/items/collection', 'Invented hall'));
-		expect(top.filter((l) => l.startsWith(`${m.collection.group}:`) || l.startsWith(`${m.collection.category}:`))).toEqual([]);
-		const alone = await card('/en/items/collection?page=2', 'Invented lamps', shown({ ...set, groups: [] }));
-		expect(lines(alone)).toContain(`${m.collection.group}: ${m.gap.unknown}`);
+	it('says once for a card that the condition of its rewards is not confirmed', async () => {
+		const card = cards(await openMain(list, reading), 'h2').get('Shore finds')!;
+		expect(lines(card).filter((l) => l === m.collection.grant)).toHaveLength(1);
+		const without = structuredClone(reading);
+		for (const e of without.entities) if (e.type === 'collection') e.rewards = null;
+		expect(lines(await openMain(list, without))).not.toContain(m.collection.grant);
 	});
-	it('says that the condition of a reward is not confirmed, only where there are rewards', async () => {
-		const last = await card('/en/items/collection?page=2', 'Invented lamps');
-		expect(lines(last).filter((l) => l === m.collection.grant)).toHaveLength(1);
-		expect(lines(await card('/en/items/collection', 'Invented hall'))).not.toContain(m.collection.grant);
+	it('is opened by a link to what is folded away, and only by one that is true', async () => {
+		const link = hrefs(await openMain('/en/items/104', reading)).find((h) => h.includes('#collection-'))!;
+		expect(link).toBe(`${list}?list=collection-902#collection-922`);
+		const page = await openMain(link.split('#')[0]!, reading);
+		expect(elements(page, 'details').filter((d) => 'open' in d.attributes).map((d) => headings(d, 'summary')[0])).toEqual(['Warm months (2)']);
+		expect(elements(page, 'h3').filter((h) => h.attributes.id === 'collection-922')).toHaveLength(1);
+		expect(hrefs(await openMain('/en/items/106', reading))).toContain(`${list}#collection-923`);
+		for (const wrong of ['collection-900', 'collection-922', 'collection-9', 'nothing'])
+			expect((await openPage(`${list}?list=${wrong}`, readerOf(reading))).status, wrong).toBe(404);
+	});
+	it('ends a page before it gets too long, and leads to the right one', async () => {
+		const many = Array.from({ length: 40 }, (_, i): WebCollection => ({ ...collections[0]!, id: String(1000 + i), groups: [to(i % 2 ? '991' : '993')] }));
+		const above = (['990', '992'] as const).flatMap((id): WebCollection[] => [
+			{ ...collections.at(-1)!, id, members: [] },
+			{ ...collections.at(-2)!, id: String(Number(id) + 1), categories: [to(id)], members: [] }
+		]);
+		const long = { ...reading, entities: [...reading.entities.filter((e) => e.type !== 'collection'), ...above, ...many, ...collections.filter((c) => c.id !== '923'), { ...collections[0]!, id: '1100', groups: [to('993')], items: [lamp] }] };
+		const counts: number[] = [];
+		for (let n = 1; n < 4; n++) {
+			const { status, body } = await openPage(`${list}?page=${n}`, readerOf(long));
+			if (status === 200) counts.push(elements(body, 'h2').filter((h) => h.attributes.id?.startsWith('collection-')).length);
+		}
+		expect(counts).toEqual([3]);
+		const longer = { ...long, entities: [...long.entities, ...many.map((c, i) => ({ ...c, id: String(1200 + i) }))] };
+		expect((await openPage(`${list}?page=2`, readerOf(longer))).status).toBe(200);
+		expect(hrefs(await openMain('/en/items/109', longer))).toContain(`${list}?list=collection-993&page=2#collection-1100`);
+		expect(elements(await openMain(`${list}?list=collection-993&page=2`, longer), 'h3').some((h) => h.attributes.id === 'collection-1100')).toBe(true);
 	});
 });

@@ -2,6 +2,7 @@ import type { Locale } from '../../contracts/locales.ts';
 import type { ConnectionGroup } from '../../contracts/quest-relations.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ClaimState } from '../../contracts/systems.ts';
+import { collectionAnchor } from '../../contracts/links.ts';
 import type { View } from '../../contracts/views.ts';
 import type {
 	Acquisition,
@@ -29,9 +30,11 @@ import type {
 import {
 	characterPage,
 	currencyLists,
+	collectionCards,
 	entityKey,
 	ERRANDS_PER_PAGE,
 	itemPage,
+	namedShopsFirst,
 	LINKS_PER_PAGE,
 	pagingOf,
 	placesOf,
@@ -41,7 +44,9 @@ import {
 	RELATIONS_PER_PAGE,
 	shopsWith,
 	slice,
-	sliceShops
+	sliceShops,
+	type CollectionCard,
+	type CollectionSpot
 } from './lists.ts';
 import { NO_FILTER, type ReadFilter } from '../../filters.ts';
 import { narrow, type Filter } from './narrow.ts';
@@ -65,7 +70,7 @@ export type PageTexts = {
 	/** Where the progressions named here are shown. */
 	places: Place[];
 	/** On which page of their list the collections named here are; only on that list. */
-	collections?: { id: string; page: number }[];
+	collections?: ({ id: string } & CollectionSpot)[];
 	/** IDs of what has a name that readers do not get. */
 	withheld: string[];
 	/** Withdrawn by an operator. `names`: IDs of what is named here without its name. `texts`: some of what this page shows in full. */
@@ -118,11 +123,11 @@ export type RelationGroup<Kind, Row> = {
 	paging: Paging;
 	rows: Row[];
 };
-/** What names the entity of a page elsewhere. `page`: of the list that shows it, if it has no page of its own. */
+/** What names the entity of a page elsewhere. `page`: of the list that shows it, if it has no page of its own, and `part` what to open there. */
 export type BacklinkGroups = {
 	backlinks: RelationGroup<
 		ReferenceKind,
-		{ ref: EntityRef; state: ClaimState | null; condition: ReferenceCondition | null; page: number | null }
+		{ ref: EntityRef; state: ClaimState | null; condition: ReferenceCondition | null; page: number | null; part?: string | null }
 	>[];
 	/** Of a merchant. `position` names the shop on that page of the list of all shops. */
 	shops: { position: number; offers: number; page: number }[];
@@ -131,6 +136,15 @@ export type CharacterPage = WebCharacter & BacklinkGroups;
 export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & {
 	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
 	uses: RelationGroup<ItemUse['use'], ItemUse>[];
+	/**
+	 * What its uses for crafting are made with. `recipes` and `buildings` count all of them, `rows` has those of the
+	 * uses on this page; `product`: the item of the use. null: this site has none of them.
+	 */
+	makes: {
+		recipes: number;
+		buildings: number;
+		rows: { ref: EntityRef; kind: 'recipe' | 'building'; product: string; state: ClaimState | null; condition: ReferenceCondition | null }[];
+	} | null;
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
@@ -165,7 +179,9 @@ export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage
 export type ListedShop = WebShop & { position: number };
 /** `aims`: the quests with an objective that names it. `festivalQuests`: those that are likely for this festival. */
 export type ShownProgression = WebProgression & { aims: Target[]; festivalQuests: FestivalQuest[] };
-export type ListRecord = WebCollection | ShownProgression | WebRecipe | ListedShop;
+/** `parts`: what stands inside it and has no card of its own. `open`: the address asks for it. */
+export type ListedCollection = WebCollection & { parts: ListedCollection[]; open: boolean };
+export type ListRecord = ListedCollection | ShownProgression | WebRecipe | ListedShop;
 
 /** What the ID in the address of a detail page stands for. */
 const DETAILS: Partial<Record<View['id'], EntityType>> = {
@@ -184,11 +200,6 @@ const DETAILS: Partial<Record<View['id'], EntityType>> = {
 /** Lists with a source so far; the items are in item-page.ts, the quests in quest-list.ts. The other views say that nothing is connected. */
 const LINKS: Partial<Record<View['id'], EntityType>> = {
 	G05: 'character'
-};
-const RECORDS: Partial<Record<View['id'], 'shop' | 'recipe' | 'collection'>> = {
-	G06: 'shop',
-	G07: 'recipe',
-	I03V: 'collection'
 };
 const PROGRESSION_VIEWS = new Set<View['id']>(['G08', 'G09', 'G10']);
 
@@ -257,6 +268,14 @@ async function readEntity(
 		entity = found as Exclude<WebEntity, WithDetail> | undefined;
 	}
 	if (!entity) return null;
+	if (entity.type === 'item' && entity.backlinks.some((b) => b.kind === 'collection' || b.kind === 'collection_reward')) {
+		// Their list has its own order, with groups inside other cards.
+		const { spots } = collectionCards(await source.collectionOutline());
+		entity.backlinks = entity.backlinks.map((b) => ({
+			...b,
+			rows: b.rows.map((row) => (row.ref.type === 'collection' ? { ...row, ...spots.get(row.ref.id) } : row))
+		}));
+	}
 	if (entity.type === 'character') {
 		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, list === 'quests' ? page : 1);
 		if (!quests) return null;
@@ -276,7 +295,7 @@ async function readEntity(
 }
 
 async function readShops(source: PageSource, locale: Locale, page: number, list: string | null, read: ReadFilter): Promise<PageContent | null> {
-	const outline = await source.shopOutline();
+	const outline = namedShopsFirst(await source.shopOutline());
 	const currencies = currencyLists(outline);
 	const selected = currencies.find((c) => c.key === list) ?? null;
 	if (list !== null && !selected) return null;
@@ -333,6 +352,27 @@ async function readRecipes(source: PageSource, locale: Locale, page: number, rea
 	return { kind: 'records', records, currencies: [], selected: null, filter, paging, texts };
 }
 
+/** `list`: the anchor of a group that is open. */
+async function readCollections(source: PageSource, locale: Locale, page: number, list: string | null): Promise<PageContent | null> {
+	const { pages, spots } = collectionCards(await source.collectionOutline());
+	const cards = pages[page - 1];
+	const open = list === null ? null : [...spots].find(([id, spot]) => spot.page === page && spot.part === id && collectionAnchor(id) === list)?.[0];
+	if (!cards || open === undefined) return null;
+	const idsOf = (card: CollectionCard): string[] => [card.id, ...card.parts.flatMap(idsOf)];
+	const refs = cards.flatMap(idsOf).map((id): EntityRef => ({ type: 'collection', id }));
+	const byId = new Map((await source.entities(refs)).map((e) => [e.id, e as WebCollection]));
+	const recordsOf = (some: CollectionCard[]): ListedCollection[] =>
+		some.flatMap(({ id, parts }) => {
+			const record = byId.get(id);
+			return record ? [{ ...record, parts: recordsOf(parts), open: id === open }] : [];
+		});
+	const records = recordsOf(cards);
+	const texts = await textsOf(source, [records, []], refs, locale);
+	const named = mentionsIn(records, []).refs;
+	texts.collections = [...spots].flatMap(([id, spot]) => (named.has(entityKey({ type: 'collection', id })) ? [{ id, ...spot }] : []));
+	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging: { page, pages: pages.length }, texts };
+}
+
 /**
  * Returns null when the ID is not published or the page does not exist. `list` says which of the
  * lists on a detail page `page` counts in; the other lists stay at their first page. `read` narrows a list
@@ -351,8 +391,9 @@ export async function readPage(
 		const type = DETAILS[view.id];
 		return type ? readEntity(source, { type, id: entityId }, locale, page, list) : null;
 	}
-	const recordType = RECORDS[view.id];
-	if (recordType === 'shop') return readShops(source, locale, page, list, read);
+	if (view.id === 'G06') return readShops(source, locale, page, list, read);
+
+	if (view.id === 'I03V') return readCollections(source, locale, page, list);
 
 	if (list !== null) return null;
 	const linkType = LINKS[view.id];
@@ -365,31 +406,15 @@ export async function readPage(
 		return { kind: 'links', refs, unnamed, notShown, withheld, filter: null, paging, texts };
 	}
 	if (view.id === 'G04') return readErrands(source, locale, page, read);
-	if (recordType === 'recipe') return readRecipes(source, locale, page, read);
+	if (view.id === 'G07') return readRecipes(source, locale, page, read);
 
-	let records: ListRecord[];
-	let paging: Paging | null;
-	if (recordType) {
-		const found = await source.records(recordType, (page - 1) * RECORDS_PER_PAGE, RECORDS_PER_PAGE);
-		records = found.rows;
-		paging = pagingOf(found.total, page, RECORDS_PER_PAGE);
-	} else {
-		const listed = PROGRESSION_VIEWS.has(view.id) && progressionLists(await source.progressions()).get(view.id);
-		if (!listed) return page === 1 ? { kind: 'not_connected' } : null;
-		const found = slice(listed, page, RECORDS_PER_PAGE);
-		records = found ? await shownProgressions(source, found.rows.map((p) => p.id)) : [];
-		paging = found && found.paging;
-	}
-	if (!paging) return null;
-	const own = records.flatMap((r) => (r.type === 'shop' ? [] : [{ type: r.type, id: r.id }]));
-	const texts = await textsOf(source, [records, []], own, locale);
-	if (recordType === 'collection') {
-		const named = mentionsIn(records, []).refs;
-		texts.collections = (await source.things('collection')).flatMap(({ id }, i) =>
-			named.has(entityKey({ type: 'collection', id })) ? [{ id, page: Math.floor(i / RECORDS_PER_PAGE) + 1 }] : []
-		);
-	}
-	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging, texts };
+	const listed = PROGRESSION_VIEWS.has(view.id) && progressionLists(await source.progressions()).get(view.id);
+	if (!listed) return page === 1 ? { kind: 'not_connected' } : null;
+	const found = slice(listed, page, RECORDS_PER_PAGE);
+	if (!found) return null;
+	const records = await shownProgressions(source, found.rows.map((p) => p.id));
+	const own = records.map(({ type, id }) => ({ type, id }));
+	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging: found.paging, texts: await textsOf(source, [records, []], own, locale) };
 }
 
 /** The invented data that the site shows without a store. */
