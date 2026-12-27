@@ -39,9 +39,11 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
-import { giverRef, namedRefs, targetRefs } from './named-refs.ts';
+import { giftXp, questCandidates, statusMessages } from './details-source.ts';
+import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
-import { claimed, itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
+import { claimed } from './claim-source.ts';
+import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
 const REFERENCE_STATES = ['resolved', 'unavailable', 'unresolved'] as const;
 const referenceState = oneOf(REFERENCE_STATES);
@@ -167,7 +169,8 @@ const characters = object({
 			like: giftRules,
 			dislike: giftRules
 		})
-	)
+	),
+	gift_xp: giftXp
 });
 
 /** The export's word for an objective type, and ours. */
@@ -261,7 +264,8 @@ const quests = object({
 	giver: nullable(key),
 	giver_id: nullable(id),
 	giver_ref: giverRef,
-	speaker_refs: namedRefs,
+	speaker_refs: speakerRefs,
+	...questCandidates,
 	states: optional(
 		object({
 			kind: oneOf(['unknown_code']),
@@ -378,6 +382,7 @@ const progressions = object({
 	character: nullable(key),
 	character_id: nullable(id),
 	holder_refs: namedRefs,
+	status_messages: statusMessages,
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */

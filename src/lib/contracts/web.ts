@@ -4,12 +4,13 @@
  * Every string in a record is an ID made of digits or a word of a closed list below. Text for
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
+import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 18;
+export const PROJECTION_VERSION = 19;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -198,6 +199,8 @@ export type WebCharacter = {
 	progressions: Target[];
 	/** The export says who speaks in the texts of quests. Absent: it does not, so nothing is known about this person either. */
 	speakersRead?: true;
+	/** null: the export has no value. Absent: it has no such field. */
+	giftXp?: GiftXp | null;
 };
 
 export const OBJECTIVE_KINDS = [
@@ -301,7 +304,7 @@ export type WebQuest = {
 	 * Who speaks in the texts of the quest, each once. Nothing about who gives it. One that is not known stays an entry.
 	 * Absent: the export has no such field.
 	 */
-	speakers?: Target[];
+	speakers?: Speaker[];
 	/** What the quest guides through, stage by stage. null: it is no guidance. Absent: the export has no such field. */
 	guideSteps?: GuideSteps | null;
 	/** Words about days. null: there are none. Absent: the export has no such field. */
@@ -310,7 +313,7 @@ export type WebQuest = {
 	relations?: StatedRelation[];
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
-};
+} & QuestCandidates;
 
 export type WebRecipe = {
 	type: 'recipe';
@@ -343,6 +346,8 @@ export type WebProgression = {
 	character: Target | { state: 'several' };
 	/** Who the settings for gifts name for it: people and things. Absent: the export has no such field. */
 	holders?: Target[];
+	/** Texts about a state by level. null: the export has none. Absent: it has no such field. */
+	stateTexts?: StateTexts | null;
 	levels: ProgressionLevel[];
 	/** Only of a festival, and only if the export describes it. */
 	festival?: Festival;

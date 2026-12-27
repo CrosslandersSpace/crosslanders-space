@@ -2,14 +2,10 @@
 import { DIFFERENCES, PLACE_KINDS } from '../../src/lib/contracts/guidance.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
-import { count, id, ignored, key, list, nullable, object, oneOf, type Decoded, type Decoder } from './decode.ts';
-import { Rejected } from './problems.ts';
-import { claimed, entry, thing } from './systems-source.ts';
+import { count, flag, id, ignored, key, list, nullable, object, oneOf, type Decoded, type Decoder } from './decode.ts';
+import { claimed, thing } from './claim-source.ts';
+import { entry } from './systems-source.ts';
 
-const flag: Decoder<boolean> = (v, at, ctx) => {
-	if (typeof v !== 'boolean') throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
-	return v;
-};
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
 const nothingYet: Decoder<null> = (v, at, ctx) => {
 	if (v !== null) ctx.problems.hold('unknown_value', at);

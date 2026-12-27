@@ -6,6 +6,7 @@ import type {
 	TextRow,
 	WebProjection
 } from '../../contracts/web.ts';
+import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
@@ -49,7 +50,7 @@ export const sample: WebProjection = {
 		{
 			type: 'item',
 			id: '1',
-			systems: sampleSystems['1'],
+			systems: { ...sampleSystems['1'], dye: sampleDyes['1'] },
 			maxStack: amount(50),
 			classification: [],
 			acquisition: [],
@@ -69,7 +70,7 @@ export const sample: WebProjection = {
 		{
 			type: 'item',
 			id: '2',
-			systems: sampleSystems['2'],
+			systems: { ...sampleSystems['2'], dye: sampleDyes['2'] },
 			maxStack: unknown,
 			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }],
 			acquisition: [
@@ -147,7 +148,8 @@ export const sample: WebProjection = {
 				{ preference: 'like', direct: [], candidates: [to('item', '1'), { state: 'unavailable' }], conditional: true, tags: null }
 			],
 			progressions: [to('progression', '8')],
-			speakersRead: true
+			speakersRead: true,
+			giftXp: sampleGiftXp
 		},
 		{
 			type: 'quest',
@@ -158,6 +160,7 @@ export const sample: WebProjection = {
 			repeatRule: 'unknown',
 			errandGroup: { state: 'resolved', label: 2 },
 			speakers: [to('character', '3'), { state: 'unresolved' }],
+			...sampleCandidates,
 			objectives: [
 				{ position: 0, stage: 0, order: 1, kind: 'harvest', targetTags: [], targetMatches: null, hintArgs: [{ state: 'resolved', basis: 'inferred', ref: { type: 'item', id: '1' } }], things: null, numbers: null, target: to('item', '1'), level: null, quantity: amount(6) },
 				{ position: 1, stage: 1, order: 1, kind: 'unknown', targetTags: [{ role: 'any', state: 'resolved', label: 1 }, { role: 'any', state: 'resolved', label: 2 }], targetMatches: [], hintArgs: [{ state: 'several' }], things: null, numbers: null, target: { state: 'unresolved' }, level: null, quantity: unknown }
@@ -255,6 +258,7 @@ export const sample: WebProjection = {
 			id: '9',
 			progressionKind: 'guild',
 			character: { state: 'not_given' },
+			stateTexts: sampleStateTexts,
 			levels: [{ level: 1, points: amount(5), rewards: null, unlocks: [], quests: [] }]
 		},
 		{
@@ -322,7 +326,8 @@ export const sample: WebProjection = {
 		{ label: 1, locale: 'en', text: 'Sample grade' },
 		{ label: 1, locale: 'ja', text: 'サンプル等級' },
 		{ label: 2, locale: 'en', text: 'Sample kind' },
-		{ label: 2, locale: 'ja', text: 'サンプル分類' }
+		{ label: 2, locale: 'ja', text: 'サンプル分類' },
+		...sampleDetailLabels
 	],
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: []

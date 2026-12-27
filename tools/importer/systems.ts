@@ -1,4 +1,5 @@
 /** Game systems: from source records to web records. Like `project.ts`, it writes out every field. */
+import type { Dye } from '../../src/lib/contracts/details.ts';
 import {
 	type Building,
 	type Claim,
@@ -18,12 +19,14 @@ import {
 	type EntityType
 } from '../../src/lib/contracts/web.ts';
 import { claimReader, type ReferenceState, type Resolver } from './claims.ts';
+import type { DyeSource } from './details-source.ts';
 import { Rejected } from './problems.ts';
 import type { ItemSystemsSource, SystemRecords } from './systems-source.ts';
 
 export function projectSystems(
 	source: SystemRecords,
-	resolver: Resolver
+	resolver: Resolver,
+	dye: (list: DyeSource) => Dye[]
 ): {
 	item: (id: number, own: ItemSystemsSource) => ItemSystems | undefined;
 	festival: (progression: number) => Festival | undefined;
@@ -238,7 +241,8 @@ export function projectSystems(
 				house: own.house && house(own.house, at('house')),
 				resource: resource(id),
 				harvestSource: harvestSource(id),
-				offering: offering(id)
+				offering: offering(id),
+				dye: own.dye && dye(own.dye)
 			};
 			const present = Object.entries(found).filter(([, value]) => value !== undefined);
 			return present.length > 0 ? (Object.fromEntries(present) as ItemSystems) : undefined;

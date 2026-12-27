@@ -2,6 +2,7 @@
  * What the website may know about systems of the game: buildings, placement, festivals, gathering,
  * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
+import type { Dye } from './details.ts';
 import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
 
 /** With a value. A candidate is not proven; in a conflict the game files disagree. */
@@ -38,7 +39,16 @@ export const CLAIM_REASONS = [
 	'condition_types_not_understood',
 	'no_condition',
 	'no_movement_value_per_mount_in_files',
-	'completion_reference_unresolved'
+	'completion_reference_unresolved',
+	'no_dye_settings_in_client_config',
+	'no_default_dye_in_client_config',
+	'tagged_no_dye',
+	'default_dye_without_accepted_dyes',
+	'selection_rule_not_in_config',
+	'recipe_reward_label_without_recipe_reference',
+	'listed_by_progression_level_condition_unconfirmed',
+	'name_label_only_repeat_rule_unconfirmed',
+	'period_label_only_refresh_time_unknown'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -146,6 +156,7 @@ export type ItemSystems = {
 	resource?: Resource;
 	harvestSource?: HarvestSource;
 	offering?: Offering;
+	dye?: Dye[];
 };
 export const ITEM_SYSTEMS = [
 	'building',
@@ -156,7 +167,8 @@ export const ITEM_SYSTEMS = [
 	'house',
 	'resource',
 	'harvestSource',
-	'offering'
+	'offering',
+	'dye'
 ] as const satisfies readonly (keyof ItemSystems)[];
 
 /** What a progression of a festival is for. There are no dates in the export. */
