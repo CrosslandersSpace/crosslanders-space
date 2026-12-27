@@ -156,7 +156,7 @@ export type ErrandList = {
 	errands: {
 		ref: EntityRef;
 		questKind: WebQuest['questKind'];
-		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>[];
+		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named'>[];
 		rewards: Slot[][];
 	}[];
 };

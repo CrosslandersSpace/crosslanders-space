@@ -10,7 +10,7 @@
 	let {
 		objective: o,
 		page
-	}: { objective: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>; page: PageContext } = $props();
+	}: { objective: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named'>; page: PageContext } = $props();
 	const m = $derived(page.m);
 </script>
 

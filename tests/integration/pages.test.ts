@@ -130,7 +130,14 @@ function large(): WebProjection {
 		questKind: kinds[i % 4]!,
 		errandGroup: groups[i % 5]!,
 		giver: i % 9 === 0 ? gaps[i % 3]! : to('character', 3),
-		objectives: quest.objectives.map((o) => ({ ...o, targetMatches: i === 0 ? [...items, gaps[0]!] : o.targetMatches }))
+		objectives: quest.objectives.map((o) => ({
+			...o,
+			named: [
+				{ as: 'counterpart', target: items[i % 2]! },
+				{ as: 'handed_out', target: items[i % 3]!, ...(i % 4 === 0 && { listed: true as const }) },
+				{ as: 'counterpart', target: gaps[i % 3]! }
+			],
+			targetMatches: i === 0 ? [...items, gaps[0]!] : o.targetMatches }))
 	}));
 	const things = many(130, (i): WebItem => ({
 		...item,

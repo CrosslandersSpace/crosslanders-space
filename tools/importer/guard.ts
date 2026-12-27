@@ -27,6 +27,7 @@ const WORDS = new Set<string>([
 	...web.THING_SLOTS,
 	...web.THING_RELATIONS,
 	...web.NUMBER_SLOTS,
+	...web.NAMED_AS,
 	...web.QUEST_KINDS,
 	...QUEST_RELATION_KINDS,
 	...CALENDAR_EXPRESSIONS,

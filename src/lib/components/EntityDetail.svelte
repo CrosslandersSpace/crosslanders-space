@@ -344,7 +344,7 @@
 						{#if kind === 'building'}· {m.item.building}{/if}
 						{#if condition?.kind === 'choice'}
 							· {m.amongOptions(condition.options)}
-						{:else if condition && !(sharedTags && condition.kind === 'condition' && condition.tags?.length)}
+						{:else if condition && 'tags' in condition && !(sharedTags && condition.kind === 'condition' && condition.tags?.length)}
 							{#if condition.kind === 'target'}({m.conditional}){:else if !condition.tags?.length}· {m.condition}{/if}
 							<Tags tags={condition.tags} inline {page} />
 						{/if}

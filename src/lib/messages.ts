@@ -215,8 +215,12 @@ const en = {
 		collection_reward: 'Reward of these collections',
 		guild_role: 'Named for these guild roles',
 		sale: 'Received for selling these items',
-		festival_quest: 'Likely quests of this festival'
+		festival_quest: 'Likely quests of this festival',
+		quest_counterpart: 'Used in the objectives of these quests',
+		quest_handed_out: 'May be handed out during these quests'
 	},
+	/** What the settings of an objective name beside its target. The second is possible and not promised. */
+	namedAs: { counterpart: 'With or at', handed_out: 'May be handed out here' },
 	amongOptions: (n: number) => `one of ${n} options`,
 	/** Above recipes that ask for a condition and not for one item. */
 	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
@@ -551,8 +555,11 @@ const ja: Messages = {
 		collection_reward: '報酬になっているコレクション',
 		guild_role: '指定されているギルドの役職',
 		sale: '売却すると受け取れるアイテム',
-		festival_quest: 'この祭典のものと推定されるクエスト'
+		festival_quest: 'この祭典のものと推定されるクエスト',
+		quest_counterpart: '目標で使う、または訪れるクエスト',
+		quest_handed_out: '途中で渡される可能性があるクエスト'
 	},
+	namedAs: { counterpart: '対象のもの・場所', handed_out: 'ここで渡される可能性があるもの' },
 	amongOptions: (n) => `${n}種類のうちのひとつ`,
 	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	recipesShare: 'ここに示すレシピは、すべて次の条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています',
