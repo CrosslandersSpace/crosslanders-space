@@ -177,6 +177,21 @@ it('an unfinished translation alone hides only itself', async () => {
 	expect(shown(projection, 'de')).toBe('Reedy Signpost');
 });
 
+it('tells an empty text, a missing one and one that is the same as in English apart', async () => {
+	const named = async (de: string | null) => {
+		const { report, projection } = await load((f) => {
+			name(f, { en: 'Reedy Signpost', de: de ?? '', ja: '葦の道しるべ' });
+			if (de === null) f.datasets['localization/de'] = f.datasets['localization/de']!.filter((t) => t.id !== 12 || t.field !== 'name');
+		});
+		const row = [...inLocale(projection.texts, 'de', textKey).values()].find((t) => t.ref.type === 'item' && t.ref.id === '12' && t.field === 'name');
+		return { empty: report.withheldTexts.empty ?? 0, text: row?.text, fallback: row?.fallback };
+	};
+	expect(await named('')).toEqual({ empty: 1, text: 'Reedy Signpost', fallback: 'en' });
+	expect(await named(null)).toEqual({ empty: 0, text: 'Reedy Signpost', fallback: 'en' });
+	// Nobody can tell whether it was translated, so it stays a text of its language.
+	expect(await named('Reedy Signpost')).toEqual({ empty: 0, text: 'Reedy Signpost', fallback: null });
+});
+
 it.each(['Temple', 'A temporary lamp', 'High temperature', 'Temp for hire', 'TEMP FOR HIRE', 'TEMPLE FOR ALL', 'TEMP PLACEHOLDERS', 'TEMPERATURE', 'CONTEMP FOR X', 'Tempo'])(
 	'the ordinary words "%s" are shown in every language',
 	async (text) => {
