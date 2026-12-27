@@ -21,7 +21,7 @@ import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fi
 import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
 
 const isErrand = (e: WebEntity) => e.type === 'quest' && e.errandGroup !== null;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } };
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const css = read('src/app.css');

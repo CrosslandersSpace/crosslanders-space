@@ -7,7 +7,7 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const found = async (query: string, projection?: WebProjection) => {
-	const list = elements(await openMain(`/en/items${query}`, projection), 'ul').find((u) => u.attributes.class === 'results');
+	const list = elements(await openMain(`/en/items${query}`, projection), 'ul').find((u) => u.attributes.class === 'results' && !u.attributes['data-part']);
 	return list ? elements(list, 'li').filter((l) => l.parent === list).map((l) => textOf(elements(l, 'a')[0]!)) : [];
 };
 

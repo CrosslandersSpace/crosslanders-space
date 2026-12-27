@@ -4,6 +4,7 @@
 	import { collectionAnchor, shopAnchor } from '../contracts/links.ts';
 	import { listMarks, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import CollectionPlace from './CollectionPlace.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import RecordOpen from './RecordOpen.svelte';
@@ -56,6 +57,7 @@
 		{/if}
 	{:else}
 		<h2 id={collectionAnchor(record.id)}><GameText word={page.wordOf(record)} {page} /></h2>
+		<CollectionPlace collection={record} {page} />
 		<h3>{m.contents}</h3>
 		<ul class="links">
 			{#each record.items ?? record.members ?? [] as target, i (i)}
@@ -72,6 +74,7 @@
 		{/if}
 		{#if record.rewards}
 			<h3>{m.rewards}</h3>
+			{#if record.grantCondition === 'not_given'}<p class="unknown">{m.collection.grant}</p>{/if}
 			<Slots
 				slots={record.rewards.map((r) => ({ kind: 'target', conditional: false, tags: null, ...r }))}
 				{page}

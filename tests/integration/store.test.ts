@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { sampleGuidance } from '../../src/lib/server/read-model/sample-guidance.ts';
-import { referencesOf } from '../../src/lib/contracts/references.ts';
+import { REFERENCE_KINDS, referencesOf } from '../../src/lib/contracts/references.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { searchKey } from '../../tools/importer/search-key.ts';
 import {
@@ -404,7 +404,7 @@ describe('access', () => {
 	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'reference', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
 	const OPS = ['active_release', 'import_event', 'release', 'text_state'].map((t) => `ops.${t}`);
 	const MATRIX: Record<Role, { read: string[]; execute: string[] }> = {
-		anon: { read: GAME, execute: ['game.release_mark', 'game.release_state', 'game.visible_release'] },
+		anon: { read: GAME, execute: ['game.has_withdrawals', 'game.is_not_shown', 'game.not_shown_in', 'game.release_mark', 'game.release_state', 'game.rights_generation', 'game.texts_not_shown', 'game.visible_release'] },
 		space_importer: {
 			read: [...GAME, ...OPS],
 			execute: [
@@ -413,10 +413,10 @@ describe('access', () => {
 			]
 		},
 		space_operator: {
-			read: [...GAME, ...OPS],
+			read: [...GAME, ...OPS, 'ops.withdrawal'],
 			execute: [
-				'ops.approve_release', 'ops.held_rows', 'ops.publish_release', 'ops.release_to_return_to', 'ops.remove_release',
-				'ops.rollback_release', 'ops.withdraw_release'
+				'ops.approve_release', 'ops.held_rows', 'ops.lift_withdrawal', 'ops.publish_release', 'ops.release_to_return_to', 'ops.remove_release',
+				'ops.rollback_release', 'ops.withdraw_record', 'ops.withdraw_release'
 			]
 		}
 	};
@@ -466,9 +466,10 @@ describe('access', () => {
 		expect(await rows('select from game.entity where release_id = $1', [hidden.release])).toEqual([]);
 
 		for (const sql of [
-			...[...OPS, 'staging.row'].map((t) => `select from ${t}`),
+			...[...OPS, 'ops.withdrawal', 'staging.row'].map((t) => `select from ${t}`),
 			...GAME.flatMap((t) => [`delete from ${t}`, `insert into ${t} default values`, `update ${t} set release_id = 1`]),
 			`select ops.withdraw_release(${release}, 'x')`,
+			`select ops.withdraw_record('item', '11', null, null, null, 'a reason')`,
 			`select ops.activate_preview(${hidden.release}, 1)`,
 			`select ops.publish_release(${hidden.release}, 1)`
 		])
@@ -499,7 +500,7 @@ describe('the schema', () => {
 		const lists = await rows<{ definition: string }>(
 			`select pg_get_constraintdef(oid) as definition from pg_constraint where contype = 'c'`
 		);
-		for (const all of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES]) {
+		for (const all of [web.QUEST_KINDS, web.TEXT_PARTS, web.TEXT_STATES, web.DISPLAY_STATES, REFERENCE_KINDS]) {
 			const words = all;
 			expect(
 				lists.some(({ definition }) => {

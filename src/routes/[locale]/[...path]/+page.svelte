@@ -70,7 +70,7 @@
 		pageContext(
 			data.locale,
 			m,
-			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] } : content.texts,
+			content.kind === 'not_connected' ? { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } } : content.texts,
 			back,
 			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
@@ -104,6 +104,7 @@
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
+		{#if content.texts.notShown.texts}<p class="note">{m.notShown.texts}</p>{/if}
 		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
@@ -150,6 +151,7 @@
 					{/each}
 				</ul>
 				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+				{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />

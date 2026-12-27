@@ -53,16 +53,17 @@ export async function readResults(
 	source: PageSource,
 	query: Omit<NameQuery, 'locale' | 'offset' | 'limit'> | null,
 	locale: Locale,
-	place: Place
+	place: Place,
+	size = RESULTS_PER_PAGE
 ): Promise<Pick<ResultPage, 'total' | 'results' | 'paging' | 'release' | 'restarted'> | null> {
 	const { release } = source.search;
 	// In another release everything can be on another page: going on would repeat or skip results.
 	const restarted = query !== null && place.page > 1 && place.release !== null && place.release !== release;
 	const page = restarted ? 1 : place.page;
 	const { total, hits }: Found = query
-		? await source.search.find({ ...query, locale, offset: (page - 1) * RESULTS_PER_PAGE, limit: RESULTS_PER_PAGE })
+		? await source.search.find({ ...query, locale, offset: (page - 1) * size, limit: size })
 		: { total: 0, hits: [] };
-	const pages = Math.max(1, Math.ceil(total / RESULTS_PER_PAGE));
+	const pages = Math.max(1, Math.ceil(total / size));
 	if (page > pages) return null;
 	const facts = new Map((await source.resultFacts(hits.map((h) => h.ref))).map((f) => [entityKey(f.ref), f]));
 	return {

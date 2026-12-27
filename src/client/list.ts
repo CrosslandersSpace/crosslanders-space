@@ -1,4 +1,4 @@
-import { keyOf, type Field, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
+import { keyOf, type Field, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
 import { answersOf } from '../lib/records/overview.ts';
 import { element, find, problemOf, say, shareWords, takeBack, wordsOf, type Own } from './page.ts';
 
@@ -7,17 +7,33 @@ const AXES: RecordAxis[] = ['obtained', 'owned'];
 
 /** What is noted about each thing of a list, and the same note for many of them at once. */
 export function connectList(root: HTMLDetailsElement, own: Own) {
-	const { m, store, records, show, onShow } = own;
-	const rows = [...document.querySelectorAll<HTMLElement>('[data-record]')].map((place, i) => {
+	const { m, store, records, show, onShow, onListed } = own;
+	let number = 0;
+	const rowOf = (place: HTMLElement) => {
 		const [type, id] = place.dataset.record!.split(':') as [RecordRef['type'], string];
-		const box = element('input', { type: 'checkbox', id: `select-${i}` });
+		const box = element('input', { type: 'checkbox', id: `select-${number++}` });
 		const name = place.closest('li')?.querySelector('a')?.textContent?.trim() || m.number(id);
 		box.setAttribute('aria-label', m.many.selectOne(name));
 		const choice = element('label', { htmlFor: box.id, className: 'choice', hidden: true }, box, m.many.select);
 		const words = element('span');
 		place.append(words, choice);
 		return { place, ref: { type, id } as RecordRef, box, choice, words };
-	});
+	};
+	const made = new Map<HTMLElement, ReturnType<typeof rowOf>>();
+	/** Of the list that is shown: the search has one of all results and one that is narrowed. */
+	let rows: ReturnType<typeof rowOf>[] = [];
+	const readRows = () => {
+		const places = [...document.querySelectorAll<HTMLElement>('[data-record]')].filter((place) => !place.closest('[data-part][hidden]'));
+		const chosen = new Set(rows.filter((r) => r.box.checked).map((r) => keyOf(r.ref)));
+		for (const place of made.keys()) if (!place.isConnected) made.delete(place);
+		rows = places.map((place) => {
+			const row = made.get(place) ?? rowOf(place);
+			made.set(place, row);
+			return row;
+		});
+		for (const { ref, box } of rows) box.checked = chosen.has(keyOf(ref));
+	};
+	readRows();
 	/** Of each collection. The same thing can be in it more than once. */
 	const shares = [...document.querySelectorAll<HTMLElement>('[data-share]')].map((place) => ({
 		place,
@@ -25,9 +41,12 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 		uncounted: Number(place.dataset.uncounted),
 		things: rows.filter((r) => place.parentElement!.contains(r.place)).map((r) => r.ref)
 	}));
-	onShow((all) => {
+	const describe = (all: OwnRecord[]) => {
 		const known = new Map(all.map((r) => [keyOf(r), r]));
 		for (const { ref, words } of rows) words.textContent = wordsOf(m, known.get(keyOf(ref)));
+	};
+	onShow((all) => {
+		describe(all);
 		for (const { place, things, whole, uncounted } of shares) {
 			const answers = AXES.map((axis) => ({ axis, answers: answersOf(all, axis, things) })).filter((a) => a.answers.yes + a.answers.no > 0);
 			const lines = [...answers.map((a) => shareWords(m, a.axis, a.answers, whole)), ...(uncounted > 0 ? [m.notCounted(uncounted)] : [])];
@@ -52,11 +71,15 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 		for (const { choice } of rows) choice.hidden = !root.open;
 	};
 	root.addEventListener('toggle', openRows);
-	for (const { box } of rows) box.addEventListener('change', tell);
+	document.addEventListener('change', ({ target }) => rows.some((r) => r.box === target) && tell());
 	find(root, 'all').addEventListener('click', () => select(true));
 	find(root, 'none').addEventListener('click', () => select(false));
-	openRows();
-	tell();
+	onListed(() => {
+		readRows();
+		describe(records());
+		openRows();
+		tell();
+	});
 
 	let back: Step[] = [];
 	form.addEventListener('submit', async (event) => {

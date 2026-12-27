@@ -23,6 +23,19 @@ describe('G08 homes and building', () => {
 		expect(await found('q=clay&by=material_condition')).toEqual(['Reed hut']);
 		expect(await found('kind=decor_category:seats')).toEqual(['Reed hut']);
 	});
+	it('I02V-T: the page of a material leads to what is built with it, and says when it only meets a condition', async () => {
+		for (const locale of ['en', 'ja'] as const) {
+			const { backlinks, buildingConditions } = MESSAGES[locale];
+			for (const [id, only] of [['101', false], ['102', true]] as const) {
+				const page = await openMain(`/${locale}/items/${id}`);
+				expect(words(page)).toContain(`${backlinks.building} (1)`);
+				expect(hrefs(page)).toContain(`/${locale}/items/111`);
+				expect(words(page).includes(buildingConditions), id).toBe(only);
+			}
+			// What nothing is known about gives no link, and neither does the price of a house.
+			for (const id of ['108', '112']) expect(words(await openMain(`/${locale}/items/${id}`))).not.toContain(backlinks.building);
+		}
+	});
 	it('G08-T: a number of the game files says what it is of, and is no limit on a plot', async () => {
 		const houses = await openMain('/en/guide/living?list=houses');
 		expect(words(houses)).toContain(`${m.systems.houseNumber}: 2`);

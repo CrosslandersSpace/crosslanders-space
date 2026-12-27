@@ -1,4 +1,5 @@
 import type { Locale } from '../../contracts/locales.ts';
+import type { SearchType } from '../../search-address.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
@@ -54,8 +55,8 @@ export type EntityFacts = {
 	ref: EntityRef;
 	/** A quest that is in an errand list. */
 	errand: boolean;
-	/** What a recipe makes. */
-	output: EntityRef | null;
+	/** What a recipe makes. `not_shown`: something that is withdrawn. */
+	output: EntityRef | 'not_shown' | null;
 };
 /** What a line of a search result says besides the name. Whole records can be very long. */
 export type ResultFacts = {
@@ -84,7 +85,10 @@ export type ShopOutline = { position: number; currencies: Target[]; stock: { len
 /** `own`: all their texts. `named`: only their names. */
 export type WordsWanted = { own: EntityRef[]; named: EntityRef[]; labels: number[]; kinds: string[] };
 /** Each text in the first language that has it: see `languagesFor`. In any order. */
-export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds' | 'withheld'>;
+export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds' | 'withheld'> & {
+	/** Things with a text that is withdrawn. `name`: their name is, or what they are called by. */
+	notShown: { id: string; name: boolean }[];
+};
 
 /**
  * What the pages are made from. Everything one source returns is from one release, in the order of
@@ -101,18 +105,22 @@ export interface PageSource {
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;
 	facts(refs: EntityRef[]): Promise<EntityFacts[]>;
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;
-	/** `total` counts all that fit, `named` those with a name in any language: they come first in `ids`, which are one page. `withheld`: those whose name is withheld, which are not among them. */
+	/** `total` counts all that fit, `named` those with a name in any language: they come first in `ids`, which are one page. `withheld`: those whose name is withheld, which are not among them. `notShown`: all without a name because theirs is withdrawn; they are in `ids`, at the end. */
 	names(
 		/** `ids`: only these. */
 		filter: { type: EntityRef['type']; questKind?: WebQuest['questKind']; giver?: string; ids?: string[] },
 		locale: Locale,
 		offset: number,
 		limit: number
-	): Promise<{ total: number; named: number; withheld: number; ids: string[] }>;
+	): Promise<{ total: number; named: number; withheld: number; ids: string[]; notShown: string[] }>;
+	/** The release has this record, and an operator has withdrawn it. It is left out of every other answer. */
+	notShown(ref: EntityRef): Promise<boolean>;
 	/** All of a type, with or without a name. */
 	count(type: EntityRef['type']): Promise<number>;
 	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
+	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
+	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
 	questOutline(): Promise<QuestOutline>;
 	records<T extends RecordType>(type: T, offset: number, limit: number): Promise<Cut<Extract<WebEntity, { type: T }>>>;
 	progressions(): Promise<ProgressionOutline[]>;

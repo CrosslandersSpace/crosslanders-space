@@ -20,6 +20,8 @@ import {
 } from '../../tools/importer/store.ts';
 import { input } from '../fixtures/large.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
+import { whole as record } from '../fixtures/withdrawn.ts';
+import { liftWithdrawal, withdrawRecord } from '../../tools/importer/withdrawals.ts';
 import { connectAs, emptyDatabase, loginFor, NATIVE, openDatabase, type Role, type TestDatabase } from '../fixtures/database.ts';
 
 const connectAsClient = async (connectionString: string) => {
@@ -218,6 +220,43 @@ describe.skipIf(!NATIVE)('with parallel connections (needs a server in TEST_POST
 			expect(await withdrawn).toEqual({ won: [undefined], lost: [] });
 			expect(await readPointer(db, 'public')).toEqual({ release: null, generation: '2' });
 			expect(await page()).toBe('withdrawn');
+		}, 60_000);
+	});
+
+	describe('a record that is withdrawn while a release is loaded', () => {
+		const marked = async () =>
+			(await db.query<{ release: string }>(`select release_id::text as release from game.entity where withdrawn order by release_id`)).rows.map((r) => r.release);
+
+		it('is withdrawn in the new release too, whichever of the two is finished first', async () => {
+			const [old] = await approved('1.0');
+			const [importer, operator] = [await session('space_importer'), await session('space_operator')];
+			await operator.exec('begin');
+			const number = await withdrawRecord(operator, record('item', '1'), 'a test');
+			const late = loadRelease(importer, input(version('1.1')));
+			late.catch(() => {});
+			await waiting(1);
+			await operator.exec('commit');
+			const second = (await late).release;
+			expect(await marked()).toEqual([old, second]);
+			await liftWithdrawal(operator, number, 'a test');
+			expect(await marked()).toEqual([]);
+
+			let withdrawal: Promise<string> | undefined;
+			const loading: Database = {
+				query: async <Row>(sql: string, parameters?: unknown[]) => {
+					if (!sql.includes('promote_release')) return importer.query<Row>(sql, parameters);
+					await importer.exec('begin');
+					const done = await importer.query<Row>(sql, parameters);
+					withdrawal = withdrawRecord(operator, record('item', '1'), 'a test');
+					withdrawal.catch(() => {});
+					await waiting(1);
+					await importer.exec('commit');
+					await withdrawal;
+					return done;
+				}
+			};
+			const third = (await loadRelease(loading, input(version('1.2')))).release;
+			expect(await marked()).toEqual([old, second, third]);
 		}, 60_000);
 	});
 

@@ -34,6 +34,8 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 	const named = unique([...terms, ...blocks.flatMap((b) => (b.kind === 'quest_connection' ? [b.from, b.to] : []))]);
 	// `facts` would leave out what there is nothing to know about.
 	const known = new Set([...records.keys(), ...(await source.resultFacts(named)).map((f) => entityKey(f.ref))]);
+	const withdrawn = new Set<string>();
+	for (const ref of named) if (!known.has(entityKey(ref)) && (await source.notShown(ref))) withdrawn.add(entityKey(ref));
 	const values = new Map(
 		facts.flatMap((f) => {
 			const record = records.get(entityKey(f.about));
@@ -46,7 +48,8 @@ async function recordsOf(source: PageSource, blocks: Block[], terms: EntityRef[]
 	return {
 		factOf: (f: FactRef) => values.get(factKey(f)),
 		labelWords,
-		targetOf: (ref: EntityRef): Target => (known.has(entityKey(ref)) ? { state: 'resolved', ref } : { state: 'unresolved' })
+		targetOf: (ref: EntityRef): Target =>
+			known.has(entityKey(ref)) ? { state: 'resolved', ref } : { state: withdrawn.has(entityKey(ref)) ? 'not_shown' : 'unresolved' }
 	};
 }
 type Records = Awaited<ReturnType<typeof recordsOf>>;

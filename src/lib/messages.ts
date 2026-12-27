@@ -27,6 +27,14 @@ const en = {
 	noInformation: 'No confirmed information. This does not mean there is none.',
 	notFound: 'No published information was found for this address.',
 	failed: 'This page cannot be shown right now.',
+	/** Withdrawn by an operator. That is neither "not confirmed" nor a statement about the game, and no reason is given. */
+	notShown: {
+		title: 'Currently not shown',
+		page: 'This site currently does not show this information. That does not mean that it does not exist or is not confirmed.',
+		name: (id: string) => `Name currently not shown (number ${id} on this site)`,
+		names: (n: number) => `Name currently not shown, at the end of the list: ${n}`,
+		texts: 'Some of the texts for this page are currently not shown. That does not mean that there are none.'
+	},
 	/** Headings of the error pages. */
 	failure: { notFound: 'Page not found', failed: 'Page not available', noData: 'No game data available' },
 	/** Why there is no game data at all. */
@@ -147,6 +155,13 @@ const en = {
 	giftAcceptNote:
 		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
+	/** Words of this site: the export has only codes. */
+	collection: {
+		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
+		group: 'Group',
+		category: 'Category',
+		grant: 'When this reward is given is not confirmed.'
+	},
 	contents: 'Contents',
 	/** In the hint; the two sentences below are said once for all of them. */
 	incompleteMark: 'incomplete',
@@ -173,6 +188,7 @@ const en = {
 		narrative_transition: questsEn.relation.narrative_transition.to,
 		unknown_relation: questsEn.relation.unknown.to,
 		recipe: 'Material in these recipes',
+		building: 'Material for these buildings',
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
@@ -183,6 +199,7 @@ const en = {
 	amongOptions: (n: number) => `one of ${n} options`,
 	/** Above recipes that ask for a condition and not for one item. */
 	recipeConditions: 'Where a condition follows, the recipe takes anything that meets it. This item is listed as one that does.',
+	buildingConditions: 'Where a condition follows, the building takes anything that meets it. This item is listed as one that does.',
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
@@ -214,7 +231,8 @@ const en = {
 		unresolved: 'Not confirmed',
 		several: 'one of several',
 		not_given: 'not stated',
-		unknown: 'Not confirmed'
+		unknown: 'Not confirmed',
+		not_shown: 'currently not shown'
 	},
 	objectiveKind: {
 		harvest: 'Gather',
@@ -332,6 +350,13 @@ const ja: Messages = {
 	noInformation: '確認できた情報がありません。「存在しない」という意味ではありません。',
 	notFound: 'このアドレスで公開されている情報は見つかりませんでした。',
 	failed: '現在このページを表示できません。',
+	notShown: {
+		title: '現在は表示していません',
+		page: 'この情報は、現在このサイトでは表示していません。「存在しない」「未確認」という意味ではありません。',
+		name: (id) => `名称は現在表示していません(サイト内番号 ${id})`,
+		names: (n) => `名称を現在表示していないもの(一覧の最後): ${n}件`,
+		texts: 'このページの文言の一部は、現在表示していません。「文言が存在しない」という意味ではありません。'
+	},
 	failure: { notFound: 'ページが見つかりません', failed: 'ページを表示できません', noData: 'ゲームデータを表示できません' },
 	outage: {
 		none: 'ゲームデータはまだ公開されていません。',
@@ -446,6 +471,12 @@ const ja: Messages = {
 	giftAcceptNote:
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
+	collection: {
+		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
+		group: 'グループ',
+		category: 'カテゴリ',
+		grant: 'この報酬を受け取れる条件は未確認です。'
+	},
 	contents: '内容',
 	incompleteMark: '未完成',
 	inferredMark: '推定',
@@ -468,6 +499,7 @@ const ja: Messages = {
 		narrative_transition: questsJa.relation.narrative_transition.to,
 		unknown_relation: questsJa.relation.unknown.to,
 		recipe: '材料に使うレシピ',
+		building: '材料に使う建築物',
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',
@@ -477,6 +509,7 @@ const ja: Messages = {
 	},
 	amongOptions: (n) => `${n}種類のうちのひとつ`,
 	recipeConditions: '条件が付いているレシピは、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
+	buildingConditions: '条件が付いている建築物は、条件に合うものを材料にします。このアイテムは条件に合うものとして掲載されています。',
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:
@@ -508,7 +541,8 @@ const ja: Messages = {
 		unresolved: '未確認',
 		several: '複数のうちいずれか',
 		not_given: '記載なし',
-		unknown: '未確認'
+		unknown: '未確認',
+		not_shown: '現在は表示していません'
 	},
 	objectiveKind: {
 		harvest: '採取',

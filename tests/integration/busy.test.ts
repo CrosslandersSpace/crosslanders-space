@@ -46,9 +46,16 @@ const ADDRESSES = [
 	'/en/guide/crafting?q=zzzzqq',
 	'/en/guide/people?q=a&by=liked',
 	'/en/items/999999',
+	'/en/found',
+	'/en/found?q=a&method=craft',
+	'/en/found?category=rarity%3Asample-grade',
+	'/en/names',
 	...(['item', 'quest', 'character'] as const).map(page),
 	...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/en/${v.path}`)
 ];
+
+/** Answers for the script, which has words of its own for a failure. */
+const SCRIPTED = /\/(found|names)(\?|$)/;
 
 /** One visit of a new server process. `stop`: the number of the statement that gets no answer, and all after it. */
 async function count(address: string, stop = Infinity, pages = memoryPages().pages) {
@@ -92,7 +99,8 @@ describe('a page', () => {
 				expect([tag, kept.size], at).toEqual([null, 0]);
 				// The home page has no data of its own. It is there, with a note.
 				expect(status, at).toBe(address === '/en' ? 200 : 503);
-				if (address !== '/health') expect(html, at).toContain('The game data cannot be reached right now.');
+				if (SCRIPTED.test(address)) expect(JSON.parse(html), at).toMatchObject({ message: 'no data', outage: 'failed' });
+				else if (address !== '/health') expect(html, at).toContain('The game data cannot be reached right now.');
 			}
 		}
 	}, 120_000);
@@ -126,11 +134,11 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 	it('gets an answer to every reader in time, and serves the next ones', async () => {
 		const free = await occupy();
 		const start = performance.now();
-		const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(['/en/items?q=a', page('item')][i % 2]!)));
+		const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(['/en/items?q=a', page('item'), '/en/found'][i % 3]!)));
 		expect(performance.now() - start).toBeLessThan(4_000);
 		for (const { status, html, records } of answers) {
 			expect(status).toBe(503);
-			expect(html).toContain('The game data cannot be reached right now.');
+			expect(html).toMatch(/The game data cannot be reached right now\.|"message":"no data"/);
 			expect(records).toMatchObject([{ failure: 'store_timeout' }]);
 		}
 		await free();
@@ -162,5 +170,18 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 		).rejects.toThrow('Query read timeout');
 		expect(performance.now() - start).toBeLessThan(3_000);
 		await connection.close();
+	}, 30_000);
+
+	it('sends nothing once the time is up, however fast the answer would be, and still ends the transaction', async () => {
+		await pooler.released();
+		const { abandoned } = pooler;
+		const connection = await connectTo(pooler.url, limits)();
+		await connection.query('begin');
+		await new Promise((resolve) => setTimeout(resolve, limits.all + 50));
+		for (let i = 0; i < 200; i++) await expect(connection.query('select 1')).rejects.toThrow('Query read timeout');
+		await connection.close();
+		await pooler.released();
+		expect(pooler.abandoned).toBe(abandoned);
+		expect((await ask(page('item'))).status).toBe(200);
 	}, 30_000);
 });

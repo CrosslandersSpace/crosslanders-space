@@ -38,7 +38,9 @@ export type Target =
 	/** The target exists but is not published. */
 	| { state: 'unavailable' }
 	/** The source says nothing. */
-	| { state: 'not_given' };
+	| { state: 'not_given' }
+	/** An operator has withdrawn the target. Only the store says so, while a page is read: no export has it. */
+	| { state: 'not_shown' };
 
 /**
  * Words that have no public ID, such as tags. The number finds the text in `labels` of the same
@@ -55,7 +57,8 @@ export const LABEL_GAPS = [
 	/** The export looked and could not tell. */
 	'unknown'
 ] as const;
-export type LabelGap = { state: (typeof LABEL_GAPS)[number] };
+/** `not_shown`: see `Target`. It is no word of the export, so it is not in the list. */
+export type LabelGap = { state: (typeof LABEL_GAPS)[number] | 'not_shown' };
 /** `no_text` with a number: which one it is, is known, and that it has no name in any language. */
 export type LabelRef = { state: 'resolved'; label: number } | { state: 'no_text'; label: number } | LabelGap;
 

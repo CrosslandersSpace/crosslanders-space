@@ -4,8 +4,8 @@ import type { EntityRef, Slot, Tags, Target, WebEntity } from './web.ts';
 /**
  * How a record names another one, for the page of the named one. Only what that page does not have in its
  * own record. `quest`: in an objective; `speaker`: as who speaks in its texts, also if it is who gives it;
- * `completion`: as a quest that completion refers to; `recipe`: among the materials; `harvest`: as the tool;
- * `sale`: as what selling gives; `guide_step`: as a step of its guidance;
+ * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
+ * materials of what is built; `harvest`: as the tool; `sale`: as what selling gives; `guide_step`: as a step of its guidance;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -17,6 +17,7 @@ export const REFERENCE_KINDS = [
 	'narrative_transition',
 	'unknown_relation',
 	'recipe',
+	'building',
 	'offering',
 	'harvest',
 	'tournament',
@@ -35,7 +36,7 @@ export type ReferenceRow = {
 	to: EntityRef;
 	/** Of the claim that names it. null: it is no claim. */
 	state: ClaimState | null;
-	/** Only of a recipe. null: named without a condition. */
+	/** Only of a recipe or a building. null: named without a condition. */
 	condition: ReferenceCondition | null;
 	/** Of a collection: its place in the list of all of them, which is where it is shown. */
 	listPosition: number | null;
@@ -88,6 +89,9 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 		} else if (e.type === 'item') {
 			for (const o of e.systems?.offering ?? [])
 				claimed(o.recipients, (v) => v.recipients, (t, state) => add('offering', t, ['character'], { state }));
+			for (const { materials } of e.systems?.building ?? [])
+				if (materials?.value)
+					for (const [target, condition] of named(materials.value.flat())) add('building', target, ['item'], { state: materials.state, condition });
 			for (const h of e.systems?.harvestSource ?? [])
 				claimed(h.tool, (tool) => [tool], (t, state) => add('harvest', t, ['item'], { state }));
 			for (const slot of e.sell.flat()) if (slot.kind === 'target' && !slot.conditional) add('sale', slot.target, ['item']);

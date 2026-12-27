@@ -13,11 +13,12 @@ export async function readNames(source: PageSource, locale: Locale): Promise<Nam
 	const types = Object.keys(AXES_OF) as RecordType[];
 	const all = (await Promise.all(types.map(async (type) => (await source.things(type)).map((thing) => ({ ref: { type, id: thing.id } as EntityRef, ...thing }))))).flat();
 	const mentioned = all.map(({ ref, classes }) => ({ ref, classes: classes.map(({ label }) => ({ label })) }));
-	const { texts, products, labels, withheld } = await textsOf(source, mentioned, [], locale);
+	const { texts, products, labels, withheld, notShown } = await textsOf(source, mentioned, [], locale);
 
 	const outputs = new Map(products.map((p) => [p.recipe, p.output]));
 	const calledBy = (ref: EntityRef) => (ref.type === 'recipe' ? outputs.get(ref.id) : ref);
-	const kept = new Set(withheld);
+	// A name that is withdrawn is as little for readers. What is withdrawn itself is not even among the things.
+	const kept = new Set([...withheld, ...notShown.names]);
 	const isWithheld = ({ ref }: { ref: EntityRef }) => kept.has(ref.id) || kept.has(calledBy(ref)?.id ?? '');
 	const { shown = [], hidden = [] } = Object.groupBy(all, (t) => (isWithheld(t) ? 'hidden' : 'shown'));
 

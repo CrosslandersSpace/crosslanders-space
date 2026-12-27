@@ -24,7 +24,7 @@ import { elements, readHtml, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
-const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [] };
+const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } };
 const page = pageContext('en', m, NO_TEXTS);
 const times = (text: string, part: string) => text.split(part).length - 1;
 const given = (value: number) => ({ state: 'given' as const, value });
@@ -343,6 +343,21 @@ describe('what names a thing on another page', () => {
 			['recipe', '61', '51', { kind: 'target', tags }],
 			['recipe', '61', '53', { kind: 'choice', options: 4 }],
 			['recipe', '61', '52', { kind: 'condition', tags }]
+		]);
+	});
+	it('is what is built with it, once for each building, with the most direct naming', () => {
+		const lamp = sample.entities.find((e): e is WebItem => e.type === 'item')!;
+		const tags = [{ role: 'all' as const, state: 'resolved' as const, label: 1 }];
+		const any: Slot = { kind: 'condition', tags, matches: ['50', '51'].map(item), quantity: given(1) };
+		const built = (id: string, state: 'confirmed_source' | 'candidate', ...options: Slot[][]): WebItem => ({
+			...lamp, id, sell: [], systems: { building: [{ settings: 1, nameState: 'confirmed_source', placement: null, materials: { state, value: options, reasons: [] } }] }
+		});
+		const without: WebItem = { ...lamp, id: '64', sell: [], systems: { building: [{ settings: 1, nameState: 'confirmed_source', placement: null, materials: null }] } };
+		const entities = [built('62', 'confirmed_source', [any], [entry('50', 6), entry('50')]), built('63', 'candidate', [entry('50')]), without];
+		expect(referencesOf(entities).map((r) => [r.kind, r.from.id, r.to.id, r.state, r.condition])).toEqual([
+			['building', '62', '50', 'confirmed_source', null],
+			['building', '62', '51', 'confirmed_source', { kind: 'condition', tags }],
+			['building', '63', '50', 'candidate', null]
 		]);
 	});
 	it('says the condition of each recipe, and what that means once', () => {

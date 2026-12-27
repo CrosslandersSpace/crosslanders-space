@@ -5,7 +5,7 @@ import { find } from './page.ts';
 const PER_PAGE = 50;
 
 /** A list in pages, in the places of `RecordRows.svelte`. The rows of other pages are not even made. */
-export function connectPaged<T>(root: HTMLElement, m: RecordMessages, count: (n: number) => string, row: (entry: T) => HTMLElement) {
+export function connectPaged<T>(root: HTMLElement, m: RecordMessages, count: (n: number) => string, row: (entry: T) => HTMLElement, drawn: (page: number) => void = () => {}) {
 	const t = m.overview;
 	const found = find(root, 'found');
 	const before = find<HTMLButtonElement>(root, 'before');
@@ -23,6 +23,7 @@ export function connectPaged<T>(root: HTMLElement, m: RecordMessages, count: (n:
 		find(root, 'number').textContent = number;
 		before.disabled = page === 1;
 		next.disabled = page === pages;
+		drawn(page);
 	};
 	const turn = (step: number) => {
 		page += step;
@@ -33,10 +34,10 @@ export function connectPaged<T>(root: HTMLElement, m: RecordMessages, count: (n:
 	next.addEventListener('click', () => turn(1));
 	return {
 		found,
-		/** `anew`: another choice, so from the first page. Otherwise the reader stays where they are. */
-		show(entries: readonly T[], anew: boolean) {
+		/** `anew`: another choice, so from the first page (or `at`). Otherwise the reader stays where they are. */
+		show(entries: readonly T[], anew: boolean, at = 1) {
 			list = entries;
-			if (anew) page = 1;
+			if (anew) page = at;
 			draw();
 		}
 	};
