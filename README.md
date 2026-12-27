@@ -30,6 +30,7 @@ npm test
 npm run build
 npm run import:check -- <package directory> [--manifest-sha256 <approved hash>]
 npm run release    # loading and publishing: shows its commands
+npm run rehearse -- <package that is public> <package that follows>   # all of that on this machine, for practice
 ```
 
 `import:check` reads a private export package and prints a report as JSON. It writes no records. Exit code 0 is accepted, 1 rejected, 2 held for a decision. Do not commit its input or output. `npm run release` is described under “A release, step by step”.
@@ -288,6 +289,7 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 | Step | Command (`npm run release -- …`) | |
 | --- | --- | --- |
 | 1. Check | `check <package> --manifest-sha256 <hash>` | Says why a package is held or rejected, with counts. What is held is a decision for a person, not an error to work around |
+| Articles | `npm run articles:review -- <package> <approved articles>` | Before each release that readers get, because the site cannot see that a text of the game is another one. What it names as `changed`, `gone`, `text_changed` or `text_gone` is read and written anew, or decided, before step 5 |
 | 2. Load | `load <package> --manifest-sha256 <hash>` | Writes a new release and shows it in `preview`, which no visitor reads. **Owner**, if the store is not on this machine |
 | 3. Look | `list`, `compare <number> --package <package>` | The release has what the package has, and this differs from the public one: per type what was added, changed and removed; `--ids` lists the IDs |
 | 4. Approve | `approve <number> --key <release key>` | **Owner** |
@@ -302,6 +304,24 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - The reason of a withdrawal is kept in the log of the store: no private words.
 - `--json` gives the result as data. It has IDs and counts, no texts.
 
+### A rehearsal
+
+`npm run rehearse -- <full package that is public now> <full package that is to follow>` does all of the above on this machine, with the same commands, on two throwaway stores in memory. It needs no store and no address, and changes nothing. It takes a few minutes with a real package. With `--list <directory>` the second release is loaded from a list of changes, and with `--articles <file or folder>` the approved articles are compared too.
+
+1. Both packages, and the list, are checked.
+2. `articles:review` runs against the new package.
+3. The package of today goes into an empty store, is compared, approved and public.
+4. Its pages are looked at in Japanese and English: every view, a search, and a record of each type. No page may fail, and none may write a record of a failure.
+5. It goes wrong on purpose: a package with one damaged byte is refused, and a load is killed twice, while it writes and while the store checks it. No page changes.
+6. The same command completes the load. The release has what the full package has, also if it came from the list.
+7. It is approved and public. An outdated generation is refused before. Its pages are looked at, also of records that are new, changed or gone.
+8. `rollback` to the release before, where every page is as it was, and forward again.
+9. The new package alone, in the second empty store, gives the same pages.
+
+Exit code 0: do it with the real store. 1: a step did not go as it has to, so do not. 2: every step went well, and it names what a person has to read or decide first, such as warnings of the check, records that are gone, or parts of articles. It prints counts and codes, and no words of the game.
+
+The same rehearsal runs in the CI with invented packages, on PGlite and on a PostgreSQL server (`tests/integration/rehearsal.test.ts`). It makes the pages as the site does, but in Node and not in the Workers runtime; that is what `tests/site` is for.
+
 ### What an operator does
 
 **The first load.** Steps 1 to 5 above, with `--generation 0`. Before it `/health` says `no_published_release`, and every page is an outage page; that is as it should be. Afterwards look at `/health` (`fine`, with the number of the release), the start page, one list, one item and one search, in Japanese and in English.
@@ -309,11 +329,12 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 **A new version of the CDB.**
 
 1. `check` the new package. If its schema is newer than the verified one, stop: the importer has to learn it first.
-2. If the site was changed too: migrations go to the store first, then the site, then the release.
-3. `load`. Visitors notice nothing.
-4. `compare <number> --package <package>` must say that the release has what the package has. Then read the difference to the public one: many removed records, or a type that falls to 0, are a reason to stop and ask.
-5. `approve` and `publish`. `/health` shows the new number at once. Somebody who was in the middle of a list begins it again, and the page says so.
-6. Look at the pages as after the first load. Leave the old release where it is: it is the one to go back to.
+2. `npm run articles:review` with the approved articles, and `npm run rehearse` with the package that is public now.
+3. If the site was changed too: migrations go to the store first, then the site, then the release.
+4. `load`. Visitors notice nothing.
+5. `compare <number> --package <package>` must say that the release has what the package has. Then read the difference to the public one: many removed records, or a type that falls to 0, are a reason to stop and ask.
+6. `approve` and `publish`. `/health` shows the new number at once. Somebody who was in the middle of a list begins it again, and the page says so.
+7. Look at the pages as after the first load. Leave the old release where it is: it is the one to go back to.
 
 **A list of changes** (an export with `--from`) is a check of the builder's lists more than a way to load: it needs the full package of the new state as well, and that one can be loaded alone.
 
