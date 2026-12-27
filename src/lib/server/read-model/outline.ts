@@ -97,6 +97,8 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 			]);
 		if (list === 'harvest' && e.type === 'item' && e.systems?.harvestSource)
 			return refs('tool', e.systems.harvestSource.flatMap((h) => h.tool.value ?? []));
+		if (list === 'sales' && e.type === 'item' && e.sell.length > 0)
+			return refs('gives', e.sell.flat().flatMap((s) => (s.kind === 'target' ? s.target : [])));
 		return null;
 	};
 	return entities.flatMap((e) => {

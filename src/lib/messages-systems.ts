@@ -75,8 +75,9 @@ export const systemsEn = {
 	/** Links to the entries of the page that is open. */
 	onThisPage: 'Entries on this page',
 	/** What a view shows besides these lists. */
-	base: { G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
+	base: { G06: 'Merchants', G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
 	sections: {
+		sales: 'Selling',
 		resources: 'Resources',
 		harvest: 'Places to gather',
 		buildings: 'Buildings',
@@ -253,8 +254,9 @@ export const systemsJa: SystemsMessages = {
 	name: '名称',
 	nav: 'このページの内容',
 	onThisPage: 'このページに載っているもの',
-	base: { G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
+	base: { G06: '商人', G07: 'レシピ', G08: '段階', G09: '段階', G10: '祭典' },
 	sections: {
+		sales: '売却',
 		resources: '資源',
 		harvest: '採取元',
 		buildings: '建築物',

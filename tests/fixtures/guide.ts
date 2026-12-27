@@ -68,7 +68,7 @@ const resource = (family: number, season: number) => ({
 export const world: WebProjection = {
 	release: { gameVersion: '9.9' },
 	entities: [
-		item(101, { systems: resource(4, 5) }),
+		item(101, { systems: resource(4, 5), sell: [[pay(108, given(3))], [pay(109, given(1))]] }),
 		item(102, { systems: resource(3, 5) }),
 		item(103, { classification: [kind(1)] }),
 		item(104, { classification: [kind(2)] }),

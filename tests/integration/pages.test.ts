@@ -305,7 +305,8 @@ describe('the filters of the lists', () => {
 		errands: ['G04', null],
 		shops: ['G06', null],
 		resources: ['G07', 'resources'],
-		harvest: ['G07', 'harvest']
+		harvest: ['G07', 'harvest'],
+		sales: ['G06', 'sales']
 	};
 
 	it('find the same in the store and in the memory', async () => {

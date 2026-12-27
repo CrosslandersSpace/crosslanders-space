@@ -46,7 +46,8 @@ const NAMES_OF: Record<FilteredList, SearchType> = {
 	errands: 'quest',
 	shops: 'character',
 	resources: 'item',
-	harvest: 'item'
+	harvest: 'item',
+	sales: 'item'
 };
 /** More than any release has. */
 const ALL = 1_000_000;

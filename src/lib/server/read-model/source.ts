@@ -108,6 +108,8 @@ export interface PageSource {
 	systemItems(system: keyof ItemSystems, offset: number, limit: number): Promise<Cut<{ id: string; systems: ItemSystems }>>;
 	/** Of these items, in this order. */
 	systemsOf(system: keyof ItemSystems, ids: string[]): Promise<{ id: string; systems: ItemSystems }[]>;
+	/** What selling these items gives, in this order. */
+	sales(ids: string[]): Promise<{ id: string; sell: WebItem['sell'] }[]>;
 	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */
 	outline(list: FilteredList): Promise<OutlineRow[]>;
 	/** The records that name one of these things, or whose condition one of them meets. In any order. */

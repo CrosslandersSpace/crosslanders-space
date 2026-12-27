@@ -395,6 +395,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`${WANTED} and e.systems ? $4`,
 				[ids.map(() => 'item'), ids, system]
 			),
+		sales: (ids) =>
+			list(`jsonb_build_object('id', e.entity_id, 'sell', e.payload -> 'sell')`, 'w.n', WANTED, [ids.map(() => 'item'), ids]),
 		outline: async (name) => {
 			if (categories.outlines?.release !== id) categories.outlines = { release: id, lists: {} };
 			const { lists } = categories.outlines;

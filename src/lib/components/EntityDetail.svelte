@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
+	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Target } from '../contracts/web.ts';
 	import { aimUnknown, joinNameless, listMarks, listsTwice, onlyValues, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -176,7 +177,10 @@
 		</ul>
 		{@render pages(group, m.use[group.kind])}
 	{/each}
-	{#if entity.sell.length > 0}<h2>{m.sell}</h2>{/if}
+	{#if entity.sell.length > 0}<h2>{m.sell}</h2>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
+	{/if}
 	{#each entity.sell as slots, i (i)}<Slots {slots} {page} />{/each}
 {:else if entity.type === 'quest'}
 	<ul>

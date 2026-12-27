@@ -86,7 +86,7 @@ export type PageContent =
 			records: ListRecord[];
 			/** Only for shops: the currencies they state, and which of them the page is limited to. */
 			currencies: CurrencyList[];
-			selected: CurrencyList | null;
+			selected: ChosenCurrency | null;
 			filter: Filter | null;
 			paging: Paging;
 			texts: PageTexts;
@@ -124,6 +124,8 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & 
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
+/** `sold`: selling something gives it. */
+export type ChosenCurrency = CurrencyList & { sold: boolean };
 export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
@@ -261,7 +263,8 @@ async function readShops(source: PageSource, locale: Locale, page: number, list:
 	const positions = found.rows.map((s) => s.position);
 	const records = (await source.shops(positions)).map((shop, i) => ({ ...shop, position: positions[i]! }));
 	const texts = await textsOf(source, [records, currencies, filter], [], locale);
-	return { kind: 'records', records, currencies, selected, filter, paging: found.paging, texts };
+	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === `gives:${selected.key}`));
+	return { kind: 'records', records, currencies, selected: selected && { ...selected, sold }, filter, paging: found.paging, texts };
 }
 
 async function readErrands(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {

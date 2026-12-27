@@ -21,6 +21,10 @@ export const filterEn = {
 		cost: 'Something that an offer costs',
 		cost_condition: 'Something that meets the condition for a cost'
 	},
+	/** Above what selling gives. */
+	salesNote: 'What an item gives when it is sold, as stated in the game files. What it costs to buy is a different number, and stands with the merchants.',
+	salesOptions: 'Several options are different ways to sell. Different currencies are never added up.',
+	soldFor: 'Items that give it when sold',
 	conditionNote: 'These are possibilities: the entry asks for a condition, and what you looked for is listed as meeting it.',
 	kind: 'Add a condition',
 	submit: 'Show',
@@ -60,6 +64,9 @@ export const filterJa: typeof filterEn = {
 		cost: '支払いに使うもの(直接の指定)',
 		cost_condition: '支払いの条件に合うもの'
 	},
+	salesNote: 'ゲームデータにある、アイテムを売却したときに得られるものです。購入時の費用は別の数値で、商人の一覧にあります。',
+	salesOptions: '複数の選択肢は、それぞれ別の売り方です。異なる通貨は合算していません。',
+	soldFor: '売却するとこれを得られるアイテム',
 	conditionNote: '候補の一覧です。各項目は条件を指定しており、探しているものはその条件に合うものとして載っています。',
 	kind: '条件を追加',
 	submit: '表示する',

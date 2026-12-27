@@ -7,12 +7,14 @@
 	import ItemSystems from './ItemSystems.svelte';
 	import Legend from './Legend.svelte';
 	import RoleCard from './RoleCard.svelte';
+	import Slots from './Slots.svelte';
 	import SystemRow from './SystemRow.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	let { content, page }: { content: SectionContent; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const NOTES = {
+		sales: null,
 		resources: 'resource',
 		harvest: 'harvestSource',
 		buildings: 'building',
@@ -50,7 +52,7 @@
 	});
 	/** Names that several rows of this page have. */
 	const twins = $derived.by(() => {
-		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : [];
+		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : content.section === 'sales' ? content.sales : [];
 		const names = refs.map((r) => page.nameOf(r.ref));
 		return new Set(names.filter((n, i) => n !== null && names.indexOf(n) !== i));
 	});
@@ -94,6 +96,20 @@
 {#each lines as line, i (i)}<Legend {...line} {page} />{/each}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
+{:else if content.section === 'sales'}
+	<p class="note">{page.m.filter.salesNote}{#if content.sales.some((s) => s.sell.length > 1)} {page.m.filter.salesOptions}{/if}</p>
+	<ul>
+		{#each content.sales as s (s.ref.id)}
+			<li>
+				<TargetLink target={{ state: 'resolved', ref: s.ref }} {page} />
+				{#if page.nameOf(s.ref) === null || twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
+				{#each s.sell as slots, i (i)}
+					{#if s.sell.length > 1}<p class="part">{m.option(i + 1)}</p>{/if}
+					<Slots {slots} {page} />
+				{/each}
+			</li>
+		{/each}
+	</ul>
 {:else if content.section === 'roles'}
 	{#each content.roles as role (role.id)}<RoleCard {role} {page} />{/each}
 {:else if content.section === 'offerings'}

@@ -21,6 +21,7 @@
 		errand_list: m.errandGroup,
 		station: m.station,
 		tool: m.systems.tool,
+		gives: m.sell,
 		season: m.systems.season,
 		...f.groups
 	});

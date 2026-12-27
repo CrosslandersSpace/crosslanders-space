@@ -117,7 +117,7 @@ export const sample: WebProjection = {
 					costs: [{ kind: 'target', target: { state: 'unavailable' }, conditional: true, tags: [{ role: 'any', state: 'no_text' }], quantity: amount(9) }]
 				}
 			],
-			sell: [],
+			sell: [[{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(3) }]],
 			uses: [
 				{
 					use: 'gift',

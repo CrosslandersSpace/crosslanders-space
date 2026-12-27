@@ -16,7 +16,8 @@ export const WAYS = {
 	errands: ['name', 'reward', 'reward_condition', 'goal', 'goal_condition'],
 	shops: ['merchant', 'offer', 'cost', 'cost_condition'],
 	resources: ['name'],
-	harvest: ['name']
+	harvest: ['name'],
+	sales: ['name']
 } as const;
 export type FilteredList = keyof typeof WAYS;
 export type Way = (typeof WAYS)[FilteredList][number];
@@ -33,6 +34,7 @@ export const GROUPS = [
 	'goal',
 	'station',
 	'tool',
+	'gives',
 	'category',
 	'family',
 	'type',

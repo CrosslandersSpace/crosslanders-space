@@ -86,6 +86,17 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.systems ? 'harvestSource'`,
 		order: 'e.position'
+	},
+	sales: {
+		row: row('e.entity_id', [
+			marks(
+				`jsonb_path_query(e.payload, '$.sell[*][*].target') t (value)`,
+				`jsonb_build_object('group', 'gives', 'ref', t.value -> 'ref')`,
+				resolved('t.value')
+			)
+		]),
+		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'item' and e.payload -> 'sell' <> '[]'`,
+		order: 'e.position'
 	}
 };
 

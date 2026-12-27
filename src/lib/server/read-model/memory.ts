@@ -178,6 +178,11 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				const own = e?.type === 'item' ? e.systems?.[system] : undefined;
 				return own === undefined ? [] : [{ id, systems: { [system]: own } as ItemSystems }];
 			}),
+		sales: async (ids) =>
+			ids.flatMap((id) => {
+				const e = entityOf({ type: 'item', id });
+				return e?.type === 'item' ? [{ id, sell: e.sell }] : [];
+			}),
 		outline: async (list) => {
 			const known = outlines.get(list);
 			if (known) return known;

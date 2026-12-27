@@ -71,6 +71,7 @@ describe('styles', () => {
 
 /** One of every kind of page, in a language with and one without its own interface. */
 const LISTS: Record<Section, string> = {
+	sales: 'guide/economy',
 	resources: 'guide/crafting',
 	harvest: 'guide/crafting',
 	buildings: 'guide/living',
