@@ -50,6 +50,7 @@ import { claimReader, type Resolver } from './claims.ts';
 import { projectDetails } from './details.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
 import { projectSystems } from './systems.ts';
+import { ROLE_GAPS } from '../../src/lib/contracts/systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
 const KEY_PROBLEM = {
@@ -949,11 +950,12 @@ export function project(
 				continue;
 			}
 			if (isTemplate) {
-				const names = hintNames.get(t.id);
+				const hint = hintNames.get(t.id);
+				const names: readonly string[] | undefined = t.dataset === 'guild_roles' ? ROLE_GAPS : hint;
 				const segments = gaps.flatMap((s, i): (string | number | null)[] => {
 					if (i % 2 === 0) return s === '' ? [] : [s];
 					const position = names?.indexOf(s) ?? -1;
-					if (names && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
+					if (hint && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
 					return [position < 0 ? null : position];
 				});
 				for (const target of targets) templates.push({ ...target, field, locale, segments });

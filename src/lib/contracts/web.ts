@@ -13,7 +13,7 @@ import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relat
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 30;
+export const PROJECTION_VERSION = 32;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -478,7 +478,7 @@ export type TextStateRow = Omit<TextRow, 'text'> & {
 
 /**
  * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
- * position in `hintArgs`; null is a gap the export says nothing about.
+ * position in `hintArgs`, or in `ROLE_GAPS` for a guild role; null is a gap the export says nothing about.
  */
 export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number | null)[] };
 

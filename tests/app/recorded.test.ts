@@ -17,7 +17,7 @@ const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(
 const older = changed((copy) => {
 	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
 		for (const field of ['checkedLimit', 'howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
-		if (e.type === 'guild_role') delete e.items;
+		if (e.type === 'guild_role') for (const field of ['items', 'limits']) delete e[field];
 		delete e.festival?.period;
 	}
 });
@@ -110,6 +110,30 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(roles.hrefs.some((h) => h?.startsWith(`/${locale}/items/1?`))).toBe(true);
 		expect(roles.text).toContain(reason.numbers_not_understood);
 	});
+	it('a role has its limits, and its text is filled with them and with its own name', async () => {
+		const { systems } = m;
+		const path = `/${locale}/guide/guild?list=roles`;
+		const roles = await main(path);
+		for (const [limit, n] of [['proposals', 6], ['stashes', 3], ['storageDeletes', 0]] as const) expect(roles.lines).toContain(`${systems.roleLimit[limit]}: ${n}`);
+		expect(roles.text.split(systems.roleLimitsNote)).toHaveLength(2);
+		const filled = async (reader?: Reader) => {
+			const text = elements((await openPage(path, reader)).body, 'p').find((p) => p.attributes.class?.split(' ').includes('template'))!;
+			return { words: elements(text, 'span').filter((s) => s.attributes.class?.split(' ').includes('inferred')).map(textOf), text: textOf(text) };
+		};
+		const name = { en: 'Sample Gardener', ja: 'サンプルの庭師' }[locale];
+		expect(await filled()).toMatchObject({ words: [name, '6'] });
+		// In words too, and what nobody can fill stays a gap.
+		expect((await filled()).text).toContain(systems.filledMark);
+		expect((await filled()).text).toContain(systems.gap);
+		// Not read for this version: the name is still its own, and no number is made up.
+		const unread = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'guild_role') e.limits = null;
+		});
+		expect((await filled(unread)).words).toEqual([name]);
+		const { text } = await main(path, unread);
+		expect(text).toContain(systems.roleLimitsNotRead);
+		expect(text).not.toContain(systems.roleLimitsNote);
+	});
 	it('an item leads to the roles that name it', async () => {
 		const { text, hrefs } = await main(`/${locale}/items/1`);
 		expect(text).toContain(m.backlinks.guild_role);
@@ -187,7 +211,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const activities = await says('guide/activities', r.period, r.friendship);
 		expect(activities.split(m.questMap.notInRelease('').slice(0, 12))).toHaveLength(2);
 		await says('guide/guild', r.beaconStates);
-		await says('guide/guild?list=roles', r.roleItems);
+		await says('guide/guild?list=roles', r.roleItems, m.systems.roleLimits);
 		await says('guide/activities/17', r.activity);
 		await says('guide/help/18', r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);

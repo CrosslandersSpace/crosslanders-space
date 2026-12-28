@@ -33,5 +33,5 @@
 {#if (!listed && read.length === 0) || !placement.value?.length}<ClaimState block claim={placement} {said} {page} />{/if}
 {#if (placement.value?.length ?? 0) > 1}<p class="note">{m.severalValues}</p>{/if}
 {#if !listed && read.length > 0}
-	<p class="note">{[m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'))].join(m.space)}</p>
+	<p class="note">{[m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'), read.some((p) => p.tags.length > 0))].join(m.space)}</p>
 {/if}

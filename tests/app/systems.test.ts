@@ -287,14 +287,17 @@ describe('on the page', () => {
 			// The doubt is about the tags, so it is before the side.
 			expect(text.indexOf(own.state.candidate)).toBeLessThan(text.indexOf(own.surfaceLabel));
 			expect(text.split(own.state.candidate)).toHaveLength(2);
-			expect(text).toContain([own.clientSurface, own.placementOpen(surface === 'ground')].join(own.space));
+			expect(text).toContain([own.clientSurface, own.placementOpen(surface === 'ground', false)].join(own.space));
 			for (const other of [own.notes.placement, own.disputed(own.surface.wall), own.surfaceState.inferred]) expect(text).not.toContain(other);
 		}
 		// Of furniture, only for what stands.
-		expect(own.placementOpen(false)).not.toMatch(/furniture|家具/);
+		expect(own.placementOpen(false, true)).not.toMatch(/furniture|家具/);
+		// Of tags, only for what has some.
+		expect(own.placementOpen(true, false)).not.toMatch(/tag|タグ/);
+		expect(own.placementOpen(true, true)).toMatch(/tag|タグ/);
 		const two = await placed('air', 'ground');
 		expect(two.split(own.clientSurface)).toHaveLength(2);
-		expect(two).toContain(own.placementOpen(true));
+		expect(two).toContain(own.placementOpen(true, false));
 	});
 
 	it('placement and cells that do not apply for one reason are said once', async () => {
@@ -304,6 +307,15 @@ describe('on the page', () => {
 		expect(html.match(/<h2/g)).toHaveLength(1);
 		expect(text.split(m.reason.surface_material)).toHaveLength(2);
 		expect(text).not.toContain(m.notes.footprint);
+	});
+
+	it.each(['en', 'ja'] as const)('what the client does not let players place says so and has no side, in %s', async (locale) => {
+		const own = MESSAGES[locale].systems;
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, locale);
+		const placement = { state: 'not_applicable' as const, value: null, reasons: ['not_placeable_in_client' as const] };
+		const { text } = await words('ItemSystems', { systems: { placement }, page });
+		expect(text).toContain(own.reason.not_placeable_in_client);
+		for (const other of [own.surfaceLabel, own.clientSurface, own.notes.placement]) expect(text).not.toContain(other);
 	});
 
 	it.each(['en', 'ja', 'de'] as const)('a text with gaps is a template in %s', async (locale) => {

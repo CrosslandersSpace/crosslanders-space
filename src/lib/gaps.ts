@@ -1,20 +1,29 @@
 import { messageField, type GuidanceEntity } from './contracts/guidance.ts';
 import { comesFirst } from './hints.ts';
-import type { EntityRef, TextField, TextRow, WebEntity, WebProgression } from './contracts/web.ts';
+import { ROLE_LIMITS, type WebGuildRole } from './contracts/systems.ts';
+import type { EntityRef, HintArg, TextField, TextRow, WebEntity, WebProgression } from './contracts/web.ts';
 import type { PageContext } from './page-context.ts';
 
-type Which = [ref: EntityRef, field: TextField, part?: TextRow['part']];
+/** `args`: what fills the gaps, for the texts of which that is known. */
+type Which = [ref: EntityRef, field: TextField, part?: TextRow['part'], args?: HintArg[] | null];
 
 /** The text with gaps that a page shows here. null: there is a finished one, or none at all. */
 export function shownTemplate(page: PageContext, ...which: Which) {
-	const text = page.textOf(...which);
+	const [ref, field, part] = which;
+	const text = page.textOf(ref, field, part);
 	const template = page.templateOf(...which);
 	// Whichever is in the better language, and the finished one if both are in the same.
 	const fallback = template?.parts.flatMap((p) => ('text' in p ? [p.fallback] : []))[0] ?? null;
 	return text && template && comesFirst(text, { fallback }, page.locale) ? null : template;
 }
 /** Whether a page that shows these texts has to say once what a gap in them means. */
-export const hasGaps = (page: PageContext, all: Which[]) => all.some((which) => shownTemplate(page, ...which) !== null);
+export const hasGaps = (page: PageContext, all: Which[]) => all.some((which) => shownTemplate(page, ...which)?.complete === false);
+
+/** In the order of `ROLE_GAPS`. */
+export const roleArgs = ({ type, id, limits }: WebGuildRole): HintArg[] => [
+	{ state: 'resolved', basis: 'inferred', ref: { type, id } },
+	...ROLE_LIMITS.map((limit): HintArg => (limits ? { state: 'resolved', basis: 'inferred', value: limits[limit], unit: 'unknown' } : { state: 'not_given' }))
+];
 
 /** What tells about a thing: its description, of a person the biography. null: neither can be shown, or its page is of another kind. */
 export function aboutField(entity: Pick<WebEntity, 'type' | 'id'>, page: PageContext) {
@@ -49,7 +58,7 @@ export const levelTexts = (progressions: WebProgression[]): Which[] =>
 
 /** Whether all levels have the same description: it is said once then. */
 export function sameOnAllLevels(progression: WebProgression, page: PageContext): boolean {
-	const all = levelTexts([progression]).map((which) => shownTemplate(page, ...which) ?? page.textOf(...which));
+	const all = levelTexts([progression]).map((which) => shownTemplate(page, ...which) ?? page.textOf(which[0], which[1], which[2]));
 	const said = new Set(all.map((text) => text && JSON.stringify('parts' in text ? text.parts : [text.text, text.fallback])));
 	return all.length > 1 && said.size === 1 && !said.has(null);
 }
