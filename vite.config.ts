@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 
 const testing = process.env.VITEST !== undefined;
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	// Tests need neither SvelteKit nor workerd: most are of plain modules, and those of whole pages
 	// have a stand-in for what SvelteKit tells a component about its address.
 	plugins: testing
@@ -27,11 +27,12 @@ export default defineConfig({
 					}
 				]
 			}
-		: {},
+		: // The public test site has no database: its server runs in the browser of the reader.
+			{ alias: mode === 'test-site' ? [{ find: 'pg', replacement: fileURLToPath(new URL('src/test-site/nothing.ts', import.meta.url)) }] : [] },
 	test: {
 		include: ['tests/**/*.test.ts'],
 		environment: 'node',
 		// A runner of GitHub has 4 processors for this alone. Elsewhere other work goes on beside it.
 		maxWorkers: process.env.CI ? 3 : 2
 	}
-});
+}));

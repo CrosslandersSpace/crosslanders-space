@@ -1,0 +1,126 @@
+import { conceal } from '../contracts/conceal.ts';
+import type { Published, Article } from '../contracts/articles.ts';
+import { chooseTexts, type ShownDialogueText, type WebDialogue } from '../contracts/dialogue.ts';
+import { LOCALES, type Locale } from '../contracts/locales.ts';
+import type { EntityRef, LabelRow, TemplateRow, TextRow, KindRow, WebEntity, WebProjection, WebRelease, WebShop } from '../contracts/web.ts';
+import type { ArticleSource } from '../server/editorial/source.ts';
+import { inLocale, textKey } from '../server/read-model/lists.ts';
+import { createMemorySource } from '../server/read-model/memory.ts';
+import type { Reader } from '../server/read-model/reader.ts';
+import { SourceUnavailable, type PageSource } from '../server/read-model/source.ts';
+import { compact, whole, type Compact } from './compact.ts';
+
+/** A release in files. Everybody can read them in full, so nothing is in them that no page may show. */
+type Records = { release: WebRelease | null; entities: WebEntity[]; shops: WebShop[]; /** The quests that have a dialogue. */ told: string[] };
+/** The names in all languages: a search finds a thing by each of them. For each thing one place for each of LOCALES. */
+type Names = { names: [EntityRef['type'], string, (string | null)[]][]; labels: LabelRow[] };
+/** Everything else that a page in this language shows, each text in the first language that has it. */
+type Texts = { texts: TextRow[]; templates: TemplateRow[]; kinds: KindRow[] };
+/** The dialogues of some of the quests, each line in the first language that has it. Asked for only by the page of one of them. */
+type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
+/** So many that one is small. */
+const GROUPS = 16;
+const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
+const groupOf = (quest: string) => Number(quest) % GROUPS;
+export type FileName = 'records' | 'names' | 'articles' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+
+const isName = (t: TextRow) => t.field === 'name' && t.part === null;
+/** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
+const forReaders = (articles: Published<Article>[]) =>
+	articles.map((article) => ({
+		...article,
+		summary: withoutTexts(article.summary),
+		sections: article.sections.map((s) => ({ ...s, blocks: s.blocks.map(withoutTexts) }))
+	}));
+const withoutTexts = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
+	block.kind === 'text' ? { ...block, rests: block.rests.filter((r) => !('text' in r)) } : block;
+
+export function filesOf(projection: WebProjection, articles: Published<Article>[]): Map<FileName, Compact> {
+	const { release } = projection;
+	const { entities, shops, dialogues } = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
+	// A text is only of something that is there.
+	const there = new Set(entities.map((e) => `${e.type}|${e.id}`));
+	const of = <Row extends { ref: EntityRef }>(rows: Row[]) => rows.filter(({ ref }) => there.has(`${ref.type}|${ref.id}`));
+	const texts = of(projection.texts);
+	const templates = of(projection.templates);
+	const names = new Map<string, Names['names'][number]>();
+	for (const { ref, locale, text } of texts.filter(isName)) {
+		const key = `${ref.type}|${ref.id}`;
+		if (!names.has(key)) names.set(key, [ref.type, ref.id, LOCALES.map(() => null)]);
+		names.get(key)![2][LOCALES.indexOf(locale)] = text;
+	}
+	const files = new Map<FileName, Compact>([
+		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
+		['names', compact({ names: [...names.values()], labels: projection.labels } satisfies Names)],
+		['articles', compact(forReaders(articles))]
+	]);
+	const rest = texts.filter((t) => !isName(t));
+	const groups = Map.groupBy(dialogues, (d) => groupOf(d.quest));
+	const lines = Map.groupBy(projection.dialogueTexts, (t) => t.quest);
+	for (const locale of LOCALES) {
+		const first = <Row extends { locale: Locale }>(rows: Row[], keyOf: (row: Row) => string): Row[] =>
+			[...inLocale(rows, locale, keyOf).values()].map(({ fallback, ...row }) => ({ ...row, locale: fallback ?? locale }) as unknown as Row);
+		const own: Texts = { texts: first(rest, textKey), templates: first(templates, textKey), kinds: first(projection.kinds, (k) => k.questKind) };
+		files.set(`texts-${locale}`, compact(own));
+		for (const [group, some] of groups) {
+			const told: Told = some.map((dialogue) => ({ dialogue, texts: chooseTexts(lines.get(dialogue.quest) ?? [], dialogue.texts, locale) }));
+			files.set(dialogueFile(locale, group), compact(told));
+		}
+	}
+	return files;
+}
+
+const unavailable = (cause: unknown): never => {
+	throw new SourceUnavailable('failed', cause);
+};
+
+export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource };
+
+/** `load` gets a file. One that did not come is asked for again with the next page. */
+export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles {
+	const kept = new Map<string, Promise<unknown>>();
+	const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
+		if (!kept.has(key)) {
+			const made = make();
+			kept.set(key, made);
+			made.catch(() => kept.delete(key));
+		}
+		return kept.get(key) as Promise<T>;
+	};
+	const file = <T>(name: FileName) => once(name, async () => whole<T>(await load(name)));
+	const source = (locale: Locale) =>
+		once(`source ${locale}`, async () => {
+			const [{ told, ...records }, { names, labels }, texts] = await Promise.all([file<Records>('records'), file<Names>('names'), file<Texts>(`texts-${locale}`)]);
+			const named = names.flatMap(([type, id, words]) =>
+				words.flatMap((text, i): TextRow[] => (text === null ? [] : [{ ref: { type, id }, part: null, field: 'name', locale: LOCALES[i]!, text }]))
+			);
+			const projection: WebProjection = { ...records, labels, kinds: texts.kinds, templates: texts.templates, texts: [...named, ...texts.texts], textStates: [], dialogues: [], dialogueTexts: [] };
+			const has = new Set(told);
+			return {
+				...createMemorySource(projection, { concealed: true }),
+				withDialogue: async (ids) => ids.filter((id) => has.has(id)),
+				dialogue: async (quest) => {
+					if (!has.has(quest)) return null;
+					const some = await file<Told>(dialogueFile(locale, groupOf(quest))).catch(unavailable);
+					return some.find((t) => t.dialogue.quest === quest) ?? null;
+				}
+			} satisfies PageSource;
+		});
+	return {
+		reader: (locale) => ({
+			read: async <T>(use: (source: PageSource) => Promise<T>) => {
+				const opened = await source(locale).catch(unavailable);
+				return use(opened);
+			},
+			close: async () => {}
+		}),
+		articles: {
+			sample: false,
+			inBuild: true,
+			articles: async <V extends Article['view']>(view: V) =>
+				(await file<Published<Article>[]>('articles')).filter((a): a is Published<Extract<Article, { view: V }>> => a.view === view),
+			mark: async () => null,
+			unchanged: async () => true
+		}
+	};
+}

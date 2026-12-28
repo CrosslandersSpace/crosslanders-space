@@ -12,6 +12,8 @@ import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { viewName } from './lib/server/page-address.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
+import type { SiteFiles } from './lib/test-site/files.ts';
+import { TEST_SITE } from './lib/test-site/mode.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
 
 /** Kept between requests. Only label numbers and keys, and used only while their release is published. */
@@ -37,8 +39,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { locals, request, url, params } = event;
 	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
-	const reader = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
-	const articles = watched(SPACE_DATABASE ? noArticles : sampleArticleSource);
+	const files = TEST_SITE ? (env as { SPACE_FILES: SiteFiles }).SPACE_FILES : null;
+	const reader = files ? files.reader(lang) : SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
+	const articles = watched(files ? files.articles : SPACE_DATABASE ? noArticles : sampleArticleSource);
 	locals.data = reader;
 	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
