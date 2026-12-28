@@ -1,35 +1,332 @@
-import type { MeshStandardMaterial } from 'three';
+import {
+	Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
+	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
+} from 'three';
 
 /**
- * The light of the pictures of the items, which follows the game's own drawings: a lit face is about 1.5 times as bright
- * (in sRGB) as its colour in the dye strip, and white stays below full white. It comes with the camera, so that every
- * side can be looked at.
+ * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
+ * use it too. It follows what was measured in the game's own drawings:
+ * - A face in the sun is about 1.5 times as bright (in sRGB) as its colour in the dye strip; white stays below full white.
+ * - There are two tones with a clear edge between them. A face in the shade has 0.71, 0.77 and 0.83 of the red, green and
+ *   blue that it has in the sun (three pairs of points, each within 0.04 of that).
+ * - Lines go around things and along their edges, in a dark tone of their own colour.
+ * Corners that see little of the sky are a little darker. This and the width of the lines are not measured.
+ * The light turns with the camera, as if the thing stood on a turntable.
  */
 const LIT = 1.5;
 const KNEE = 0.7;
-/** From above, a little from the left: right, up and towards the eye. */
-const FROM = [-0.25, 0.65, 0.65].map((c, _, all) => c / Math.hypot(...all)) as [number, number, number];
-const AMBIENT = 125 / 230;
-const DIRECT = 95 / 230;
-const TOP = 12 / 230;
+export const SHADE = [0.71, 0.77, 0.83] as const;
+/** Where the sun stands, seen from the camera when it looks straight ahead: to the left, up, towards the eye. */
+export const SUN = new Vector3(-0.65, 0.75, 0.45).normalize();
+/** The radius of the sun: how soft the edge of its shadows is. */
+const WIDE = 0.035;
 
-/** How much of the light a face gets that looks this way, seen from the camera. */
-export const toneOf = ([x, y, z]: readonly [number, number, number]) => AMBIENT + DIRECT * Math.max(x * FROM[0] + y * FROM[1] + z * FROM[2], 0) + TOP * Math.max(y, 0);
-/** One channel of a colour in sRGB, 0 to 1. */
-export function lit(channel: number, tone: number): number {
-	const c = channel * tone * LIT;
+/** One channel of a colour in sRGB, 0 to 1, as it looks in the sun. */
+export function lit(channel: number): number {
+	const c = channel * LIT;
 	return c < KNEE ? c : 1 - (1 - KNEE) * Math.exp((KNEE - c) / (1 - KNEE));
 }
 
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+/** Directions on the disc of the sun and all around. Always the same ones, so that a picture can be made again. */
+function directions(sun: number, sky: number): { from: Vector3; isSun: boolean }[] {
+	const side = new Vector3(0, 1, 0).cross(SUN).normalize();
+	const over = SUN.clone().cross(side);
+	const disc = Array.from({ length: sun }, (_, i) => {
+		const away = WIDE * Math.sqrt((i + 0.5) / sun);
+		return { from: SUN.clone().addScaledVector(side, away * Math.cos(i * GOLDEN)).addScaledVector(over, away * Math.sin(i * GOLDEN)).normalize(), isSun: true };
+	});
+	const around = Array.from({ length: sky }, (_, i) => {
+		const y = 1 - (2 * (i + 0.5)) / sky;
+		const flat = Math.sqrt(1 - y * y);
+		return { from: new Vector3(flat * Math.cos(i * GOLDEN), y, flat * Math.sin(i * GOLDEN)), isSun: false };
+	});
+	return [...disc, ...around];
+}
+
 const n = (value: number) => value.toFixed(6);
-/** The same two for the graphics card. The browser test holds them together. */
-const SHADER = `#include <opaque_fragment>
-{
-	float tone = ${n(AMBIENT)} + ${n(DIRECT)} * max(dot(normal, vec3(${FROM.map(n).join(', ')})), 0.0) + ${n(TOP)} * max(normal.y, 0.0);
-	vec3 c = sRGBTransferOETF(vec4(diffuseColor.rgb, 1.0)).rgb * tone * ${n(LIT)};
+const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
+const HEAD = `
+uniform int phase;
+uniform mat4 toBeam;
+uniform vec3 beamFrom;
+uniform bool beamIsSun;
+uniform float beamShare;
+uniform float beamLift;
+uniform float beamSlack;
+uniform sampler2D beamDepth;
+uniform sampler2D lightHere;
+uniform vec2 lightSize;
+uniform vec3 sunFrom;
+uniform vec3 upwards;
+/** x: how much of the sun is seen, y: how much of the sky. */
+vec2 lightAt() {
+	vec4 here = texture2D(lightHere, gl_FragCoord.xy / lightSize);
+	// At the edge of a thing its light may not have been measured in this point, but beside it.
+	if (here.a < 0.5) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) here += texture2D(lightHere, (gl_FragCoord.xy + vec2(x, y)) / lightSize);
+	return here.a < 0.5 ? vec2(1.0) : vec2(here.r / here.a, here.b > 0.0 ? here.g / here.b : 1.0);
+}
+vec3 inSun(vec3 colour) {
+	vec3 c = sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(LIT)};
 	vec3 soft = 1.0 - ${n(1 - KNEE)} * exp((${n(KNEE)} - max(c, ${n(KNEE)})) / ${n(1 - KNEE)});
-	gl_FragColor.rgb = sRGBTransferEOTF(vec4(mix(soft, c, vec3(lessThan(c, vec3(${n(KNEE)})))), 1.0)).rgb;
-}`;
-export const lightUp: MeshStandardMaterial['onBeforeCompile'] = (shader) => {
-	shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', SHADER);
+	return mix(soft, c, vec3(lessThan(c, vec3(${n(KNEE)}))));
+}
+`;
+const BODY = `
+if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
+if (phase == 4) { gl_FragColor = vec4(inSun(diffuseColor.rgb), 1.0); return; }
+if (phase == 1) { gl_FragColor = vec4(0.0); return; }
+if (phase == 2) {
+	vec3 at = (toBeam * vec4(normal * beamLift - vViewPosition, 1.0)).xyz * 0.5 + 0.5;
+	bool inside = all(greaterThan(at, vec3(0.0))) && all(lessThan(at, vec3(1.0)));
+	float open = inside ? step(at.z - beamSlack, texture2D(beamDepth, at.xy).r) : 1.0;
+	float met = max(dot(normal, beamFrom), 0.0);
+	gl_FragColor = beamIsSun ? vec4(open, 0.0, 0.0, 1.0) * beamShare : vec4(0.0, met * open, met, 0.0);
+	return;
+}
+vec2 light = lightAt();
+float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal, sunFrom));
+#ifdef IS_GROUND
+	float dark = 0.34 * (1.0 - smoothstep(0.1, 0.9, light.x)) + 0.4 * smoothstep(0.18, 0.95, 1.0 - light.y);
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, dark);
+#else
+	vec3 shown = inSun(diffuseColor.rgb);
+	if (metalnessFactor > 0.0) {
+		// Broad bands, as metal is drawn: bright towards the sun and the sky above, dark below.
+		vec3 to = reflect(-normalize(vViewPosition), normal);
+		float high = dot(to, upwards);
+		float bright = 0.62 + 0.3 * smoothstep(-0.05, 0.05, high) + 0.45 * smoothstep(0.86, 0.9, dot(to, sunFrom));
+		shown = mix(shown, min(shown * bright, vec3(1.0)), metalnessFactor);
+	}
+	shown *= mix(${vec(SHADE)}, vec3(1.0), sunny);
+	shown *= mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, diffuseColor.a);
+#endif
+`;
+/**
+ * Lines where the depth jumps or two faces meet in an edge. A round face turns too, but little from one point to the
+ * next. `shape`: the way each point faces and how far away it is. `colours`: of each point, in the sun.
+ */
+const LINES = {
+	vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+	fragmentShader: `
+uniform sampler2D shape;
+uniform sampler2D colours;
+uniform vec2 size;
+uniform float wide;
+uniform float reach;
+vec4 at(vec2 by) { return texture2D(shape, (gl_FragCoord.xy + by) / size); }
+void main() {
+	vec4 here = at(vec2(0.0));
+	float outer = 0.0;
+	float inner = 0.0;
+	// A line has the colour of what is in front.
+	vec2 front = vec2(0.0);
+	float nearest = here.a > 0.0 ? here.a : 1e9;
+	for (int i = 0; i < 8; i++) {
+		float angle = float(i) * 0.785398;
+		vec2 to = vec2(cos(angle), sin(angle));
+		vec4 there = at(to * wide);
+		if (there.a > 0.0 && there.a < nearest - reach * 0.002) { nearest = there.a; front = to * wide; }
+		if ((here.a == 0.0) != (there.a == 0.0)) { outer += 0.34; continue; }
+		if (here.a == 0.0) continue;
+		vec4 opposite = at(-to * wide);
+		if (opposite.a == 0.0) continue;
+		// On a flat face the depth goes on evenly, however it lies.
+		float jump = (there.a + opposite.a - 2.0 * here.a) / reach;
+		inner += 0.3 * smoothstep(0.012, 0.03, jump);
+		vec4 beside = at(to);
+		if (beside.a > 0.0) inner += 0.22 * smoothstep(0.35, 0.6, 1.0 - dot(here.xyz, beside.xyz));
+	}
+	float dark = max(min(outer, 1.0) * 0.95, min(inner, 1.0) * 0.7);
+	if (dark == 0.0) discard;
+	vec3 own = texture2D(colours, (gl_FragCoord.xy + front) / size).rgb;
+	gl_FragColor = vec4(own * own * 0.42, dark);
+}`
 };
+
+/** `sun`, `sky`: numbers of directions. `map`: points along a shadow map. `line`: width of the lines for each 1000 points of height. */
+export type Quality = { sun: number; sky: number; map: number; line: number };
+/** While it is turned: without the dark corners, which need many directions. */
+export const MOVING: Quality = { sun: 3, sky: 0, map: 1024, line: 1.6 };
+export const RESTING: Quality = { sun: 8, sky: 88, map: 1024, line: 1.6 };
+export const PICTURE: Quality = { sun: 16, sky: 240, map: 2048, line: 1.6 };
+
+/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. */
+export function openLight(renderer: WebGLRenderer, scene: Scene) {
+	const uniforms = {
+		phase: { value: 0 },
+		toBeam: { value: new Matrix4() },
+		beamFrom: { value: new Vector3() },
+		beamIsSun: { value: true },
+		beamShare: { value: 1 },
+		beamLift: { value: 0 },
+		beamSlack: { value: 0 },
+		beamDepth: { value: null as DepthTexture | null },
+		lightHere: { value: null as WebGLRenderTarget['texture'] | null },
+		lightSize: { value: new Vector2() },
+		sunFrom: { value: new Vector3() },
+		upwards: { value: new Vector3() }
+	};
+	const patch = (shader: WebGLProgramParametersWithUniforms) => {
+		Object.assign(shader.uniforms, uniforms);
+		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+	};
+	const ready = new WeakSet<Material>();
+	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
+	floor.defines.IS_GROUND = '';
+	floor.onBeforeCompile = patch;
+	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
+	ground.renderOrder = -1;
+	const eye = new OrthographicCamera();
+	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 } } });
+	const sheet = new Mesh(new PlaneGeometry(2, 2), lines);
+	sheet.frustumCulled = false;
+	const over = new Scene().add(sheet);
+	const targets = new Map<string, WebGLRenderTarget>();
+	const targetOf = (name: string, width: number, height: number) => {
+		const old = targets.get(name);
+		if (old?.width === width && old.height === height) return old;
+		old?.depthTexture?.dispose();
+		old?.dispose();
+		const isMap = name === 'map';
+		const made = new WebGLRenderTarget(width, height, { minFilter: NearestFilter, magFilter: NearestFilter, ...(!isMap && { type: HalfFloatType }) });
+		if (isMap) made.depthTexture = new DepthTexture(width, height, UnsignedIntType);
+		targets.set(name, made);
+		return made;
+	};
+
+	/**
+	 * `bounds`: all that is in the scene. `floorAt`: the height of the ground that takes the shadows, null for none.
+	 * It draws into what the renderer is set to, the canvas or a target of the caller. Where nothing is, it stays clear.
+	 * The last step draws the picture. After each of the others, one for every few directions, the page can do something
+	 * else; one that is not finished may be left, and nothing else may be drawn before its end.
+	 */
+	function* steps(camera: PerspectiveCamera | OrthographicCamera, bounds: Box3, floorAt: number | null, { sun, sky, map, line }: Quality): Generator<void, void> {
+		const target = renderer.getRenderTarget();
+		const size = target ? new Vector2(target.width, target.height) : renderer.getDrawingBufferSize(new Vector2());
+		const own = { autoClear: renderer.autoClear, colour: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha() };
+		const solid: MeshStandardMaterial[] = [];
+		const layers: Mesh[] = [];
+		scene.traverseVisible((mesh) => {
+			if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
+			const { material } = mesh;
+			if (!ready.has(material)) {
+				ready.add(material);
+				material.onBeforeCompile = patch;
+				material.needsUpdate = true;
+			}
+			if (material.transparent) layers.push(mesh);
+			else solid.push(material);
+		});
+		const middle = bounds.getCenter(new Vector3());
+		const radius = Math.max(bounds.getSize(new Vector3()).length() / 2, 0.01) * 1.02;
+		ground.position.set(middle.x, floorAt ?? 0, middle.z);
+		ground.scale.setScalar(radius * 8);
+		ground.visible = false;
+		const shadows = targetOf('map', map, map);
+		const light = targetOf('light', size.x, size.y);
+		const shape = targetOf('shape', size.x, size.y);
+		const colours = targetOf('colours', size.x, size.y);
+		uniforms.lightSize.value.copy(size);
+		uniforms.beamShare.value = 1 / sun;
+		uniforms.beamLift.value = (radius / map) * 5;
+		uniforms.beamSlack.value = 1.5 / map;
+		camera.updateMatrixWorld();
+		// Only around the upright axis: up stays up.
+		const ahead = new Vector3().setFromMatrixColumn(camera.matrixWorld, 2);
+		const turn = new Matrix4().makeRotationY(Math.atan2(ahead.x, ahead.z));
+		const inView = (v: Vector3) => v.transformDirection(camera.matrixWorldInverse);
+		uniforms.sunFrom.value.copy(inView(SUN.clone().transformDirection(turn)));
+		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
+		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
+			uniforms.phase.value = phase;
+			// What is drawn into must not be read at the same time, not even by a part of the program that is not run.
+			uniforms.beamDepth.value = phase === 2 ? shadows.depthTexture : null;
+			uniforms.lightHere.value = null;
+			renderer.setRenderTarget(where);
+			if (fresh) renderer.clear();
+			renderer.render(scene, from);
+		};
+		const plain = { blending: NormalBlending, depthFunc: LessEqualDepth, depthWrite: true };
+		const begin = () => {
+			renderer.autoClear = false;
+			renderer.setClearColor(0x000000, 0);
+			for (const mesh of layers) mesh.visible = false;
+			scene.add(ground);
+		};
+		/** As the caller had it. */
+		const rest = () => {
+			for (const material of solid) Object.assign(material, plain);
+			Object.assign(floor, plain, { depthWrite: false });
+			for (const mesh of layers) mesh.visible = true;
+			scene.remove(ground);
+			renderer.setRenderTarget(target);
+			renderer.setClearColor(own.colour, own.alpha);
+			renderer.autoClear = own.autoClear;
+		};
+
+		begin();
+		for (const material of solid) material.blending = NoBlending;
+		into(shape, 0, camera, true);
+		into(colours, 4, camera, true);
+		// The ground is behind all, so that it gets light only where it is seen.
+		ground.visible = floorAt !== null;
+		Object.assign(floor, { blending: NoBlending, depthWrite: true });
+		into(light, 1, camera, true);
+		for (const [i, { from, isSun }] of directions(sun, sky).entries()) {
+			if (i % 4 === 3) {
+				rest();
+				yield;
+				begin();
+			}
+			const to = from.transformDirection(turn);
+			eye.position.copy(to).multiplyScalar(radius * 2).add(middle);
+			eye.up.set(0, Math.abs(to.y) > 0.99 ? 0 : 1, Math.abs(to.y) > 0.99 ? 1 : 0);
+			eye.lookAt(middle);
+			Object.assign(eye, { left: -radius, right: radius, top: radius, bottom: -radius, near: radius * 0.9, far: radius * 3.1 });
+			eye.updateProjectionMatrix();
+			eye.updateMatrixWorld();
+			ground.visible = false;
+			for (const material of solid) Object.assign(material, plain, { blending: NoBlending });
+			into(shadows, 1, eye, true);
+
+			uniforms.toBeam.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse).multiply(camera.matrixWorld);
+			uniforms.beamFrom.value.copy(inView(to));
+			uniforms.beamIsSun.value = isSun;
+			ground.visible = floorAt !== null;
+			for (const material of [...solid, floor]) Object.assign(material, { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, depthFunc: EqualDepth, depthWrite: false });
+			into(light, 2, camera, false);
+		}
+		rest();
+		uniforms.phase.value = 3;
+		uniforms.beamDepth.value = null;
+		uniforms.lightHere.value = light.texture;
+		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius } });
+		scene.add(ground);
+		ground.visible = floorAt !== null;
+		renderer.clear();
+		renderer.autoClear = false;
+		renderer.render(scene, camera);
+		renderer.render(over, camera);
+		rest();
+	}
+	return {
+		steps,
+		/** All of it at once. */
+		draw(...how: Parameters<typeof steps>): void {
+			const all = steps(...how);
+			while (!all.next().done);
+		},
+		close(): void {
+			for (const one of targets.values()) {
+				one.depthTexture?.dispose();
+				one.dispose();
+			}
+			ground.geometry.dispose();
+			sheet.geometry.dispose();
+			floor.dispose();
+			lines.dispose();
+		}
+	};
+}

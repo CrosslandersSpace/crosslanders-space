@@ -78,6 +78,8 @@ describe.runIf(process.env.TEST_BROWSER)('I04V-T: trying on in 3D', () => {
 	const wearing = (tab: Tab, ...ids: string[]) => tab.until(`${PLACE}.dataset.look.split('~')[0].replace(/\\.0(:item\\.\\d+)?/g, '') === '${ids.join('_')}'`);
 	const seen = async (tab: Tab) => {
 		const clip = await tab.run<object>(`(() => { const c = ${PLACE}.querySelector('canvas'); c.scrollIntoView(); const { x, y, width, height } = c.getBoundingClientRect(); return { x: x + scrollX, y: y + scrollY, width, height }; })()`);
+		// The finer drawing comes when nothing has moved for a moment.
+		await tab.until(`'still' in ${PLACE}.querySelector('canvas').dataset`);
 		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
 	};
