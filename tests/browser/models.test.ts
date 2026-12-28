@@ -5,6 +5,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { brotliCompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
+import type { ModelFile, Shown } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
@@ -109,6 +111,52 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect(await tab.run(`[${part('stage')}.hidden, document.activeElement === ${part('open')}]`)).toEqual([true, true]);
 		await show(tab);
 		expect(await seen(tab)).toBe(first);
+		await tab.close();
+	});
+
+	it('shows what is worn on a figure that takes poses and colours of skin', { timeout: PATIENCE }, async () => {
+		// An invented figure: a trunk on joint 0, an arm to the side on joint 1.
+		const block = (least: Block['least'], most: Block['most'], joint: number): Block => ({ least, most, material: 0, colour: 0, joint });
+		const files: Record<string, Uint8Array> = {
+			'/invented/coat': model([block([-0.2, 0.8, -0.1], [0.2, 1.5, 0.1], 0), block([0.2, 1.3, -0.05], [0.7, 1.4, 0.05], 1)], [strip([[70, 130, 220]])], 1).bytes,
+			'/invented/head': model([block([-0.12, 1.5, -0.12], [0.12, 1.8, 0.12], 1)], [strip([[240, 230, 220]])], 1).bytes,
+			'/invented/rest': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/stand': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/walk': pose([{ up: 0 }, { up: 1.3, turn: 60 }])
+		};
+		const file = (path: string, skin: number | null): ModelFile => ({ path, bytes: 1, places: [], skin, pattern: [] });
+		const rest = { box: [[0, 0, 0], [1, 1, 1]] as Shown['models'][number]['box'], differs: [], withHat: null };
+		const shown: Shown = {
+			id: '2',
+			name: 'Coat',
+			models: [{ ...file('/invented/coat', null), ...rest, covers: ['torso'] }],
+			dyes: {},
+			person: {
+				rest: '/invented/rest',
+				poses: ['stand', 'walk'].map((id) => ({ id, path: `/invented/${id}` })),
+				skins: [{ id: '9', name: 'Dark', rgb: [0.1, 0.03, 0.02] }],
+				fills: [{ ...file('/invented/head', 0), ...rest, covers: ['head'] }]
+			}
+		};
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
+		const source = `(() => { const real = fetch, answers = ${JSON.stringify(answers)}; window.fetch = (asked, ...more) => { const found = answers[new URL(asked.url ?? asked, location).pathname]; return found ? Promise.resolve(new Response(Uint8Array.from(atob(found), (c) => c.charCodeAt(0)))) : real(asked, ...more); }; })()`;
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source }));
+		await show(tab);
+		expect(await tab.run(`${part('person')}.hidden`)).toBe(false);
+		const choose = async (what: string, value: string, fine: (now: string) => boolean) => {
+			await tab.run(`((s) => { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="${what}"]'))`);
+			for (let tries = 0; tries < 50; tries++) {
+				const now = await seen(tab);
+				if (fine(now)) return now;
+			}
+			throw new Error(`${what} ${value} did not change the picture`);
+		};
+		const standing = await seen(tab);
+		const walking = await choose('pose', 'walk', (now) => now !== standing);
+		await choose('skin', '9', (now) => now !== walking);
+		await choose('skin', '', (now) => now === walking);
+		await choose('pose', 'stand', (now) => now === standing);
+		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
 

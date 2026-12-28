@@ -1,15 +1,48 @@
-import { assetPath, type DyePlace } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, type ModelLine } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import { dyesFor } from '../../models/dyes.ts';
-import type { Shown } from '../../models/scene.ts';
+import { filesOf } from '../../models/outfit.ts';
+import type { Model, ModelFile, Person, Shown } from '../../models/scene.ts';
 import type { PageSource } from '../read-model/source.ts';
 import type { AssetSource } from './source.ts';
 
+const modelOf = (line: ModelLine | BodyLine, dyesOf: (place: DyePlace) => string[]): Model => {
+	const fileOf = (m: Pick<ModelLine, 'file' | 'bytes' | 'dye' | 'skin' | 'pattern'>): ModelFile => ({
+		path: assetPath({ file: m.file, media: line.media }),
+		bytes: m.bytes,
+		places: m.dye.map((d) => ({ ...d, dyes: dyesOf(d.place) })),
+		skin: m.skin ?? null,
+		pattern: m.pattern ?? []
+	});
+	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null };
+};
+/** The figure for something that is worn. null: it is not worn, or there is no figure with its skeleton. */
+function personFor(line: ModelLine, { poses, skins, fills }: AssetIndex, nameOf: (id: string) => string): Person | null {
+	const rest = poses.find((p) => p.id === 'rest');
+	const others = poses.filter((p) => p !== rest);
+	if (!rest || others.length === 0 || line.skeleton !== rest.file) return null;
+	const pathOf = (file: string) => assetPath({ file, media: 'model/gltf-binary' });
+	return {
+		rest: pathOf(rest.file),
+		// Standing comes first.
+		poses: others.sort((a, b) => Number(b.id === 'stand') - Number(a.id === 'stand')).map(({ id, file }) => ({ id, path: pathOf(file) })),
+		skins: skins.map(({ id, rgb }) => ({ id, name: nameOf(id), rgb })),
+		fills: fills.filter((f) => f.skeleton === rest.file && f.about.id !== line.about.id).map((f) => modelOf(f, () => []))
+	};
+}
+
 /** What the page of an item says before anybody asks for the model. null: there is none, and the page says nothing. */
 export async function readModelFacts(assets: AssetSource, id: string) {
-	const models = (await assets.index()).models[`item|${id}`];
-	return models ? { bytes: models[0]!.bytes, differs: models[0]!.differs, sample: assets.sample } : null;
+	const index = await assets.index();
+	const line = index.models[`item|${id}`]?.[0];
+	if (!line) return null;
+	const model = modelOf(line, () => []);
+	const person = personFor(line, index, String);
+	// All that is loaded for the first picture.
+	const files = filesOf({ things: [{ id, model: 0, dyes: {} }], turn: 0, lift: 0, near: 1, ...(person && { person: { pose: '', skin: null } }) }, () => ({ id, name: '', models: [model], dyes: {}, person }));
+	const joints = person ? index.poses.filter((p) => p.id === 'rest' || assetPath({ file: p.file, media: 'model/gltf-binary' }) === person.poses[0]!.path) : [];
+	return { bytes: [...files.map((f) => f.file), ...joints].reduce((sum, f) => sum + f.bytes, 0), differs: model.differs, sample: assets.sample };
 }
 export type ModelFacts = NonNullable<Awaited<ReturnType<typeof readModelFacts>>>;
 
@@ -24,20 +57,17 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	for (const { place } of models.flatMap((m) => m.dye)) if (!fitting.has(place)) fitting.set(place, dyesFor(place, settings, index.dyes));
 	const wanted = new Set([...fitting.values()].flat());
 	const dyes = index.dyes.filter((d) => wanted.has(d.id));
-	const named: EntityRef[] = [thing, ...dyes.map((d): EntityRef => ({ type: 'item', id: d.id }))];
+	const worn = personFor(models[0]!, index, String);
+	const named: EntityRef[] = [thing, ...[...dyes, ...(worn?.skins ?? [])].map((d): EntityRef => ({ type: 'item', id: d.id }))];
 	const words = await source.words({ own: [], named, labels: [], kinds: [] }, locale);
 	const names = new Map(words.texts.flatMap((t) => (t.field === 'name' && t.part === null ? [[t.ref.id, t.text]] : [])));
+	const strip = (file: string) => assetPath({ file, media: 'image/png' });
 	const nameOf = (of: string) => names.get(of) ?? `#${of}`;
 	return {
 		id,
 		name: nameOf(id),
-		models: models.map((m) => ({
-			path: assetPath(m),
-			bytes: m.bytes,
-			box: m.box,
-			differs: m.differs,
-			places: m.dye.map((d) => ({ ...d, dyes: fitting.get(d.place)! }))
-		})),
-		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), path: assetPath({ file: d.file, media: 'image/png' }) }]))
+		models: models.map((m) => modelOf(m, (place) => fitting.get(place) ?? [])),
+		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), path: strip(d.file), pattern: d.pattern && strip(d.pattern), accent: d.accent }])),
+		person: personFor(models[0]!, index, nameOf)
 	};
 }

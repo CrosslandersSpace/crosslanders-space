@@ -46,8 +46,30 @@ export function strip(colours: [red: number, green: number, blue: number][]): Ui
 	]);
 }
 
+function glb(document: object, data: Uint8Array): Uint8Array<ArrayBuffer> {
+	const text = letters(JSON.stringify(document));
+	const json = join([text, new Uint8Array(-text.length & 3).fill(32)]);
+	return join([letters('glTF'), number(2, true), number(28 + json.length + data.length, true), number(json.length, true), letters('JSON'), json, number(data.length, true), letters('BIN\0'), data]);
+}
+/** The joints of a figure, each on the one before it. `turn`: degrees around the front. */
+export const pose = (joints: { up: number; turn?: number }[]): Uint8Array<ArrayBuffer> =>
+	glb(
+		{
+			asset: { version: '2.0' },
+			scene: 0,
+			scenes: [{ nodes: [0] }],
+			nodes: joints.map(({ up, turn = 0 }, i) => ({
+				name: `j${i}`,
+				translation: [0, up, 0],
+				rotation: [0, 0, Math.sin((turn * Math.PI) / 360), Math.cos((turn * Math.PI) / 360)],
+				...(i + 1 < joints.length && { children: [i + 1] })
+			}))
+		},
+		new Uint8Array()
+	);
+
 /** `colour`: the column of the strip of its material. */
-export type Block = { least: Point; most: Point; material: number; colour: number };
+export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number };
 /** A GLB of blocks. Each material has a strip of colours of its own. */
 export function model(blocks: Block[], strips: Uint8Array[], width = 16): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
 	const views: Uint8Array[] = [];
@@ -59,7 +81,8 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 		const normals: Point[] = [];
 		const places: [number, number][] = [];
 		const order: number[] = [];
-		for (const { least, most, colour } of blocks.filter((b) => b.material === material))
+		const joints: number[] = [];
+		for (const { least, most, colour, joint } of blocks.filter((b) => b.material === material))
 			for (const axis of [0, 1, 2])
 				for (const side of [least, most]) {
 					const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
@@ -74,6 +97,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 						normal[axis] = side === most ? 1 : -1;
 						normals.push(normal);
 						places.push([(colour + 0.5) / width, 0.5]);
+						if (joint !== undefined) joints.push(joint, 0, 0, 0);
 					}
 					order.push(...(side === most ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((i) => first + i));
 				}
@@ -81,7 +105,10 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 		const floats = (rows: number[][], type: string, more = {}) =>
 			accessors.push({ bufferView: add(new Uint8Array(Float32Array.from(rows.flat()).buffer)), componentType: 5126, count: rows.length, type, ...more }) - 1;
 		return {
-			attributes: { POSITION: floats(points, 'VEC3', { min: edge(points, Math.min), max: edge(points, Math.max) }), NORMAL: floats(normals, 'VEC3'), TEXCOORD_0: floats(places, 'VEC2') },
+			attributes: { POSITION: floats(points, 'VEC3', { min: edge(points, Math.min), max: edge(points, Math.max) }), NORMAL: floats(normals, 'VEC3'), TEXCOORD_0: floats(places, 'VEC2'), ...(joints.length > 0 && {
+				JOINTS_0: accessors.push({ bufferView: add(Uint8Array.from(joints)), componentType: 5121, count: points.length, type: 'VEC4' }) - 1,
+				WEIGHTS_0: floats(points.map(() => [1, 0, 0, 0]), 'VEC4')
+			}) },
 			indices: accessors.push({ bufferView: add(new Uint8Array(Uint16Array.from(order).buffer)), componentType: 5123, count: order.length, type: 'SCALAR' }) - 1,
 			material
 		};
@@ -103,10 +130,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 		buffers: [{ byteLength: at }]
 	};
 	document.buffers[0]!.byteLength = at;
-	const text = letters(JSON.stringify(document));
-	const json = join([text, new Uint8Array(-text.length & 3).fill(32)]);
-	const data = join(views);
-	const bytes = join([letters('glTF'), number(2, true), number(28 + json.length + data.length, true), number(json.length, true), letters('JSON'), json, number(data.length, true), letters('BIN\0'), data]);
+	const bytes = glb(document, join(views));
 	const corners = blocks.flatMap((b) => [b.least, b.most]);
 	return { bytes, triangles: blocks.length * 12, box: [edge(corners, Math.min), edge(corners, Math.max)] };
 }

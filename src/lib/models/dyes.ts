@@ -13,7 +13,7 @@ export function meets(dye: { id: string; labels: number[] }, { things, tags }: D
 }
 
 /** The dyes for one place of a model, from all settings of the item. Of several conditions any one is enough here: how they combine is not known. */
-export function dyesFor(place: DyePlace, settings: Dye[], dyes: AssetIndex['dyes']): string[] {
+export function dyesFor(place: DyePlace, settings: Dye[], dyes: Pick<AssetIndex['dyes'][number], 'id' | 'labels'>[]): string[] {
 	const conditions = settings.flatMap(({ dyeing: { value } }) =>
 		!value ? [] : place === 'item' ? value.accepts : place === 'accent' ? value.accent : value.parts.filter((p) => `part-${p.part}` === place).flatMap((p) => p.accepts)
 	);
