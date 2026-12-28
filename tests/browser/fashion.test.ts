@@ -24,6 +24,7 @@ const CLOTHES = `(() => {
 		if (path === '/en/names') {
 			data.categories[0] = { kind: 'clothing_part', name: 'Tops' };
 			for (const c of data.categories.slice(1)) if (c.kind === 'clothing_part') c.kind = 'clothing_style';
+			data.names.item.push(['3', [], 'Sample Scarf']);
 			data.names.item = data.names.item.map(([id, own, ...rest]) => [id, ['1', '2', '3'].includes(id) ? [0] : own.filter((c) => c !== 0), ...rest]);
 			return new Response(JSON.stringify(data));
 		}

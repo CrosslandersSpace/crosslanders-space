@@ -297,8 +297,10 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 	}
 	async function keep(task: () => Promise<Board[]>, key: string, words: string) {
 		try {
-			shared!.show(await task());
+			const all = await task();
+			// Before the list is drawn, which offers to save into the open one again.
 			opened = { key, ids: worn.map((w) => w.id) };
+			shared!.show(all);
 			say(saved, f.saved(words));
 		} catch (error) {
 			shared!.show(await shared!.store.all().catch(() => shared!.boards()));
