@@ -2,7 +2,7 @@
  * The public test site in a browser, with invented data: first visit, updates, the way back and what goes wrong.
  * Runs only with TEST_BROWSER, because it builds the site and needs Chrome or Edge.
  */
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -226,6 +226,20 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.until(MARK);
 		expect(asked.length).toBeGreaterThan(0);
 		expect(asked.filter((path) => second.includes(path))).toEqual([]);
+		await tab.close();
+	});
+
+	it('asks again for a picture or a model, and keeps none of them', { timeout: PATIENCE }, async () => {
+		const path = `/assets/ab/${'ab'.repeat(32)}.png`;
+		await mkdir(at('old/files/assets/ab'), { recursive: true });
+		await writeFile(at(`old/files${path}`), 'a picture');
+		const tab = await visit('/en/items');
+		await tab.until(MARK);
+		let asked = 0;
+		cut = (wanted) => wanted === path && ++asked < 3;
+		expect(await tab.run(`fetch('${path}').then((r) => r.text())`)).toBe('a picture');
+		expect(asked).toBe(3);
+		expect(await tab.run(`caches.match('${path}').then(Boolean)`)).toBe(false);
 		await tab.close();
 	});
 

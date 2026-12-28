@@ -1,0 +1,34 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { PageContext } from '../page-context.ts';
+
+	/** Where the viewer draws, with all that moves the view. `children`: what is chosen about the things. */
+	let { page, children }: { page: PageContext; children: Snippet } = $props();
+	const t = $derived(page.m.models);
+	const steps = $derived([
+		{ step: 'left', text: t.left },
+		{ step: 'right', text: t.right },
+		{ step: 'up', text: t.up },
+		{ step: 'down', text: t.down },
+		{ step: 'nearer', text: t.nearer },
+		{ step: 'farther', text: t.farther },
+		{ step: 'reset', text: t.reset }
+	]);
+</script>
+
+<div data-part="stage" hidden>
+	<!-- It takes the arrow keys itself, which screen readers pass on only to an application. -->
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+	<canvas tabindex="0" role="application" aria-describedby="model-how"></canvas>
+	<div class="steps" role="group" aria-label={t.controls}>
+		{#each steps as { step, text } (step)}<button type="button" data-step={step}>{text}</button>{/each}
+	</div>
+	<p class="note" id="model-how">{t.how}</p>
+	{@render children()}
+	<fieldset data-part="person" hidden>
+		<legend>{t.person}</legend>
+		<div data-part="figure"></div>
+		<p class="note">{t.personNote}</p>
+	</fieldset>
+	<button type="button" data-part="close">{t.close}</button>
+</div>
