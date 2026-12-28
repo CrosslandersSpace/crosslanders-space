@@ -6,7 +6,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Surface } from '../../src/lib/contracts/systems.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { type Box, type Cells, linesOf } from '../../src/lib/models/footprint.ts';
+import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../../src/lib/models/footprint.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import { type Shown, START } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -91,6 +91,21 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	};
 	const panel = (tall: number): Box => [[-0.15, 0, -0.01], [0.15, tall, 0.01]];
 
+	/** The camera of the viewer at the start, calculated here again. */
+	const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number) => {
+		const camera = new PerspectiveCamera(30, width / height);
+		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+		const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
+		const middle = new Vector3(...at);
+		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
+		camera.lookAt(middle);
+		camera.updateMatrixWorld();
+		return (...point: [number, number, number]) => {
+			const { x, y } = new Vector3(...point).project(camera);
+			return [((x + 1) / 2) * width, ((1 - y) / 2) * height] as const;
+		};
+	};
+
 	it('loads the figure only when sizes are compared, and says so before', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		expect(await tab.run(`${size('same')}.textContent`)).toMatch(/figure \(about .+B\)/);
@@ -112,20 +127,23 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await tab.close();
 	});
 
-	it('shows two things in the proportion of their sizes, where the close view fills the picture with both', { timeout: PATIENCE }, async () => {
-		const [near, same]: number[][] = [[], []];
+	it('shows two things as high as they are from the one distance, where the close view fills the picture with both', { timeout: PATIENCE }, async () => {
+		const near: number[] = [];
 		for (const tall of [0.4, 1.6]) {
 			const tab = await visit({ box: panel(tall) });
 			await open(tab);
-			near!.push(heightOfRed(await look(tab)));
+			near.push(heightOfRed(await look(tab)));
 			await press(tab, size('same'));
-			same!.push(heightOfRed(await look(tab)));
+			const picture = await look(tab);
+			// The middle lies halfway to the figure. That moves both alike.
+			const [x, z] = besideAt(panel(tall), START.turn);
+			const on = eye(picture, [x / 2, USUAL_MIDDLE, z / 2], SEEN);
+			const rows = panel(tall).flatMap((a) => panel(tall).flatMap((b) => panel(tall).map((c) => on(a[0], b[1], c[2])[1])));
+			const wanted = Math.max(...rows) - Math.min(...rows);
+			expect(Math.abs(heightOfRed(picture) - wanted), `${heightOfRed(picture)} instead of ${wanted}`).toBeLessThan(4);
 			await tab.close();
 		}
-		expect(near![0]! / near![1]!).toBeGreaterThan(0.7);
-		// Four times as tall. The view from a little above and the lines around take or add a few points.
-		expect(same![1]! / same![0]!).toBeGreaterThan(4 * 0.94);
-		expect(same![1]! / same![0]!).toBeLessThan(4 * 1.06);
+		expect(near[0]! / near[1]!).toBeGreaterThan(0.7);
 	});
 
 	it.each<[Surface, Box]>([['ground', [[-0.1, 0, -0.1], [0.1, 0.2, 0.1]]], ['wall', [[-0.1, -0.1, 0], [0.1, 0.1, 0.2]]], ['ceiling', [[-0.1, -0.2, -0.1], [0.1, 0, 0.1]]]])('draws the cells where they were calculated: %s', { timeout: PATIENCE }, async (held, box) => {
@@ -138,22 +156,16 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const lines = linesOf(held, cells);
 		const ends = [0, 1, 2].map((i) => lines.flat().map((p) => p[i]!));
 		const [least, most] = [ends.map((all) => Math.min(...all)), ends.map((all) => Math.max(...all))];
-		const camera = new PerspectiveCamera(30, picture.width / picture.height);
-		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
-		const away = Math.hypot(...most.map((n, i) => n - least[i]!)) / 2 / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
-		const middle = new Vector3(...(most.map((n, i) => (n + least[i]!) / 2) as [number, number, number]));
-		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
-		camera.lookAt(middle);
-		camera.updateMatrixWorld();
+		const on = eye(picture, most.map((n, i) => (n + least[i]!) / 2) as [number, number, number], Math.hypot(...most.map((n, i) => n - least[i]!)) / 2);
 		const isBlue = (x: number, y: number) => {
 			const [r, g, b] = rgb(picture, x, y);
-			return b > r + 25 && b > g + 8;
+			// Behind the thing a line is faint: the red of the thing has more blue there than its own fifth.
+			return (b > r + 25 && b > g + 8) || (r > 1.5 * g && b > 0.35 * r);
 		};
 		// At three places of each line there is blue within a point and a half.
 		for (const [from, to] of lines)
 			for (const share of [0.3, 0.5, 0.7]) {
-				const { x, y } = new Vector3(...from).lerp(new Vector3(...to), share).project(camera);
-				const [px, py] = [((x + 1) / 2) * picture.width, ((1 - y) / 2) * picture.height];
+				const [px, py] = on(...(from.map((n, i) => n + (to[i]! - n) * share) as [number, number, number]));
 				const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [Math.floor(px) + dx, Math.floor(py) + dy] as const));
 				expect([held, from, to, share, near.some(([a, b]) => isBlue(a, b))]).toEqual([held, from, to, share, true]);
 			}

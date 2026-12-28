@@ -81,7 +81,7 @@ export function besideAt([least, most]: Box, turn: number, half = 0.55, gap = 0.
 }
 /** Half of what is seen from the one distance, in metres. Three of four pieces of furniture have room in it beside the figure. */
 export const SEEN = 1.8;
-const USUAL_MIDDLE = 0.95;
+export const USUAL_MIDDLE = 0.95;
 /** The middle of what is seen, and how much of it: always the same, but for what is too large. */
 export function sameView([least, most]: Box): { middle: Point; radius: number } {
 	const x = (least[0] + most[0]) / 2;
