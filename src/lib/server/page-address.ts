@@ -12,6 +12,7 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]') return 'home';
 	if (route === '/[locale]/search') return 'search';
 	if (route === '/[locale]/rights') return 'rights';
+	if (route === '/[locale]/about') return 'about';
 	if (route === '/[locale]/dialogue/[quest]') return 'dialogue';
 	if (route === '/[locale]/names') return 'names';
 	if (route === '/[locale]/found') return 'found';
@@ -66,6 +67,7 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	if (!isLocale(locale)) return null;
 	else if (route === '/[locale]') path = `/${locale}`;
 	else if (route === '/[locale]/rights') path = `/${locale}/rights`;
+	else if (route === '/[locale]/about') path = `/${locale}/about`;
 	else if (route === '/[locale]/dialogue/[quest]') {
 		if (!/^[1-9]\d{0,17}$/.test(params.quest ?? '') || place.page > 1) return null;
 		path = `/${locale}/dialogue/${params.quest}`;

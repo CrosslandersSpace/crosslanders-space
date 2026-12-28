@@ -49,6 +49,8 @@
 								? resolve('/[locale]/search', { locale })
 								: page.route.id === '/[locale]/rights'
 									? resolve('/[locale]/rights', { locale })
+								: page.route.id === '/[locale]/about'
+									? resolve('/[locale]/about', { locale })
 								: page.route.id === '/[locale]/dialogue/[quest]'
 									? resolve('/[locale]/dialogue/[quest]', { locale, quest: page.params.quest! })
 								: path

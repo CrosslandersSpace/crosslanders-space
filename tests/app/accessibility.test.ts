@@ -149,6 +149,7 @@ const ADDRESSES = [
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/rights',
+			'/about',
 			'/dialogue/4',
 			'/dialogue/4?open=all',
 			'/dialogue/4?q=invented',
