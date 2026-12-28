@@ -4,7 +4,7 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { openMain } from '../fixtures/guide-pages.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { afterHeading, elements, textOf, type Element } from '../fixtures/html.ts';
 import { fixture, withPackage } from '../fixtures/package.ts';
 
 type Row = { dataset: string; id: string | number; field: string; texts: Partial<Record<Locale, string>>; state?: Record<string, unknown> };
@@ -26,8 +26,7 @@ async function load(...changed: Row[]): Promise<WebProjection> {
 function description(root: Element, locale: Locale) {
 	const heading = elements(root, 'h2').find((h) => textOf(h) === messagesFor(locale).messages.description);
 	if (!heading) return null;
-	const around = heading.parent!.children.filter((c): c is Element => typeof c !== 'string' && 'attributes' in c);
-	return around[around.indexOf(heading) + 1]!;
+	return afterHeading(heading)[0]!;
 }
 const said = (e: Element | null) => e && textOf(e).trim();
 const PLACES = [

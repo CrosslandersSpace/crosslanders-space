@@ -86,14 +86,19 @@ describe('I02V one item', () => {
 
 	it('has a way to each of its parts', async () => {
 		const reed = await openMain('/en/items/101');
-		const nav = elements(reed, 'nav').find((n) => n.attributes['aria-label'] === m.item.parts)!;
-		const ways = elements(nav, 'a').map((a) => a.attributes.href!.slice(1));
+		// The parts are closed, so their titles below each other are the ways to them.
+		const parts = elements(reed, 'details').filter((d) => d.attributes.class?.startsWith('fold'));
+		const titles = parts.map((d) => elements(elements(d, 'summary')[0]!, 'h2')[0]!);
 		// How to get it and what it is for come before everything else.
-		expect(ways.slice(0, 3)).toEqual(['part-ways', 'part-uses', 'part-sell']);
-		const headings = elements(reed, 'h2').flatMap((h) => h.attributes.id ?? []);
-		expect(headings.filter((id) => ways.includes(id))).toEqual(ways);
-		const spade = await openMain('/en/items/106');
-		expect(elements(spade, 'nav').map((n) => n.attributes['aria-label'])).not.toContain(m.item.parts);
+		expect(titles.slice(0, 3).map((h) => h.attributes.id)).toEqual(['part-ways', 'part-uses', 'part-sell']);
+		expect(titles.every((h) => textOf(h).trim() !== '')).toBe(true);
+		const ids = elements(reed).flatMap((e) => e.attributes.id ?? []);
+		for (const h of titles) if (h.attributes.id) expect(ids).toContain(`${h.attributes.id}-all`);
+		// What is short at the top leads into the part that has all of it.
+		const top = elements(reed, 'div').find((d) => d.attributes.class?.startsWith('top'))!;
+		const inPage = elements(top, 'a').flatMap((a) => (a.attributes.href!.startsWith('#') ? [a.attributes.href!.slice(1)] : []));
+		expect(inPage).toContain('part-uses-all');
+		for (const id of inPage) expect(ids).toContain(id);
 	});
 	it('leads to the lists of everything that has to do with it in the same way', async () => {
 		const { find } = m.item;

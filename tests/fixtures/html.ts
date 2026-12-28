@@ -45,3 +45,10 @@ export const within = (element: Element, ...names: string[]): boolean =>
 /** The language that applies to an element. */
 export const languageOf = (element: Element): string | null =>
 	element.attributes.lang ?? (element.parent && languageOf(element.parent));
+
+/** The elements after a heading. Of a part that is folded behind its heading: those in it. */
+export function afterHeading(heading: Element): Element[] {
+	const at = heading.parent!.name === 'summary' ? heading.parent! : heading;
+	const after = at.parent!.children.slice(at.parent!.children.indexOf(at) + 1).filter(isElement);
+	return at === heading ? after : after.flatMap((e) => e.children.filter(isElement));
+}

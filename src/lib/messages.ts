@@ -135,6 +135,8 @@ const en = {
 		orders: { usual: 'Best match, or by number', name: 'By name' },
 		orderNote: 'Chinese characters stand in the order of their codes, not of their readings.',
 		noChoice: 'No choice',
+		/** Before the conditions that few readers need. */
+		more: 'More conditions',
 		submit: 'Search',
 		chosen: 'Chosen conditions',
 		remove: 'Remove',
@@ -530,6 +532,7 @@ const ja: Messages = {
 		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順' },
 		orderNote: '漢字は、読みではなく文字コードの順に並びます。',
 		noChoice: '指定なし',
+		more: 'ほかの条件',
 		submit: '検索',
 		chosen: '選択中の条件',
 		remove: '外す',

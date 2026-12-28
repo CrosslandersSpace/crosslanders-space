@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
 	ACQUISITION_METHODS,
+	ITEM_KINDS,
+	USES,
 	type EntityRef,
 	type LabelRow,
 	type Target,
@@ -88,6 +90,8 @@ function invented(seed: number, size: number): WebProjection {
 			entities.push({
 				type,
 				id,
+				// Of some the export does not say it.
+				...(Number(id) % 7 > 0 && { kind: ITEM_KINDS[Number(id) % ITEM_KINDS.length]! }),
 				maxStack: none,
 				classification: Array.from({ length: next(4) }, () => {
 					const label = 1 + next(6);
@@ -105,7 +109,8 @@ function invented(seed: number, size: number): WebProjection {
 					costs: null
 				})),
 				sell: [],
-				uses: [],
+				// Some have none, some have two.
+				uses: USES.filter((_, i) => Number(id) % (i + 2) === 0).map((use) => ({ use, match: 'not_given', target: none, merchant: none, quantity: none, purchaseQuantity: none, preference: 'not_given' })),
 				...(Number(id) % 3 > 0 && {
 					systems: {
 						placement: {
@@ -194,6 +199,10 @@ describe('the search in the store', () => {
 		const categories = await store.categories();
 		expect(categories).toEqual(await memory.categories());
 		expect(categories.map((c) => c.key)).toContain('series:set~星の組');
+		const kinds = await store.kinds();
+		expect(kinds).toEqual(await memory.kinds());
+		expect(kinds.length).toBeGreaterThan(3);
+		expect(kinds.some((k) => Object.keys(k.categories).length > 1)).toBe(true);
 
 		const next = numbers(11);
 		const names = projection.texts.filter((t) => t.field === 'name');
@@ -248,7 +257,7 @@ describe('the search in the store', () => {
 		expect(dyed.total).toBeLessThan(all.total);
 		for (const text of ['', 'l', 'ランプ', 'é'])
 			for (const locale of LOCALES)
-				for (const conditions of [{ dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+				for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
 					await same({ ...ALL, types: ['item'], text, locale, ...conditions });
 		// Of every kind too, although no page asks for it.
 		await same({ ...ALL, order: 'name', limit: 500 });

@@ -27,6 +27,7 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import type { DialogueTextSource } from './dialogue-source.ts';
 import { projectDialogues } from './dialogue.ts';
+import { kindOfItem } from './item-kind.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
 import { itemLinksReader } from './item-links.ts';
@@ -553,6 +554,8 @@ export function project(
 	}));
 	const entities: WebEntity[] = [...roles, ...guidance.entities, ...listed];
 
+	/** Left out of what readers see, because the table is probably not in the game. */
+	const isTest = (a: { table_kind?: unknown }) => a.table_kind != null;
 	for (const item of source.items) {
 		const own = systems.item(item.id, item);
 		entities.push({
@@ -573,7 +576,9 @@ export function project(
 					c.name_key === null || !available.has(`tags|${c.tag}|name`) ? { dataset: 'tags', id: c.tag } : undefined
 				)
 			})),
-			acquisition: item.acquisition.map((a) => {
+			...(item.category != null && { kind: kindOfItem(item.catalog ?? null, item.category) }),
+			...(item.acquisition.some(isTest) && { testWays: item.acquisition.filter(isTest).length }),
+			acquisition: item.acquisition.filter((a) => !isTest(a)).map((a) => {
 				const where = 'items[].acquisition[]';
 				return {
 					method: a.method,
