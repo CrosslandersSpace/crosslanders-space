@@ -43,7 +43,11 @@ export async function readWardrobe(assets: AssetSource): Promise<Wardrobe | null
 	const person = personFor({ skeleton, about: { type: 'item', id: '' } }, index);
 	if (!person) return null;
 	const worn = Object.entries(index.models).flatMap(([key, [line]]) => (line!.skeleton === skeleton ? [[key.slice('item|'.length), modelOf(line!, () => [])] as const] : []));
-	return { person, models: Object.fromEntries(worn), dyes: Object.fromEntries(index.dyes.map((d) => [d.id, dyedWith(d)])) };
+	const pictures = worn.flatMap(([id]) => {
+		const smallest = [...(index.pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width)[0];
+		return smallest ? [[id, assetPath(smallest)] as const] : [];
+	});
+	return { person, models: Object.fromEntries(worn), dyes: Object.fromEntries(index.dyes.map((d) => [d.id, dyedWith(d)])), pictures: Object.fromEntries(pictures) };
 }
 
 /** What the page of an item says before anybody asks for the model. null: there is none, and the page says nothing. */
@@ -82,4 +86,17 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index)
 	};
+}
+
+export type Picture = { path: string; width: number; height: number };
+/** One picture for each of these items that has some: the smallest that is at least so wide, or else the widest. */
+export async function readPictures(assets: AssetSource, ids: string[], width: number): Promise<Record<string, Picture>> {
+	const { pictures } = await assets.index();
+	return Object.fromEntries(
+		ids.flatMap((id) => {
+			const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
+			const one = own.find((p) => p.width >= width) ?? own.at(-1);
+			return one ? [[id, { path: assetPath(one), width: one.width, height: one.height }] as const] : [];
+		})
+	);
 }

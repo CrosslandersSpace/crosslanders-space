@@ -55,6 +55,7 @@ const records: WebProjection = {
 		{
 			type: 'item',
 			id: '1',
+			kind: 'material',
 			systems: { ...sampleSystems['1'], dye: sampleDyes['1'] },
 			maxStack: amount(50),
 			classification: [],
@@ -75,6 +76,7 @@ const records: WebProjection = {
 		{
 			type: 'item',
 			id: '2',
+			kind: 'furniture',
 			systems: { ...sampleSystems['2'], dye: sampleDyes['2'] },
 			maxStack: unknown,
 			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }, { kind: 'shown_term', label: { state: 'resolved', label: 72 } }],

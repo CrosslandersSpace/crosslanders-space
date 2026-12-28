@@ -1,6 +1,18 @@
 import { ITEM_SYSTEMS, type Claim, type ClaimReason, type ClaimState, type Gained, type ItemSystems, type Resource } from './contracts/systems.ts';
 
+import type { Messages } from './messages.ts';
+
 export type Sureness = { state: ClaimState; reasons: ClaimReason[] };
+
+/** How sure a value is, as sentences. What was simply read from the game files has none: a page says that once. */
+export function claimWords(claim: Sureness, { systems: m }: Pick<Messages, 'systems'>, inline = false): string {
+	if (claim.state === 'confirmed_source' && claim.reasons.length === 0) return '';
+	const reasons = claim.reasons.map((r) => m.reason[r]);
+	// The reason tells what is missing, so the general sentence would say it twice.
+	if (claim.state === 'not_observed' && reasons.length > 0) return [...reasons, m.notNone].join(m.space);
+	const state = inline && claim.state === 'not_observed' ? m.notStated : m.state[claim.state];
+	return [state, ...reasons].filter((w) => w !== '').join(m.space);
+}
 
 export const sameSureness = (a: Sureness, b: Sureness) =>
 	a.state === b.state && a.reasons.join() === b.reasons.join();

@@ -10,10 +10,15 @@ const STEP: Record<string, Parameters<typeof turned>[1]> = {
 	nearer: { near: 1.25 },
 	farther: { near: 0.8 }
 };
+/** Of the one turn at the beginning, in milliseconds. */
+const TURN = 7000;
 const KEYS: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'nearer', '=': 'nearer', '-': 'farther', '0': 'reset' };
 
 /** What the page of the outfits gives: it has asked for everything already. */
-export type Outfit = { wardrobe: Wardrobe; look: Pick<Look, 'things'> & Partial<Look> };
+export type Outfit = { wardrobe: Wardrobe; look: Pick<Look, 'things'> & Partial<Look>;
+	/** Turns once around at the beginning, until the reader does something. */
+	turning?: boolean;
+};
 
 /** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. */
 async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
@@ -61,7 +66,10 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		const start = person ? START_PERSON : START;
 		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
 		/** For the address of an outfit. */
-		const note = () => void (place.dataset.look = writeLook(look));
+		const note = () => {
+			place.dataset.look = writeLook(look);
+			place.dispatchEvent(new CustomEvent('model-look'));
+		};
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
@@ -175,7 +183,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], look.person!.skin ?? '', (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
 			);
 		}
-		part('close').addEventListener(
+		place.querySelector('[data-part="close"]')?.addEventListener(
 			'click',
 			() => {
 				end('');
@@ -184,10 +192,27 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
+		if (given?.turning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			const from = look.turn;
+			const began = performance.now();
+			let [last, slow, frame] = [began, 0, 0];
+			const halt = () => cancelAnimationFrame(frame);
+			const next = (now: number) => {
+				// Where drawing is slow it stands at once where it would end.
+				slow = now - last > 60 ? slow + 1 : 0;
+				last = now;
+				const share = slow > 4 ? 1 : Math.min(1, Math.max(0, now - began) / TURN);
+				turnTo({ ...look, turn: (from + 360 * share * share * (3 - 2 * share)) % 360 });
+				if (share < 1) frame = requestAnimationFrame(next);
+			};
+			frame = requestAnimationFrame(next);
+			for (const type of ['pointerdown', 'keydown', 'model-wear', 'change'] as const) place.addEventListener(type, halt, { signal, capture: true });
+			signal.addEventListener('abort', halt);
+		}
 	} catch {
 		end(place.dataset.failed);
 		void stage.close();
 	}
 }
 
-for (const place of document.querySelectorAll<HTMLElement>('[data-model], [data-outfit]')) place.addEventListener('model-open', (event) => void open(place, (event as CustomEvent<Outfit | null>).detail ?? null));
+for (const place of document.querySelectorAll<HTMLElement>('[data-viewer]')) place.addEventListener('model-open', (event) => void open(place, (event as CustomEvent<Outfit | null>).detail ?? null));

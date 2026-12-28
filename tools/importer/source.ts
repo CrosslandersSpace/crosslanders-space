@@ -108,8 +108,8 @@ const cost = object({
 const items = object({
 	id,
 	config_names: list(key),
-	catalog: ignored,
-	category: ignored,
+	catalog: optional(nullable(key)),
+	category: optional(nullable(key)),
 	labels: ignored,
 	preview: ignored,
 	series_en: ignored,
@@ -122,6 +122,7 @@ const items = object({
 	/** Tags whose word the game shows. */
 	shown_terms: optional(nullable(list(key))),
 	series_term: optional(nullable(key)),
+	reward_table_ways: ignored,
 	acquisition: list(
 		object({
 			method: oneOf(ACQUISITION_METHODS),
@@ -134,6 +135,9 @@ const items = object({
 			quantity: nullable(count),
 			costs: nullable(list(cost)),
 			reward_table: ignored,
+			/** The name of the table looks like a test of the developers. */
+			table_kind: optional(nullable(object({ value: oneOf(['test']), state: oneOf(['candidate']), basis: ignored }))),
+			held_by: ignored,
 			station: ignored
 		})
 	),

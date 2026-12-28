@@ -121,6 +121,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const item = e.type === 'item' ? e : null;
 				return {
 					ref: { type, id },
+					kind: item?.kind ?? null,
 					categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
 					methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
 					quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null

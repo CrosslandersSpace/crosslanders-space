@@ -38,7 +38,7 @@
 		<SiteMenu locale={data.locale} language={text.language} {m} here={path} />
 		<nav aria-label={m.language}>
 		<details>
-			<summary><span class="word">{m.language}: </span><span lang={data.locale}>{LOCALE_NAMES[data.locale]}</span></summary>
+			<summary><span class="word">{m.language}: </span><span class="long" lang={data.locale}>{LOCALE_NAMES[data.locale]}</span><span class="short">{data.locale.toUpperCase()}</span></summary>
 			<ul>
 				{#each LOCALES as locale (locale)}
 					<li>

@@ -2,8 +2,10 @@ import { languagesFor, LOCALES, type Locale } from '../../contracts/locales.ts';
 import { isUnspaced, plainKey, searchKey } from '../../contracts/search-key.ts';
 import {
 	CLASSIFICATION_KINDS,
+	ITEM_KINDS,
 	type AcquisitionMethod,
 	type EntityRef,
+	type ItemKind,
 	type LabelRow,
 	type WebEntity,
 	type WebItem,
@@ -40,6 +42,19 @@ export type Category = {
 };
 /** `id`: the lowest of the items that have it. */
 export type UsedCategory = Omit<Category, 'key'> & { id: string };
+/** How many items of a kind can be found, and how many of them have each category, by its key. */
+export type KindCount = { kind: ItemKind; total: number; categories: Record<string, number> };
+/** `labels`: `<kind>|<label>` of the categories of `count` items. `keys`: of `categoriesOf`. */
+export function countKinds(items: Iterable<{ kind: ItemKind; labels: string[]; count: number }>, keys: Map<string, string>): KindCount[] {
+	const found = new Map<ItemKind, KindCount>();
+	for (const { kind, labels, count } of items) {
+		const one = found.get(kind) ?? { kind, total: 0, categories: {} };
+		found.set(kind, one);
+		one.total += count;
+		for (const key of new Set(labels.flatMap((l) => keys.get(l) ?? []))) one.categories[key] = (one.categories[key] ?? 0) + count;
+	}
+	return ITEM_KINDS.flatMap((kind) => found.get(kind) ?? []);
+}
 export type Found = { total: number; hits: NameHit[] };
 /**
  * The search as the pages see it. A database can take the place of the index in memory: it has to
@@ -58,6 +73,8 @@ export interface NameSearch {
 	near(query: NearQuery): Promise<NearName[]>;
 	/** Of the items. */
 	categories(): Promise<Category[]>;
+	/** Of the items, in the order of the catalog. None: the release does not say what they are. */
+	kinds(): Promise<KindCount[]>;
 	/** On which the game client places some item. None: nobody read that for this release. */
 	sides(): Promise<Surface[]>;
 	/** Whether the release has settings by which some item takes a dye. */
@@ -83,6 +100,8 @@ type Entry = {
 	keys: string;
 	categories: Set<string>;
 	methods: Set<AcquisitionMethod>;
+	uses: Set<string>;
+	kind: ItemKind | null;
 	sides: Set<Surface>;
 	dyed: boolean;
 	/** Its name, or the one of what a recipe makes, is not for readers. */
@@ -201,6 +220,8 @@ export function createNameSearch(
 			),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
 			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
+			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
+			kind: (e.type === 'item' && e.kind) || null,
 			sides: new Set(sidesOf(e)),
 			dyed: takesDye(e)
 		});
@@ -229,13 +250,19 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
+	const kinds = countKinds(
+		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.flatMap(({ kind, label }) => ('label' in label ? `${kind}|${label.label}` : [])), count: 1 } : [])),
+		keys
+	);
+	const find = ({ text, types, categories: wanted, method, kind, use, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
 		for (const entry of entries) {
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
+			if (kind && entry.kind !== kind) continue;
+			if (use && !entry.uses.has(use)) continue;
 			if (side && !entry.sides.has(side)) continue;
 			if (dyed && !entry.dyed) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;
@@ -294,6 +321,7 @@ export function createNameSearch(
 		find: async (query) => find(query),
 		near,
 		categories: async () => categories,
+		kinds: async () => kinds,
 		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s))),
 		dyes: async () => entries.some((e) => e.dyed)
 	};
