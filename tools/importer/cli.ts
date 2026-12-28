@@ -407,6 +407,9 @@ function show(number: string, rollback: boolean): Promise<Result> {
 				`${channel} shows ${pointer.release ? `release ${pointer.release}` : 'nothing'} now, generation ${pointer.generation}.`
 			];
 			if (refused) return { lines, data: { channel, pointer }, refused };
+			// Going back is for when something is wrong. What it changes was shown before the key was typed, and reading both releases again takes long.
+			if (rollback && options.key !== undefined)
+				return { lines: [...lines, `It is going back to release ${number}. Without --key the command shows what this changes.`], data: { channel, pointer }, refused };
 			const difference = compare(await contentOf(db, pointer.release), await contentOf(db, number));
 			lines.push(
 				`It would show release ${number} instead${channel === 'public' ? ', at once and to every visitor of a site with this store' : ''}:`,

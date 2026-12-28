@@ -365,7 +365,7 @@ The same rehearsal runs in the CI with invented packages, on PGlite and on a Pos
 - With other rules of publication there is no list that is complete: load the full package.
 - What is loaded is a whole release of its own. Approval, publication and going back are as above.
 
-**Going back.** `list` shows the generation, `rollback <number> --channel public` shows what would change, and the same with `--generation` and `--key` does it. No load is needed. The preview does not move with it.
+**Going back.** `list` shows the generation, `rollback <number> --channel public` shows what would change, and the same with `--generation` and `--key` does it, at once: it does not read both releases again to compare them. No load is needed. The preview does not move with it.
 
 **Withdrawing** is for content that must not be shown any more, not for a mistake: it is final, for this release and for its package. If it is public, publish or go back to another release first, so that there is no outage. Its rows stay in the store until `remove`, and kept pages in their namespace for up to 7 days. No visitor can reach either.
 
