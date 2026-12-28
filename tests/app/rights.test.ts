@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
-import { CONTACT } from '../../src/lib/messages-rights.ts';
+import { CONTACT, RIGHTS_NAME, rightsPath } from '../../src/lib/messages-rights.ts';
 import { messagesFor, MESSAGES } from '../../src/lib/messages.ts';
 import { pageAddress, viewName } from '../../src/lib/server/page-address.ts';
 import { elements, textOf } from '../fixtures/html.ts';
@@ -40,4 +40,11 @@ describe('the page about rights', () => {
 		expect(pageAddress(at(''))).toEqual({ address: '/ja/rights', release: null, articles: false });
 		expect(pageAddress(at('?a=1'))).toBeNull();
 	});
+});
+
+it('has one address and a name in every language, for whatever links to it', async () => {
+	for (const locale of LOCALES) {
+		expect(RIGHTS_NAME[locale].trim()).not.toBe('');
+		expect((await openPage(rightsPath(locale))).status).toBe(200);
+	}
 });

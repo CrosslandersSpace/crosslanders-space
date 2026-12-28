@@ -1,9 +1,30 @@
+import type { Locale } from './contracts/locales.ts';
+
 /** Where rights holders can write. The one address of the site that is meant for the public. */
 export const CONTACT = 'support@crosslandsgrove.com';
 
+/** Where the page about rights is. */
+export const rightsPath = (locale: Locale) => `/${locale}/rights`;
+/** What a link to it says in each language. The page itself is in English where the interface is not translated yet. */
+export const RIGHTS_NAME: Record<Locale, string> = {
+	ja: '権利と連絡先',
+	en: 'Rights and contact',
+	de: 'Rechte und Kontakt',
+	es: 'Derechos y contacto',
+	'es-ES': 'Derechos y contacto',
+	fr: 'Droits et contact',
+	it: 'Diritti e contatti',
+	ko: '권리 및 문의',
+	pl: 'Prawa i kontakt',
+	'pt-BR': 'Direitos e contato',
+	tr: 'Haklar ve iletişim',
+	'zh-Hans': '权利与联系方式',
+	'zh-Hant': '權利與聯絡方式'
+};
+
 /** The page about rights. Our own words: none of them comes from the game or from its makers. */
 export const rightsEn = {
-	title: 'Rights and contact',
+	title: RIGHTS_NAME.en,
 	ownWords: "This text is by Crosslanders' Space. It is not a statement of the makers of the game.",
 	parts: [
 		{
@@ -40,7 +61,7 @@ export const rightsEn = {
 };
 
 export const rightsJa: typeof rightsEn = {
-	title: '権利と連絡先',
+	title: RIGHTS_NAME.ja,
 	ownWords: 'この文章は、クロスランダーズスペースが書いたものです。ゲームの制作者による発表ではありません。',
 	parts: [
 		{
