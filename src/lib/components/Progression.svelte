@@ -16,6 +16,7 @@
 	import Slots from './Slots.svelte';
 	import StateTexts from './StateTexts.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import WordText from './WordText.svelte';
 
 	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. */
 	let {
@@ -126,7 +127,7 @@
 <!-- Its heading stays in view for the links that lead to it. -->
 {#if closed && progression.levels.length > OPEN_LIMIT}
 	<details>
-		<summary>{m.levels(progression.levels.length)}</summary>
+		<summary>{m.levels(progression.levels.length)}{#if word}<span class="raw">: <WordText {word} {page} /></span>{/if}</summary>
 		{@render levels()}
 	</details>
 {:else}

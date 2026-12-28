@@ -5,7 +5,7 @@ import HintText from '../../src/lib/components/HintText.svelte';
 import ObjectiveValues from '../../src/lib/components/ObjectiveValues.svelte';
 import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
-import type { Locale } from '../../src/lib/contracts/locales.ts';
+import { LOCALE_NAMES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebEntity } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -19,7 +19,7 @@ import { readerOf } from '../fixtures/guide.ts';
 import { refusedReader } from '../../src/lib/server/callers.ts';
 import { patchy } from '../fixtures/languages.ts';
 import { elements, languageOf, readHtml, textNodes, textOf, within } from '../fixtures/html.ts';
-import { longReader, openPage, withoutData } from '../fixtures/pages.ts';
+import { changed, longReader, openPage, withoutData } from '../fixtures/pages.ts';
 
 const isErrand = (e: WebEntity) => e.type === 'quest' && e.errandGroup !== null;
 const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } };
@@ -222,11 +222,51 @@ describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /d
 		for (const { text, parent } of textNodes(main))
 			for (const [name, language] of known) if (text.trim() === name || text.includes(`: ${name}`)) expect(languageOf(parent), text).toBe(language);
 	});
+	it('calls every language by its own name in that language, and has no list without an entry', async () => {
+		const { at, body } = await open(address);
+		const own = at.split('/')[1]!;
+		for (const { text, parent } of textNodes(elements(body, 'main')[0]!))
+			for (const [locale, name] of Object.entries(LOCALE_NAMES)) if (locale !== own && text.split(/[\s()[\],:]+/).join(' ').includes(name)) expect(languageOf(parent), text).toBe(locale);
+		// What the script fills is hidden, or a place that it knows.
+		for (const list of elements(body, 'ul', 'ol', 'dl')) if (!('data-part' in list.attributes) && !('hidden' in list.attributes)) expect(elements(list, 'li', 'dt').length, textOf(list)).toBeGreaterThan(0);
+	});
+	it('leads from a form and from the steps of its results to what was found, past the form', async () => {
+		const { at, body } = await open(address);
+		const [path, query] = at.split('?');
+		for (const form of elements(body, 'form')) if (form.attributes.action) expect(form.attributes.action).toMatch(/#found$/);
+		if (!/(^|&)q=[^&]/.test(query ?? '') || !elements(body, 'article', 'h2').length) return;
+		const found = elements(body).filter((e) => e.attributes.id === 'found');
+		expect(found).toHaveLength(1);
+		for (const nav of elements(body, 'nav').filter((n) => n.attributes.class === 'paging'))
+			for (const a of elements(nav, 'a')) if (a.attributes.href!.startsWith(`${path}?`)) expect(a.attributes.href).toMatch(/#found$/);
+	});
 });
 
 it.each(Object.entries(LISTS))('the list %s is what its address shows', async (list, path) => {
 	const { data } = await open(`/de/${path}?list=${list}`);
 	expect(data.content).toMatchObject({ kind: 'section', section: list });
+});
+
+it('records with one name have different headings in their lists', async () => {
+	const doubled = changed((copy) => {
+		for (const [type, id] of [['tournament', copy.entities.find((e) => e.type === 'tournament')!.id], ['quest', copy.entities.find(isErrand)!.id]] as const) {
+			copy.entities.push({ ...copy.entities.find((e) => e.type === type && e.id === id)!, id: `9${id}` });
+			for (const t of copy.texts.filter((t) => t.ref.type === type && t.ref.id === id)) copy.texts.push({ ...t, ref: { type, id: `9${id}` } });
+		}
+	});
+	for (const path of ['/en/guide/activities?list=tournaments', '/en/guide/tasks']) {
+		const headings = elements((await openPage(path, doubled)).body, 'h3').map(textOf);
+		expect(headings.filter((h) => /\(number 9\d+ /.test(h)), path).not.toEqual([]);
+		expect(new Set(headings).size, path).toBe(headings.length);
+	}
+});
+
+it('what a script puts into a page many times stands there once, out of the way of the browser', async () => {
+	const { body } = await open('/ja/items/collection');
+	const parts = elements(body, 'details').filter((d) => d.attributes['data-records'] === 'collection');
+	expect(parts.length).toBeGreaterThan(0);
+	for (const part of parts) expect(elements(part, ...FIELDS)).toEqual([]);
+	for (const part of parts) expect(elements(body, 'template').map((t) => t.attributes['data-open-level'])).toContain(part.attributes['data-level']);
 });
 
 it('the subjects of a photo are headings on the page of a quest, and none in a list of errands', () => {

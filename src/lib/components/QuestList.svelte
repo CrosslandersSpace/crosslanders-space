@@ -59,7 +59,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <!-- Made anew for every choice: one that was taken back must not stay in a field. -->
 {#key questQuery(conditions)}
-	<form class="search" aria-label={m.questMap.filter} action={here} method="get">
+	<form class="search" aria-label={m.questMap.filter} action="{here}#found" method="get">
 		<label for="quest-kind">{m.questKind}</label>
 		<select id="quest-kind" name="kind">
 			<option value="">{m.questMap.anyKind}</option>
@@ -152,7 +152,7 @@
 	{#each notes as note (note)}<p class="note">{note}</p>{/each}
 {/if}
 
-<h2>{m.search.results}: <Digits text={m.search.count(content.total)} {page} /></h2>
+<h2 id="found">{m.search.results}: <Digits text={m.search.count(content.total)} {page} /></h2>
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.other}
 	<p class="links">
@@ -187,4 +187,4 @@
 {#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
-<PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n)} {m} />
+<PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n) + '#found'} {m} />
