@@ -1,4 +1,4 @@
-import { factTitle, type Fact, type FactKey, type Piece } from './item-facts.ts';
+import { factTitle, holdersOf, type Fact, type FactKey, type Offer } from './item-facts.ts';
 import type { Messages } from './messages.ts';
 
 /** Which facts of an item come first, on its page and on its card on the front page. */
@@ -6,8 +6,7 @@ const startsWith = (...starts: string[]) => (f: Fact) => starts.some((s) => f.ke
 export const isWay = startsWith('opened-by', 'way-', 'more-sources', 'system-house');
 export const isUse = startsWith('use-', 'system-building', 'system-offering', 'system-harvestSource');
 
-type Offer = Extract<Piece, { kind: 'offer' }>['offer'];
-export const isKnown = ({ via, level, costs }: Offer) => via.state === 'resolved' || level !== null || !!costs?.length;
+export const isKnown = (offer: Offer) => offer.via.state === 'resolved' || holdersOf(offer).length > 0 || offer.level !== null || !!offer.costs?.length;
 /** What is not known of a way is behind its mark. If nothing else is known of one, that stands there once. */
 export const shownOf = ({ short, mark }: Fact) => {
 	const any = short.some((p) => p.kind === 'offer' && isKnown(p.offer));

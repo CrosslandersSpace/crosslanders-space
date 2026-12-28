@@ -5,7 +5,7 @@
 import type { SeenInGame } from './seen.ts';
 import type { Dye, DyeCondition } from './details.ts';
 import type { FestivalPeriod, RoleItems } from './recorded.ts';
-import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
+import { ACQUISITION_METHODS, type LabelRef, type Preference, type Quantity, type Slot, type Target, type ViaKind } from './web.ts';
 
 /** With a value. A candidate is not proven; in a conflict the game files disagree. */
 export const CLAIM_STATES = ['confirmed_source', 'confirmed_observation', 'candidate', 'conflict'] as const;
@@ -116,7 +116,11 @@ export const CLAIM_REASONS = [
 	'no_default_key',
 	'option_without_text_key',
 	'quest_lists_the_unlock_not_said_to_give_it',
-	'opener_not_in_client_config'
+	'opener_not_in_client_config',
+	'client_never_offers_it',
+	'no_friend_level_offers_it',
+	'no_item_takes_the_dye',
+	'quest_only_from_the_gate_of_the_item'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -194,8 +198,10 @@ export type Building = {
 };
 
 export const ASSET_KINDS = ['icon', 'emote_definition', 'exchange', 'blueprint', 'blueprint_class'] as const;
+/** The last one is no way to get something: a list of the client has it for every player. */
+export const GAINED_METHODS = [...ACQUISITION_METHODS, 'available_from_the_start'] as const;
 export type Way = {
-	method: AcquisitionMethod;
+	method: (typeof GAINED_METHODS)[number];
 	viaKind: ViaKind | 'not_given';
 	via: Target;
 	quantity: Quantity;

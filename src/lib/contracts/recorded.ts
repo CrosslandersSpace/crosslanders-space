@@ -80,6 +80,13 @@ export type ProgressionFacts = {
 /** `numbers`: there are some beside the items, and nobody could say what they mean. */
 export type RoleItems = Claim<{ items: Target[]; numbers: 'given_not_understood' | null }>;
 
+export const PERIODS = ['daily', 'weekly', 'hourly', 'monthly'] as const;
+export const PERIOD_MEANINGS = ['starts', 'comes_again', 'limit', 'used_up', 'day_changes'] as const;
+/** `other`: something that this site has no word for yet. */
+export const PERIOD_SUBJECTS = ['beacon_offering', 'festival_quests', 'friend_gems', 'tournament', 'other'] as const;
+/** What a text of the record says about how often something comes. It need not be the record itself, and it is not what the server does. */
+export type StatedPeriod = { period: (typeof PERIODS)[number]; meaning: (typeof PERIOD_MEANINGS)[number]; about: (typeof PERIOD_SUBJECTS)[number] };
+
 export const PERIOD_SOURCES = ['announcement', 'progression'] as const;
 /** Lengths of a festival that texts state. Beginning, end, time zone and realm are in no export. */
 export type FestivalPeriod = Claim<{ days: number; statedBy: (typeof PERIOD_SOURCES)[number][] }[]>;

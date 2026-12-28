@@ -199,8 +199,11 @@
 	.get p {
 		margin: 0;
 	}
+	/* In one piece where there is room for it. */
 	.cost {
-		white-space: nowrap;
+		display: inline-block;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.seller {
 		display: block;
@@ -225,7 +228,17 @@
 		font-weight: 700;
 	}
 	.bar p {
+		flex: 1 1 8rem;
 		margin: 0;
+	}
+	.bar p:empty {
+		display: none;
+	}
+	.song {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
 	}
 	.sure {
 		margin-top: 1.5rem;

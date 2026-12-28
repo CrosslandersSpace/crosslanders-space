@@ -30,14 +30,20 @@ export type GuideSteps = Claim<GuideStage[]>;
 
 /** Words of the game about days. They join no quests, and are no condition. */
 export const CALENDAR_EXPRESSIONS = ['next_calendar_day', 'tomorrow', 'overnight'] as const;
+/** With what the step ends whose hint has the words. None ends with a date. `listedBy`: quests that list what has to be unlocked; that they give it is not said. */
+export type StepEnd = { kind: 'quest_completed'; quest: Target } | { kind: 'unlock_owned'; listedBy: Target[] } | { kind: 'other' };
+export const STEP_ENDS = ['quest_completed', 'unlock_owned', 'other'] as const satisfies readonly StepEnd['kind'][];
 export type CalendarEntry = {
 	expression: (typeof CALENDAR_EXPRESSIONS)[number];
 	/** What the text with these words belongs to, and which of its texts it is. */
 	target: Target;
 	part: TextRow['part'];
 	field: TextField | null;
+	/** Absent: no step has these words, or the export has no such field. */
+	ends?: StepEnd;
 };
-export type CalendarGuidance = Claim<CalendarEntry[]>;
+/** `flag`: the quest has a setting that only quests with such words have. That it is about days is inferred. */
+export type CalendarGuidance = Claim<CalendarEntry[]> & { flag?: boolean };
 
 /** Kinds that a quest states in `relations`, at the quest that they lead from. The others have fields of their own. */
 export const STATED_RELATION_KINDS = ['narrative_transition', 'unknown'] as const;

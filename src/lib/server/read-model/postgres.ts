@@ -606,7 +606,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			/** The first entries at this place, and how many there are. */
 			const first = (field: string, where: string, names: string[]) => `(
 				select jsonb_build_object('total', count(*), 'rows', coalesce(jsonb_agg(
-					jsonb_build_object(${names.map((n) => `'${n}', f.value -> '${n}'`).join(', ')}) order by f.k
+					jsonb_build_object(${names.map((n) => `'${n}', f.value -> '${n}'`).join(', ')})
+						|| case when f.value ? 'gives' then jsonb_build_object('gives', f.value -> 'gives') else '{}' end order by f.k
 				) filter (where f.k <= $4), '[]'))
 				from (
 					select r.value, row_number() over (order by r.n) as k

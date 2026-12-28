@@ -4,6 +4,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
 	import Slots from './Slots.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** The page of a shared goal or a bounty. */
@@ -23,6 +24,7 @@
 <h2>{page.m.description}</h2>
 <RecordText of={record} field="description" named={record.described} {page} />
 {#if record.type === 'bounty'}
+	<StatedPeriods periods={record.statedPeriods} {page} />
 	<h2>{m.goal}</h2>
 	{#if record.goal.value}<p><TargetLink target={record.goal.value.goal} {page} /></p>{/if}
 	{#if limits}<p>{m.redeemed}: {limits.perDay === null ? m.anyDay : m.perDay(String(limits.perDay))}</p>{#if limits.second}<p>{m.secondLimit}</p>{/if}{/if}

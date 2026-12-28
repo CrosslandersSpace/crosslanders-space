@@ -61,13 +61,13 @@ export function countSame<T>(all: T[]): { one: T; count: number }[] {
 	return [...Map.groupBy(all, (one) => JSON.stringify(one)).values()].map((same) => ({ one: same[0]!, count: same.length }));
 }
 
-/** Merchants without a name that offer exactly the same, as one with the places of all of them. The order stays. */
+/** Shops of unknown merchants that have one name and offer exactly the same, as one with the places of all of them. The order stays. */
 export function joinShops<Shop extends WebShop & { position: number }>(shops: Shop[]): { shop: Shop; places: number[] }[] {
 	const cards = Map.groupBy(shops, (shop) => {
-		const { position, merchant, currencies, stock } = shop;
+		const { position, merchant, name, currencies, stock } = shop;
 		// `option` only numbers the offers of the whole release.
 		const offers = stock.map(({ target, quantity, costs }) => [target, quantity, costs]);
-		return merchant.state === 'resolved' ? String(position) : JSON.stringify([merchant.state, currencies, offers]);
+		return merchant.state === 'resolved' ? String(position) : JSON.stringify([merchant.state, name, currencies, offers]);
 	});
 	return [...cards.values()].map((same) => ({ shop: same[0]!, places: same.map((s) => s.position) }));
 }

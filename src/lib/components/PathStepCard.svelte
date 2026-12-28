@@ -7,6 +7,8 @@
 	import ArticleBlock from './ArticleBlock.svelte';
 	import FeatureName from './FeatureName.svelte';
 	import HintText from './HintText.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
+	import StepEnds from './StepEnds.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import WordText from './WordText.svelte';
 
@@ -38,7 +40,7 @@
 			.map((goal) => ({ goal, hint: page.hintOf(step.ref, goal) }))
 			.filter(({ hint }, i, all) => hint !== null && (i === 0 || wordsOf(hint) !== wordsOf(all[i - 1]!.hint)))
 	);
-	const waitsAt = (position: number) => step.days.some((d) => d.part?.kind === 'objective' && d.part.position === position);
+	const waitsAt = (position: number) => step.days.find((d) => d.part?.kind === 'objective' && d.part.position === position);
 	/** What has no name says nothing here. The page of the quest has it. */
 	const opens = $derived(
 		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? namedBy(page, unlock.feature.name) !== null : unlock.state === 'resolved'))
@@ -54,6 +56,7 @@
 	</summary>
 	{#if together}<p class="note">{m.together}</p>{/if}
 	{#each step.told as { lang, blocks }, i (i)}{#each blocks as block (block.id)}<ArticleBlock {block} {lang} {page} />{/each}{/each}
+	<StatedPeriods periods={step.periods} {page} />
 	{#if needs.length > 0}
 		<p class="part">{m.needs}</p>
 		<ul>{#each needs as goal (goal.position)}<li><Aim objective={{ ...goal, things: null, numbers: null }} {page} /></li>{/each}</ul>
@@ -65,7 +68,7 @@
 		<p class="part">{m.todo}</p>
 		<ol>
 			{#each todo as { goal } (goal.position)}
-				<li><HintText quest={step.ref} objective={goal} {page} />{#if waitsAt(goal.position)}<p class="note">{m.waitHere}</p>{/if}</li>
+				<li><HintText quest={step.ref} objective={goal} {page} />{#each [waitsAt(goal.position)].filter((d) => !!d) as { ends }, i (i)}<p class="note">{m.waitHere}{#if ends}{page.m.seen.end}{page.m.systems.space}<StepEnds {ends} {page} />{/if}</p>{/each}</li>
 			{/each}
 		</ol>
 	{/if}

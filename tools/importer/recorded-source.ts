@@ -1,6 +1,6 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
-import { BUILDING_AREAS, LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, PERIOD_SOURCES, SALE_UNLOCKS, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
-import { count, flag, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
+import { BUILDING_AREAS, LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, PERIOD_MEANINGS, PERIOD_SOURCES, PERIODS, SALE_UNLOCKS, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
+import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, itemRef, referenceState, thing } from './claim-source.ts';
 import { Rejected } from './problems.ts';
 
@@ -14,6 +14,12 @@ const numbers = nullable(oneOf(['given_not_understood']));
 const textRef = object({ text_key: nullable(key), reference_state: oneOf(['resolved', 'unavailable']) });
 const texts = nullable(list(textRef));
 const open = nullable(oneOf(['unknown']));
+
+/** What a text says about how often something comes. `about`: a new word is news that holds nothing back. */
+export const statedPeriods = optional(
+	nullable(list(object({ period: oneOf(PERIODS), meaning: oneOf(PERIOD_MEANINGS), about: key, basis: oneOf(['text_of_the_game']), key: ignored, ref: ignored })))
+);
+export type PeriodsSource = Decoded<typeof statedPeriods>;
 
 /** A field that nobody knows could change what the others mean, so it holds the package here. */
 export const exactly = <S extends Record<string, Decoder<unknown>>>(shape: S): ReturnType<typeof object<S>> => {
@@ -86,7 +92,7 @@ export const progressionFacts = {
 					})
 				)
 			),
-			list_use: open,
+			list_use: nullable(oneOf(['unknown', 'client_program'])),
 			current_state: nothing
 		})
 	),
