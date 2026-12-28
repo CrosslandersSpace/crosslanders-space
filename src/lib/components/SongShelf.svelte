@@ -98,7 +98,7 @@
 		padding-bottom: 0.5rem;
 	}
 	label {
-		flex: 1 1 10rem;
+		flex: 1 1 7rem;
 		min-width: 0;
 	}
 	input[type='search'] {
@@ -110,7 +110,7 @@
 		font: inherit;
 	}
 	ul {
-		flex: 1 100 auto;
+		flex: 1 1000 auto;
 		min-height: 4rem;
 		margin: 0;
 		padding: 0;
@@ -157,7 +157,7 @@
 		display: inline;
 	}
 	.bar {
-		flex: 0 0.01 auto;
+		flex: 0 1 auto;
 		min-height: 3.5rem;
 		overflow-y: auto;
 		padding-top: 0.4rem;

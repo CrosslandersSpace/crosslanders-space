@@ -68,6 +68,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0 0.75rem;
+		position: relative;
+		padding-inline-end: 3.5rem;
+	}
+	.brief:has(details[open]) {
+		flex-basis: 100%;
 	}
 	.brief .steps {
 		margin: 0;
@@ -82,13 +87,18 @@
 	/* What it opens has a line of its own below. */
 	.brief details[open] {
 		flex: 1 0 100%;
+		min-width: 0;
+		margin-inline-end: -3.5rem;
 	}
+	/* It stays where it is when it is open, so that a second press closes it. */
 	.brief summary {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
 		display: grid;
 		place-items: center;
 		width: 2.75rem;
 		height: 2.75rem;
-		margin-inline-start: auto;
 		border-radius: 50%;
 		background: var(--chosen);
 		cursor: pointer;

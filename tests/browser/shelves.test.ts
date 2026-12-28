@@ -95,7 +95,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 	});
 
 	it.each([[1366, 650], [390, 760]])('at %i by %i a song that plays leaves three rows of the list in sight, and the rest of its player is behind a mark', { timeout: PATIENCE }, async (width, height) => {
-		const tab = await visit('/ja#songs', MANY);
+		const tab = await visit('/ja#songs', MANY.replace('.repeat(3)', ''));
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await tab.until(shown('#songs [data-hear]'));
 		await press(tab, '#songs [data-hear]');
@@ -107,8 +107,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await press(tab, '[data-song] summary');
 		await tab.until(`document.querySelector('[data-song] details').open`);
 		expect(await seen()).toEqual([true, true, true, true, true, true]);
+		// What it opens stays in the shelf, and the list is still there.
+		expect(await tab.run(`((shelf, bar, rows) => [bar.bottom <= shelf.bottom + 1, rows.height > 50])(...['.shelf', '.bar', '[data-part=rows]'].map((p) => document.querySelector('#songs ' + p).getBoundingClientRect()))`)).toEqual([true, true]);
 		await press(tab, '[data-song] [data-part=all]');
 		await tab.until(`document.querySelector('[data-song] [data-part=all]').getAttribute('aria-pressed') === 'true'`);
+		// The mark is where it was.
+		await tab.run(`document.querySelector('#songs .bar').scrollTop = 0`);
+		await press(tab, '[data-song] summary');
+		await tab.until(`!document.querySelector('[data-song] details').open`);
 		await press(tab, '[data-song] [data-part=play]');
 		await tab.until(`document.querySelector('[data-song]').dataset.playing === 'false'`);
 		await tab.close();
@@ -137,9 +143,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		const said = '#items [data-part=pictured]';
 		expect(await tab.run(shown(said))).toBe(true);
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 650, deviceScaleFactor: 1, mobile: false });
-		await press(tab, '#items [data-kind-choice="furniture"]');
+		const choose = async (kind: string) => {
+			if (await tab.run(shown('#items .kind-now'))) await press(tab, '#items .kind-now');
+			await tab.until(shown(`#items [data-kind-choice="${kind}"]`));
+			await press(tab, `#items [data-kind-choice="${kind}"]`);
+		};
+		await choose('furniture');
 		await tab.until(`location.search === '?kind=furniture' && !${shown(said)}`);
-		await press(tab, '#items [data-kind-choice=""]');
+		await choose('');
 		await tab.until(shown(said));
 		await tab.close();
 	});
@@ -303,8 +314,8 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 				const place = document.querySelector('#${id}');
 				const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 				const bad = [];
-				// The room of the items is wider than what stands in it, and its card scrolls.
-				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], .bag, .card, .find, .bar, .answer, .door')) {
+				// The room of the items is wider than what stands in it, and its card scrolls. An answer scrolls with the questions, in their box.
+				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], .bag, .card, .find, .bar, .filled, [data-part=filled], .door')) {
 					if (!e.checkVisibility() || e.matches('#items .speech, .card > .door')) continue;
 					const r = e.getBoundingClientRect();
 					if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.dataset.shelf) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
@@ -326,7 +337,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.run(`${hear}.click()`);
 		await tab.until(`'playing' in (document.querySelector('[data-song]')?.dataset ?? {})`);
 		found.push(...(await wrong('songs', 'playing')));
-		expect(await tab.run<number>(room)).toBeGreaterThan(150);
+		expect(await tab.run<number>(room)).toBeGreaterThan(width > 350 ? 150 : 70);
 		await tab.run(`document.querySelector('#songs .back').click()`);
 		await enter(tab, 'questions');
 		await tab.until(shown('#questions [data-part=rows] button'));

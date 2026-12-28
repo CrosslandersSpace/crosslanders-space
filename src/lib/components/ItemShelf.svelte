@@ -310,6 +310,10 @@
 			justify-content: space-between;
 			gap: 0.4rem;
 		}
+		#items .foot small {
+			flex: 1 1 5rem;
+			line-height: 1.3;
+		}
 		#items .turn:not([hidden]) {
 			display: flex;
 			align-items: center;

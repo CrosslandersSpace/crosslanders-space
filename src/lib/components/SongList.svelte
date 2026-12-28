@@ -199,8 +199,11 @@
 	.get p {
 		margin: 0;
 	}
+	/* In one piece where there is room for it. */
 	.cost {
-		white-space: nowrap;
+		display: inline-block;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.seller {
 		display: block;
