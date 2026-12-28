@@ -136,12 +136,21 @@
 	}
 	.field input {
 		width: 100%;
+		border: 1px solid var(--control);
 		border-radius: 1.5rem;
 		padding-inline: 1.1rem;
 	}
 	.find :is(input, button) {
 		min-height: 2.75rem;
 		font: inherit;
+	}
+	.find button {
+		padding: 0.25rem 1.25rem;
+		border: 0;
+		border-radius: 1.5rem;
+		color: var(--on-dark);
+		background: var(--go);
+		font-weight: 700;
 	}
 	.rows {
 		list-style: none;
@@ -208,14 +217,15 @@
 		background: var(--page);
 		border: 1px solid var(--line);
 		border-radius: 1rem 1rem 0 0;
-		padding: 0.5rem 1rem;
+		padding: 0.4rem 1rem 0;
+		box-shadow: 0 -0.3rem 0 var(--shadow);
 	}
 	.now {
 		margin: 0;
 		font-weight: 700;
 	}
-	.bar :global(label) {
-		display: block;
+	.bar p {
+		margin: 0;
 	}
 	.sure {
 		margin-top: 1.5rem;
