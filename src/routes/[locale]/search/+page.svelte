@@ -40,8 +40,8 @@
 		conditional
 		types
 		clear={here}
-		hrefOf={(n) => here + siteQuery(conditions, n, content.release)}
-		nearHref={(text) => here + siteQuery({ ...conditions, text })}
+		hrefOf={(n) => here + siteQuery(conditions, n, content.release) + '#found'}
+		nearHref={(text) => here + siteQuery({ ...conditions, text }) + '#found'}
 		{page}
 	/>
 {/if}

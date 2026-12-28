@@ -1,4 +1,5 @@
 import type { FoundIndex, FoundItem } from '../lib/contracts/found.ts';
+import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
 import type { RecordAxis } from '../lib/records/model.ts';
 import { fitting, type Answers, type Wish } from '../lib/records/overview.ts';
 import { element, find, languageMark, say, type Own } from './page.ts';
@@ -37,6 +38,11 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 
 	const wishes = (): Wish[] => fields.flatMap((f) => (f.value ? [{ axis: f.dataset.axis as RecordAxis, answer: f.value as keyof Answers }] : []));
 	const choice = () => fields.map((f) => `${f.dataset.axis}:${f.value}`).join(' ');
+	/** As `FoundAs.svelte` has it: the name of the language is a word of that language. */
+	const foundAs = ({ words, text, language }: NonNullable<FoundItem['match']>) => {
+		const [before, after] = words.split(LOCALE_NAMES[language!]);
+		return element('p', {}, before!, element('span', { lang: language! }, LOCALE_NAMES[language!]), `${after} `, element('span', { lang: language! }, text));
+	};
 	const row = ({ id, name, categories, match, same }: FoundItem) => {
 		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless(id));
 		const place = element('span', { className: 'own' });
@@ -54,7 +60,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 			link,
 			...languageMark(m, name?.language),
 			place,
-			...(match ? [element('p', {}, `${match.words} `, element('span', { lang: match.language! }, match.text))] : []),
+			...(match ? [foundAs(match)] : []),
 			...(categories.length > 0 ? [tags] : []),
 			...(same ? [element('p', { className: 'note' }, same)] : [])
 		);

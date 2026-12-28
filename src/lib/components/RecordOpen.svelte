@@ -1,57 +1,31 @@
 <script lang="ts">
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
-	import type { RecordAxis } from '../records/model.ts';
-	import RecordCategories from './RecordCategories.svelte';
-	import RecordRows from './RecordRows.svelte';
+	import type { EntityRef } from '../contracts/web.ts';
+	import RecordOpenLists from './RecordOpenLists.svelte';
+	import WordText from './WordText.svelte';
 
 	/**
 	 * What the reader has noted as no and, in a list of its own, what nothing is noted about. The second is no list of
 	 * what is missing: the site does not know that. `collection`: only of the collection that this stands in, with how
 	 * many of its members are left out because their name is not for readers. The page has said all about records before.
-	 * `level`: of the headings.
+	 * A page can have a hundred of these, so what is in them stands there once, in a template of `level`
+	 * (`RecordOpenTemplates.svelte`): a browser looks through every field of a page before that can be used.
 	 */
-	let { collection = null, level = 3, page }: { collection?: { id: string; uncounted: number } | null; level?: 3 | 4; page: PageContext } = $props();
-	const r = $derived(page.m.records);
-	const t = $derived(r.open);
-	const id = $derived(collection ? `open-${collection.id}` : 'open');
-	/** A collection has items, and what makes sense for all of them. */
-	const axes = $derived<RecordAxis[]>(collection ? ['obtained', 'owned'] : ['obtained', 'owned', 'unlocked', 'learned']);
+	let { collection = null, level = 3, page }: { collection?: { ref: EntityRef; uncounted: number } | null; level?: 3 | 4; page: PageContext } = $props();
+	const t = $derived(page.m.records.open);
+	const word = $derived(collection && page.wordOf(collection.ref));
 	const pathOf = (view: 'I02V' | 'G07') => `/${page.locale}/${viewById(view).path}/`;
 </script>
 
-<details
-	class={collection ? undefined : 'card records'}
-	data-records={collection ? 'collection' : 'open'}
-	data-item={collection ? undefined : pathOf('I02V')}
-	data-recipe={collection ? undefined : pathOf('G07')}
-	data-uncounted={collection?.uncounted}
-	data-when="on"
-	hidden
->
-	<summary>{t.title}</summary>
-	{#if !collection}<p data-part="names" role="status"></p>{/if}
-	<div class="search" data-part="choice">
-		<label for="{id}-question">{t.question}</label>
-		<select id="{id}-question" data-part="question" autocomplete="off">
-			{#each axes as axis (axis)}<option value={axis}>{r.axes[axis]}</option>{/each}
-		</select>
-		{#if !collection}
-			<label for="{id}-category">{r.overview.category}</label>
-			<select id="{id}-category" data-part="category" autocomplete="off" disabled>
-				<option value="">{r.overview.any}</option>
-				<RecordCategories {page} />
-			</select>
-		{/if}
-	</div>
-	<!-- Without the names there are no lists, so they wait for them. -->
-	<div data-part="lists" hidden={!collection}>
-		{#if !collection}<p class="note">{t.note}</p>{/if}
-		<svelte:element this={`h${level}`} id="{id}-no" data-part="title-no">{t.no('')}</svelte:element>
-		<RecordRows part="no" label="{id}-no" {page} />
-		<svelte:element this={`h${level}`} id="{id}-none" data-part="title-none">{t.none('')}</svelte:element>
-		{#if !collection}<p class="note">{t.noneNote}</p>{/if}
-		<RecordRows part="none" label="{id}-none" {page} />
-		<ul class="note" data-part="left"></ul>
-	</div>
-</details>
+{#if collection}
+	<details data-records="collection" data-id={collection.ref.id} data-level={level} data-uncounted={collection.uncounted} data-when="on" hidden>
+		<summary>{t.title}{#if word}<span class="raw">: <WordText {word} {page} /></span>{/if}</summary>
+	</details>
+{:else}
+	<details class="card records" data-records="open" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} data-when="on" hidden>
+		<summary>{t.title}</summary>
+		<p data-part="names" role="status"></p>
+		<RecordOpenLists id="open" {level} {page} />
+	</details>
+{/if}
