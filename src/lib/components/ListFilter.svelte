@@ -48,7 +48,8 @@
 			recipient_kind: m.systems.recipientKinds,
 			method: m.method,
 			emote_kind: m.systems.emoteKinds,
-			input: m.guidance.input
+			input: m.guidance.input,
+			event_part: m.recorded.activityPart
 		};
 		return { text: words[k.group]?.[k.word] ?? m.unknown, language: null };
 	};

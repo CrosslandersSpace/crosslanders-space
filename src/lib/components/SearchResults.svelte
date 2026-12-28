@@ -7,7 +7,7 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
-	import type { IconKind } from '../item-icon.ts';
+	import type { ItemKind } from '../contracts/web.ts';
 	import ItemIcon from './ItemIcon.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
@@ -34,7 +34,7 @@
 		/** Then each is a tile, with the picture that there is of it. */
 		pictures?: Record<string, Picture>;
 		/** Where there is none: what kind of thing it is. */
-		icons?: Record<string, IconKind>;
+		icons?: Record<string, ItemKind>;
 		clear: string;
 		hrefOf: (page: number) => string;
 		/** The search for a name that is suggested. */

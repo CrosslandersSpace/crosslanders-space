@@ -7,7 +7,7 @@ import type { Messages } from './messages.ts';
 /** One sentence for the block of certainty. `marks`: it is about what the short form of the fact shows. */
 export type Say = (key: FactKey, words: string, state?: ClaimState | null, marks?: boolean) => void;
 type SayClaim = (key: FactKey, claim: Sureness, marks: boolean, title?: string) => void;
-type Of = ItemSystems & Partial<Pick<Shown, 'maxStack' | 'checkedLimit' | 'tradeMarks'>>;
+type Of = ItemSystems & Partial<Pick<Shown, 'maxStack' | 'checkedLimit' | 'tradeMarks' | 'sellMenu'>>;
 
 /** All that a part of the page about an item leaves open, in the words that its long form has too. */
 export function systemNotes(of: Of, part: System | 'limit' | 'trade', say: Say, claim: SayClaim, m: Messages) {
@@ -61,7 +61,7 @@ export function systemNotes(of: Of, part: System | 'limit' | 'trade', say: Say, 
 			for (const t of trade) claim(key, t.claim, true);
 			const giftsRead = trade.every((t) => t.giftMenu !== undefined);
 			if (new Set(trade.map((t) => JSON.stringify([t.claim, t.giftMenu]))).size > 1) say(key, m.recorded.tradeDiffers, 'conflict', true);
-			say(key, giftsRead ? m.recorded.saleOpen : m.recorded.tradeOpen);
+			say(key, giftsRead ? (of.sellMenu ? m.recorded.saleServerOpen : m.recorded.saleOpen) : m.recorded.tradeOpen);
 			return;
 		}
 		case 'building':

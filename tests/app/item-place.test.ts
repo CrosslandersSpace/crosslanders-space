@@ -30,8 +30,33 @@ describe('the list of the items', () => {
 		const form = elements(await open('items', sorted), 'form').find((f) => f.attributes['aria-label'] === m.search.items)!;
 		const fields = elements(form, 'input', 'select');
 		expect(fields[0]!.attributes.id).toBe('search-text');
-		expect(fields.filter((f) => !within(f, 'details')).map((f) => f.attributes.id)).toEqual(['search-text', 'search-kind', 'search-method', 'search-use']);
+		expect(fields.filter((f) => !within(f, 'details')).map((f) => f.attributes.id)).toEqual(['search-text', 'search-method', 'search-use']);
+		// A release that does not say what the items are has their categories instead.
+		const silent = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'item') {
+				delete e.kind;
+				if (e.classification[0]) e.classification = [{ ...e.classification[0], kind: 'clothing_part' }, { ...e.classification[0], kind: 'resource_family' }];
+			}
+		});
+		expect(elements(await open('items', silent), 'select').map((s) => s.attributes.id).slice(0, 3)).toEqual(['search-kind', 'search-method', 'search-use']);
 		expect(elements(form, 'details')[0]!.attributes.open).toBeUndefined();
+	});
+	it('leads to each kind with its number of items, and then has the conditions that split it', async () => {
+		const kinds = elements(elements(await open('items'), 'nav').find((n) => n.attributes['aria-label'] === m.search.type && within(n, 'main'))!, 'a');
+		expect(kinds.map((a) => [a.attributes.href, textOf(a)])).toEqual([['/en/items?kind=furniture', `${m.item.kinds.furniture} 1`], ['/en/items?kind=material', `${m.item.kinds.material} 1`]]);
+		const body = await open('items?kind=furniture');
+		expect(tiles(body)).toHaveLength(1);
+		expect(elements(body, 'input').find((i) => i.attributes.name === 'kind')!.attributes.value).toBe('furniture');
+		expect(elements(body, 'a').find((a) => a.attributes['aria-current'] === 'true' && textOf(a).startsWith(m.item.kinds.furniture))!.attributes.href).toBe('/en/items');
+		const many = changed((copy) => {
+			const item = copy.entities.find((e): e is WebItem => e.type === 'item' && e.classification.length > 0)!;
+			const labels = [...new Set(copy.labels.map((l) => l.label))].slice(0, 3);
+			copy.entities.push(...Array.from({ length: 10 }, (_, i): WebItem => ({ ...item, id: String(900 + i), classification: [{ kind: 'rarity', label: { state: 'resolved', label: labels[i % 2]! } }, { kind: 'decor_size', label: { state: 'resolved', label: labels[2]! } }] })));
+		});
+		const own = elements(await open('items?kind=furniture', many), 'select').filter((s) => !within(s, 'details') && s.attributes.name === 'category');
+		// All of them have the one size, so it splits nothing.
+		expect(own.map((s) => s.attributes.id)).toEqual(['search-rarity']);
+		expect(elements(own[0]!, 'option').slice(1).every((o) => / \(\d+\)$/.test(textOf(o)))).toBe(true);
 	});
 	it('shows a picture where there is one and else a sign, and the name of every item', async () => {
 		const all = tiles(await open('items'));

@@ -8,6 +8,7 @@ import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
+import { listedEn, listedJa } from './messages-listed.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
@@ -76,6 +77,7 @@ const en = {
 	rights: rightsEn,
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
+	listed: listedEn,
 	openings: openingsEn,
 	songs: songsEn,
 	lore: loreEn,
@@ -99,7 +101,9 @@ const en = {
 			character: 'Person',
 			recipe: 'Recipe',
 			landmark: 'Landmark',
-			tournament: 'Tournament'
+			tournament: 'Tournament',
+			shared_goal: 'Shared goal',
+			bounty: 'Bounty'
 		},
 		typeFilter: {
 			item: 'Items',
@@ -107,7 +111,9 @@ const en = {
 			character: 'People',
 			recipe: 'Recipes',
 			landmark: 'Landmarks',
-			tournament: 'Tournaments'
+			tournament: 'Tournaments',
+			shared_goal: 'Shared goals',
+			bounty: 'Bounties'
 		},
 		enter: 'Enter a name or part of a name.',
 		items: 'Search items',
@@ -156,7 +162,8 @@ const en = {
 			tier: 'Tier',
 			resource_family: 'Kind of material',
 			dye_quality: 'Quality of a dye',
-			food: 'Food'
+			food: 'Food',
+			shown_term: 'Word shown with the item'
 		}
 	},
 	acquisition: 'How to get it',
@@ -245,6 +252,8 @@ const en = {
 		offering: 'Recipient of these offerings',
 		harvest: 'Set as the tool for gathering',
 		tournament: 'Reward in these tournaments',
+		goal_contribution: 'Counts for these shared goals',
+		goal_reward: 'Reward of these shared goals and bounties',
 		collection: 'In these collections',
 		collection_reward: 'Reward of these collections',
 		guild_role: 'Named for these guild roles',
@@ -459,6 +468,7 @@ const ja: Messages = {
 	rights: rightsJa,
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
+	listed: listedJa,
 	openings: openingsJa,
 	songs: songsJa,
 	lore: loreJa,
@@ -481,7 +491,9 @@ const ja: Messages = {
 			character: '人物',
 			recipe: 'レシピ',
 			landmark: 'ランドマーク',
-			tournament: '大会'
+			tournament: '大会',
+			shared_goal: '共同の目標',
+			bounty: '協力の依頼'
 		},
 		typeFilter: {
 			item: 'アイテム',
@@ -489,7 +501,9 @@ const ja: Messages = {
 			character: '人物',
 			recipe: 'レシピ',
 			landmark: 'ランドマーク',
-			tournament: '大会'
+			tournament: '大会',
+			shared_goal: '共同の目標',
+			bounty: '協力の依頼'
 		},
 		enter: '名称またはその一部を入力してください。',
 		items: 'アイテムを検索',
@@ -536,7 +550,8 @@ const ja: Messages = {
 			tier: 'ティア',
 			resource_family: '素材の種類',
 			dye_quality: '染料の品質',
-			food: '食べ物'
+			food: '食べ物',
+			shown_term: 'ゲームで表示される語'
 		}
 	},
 	acquisition: '入手方法',
@@ -613,6 +628,8 @@ const ja: Messages = {
 		offering: '受け取り先になっている供物',
 		harvest: '採取道具として設定されている採取元',
 		tournament: '報酬になっている大会',
+		goal_contribution: '貢献になる共同の目標',
+		goal_reward: '報酬になっている共同の目標・依頼',
 		collection: '含まれているコレクション',
 		collection_reward: '報酬になっているコレクション',
 		guild_role: '指定されているギルドの役職',

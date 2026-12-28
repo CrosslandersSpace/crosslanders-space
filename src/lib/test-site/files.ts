@@ -5,19 +5,24 @@ import { chooseTexts, type ShownDialogueText, type WebDialogue } from '../contra
 import { LOCALES, type Locale } from '../contracts/locales.ts';
 import type { EntityRef, LabelRow, TemplateRow, TextRow, KindRow, WebEntity, WebProjection, WebRelease, WebShop } from '../contracts/web.ts';
 import type { AssetSource } from '../server/assets/source.ts';
+import { WAYS, type FilteredList } from '../filters.ts';
 import type { ArticleSource } from '../server/editorial/source.ts';
 import { inLocale, textKey } from '../server/read-model/lists.ts';
 import { createMemorySource } from '../server/read-model/memory.ts';
+import { labelsIn, rawRows } from '../server/read-model/outline.ts';
 import type { Reader } from '../server/read-model/reader.ts';
 import { SourceUnavailable, type PageSource } from '../server/read-model/source.ts';
 import { compact, whole, type Compact } from './compact.ts';
 
 /** A release in files. Everybody can read them in full, so nothing is in them that no page may show. */
 type Records = { release: WebRelease | null; entities: WebEntity[]; shops: WebShop[]; /** The quests that have a dialogue. */ told: string[] };
-/** The names in all languages: a search finds a thing by each of them. For each thing one place for each of LOCALES. */
+/**
+ * What a search and the filters of the lists need, in all languages: the names, for each thing one place for each of
+ * LOCALES, and the labels that a list can be narrowed by.
+ */
 type Names = { names: [EntityRef['type'], string, (string | null)[]][]; labels: LabelRow[] };
 /** Everything else that a page in this language shows, each text in the first language that has it. */
-type Texts = { texts: TextRow[]; templates: TemplateRow[]; kinds: KindRow[] };
+type Texts = { texts: TextRow[]; templates: TemplateRow[]; kinds: KindRow[]; labels: LabelRow[] };
 /** The dialogues of some of the quests, each line in the first language that has it. Asked for only by the page of one of them. */
 type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 /** So many that one is small. */
@@ -51,9 +56,11 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 		if (!names.has(key)) names.set(key, [ref.type, ref.id, LOCALES.map(() => null)]);
 		names.get(key)![2][LOCALES.indexOf(locale)] = text;
 	}
+	const inLists = new Set((Object.keys(WAYS) as FilteredList[]).flatMap((list) => labelsIn(rawRows(list, { entities, shops }))));
+	const onPages = projection.labels.filter((l) => !inLists.has(l.label));
 	const files = new Map<FileName, Compact>([
 		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
-		['names', compact({ names: [...names.values()], labels: projection.labels } satisfies Names)],
+		['names', compact({ names: [...names.values()], labels: projection.labels.filter((l) => inLists.has(l.label)) } satisfies Names)],
 		['articles', compact(forReaders(articles))],
 		['assets', compact(assets)]
 	]);
@@ -63,7 +70,7 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	for (const locale of LOCALES) {
 		const first = <Row extends { locale: Locale }>(rows: Row[], keyOf: (row: Row) => string): Row[] =>
 			[...inLocale(rows, locale, keyOf).values()].map(({ fallback, ...row }) => ({ ...row, locale: fallback ?? locale }) as unknown as Row);
-		const own: Texts = { texts: first(rest, textKey), templates: first(templates, textKey), kinds: first(projection.kinds, (k) => k.questKind) };
+		const own: Texts = { texts: first(rest, textKey), templates: first(templates, textKey), kinds: first(projection.kinds, (k) => k.questKind), labels: first(onPages, (l) => String(l.label)) };
 		files.set(`texts-${locale}`, compact(own));
 		for (const [group, some] of groups) {
 			const told: Told = some.map((dialogue) => ({ dialogue, texts: chooseTexts(lines.get(dialogue.quest) ?? [], dialogue.texts, locale) }));
@@ -97,7 +104,7 @@ export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles
 			const named = names.flatMap(([type, id, words]) =>
 				words.flatMap((text, i): TextRow[] => (text === null ? [] : [{ ref: { type, id }, part: null, field: 'name', locale: LOCALES[i]!, text }]))
 			);
-			const projection: WebProjection = { ...records, labels, kinds: texts.kinds, templates: texts.templates, texts: [...named, ...texts.texts], textStates: [], dialogues: [], dialogueTexts: [] };
+			const projection: WebProjection = { ...records, labels: [...labels, ...texts.labels], kinds: texts.kinds, templates: texts.templates, texts: [...named, ...texts.texts], textStates: [], dialogues: [], dialogueTexts: [] };
 			const has = new Set(told);
 			return {
 				...createMemorySource(projection, { concealed: true }),

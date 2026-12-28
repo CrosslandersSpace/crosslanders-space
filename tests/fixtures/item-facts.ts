@@ -22,7 +22,7 @@ export function joined(facts: Fact[]) {
 /** The record, without what is not about the thing itself and what the block of certainty has. */
 export const recordOf = (item: Shown) => {
 	const own = tidy((item.systems ?? {}) as Record<string, unknown>);
-	const rest = Object.entries(item).filter(([field]) => !['type', 'id', 'withheld', 'seenInGame', 'systems'].includes(field));
+	const rest = Object.entries(item).filter(([field]) => !['kind', 'testWays', 'type', 'id', 'withheld', 'seenInGame', 'systems'].includes(field));
 	return tidy({ ...Object.fromEntries(rest), ...(Object.keys(own).length > 0 && { systems: own }) });
 };
 

@@ -6,6 +6,7 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import GoalRecord from '../../../lib/components/GoalRecord.svelte';
 	import Guide from '../../../lib/components/Guide.svelte';
 	import World from '../../../lib/components/World.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
@@ -42,6 +43,7 @@
 	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
+	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
@@ -144,6 +146,8 @@
 		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
+		{:else if content.kind === 'entity' && isGoal(content.entity)}
+			<GoalRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
 			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} model={data.model} {page} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}

@@ -1,8 +1,8 @@
 import { SURFACES, type Surface } from './contracts/systems.ts';
-import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, USES, type AcquisitionMethod, type EntityType, type ItemUse } from './contracts/web.ts';
+import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, ITEM_KINDS, USES, type AcquisitionMethod, type EntityType, type ItemKind, type ItemUse } from './contracts/web.ts';
 
 /** What the common search finds: everything with a page of its own and a name that somebody may look for. */
-export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe', 'landmark', 'tournament'] as const satisfies EntityType[];
+export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe', 'landmark', 'tournament', 'shared_goal', 'bounty'] as const satisfies EntityType[];
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 /** What a reader searches for. It is all in the address, so a result can be shared and reopened. */
@@ -11,6 +11,8 @@ export type Conditions = {
 	/** `<kind>:<name>`, at most one of each kind. They all have to apply. */
 	categories: string[];
 	method: AcquisitionMethod | null;
+	/** What it is. */
+	kind?: ItemKind;
 	/** What it is good for: some record states this use of it, or a condition that it meets. */
 	use?: ItemUse['use'];
 	/** The side on which the game client places it. Not one that was only inferred. */
@@ -89,6 +91,8 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	);
 	const wanted = params.get('method') || null;
 	const method = ACQUISITION_METHODS.find((known) => known === wanted) ?? null;
+	const sort = params.get('kind') || undefined;
+	const kind = ITEM_KINDS.find((known) => known === sort);
 	const asked = params.get('use') || undefined;
 	const use = USES.find((known) => known === asked);
 	const on = params.get('side') || undefined;
@@ -99,18 +103,20 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 		...readText(params),
 		categories: oneOfEachKind(categories),
 		method,
+		...(kind && { kind }),
 		...(use && { use }),
 		...(side && { side }),
 		...(dye === 'stated' && { dyed: true as const }),
 		...(order === 'name' && { order }),
-		ignored: categories.length < named.length || method !== wanted || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
+		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method, use, side, dyed, order }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, kind, use, side, dyed, order }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
+	if (kind) params.set('kind', kind);
 	for (const category of categories) params.append('category', category);
 	if (method) params.set('method', method);
 	if (use) params.set('use', use);

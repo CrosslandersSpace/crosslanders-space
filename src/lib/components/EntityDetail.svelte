@@ -20,8 +20,10 @@
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
+	import GiftReactions from './GiftReactions.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
+	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 		import ItemSystems from './ItemSystems.svelte';
@@ -42,6 +44,7 @@
 	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
+	import SellMenu from './SellMenu.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -368,14 +371,15 @@
 			{#each moreUses.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 		</Fold>
 	{/if}
-	{#if entity.sell.length > 0}
+	{#if entity.sell.length > 0 || entity.sellMenu}
 		<Fold id="part-sell" title={m.sell}>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-			<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
+			{#if entity.sell.length > 0}<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>{/if}
 			{#each countSame(entity.sell) as { one, count }, i (i)}
 				<Slots slots={one} {page} />
 				{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
 			{/each}
+			{#if entity.sellMenu}<SellMenu menu={entity.sellMenu} {page} />{/if}
 		</Fold>
 	{/if}
 	{#if entity.instrument?.value}
@@ -405,6 +409,7 @@
 			</div>
 		{/if}
 		<ItemLimit item={entity} {page} />
+		<InferredAnswers facts={entity.inferredFromGame} {page} />
 	</Fold>
 {:else if entity.type === 'quest'}
 	<ul>
@@ -423,7 +428,7 @@
 		</li>
 		{#if entity.memberGate}
 			<li>
-				{m.recorded.member}: {entity.memberGate.value ? `${m.recorded.memberGate[entity.memberGate.value]}${m.systems.space}${m.recorded.memberOpen}` : ''}
+				{m.recorded.member}: {entity.memberGate.value ? m.recorded.memberGate[entity.memberGate.value] : ''}
 				<ClaimState claim={entity.memberGate} {page} />
 			</li>
 		{/if}
@@ -509,6 +514,7 @@
 			[given?.key ?? '', m.givenQuests, given !== null && given.total + given.withheld > 0],
 			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
 			['part-gifts', m.gifts, hasGifts],
+			['part-gift-words', m.listed.giftReactions, !!entity.giftReactions],
 			['part-gift-xp', m.details.giftXp, !!entity.giftXp],
 			...levelLinks,
 			['part-relations', m.lore.relations, (entity.relations ?? []).length > 0],
@@ -555,6 +561,7 @@
 			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{/each}
+	{#if entity.giftReactions}<h2 id="part-gift-words">{m.listed.giftReactions}</h2><GiftReactions claim={entity.giftReactions} {page} />{/if}
 	{#if entity.giftXp}<GiftXp claim={entity.giftXp} {page} />{/if}
 	{@render levels?.()}
 	<CharacterRelations character={entity} {page} />
@@ -562,10 +569,12 @@
 {#snippet missing()}
 	{#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
 	{#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
+	{#if entity.type === 'item' && entity.testWays}<p>{m.item.testWays(entity.testWays)}</p>{/if}
 	{#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
 {/snippet}
+{#if entity.type === 'quest' || entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
 	<Backlinks fold={entity.type === 'item'} entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
 {/if}
-{#if entity.type !== 'item'}{@render missing()}{:else if noField || silent.length > 0}<Fold id="part-missing" title={m.item.missing}>{@render missing()}</Fold>{/if}
+{#if entity.type !== 'item'}{@render missing()}{:else if noField || silent.length > 0 || entity.testWays}<Fold id="part-missing" title={m.item.missing}>{@render missing()}</Fold>{/if}

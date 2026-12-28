@@ -6,7 +6,7 @@ import { conceal } from '../../src/lib/contracts/conceal.ts';
 import { dialoguePath, entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
-import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import type { LabelRow, WebProjection } from '../../src/lib/contracts/web.ts';
 import { publishedOf } from '../../src/lib/contracts/articles.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
@@ -73,6 +73,7 @@ describe('the files of a release', () => {
 	const addresses = (projection: WebProjection, locale: Locale) => [
 		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}`),
 		`/${locale}/search?q=a`,
+		...['help?list=controls', 'help?list=settings', 'explore?list=signs', 'social?list=chat_expressions', 'activities?list=events'].map((list) => `/${locale}/guide/${list}`),
 		...projection.entities.flatMap((e) => entityPath({ type: e.type, id: e.id }, locale, e.type === 'quest' && e.errandGroup !== null) ?? []),
 		...projection.dialogues.map((d) => dialoguePath(d.quest, locale))
 	];
@@ -102,6 +103,17 @@ describe('the files of a release', () => {
 		const records = whole<{ entities: typeof copy.entities }>(filesOf(copy, []).get('records')!);
 		expect(records.entities.at(-1)).toEqual(entity);
 		expect(JSON.stringify([...filesOf(copy, [])])).not.toContain('Of nothing at all');
+	});
+
+	it('have a label in every language only if a list can be narrowed by it, and else in the first language that has it', () => {
+		const files = filesOf(sample, []);
+		const languages = (file: FileName, label: number) => whole<{ labels: LabelRow[] }>(files.get(file)!).labels.flatMap((l) => (l.label === label ? l.locale : []));
+		const [tag, sign] = [2, 66];
+		expect(languages('names', tag).length).toBeGreaterThan(1);
+		expect(languages('texts-ja', tag)).toEqual([]);
+		expect(languages('names', sign)).toEqual([]);
+		// It has no Japanese text.
+		for (const locale of ['ja', 'de'] as const) expect(languages(`texts-${locale}`, sign)).toEqual(['en']);
 	});
 
 	it('have the articles as they are, but not from which texts of the game their words were written', async () => {

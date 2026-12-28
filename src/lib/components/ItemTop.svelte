@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { Slot } from '../contracts/web.ts';
+	import { viewById } from '../contracts/views.ts';
+	import { searchQuery } from '../search-address.ts';
 	import { quantityText, slotText } from '../display.ts';
 	import { factTitle, itemFacts, pieceText, type Fact, type FactKey, type Piece, type Shown } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -69,7 +71,7 @@
 {/snippet}
 
 <div class={['top', { alone: !picture && !model }]}>
-	<div class="name">{#if !picture && !model}<ItemIcon kind={iconOf(item.classification.map((c) => c.kind))} />{/if}{@render title()}</div>
+	<div class="name">{#if !picture && !model}<ItemIcon kind={iconOf(item.kind, item.classification.map((c) => c.kind))} />{/if}<div>{#if item.kind}<p class="kind"><!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view --><a href="/{page.locale}/{viewById('I01V').path}{searchQuery({ text: '', categories: [], method: null, kind: item.kind })}">{m.item.kinds[item.kind]}</a></p>{/if}{@render title()}</div></div>
 	{#if picture || model}
 		<div class="look">
 			<!-- The name stands beside it. -->
@@ -109,6 +111,10 @@
 	.name :global(.kind-icon) {
 		flex: none;
 		width: 4rem;
+	}
+	.kind {
+		margin: 0;
+		font-size: 0.875rem;
 	}
 	.name :global(h1) {
 		margin-block: 0.25rem;

@@ -64,6 +64,9 @@ const SILENT = new Set([
 	'no_description_key',
 	'no_contribution_setting',
 	'no_key',
+	// The page says it once above all controls and settings.
+	'platform_not_stated',
+	'raw_values_not_understood',
 	'no_message_text',
 	'no_offering_cost',
 	'no_preference_or_level',
@@ -138,8 +141,9 @@ export function claimReader({ target, label, problems }: Resolver) {
 	const nameState = (raw: Raw & { name_key: string | null }, where: string): ClaimState =>
 		claim(raw, [raw.name_key], where, () => null).state;
 
+	const tagsOf = (refs: CostSource['tag_refs'], where: string) => refs.map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where, t.target_ref) }));
 	const slot = (c: Omit<CostSource, 'quantity'>, amount: number | null, where: string): Slot => {
-		const tags = c.tag_refs.map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where, t.target_ref) }));
+		const tags = tagsOf(c.tag_refs, where);
 		const quantity = amount === null ? ({ state: 'not_given' } as const) : ({ state: 'given', value: amount } as const);
 		if (c.choice !== null) {
 			if (c.item_id !== null || c.reference_state !== null || tags.length > 0)
@@ -154,5 +158,5 @@ export function claimReader({ target, label, problems }: Resolver) {
 	const costs = (options: CostSource[][] | null, where: string) =>
 		(options ?? []).map((all) => all.map((c) => slot(c, c.quantity, where)));
 	const entries = (list: EntrySource[], where: string) => list.map((e) => slot(e, e.entry_quantity, where));
-	return { claim, neverConfirmed, given, nameState, slot, costs, entries };
+	return { claim, neverConfirmed, given, nameState, tagsOf, slot, costs, entries };
 }

@@ -3,6 +3,7 @@ import type { StateTexts } from '../../src/lib/contracts/details.ts';
 import type {
 	Activity,
 	BeaconStates,
+	BuildingLimits,
 	CheckedLimit,
 	FactText,
 	FestivalPeriod,
@@ -11,6 +12,7 @@ import type {
 	MemberGate,
 	ProgressionFacts,
 	RoleItems,
+	SellMenu,
 	SpecialActivity,
 	Variant
 } from '../../src/lib/contracts/recorded.ts';
@@ -29,6 +31,7 @@ import type {
 	QuestEventSource,
 	RespawnSource,
 	RoleItemsSource,
+	ScenarioSource,
 	TextRefSource
 } from './recorded-source.ts';
 
@@ -46,7 +49,7 @@ export type KnownItemFacts = Record<Exclude<keyof ItemFactsSource, 'max_stack_me
 type OfLimit = { max_stack: number | null; config_names: string[] };
 
 export function recordedReader(resolver: Resolver) {
-	const { claim, neverConfirmed, given } = claimReader(resolver);
+	const { claim, neverConfirmed, given, tagsOf } = claimReader(resolver);
 	const { target } = resolver;
 
 	const never = (raw: Raw, fields: unknown[], where: string): Claim<never> => {
@@ -108,6 +111,19 @@ export function recordedReader(resolver: Resolver) {
 				return { settings: c.config_items, claim: claim(c, [c.marks], where, () => given(c.marks, where)), ...(giftMenu !== null && { giftMenu }) };
 			})
 		),
+		...later('sellMenu', known.sell_menu, raw.sell_menu, (all) =>
+			all.map((c): Variant<SellMenu> => {
+				const where = 'items[].sell_menu[]';
+				return {
+					settings: c.config_items,
+					claim: claim(c, [c.listed, c.after_unlock, c.unlock_of], where, () => {
+						if (c.unlock_of !== null && c.after_unlock === null) throw new Rejected('value_contradicts_its_state', where);
+						const unlock = c.after_unlock && { of: c.unlock_of, item: target(c.after_unlock.reference_state, c.after_unlock.item_id, where, 'item') };
+						return { listed: given(c.listed, where), unlock };
+					})
+				};
+			})
+		),
 		...later('cooperation', known.cooperation, raw.cooperation, (all) =>
 			all.map((c): Variant<'cooperative_source'> => {
 				const where = 'items[].cooperation[]';
@@ -135,7 +151,8 @@ export function recordedReader(resolver: Resolver) {
 		raw: ProgressionFactsSource,
 		known: Record<keyof ProgressionFactsSource, boolean>,
 		texts: StateTexts | null | undefined,
-		words: (key: string) => LabelRef
+		words: (key: string) => LabelRef,
+		phrase: (key: string) => LabelRef
 	): ProgressionFacts => ({
 		...later('beaconStates', known.beacon_states, raw.beacon_states, (own): BeaconStates => {
 			const where = 'progressions[].beacon_states';
@@ -152,6 +169,24 @@ export function recordedReader(resolver: Resolver) {
 					return { title, body, shownIn: s.shown_in.map(({ list, level }) => ({ list, level })) };
 				})
 			);
+		}),
+		...later('buildingLimits', known.building_limits, raw.building_limits, (own): BuildingLimits => {
+			const where = 'progressions[].building_limits';
+			return claim(own, [own.area, own.managed, own.limits], where, () => ({
+				area: given(own.area, where),
+				counted: given(own.managed, where).map((c) => tagsOf(c.tag_refs, where)),
+				limits: given(own.limits, where).map((l) => {
+					// A number holds until the next level that is named, so each has to be higher than the one before.
+					if (l.levels.length === 0 || l.levels.some((s, i) => i > 0 && (s.from_level <= l.levels[i - 1]!.from_level || s.number <= l.levels[i - 1]!.number)))
+						throw new Rejected('value_contradicts_its_state', where);
+					return {
+						tags: tagsOf(l.tag_refs, where),
+						levels: l.levels.map((s) => ({ from: s.from_level, number: s.number })),
+						full: textOf(l.none_remaining, where, phrase),
+						texts: distinct([l.placement, l.storage].map((t) => textOf(t, where, phrase)))
+					};
+				})
+			}));
 		}),
 		...later('friendLevels', known.friend_levels, raw.friend_levels, (own): Claim<true> => {
 			const where = 'progressions[].friend_levels';
@@ -201,7 +236,6 @@ export function recordedReader(resolver: Resolver) {
 			);
 		const { name, participation, rules, rewards } = raw;
 		if (name) {
-			neverConfirmed(name, `${where}.name`);
 			// The page has the name as its title, or says that there is none.
 			claim(name, [name.name_key], `${where}.name`, () => null);
 		}
@@ -215,8 +249,9 @@ export function recordedReader(resolver: Resolver) {
 			}
 		): Activity => {
 			const at = `${where}.${key}`;
-			neverConfirmed(own, at);
 			const { basis = null, texts, pause_texts: pause = null, numbers_state: numbers = null } = own;
+			// A text can state something. What only raw numbers say, or what is not settled as an activity, is not confirmed.
+			if (basis === 'rewards' || numbers !== null || own.reasons.includes('scope_not_decided')) neverConfirmed(own, at);
 			return {
 				[key]: claim(own, [basis, texts, pause, numbers], at, () => ({ basis, texts: place(texts, at), pause: place(pause, at), numbers }))
 			};
@@ -224,16 +259,18 @@ export function recordedReader(resolver: Resolver) {
 		return {
 			...(participation && part('participation', participation)),
 			...(rules && part('rules', rules)),
-			...(rewards && part('rewards', rewards))
+			...(rewards && part('rewards', rewards)),
+			...([name, participation, rules, rewards].some((own) => own?.reasons.includes('scope_not_decided')) && { scopeOpen: true as const })
 		};
 	};
 
 	/** `tutorials`: the records that have a text, by its key. */
 	const landmark = (
 		raw: LandmarkFactsSource,
-		known: Record<keyof LandmarkFactsSource, boolean>,
+		known: Record<keyof LandmarkFactsSource | 'names', boolean>,
 		nameKey: string | null,
-		tutorials: (key: string) => Target[]
+		tutorials: (key: string) => Target[],
+		words: (key: string) => LabelRef
 	): LandmarkFacts => ({
 		...later('found', known.discovery, raw.discovery, (own): NonNullable<LandmarkFacts['found']> => {
 			const where = 'landmarks[].discovery';
@@ -254,13 +291,25 @@ export function recordedReader(resolver: Resolver) {
 			claim(own, [own.place_type, own.name_key, own.name_count], where, () => null);
 			if (own.name_key !== null && own.name_key !== nameKey) throw new Rejected('name_of_another_record', where);
 			return own.name_count;
+		}),
+		...later('placeNames', known.names, raw.place?.names, (own) => {
+			const where = 'landmarks[].place.names[]';
+			if (own.length !== raw.place!.name_count) throw new Rejected('value_contradicts_its_state', where);
+			return own.map((t) => textOf(t, where, words));
 		})
 	});
 
+	/** What the timer of the activity is called is in no export yet that has a text for it. */
+	const scenario = (raw: ScenarioSource): Claim<true> => {
+		const where = 'announcements[].scenario';
+		neverConfirmed(raw, where);
+		return claim(raw, [raw.linked_by], where, () => true as const);
+	};
+
 	const memberGate = (raw: MemberGateSource): MemberGate => {
 		const where = 'quests[].member_gate';
-		neverConfirmed(raw, where);
-		return claim(raw, [raw.gate, raw.basis], where, () => given(raw.gate, where));
+		if (raw.basis !== 'client_program') neverConfirmed(raw, where);
+		return claim(raw, [raw.gate, raw.basis], where, () => (given(raw.basis, where) === 'client_program' ? 'cozy_club_needed' : 'cozy_club_named'));
 	};
 	const specialActivity = (raw: QuestEventSource, isFestival: (id: number) => boolean): SpecialActivity => {
 		const where = 'quests[].event';
@@ -273,5 +322,5 @@ export function recordedReader(resolver: Resolver) {
 			festival: festival && target(festival.reference_state, festival.progression_id, where, 'progression')
 		}));
 	};
-	return { item, progression, roleItems, period, activity, landmark, memberGate, specialActivity };
+	return { item, progression, roleItems, period, activity, landmark, scenario, memberGate, specialActivity };
 }

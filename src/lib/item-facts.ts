@@ -94,7 +94,7 @@ const SEEN_ABOUT: Partial<Record<SeenWhat, FactKey>> = {
 	can_be_sold: 'trade'
 };
 /** These have a place of their own here, or none on the page. */
-const NOT_LEFT = ['type', 'id', 'withheld', 'seenInGame', 'systems'];
+const NOT_LEFT = ['kind', 'testWays', 'type', 'id', 'withheld', 'seenInGame', 'systems'];
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -256,6 +256,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	const { house, footprint, placement, building, resource, harvestSource, offering, dye, mount, emote } = systems;
 	const hasWay = !!house?.length || result.first.some((f) => f.key.startsWith('way-') || f.key === 'more-sources');
 	if (!hasWay) add('first', 'way-none', {}, orOpen([]));
+	if (item.testWays) say(hasWay ? result.first.find((f) => f.key.startsWith('way-') || f.key === 'more-sources')?.key ?? 'other' : 'way-none', m.item.testWays(item.testWays), 'candidate');
 
 	// The price of a house and the size of a thing are seen at once too.
 	if (house?.length) {
@@ -353,8 +354,15 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		if (howToUse.some((c) => hasGap(c.value))) say('how-to-use', m.systems.template);
 	}
 	const { maxStack, checkedLimit } = item;
-	add('second', 'limit', { maxStack, ...(checkedLimit && { checkedLimit }) }, orOpen(maxStack.state === 'given' ? [{ kind: 'number', value: maxStack.value }] : []));
+	const { inferredFromGame } = item;
+	add('second', 'limit', { maxStack, ...(checkedLimit && { checkedLimit }), ...(inferredFromGame && { inferredFromGame }) }, orOpen(maxStack.state === 'given' ? [{ kind: 'number', value: maxStack.value }] : []));
 	systemNotes(item, 'limit', say, claim, m);
+	for (const { what, value, seenOf } of inferredFromGame ?? []) {
+		const { listed: l, seen: s } = m;
+		const title = what === 'holding_limit' || what === 'one_stack' ? l.limits[what] : s.ask[what];
+		const answer = typeof value === 'number' ? String(value) : value ? s.yes : s.no;
+		say('limit', [`${l.inferred}: ${title}: ${answer}${s.end}`, ...(seenOf ? [`${l.inferredFrom} ${pieceText(thing(seenOf), page)}${s.end}`] : []), l.inferredBasis].join(m.systems.space), 'candidate');
+	}
 
 	// The player shows a song, and what an instrument plays.
 	const { song, instrument } = item;
@@ -379,9 +387,21 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	// Rarely needed.
 	usesAt('folded', ['quest', 'buy']);
 	linksAt('folded', 'uses');
-	if (item.sell.length > 0) {
-		add('folded', 'sell', { sell: item.sell }, firstOption(countSame(item.sell).map(({ one }) => one)), item.sell.length);
+	const { sellMenu } = item;
+	if (item.sell.length > 0 || sellMenu) {
+		add('folded', 'sell', { sell: item.sell, ...(sellMenu && { sellMenu }) }, firstOption(countSame(item.sell).map(({ one }) => one)), item.sell.length || null);
 		slotsSay('sell', item.sell.flat());
+		// Being in the menu is no price: the claims about it are lines only.
+		const t = m.recorded.sellMenu;
+		for (const { claim: listed } of sellMenu ?? []) {
+			const { value } = listed;
+			const words = !value ? '' : !value.listed ? t.notListed : value.unlock ? t.after[value.unlock.of ?? 'other'] : t.listed;
+			say('sell', words, listed.state);
+			if (value?.unlock?.item.state === 'resolved') say('sell', `${t.by}: ${pieceText(thing(value.unlock.item), page)}`, listed.state);
+			claim('sell', listed, false);
+		}
+		if (new Set((sellMenu ?? []).map((s) => JSON.stringify(s.claim))).size > 1) say('sell', t.differs, 'conflict');
+		if (sellMenu) say('sell', t.open);
 	}
 	if (tradeMarks?.length) {
 		const marks = new Set(tradeMarks.flatMap((t) => t.claim.value ?? []));

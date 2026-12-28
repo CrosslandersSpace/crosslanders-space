@@ -92,7 +92,10 @@ describe('one state has one wording', () => {
 			'item.limitOpen',
 			'item.limitRead.holding_limit',
 			'item.limitRead.one_stack',
-			'item.limitSeen'
+			'item.limitSeen',
+			// Behind the word "inferred", as something that was seen of another item.
+			'listed.limits.holding_limit',
+			'listed.limits.one_stack'
 		]);
 	});
 

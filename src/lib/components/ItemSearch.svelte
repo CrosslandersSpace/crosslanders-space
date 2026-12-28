@@ -6,7 +6,8 @@
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
-	import { iconOf } from '../item-icon.ts';
+	import { FILTERS, iconOf, TOO_MANY } from '../item-icon.ts';
+	import ItemIcon from './ItemIcon.svelte';
 	import GameText from './GameText.svelte';
 	import RecordNarrow from './RecordNarrow.svelte';
 	import SearchResults from './SearchResults.svelte';
@@ -32,30 +33,49 @@
 	const MAIN: string[] = ['decor_category', 'clothing_part', 'resource_family'] satisfies CategoryChoice['kind'][];
 	const offered = $derived(new Set(groups.flatMap((g) => g.choices.map((c) => c.key))));
 	/** What a thing is: a piece of furniture is no garment, so one choice is enough for all of these. */
-	const main = $derived(groups.filter((g) => MAIN.includes(g.kind)));
+	const main = $derived(content.kinds.length > 0 ? [] : groups.filter((g) => MAIN.includes(g.kind)));
 	const mainKey = $derived(conditions.categories.findLast((c) => offered.has(c) && isMain(c)));
 	/** An address may ask for two of them. */
 	const kept = $derived(conditions.categories.filter((c) => !offered.has(c) || (isMain(c) && c !== mainKey)));
 	const kindsOf = $derived(Map.groupBy(content.categories, (c) => ('label' in c.name ? c.name.label : -1)));
-	const icons = $derived(Object.fromEntries(content.results.map(({ ref, categories }) => [ref.id, iconOf(categories.flatMap((l) => ('label' in l ? (kindsOf.get(l.label) ?? []) : []).map((c) => c.kind)))])));
-	const isMain = (key: string) => MAIN.includes(key.slice(0, key.indexOf(':')));
+	const icons = $derived(Object.fromEntries(content.results.map(({ ref, kind, categories }) => [ref.id, iconOf(kind, categories.flatMap((l) => ('label' in l ? (kindsOf.get(l.label) ?? []) : []).map((c) => c.kind)))])));
+	const isMain = (key: string) => main.some((g) => g.kind === key.slice(0, key.indexOf(':')));
+	/** The kind that was chosen, and what splits it: what only few have a value for or nearly all have in common does not. */
+	const sort = $derived(content.kinds.find((k) => k.kind === conditions.kind));
+	const own = $derived(
+		FILTERS[sort?.kind ?? 'other'].flatMap((kind) => {
+			const group = groups.find((g) => g.kind === kind);
+			const choices = (group?.choices ?? [])
+				.map((c) => ({ ...c, count: sort?.categories[c.key] ?? 0 }))
+				.filter((c) => conditions.categories.includes(c.key) || (c.count > 0 && c.count <= TOO_MANY * sort!.total));
+			return choices.length > 1 ? [{ kind, choices }] : [];
+		})
+	);
+	/** The others: of a chosen kind only what is in use, because nothing else can be found with them. */
+	const rest = $derived(
+		groups.flatMap((g) => {
+			if (main.includes(g) || own.some((o) => o.kind === g.kind)) return [];
+			const choices = g.choices.filter((c) => !sort || conditions.categories.includes(c.key) || (sort.categories[c.key] ?? 0) > 0);
+			return choices.length > 0 ? [{ kind: g.kind, choices: choices.map((c) => ({ ...c, count: null })) }] : [];
+		})
+	);
 	/** A choice there must not be out of sight. */
-	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c)));
+	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || content.tooLong
 	);
 	/** Their characters say nothing about how a name is read. */
 	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 
-{#snippet classes(group: (typeof groups)[number])}
+{#snippet classes(group: { kind: CategoryChoice['kind']; choices: { key: string; word: ReturnType<typeof nameOf>; count: number | null }[] })}
 	<label for="search-{group.kind}">{m.search.kinds[group.kind]}</label>
 	<select id="search-{group.kind}" name="category">
 		<option value="">{m.search.noChoice}</option>
-		{#each group.choices as { key, word } (key)}
-			<option value={key} lang={word?.fallback ?? page.locale} selected={conditions.categories.includes(key)}>{word && optionText(word)}</option>
+		{#each group.choices as { key, word, count } (key)}
+			<option value={key} lang={word?.fallback ?? page.locale} selected={conditions.categories.includes(key)}>{word && optionText(word)}{count === null ? '' : ` (${count})`}</option>
 		{/each}
 	</select>
 {/snippet}
@@ -82,7 +102,19 @@
 		{#each kept as category (category)}
 			<input type="hidden" name="category" value={category} />
 		{/each}
+		{#if conditions.kind}<input type="hidden" name="kind" value={conditions.kind} />{/if}
+		{#if content.kinds.length > 0}
+			<nav aria-label={m.search.type}>
+				<ul class="kinds">
+					{#each content.kinds as { kind, total } (kind)}
+						<!-- Another kind has other conditions. The words and the way stay, and the same one again takes it back. -->
+						<li><a href={without({ kind: kind === conditions.kind ? undefined : kind, categories: [] })} aria-current={kind === conditions.kind ? 'true' : undefined}><ItemIcon {kind} />{m.item.kinds[kind]} <small>{total}</small></a></li>
+					{/each}
+				</ul>
+			</nav>
+		{/if}
 		<div class="few">
+		{#each own as group (group.kind)}<div>{@render classes(group)}</div>{/each}
 		{#if main.length > 0}
 			<div>
 			<label for="search-kind">{m.search.type}</label>
@@ -119,7 +151,7 @@
 		</div>
 		<details open={more}>
 			<summary>{m.search.more}</summary>
-			{#each groups.filter((g) => !MAIN.includes(g.kind)) as group (group.kind)}{@render classes(group)}{/each}
+			{#each rest as group (group.kind)}{@render classes(group)}{/each}
 			{#if same.size > 0}<p class="note">{m.alikeLabels(same.size)}</p>{/if}
 			{#if content.sides.length > 0}
 				<label for="search-side">{m.search.side}</label>
@@ -229,6 +261,37 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 		gap: 0 0.75rem;
+	}
+	.kinds {
+		list-style-type: '';
+		padding: 0;
+		margin-block: 0.25rem 0.75rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.kinds a {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2.75rem;
+		padding: 0.25rem 0.9rem;
+		border-radius: 1.4rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--button);
+	}
+	.kinds a:is([aria-current], :hover) {
+		background: var(--chosen);
+	}
+	.kinds small {
+		font-weight: 400;
+		color: var(--ink-quiet);
+	}
+	.kinds :global(svg) {
+		width: 1.5rem;
+		fill: currentColor;
 	}
 	.few label {
 		font-size: 0.875rem;

@@ -9,6 +9,7 @@ import type { DialogueTextRow, WebDialogue } from './dialogue.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
+import type { ListedEntity } from './listed.ts';
 import type { Openings, QuestOpenings, Unlock } from './openings.ts';
 import type { Playable } from './songs.ts';
 import type { Locale } from './locales.ts';
@@ -17,7 +18,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from '.
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 38;
+export const PROJECTION_VERSION = 41;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -30,7 +31,13 @@ export const ENTITY_TYPES = [
 	'landmark',
 	'tournament',
 	'tutorial',
-	'announcement'
+	'announcement',
+	'shared_goal',
+	'bounty',
+	'control',
+	'setting',
+	'sign',
+	'chat_expression'
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -168,8 +175,14 @@ export const CLASSIFICATION_KINDS = [
 	'tier',
 	'resource_family',
 	'dye_quality',
-	'food'
+	'food',
+	/** A word that the game shows with the item. Without one nothing is said about the item. */
+	'shown_term'
 ] as const;
+
+/** What a thing is, in the order of the catalog. `other`: the export has a category that says none of these. */
+export const ITEM_KINDS = ['furniture', 'clothes', 'dye', 'building', 'material', 'food', 'tool', 'gift', 'song', 'emote', 'travel', 'quest', 'other'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export type WebItem = {
 	type: 'item';
@@ -178,6 +191,10 @@ export type WebItem = {
 	maxStack: Quantity;
 	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
 	acquisition: Acquisition[];
+	/** Absent: the export has no category of it. */
+	kind?: ItemKind;
+	/** So many ways more are in tables whose names look like tests of the developers. They are not listed. */
+	testWays?: number;
 	/** What selling gives: one list per sale option. */
 	sell: Slot[][];
 	uses: ItemUse[];
@@ -441,7 +458,8 @@ export type WebEntity = (WebItem
 	| WebProgression
 	| WebCollection
 	| WebGuildRole
-	| GuidanceEntity) & WithheldTexts;
+	| GuidanceEntity
+	| ListedEntity) & WithheldTexts;
 
 export const TEXT_FIELDS = [
 	'name',
