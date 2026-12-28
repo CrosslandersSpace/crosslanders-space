@@ -1,5 +1,5 @@
 /** Sources and uses of items and stations of recipes: from source records to web records. Every field is written out here. */
-import { ONLY_CANDIDATES, OWN_COLOUR, type ItemLink, type ItemLinks, type RecipeStations } from '../../src/lib/contracts/item-links.ts';
+import { NAMES_NOTHING, ONLY_CANDIDATES, OWN_COLOUR, type ItemLink, type ItemLinks, type RecipeStations } from '../../src/lib/contracts/item-links.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
 import type { EntityType } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Resolver } from './claims.ts';
@@ -25,12 +25,15 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 		const named = w.reference_state != null;
 		const choice = w.choice ?? [];
 		// The field that is there says what kind of thing it is, also when nothing is resolved.
-		const fields = [w.item_id, w.character_id, w.target_id].filter((v) => v !== undefined);
+		const fields = [w.item_id, w.character_id, w.target_id, w.progression_id, w.quest_id].filter((v) => v !== undefined);
 		const id = fields[0] ?? null;
 		if (fields.length > Number(named) || (w.target_id !== undefined) !== (isShop && named)) throw wrong();
-		const allowed: EntityType[] = isShop ? ['character', 'item'] : [w.character_id === undefined ? 'item' : 'character'];
-		// One thing, or a number of entries, or a condition with a choice, tags or both.
-		if (Number(named) + Number(w.config_item_count !== undefined || tags.length > 0 || choice.length > 0) !== 1) throw wrong();
+		if ((w.progression_id !== undefined) !== (w.kind === 'level_opens') || (w.quest_id !== undefined) !== (w.kind === 'quest_of_its_gate')) throw wrong();
+		if ((w.level !== undefined) !== (w.kind === 'level_opens' || w.kind === 'house_level_opens') || w.level === 0) throw new Rejected('value_contradicts_its_state', where);
+		if ((w.list !== undefined) !== (w.kind === 'chosen_from_list')) throw wrong();
+		const allowed: EntityType[] = isShop ? ['character', 'item'] : w.kind === 'level_opens' ? ['progression'] : w.kind === 'quest_of_its_gate' ? ['quest'] : [w.character_id === undefined ? 'item' : 'character'];
+		// One thing, or a number of entries, or a condition with a choice, tags or both; some name nothing.
+		if (Number(named) + Number(w.config_item_count !== undefined || tags.length > 0 || choice.length > 0) !== Number(!NAMES_NOTHING.includes(w.kind))) throw wrong();
 		for (const n of [w.quantity, w.config_item_count, w.times]) if (n === 0) throw new Rejected('link_counts_nothing', where);
 		// A thing and what it unlocks can share an ID. A link to the page that one is on would say nothing.
 		if (w.kind === 'unlocks' && w.item_id === own && target(w.reference_state!, own, where, 'item').state === 'resolved') return { kind: OWN_COLOUR };
@@ -43,6 +46,8 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 			...(w.config_item_count !== undefined && { entries: w.config_item_count }),
 			...(w.match === 'tags' && { byCondition: true as const }),
 			...(w.quantity !== undefined && { quantity: w.quantity }),
+			...(w.level !== undefined && { level: w.level }),
+			...(w.list !== undefined && { list: w.list }),
 			...(w.colours !== undefined && { colours: w.colours }),
 			...(w.times !== undefined && w.times > 1 && { times: w.times })
 		};

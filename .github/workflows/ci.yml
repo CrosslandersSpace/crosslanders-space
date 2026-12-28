@@ -34,7 +34,29 @@ jobs:
 
   # The reader's own records in the Chrome that the image of the runner has, on the build with the sample data.
   # It ends with the first test that fails: many of them on a page that hangs would take longer than the job may.
+  # Without a graphics card the processors draw the 3D views. So that these do not take them from each other, each has a machine
+  # of its own, and only one file is tested at a time.
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: models
+            tests: tests/browser/models
+          - part: dark
+            tests: tests/browser/dark
+          - part: sizes
+            tests: tests/browser/sizes
+          - part: figures
+            tests: tests/browser/outfit tests/browser/fashion
+          # All others, also those that are new.
+          - part: pages
+            tests: tests/browser --exclude 'tests/browser/{models,dark,sizes,outfit,fashion}.test.ts'
+            workers: 2
+          # The public test site, with invented data. It builds the site in its own way.
+          - part: test-site
+            tests: tests/test-site
+    name: browser (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -47,11 +69,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test -- tests/browser --bail=1
-        env:
-          TEST_BROWSER: 1
-      # The public test site, with invented data. It builds the site in its own way, in place of the build above.
-      - run: npm test -- tests/test-site --bail=1
+      - run: npm test -- ${{ matrix.tests }} --maxWorkers=${{ matrix.workers || 1 }} --bail=1
         env:
           TEST_BROWSER: 1
 

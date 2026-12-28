@@ -67,7 +67,7 @@ export function projectDetails(resolver: Resolver, words: (key: string) => Label
 
 	const stateTexts = (raw: StatusSource): StateTexts => {
 		const where = 'progressions[].status_messages';
-		neverConfirmed(raw, where);
+		if (raw.list_use !== 'client_program') neverConfirmed(raw, where);
 		return claim(raw, [raw.lists, raw.list_use, raw.raw_number_meaning], where, () =>
 			given(raw.lists, where).map(({ levels }) => ({
 				levels: levels.map((l) => ({

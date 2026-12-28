@@ -2,12 +2,15 @@
 	import starter from '../../client/look.ts?worker&url';
 	import viewer from '../../viewer/view.ts?worker&url';
 	import { PROGRAM, viewerWords } from '../messages-models.ts';
+	import type { ItemSystems } from '../contracts/systems.ts';
+	import { viewsOf } from '../models/views.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ModelFacts } from '../server/assets/shown.ts';
 	import ModelStage from './ModelStage.svelte';
+	import ModelViews from './ModelViews.svelte';
 
 	/** The place of the 3D view. Nothing of it is loaded before the reader asks. */
-	let { id, facts, page }: { id: string; facts: ModelFacts; page: PageContext } = $props();
+	let { id, facts, systems, page }: { id: string; facts: ModelFacts; systems?: ItemSystems; page: PageContext } = $props();
 	const t = $derived(page.m.models);
 	/** Nearly all have it, and the note says it for them. */
 	const gaps = $derived(facts.differs.filter((d) => d !== 'surface_marks'));
@@ -27,6 +30,7 @@
 	<button type="button" data-part="open" hidden>{t.open(facts.bytes, PROGRAM)}</button>
 	<p data-part="status" role="status"></p>
 	<ModelStage {page}>
+		{#snippet views()}<ModelViews views={viewsOf(facts, systems, page.m)} m={page.m} />{/snippet}
 		<div data-part="forms" hidden></div>
 		<fieldset data-part="dyes" hidden>
 			<legend>{t.dyes}</legend>

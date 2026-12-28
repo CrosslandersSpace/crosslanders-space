@@ -5,7 +5,7 @@
 	import { searchQuery } from '../search-address.ts';
 	import { quantityText, slotText } from '../display.ts';
 	import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
-	import { itemFacts, pieceText, type Fact, type FactKey, type Piece, type Shown } from '../item-facts.ts';
+	import { holdersOf, itemFacts, pieceText, type Fact, type FactKey, type Piece, type Shown } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
 	import Digits from './Digits.svelte';
@@ -47,7 +47,9 @@
 {#snippet piece(p: Piece, fact: Fact)}
 	{#if p.kind === 'offer'}
 		<span class="offer">
+			{#each holdersOf(p.offer) as { kind, target }, i (i)}<span>{m.item.holder[kind]}: <TargetLink {target} {page} /></span>{/each}
 			{#if p.offer.via.state === 'resolved' || !isKnown(p.offer)}<span><TargetLink target={p.offer.via} {page} /></span>{/if}
+			{#if p.offer.gives}<span>{m.item.forRecipe}:</span>{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
 			{#if p.offer.quantity.state === 'given' ? p.offer.quantity.value !== 1 : !fact.mark}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
 			{#each p.offer.costs ?? [] as s, i (i)}{@render slot(s)}{/each}
@@ -80,7 +82,7 @@
 		<div class="look">
 			<!-- The name stands beside it. -->
 			{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" />{/if}
-			{#if model}<ModelView id={item.id} facts={model} {page} />{/if}
+			{#if model}<ModelView id={item.id} facts={model} systems={item.systems} {page} />{/if}
 		</div>
 	{/if}
 	<div class="facts">

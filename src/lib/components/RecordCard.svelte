@@ -6,6 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import CollectionCard from './CollectionCard.svelte';
 	import Digits from './Digits.svelte';
+	import GameText from './GameText.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -17,6 +18,7 @@
 	let { record, own = false, places = [], noted = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; places?: number[]; noted?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
+	const counted = $derived(record.type === 'shop' ? [...new Set(record.stock.flatMap((offer) => offer.countedInClient ?? []))] : []);
 	const marks = $derived(record.type === 'shop' ? listMarks(record.stock.map((offer) => offer.costs)) : []);
 </script>
 
@@ -26,7 +28,8 @@
 		<RecipeOptions recipe={record} level={3} {page} />
 	{:else if record.type === 'shop'}
 		<!-- A bare "not confirmed" would be a heading that says nothing. -->
-		<h2 id={shopAnchor(record.position)}>{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} /></h2>
+		<h2 id={shopAnchor(record.position)}>{#if record.name?.state === 'resolved'}<GameText word={page.labelOf(record.name)} {page} />{:else}{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} />{/if}</h2>
+		{#if record.name?.state === 'resolved'}<p>{m.item.merchant}: <TargetLink target={record.merchant} {page} /></p>{/if}
 		{#if places.length > 1}
 			<p>{#each places.slice(1) as place (place)}<span id={shopAnchor(place)}></span>{/each}{m.filter.sameOffers(places.length)}</p>
 		{/if}
@@ -38,6 +41,7 @@
 		</ul>
 		{#if record.stock.length > 0}
 			{#if !noted}<p>{m.stockNote}</p>{/if}
+			{#each counted as n (n)}<p class="note">{m.item.countedInClient(n)}</p>{/each}
 			<!-- Closed when long: a merchant can offer more than a hundred things. -->
 			<details open={record.stock.length <= OPEN_LIMIT}>
 				<summary>{m.offers(record.stock.length)}</summary>

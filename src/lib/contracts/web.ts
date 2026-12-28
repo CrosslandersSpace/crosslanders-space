@@ -14,11 +14,11 @@ import type { Openings, QuestOpenings, Unlock } from './openings.ts';
 import type { Playable } from './songs.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
-import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
+import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity, StatedPeriod } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 43;
+export const PROJECTION_VERSION = 45;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -136,6 +136,13 @@ export type ViaKind = (typeof VIA_KINDS)[number];
 export const MATCHES = ['item', 'items', 'tags'] as const;
 export type Match = (typeof MATCHES)[number];
 
+/** What names a table of rewards. `beacon_offering`, `bundle`: an item. */
+export const HOLDER_KINDS = ['quest_step', 'tournament', 'shared_goal', 'bounty', 'beacon_offering', 'bundle'] as const;
+/** `stage`: only of a step of a quest, from 0. How likely the table gives a thing is not said. */
+export type Holder = { kind: (typeof HOLDER_KINDS)[number]; target: Target; stage?: number };
+/** Why a price names no shop. */
+export const SHOP_REASONS = ['stock_sent_by_server', 'shop_without_record'] as const;
+
 export type Acquisition = {
 	method: AcquisitionMethod;
 	viaKind: ViaKind | 'not_given';
@@ -145,6 +152,15 @@ export type Acquisition = {
 	/** Pieces given by one purchase, craft or reward. Costs are for all of them. */
 	quantity: Quantity;
 	costs: Slot[] | null;
+	/** Of a table of rewards: who names it. Absent: that is not known. */
+	holders?: Holder[];
+	/** The price buys the recipe that makes the item, not the item. Absent: the item, or the export does not tell them apart. */
+	gives?: 'recipe';
+	/** The price is the one of all shops without their own. That any shop sells it is not said. */
+	anyShop?: true;
+	shopReason?: (typeof SHOP_REASONS)[number];
+	/** The program of the client counts so many where the files state no quantity, which stays not given. */
+	countedInClient?: number;
 };
 
 export const USES = ['quest', 'craft', 'buy', 'gift'] as const;
@@ -176,6 +192,8 @@ export const CLASSIFICATION_KINDS = [
 	'resource_family',
 	'dye_quality',
 	'food',
+	/** Sorts materials. No time in which one can be had. */
+	'season',
 	/** A word that the game shows with the item. Without one nothing is said about the item. */
 	'shown_term'
 ] as const;
@@ -374,6 +392,7 @@ export type WebQuest = {
 	guideSteps?: GuideSteps | null;
 	/** Words about days. null: there are none. Absent: the export has no such field. */
 	calendarGuidance?: CalendarGuidance | null;
+	statedPeriods?: StatedPeriod[];
 	/** Further connections that the quest states. Absent: the export has no such field. */
 	relations?: StatedRelation[];
 	/** What an objective is named for. null: the export says nothing about this quest. Absent: it has no such field. */
@@ -441,8 +460,11 @@ export type WebCollection = {
 export type WebShop = {
 	type: 'shop';
 	merchant: Target;
+	/** The title of its menu. Absent: the export names none. Several shops can have the same. */
+	name?: LabelRef;
 	currencies: Target[];
-	stock: { target: Target; option: number; quantity: Quantity; costs: Slot[] }[];
+	/** `countedInClient`: as in `Acquisition`. */
+	stock: { target: Target; option: number; quantity: Quantity; countedInClient?: number; costs: Slot[] }[];
 };
 
 /**

@@ -136,6 +136,17 @@ describe('what a dialogue calls a speaker', () => {
 	});
 });
 
+it('texts about a state are taken too when the program says which list is shown, and what else is new there is only news', async () => {
+	const { report, projection } = await load((f) => {
+		const own = f.datasets.progressions![0]!.status_messages;
+		Object.assign(own, { state: 'confirmed_source', reasons: [], list_use: 'client_program', raw_number_meaning: 'severity', daily_need: [1, 2, 3] });
+		own.lists[0].used_when = 'need_met';
+	});
+	expect(report.status).toBe('accepted');
+	expect(report.issues.flatMap((i) => (i.code === 'unknown_field' ? [i.where] : [])).sort()).toEqual(['progressions.status_messages.daily_need', 'progressions.status_messages.lists[].used_when']);
+	expect(projection!.entities.some((e) => e.type === 'progression' && e.stateTexts?.state === 'confirmed_source')).toBe(true);
+});
+
 describe('a package is held', () => {
 	const quest = (f: Fixture) => f.datasets.quests![0]!;
 	it.each<[string, string, (f: Fixture) => void]>([

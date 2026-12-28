@@ -1,5 +1,6 @@
 /** Facts that exports got later: from source records to web records. Every field is written out here. */
 import type { StateTexts } from '../../src/lib/contracts/details.ts';
+import { PERIOD_SUBJECTS } from '../../src/lib/contracts/recorded.ts';
 import type {
 	Activity,
 	BeaconStates,
@@ -14,12 +15,13 @@ import type {
 	RoleItems,
 	SellMenu,
 	SpecialActivity,
+	StatedPeriod,
 	Variant
 } from '../../src/lib/contracts/recorded.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
 import type { LabelRef, Target } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Raw, type Resolver } from './claims.ts';
-import { Rejected } from './problems.ts';
+import { Rejected, type Problems } from './problems.ts';
 import type {
 	ActivitySource,
 	CheckedLimitSource,
@@ -27,6 +29,7 @@ import type {
 	LandmarkFactsSource,
 	MemberGateSource,
 	PeriodSource,
+	PeriodsSource,
 	ProgressionFactsSource,
 	QuestEventSource,
 	RespawnSource,
@@ -43,6 +46,18 @@ export const fieldOf = <K extends string>(records: { [P in K]?: unknown }[], key
 /** For a page: absent, null or the value. */
 export const later = <K extends string, S, T>(key: K, known: boolean, raw: S | null | undefined, make: (raw: S) => T) =>
 	(known ? { [key]: raw == null ? null : make(raw) } : {}) as { [P in K]?: T | null };
+
+/** Without an entry the field is left out: nothing in the texts says how often something comes. */
+export function periodsOf(raw: PeriodsSource, where: string, problems: Problems): { statedPeriods?: StatedPeriod[] } {
+	if (!raw?.length) return {};
+	const statedPeriods = raw.map(({ period, meaning, about }): StatedPeriod => {
+		// Which tournament it is stands in the record itself.
+		const known = PERIOD_SUBJECTS.find((s) => s === about.replace(/^.*_(?=tournament$)/, ''));
+		if (known === undefined) problems.warn('unknown_value', `${where}[].about`);
+		return { period, meaning, about: known ?? 'other' };
+	});
+	return { statedPeriods: [...new Map(statedPeriods.map((p) => [JSON.stringify(p), p])).values()] };
+}
 
 export type KnownItemFacts = Record<Exclude<keyof ItemFactsSource, 'max_stack_meaning'> | 'respawn', boolean>;
 /** The fields of the item that its number belongs to. */
@@ -156,7 +171,7 @@ export function recordedReader(resolver: Resolver) {
 	): ProgressionFacts => ({
 		...later('beaconStates', known.beacon_states, raw.beacon_states, (own): BeaconStates => {
 			const where = 'progressions[].beacon_states';
-			neverConfirmed(own, where);
+			if (own.list_use !== 'client_program') neverConfirmed(own, where);
 			return claim(own, [own.states, own.list_use, own.current_state], where, () =>
 				given(own.states, where).map((s) => {
 					const title = s.header_key === null ? null : words(s.header_key);

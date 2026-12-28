@@ -17,7 +17,7 @@ import { fixture, withPackage } from '../fixtures/package.ts';
 
 const PATIENCE = 120_000;
 const MARK = `document.querySelector('.test-mark')`;
-const says = `document.querySelector('[data-part=says]').textContent`;
+const says = `document.querySelector('[data-part=says]')?.textContent`;
 const SCOPE = `navigator.serviceWorker.getRegistration('/')`;
 /** Another name for the first item, so that two releases can be told apart. */
 const NAMES = { old: 'Invented name of the first release', new: 'Invented name of the second release' };

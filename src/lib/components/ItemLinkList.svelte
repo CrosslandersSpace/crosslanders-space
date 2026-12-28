@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
-	import { linkSureness, OWN_COLOUR, SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
+	import { LISTED_BY_CLIENT, linkSureness, NAMES_NOTHING, OWN_COLOUR, SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
 	import type { Claim } from '../contracts/systems.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -70,14 +70,16 @@
 	{/if}
 	{#if link.byCondition}({page.m.meetsCondition}){/if}
 	{#if link.tags}<Tags tags={link.tags} inline {page} />{/if}
+	{#if link.level !== undefined}{page.m.level} {link.level}{/if}
+	{#if link.list}{m.list[link.list]}{/if}
 	{#if link.times}{page.m.sameEntries(link.times)}{/if}
 {/snippet}
 
 {#each groups as { kind, own, states, settings } (kind)}
-	<h3>{#if kind === OWN_COLOUR}{m.kind[kind]}{:else}{m.kind[kind]} <Digits text={`(${own.length})`} {page} />{/if}</h3>
+	<h3>{#if NAMES_NOTHING.includes(kind)}{m.kind[kind]}{:else}{m.kind[kind]} <Digits text={`(${own.length})`} {page} />{/if}</h3>
 	{#if settings > 1}<p class="note">{m.severalSettings}</p>{/if}
 	{#if states.length === 1}<ClaimState block claim={states[0]!} {page} />{/if}
-	{#if kind === OWN_COLOUR}<p>{m.ownColourNote}</p>{:else}{@render list(own.slice(0, LIMIT), states.length > 1)}{/if}
+	{#if kind === OWN_COLOUR}<p>{m.ownColourNote}</p>{:else if own.some((r) => Object.keys(r.link).length > 1)}{@render list(own.slice(0, LIMIT), states.length > 1)}{/if}
 	{#if own.length > LIMIT}
 		<details>
 			<summary>{page.m.more(own.length - LIMIT)}</summary>
@@ -87,4 +89,5 @@
 	{#if own.some((r) => r.link.published !== undefined)}<p class="note">{m.oneKindNote}</p>{/if}
 	{#if kind === 'song_for'}<p class="note">{m.songNote}</p>{/if}
 {/each}
+{#if rows.some((r) => LISTED_BY_CLIENT.includes(r.link.kind))}<p class="note">{m.listNote}</p>{/if}
 {#if rows.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}

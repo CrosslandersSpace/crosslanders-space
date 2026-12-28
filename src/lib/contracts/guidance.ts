@@ -3,7 +3,7 @@
  * a definition in the game files: not a tournament that is held, and not a message somebody was shown.
  * The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
-import type { Activity, LandmarkFacts } from './recorded.ts';
+import type { Activity, LandmarkFacts, StatedPeriod } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Claim, ClaimState } from './systems.ts';
 import type { Slot, Target, TextField } from './web.ts';
@@ -47,6 +47,7 @@ export type WebTournament = {
 	entry: Claim<Slot>;
 	/** null: nobody has read any, which does not mean that there is none. Absent: the export has no such field. */
 	entryChecks?: EntryChecks | null;
+	statedPeriods?: StatedPeriod[];
 	rewards: Claim<Place[]>;
 	sameTitle: SameTitle[];
 	schedule: 'not_read';

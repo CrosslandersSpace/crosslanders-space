@@ -385,10 +385,14 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 			const moves = alive.find((a) => a.name === name)?.moves;
 			if (moves?.wave && !moves.wave.isRunning()) moves.wave.reset().play().crossFadeFrom(moves.rest, 0.25, false);
 		},
-		/** Waits until everything asked for is drawn: reading one point back cannot be answered earlier. */
-		finished(): void {
-			const gl = renderer.getContext();
-			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+		/** Ends when everything asked for until now is drawn. The page goes on meanwhile. */
+		async finished(): Promise<void> {
+			const gl = renderer.getContext() as WebGL2RenderingContext;
+			const drawnAll = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+			gl.flush();
+			// A context that is lost has nothing more to wait for: then the answer is no longer this one.
+			while (drawnAll && gl.clientWaitSync(drawnAll, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise((next) => setTimeout(next, 8));
+			gl.deleteSync(drawnAll);
 		},
 		draw(): void {
 			renderer.setRenderTarget(drawn);
