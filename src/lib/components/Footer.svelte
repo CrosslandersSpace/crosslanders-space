@@ -6,11 +6,13 @@
 	import type { Outage } from '../server/read-model/source.ts';
 
 	/** Order and wording follow the notices of the product specification. */
-	let { m, locale, release, outage, unread = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean } = $props();
+	let { m, locale, release, outage, unread = false, untranslated = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean; untranslated?: boolean } = $props();
 	const f = $derived(m.footer);
 </script>
 
 <footer>
+	<!-- The header has it too, but not where a place fills the window. -->
+	{#if untranslated}<p>{m.notTranslated}</p>{/if}
 	<dl>
 		<!-- No release states when it was made, and there is no page for the history yet. -->
 		<div><dt>{f.lastUpdated}</dt><dd>{f.unknown}</dd></div>
