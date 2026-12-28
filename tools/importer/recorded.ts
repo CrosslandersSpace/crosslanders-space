@@ -171,7 +171,7 @@ export function recordedReader(resolver: Resolver) {
 	): ProgressionFacts => ({
 		...later('beaconStates', known.beacon_states, raw.beacon_states, (own): BeaconStates => {
 			const where = 'progressions[].beacon_states';
-			neverConfirmed(own, where);
+			if (own.list_use !== 'client_program') neverConfirmed(own, where);
 			return claim(own, [own.states, own.list_use, own.current_state], where, () =>
 				given(own.states, where).map((s) => {
 					const title = s.header_key === null ? null : words(s.header_key);

@@ -92,7 +92,7 @@ export const progressionFacts = {
 					})
 				)
 			),
-			list_use: open,
+			list_use: nullable(oneOf(['unknown', 'client_program'])),
 			current_state: nothing
 		})
 	),
