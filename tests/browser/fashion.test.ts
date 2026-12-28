@@ -141,6 +141,8 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 			const over = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
 			return over && !${PLACE}.contains(over);
 		}).map((e) => e.textContent))`)).toEqual([]);
+		// Nor do they lie over each other.
+		expect(await tab.run(`((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))([...${PLACE}.querySelectorAll('.view button, .tools button, h1')].filter((e) => e.checkVisibility()).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent }; }))`)).toEqual([]);
 		const [seen, tray] = await tab.run<{ width: number; height: number }[]>(`[${PLACE}.querySelector('.view'), ${part('tray')}].map((e) => e.getBoundingClientRect().toJSON())`);
 		expect(seen!.width * seen!.height).toBeGreaterThan(tray!.width * tray!.height);
 	});

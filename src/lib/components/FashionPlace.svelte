@@ -408,6 +408,21 @@
 			margin-inline-end: 0.5rem;
 		}
 	}
+	/* On the smallest phone the title, three buttons and the steps have to share very little. */
+	@media (max-width: 24rem) {
+		h1 {
+			margin-inline-start: 0.5rem;
+			padding-inline: 0.4rem;
+			font-size: 1rem;
+		}
+		.tools button {
+			padding-inline: 0.5rem;
+			font-size: 0.9rem;
+		}
+		.steps {
+			grid-template-columns: auto auto;
+		}
+	}
 	@media (min-width: 56rem) and (min-height: 36rem) {
 		.parts {
 			flex-wrap: wrap;
