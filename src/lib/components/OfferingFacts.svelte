@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { claimWords } from '../claims.ts';
 	import type { Offering } from '../contracts/systems.ts';
 	import { PREFERENCES } from '../contracts/web.ts';
+	import { aside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
@@ -15,6 +18,7 @@
 		page
 	}: { offering: Offering[number]; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
+	const isAside = aside() !== null;
 	const between = $derived(page.m.search.between);
 	const stated = $derived(o.suitability?.value?.preferences ?? []);
 	const groups = $derived([
@@ -39,7 +43,8 @@
 	);
 </script>
 
-{#if o.recipients.state !== 'not_observed'}
+{#if !o.recipients.value && isAside}<Aside about={m.recipients} words={claimWords(o.recipients, page.m)} />
+{:else if o.recipients.state !== 'not_observed'}
 	<h3>{m.recipients}</h3>
 	{#if o.recipients.value}
 		{#if o.recipients.value.kinds.length > 0 || !o.recipients.value.stated}
@@ -50,7 +55,8 @@
 	{/if}
 	<ClaimState block claim={o.recipients} {page} />
 {/if}
-{#if o.suitability && o.suitability.state !== 'not_observed'}
+{#if o.suitability && !o.suitability.value && isAside}<Aside about={m.suitability} words={claimWords(o.suitability, page.m)} />
+{:else if o.suitability && o.suitability.state !== 'not_observed'}
 	<h3>{m.suitability}</h3>
 	{#if o.suitability.value}
 		{#if o.suitability.value.minLevel !== null}<p>{m.minLevel(o.suitability.value.minLevel)}</p>{/if}
@@ -66,14 +72,16 @@
 	{/if}
 	<ClaimState block claim={o.suitability} {page} />
 {/if}
-{#if o.cost?.state === 'not_applicable'}
+{#if o.cost && !o.cost.value && isAside}<Aside about={m.offeringCost} words={claimWords(o.cost, page.m)} />
+{:else if o.cost?.state === 'not_applicable'}
 	<p>{m.offeringCost}: <ClaimState claim={o.cost} {page} /></p>
 {:else if o.cost && o.cost.state !== 'not_observed'}
 	<h3>{m.offeringCost}</h3>
 	{#if o.cost.value}<CostOptions options={o.cost.value} {page} />{/if}
 	<ClaimState block claim={o.cost} {page} />
 {/if}
-{#if o.contribution && o.contribution.state !== 'not_observed'}
+{#if o.contribution && !o.contribution.value && isAside}<Aside about={m.contribution} words={claimWords(o.contribution, page.m)} />
+{:else if o.contribution && o.contribution.state !== 'not_observed'}
 	<h3>{m.contribution}</h3>
 	{#if o.contribution.value}
 		{#if o.contribution.value.amount !== null}
@@ -82,9 +90,9 @@
 		{#if o.contribution.value.rewards}
 			<h4>{page.m.rewards}</h4>
 			<Slots slots={o.contribution.value.rewards} raw {page} />
-			<p class="note">{m.rawNote}</p>
+			<Aside words={m.rawNote} />
 		{/if}
 	{/if}
 	<ClaimState block claim={o.contribution} {page} />
 {/if}
-{#if silent.length > 0}<p class="claim" data-state="not_observed">{m.silent(silent.join(between))}</p>{/if}
+{#if silent.length > 0 && !isAside}<p class="claim" data-state="not_observed">{m.silent(silent.join(between))}</p>{/if}

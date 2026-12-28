@@ -4,8 +4,7 @@ import type { Messages } from './messages.ts';
 import type { PageContext } from './page-context.ts';
 
 /** Tells one item of the search from another with the same name. `methods` null: it is no item. */
-export const sameNameWords = (m: Messages, id: string, methods: AcquisitionMethod[] | null): string =>
-	[m.search.sameName(id), ...(methods ? [`${m.search.method}: ${methods.map((k) => m.method[k]).join(m.search.between) || m.unknown}`] : [])].join(' ');
+export const sameNameWords = (m: Messages, methods: AcquisitionMethod[] | null): string => (methods ?? []).map((k) => m.method[k]).join(m.search.between);
 
 /** The categories of a result. Of those without a name only the number says anything, so they are one word at the end. */
 export function categoryWords(page: Pick<PageContext, 'm' | 'labelOf'>, labels: LabelRef[]): ReturnType<PageContext['labelOf']>[] {

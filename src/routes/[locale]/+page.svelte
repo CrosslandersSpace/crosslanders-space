@@ -82,7 +82,7 @@
 			{#if isTalking(id)}
 				<!-- The first step of the page of this place. Its links bring the next ones here. -->
 				<div class="talking" data-talk>
-					<Talk who={who[l]} pieces={say(hi[l], l)} {page}><TalkChoices label={m.talk.choices} choices={firstChoices(id, to(path), l, m)} /></Talk>
+					<Talk who={who[l]} pieces={say(hi[l], l)} {page}><TalkChoices label={`${who[l]}: ${m.talk.choices}`} choices={firstChoices(id, to(path), l, m)} /></Talk>
 				</div>
 			{:else}
 			<div class="speech">

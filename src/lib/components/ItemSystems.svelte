@@ -1,15 +1,18 @@
 <script lang="ts">
-	import { mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
+	import { claimWords, mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
 	import type { SeenInGame } from '../contracts/seen.ts';
+	import { aside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { hasChecked, seenAt } from '../seen.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
 	import DyeFacts from './DyeFacts.svelte';
+	import FactRow from './FactRow.svelte';
 	import Fold from './Fold.svelte';
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
@@ -23,6 +26,7 @@
 	 * The page says above it that all of this was read from the game files.
 	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
 	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
+	 * `only`: the parts that are wanted here.
 	 * `respawn`: when a resource is there again. `seen`: the item with what somebody saw of it in the game.
 	 * `giftsBelow`: the address of the gifts on this page, if an offering has the same preferences.
 	 */
@@ -34,9 +38,11 @@
 		giftsBelow = null,
 		respawn = [],
 		seen = {},
+		only,
 		page
-	}: { systems: ItemSystems; seen?: SeenInGame; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
+	}: { systems: ItemSystems; only?: readonly (typeof ITEM_SYSTEMS)[number][]; seen?: SeenInGame; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
+	const isAside = aside() !== null;
 	/** The list in which the item stands because of this. */
 	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
 		building: ['G08', 'buildings'],
@@ -53,7 +59,7 @@
 	const seenIn = (system: (typeof ITEM_SYSTEMS)[number]) => seenOfSystem(system).filter((f) => !f.place);
 	const seenSize = (i: number) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === 'footprint' && f.place?.[0] === i);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
-	const parts = $derived(systemParts(systems));
+	const parts = $derived(systemParts(systems).filter((p) => !only || only.includes(p.system)));
 	/** Without the reason that the placement right above gives already. */
 	const footprintClaim = $derived(
 		footprint && {
@@ -102,7 +108,7 @@
 	{#if all.length > 1}{@render part(m.variant(i + 1))}{/if}
 {/snippet}
 {#snippet name(state: State)}
-	{#if state !== 'confirmed_source'}<p>{m.name}: <ClaimState claim={{ state, reasons: [] }} {page} /></p>{/if}
+	{#if state !== 'confirmed_source'}<FactRow title={m.name} claim={{ state, reasons: [] }} has={false} {page} />{/if}
 {/snippet}
 
 {#snippet animation({ play, parts, music }: NonNullable<Emote['motion']>)}
@@ -110,7 +116,7 @@
 		{m.motion}: {m.play[play]}{#each parts as { phase, seconds }, i (i)}{i > 0 ? ' / ' : ' – '}{m.phase[phase]}
 			{m.seconds(Math.round(seconds * 100) / 100)}{/each}
 	</p>
-	<p class="note">{m.motionBasis}</p>
+	<Aside words={m.motionBasis} />
 	{#if music}<p>{m.motionMusic}</p>{/if}
 {/snippet}
 
@@ -135,7 +141,7 @@
 	{:else if system === 'footprint'}
 		{#if footprint?.value}
 			{#each footprint.value.sizes as s, i (i)}<p>{[m.cells(s.depth, s.width, s.height), ...(s.turns ?? []).map((t) => m.turns[t])].join(' – ')}</p><SeenAnswers facts={seenSize(i)} {page} />{/each}
-			{#if footprint.value.sizes.length > 1}<p class="note">{m.severalValues}</p>{/if}
+			{#if footprint.value.sizes.length > 1}<Aside words={m.severalValues} />{/if}
 		{/if}
 		<p>
 			<ClaimState claim={footprintClaim!} {page} />{#if footprint?.value && footprint.value.axisBasis !== 'checked_in_game'}{m.space}{footprint.value.axisBasis === 'read_in_client' ? m.axesRead : m.axesInferred}{/if}
@@ -145,7 +151,8 @@
 		{#each systems[system]! as g, i (i)}
 			{@render which(systems[system]!, i)}
 			{@render name(g.nameState)}
-			{#if g.acquisition && !waysListed && !(listed && system === 'emote' && saysNoWay(g, said))}
+			{#if g.acquisition && !g.acquisition.value && !listed && isAside}<Aside about={m.acquisition} words={claimWords(g.acquisition, page.m)} />
+			{:else if g.acquisition && !waysListed && !(listed && system === 'emote' && saysNoWay(g, said))}
 				<p>
 					{#if listed || waysOf(g).length > 0}{m.acquisition}:{/if}
 					{#each waysOf(g) as way, j (j)}
@@ -161,9 +168,7 @@
 		{/each}
 		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}
 			<!-- Without "this does not mean there is none": what the gap leaves open is said more exactly here. -->
-			<p class="claim" data-state={state}>
-				{m.movement}: {[...(reasons.length > 0 ? reasons.map((r) => m.reason[r]) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)}
-			</p>
+			<Aside about={m.movement} state={state} words={[...(reasons.length > 0 ? reasons.map((r) => m.reason[r]) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)} />
 		{/each}
 	{:else if system === 'house'}
 		{#each systems.house! as h, i (i)}
@@ -180,28 +185,20 @@
 			{@render which(resource.resource, i)}
 			<ul>
 				{#each Map.groupBy(r.classes.value ?? [], (c) => c.group) as [group, labels] (group)}<li>{m.groups[group]}: <Labels {labels} {page} /></li>{/each}
-				{#if r.classes.state !== 'confirmed_source'}<li>{m.groups.unknown}: <ClaimState claim={r.classes} {page} /></li>{/if}
+				{#if r.classes.state !== 'confirmed_source'}<FactRow as="li" title={m.groups.unknown} claim={r.classes} has={false} {page} />{/if}
 				{#each seasonAndRarity(r) as { title, claim } (title)}
 					{#if claim}
-						<li>
-							{title}:
-							{#if claim.value}<Labels labels={claim.value} {page} />{/if}
-							<ClaimState {claim} {page} />
-						</li>
+						<FactRow as="li" {title} {claim} has={!!claim.value} {page}>{#if claim.value}<Labels labels={claim.value} {page} />{/if}</FactRow>
 					{/if}
 				{/each}
 			</ul>
-			{#if resource.merged}<p class="note">{m.eachRarity}</p>{/if}
+			{#if resource.merged}<Aside words={m.eachRarity} />{/if}
 		{/each}
-		{#each respawn as claim, i (i)}<p>{page.m.recorded.respawn}: <ClaimState {claim} {page} /></p>{/each}
+		{#each respawn as claim, i (i)}<FactRow title={page.m.recorded.respawn} {claim} has={false} {page} />{/each}
 	{:else if system === 'harvestSource'}
 		{#each systems.harvestSource! as h, i (i)}
 			{@render which(systems.harvestSource!, i)}
-			<p>
-				{m.tool}:
-				{#if h.tool.value}<TargetLink target={h.tool.value} {page} />{/if}
-				<ClaimState claim={h.tool} {page} />
-			</p>
+			<FactRow title={m.tool} claim={h.tool} has={!!h.tool.value} {page}>{#if h.tool.value}<TargetLink target={h.tool.value} {page} />{/if}</FactRow>
 			<ToolSteps steps={h.steps ?? []} {page} />
 		{/each}
 	{:else if system === 'offering'}
@@ -216,8 +213,8 @@
 		{/each}
 	{/if}
 	<SeenAnswers facts={seenIn(system)} {page} />
-	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}
-	{#if hasChecked(seenOfSystem(system))}<p class="note">{page.m.seen.exception}</p>{/if}
+	{#if !listed && noteOf(system)}<Aside words={noteOf(system)!} />{/if}
+	{#if hasChecked(seenOfSystem(system))}<Aside words={page.m.seen.exception} />{/if}
 {/snippet}
 
 {#each parts as { system, titles } (system)}

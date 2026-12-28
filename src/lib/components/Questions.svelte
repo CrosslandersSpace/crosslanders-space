@@ -71,10 +71,11 @@
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
 	<Talk who={TALK.questions.who[language]} pieces={step.pieces} heading={step.asked ? { words: step.asked.title, lang: step.asked.lang } : null} doubts={[...(content.sample ? [page.m.articles.sample] : []), ...(step.doubts ?? [])]} about={sources} {page}>
-		<TalkChoices label={m.choices} choices={step.choices} />
+		<TalkChoices id={content.place.text ? 'found' : undefined} label={m.choices} choices={step.choices} />
 		{#if step.search}
-			<form action={here} role="search">
-				<input type="search" name="q" value={content.place.text ?? ''} maxlength={MAX_TEXT} aria-label={m.questions.search} placeholder={m.questions.search} />
+			<form action="{here}#found" role="search" aria-label={m.questions.search}>
+				<label class="raw" for="ask-for">{m.questions.search}</label>
+				<input id="ask-for" type="search" name="q" value={content.place.text ?? ''} maxlength={MAX_TEXT} placeholder={m.questions.search} />
 				<button>{m.questions.find}</button>
 			</form>
 		{/if}

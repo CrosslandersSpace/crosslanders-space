@@ -123,7 +123,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.run(`document.querySelector('[data-screen] input[name=q]').focus()`);
 		await tab.send('Input.insertText', { text: words.slice(0, 8) });
 		await tab.key('Enter');
-		await tab.until(`new URLSearchParams(location.search).get('q') === ${part}`);
+		await tab.until(`new URLSearchParams(location.search).get('q') === ${part} && location.hash === '#found'`);
 		await tab.until(`[...document.querySelectorAll('[data-screen] .choices a')].some((a) => a.textContent.includes(${JSON.stringify(words)}))`);
 		await tab.close();
 	});

@@ -40,13 +40,14 @@
 		</details>
 	</form>
 	<p data-part="narrow-status" role="status"></p>
-	<RecordMany {page} />
 	<div data-part="narrowed" hidden>
 		<h2 id="narrow-title" data-part="narrow-title">{t.results([])}</h2>
 		<p class="note" data-part="narrow-none" hidden>{t.noneNote}</p>
 		<RecordRows part="narrow-rows" label="narrow-title" {page} />
 	</div>
 	<div data-part="every">{@render children()}</div>
+	<!-- Below the list that it is about: few need it, and the list comes first. -->
+	<RecordMany {page} />
 </div>
 
 <style>

@@ -11,12 +11,12 @@ const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
 	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
-	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/world', '/guide/world?article=sample-tale&step=sample-tale-two'],
+	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/start?show=next', '/guide/start?show=path', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
 	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/community/questions'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players'],
 	...['/guide/people/999999', '/nowhere']
 ];
 const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];

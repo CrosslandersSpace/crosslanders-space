@@ -124,6 +124,7 @@
 		}
 		if (show === 'people' || show === 'spirits') {
 			const [residents, spirits] = [named.filter(isResident), named.filter((t) => !isResident(t))];
+			if ((show === 'people' ? residents : spirits).length === 0) return { pieces: say(page.m.articles.none, language), choices: [], back: here };
 			return {
 				pieces: say(show === 'people' ? m.world.peopleHi : m.world.spiritsHi, language),
 				choices: show === 'people' && spirits.length > 0 ? [{ href: `${here}?show=spirits`, words: m.world.spirits(spirits.length) }] : [],

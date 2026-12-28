@@ -6,7 +6,7 @@
 	import ShownIn from './ShownIn.svelte';
 	import WordText from './WordText.svelte';
 
-	let { target, page }: { target: Target | LabelGap; page: PageContext } = $props();
+	let { target, current = false, page }: { target: Target | LabelGap; /** The page shows it now. */ current?: boolean; page: PageContext } = $props();
 	const shown = $derived(targetDisplay(target, page.wordOf, page.pathOf));
 </script>
 
@@ -14,7 +14,7 @@
 	<span class="unknown">{page.m.gap[shown.state]}</span>
 {:else if shown.href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-	<a href={shown.href}><WordText word={shown.word} {page} /></a>
+	<a href={shown.href} aria-current={current ? 'true' : undefined}><WordText word={shown.word} {page} /></a>
 {:else}
 	<WordText word={shown.word} {page} />
 {/if}{#if shown.known}<ShownIn languages={[shown.word.fallback]} {page} />{/if}

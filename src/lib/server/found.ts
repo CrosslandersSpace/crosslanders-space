@@ -45,7 +45,7 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 			...(name && (!name.nameless || texts.notShown.names.includes(ref.id)) && { name: wordOf(name) }),
 			categories: categoryWords(page, labels).map(placeOf),
 			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
-			...(twin && { same: sameNameWords(m, ref.id, methods) })
+			...(twin && { same: sameNameWords(m, methods) })
 		};
 	});
 	return { language: locale, categories, items };

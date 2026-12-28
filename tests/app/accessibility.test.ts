@@ -141,6 +141,14 @@ const ADDRESSES = [
 			'/guide/world?article=sample-tale',
 			'/guide/world?story=main',
 			'/guide/world?story=3',
+			'/guide/world?story=3&part=0',
+			'/guide/world?ask=crosslands',
+			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
+			...['next', 'path', 'more', 'places', 'open', 'beside', 'waiting', 'lists'].map((show) => `/guide/start?show=${show}`),
+			'/guide/start?ask=storm',
+			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
+			'/community/questions?topic=moving',
+			'/community/questions?q=nothing-has-this-name',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
 			'/guide/quests?map=groups',
 			'/guide/quests?map=83',
@@ -367,14 +375,14 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but those for the island, for the records of the reader, for a model and for a song', () => {
+it('pages load no script but those for the island, for the records of the reader, for a model, for a song and for a talk', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened.
-		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|\[locale\][\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step.
+		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

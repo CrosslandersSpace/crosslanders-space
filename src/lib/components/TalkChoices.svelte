@@ -2,11 +2,11 @@
 	import type { Choice } from '../talk/choices.ts';
 
 	/** What one can ask or do next. `go`: it leads on to something else than an answer. */
-	let { label, shown = false, choices }: { label: string; /** The label is a question that all have to see. */ shown?: boolean; choices: Choice[] } = $props();
+	let { id, label, shown = false, choices }: { id?: string | undefined; label: string; /** The label is a question that all have to see. */ shown?: boolean; choices: Choice[] } = $props();
 </script>
 
 {#if choices.length > 0}
-	<nav class="choices" aria-label={label}>
+	<nav {id} class="choices" aria-label={label}>
 		{#if shown}<p>{label}</p>{/if}
 		<ul>
 			{#each choices as { href, words, lang, small, go, now } (href + words)}
