@@ -2,9 +2,9 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { indexOf, placeOfFile, problemOfLine, type AssetIndex, type AssetLine, type AvatarLine, type Media } from '../../src/lib/contracts/assets.ts';
+import { indexOf, isOfFigure, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
 import { isInstrument, isScore } from '../../src/lib/contracts/songs.ts';
-import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
 import { labelsOfDye } from '../../src/lib/models/labels.ts';
 
 const at = (place: number, text: string) => (bytes: Buffer) => bytes.subarray(place, place + text.length).toString('latin1') === text;
@@ -19,7 +19,7 @@ const BEGINS: Record<Media, (bytes: Buffer) => boolean> = {
 	'application/json': at(0, '{')
 };
 /** What is wrong with the content of a file of a song or an instrument. */
-function problemOfContent({ use }: AssetLine | AvatarLine, bytes: Buffer): string | null {
+function problemOfContent(use: AnyLine['use'] | null, bytes: Buffer): string | null {
 	const right = use === 'score' ? isScore : use === 'instrument' ? isInstrument : null;
 	if (!right) return null;
 	try {
@@ -48,7 +48,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	for (const [n, from] of directories.entries())
 		for (const [i, text] of (await readFile(join(from, 'assets.jsonl'), 'utf8')).split('\n').entries())
 			if (text.trim() !== '') lines.push({ text, from, at: `${directories.length > 1 ? `folder ${n + 1}, ` : ''}line ${i + 1}` });
-	const fine: { line: AssetLine | AvatarLine; directory: string }[] = [];
+	const fine: { line: AnyLine; directory: string }[] = [];
 	for (const { text, from, at } of lines) {
 		let line: unknown;
 		try {
@@ -58,11 +58,11 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		}
 		const problem = problemOfLine(line);
 		if (problem) problems.push(`${at}: ${problem}`);
-		else fine.push({ line: line as AssetLine | AvatarLine, directory: from });
+		else fine.push({ line: line as AnyLine, directory: from });
 	}
 
 	const entities = new Map(projection.entities.map((e) => [`${e.type}|${e.id}`, e]));
-	const there = (ref: AssetLine['about']) => {
+	const there = (ref: EntityRef) => {
 		const entity = entities.get(`${ref.type}|${ref.id}`);
 		return entity ? labelsOfDye([entity], ref) : null;
 	};
@@ -72,9 +72,15 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	);
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
-	for (const { line, directory } of fine) {
-		if (line.use === 'skin' || (line.use !== 'pose' && there(line.about) === null)) continue;
+	const wanted = fine.flatMap(({ line, directory }) => {
+		if (line.use === 'skin' || line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) return [];
+		if (!isOfFigure(line) && there(line.about) === null) return [];
+		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
+		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
+	});
+	for (const { line, directory } of wanted) {
 		const place = placeOfFile(line);
+		const use = 'use' in line ? line.use : null;
 		if (files.has(place)) continue;
 		const from = join(directory, 'files', place);
 		const bytes = await readFile(from).catch(() => null);
@@ -82,7 +88,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		else if (bytes.length !== line.bytes) problems.push(`${place}: size`);
 		else if (createHash('sha256').update(bytes).digest('hex') !== line.file) problems.push(`${place}: content`);
 		else if (!BEGINS[line.media](bytes)) problems.push(`${place}: kind`);
-		else if (problemOfContent(line, bytes)) problems.push(`${place}: not a file for ${problemOfContent(line, bytes)}`);
+		else if (problemOfContent(use, bytes)) problems.push(`${place}: not a file for ${use}`);
 		else {
 			files.set(place, { from, to: place });
 			if (line.media === 'model/gltf-binary') words.add(wordsOfModel(bytes));

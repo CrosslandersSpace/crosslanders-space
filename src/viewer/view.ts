@@ -1,4 +1,4 @@
-import { START, turned, type Look, type Shown } from '../lib/models/scene.ts';
+import { START, START_PERSON, turned, type Look, type Shown } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { openStage } from './stage.ts';
 
@@ -46,7 +46,9 @@ async function open(place: HTMLElement): Promise<void> {
 		if (!answer.ok) throw new Error(String(answer.status));
 		shown = (await answer.json()) as Shown;
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name));
-		let look: Look = { things: [{ id: shown.id, model: 0, dyes: {} }], ...START };
+		const { person } = shown;
+		const start = person ? START_PERSON : START;
+		let look: Look = { things: [{ id: shown.id, model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }) };
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
@@ -55,7 +57,7 @@ async function open(place: HTMLElement): Promise<void> {
 		canvas.dataset.shown = '';
 
 		const turnTo = (to: Look) => stage.turnTo((look = to));
-		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...START } : turned(look, STEP[name]!));
+		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...start } : turned(look, STEP[name]!));
 		for (const control of place.querySelectorAll<HTMLElement>('[data-step]')) control.addEventListener('click', () => step(control.dataset.step!), { signal });
 		canvas.addEventListener(
 			'keydown',
@@ -111,23 +113,38 @@ async function open(place: HTMLElement): Promise<void> {
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
 		const rows = shown.models[0]!.places.filter((p) => p.dyes.length > 0);
 		part('dyes').hidden = rows.length === 0;
+		part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
+		const choice = (key: string, name: string, options: HTMLOptionElement[], change: (value: string) => Look) => {
+			const label = document.createElement('label');
+			const select = document.createElement('select');
+			select.dataset.place = key;
+			select.append(...options);
+			label.append(name, ' ', select);
+			select.addEventListener('change', () => {
+				look = change(select.value);
+				stage.show(look).catch(() => say(place.dataset.failed));
+			});
+			return label;
+		};
+		const original = () => new Option(place.dataset.original!, '');
 		part('places').replaceChildren(
-			...rows.map(({ place: at, dyes }) => {
-				const label = document.createElement('label');
-				const choice = document.createElement('select');
-				choice.dataset.place = at;
-				choice.append(new Option(place.dataset.original!, ''), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id)));
-				label.append(words[at] ?? words['part-0']!.replace('0', at.slice(5)), ' ', choice);
-				choice.addEventListener('change', () => {
+			...rows.map(({ place: at, dyes }) =>
+				choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], (dye) => {
 					const dyed: Partial<Record<DyePlace, string>> = { ...look.things[0]!.dyes };
-					if (choice.value) dyed[at] = choice.value;
+					if (dye) dyed[at] = dye;
 					else delete dyed[at];
-					look = { ...look, things: [{ ...look.things[0]!, dyes: dyed }] };
-					stage.show(look).catch(() => say(place.dataset.failed));
-				});
-				return label;
-			})
+					return { ...look, things: [{ ...look.things[0]!, dyes: dyed }] };
+				})
+			)
 		);
+		part('person').hidden = !person;
+		if (person) {
+			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
+			part('figure').replaceChildren(
+				choice('pose', words.poses!, poses, (pose) => ({ ...look, person: { ...look.person!, pose } })),
+				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
+			);
+		}
 		part('close').addEventListener(
 			'click',
 			() => {

@@ -27,6 +27,20 @@ export const modelsEn = {
 	dyes: 'Colors',
 	place: (place: DyePlace) => (place === 'item' ? 'Dye' : place === 'accent' ? 'Accent dye' : `Dye for part ${place.slice(5)}`),
 	original: 'As it is',
+	person: 'Figure',
+	personNote: 'The other clothes are what a new character wears, as far as the game files say.',
+	pose: 'Pose',
+	/** 0 stands for its number. */
+	poseNumber: 'Pose 0',
+	stand: 'Standing',
+	walk: 'Walking',
+	open_arms: 'Arms open',
+	hip: 'Hand on the hip',
+	peace: 'Peace sign',
+	sit: 'Sitting',
+	skin: 'Skin tone',
+	tone: 'Tone 0',
+	accent: 'Many of these dyes have a second color in the game. It is not shown here.',
 	dyeNote: 'The dyes that meet the condition in the game files. This was not tried in the game.',
 	/** Once for all of them, instead of a warning for each thing. */
 	note: 'Made from the game files for this site. Surfaces, light and movement can look different in the game.',
@@ -42,7 +56,10 @@ export const modelsEn = {
 		water: 'water',
 		movement: 'movement',
 		season_colour: 'colors that change with the season',
-		painting: 'the picture in the frame'
+		painting: 'the picture in the frame',
+		marking_colour: 'the color of marks on the face',
+		pattern_place: 'the exact place of a pattern',
+		light: 'light in windows'
 	} satisfies Record<Difference, string>
 };
 export type ModelMessages = typeof modelsEn;
@@ -68,6 +85,19 @@ export const modelsJa: ModelMessages = {
 	dyes: '色',
 	place: (place) => (place === 'item' ? '染料' : place === 'accent' ? 'アクセントの染料' : `部位${place.slice(5)}の染料`),
 	original: '元の色',
+	person: '人物',
+	personNote: 'ほかの服は、ゲームファイル上で最初に着ているものです。',
+	pose: 'ポーズ',
+	poseNumber: 'ポーズ0',
+	stand: '立つ',
+	walk: '歩く',
+	open_arms: '腕を広げる',
+	hip: '腰に手を当てる',
+	peace: 'ピースサイン',
+	sit: '座る',
+	skin: '肌の色',
+	tone: '色0',
+	accent: 'この中の染料の多くは、ゲーム内では2つ目の色を持っています。ここでは表示していません。',
 	dyeNote: 'ゲームファイル上の条件に合う染料です。ゲーム内で試したものではありません。',
 	note: 'このサイトのためにゲームファイルから作ったモデルです。質感・光・動きはゲーム内と異なることがあります。',
 	invented: 'このモデルは、ほかのサンプルデータと同じく架空のものです。',
@@ -82,6 +112,9 @@ export const modelsJa: ModelMessages = {
 		water: '水',
 		movement: '動き',
 		season_colour: '季節で変わる色',
-		painting: '額の中の絵'
+		painting: '額の中の絵',
+		marking_colour: '顔の模様の色',
+		pattern_place: '柄の正確な位置',
+		light: '窓の光'
 	}
 };

@@ -801,11 +801,12 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		const page = () => tab.run<string>(`fetch(location.href).then((a) => a.text()).catch(() => '')`);
 		await click(tab, '#record-owned-yes');
 		await says(tab, r.saved);
-		// The page itself may ask for nothing: only the one with the backup can.
-		expect(await page()).toBe('');
+		// The page may ask this site for a model or a song, and nobody else for anything.
+		expect(await tab.run(`fetch('http://127.0.0.1:1/').then(() => 'asked', () => 'refused')`)).toBe('refused');
 		expect(tab.complaints.splice(0).join()).toMatch(/connect-src/);
 		const [one, two] = await Promise.all([1, 2].map(() => fetch(`${origin}/en/items/1`).then((a) => a.text())));
 		expect(one).toBe(two);
+		expect(await page()).toBe(one);
 		expect(one).toMatch(/<input[^>]* id="record-owned-yes"/);
 		expect(one).not.toMatch(/<input[^>]* checked/);
 	}, PATIENCE);
