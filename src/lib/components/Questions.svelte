@@ -69,6 +69,7 @@
 	}
 	.topics a {
 		display: inline-block;
+		min-width: 2.75rem;
 		min-height: 2.75rem;
 		line-height: 2.75rem;
 	}
