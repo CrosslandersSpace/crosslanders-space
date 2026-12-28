@@ -36,6 +36,9 @@ type ArticleMessages = {
 	noSpoilers: string;
 	howFarNote: string;
 	allArticles: string;
+	/** At the place of the world on the front page. */
+	shelfLoading: string;
+	shelfFailed: string;
 };
 export const articlesEn: ArticleMessages = {
 	places: {
@@ -96,7 +99,9 @@ export const articlesEn: ArticleMessages = {
 	howFar: 'How much of the story?',
 	noSpoilers: 'No spoilers',
 	howFarNote: 'Each choice includes the ones before it. Your choice is not saved.',
-	allArticles: 'All articles'
+	allArticles: 'All articles',
+	shelfLoading: 'Fetching what there is to read…',
+	shelfFailed: 'The articles could not be loaded. The page about the world may still work.',
 };
 export const articlesJa: ArticleMessages = {
 	places: {
@@ -157,5 +162,7 @@ export const articlesJa: ArticleMessages = {
 	howFar: '物語をどこまで表示しますか',
 	noSpoilers: 'ネタバレなし',
 	howFarNote: '選んだところより前の内容も表示します。選択は保存されません。',
-	allArticles: 'すべての記事'
+	allArticles: 'すべての記事',
+	shelfLoading: '読み物を探しています…',
+	shelfFailed: '読み物を読み込めませんでした。下のリンクから世界のページを開けます。',
 };

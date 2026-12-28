@@ -36,7 +36,19 @@ export const firstStepsEn = {
 	sureOrder: 'The order is the one that the game’s guidance suggests. The beginning comes from another list, which has some of the quests in another order:',
 	sureNoOrder: 'The order is the one that the game’s guidance suggests:',
 	sureAccept: 'When a quest can be accepted is not confirmed. You may be offered them in another order.',
-	sureOpens: 'What opens around a quest is not certain: the quest lists it, but nothing shows that the quest gives it.'
+	sureOpens: 'What opens around a quest is not certain: the quest lists it, but nothing shows that the quest gives it.',
+	/** At the place of the first steps on the front page. */
+	shelf: {
+		title: 'The first quests, one at a time',
+		loading: 'Looking up the first quests…',
+		failed: 'The quests could not be loaded. The page of the first steps may still work.',
+		giver: 'From',
+		waits: 'The game’s guidance says: on the next day. Whether it really takes a day is not confirmed.',
+		before: 'Back',
+		next: 'Done – next',
+		whole: 'All about this step',
+		at: (at: string, all: string) => `Step ${at} of ${all}`
+	}
 };
 export const firstStepsJa: typeof firstStepsEn = {
 	title: '次にすること',
@@ -72,5 +84,16 @@ export const firstStepsJa: typeof firstStepsEn = {
 	sureOrder: '並びは、ゲームの案内がすすめる順です。はじめの部分は別の一覧によります。その一覧とは順が違うクエストもあります:',
 	sureNoOrder: '並びは、ゲームの案内がすすめる順です:',
 	sureAccept: 'クエストをいつ受けられるかは未確認です。ゲームでは、別の順で受けることもありえます。',
-	sureOpens: 'クエストのころに開くものは、確かではありません。クエストに名前がありますが、そのクエストで開くという記載はありません。'
+	sureOpens: 'クエストのころに開くものは、確かではありません。クエストに名前がありますが、そのクエストで開くという記載はありません。',
+	shelf: {
+		title: 'はじめのクエストを、ひとつずつ',
+		loading: 'はじめのクエストを調べています…',
+		failed: 'クエストを読み込めませんでした。下のリンクからはじめてガイドを開けます。',
+		giver: '受ける相手',
+		waits: 'ゲームの案内では「日付が変わったら」。本当に1日かかるかは未確認です。',
+		before: '前へ',
+		next: '終わった。次へ',
+		whole: 'この段階をくわしく',
+		at: (at, all) => `${all}のうち${at}番目`
+	}
 };
