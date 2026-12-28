@@ -128,7 +128,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
 		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
@@ -141,7 +141,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
 				for (const ask of asks) {

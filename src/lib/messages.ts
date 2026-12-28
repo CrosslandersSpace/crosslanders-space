@@ -34,8 +34,6 @@ const en = {
 	language: 'Language',
 	home: 'Home',
 	waystation: {
-		hello: 'Where your journey opens wider.',
-		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
 		places: 'Places of the Waystation',
 		quick: 'All places in a row',
 		menu: 'All pages',
@@ -446,8 +444,6 @@ const ja: Messages = {
 	language: '言語',
 	home: 'ホーム',
 	waystation: {
-		hello: 'あなたの旅が、もっと広がる場所。',
-		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
 		places: 'ウェイステーションの行き先',
 		quick: '行き先の一覧',
 		menu: 'すべてのページ',
