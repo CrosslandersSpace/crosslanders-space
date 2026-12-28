@@ -2,6 +2,7 @@ import { LOCALES } from '../../contracts/locales.ts';
 import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import type { ItemKind, LabelRow } from '../../contracts/web.ts';
+import { notStatedKind } from '../../search-address.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
 import type { OpeningRecords } from './openings.ts';
@@ -58,8 +59,8 @@ select (select id::text from published) as release,
 		from (
 			select s.kind, s.labels, count(*) as n from (
 				select e.payload ->> 'kind' as kind, (
-					select coalesce(jsonb_agg(distinct (c.value ->> 'kind') || '|' || (c.value #>> '{label,label}')), '[]')
-					from jsonb_array_elements(e.payload -> 'classification') c (value) where c.value #> '{label,label}' is not null
+					select coalesce(jsonb_agg(distinct (c.value ->> 'kind') || '|' || coalesce(c.value #>> '{label,label}', '')), '[]')
+					from jsonb_array_elements(e.payload -> 'classification') c (value)
 				) as labels
 				from game.entity e
 				where e.${OF_RELEASE} and e.entity_type = 'item' and e.payload ? 'kind' and not e.name_withheld and (select id::text from published) is distinct from $1::text
@@ -100,7 +101,7 @@ const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
- * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
+ * each a list of which one must be there, or a kind of categories of which none may be there; null: none. $9: the way to get an item; null: any.
  * $10: the side on which the client places it; null: any. $11: only what takes a dye.
  * $12: a use of an item; null: any. $13: what kind of item it is; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
@@ -170,9 +171,13 @@ allowed as materialized (
 		and ($13::text is null or e.payload ->> 'kind' = $13::text)
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
-			where not exists (
-				select from jsonb_array_elements(c.options) o (part) where e.payload -> 'classification' @> o.part
-			)
+			where case jsonb_typeof(c.options)
+				when 'string' then e.payload -> 'classification' @> jsonb_build_array(jsonb_build_object('kind', c.options))
+				else not exists (
+					-- The other branch would be an error for a word, and which one comes first is not promised.
+					select from jsonb_array_elements(case jsonb_typeof(c.options) when 'array' then c.options else '[]' end) o (part) where e.payload -> 'classification' @> o.part
+				)
+			end
 		))
 ),
 target as (
@@ -318,7 +323,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			const wanted =
 				known &&
 				categories.map((key) =>
-					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
+					notStatedKind(key) ?? (known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
 			const key = searchKey(text);
 			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>((bare ? FIND_BARE : FIND)[order ?? 'place'], [

@@ -25,6 +25,23 @@ export const itemEn = {
 		quest: 'For quests',
 		other: 'Other'
 	} satisfies Record<ItemKind, string>,
+	/** The bag of items on the front page. */
+	bag: {
+		title: 'Items',
+		search: 'Search by name',
+		all: 'All',
+		leaves: 'Leaves',
+		before: 'Leaf before',
+		next: 'Next leaf',
+		/** Of all: the place of the first and of the last that are shown. */
+		shown: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
+		nothing: 'Nothing found',
+		loading: 'Loading the items…',
+		failed: 'The items could not be loaded. The catalog has them too.',
+		wait: 'Many searches in a short time. Please wait a few seconds.',
+		page: 'All about it',
+		close: 'Close'
+	},
 	/** Ways that are not listed. */
 	testWays: (n: number) => `The game files have ${n === 1 ? 'one more way' : `${n} more ways`} to get it in tables whose names look like tests of the developers. ${n === 1 ? 'It is' : 'They are'} not listed, and whether ${n === 1 ? 'it exists' : 'they exist'} in the game is not confirmed.`,
 	/** Of a sign with only the number. */
@@ -95,6 +112,21 @@ export const itemJa: typeof itemEn = {
 		travel: '乗り物・グライダー',
 		quest: 'クエスト用',
 		other: 'その他'
+	},
+	bag: {
+		title: 'アイテム',
+		search: '名前でさがす',
+		all: 'すべて',
+		leaves: 'めくる',
+		before: '前へ',
+		next: '次へ',
+		shown: (from, to, total) => `${from}〜${to} / ${total}件`,
+		nothing: '見つかりません',
+		loading: 'アイテムを読み込んでいます…',
+		failed: 'アイテムを読み込めませんでした。図鑑からも見られます。',
+		wait: '短い時間に検索が続きました。数秒待ってください。',
+		page: 'くわしく見る',
+		close: '閉じる'
 	},
 	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
 	limitTitle: '上限',

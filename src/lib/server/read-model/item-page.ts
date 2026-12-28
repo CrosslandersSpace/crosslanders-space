@@ -1,7 +1,7 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Surface } from '../../contracts/systems.ts';
 import type { LabelRef } from '../../contracts/web.ts';
-import type { Conditions, Place, ReadConditions } from '../../search-address.ts';
+import { notStatedKind, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import { textsOf } from './read.ts';
 import { readResults, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
@@ -33,7 +33,7 @@ export async function itemQuery(source: PageSource, { text, categories, method, 
 	const kinds = await source.search.kinds();
 	const sides = await source.search.sides();
 	const dyes = await source.search.dyes();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
 	return { known, kinds, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
 }
 

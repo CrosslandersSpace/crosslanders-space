@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { Slot } from '../contracts/web.ts';
+	import type { Slot, Target } from '../contracts/web.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { searchQuery } from '../search-address.ts';
 	import { quantityText, slotText } from '../display.ts';
-	import { factTitle, itemFacts, pieceText, type Fact, type FactKey, type Piece, type Shown } from '../item-facts.ts';
+	import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
+	import { itemFacts, pieceText, type Fact, type FactKey, type Piece, type Shown } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
 	import Digits from './Digits.svelte';
@@ -19,35 +20,29 @@
 		item,
 		title,
 		picture,
+		small = {},
 		model,
 		page
-	}: { item: Shown; title: Snippet; picture: Picture | null; model: ModelFacts | null; page: PageContext } = $props();
+	}: { item: Shown; title: Snippet; picture: Picture | null; /** Of the things that are named here. */ small?: Record<string, Picture>; model: ModelFacts | null; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const facts = $derived(itemFacts(item, page));
 	const shown = $derived([...facts.first, ...facts.second].filter((f) => f.short.length > 0));
-	const startsWith = (...starts: string[]) => (f: Fact) => starts.some((s) => f.key.startsWith(s));
-	const isWay = startsWith('opened-by', 'way-', 'more-sources', 'system-house');
-	const isUse = startsWith('use-', 'system-building', 'system-offering', 'system-harvestSource');
 	/** Where all of it stands below, with what is not certain about it. */
 	const allOf = ({ key }: Fact): string => {
 		if (key.startsWith('system-')) return `part-${key.slice('system-'.length)}`;
 		if (key === 'way-none') return item.moreSources?.some((c) => c.reasons.length > 0) ? 'part-ways' : 'part-missing';
 		return key === 'opened-by' || key === 'limit' ? `part-${key}` : key.startsWith('use-') ? 'part-uses' : 'part-ways';
 	};
-	type Offer = Extract<Piece, { kind: 'offer' }>['offer'];
-	const isKnown = ({ via, level, costs }: Offer) => via.state === 'resolved' || level !== null || !!costs?.length;
-	/** What is not known of a way is behind its mark. If nothing else is known of one, that stands there once. */
-	const shownOf = ({ short, mark }: Fact) => {
-		const any = short.some((p) => p.kind === 'offer' && isKnown(p.offer));
-		return short.filter((p, i) => p.kind !== 'offer' || isKnown(p.offer) || (any ? !mark : i === 0));
-	};
 	/** That it can be dyed needs no title before it. */
 	const isAlone = ({ short }: Fact) => short.length === 1 && short[0]!.kind === 'dyed';
-	const titleOf = (key: FactKey) => (key === 'way-none' ? m.acquisition : factTitle(key, m));
+	const smallOf = (target: Target) => (target.state === 'resolved' && target.ref.type === 'item' ? small[target.ref.id] : undefined);
+	const titleOf = (key: FactKey) => briefTitle(key, m);
 </script>
 
+{#snippet mini(target: Target)}{@render drawn(smallOf(target))}{/snippet}
+{#snippet drawn(one: Picture | undefined)}{#if one}<img class="mini" src={one.path} width={one.width} height={one.height} alt="" />{/if}{/snippet}
 {#snippet slot(s: Slot)}
-	<span class="thing">{#if s.kind === 'target'}<TargetLink target={s.target} {page} />{:else}{slotText(s, m)}{/if} <b><Digits text={quantityText(s.quantity, m)} {page} /></b></span>
+	<span class="thing">{#if s.kind === 'target'}{@render mini(s.target)}<TargetLink target={s.target} {page} />{:else}{slotText(s, m)}{/if} <b><Digits text={quantityText(s.quantity, m)} {page} /></b></span>
 {/snippet}
 {#snippet piece(p: Piece, fact: Fact)}
 	{#if p.kind === 'offer'}
@@ -59,7 +54,7 @@
 		</span>
 	{:else if p.kind === 'slot'}{@render slot(p.slot)}
 	{:else if p.kind === 'thing'}
-		<span class="thing">{#if p.preference}{m.preference[p.preference]}: {/if}<TargetLink target={p.target} {page} />{#if p.quantity} <b><Digits text={quantityText(p.quantity, m)} {page} /></b>{/if}</span>
+		<span class="thing">{#if p.preference}{m.preference[p.preference]}: {/if}{@render mini(p.target)}<TargetLink target={p.target} {page} />{#if p.quantity} <b><Digits text={quantityText(p.quantity, m)} {page} /></b>{/if}</span>
 	{:else if p.kind === 'label'}<GameText word={page.labelOf(p.label)} {page} />
 	{:else if p.kind === 'more'}<span><a class="more" href="#{allOf(fact)}-all">{pieceText(p, page)}</a></span>
 	{:else}<span><Digits text={pieceText(p, page)} {page} /></span>{/if}
@@ -139,6 +134,14 @@
 		max-width: 32rem;
 		height: auto;
 		margin-inline: auto;
+	}
+	img.mini {
+		display: inline-block;
+		width: 2rem;
+		height: 2rem;
+		margin: 0 0.25rem 0 0;
+		vertical-align: middle;
+		object-fit: contain;
 	}
 	/* The model takes the place of the picture, and what is said about it comes with it. */
 	.look:has(:global([data-part='stage']:not([hidden]))) img,

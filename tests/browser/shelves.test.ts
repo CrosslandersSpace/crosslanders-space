@@ -1,5 +1,5 @@
 /**
- * The places of the songs and of the questions on the front page, with the invented records of the sample (`npm run build`).
+ * The places of the songs, of the questions and of the items on the front page, with the invented records of the sample (`npm run build`).
  * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,12 +10,19 @@ import { openPreview } from '../fixtures/preview.ts';
 const PATIENCE = 120_000;
 const { songs: s, questions: q } = MESSAGES.en;
 const hear = `document.querySelector('#songs [data-hear]')`;
+const tile = '#items [data-item]';
 const shown = (what: string) => `(document.querySelector('${what}')?.checkVisibility() ?? false)`;
 const text = (what: string) => `document.querySelector('${what}').textContent`;
 /** The sample has one of each. Here are as many as in a real release, with long words. */
 const MANY = `const ask = window.fetch; window.fetch = async (address, ...rest) => {
 	const answer = await ask(address, ...rest);
 	if (!String(address).includes('/shelf/')) return answer;
+	if (String(address).includes('/shelf/items')) {
+		const found = await answer.json();
+		const long = (item, i) => ({ ...item, name: { text: 'An invented thing with a long name, number ' + i } });
+		if (!found.items) return Response.json({ ...long(found, 0), rows: Array.from({ length: 12 }, (_, i) => ({ title: 'A way', lines: [[{ text: 'An invented place, for 1,200 of an invented currency ' + i }]], mark: 'Open' })) });
+		return Response.json({ ...found, items: Array.from({ length: 60 }, (_, i) => long(found.items[i % found.items.length], i)), total: 4000, pages: 67 });
+	}
 	const [one] = await answer.json();
 	const songs = String(address).endsWith('songs');
 	const more = (i) => songs ? { ...one, name: { text: i + ' ' + one.name.text.repeat(3) }, get: [{ text: 'An invented currency' }, { text: ' ×1200' }] } : { ...one, question: { text: 'What does one do with invented thing ' + i + '?' }, answer: [{ text: 'A long answer of this site. '.repeat(12) }] };
@@ -92,10 +99,107 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
+	it('items are asked for when their place is opened; a kind, a search and a card are in the address, and back goes the same way', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en');
+		await tab.until(`document.readyState === 'complete'`);
+		const asked = () => tab.sent.filter((r) => r.url.includes('/shelf/') || r.url.includes('/models/')).map((r) => new URL(r.url).pathname + new URL(r.url).search);
+		const at = () => tab.run<string>('location.pathname + location.search + location.hash');
+		expect(asked()).toEqual([]);
+		await enter(tab, 'items');
+		await tab.until(shown(tile));
+		expect(asked()).toEqual(['/en/shelf/items']);
+		const all = await tab.run<number>(`document.querySelectorAll('${tile}').length`);
+		const door = () => tab.run<string>(`document.querySelector('#items .foot .door').pathname + document.querySelector('#items .foot .door').search`);
+
+		await tab.run(`document.querySelector('#items [data-kind-choice="furniture"]').click()`);
+		await tab.until(`document.querySelectorAll('${tile}').length < ${all}`);
+		expect([await at(), await door()]).toEqual(['/en?kind=furniture#items', '/en/items?kind=furniture']);
+		await tab.run(`document.querySelector('#items [data-kind-choice=""]').click()`);
+		await tab.until(`document.querySelectorAll('${tile}').length === ${all}`);
+		// It was kept.
+		expect(asked()).toHaveLength(2);
+
+		await tab.run(`document.querySelector('${tile}').focus()`);
+		const id = await tab.run<string>(`document.activeElement.dataset.item`);
+		await tab.key('Enter');
+		await tab.until(shown('#items .card dt'));
+		expect(await at()).toBe(`/en?item=${id}#items`);
+		expect(await tab.run(`document.querySelector('#items .card > .door').pathname`)).toBe(`/en/items/${id}`);
+		await tab.run('history.back()');
+		await tab.until(`!${shown('#items .card')}`);
+		expect([await at(), await tab.run(shown(tile))]).toEqual(['/en#items', true]);
+		await tab.run('history.forward()');
+		await tab.until(shown('#items .card'));
+		// First the card closes, then the place.
+		await tab.key('Escape');
+		expect([await at(), await tab.run(shown('#items .card')), await tab.run('document.activeElement.dataset.item')]).toEqual(['/en#items', false, id]);
+		await tab.key('Escape');
+		await tab.until(`location.hash === '#island'`);
+		expect(await tab.run(shown('#items'))).toBe(false);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('an address opens the search and the card that it names; what is typed is searched for once', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en?q=zzz#items');
+		await tab.until(`${text('#items [data-part=found]')} === ${JSON.stringify(MESSAGES.en.item.bag.nothing)}`);
+		expect(await tab.run(`document.querySelector('#items input').value`)).toBe('zzz');
+		const type = (words: string) => tab.run(`((e) => { e.focus(); e.value = ${JSON.stringify(words)}; e.dispatchEvent(new InputEvent('input', { bubbles: true })); })(document.querySelector('#items input[type=search]'))`);
+		for (const words of ['z', 'zz', '']) await type(words);
+		await tab.until(shown(tile));
+		expect(tab.sent.filter((r) => r.url.includes('/shelf/')).map((r) => new URL(r.url).search)).toEqual(['?q=zzz', '']);
+		await tab.open(`${site.origin}/en?item=1#items`);
+		await tab.until(shown('#items .card dt'));
+		// On a phone the card lies over the tray, where it is marked all the same.
+		const marked = `[...document.querySelectorAll('#items [data-item][aria-current]')].map((e) => e.dataset.item)`;
+		expect([await tab.run(marked), await tab.run(shown(tile))]).toEqual([['1'], false]);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+		expect(await tab.run(shown('#items [data-item="1"][aria-current]'))).toBe(true);
+		await tab.run(`document.querySelector('#items .back').click()`);
+		await tab.until(`location.hash === '#island' && location.search === ''`);
+		await tab.close();
+	});
+
+	it('a model is loaded when the reader asks for it, and goes with its card', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en#items');
+		await tab.until(shown(tile));
+		const ids = await tab.run<string[]>(`[...document.querySelectorAll('${tile}')].map((e) => e.dataset.item)`);
+		const open = '#items .model > [data-part=open]';
+		let of = '';
+		for (const id of ids) {
+			await tab.run(`document.querySelector('#items [data-item="${id}"]').click()`);
+			await tab.until(`${shown('#items .card dt')} && !${text('#items [data-part=card-state]')}`);
+			if (await tab.run(shown(open))) {
+				of = id;
+				break;
+			}
+		}
+		expect(of).not.toBe('');
+		expect(tab.sent.some((r) => r.url.includes('/models/'))).toBe(false);
+		for (let i = 0; i < 2; i++) {
+			await tab.run(`document.querySelector('${open}').click()`);
+			await tab.until(`document.querySelector('#items canvas').dataset.shown === ''`);
+			await tab.run(`document.querySelector('#items [data-item="${ids.find((id) => id !== of)}"]').click()`);
+			await tab.until(`!${shown('#items [data-part=stage]')}`);
+			await tab.run(`document.querySelector('#items [data-item="${of}"]').click()`);
+			await tab.until(`${shown(open)} && !document.querySelector('${open}').disabled`);
+		}
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('without the script the bag is a search and links to the list', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true, script: false });
+		await tab.open(site.origin + '/en');
+		const html = await (await fetch(site.origin + '/en')).text();
+		for (const part of ['/en/items#found"', '/en/items?kind=dye"']) expect(html).toContain(part);
+		await tab.close();
+	});
+
 	it('says so when nothing comes, leads to the page all the same, and tries again', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en');
 		await tab.send('Network.setBlockedURLs', { urls: ['*/shelf/*'] });
-		for (const [id, words] of [['songs', s.shelfFailed], ['questions', q.shelfFailed]] as const) {
+		for (const [id, words] of [['songs', s.shelfFailed], ['questions', q.shelfFailed], ['items', MESSAGES.en.item.bag.failed]] as const) {
 			await enter(tab, id);
 			await tab.until(`${text(`#${id} [data-part=state]`)} === ${JSON.stringify(words)}`);
 			expect(await tab.run(shown(`#${id} a.door`))).toBe(true);
@@ -128,15 +232,16 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 				const place = document.querySelector('#${id}');
 				const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 				const bad = [];
-				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], .find, .bar, .answer, .door')) {
-					if (!e.checkVisibility()) continue;
+				// The room of the items is wider than what stands in it, and its card scrolls.
+				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], .bag, .card, .find, .bar, .answer, .door')) {
+					if (!e.checkVisibility() || e.matches('#items .speech, .card > .door')) continue;
 					const r = e.getBoundingClientRect();
 					if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.dataset.shelf) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 				}
 				const parts = [...place.querySelector('.speech').children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
 				parts.forEach((r, i) => i > 0 && parts[i - 1].bottom > r.top + 1 && bad.push('on each other'));
-				const back = place.querySelector('.back').getBoundingClientRect(), speech = place.querySelector('.speech').getBoundingClientRect();
-				if (back.bottom > speech.top && back.left < speech.right) bad.push('below the button that leads back');
+				const back = place.querySelector('.back').getBoundingClientRect();
+				for (const speech of (${id === 'items'} ? [...place.querySelectorAll('.hi, .bag, .card')].filter((e) => e.checkVisibility()) : [place.querySelector('.speech')]).map((e) => e.getBoundingClientRect())) if (back.bottom > speech.top && back.top < speech.bottom && back.left < speech.right) bad.push('below the button that leads back');
 				if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 				for (const e of place.querySelectorAll('[data-shelf] :is(button, input, a, summary)')) if (e.checkVisibility() && getComputedStyle(e).display !== 'inline' && (e.closest('label') ?? e).getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
 				return [...new Set(bad)];
@@ -157,6 +262,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		found.push(...(await wrong('questions', 'list')));
 		await tab.run(`document.querySelector('#questions [data-part=rows] button').click()`);
 		found.push(...(await wrong('questions', 'answer')));
+		await tab.run(`document.querySelector('#questions .back').click()`);
+		await enter(tab, 'items');
+		await tab.until(shown(tile));
+		found.push(...(await wrong('items', 'tray')));
+		expect(await tab.run<number>(`document.querySelector('#items [data-part=rows]').getBoundingClientRect().height`)).toBeGreaterThan(90);
+		await tab.run(`document.querySelector('${tile}').click()`);
+		await tab.until(`document.querySelectorAll('#items dt').length > 5`);
+		found.push(...(await wrong('items', 'card')));
 		if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]')).toEqual([0, 0]);
 		expect(found).toEqual([]);
 		await tab.close();
