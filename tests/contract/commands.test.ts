@@ -109,14 +109,18 @@ describe('the commands', () => {
 	const elsewhere = 'postgresql://somebody:hidden-word@db.example:6543/x?sslmode=verify-full';
 
 	it('show nothing of an address, and take none as an argument', async () => {
-		const refused = await command(elsewhere, ['list']);
+		const [refused, gone, ...asArgument] = await Promise.all([
+			command(elsewhere, ['list']),
+			// Nobody listens on port 1.
+			command('postgresql://somebody:hidden-word@127.0.0.1:1/hidden', ['list']),
+			command(null, ['list', elsewhere]),
+			command(null, ['list', `--database=${elsewhere}`])
+		]);
 		expect(refused).toMatchObject({ code: 1, out: '' });
 		expect(refused.err).toMatch(/^Refused: host_not_named\./);
-		// Nobody listens on port 1.
-		const gone = await command('postgresql://somebody:hidden-word@127.0.0.1:1/hidden', ['list']);
 		expect(gone.err).toMatch(/^Refused: database_not_available\./);
-		for (const args of [['list', elsewhere], ['list', `--database=${elsewhere}`]]) {
-			const { code, out, err } = await command(null, args);
+		expect(asArgument).toHaveLength(2);
+		for (const { code, out, err } of asArgument) {
 			expect({ code, out }).toEqual({ code: 64, out: '' });
 			expect(err).not.toMatch(/hidden-word|db\.example/);
 		}

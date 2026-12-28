@@ -255,5 +255,7 @@ export const world: WebProjection = {
 		{ label: 7, locale: 'en', text: 'Evening list' }
 	],
 	kinds: [],
-	textStates: []
+	textStates: [],
+		dialogues: [],
+		dialogueTexts: []
 };

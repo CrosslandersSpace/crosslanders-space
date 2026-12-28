@@ -1,9 +1,14 @@
 /** Lists of changes between two invented packages, as the builder of the exports writes them. */
-import { fixture, withPackage, withStates, type Fixture } from './package.ts';
+import { createHash } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { afterAll } from 'vitest';
+import { filesOf, fixture, withStates, writePackage, type Fixture } from './package.ts';
 
 type Row = Fixture['datasets'][string][number];
 
 const isText = (dataset: string) => dataset.startsWith('localization/');
+/** A dataset with a file for each language is one to those who follow the changes. */
+const whole = (dataset: string) => dataset.split('/')[0]!;
 /** The ID that the builder follows a record by. */
 export const trackedId = (dataset: string, row: Row): string =>
 	isText(dataset) ? `${row.dataset}:${row.id}:${row.field}` : String(dataset === 'festivals' ? row.progression_id : (row.id ?? row.name ?? row.key));
@@ -29,8 +34,8 @@ export function deltaOf(...states: [Fixture, ...Fixture[]]): Fixture {
 		const all = new Map<string, string>();
 		for (const [dataset, rows] of Object.entries(f.datasets))
 			for (const row of rows) {
-				const key = JSON.stringify([isText(dataset) ? 'localization' : dataset, trackedId(dataset, row)]);
-				all.set(key, `${all.get(key) ?? ''}${isText(dataset) ? dataset : ''}${JSON.stringify(row)}`);
+				const key = JSON.stringify([whole(dataset), trackedId(dataset, row)]);
+				all.set(key, `${all.get(key) ?? ''}${dataset.includes('/') ? dataset : ''}${JSON.stringify(row)}`);
 			}
 		return all;
 	};
@@ -61,14 +66,32 @@ export function deltaOf(...states: [Fixture, ...Fixture[]]): Fixture {
 	f.datasets = Object.fromEntries(
 		Object.entries(last.datasets).map(([dataset, rows]) => [
 			dataset,
-			rows.filter((row) => wanted.has(JSON.stringify([isText(dataset) ? 'localization' : dataset, trackedId(dataset, row)])))
+			rows.filter((row) => wanted.has(JSON.stringify([whole(dataset), trackedId(dataset, row)])))
 		])
 	);
 	f.validation = { ...last.validation, records: Object.fromEntries(Object.entries(last.datasets).map(([dataset, rows]) => [dataset, rows.length])) };
 	return f;
 }
 
-export async function withPackages<T>(packages: Fixture[], use: (...roots: string[]) => Promise<T>, roots: string[] = []): Promise<T> {
-	const [first, ...rest] = packages;
-	return first ? withPackage(first, (root) => withPackages(rest, use, [...roots, root])) : use(...roots);
+/**
+ * Packages by their content. Nearly every case compares with the same two full ones; they are written once for a file of
+ * tests, because the first reading of a new file takes many times as long as everything else here.
+ */
+const written = new Map<string, Promise<string>>();
+afterAll(async () => {
+	for (const root of await Promise.all(written.values())) await rm(root, { recursive: true, force: true });
+	written.clear();
+});
+
+/** Whoever uses them only reads them. */
+export async function withPackages<T>(packages: Fixture[], use: (...roots: string[]) => Promise<T>): Promise<T> {
+	const roots = packages.map((f) => {
+		const files = filesOf(f);
+		const hash = createHash('sha256');
+		for (const [path, data] of files) hash.update(`${path} ${data.length} `).update(data);
+		const key = hash.digest('hex');
+		if (!written.has(key)) written.set(key, writePackage(files));
+		return written.get(key)!;
+	});
+	return use(...(await Promise.all(roots)));
 }

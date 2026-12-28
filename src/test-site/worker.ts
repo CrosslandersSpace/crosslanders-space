@@ -38,7 +38,11 @@ async function fileAt(address: string): Promise<Response> {
 	return found;
 }
 
-env.SPACE_FILES = openFiles(async (name) => (await (await fileAt(__VERSION__.data[name])).json()) as Compact);
+env.SPACE_FILES = openFiles(async (name) => {
+	const address = __VERSION__.data[name];
+	if (address === undefined) throw new Error(`no file ${name} in this version`);
+	return (await (await fileAt(address)).json()) as Compact;
+});
 
 worker.addEventListener('install', (event) => {
 	// With all that a page needs whatever its language. A version that is not complete never takes over.

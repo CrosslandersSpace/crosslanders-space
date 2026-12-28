@@ -5,7 +5,7 @@ import { openBrowser } from '../../tests/fixtures/browser.ts';
 import type { Compact } from '../../src/lib/test-site/compact.ts';
 import { whole } from '../../src/lib/test-site/compact.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
-import { entityPath } from '../../src/lib/contracts/links.ts';
+import { dialoguePath, entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import type { WebEntity, WebRelease } from '../../src/lib/contracts/web.ts';
 import { OUT } from './build.ts';
@@ -33,7 +33,7 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 		expect((answer.headers.get('content-security-policy') ?? '').includes("default-src 'none'"), `${path} has no policy`);
 	}
 
-	const records = whole<{ entities: WebEntity[]; release: WebRelease | null }>(JSON.parse(await readFile(join(files, data.find((d) => d.includes('/records.'))!), 'utf8')) as Compact);
+	const records = whole<{ entities: WebEntity[]; release: WebRelease | null; told: string[] }>(JSON.parse(await readFile(join(files, data.find((d) => d.includes('/records.'))!), 'utf8')) as Compact);
 	const kinds = Object.values(Object.groupBy(records.entities.filter((e) => !e.nameWithheld), (e) => e.type)).flatMap((of) => of.slice(0, 1));
 	const browser = await openBrowser();
 	try {
@@ -62,6 +62,7 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 				const path = entityPath({ type: e.type, id: e.id }, 'ja', e.type === 'quest' && e.errandGroup !== null);
 				if (path) await look(path, 'ja');
 			}
+			for (const quest of records.told.slice(0, 1)) await look(dialoguePath(quest, 'ja'), 'ja');
 			for (const locale of LOCALES) await look(`/${locale}/items`, locale);
 			await look('/en/search?q=a', 'en');
 			await look('/en/items/999999999', 'en', 404);

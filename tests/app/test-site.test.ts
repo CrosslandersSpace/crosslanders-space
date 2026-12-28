@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { conceal } from '../../src/lib/contracts/conceal.ts';
-import { entityPath } from '../../src/lib/contracts/links.ts';
+import { dialoguePath, entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
@@ -43,7 +43,8 @@ describe('the files of a release', () => {
 	const addresses = (projection: WebProjection, locale: Locale) => [
 		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}`),
 		`/${locale}/search?q=a`,
-		...projection.entities.flatMap((e) => entityPath({ type: e.type, id: e.id }, locale, e.type === 'quest' && e.errandGroup !== null) ?? [])
+		...projection.entities.flatMap((e) => entityPath({ type: e.type, id: e.id }, locale, e.type === 'quest' && e.errandGroup !== null) ?? []),
+		...projection.dialogues.map((d) => dialoguePath(d.quest, locale))
 	];
 	const memory = (projection: WebProjection): Reader => {
 		const source = createMemorySource(projection);
@@ -94,6 +95,10 @@ describe('the files of a release', () => {
 		const files = opened(sample, asked);
 		await Promise.all(['/ja/items', '/ja/items/1'].map((a) => openPage(a, files.reader('ja'))));
 		expect(asked.sort()).toEqual(['names', 'records', 'texts-ja']);
+		// The dialogue only with its own page.
+		const { quest } = sample.dialogues[0]!;
+		await openPage(dialoguePath(quest, 'ja'), files.reader('ja'));
+		expect(asked.slice(3)).toEqual([`dialogue-ja-${Number(quest) % 16}`]);
 
 		let fine = false;
 		const all = filesOf(sample, []);

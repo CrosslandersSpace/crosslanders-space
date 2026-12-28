@@ -13,11 +13,14 @@
 		entity,
 		heading,
 		pages,
+		dialogues,
 		page
 	}: {
 		entity: BacklinkGroups;
 		heading: Snippet<[RelationGroup<string, unknown>, string]>;
 		pages: Snippet<[RelationGroup<string, unknown>, string]>;
+		/** Quests here whose dialogue can be read. */
+		dialogues: string[];
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -62,6 +65,6 @@
 	{#if shared}
 		<div class="note line">{group.kind === 'building' ? m.buildingsShare : m.recipesShare}<Tags tags={shared} inline {page} /></div>
 	{:else if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
-	<NamingRows {rows} open={group.paging.page > 1} {page} />
+	<NamingRows {rows} open={group.paging.page > 1} dialogues={group.kind === 'speaker' ? dialogues : []} {page} />
 	{@render pages(group, m.backlinks[group.kind])}
 {/each}

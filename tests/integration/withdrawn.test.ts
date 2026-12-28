@@ -133,6 +133,42 @@ describe('a withdrawal', () => {
 				await expect(operate(() => db.query(sql), role), `${role}: ${sql}`).rejects.toMatchObject({ code: '42501' });
 	});
 
+	it('of a dialogue leaves its quest, and that of the quest takes both', async () => {
+		await publish({ ...sample, release: { gameVersion: '1.0' } });
+		const rows = async () => {
+			await as(db, 'anon');
+			const { rows } = await db.query<{ n: number }>(`select ((select count(*) from game.dialogue where quest_id = '4') + (select count(*) from game.dialogue_text where quest_id = '4'))::integer as n`);
+			await asOwner(db);
+			return rows[0]!.n;
+		};
+		const [talk, quest, person] = ['/en/dialogue/4', '/en/guide/tasks/4', '/en/guide/people/3'];
+		const linked = async (address: string) => (await ask(address)).html.includes('"href":"/en/dialogue/4"');
+		expect(await rows()).toBe(3);
+		expect((await ask(talk)).status).toBe(200);
+		expect([await linked(quest), await linked(person)]).toEqual([true, true]);
+
+		const only = await withdraw(textOf('quest', '4', 'dialogue'));
+		expect(await rows()).toBe(0);
+		const gone = await ask(talk);
+		expect(gone.status).toBe(404);
+		expect(gone.html).not.toContain('invented pebbles');
+		expect((await ask(quest)).status).toBe(200);
+		expect([await linked(quest), await linked(person)]).toEqual([false, false]);
+		// The other one stays.
+		expect((await ask('/en/dialogue/5')).status).toBe(200);
+
+		const all = await withdraw(whole('quest', '4'));
+		await lift(only);
+		expect(await rows()).toBe(0);
+		expect((await ask(talk)).status).toBe(404);
+		await lift(all);
+		expect(await rows()).toBe(3);
+		expect((await ask(talk)).status).toBe(200);
+		// Only a quest has one.
+		await expect(withdraw(textOf('item', ITEM, 'dialogue'))).rejects.toMatchObject({ code: 'unknown_text' });
+		await expect(withdraw(textOf('quest', '81', 'dialogue'))).rejects.toMatchObject({ code: 'unknown_text' });
+	});
+
 	it('is refused for what is not there, twice, or without a reason', async () => {
 		await publish(marked);
 		const code = (code: string) => ({ code });

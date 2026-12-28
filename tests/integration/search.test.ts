@@ -161,7 +161,9 @@ function invented(seed: number, size: number): WebProjection {
 		templates: [],
 		labels,
 		kinds: [],
-		textStates: []
+		textStates: [],
+		dialogues: [],
+		dialogueTexts: []
 	};
 }
 

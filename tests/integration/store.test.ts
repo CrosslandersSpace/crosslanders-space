@@ -17,6 +17,7 @@ import {
 	type Database
 } from '../../tools/importer/store.ts';
 import { as, asOwner, createRole, emptyDatabase, openDatabase, type Role, type TestDatabase } from '../fixtures/database.ts';
+import { withDialogues } from '../fixtures/dialogues.ts';
 import { fixture, withPackage, withStates } from '../fixtures/package.ts';
 
 let db: TestDatabase;
@@ -32,7 +33,7 @@ afterAll(() => db.close());
 /** Packages that differ in one name. */
 async function imported(name = 'Pebble') {
 	const f = fixture();
-	withStates(f);
+	withDialogues(f, withStates);
 	f.datasets['localization/en']![0]!.text = name;
 	f.datasets['localization/en']![1]!.text = '[TEMP] int_lamp';
 	const result = await withPackage(f, (root) => importPackage(root));
@@ -401,10 +402,10 @@ describe('the operator', () => {
 });
 
 describe('access', () => {
-	const GAME = ['entity', 'label', 'localized_text', 'quest_kind', 'reference', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
+	const GAME = ['dialogue', 'dialogue_text', 'entity', 'label', 'localized_text', 'quest_kind', 'reference', 'release', 'search_entry', 'shop', 'text_template'].map((t) => `game.${t}`);
 	const OPS = ['active_release', 'import_event', 'release', 'text_state'].map((t) => `ops.${t}`);
 	const MATRIX: Record<Role, { read: string[]; execute: string[] }> = {
-		anon: { read: GAME, execute: ['game.has_withdrawals', 'game.is_not_shown', 'game.not_shown_in', 'game.release_mark', 'game.release_state', 'game.rights_generation', 'game.texts_not_shown', 'game.visible_release'] },
+		anon: { read: GAME, execute: ['game.has_withdrawals', 'game.is_dialogue_not_shown', 'game.is_not_shown', 'game.not_shown_in', 'game.release_mark', 'game.release_state', 'game.rights_generation', 'game.texts_not_shown', 'game.visible_release'] },
 		space_importer: {
 			read: [...GAME, ...OPS],
 			execute: [
@@ -459,7 +460,7 @@ describe('access', () => {
 		await as(db, 'anon');
 		const seen: Record<string, unknown[]> = {};
 		for (const table of GAME) seen[table] = await rows(`select * from ${table}`);
-		expect(seen['game.entity']).not.toEqual([]);
+		for (const table of ['game.entity', 'game.dialogue', 'game.dialogue_text']) expect(seen[table], table).not.toEqual([]);
 		const all = JSON.stringify(seen, (_, v) => (typeof v === 'bigint' ? String(v) : v));
 		expect(all).not.toMatch(/int_|Int[A-Z]|unlock_secret|TEMP|unavailable|Stone/);
 		for (const word of ['a'.repeat(64), 'unfinished']) expect(all).not.toContain(word);
@@ -514,9 +515,9 @@ describe('the schema', () => {
 
 	it('stays out of the website', async () => {
 		const src = new URL('../../src/', import.meta.url);
-		for (const file of await readdir(src, { recursive: true }))
-			if (/\.(ts|js|svelte)$/.test(file))
-				expect(await readFile(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/pglite|tools\/importer/);
+		const files = (await readdir(src, { recursive: true })).filter((file) => /\.(ts|js|svelte)$/.test(file));
+		expect(files.length).toBeGreaterThan(100);
+		await Promise.all(files.map(async (file) => expect(await readFile(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/pglite|tools\/importer/)));
 	});
 });
 

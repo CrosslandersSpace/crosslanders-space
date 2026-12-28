@@ -33,6 +33,7 @@ export const EXPLAINED: Record<string, string> = {
 	missing_locale: 'No texts in this language. The pages use another one and say so.',
 	objective_names_more: 'An objective names more things than one. The page shows the first, or says that the target is not confirmed.',
 	progression_does_not_name_character: 'The two do not name each other. Shown as the person states it.',
+	dialogue_text_not_readable: 'A line of a dialogue has markup or a gap that the importer cannot read. The line is left out.',
 	relation_not_on_quest_page: 'A relation of two characters says more than the page of the quest does. It is left out.',
 	release_key_missing: 'The package names no release key. Its fingerprint takes that place.',
 	schema_newer_than_verified: 'Nobody has compared an export of this schema with the importer yet. Look for what is new in it.',
@@ -76,6 +77,7 @@ export const explain = ({ level, code }: Pick<Issue, 'level' | 'code'>): string 
 export const WITHHELD: Record<string, string> = {
 	glossary: 'words of the game without a public ID',
 	progressions: 'without an ID',
+	dialogues_without_a_text: 'none of their lines can be shown in any language',
 	reward_tables_without_a_public_owner: 'nothing that is published has them',
 	glossary_has_no_public_id: 'words of the game without a public ID',
 	label_not_used: 'names of tags or speakers that no record needs',

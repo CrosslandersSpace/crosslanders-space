@@ -134,7 +134,7 @@ describe('the page of a quest', () => {
 	];
 	const all = hints.map((_, position) => ({ ...objective, position }));
 	const words = (entity: QuestPage) =>
-		textOf(show(EntityDetail, { entity, given: null, here: '/en/guide/quests/1', page: { ...page, hintOf: (_: unknown, o: Objective) => hints[o.position]! } }));
+		textOf(show(EntityDetail, { entity, given: null, dialogues: [], here: '/en/guide/quests/1', page: { ...page, hintOf: (_: unknown, o: Objective) => hints[o.position]! } }));
 
 	it('marks every inferred and every incomplete hint, and explains the marks once', () => {
 		const text = words(quest(all));
@@ -167,7 +167,7 @@ describe('the page of a quest', () => {
 describe('the page of an item', () => {
 	const lamp = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
 	const words = (change: Partial<WebItem>) =>
-		show(EntityDetail, { entity: groupRelations({ ...lamp, systems: undefined, ...change }, null, 1), given: null, here: '/en/items/1', page });
+		show(EntityDetail, { entity: groupRelations({ ...lamp, systems: undefined, ...change }, null, 1), given: null, dialogues: [], here: '/en/items/1', page });
 	const claim = (state: string, value: unknown, reasons: string[] = []) => ({ state, value, reasons });
 	const mount = (acquisition: unknown) => ({ mount: [{ settings: 1, nameState: 'confirmed_source', appearance: null, acquisition }] }) as ItemSystems;
 
@@ -299,7 +299,7 @@ describe('a list of things that several entries share', () => {
 		const via = (id: string) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(1), costs: costs(long!) }) as const;
 		const named = { ...page, nameOf: (ref: { id: string }) => `Name ${ref.id}`, wordOf: (ref: { id: string }) => ({ text: `Name ${ref.id}`, fallback: null }) };
 		const entity = groupRelations({ ...lamp, systems: undefined, seenInGame: undefined, moreSources: null, moreUses: null, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
-		const html = show(EntityDetail, { entity, given: null, here: '/en/items/1', page: named });
+		const html = show(EntityDetail, { entity, given: null, dialogues: [], here: '/en/items/1', page: named });
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '/en/items/2')).toHaveLength(1);
 		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map(textOf)).toEqual([m.asList(1, 3), m.asList(1, 3)]);
@@ -397,7 +397,7 @@ describe('what names a thing on another page', () => {
 		};
 		const shown = (some: typeof rows) => {
 			const backlinks = [{ key: 'in-recipe', kind: 'recipe' as const, total: some.length, rows: some, paging: { page: 1, pages: 1 } }];
-			return show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known });
+			return show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, dialogues: [], here: '/en/items/1', page: known });
 		};
 		const html = shown(rows);
 		expect(times(textOf(html), m.recipeConditions)).toBe(1);
@@ -437,7 +437,7 @@ describe('what names a thing on another page', () => {
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
 		const wordOf = ({ id }: { id: string }) => (id === '12' ? page.wordOf({ type: 'tournament', id }) : { text: 'Cup', fallback: null });
 		const known = { ...page, wordOf };
-		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, here: '/en/items/1', page: known }));
+		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, dialogues: [], here: '/en/items/1', page: known }));
 		expect(times(text, m.systems.state.candidate)).toBe(1);
 		expect(times(text, m.nameless('12'))).toBe(1);
 		// Two with one name do not look like one listed twice.

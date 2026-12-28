@@ -1,4 +1,5 @@
-import { languagesFor } from '../../contracts/locales.ts';
+import { chooseTexts, type DialogueTextRow, type WebDialogue } from '../../contracts/dialogue.ts';
+import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
 import type { ReferenceKind } from '../../contracts/references.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
@@ -661,6 +662,26 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`from unnest($2::integer[]) with ordinality w (position, n)
 				join game.shop s on s.release_id = $1 and s.position = w.position`,
 				[positions]
-			)
+			),
+		withDialogue: async (ids) =>
+			ids.length === 0
+				? []
+				: list('w.id', 'w.n', 'from unnest($2::text[]) with ordinality w (id, n) join game.dialogue d on d.release_id = $1 and d.quest_id = w.id', [ids]),
+		dialogue: async (quest, locale) => {
+			const textsIn = (languages: Locale[]) =>
+				list<DialogueTextRow>(
+					`jsonb_build_object('quest', t.quest_id, 'locale', t.locale, 'texts', t.texts)`,
+					't.locale',
+					'from game.dialogue_text t where t.release_id = $1 and t.quest_id = $2 and t.locale = any ($3::text[])',
+					[quest, languages]
+				);
+			const dialogue = await ask<WebDialogue>('d.payload', 'from game.dialogue d where d.release_id = $1 and d.quest_id = $2', [quest]);
+			if (!dialogue) return hides && (await ask<boolean>('game.is_dialogue_not_shown($2)', '', [quest])) ? 'not_shown' : null;
+			// Nearly always the first two languages have everything. The others are ten times as much.
+			const [first, second, ...others] = languagesFor(locale) as [Locale, Locale, ...Locale[]];
+			const near = await textsIn([first, second]);
+			const texts = chooseTexts(near, dialogue.texts, locale);
+			return { dialogue, texts: texts.includes(null) ? chooseTexts([...near, ...(await textsIn(others))], dialogue.texts, locale) : texts };
+		}
 	};
 }
