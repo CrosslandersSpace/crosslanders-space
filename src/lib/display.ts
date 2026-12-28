@@ -1,4 +1,4 @@
-import type { Objective, ObjectiveNumber, ObjectiveThing, Quantity, Slot, Target, WebShop } from './contracts/web.ts';
+import { NAMED_AS, type NamedItem, type Objective, type ObjectiveNumber, type ObjectiveThing, type Quantity, type Slot, type Target, type WebShop } from './contracts/web.ts';
 import type { Messages } from './messages.ts';
 
 export function quantityText(quantity: Quantity, m: Messages): string {
@@ -80,12 +80,24 @@ export const numberText = ({ slot, quantity, unit }: ObjectiveNumber, m: Message
 	return unit === 'unknown' ? `${quantity.value} (${m.unitUnknown})` : quantityText(quantity, m);
 };
 
+const hasCounterpart = (o: Pick<Objective, 'named'>) => (o.named ?? []).some((n) => n.as === 'counterpart');
+/** What the settings of an objective name beside what its other lines have already, by how they name it. */
+export function namedLines(o: Pick<Objective, 'things' | 'named'> & Partial<Pick<Objective, 'target'>>): { as: NamedItem['as']; items: NamedItem[] }[] {
+	const said = new Set([o.target, ...(o.things ?? []).map((t) => ('target' in t ? t.target : null))].flatMap((t) => (t && 'ref' in t ? JSON.stringify(t.ref) : [])));
+	// That it may be handed out is not said by naming it.
+	const left = (o.named ?? []).filter((n) => n.as === 'handed_out' || n.target.state !== 'resolved' || !said.has(JSON.stringify(n.target.ref)));
+	return NAMED_AS.flatMap((as) => {
+		const items = left.filter((n) => n.as === as);
+		return items.length > 0 ? [{ as, items }] : [];
+	});
+}
+
 /** Neither a target nor a number of it is stated, but other values are: then only those say something. */
-export const onlyValues = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>) =>
+export const onlyValues = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named'>) =>
 	o.target.state === 'not_given' &&
 	!aimsAtCondition(o) &&
 	o.quantity.state === 'not_given' &&
-	(o.things ?? []).length + (o.numbers ?? []).length > 0;
+	((o.things ?? []).length + (o.numbers ?? []).length > 0 || hasCounterpart(o));
 
 /** Kinds whose own values the export looks for. */
 const WITH_VALUES: readonly Objective['kind'][] = [
@@ -101,8 +113,8 @@ const WITH_VALUES: readonly Objective['kind'][] = [
 	'special_condition'
 ];
 /** The export looked for values and proved none. Not the same as: there are none. */
-export const nothingProven = (o: Pick<Objective, 'kind' | 'things' | 'numbers'>) =>
-	WITH_VALUES.includes(o.kind) && o.things?.length === 0 && o.numbers?.length === 0;
+export const nothingProven = (o: Pick<Objective, 'kind' | 'things' | 'numbers' | 'named'>) =>
+	WITH_VALUES.includes(o.kind) && o.things?.length === 0 && o.numbers?.length === 0 && !hasCounterpart(o);
 
 /** How often the same entry stands before this one in its list. */
 export const timesBefore = (slots: Slot[], i: number) => {

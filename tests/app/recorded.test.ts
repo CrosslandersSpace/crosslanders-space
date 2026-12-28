@@ -1,5 +1,6 @@
 /** The facts that exports got last, on their pages. */
 import { describe, expect, it } from 'vitest';
+import type { CheckedLimit, SeenLimit } from '../../src/lib/contracts/recorded.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { placesInLists } from '../../src/lib/state-texts.ts';
 import { sampleItemTexts } from '../../src/lib/server/read-model/sample-recorded.ts';
@@ -15,7 +16,7 @@ const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(
 /** An export from before all of these. */
 const older = changed((copy) => {
 	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
-		for (const field of ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
+		for (const field of ['checkedLimit', 'howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
 		if (e.type === 'guild_role') delete e.items;
 		delete e.festival?.period;
 	}
@@ -42,6 +43,43 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(sure).toEqual([said(32)]);
 		expect(open).toEqual([`${said(31)} ${state.candidate}${m.systems.space}${reason.use_only_stated_in_a_text}`]);
 		expect((await main(`/${locale}/items/2`)).text).not.toContain(r.howToUse);
+	});
+	describe('the limit of an item', () => {
+		const t = m.item;
+		const seen = (meaning: SeenLimit['meaning'], value: number, day = 5): SeenLimit => ({ meaning, value, reported: { year: 2026, month: 1, day } });
+		const day = (n: number) => (locale === 'en' ? `January ${n}, 2026` : `2026年1月${n}日`);
+		const files = t.limit({ state: 'given', value: 50 });
+		const say = async (checkedLimit?: CheckedLimit[]) => {
+			const reader = changed((copy) => {
+				for (const e of copy.entities) if (e.type === 'item' && e.id === '1') Object.assign(e, { checkedLimit });
+			});
+			return (await main(`/${locale}/items/1`, reader)).text;
+		};
+		it('is what it was seen to be, with the day of the report', async () => {
+			const text = await say([{ state: 'confirmed_observation', reasons: [], meaning: 'holding_limit', seen: [seen('holding_limit', 50)] }]);
+			expect(text).toContain(`${files} ${t.limitSeen(seen('holding_limit', 50), true, day(5))}`);
+			expect(text).toMatch(locale === 'en' ? /reported on January 5, 2026/ : /報告日: 2026年1月5日/);
+			for (const words of [t.limitOpen, t.limitPartly, ...Object.values(t.limitDiffers)]) expect(text).not.toContain(words);
+			// The other meaning is a sentence of its own.
+			expect(await say([{ state: 'confirmed_observation', reasons: [], meaning: 'one_stack', seen: [seen('one_stack', 50)] }])).toContain(t.limitSeen(seen('one_stack', 50), true, day(5)));
+		});
+		it('is open without the field', async () => {
+			expect(await say()).toContain(`${files}${m.systems.space}${t.limitOpen}`);
+		});
+		it('has both numbers if they differ, and none is called checked', async () => {
+			const text = await say([{ state: 'conflict', reasons: ['observed_value_differs'], meaning: 'holding_limit', seen: [seen('holding_limit', 40)] }]);
+			expect(text).toContain(`${files} ${t.limitSeen(seen('holding_limit', 40), false, day(5))}${m.systems.space}${t.limitDiffers.observed_value_differs}`);
+			expect(text).not.toContain(t.limitSeen(seen('holding_limit', 40), true, day(5)));
+		});
+		it('has every meaning that was seen, and says that they do not agree', async () => {
+			const all = [seen('holding_limit', 50), seen('one_stack', 50, 6), seen('one_stack', 50, 7)];
+			const text = await say([{ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, seen: all }]);
+			for (const words of [t.limitSeen(all[0]!, false, day(5)), t.limitSeen(all[1]!, false, [day(6), day(7)].join(m.search.between)), t.limitDiffers.observed_meaning_differs]) expect(text).toContain(words);
+			expect(text).not.toContain(t.limitDiffers.observed_value_differs);
+		});
+		it('stays open for the settings that nobody looked at', async () => {
+			expect(await say([{ state: 'confirmed_observation', reasons: [], meaning: 'one_stack', seen: [seen('one_stack', 20)], partly: true }])).toContain(t.limitPartly);
+		});
 	});
 	it('an item with one text for looking at it does not speak of several', async () => {
 		const one = changed((copy) => {

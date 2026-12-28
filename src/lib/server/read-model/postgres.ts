@@ -1,7 +1,6 @@
 import { languagesFor } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
 import type { ReferenceKind } from '../../contracts/references.ts';
-import type { ClaimState } from '../../contracts/systems.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
 import {
 	SourceUnavailable,
@@ -10,6 +9,7 @@ import {
 	type CollectionOutline,
 	type Cut,
 	type EntityFacts,
+	type FestivalQuest,
 	type ItemDetail,
 	type PageSource,
 	type QuestDetail,
@@ -483,21 +483,23 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`from game.entity where release_id = $1 and entity_type = 'progression'`
 			),
 		progressionRecords: async (ids) => {
-			type Row = { record: WebProgression; aims: WithFacts[]; festivalQuests: (WithFacts & { state: ClaimState | null })[] };
+			type Row = { record: WebProgression; aims: WithFacts[]; festivalQuests: (WithFacts & FestivalQuest)[] };
 			const naming = (kind: ReferenceKind, more: string) => `(
 					select ${array(`jsonb_build_object('ref', ${FROM}, 'facts', ${FACTS}${more})`, 'r.position')}
 					from game.reference r
 					where r.release_id = $1 and r.to_type = 'progression' and r.to_id = e.entity_id and r.kind = '${kind}'
 				)`;
 			const found = await list<Row>(
-				`jsonb_build_object('record', e.payload, 'aims', ${naming('quest', '')}, 'festivalQuests', ${naming('festival_quest', ", 'state', r.state")})`,
+				`jsonb_build_object('record', e.payload, 'aims', ${naming('quest', '')}, 'festivalQuests', ${naming('festival_quest', `, 'state', r.state, 'giver', (
+					select q.payload -> 'giver' from game.entity q where q.release_id = $1 and q.entity_type = r.from_type and q.entity_id = r.from_id
+				)`)})`,
 				'w.n',
 				WANTED,
 				[ids.map(() => 'progression'), ids]
 			);
 			return found.map(({ record, aims, festivalQuests }) => {
 				for (const quest of [...aims, ...festivalQuests]) remember(quest);
-				return { record, aims: aims.map((a) => a.ref), festivalQuests: festivalQuests.map(({ ref, state }) => ({ ref, state })) };
+				return { record, aims: aims.map((a) => a.ref), festivalQuests: festivalQuests.map(({ ref, state, giver }) => ({ ref, state, giver })) };
 			});
 		},
 		errandOutline: () =>
@@ -513,7 +515,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 						select ${array(
 							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
 								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
-								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')`,
+								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')
+								|| case when o.value ? 'named' then jsonb_build_object('named', o.value -> 'named') else '{}' end`,
 							'o.n'
 						)}
 						from jsonb_array_elements(e.payload -> 'objectives') with ordinality o (value, n)

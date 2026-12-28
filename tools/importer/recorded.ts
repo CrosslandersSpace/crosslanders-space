@@ -3,6 +3,7 @@ import type { StateTexts } from '../../src/lib/contracts/details.ts';
 import type {
 	Activity,
 	BeaconStates,
+	CheckedLimit,
 	FactText,
 	FestivalPeriod,
 	ItemFacts,
@@ -19,6 +20,7 @@ import { claimReader, type Raw, type Resolver } from './claims.ts';
 import { Rejected } from './problems.ts';
 import type {
 	ActivitySource,
+	CheckedLimitSource,
 	ItemFactsSource,
 	LandmarkFactsSource,
 	MemberGateSource,
@@ -39,7 +41,9 @@ export const fieldOf = <K extends string>(records: { [P in K]?: unknown }[], key
 export const later = <K extends string, S, T>(key: K, known: boolean, raw: S | null | undefined, make: (raw: S) => T) =>
 	(known ? { [key]: raw == null ? null : make(raw) } : {}) as { [P in K]?: T | null };
 
-export type KnownItemFacts = Record<keyof ItemFactsSource | 'respawn', boolean>;
+export type KnownItemFacts = Record<Exclude<keyof ItemFactsSource, 'max_stack_meaning'> | 'respawn', boolean>;
+/** The fields of the item that its number belongs to. */
+type OfLimit = { max_stack: number | null; config_names: string[] };
 
 export function recordedReader(resolver: Resolver) {
 	const { claim, neverConfirmed, given } = claimReader(resolver);
@@ -58,7 +62,32 @@ export function recordedReader(resolver: Resolver) {
 		if ((text_key === null) !== (reference_state === 'unavailable')) throw new Rejected('reference_contradicts_its_state', where);
 		return text_key === null ? { state: 'unavailable' } : words(text_key);
 	};
-	const item = (raw: ItemFactsSource, resource: { raw: RespawnSource } | null, known: KnownItemFacts, words: (key: string) => LabelRef): ItemFacts => ({
+	/** The parts of a claim must say the same, or a page could call something checked that was not. */
+	const checkedLimit = (all: CheckedLimitSource, { max_stack, config_names }: OfLimit): CheckedLimit[] => {
+		const where = 'items[].max_stack_meaning[]';
+		if (all.length === 0) throw new Rejected('value_contradicts_its_state', where);
+		return all.map(({ state, reasons, meaning, observed, config_items }) => {
+			const meanings = new Set(observed.map((o) => o.meaning));
+			const values = new Set(observed.map((o) => o.value));
+			// The number of an item with several settings is the largest of theirs, so it may be that of another one.
+			const partly = all.length > 1 || config_items !== config_names.length;
+			const differs = reasons.includes('observed_value_differs');
+			if (
+				observed.length === 0 ||
+				config_items === 0 ||
+				(state === 'conflict') !== reasons.length > 0 ||
+				meaning !== (meanings.size === 1 ? observed[0]!.meaning : null) ||
+				(meaning === null) !== reasons.includes('observed_meaning_differs') ||
+				(values.size > 1 && !differs) ||
+				(!partly && differs !== observed.some((o) => o.value !== max_stack))
+			)
+				throw new Rejected('value_contradicts_its_state', where);
+			const seen = observed.map((o) => ({ meaning: o.meaning, value: o.value, reported: o.reported_on }));
+			return { state, reasons, meaning, seen, ...(partly && { partly }) };
+		});
+	};
+	const item = (raw: ItemFactsSource & OfLimit, resource: { raw: RespawnSource } | null, known: KnownItemFacts, words: (key: string) => LabelRef): ItemFacts => ({
+		...(raw.max_stack_meaning && { checkedLimit: checkedLimit(raw.max_stack_meaning, raw) }),
 		...later('purchaseCondition', known.purchase_condition, raw.purchase_condition, (all) =>
 			distinct(all.map((c) => never(c, [c.condition], 'items[].purchase_condition[]')))
 		),

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { nothingProven, numberText, objectiveLines, type ObjectiveLine } from '../display.ts';
+	import { namedLines, nothingProven, numberText, objectiveLines, type ObjectiveLine } from '../display.ts';
 	import type { Objective } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Digits from './Digits.svelte';
@@ -11,7 +11,7 @@
 		objective,
 		page,
 		listed = false
-	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers'>; page: PageContext; listed?: boolean } = $props();
+	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers' | 'named'> & Partial<Pick<Objective, 'target'>>; page: PageContext; listed?: boolean } = $props();
 	const m = $derived(page.m);
 	/** What the line is about, and how its things combine. */
 	const nameOf = (line: ObjectiveLine) => {
@@ -42,6 +42,15 @@
 			{/if}
 		</p>
 	{/each}
+{/each}
+{#each namedLines(objective) as { as, items } (as)}
+	<p>
+		{m.namedAs[as]}:
+		{#each items as { target, listed: byTags }, i (i)}
+			{i > 0 ? ' / ' : ''}{#if target.state === 'resolved' || target.state === 'not_shown'}<TargetLink {target} {page} />{:else}<span class="unknown">{m.withoutPage}</span>{/if}
+			{#if byTags}({m.meetsCondition}){/if}
+		{/each}
+	</p>
 {/each}
 <!-- How far these conditions go, and what this mark means, is said once above all objectives. -->
 {#if nothingProven(objective)}<span class="unknown">({m.objectiveNothingMark})</span>{/if}

@@ -48,6 +48,8 @@
 				{#if twin}{m.systems.numberHere(ref.id)}{/if}
 				{#if condition?.kind === 'choice'}
 					· {m.amongOptions(condition.options)}
+				{:else if condition?.kind === 'listed'}
+					({m.meetsCondition})
 				{:else if condition}
 					{#if condition.kind === 'target'}({m.conditional}){:else if !condition.tags?.length}· {m.condition}{/if}
 					<Tags tags={condition.tags} inline {page} />

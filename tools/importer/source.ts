@@ -11,6 +11,7 @@ import {
 	DISPLAY_STATES,
 	LABEL_GAPS,
 	MATCHES,
+	NAMED_AS,
 	NUMBER_SLOTS,
 	PREFERENCES,
 	PROGRESSION_KINDS,
@@ -273,6 +274,16 @@ const valueNumber: Decoder<Decoded<typeof numberFields>> = (v, at, ctx) => {
 	return value;
 };
 
+/** Which item it is, and why it has no ID here. A reason that nobody knows is held. */
+const NAMED_BY = ['item_named_by_the_objective', 'item_named_by_reward_entry', 'item_meets_tag_condition_of_reward_entry'] as const;
+const namedItem = object({
+	how: oneOf(NAMED_AS),
+	item_id: nullable(id),
+	reference_state: referenceState,
+	state: oneOf(['confirmed_source']),
+	reasons: list(oneOf([...NAMED_BY, 'item_not_published', 'item_without_crosslanders_id']))
+});
+
 /** The texts of the languages have their IDs as words. */
 const textId: Decoder<string> = (v, at, ctx) => (typeof v === 'number' ? String(id(v, at, ctx)) : key(v, at, ctx));
 
@@ -311,6 +322,8 @@ const quests = object({
 			/** Absent in older exports. */
 			value_targets: optional(list(valueTarget)),
 			value_numbers: optional(list(valueNumber)),
+			/** Missing where there is nothing to say, and in older exports. */
+			named_items: optional(list(namedItem)),
 			hint_key: ignored,
 			stage: count,
 			order: count,
@@ -579,6 +592,7 @@ export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;
 export type TagRefs = Decoded<typeof tagRefs>;
 export type HintArgSource = Decoded<typeof hintArg>;
+export type NamedItemSource = Decoded<typeof namedItem>;
 export type ValueTargetSource = Decoded<typeof valueTarget>;
 export type Cost = Decoded<typeof cost>;
 export type ReferenceState = (typeof REFERENCE_STATES)[number];

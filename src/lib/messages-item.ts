@@ -1,10 +1,23 @@
+import type { SeenLimit } from './contracts/recorded.ts';
 import type { Quantity } from './contracts/web.ts';
+import { capital, statesEn, statesJa } from './messages-states.ts';
+
+type Seen = Pick<SeenLimit, 'meaning' | 'value'>;
 
 /** Interface texts of the page of an item. Every number says what it counts. */
 export const itemEn = {
 	parts: 'On this page',
-	stack: (n: Quantity) => (n.state === 'given' ? `One stack holds up to ${n.value}.` : 'How many one stack holds is not confirmed.'),
-	stackNote: 'This is not a limit on how many a player can own in all. No such limit is confirmed.',
+	/** The number of the game files. What it limits is a sentence of its own, because only a look into the game tells. */
+	limit: (n: Quantity) => (n.state === 'given' ? `The game files give a limit of ${n.value} for this item.` : 'A limit for this item is not confirmed.'),
+	limitOpen: 'Whether this is the size of one stack or the most that a player can hold is not confirmed.',
+	/** `days`: when it was reported, which is not when it was seen. */
+	limitSeen: ({ meaning, value }: Seen, checked: boolean, days: string) =>
+		`${checked ? capital(statesEn.checked) : 'Seen in the game'}: ${meaning === 'holding_limit' ? `a player can hold ${value} at most` : `one stack has ${value} at most`} (reported on ${days}).`,
+	limitDiffers: {
+		observed_value_differs: `${capital(statesEn.conflict)}: the game files and what was seen in the game do not give the same number. Which one holds is not confirmed.`,
+		observed_meaning_differs: `${capital(statesEn.conflict)}: what was seen in the game does not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`
+	},
+	limitPartly: 'The game files have several settings for this item, and this is about some of them only. For the others it is not confirmed.',
 	/** What one purchase, craft or reward gives. */
 	gets: (amount: string) => `gives ${amount}`,
 	/** What is needed of this item. */
@@ -39,8 +52,15 @@ export const itemEn = {
 
 export const itemJa: typeof itemEn = {
 	parts: 'このページの内容',
-	stack: (n) => (n.state === 'given' ? `1スタックの上限は${n.value}個です。` : '1スタックの上限は未確認です。'),
-	stackNote: '所持できる総数の上限ではありません。総数の上限は未確認です。',
+	limit: (n) => (n.state === 'given' ? `ゲームデータには、このアイテムの上限として${n.value}と記載されています。` : 'このアイテムの上限は未確認です。'),
+	limitOpen: '1スタックの上限なのか、所持できる数の上限なのかは未確認です。',
+	limitSeen: ({ meaning, value }, checked, days) =>
+		`${checked ? statesJa.checked : 'ゲーム内で見た内容'}: ${meaning === 'holding_limit' ? '所持できる数の上限' : '1スタックの上限'}は${value}個(報告日: ${days})。`,
+	limitDiffers: {
+		observed_value_differs: `${statesJa.conflict}: ゲームデータの数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
+		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
+	},
+	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
 	allByCondition: 'ここに示す項目は、すべて条件に合うものとして掲載しています。',

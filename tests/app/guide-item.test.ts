@@ -47,11 +47,14 @@ describe('I02V one item', () => {
 		expect(clay.find((l) => l.includes(m.systems.numberHere('105')))).toContain(m.quantityUnknown);
 		expect(words(await openMain('/en/items/102'))).not.toMatch(/×1\b/);
 	});
-	it('I02V-T: the size of a stack is no limit on what a player owns', async () => {
+	it('I02V-T: a limit is neither called the size of a stack nor the most a player holds', async () => {
 		for (const locale of ['en', 'ja'] as const) {
 			const t = MESSAGES[locale].item;
-			expect(words(await openMain(`/${locale}/items/101`))).toContain(`${t.stack({ state: 'given', value: 50 })} ${t.stackNote}`);
-			expect(words(await openMain(`/${locale}/items/102`))).toContain(`${t.stack({ state: 'not_given' })} ${t.stackNote}`);
+			for (const [id, limit] of [['101', t.limit({ state: 'given', value: 50 })], ['102', t.limit({ state: 'not_given' })]] as const) {
+				const page = words(await openMain(`/${locale}/items/${id}`));
+				expect(page).toContain(`${limit}${MESSAGES[locale].systems.space}${t.limitOpen}`);
+				expect(page.replace(t.limitOpen, '')).not.toMatch(/\bstack\b|can (hold|own|carry)|スタック|所持でき/i);
+			}
 		}
 	});
 	it('I02V-T: a use that nobody has seen is an open question, not "no use"', async () => {

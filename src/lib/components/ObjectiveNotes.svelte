@@ -9,7 +9,7 @@
 		objectives,
 		hints = [],
 		page
-	}: { objectives: Pick<Objective, 'kind' | 'things' | 'numbers'>[]; hints?: (Hint | null)[]; page: PageContext } = $props();
+	}: { objectives: Pick<Objective, 'kind' | 'things' | 'numbers' | 'named'>[]; hints?: (Hint | null)[]; page: PageContext } = $props();
 	const m = $derived(page.m);
 </script>
 

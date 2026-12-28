@@ -7,6 +7,9 @@ import { claim } from './systems.ts';
 type Row = Record<string, unknown>;
 const textRef = (text_key: string | null) => ({ text_key, reference_state: text_key === null ? 'unavailable' : 'resolved' });
 export const trade = (mark: string, config_items = 1): Row => ({ ...claim('candidate', { marks: [mark] }, ['name_of_tag_only'], 'resolved'), config_items });
+/** What the number of an item (99 in the fixture) was seen to be. */
+export const seen = (value = 99, meaning = 'holding_limit'): Row => ({ by: 'Owner', reported_on: '2026-01-05', value, meaning });
+export const limit = (over: Row = {}): Row => ({ meaning: 'holding_limit', state: 'confirmed_observation', reasons: [], references: 'not_applicable', observed: [seen()], config_items: 1, ...over });
 const silent = (value: Row) => claim('not_observed', value, ['not_stated', 'scope_not_decided']);
 
 /** The same package without them: what an older export has. */
@@ -20,6 +23,7 @@ export function withRecorded(f: Fixture): void {
 		config_items
 	}));
 	pebble!.trade_marks = [trade('not_tradable'), trade('tradable', 2)];
+	lamp!.max_stack_meaning = [limit()];
 	const used = (text_key: string, reasons: string[] = []) => ({ ...claim(reasons.length > 0 ? 'candidate' : 'confirmed_source', { text_key }, reasons, 'resolved'), config_items: 1, reference_state: 'resolved' });
 	pebble!.how_to_use = [used('IntRub'), used('IntPress', ['use_only_stated_in_a_text']), used('IntRub')];
 	lamp!.how_to_use = [used('IntRub')];

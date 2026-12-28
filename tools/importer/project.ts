@@ -7,6 +7,7 @@ import type {
 	HintArg,
 	LabelRef,
 	LabelRow,
+	NamedItem,
 	ObjectiveThing,
 	KindRow,
 	Preference,
@@ -42,6 +43,7 @@ import {
 	type SourceText,
 	type TagRefs,
 	type TargetRef,
+	type NamedItemSource,
 	type ValueTargetSource
 } from './source.ts';
 import { claimReader, type Resolver } from './claims.ts';
@@ -379,6 +381,18 @@ export function project(
 			: { ...about, relation, target: found as Target | { state: 'no_text' } };
 	};
 
+	const namedItem = ({ how, item_id, reference_state: state, reasons }: NamedItemSource): NamedItem => {
+		const where = 'quests[].objectives[].named_items[]';
+		const says = (reason: NamedItemSource['reasons'][number]) => reasons.includes(reason);
+		if (says('item_not_published') !== (state === 'unavailable') || says('item_without_crosslanders_id') !== (state === 'unresolved'))
+			throw new Rejected('reference_contradicts_its_state', where);
+		const listed = says('item_meets_tag_condition_of_reward_entry');
+		const direct = says(how === 'counterpart' ? 'item_named_by_the_objective' : 'item_named_by_reward_entry');
+		// Named itself is the stronger of the two.
+		if (!direct && !(listed && how === 'handed_out')) throw new Rejected('value_contradicts_its_state', where);
+		return { as: how, target: byIdState(state, item_id, true, where, 'item'), ...(!direct && { listed: true as const }) };
+	};
+
 	const slot = (c: Cost, where: string): Slot => {
 		const conditional = isConditional(c);
 		const amount = quantity(c.quantity);
@@ -646,6 +660,7 @@ export function project(
 						quantity: statedQuantity(n.value, n.state, 'quests[].objectives[].value_numbers[]'),
 						unit: n.unit_state
 					})) ?? null,
+				...(o.named_items?.length && { named: o.named_items.map(namedItem) }),
 				target: refs.objective(
 					o.target_item !== null || o.target_item_id !== null
 						? byIdState(o.target_item_reference_state, o.target_item_id, true, 'quests[].objectives[]', 'item')

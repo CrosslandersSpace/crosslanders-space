@@ -58,7 +58,7 @@ describe('G08 homes and building', () => {
 		const houses = await openMain('/en/guide/living?list=houses');
 		expect(words(houses)).toContain(`${m.systems.houseNumber}: 2`);
 		const building = words(await openMain('/en/items/111'));
-		expect(building).toContain(m.item.stackNote);
+		expect(building).toContain(m.item.limitOpen);
 		expect(building).toContain(m.systems.surfaceState.not_read);
 	});
 	it('G08-T: where nothing is known about placing it, nobody calls it free to place', async () => {

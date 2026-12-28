@@ -35,6 +35,9 @@ function messages(startup: boolean, each: (type: string, whole: Buffer) => void)
 	};
 }
 
+/** The real ones, also for a test with a clock of its own. */
+const { setTimeout, clearTimeout } = globalThis;
+
 export type Pooler = {
 	/** For the driver. The pooler asks for no password. */
 	url: string;
@@ -42,6 +45,8 @@ export type Pooler = {
 	abandoned: number;
 	/** Clients that are connected now. */
 	clients(): number;
+	/** Clients that have sent a statement and wait until the connection is theirs. */
+	waiting(): number;
 	/**
 	 * Resolves when the pooler has seen every client close that is connected now. A client is done with its own
 	 * end a moment before the pooler reads it (on Linux always, by about a millisecond). Rejects after `limit`
@@ -91,7 +96,8 @@ export async function openPooler(address: string): Promise<Pooler> {
 	/** With what each client has done so far. */
 	const clients = new Map<Socket, { number: number; accepted: number; saidGoodbye: boolean; closed: Promise<void> }>();
 	let accepted = 0;
-	const listener = createServer((client) => {
+	// An answer is several small messages. Without `noDelay` Linux holds back all but the first for 40 ms.
+	const listener = createServer({ noDelay: true }, (client) => {
 		const closed = new Promise<void>((resolve) => client.once('close', () => resolve()));
 		clients.set(client, { number: ++accepted, accepted: performance.now(), saidGoodbye: false, closed });
 		client.on('error', () => {});
@@ -125,6 +131,7 @@ export async function openPooler(address: string): Promise<Pooler> {
 	const pooler: Pooler = {
 		url: `postgresql://pooled_login@127.0.0.1:${port}/pooled`,
 		clients: () => clients.size,
+		waiting: () => new Set(queue.map((q) => q.client).filter((c) => c !== owner)).size,
 		released: async (limit = 1_000) => {
 			let timer: NodeJS.Timeout | undefined;
 			const late = new Promise<never>((_, reject) => {

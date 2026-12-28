@@ -6,7 +6,7 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
-import { beforeRecorded, trade, withRecorded } from '../fixtures/recorded.ts';
+import { beforeRecorded, limit, seen, trade, withRecorded } from '../fixtures/recorded.ts';
 
 async function load(change: (f: Fixture) => void = () => {}, prepare = withRecorded) {
 	const f = fixture();
@@ -32,6 +32,31 @@ describe('the facts', () => {
 		const claim = (mark: string) => ({ state: 'candidate', value: [mark], reasons: ['name_of_tag_only'] });
 		expect(get(projection, '11').tradeMarks).toEqual([{ settings: 1, claim: claim('not_tradable') }, { settings: 2, claim: claim('tradable') }]);
 		expect(get(projection, '12').cooperation).toEqual([{ settings: 1, claim: { state: 'candidate', value: 'cooperative_source', reasons: ['effect_not_confirmed'] } }]);
+	});
+	it('keep what a limit was seen to be, with the day of the report and without who said it', async () => {
+		const { projection } = await load();
+		const reported = { year: 2026, month: 1, day: 5 };
+		expect(get(projection, '12').checkedLimit).toEqual([
+			{ state: 'confirmed_observation', reasons: [], meaning: 'holding_limit', seen: [{ meaning: 'holding_limit', value: 99, reported }] }
+		]);
+		expect(get(projection, '12').maxStack).toEqual({ state: 'given', value: 99 });
+		expect(JSON.stringify(projection)).not.toMatch(/Owner|2026-01-05/);
+		// One item says nothing about another.
+		expect(get(projection, '11')).not.toHaveProperty('checkedLimit');
+	});
+	it.each<[string, Fixture['datasets'][string][number], object]>([
+		['another number', limit({ state: 'conflict', reasons: ['observed_value_differs'], observed: [seen(40)] }), { reasons: ['observed_value_differs'], meaning: 'holding_limit', seen: [{ value: 40 }] }],
+		['two meanings', limit({ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, observed: [seen(), seen(99, 'one_stack')] }), { reasons: ['observed_meaning_differs'], meaning: null, seen: [{ meaning: 'holding_limit' }, { meaning: 'one_stack' }] }]
+	])('keep the number of the files beside %s', async (_, own, expected) => {
+		const { report, projection } = await load((f) => (f.datasets.items![1]!.max_stack_meaning = [own]));
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '12')).toMatchObject({ maxStack: { state: 'given', value: 99 }, checkedLimit: [{ state: 'conflict', ...expected }] });
+	});
+	it('say if what was seen is about some of the settings only', async () => {
+		// The number of the item is then the largest one, and need not be that of the setting that was seen.
+		const { report, projection } = await load((f) => Object.assign(f.datasets.items![1]!, { config_names: ['int_lamp', 'int_lamp_b'], max_stack_meaning: [limit({ observed: [seen(20)] })] }));
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '12').checkedLimit).toMatchObject([{ state: 'confirmed_observation', partly: true, seen: [{ value: 20 }] }]);
 	});
 	it('keep what has no value without one, once for settings that say the same', async () => {
 		const { projection } = await load();
@@ -76,6 +101,7 @@ describe('the facts', () => {
 		expect(get(projection, '83').activity).toBeNull();
 		const { projection: older, report } = await load(undefined, beforeRecorded);
 		expect(report.status).toBe('accepted');
+		expect(get(older, '12')).not.toHaveProperty('checkedLimit');
 		for (const [id, fields] of Object.entries({
 			'11': ['howToUse', 'inspectTexts', 'tradeMarks', 'purchaseCondition', 'cooperation', 'respawn'],
 			'31': ['memberGate', 'specialActivity'],
@@ -153,6 +179,12 @@ describe('a package is held', () => {
 	it.each<[string, string, Change]>([
 		['a condition for buying', 'unknown_value', (d) => (d.items![0]!.purchase_condition[0].condition = { level: 2 })],
 		['a time until something is there again', 'unknown_value', (d) => (d.resources![0]!.respawn[0].interval = 5)],
+		['a new meaning of a limit', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning = [limit({ meaning: 'per_day', observed: [seen(99, 'per_day')] })])],
+		['another state of a limit', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning[0].state = 'candidate')],
+		['a new reason of a limit', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'conflict', reasons: ['int_new'] })])],
+		['another one who saw a limit', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning[0].observed[0].by = 'IntSomebody')],
+		['a new field of a limit', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning[0].until_level = 3)],
+		['a new field of what was seen', 'unknown_value', (d) => (d.items![1]!.max_stack_meaning[0].observed[0].int_place = 'IntPlace')],
 		['a new mark', 'unknown_value', (d) => (d.items![0]!.trade_marks = [trade('giftable')])],
 		['a known effect of a mark', 'unknown_value', (d) => (d.items![1]!.cooperation[0].effect_state = 'given')],
 		['a state that holds now', 'unknown_value', (d) => (d.progressions![0]!.beacon_states.current_state = 1)],
@@ -180,6 +212,14 @@ describe('a package is held', () => {
 		expect(report.issues.map((i) => i.code)).toContain(code);
 	});
 	it.each<[string, string, Change]>([
+		['a checked limit with another number', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ observed: [seen(40)] })])],
+		['a checked limit that was seen as something else', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ meaning: 'one_stack' })])],
+		['a conflict without a difference', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'conflict', reasons: ['observed_value_differs'] })])],
+		['a conflict without a reason', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'conflict', observed: [seen(40)] })])],
+		['a checked limit that nobody saw', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ observed: [] })])],
+		['no word about a limit in its field', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [])],
+		['a day that is none', 'invalid_field', (d) => (d.items![1]!.max_stack_meaning[0].observed[0].reported_on = '2026-02-30')],
+		['a time instead of a day', 'invalid_field', (d) => (d.items![1]!.max_stack_meaning[0].observed[0].reported_on = '2026-01-05T10:00')],
 		['a festival that is no festival', 'value_contradicts_its_state', (d) => (d.quests![0]!.event.festival.progression_id = 11)],
 		['a festival that is said to be open', 'value_contradicts_its_state', (d) => (d.quests![0]!.event.reasons = [OPEN])],
 		['no festival and no word about it', 'value_contradicts_its_state', (d) => (d.quests![1]!.event.reasons = [])],

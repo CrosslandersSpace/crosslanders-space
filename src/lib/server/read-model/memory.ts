@@ -7,6 +7,7 @@ import type {
 	EntityRef,
 	KindRow,
 	LabelRow,
+	Target,
 	TemplateRow,
 	WebEntity,
 	WebProjection,
@@ -88,6 +89,10 @@ export function createMemorySource(projection: WebProjection): PageSource {
 	/** Named in any language, as `named` of a shop says. */
 	const withName = new Set(projection.texts.flatMap((t) => (t.field === 'name' && t.part === null ? entityKey(t.ref) : [])));
 	const isNamedShop = ({ merchant }: (typeof published.shops)[number]) => merchant.state === 'resolved' && withName.has(entityKey(merchant.ref));
+	const giverOf = (ref: EntityRef): Target => {
+		const quest = entityOf(ref);
+		return quest?.type === 'quest' ? quest.giver : { state: 'not_given' };
+	};
 	const makesOf = (item: Extract<WebEntity, { type: 'item' }>): Made[] => {
 		const used = new Set(item.uses.flatMap((u) => (u.use === 'craft' && u.target.state === 'resolved' ? entityKey(u.target.ref) : [])));
 		return referencesTo(item).flatMap(({ kind, from, state, condition }) => {
@@ -188,7 +193,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 							{
 								record,
 								aims: referencesTo(record).flatMap((r) => (r.kind === 'quest' ? [r.from] : [])),
-								festivalQuests: referencesTo(record).flatMap((r) => (r.kind === 'festival_quest' ? [{ ref: r.from, state: r.state }] : []))
+								festivalQuests: referencesTo(record).flatMap((r) => (r.kind === 'festival_quest' ? [{ ref: r.from, state: r.state, giver: giverOf(r.from) }] : []))
 							}
 						]
 					: [];
@@ -203,14 +208,15 @@ export function createMemorySource(projection: WebProjection): PageSource {
 					{
 						ref: { type: 'quest', id },
 						questKind,
-						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers }) => ({
+						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers, named }) => ({
 							position,
 							kind,
 							target,
 							targetTags,
 							quantity,
 							things,
-							numbers
+							numbers,
+							...(named && { named })
 						})),
 						rewards
 					}

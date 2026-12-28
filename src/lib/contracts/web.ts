@@ -13,7 +13,7 @@ import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relat
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 28;
+export const PROJECTION_VERSION = 29;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -170,6 +170,7 @@ export const CLASSIFICATION_KINDS = [
 export type WebItem = {
 	type: 'item';
 	id: string;
+	/** A limit in the game files. What it limits is known only from `checkedLimit`. */
 	maxStack: Quantity;
 	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
 	acquisition: Acquisition[];
@@ -285,6 +286,14 @@ export type QuestKind = (typeof QUEST_KINDS)[number];
 export const ACCEPT_CONDITIONS = ['unknown', 'not_read', 'not_given'] as const;
 export const REPEAT_RULES = ['unknown', 'not_given'] as const;
 
+export const NAMED_AS = ['counterpart', 'handed_out'] as const;
+/**
+ * An item that the settings of an objective name beside its target. `counterpart`: what it is done with. `handed_out`: in
+ * the table of rewards that it hands out, so a possible item and no promised one; `listed`: that table asks for tags,
+ * and the item is listed as meeting them.
+ */
+export type NamedItem = { as: (typeof NAMED_AS)[number]; target: Target; listed?: true };
+
 export type Objective = {
 	position: number;
 	stage: number;
@@ -303,6 +312,8 @@ export type Objective = {
 	 */
 	things: ObjectiveThing[] | null;
 	numbers: ObjectiveNumber[] | null;
+	/** Absent: nothing to say, or the export has no such field. It does not tell the two apart. */
+	named?: NamedItem[];
 	/** Level of a progression target. */
 	level: number | null;
 	quantity: Quantity;

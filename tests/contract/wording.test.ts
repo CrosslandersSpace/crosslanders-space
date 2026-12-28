@@ -62,7 +62,7 @@ describe('one state has one wording', () => {
 	it('in both languages: what is not confirmed in one is so in the other', () => {
 		const differ = texts.filter(({ en, ja }) => /not confirmed|unconfirmed|without a confirmed/i.test(en) !== /未確認/.test(ja));
 		// These say in English that no such thing is confirmed.
-		expect(keysOf(differ)).toEqual(['item.stackNote', 'objectiveNothing', 'objectiveNothingMark']);
+		expect(keysOf(differ)).toEqual(['objectiveNothing', 'objectiveNothingMark']);
 	});
 
 	it.each([
@@ -82,6 +82,11 @@ describe('one state has one wording', () => {
 			if (/does not mean (that )?(there is )?none/i.test(en)) expect(en, key).toContain(statesEn.notNone);
 			if (/という意味ではありません/.test(ja) && ja !== statesJa.nothingFound) expect(ja, key).toContain(statesJa.notNone);
 		}
+	});
+
+	it('calls a limit a stack or what a player can hold only where that was seen or is open', () => {
+		const said = texts.filter((t) => /\bstack\b|player can (hold|own|carry)/i.test(t.en) || /スタック|所持でき/.test(t.ja));
+		expect(keysOf(said)).toEqual(['item.limitDiffers.observed_meaning_differs', 'item.limitOpen', 'item.limitSeen']);
 	});
 
 	it('never calls something a candidate because it meets a condition', () => {

@@ -165,6 +165,7 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 			? e.objectives.flatMap((o): Named => [
 					[o.target, true],
 					...(o.things ?? []).flatMap((t): Named => ('target' in t ? [[t.target, true]] : [])),
+					...(o.named ?? []).flatMap((n): Named => (n.as === 'counterpart' ? [[n.target, true]] : [])),
 					...(o.targetMatches ?? []).map((t): Named[number] => [t, false])
 				])
 			: [];

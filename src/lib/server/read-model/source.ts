@@ -96,8 +96,8 @@ export type QuestOutline = {
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */
-/** `state`: of the claim of the quest. */
-export type FestivalQuest = { ref: EntityRef; state: ClaimState | null };
+/** `state`: of the claim of the quest. `giver`: tells quests with one name apart. */
+export type FestivalQuest = { ref: EntityRef; state: ClaimState | null; giver: Target };
 export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
 /** `named`: its merchant has a name in some language. */
 export type ShopOutline = { position: number; named: boolean; currencies: Target[]; stock: { length: number } };

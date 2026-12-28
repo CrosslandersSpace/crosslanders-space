@@ -1,6 +1,6 @@
 /** What a page asks of the store, and what a reader gets when the store has no time for it. */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
@@ -119,6 +119,14 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 		await pooler?.close();
 		await stop?.();
 	});
+	// The limits are held against a clock that only the tests move. How fast this computer is does not matter.
+	beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] }));
+	afterEach(() => void vi.useRealTimers());
+	const pass = (milliseconds: number) => void vi.advanceTimersByTime(milliseconds);
+	/** Until so many readers have sent a statement and wait for the connection. */
+	async function waiting(wanted: number): Promise<void> {
+		while (pooler.waiting() < wanted) await new Promise((resolve) => setImmediate(resolve));
+	}
 	const ask = (address: string) => visit(address, createStoreReader(connectTo(pooler.url, limits)));
 	/** Somebody has the only one. */
 	async function occupy() {
@@ -133,9 +141,13 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 
 	it('gets an answer to every reader in time, and serves the next ones', async () => {
 		const free = await occupy();
-		const start = performance.now();
-		const answers = await Promise.all(Array.from({ length: 20 }, (_, i) => ask(['/en/items?q=a', page('item'), '/en/found'][i % 3]!)));
-		expect(performance.now() - start).toBeLessThan(4_000);
+		const start = Date.now();
+		const all = Promise.all(Array.from({ length: 20 }, (_, i) => ask(['/en/items?q=a', page('item'), '/en/found'][i % 3]!)));
+		await waiting(20);
+		// All are told at the end of the first limit. Whoever needed more time would never get an answer here.
+		pass(limits.turn);
+		const answers = await all;
+		expect(Date.now() - start).toBeLessThan(4_000);
 		for (const { status, html, records } of answers) {
 			expect(status).toBe(503);
 			expect(html).toMatch(/The game data cannot be reached right now\.|"message":"no data"/);
@@ -151,24 +163,25 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 	it('has them wait if it is free again soon', async () => {
 		const free = await occupy();
 		const answer = ask(page('item'));
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await waiting(1);
+		pass(100);
 		await free();
 		expect((await answer).status).toBe(200);
 	}, 30_000);
 
 	it('has no more time for many slow statements than for one', async () => {
 		const connection = await connectTo(pooler.url, limits)();
-		const start = performance.now();
+		const start = Date.now();
 		await connection.query('begin');
 		await expect(
 			(async () => {
 				for (let i = 0; i < 40; i++) {
 					await connection.query('select 1');
-					await new Promise((resolve) => setTimeout(resolve, 100));
+					pass(100);
 				}
 			})()
 		).rejects.toThrow('Query read timeout');
-		expect(performance.now() - start).toBeLessThan(3_000);
+		expect(Date.now() - start).toBeLessThan(3_000);
 		await connection.close();
 	}, 30_000);
 
@@ -177,7 +190,7 @@ describe.skipIf(NATIVE)('a pooler that has no connection left', () => {
 		const { abandoned } = pooler;
 		const connection = await connectTo(pooler.url, limits)();
 		await connection.query('begin');
-		await new Promise((resolve) => setTimeout(resolve, limits.all + 50));
+		pass(limits.all + 50);
 		for (let i = 0; i < 200; i++) await expect(connection.query('select 1')).rejects.toThrow('Query read timeout');
 		await connection.close();
 		await pooler.released();

@@ -44,7 +44,7 @@ import { load as loadView } from '../../src/routes/[locale]/[...path]/+page.serv
 import { load as loadSearch } from '../../src/routes/[locale]/search/+page.server.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
-import { as, asOwner, emptyDatabase, listen, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
+import { as, asOwner, emptyDatabase, listen, openDatabase, remembering, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
@@ -130,7 +130,14 @@ function large(): WebProjection {
 		questKind: kinds[i % 4]!,
 		errandGroup: groups[i % 5]!,
 		giver: i % 9 === 0 ? gaps[i % 3]! : to('character', 3),
-		objectives: quest.objectives.map((o) => ({ ...o, targetMatches: i === 0 ? [...items, gaps[0]!] : o.targetMatches }))
+		objectives: quest.objectives.map((o) => ({
+			...o,
+			named: [
+				{ as: 'counterpart', target: items[i % 2]! },
+				{ as: 'handed_out', target: items[i % 3]!, ...(i % 4 === 0 && { listed: true as const }) },
+				{ as: 'counterpart', target: gaps[i % 3]! }
+			],
+			targetMatches: i === 0 ? [...items, gaps[0]!] : o.targetMatches }))
 	}));
 	const things = many(130, (i): WebItem => ({
 		...item,
@@ -201,7 +208,7 @@ const backlinksSeen = new Set<string>();
 /** Compares every page there is, and one behind each end. Returns how many exist. */
 async function compare(projection: WebProjection, locales: readonly Locale[], withdrawn: Subject[] = []): Promise<number> {
 	const expected = withdrawn.length > 0 ? sourceWithout(projection, withdrawn) : createMemorySource(projection);
-	const reader = createStoreReader(async () => visitor(db));
+	const reader = createStoreReader(async () => remembering(visitor(db)));
 	const ids = [...new Set([...projection.entities.map((e) => e.id), '999999'])];
 	let pages = 0;
 	sectionsSeen.clear();
@@ -426,7 +433,7 @@ describe('the filters of the lists', () => {
 		await publish(projection);
 		await withdrawAll(db, withdrawn);
 		const expected = withdrawn.length > 0 ? sourceWithout(projection, withdrawn) : createMemorySource(projection);
-		const reader = createStoreReader(async () => visitor(db));
+		const reader = createStoreReader(async () => remembering(visitor(db)));
 		const seen = new Map<string, number>();
 		await reader.read(async (stored) => {
 			for (const [list, ways] of Object.entries(WAYS) as [FilteredList, readonly Way[]][]) {

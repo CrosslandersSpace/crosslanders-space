@@ -55,7 +55,9 @@ export const recordedEn = {
 	special: 'Special activity',
 	specialSaid: 'The game handles this quest like a festival quest. It does the same for other special activities.',
 	likelyFestival: 'Likely festival',
-	festivalQuestsNote: 'The page of each quest says why. Other quests of the festival may not be in this list.'
+	festivalQuestsNote: 'The page of each quest says why. Other quests of the festival may not be in this list.',
+	sameName: (n: number) => `(${n} different quests with this name)`,
+	sameNameNote: 'Some quests have the same name. Each is a quest of its own, listed behind the name with a number of this site.'
 };
 
 export const recordedJa: typeof recordedEn = {
@@ -105,5 +107,7 @@ export const recordedJa: typeof recordedEn = {
 	special: '特別な活動',
 	specialSaid: 'ゲームはこのクエストを、祭典のクエストと同じように扱います。祭典以外の特別な活動も、同じ扱いです。',
 	likelyFestival: '推定される祭典',
-	festivalQuestsNote: '推定の根拠は、各クエストのページに記載しています。ほかにもこの祭典のクエストがあるかもしれません。'
+	festivalQuestsNote: '推定の根拠は、各クエストのページに記載しています。ほかにもこの祭典のクエストがあるかもしれません。',
+	sameName: (n) => `(同じ名前の別々のクエスト${n}件)`,
+	sameNameNote: '同じ名前のクエストがあります。それぞれ別のクエストで、名前を開くと、このサイトでの番号とともに表示されます。'
 };
