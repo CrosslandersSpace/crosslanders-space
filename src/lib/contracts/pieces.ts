@@ -8,7 +8,7 @@ export type Dyed = [place: string, any: number[]];
  */
 export type PieceIndex = {
 	methods: readonly AcquisitionMethod[];
-	/** `ways`: places in the list of methods. An empty list: none is stated. `recipe`: the first that makes it. `dyed` missing: the release does not say that it takes a dye. */
+	/** `ways`: places in the list of methods. An empty list: none is stated. `recipe`: that makes it; of several the one with the lowest number. `dyed` missing: the release does not say that it takes a dye. */
 	items: Record<string, { ways: number[]; recipe?: string; dyed?: Dyed[] }>;
 	/** Of each condition for a dye: the dyes that have its tags or that it names. */
 	dyes: string[][];

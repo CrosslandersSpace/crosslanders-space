@@ -1,6 +1,6 @@
 import type { DyeCondition } from '../contracts/details.ts';
 import type { Dyed, PieceIndex } from '../contracts/pieces.ts';
-import { ACQUISITION_METHODS, type LabelRef, type WebRecipe } from '../contracts/web.ts';
+import { ACQUISITION_METHODS, type LabelRef } from '../contracts/web.ts';
 import type { Locale } from '../contracts/locales.ts';
 import type { PageSource } from './read-model/source.ts';
 
@@ -28,9 +28,9 @@ export async function readPieces(source: PageSource, locale: Locale): Promise<Pi
 	const ways = new Map((await source.resultFacts(refs)).map((f) => [f.ref.id, f.methods.map((m) => ACQUISITION_METHODS.indexOf(m)).sort((a, b) => a - b)]));
 
 	const recipes = await source.things('recipe');
-	const makes = new Map<string, WebRecipe['id']>();
+	const makes = new Map<string, string>();
 	for (const { ref, output } of await source.facts(recipes.map(({ id }) => ({ type: 'recipe', id }))))
-		if (output && output !== 'not_shown' && !makes.has(output.id)) makes.set(output.id, ref.id);
+		if (output && output !== 'not_shown' && Number(ref.id) < Number(makes.get(output.id) ?? Infinity)) makes.set(output.id, ref.id);
 
 	const { rows } = await source.systemItems('dye', 0, ALL);
 	const dyes = new Map<string, Set<number>>();

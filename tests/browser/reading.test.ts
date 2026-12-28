@@ -171,7 +171,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		expect((await widths())[1]).toBeGreaterThan(usual * 1.4);
 	}, PATIENCE);
 
-	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection'])('nothing on %s moves when the script starts', async (address) => {
+	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio'])('nothing on %s moves when the script starts', async (address) => {
 		const fresh = await browser.tab({ apart: true });
 		await fresh.send('Page.addScriptToEvaluateOnNewDocument', {
 			source: `window.moved = 0; new PerformanceObserver((list) => { for (const e of list.getEntries()) moved += e.value; }).observe({ type: 'layout-shift', buffered: true });`

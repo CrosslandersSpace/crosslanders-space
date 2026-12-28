@@ -42,7 +42,7 @@ npm run rehearse -- <package that is public> <package that follows>   # all of t
 | `src/lib/contracts/` | Locales, views, web records and links: what the website may know |
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
-| `src/lib/records/`, `src/client/` | The reader's own records: the rules, and the script in the browser |
+| `src/lib/records/`, `src/lib/boards/`, `src/client/` | The reader's own records and boards: the rules, and the script in the browser |
 | `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `tools/editorial/` | The list of what editors have to read again |
@@ -79,7 +79,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 
 The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses. `tests/browser/reading.test.ts` looks at the built pages in a browser: contrast as it is drawn, nothing cut off or wider than the screen at 320 px, with letters of twice the size and with wide spacing, the size of targets, the way of the keyboard, and that nothing moves when the script starts. A new kind of page belongs in its list too. What a screen reader says, and how Safari behaves, no test here can show.
 
-- Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
+- Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records and boards, see below.
 - One state has one wording. The words for what is not confirmed, not stated, not interpreted, inferred, a candidate, a conflict or not applicable stand in `src/lib/messages-states.ts`, and the other interface texts take them from there. “Not stated” is only for game files that were read: a field that this version of the export does not have is “not confirmed”. `wording.test.ts` looks for second wordings, and for a text that is sure in one language and not in the other.
 - Every text of the game is shown through `GameText`, `TargetLink`, `HintText` or `WordText`, because these state its language. Words of the interface never stand inside an element with the language of the game, and a text made of parts gives each part its own.
 - Light and dark follow the setting of the device, by `src/app.css` alone. Every colour has a name and a value in both schemes; the test holds the contrast (4.5:1 for text, 3:1 for the edge of a control and the focus).
@@ -258,6 +258,20 @@ What a reader notes (obtained, owned, unlocked, learned, favourite) is only in t
 - A backup is read as a whole or not at all. Then the page shows what it would change. Two different answers are chosen one by one; there is no rule for all of them, because that is an open decision of the Owner. If another tab changes something meanwhile, the comparison is made anew.
 - To change the format: a new version, and a step from the one before it (`STEPS` in `backup.ts` and `store.ts`). Never change a step that was published.
 - `tests/browser/` tries all this in Chrome or Edge, at 320 px. It runs with `TEST_BROWSER=1` after `npm run build`; `TEST_BROWSER_PATH` names another browser. The job `browser` runs it with the Chrome of the runner.
+
+## The boards of a reader
+
+A board (`/items/studio`, I04V) is a plan of the reader: items, dyes and homes put together, in groups and an order of their own, with notes. The rules of the records hold for it too: only in the IndexedDB of the browser, hidden in the HTML until the storage works, a step counts when its transaction is complete.
+
+- `src/lib/boards/`: `model.ts` has the steps, `store.ts` the database, `file.ts` the file. The database and the file are not those of the records, so that a new version of one never touches the other. `database.ts` in `records/` and `file.ts` in `src/client/` are what both share.
+- A step is a function from one board to the next, applied to the board as it is inside the transaction. So two tabs do not overwrite each other, and a board that another tab deleted does not come back.
+- The same thing can be on a board more than once, for example in two colors. Each entry has a key of its own. What a later release does not have stays, under its number.
+- A board is for decoration or for an outfit. The first has groups of the reader, the second is ordered by the part of an outfit that the release names. That two things have the same part is shown and not judged.
+- Which dyes are offered comes from the settings of the thing (`readPieces` in `src/lib/server/pieces.ts`): the dyes that have the tags that a condition asks for, for each place that takes one. A condition with a part that is not known offers none. A dye on a board that the release does not have there stays, with that reason. Nobody has tried them out in the game, and the page says so.
+- `/<language>/names` and `/<language>/pieces` are the same for every reader and are never asked for single things. The first is loaded with the page, the second when the reader opens the colors of a thing or the ways to get the things. Both are in the count `lists`.
+- There is no picture and no address of one. The place for it is a box that says so (`.picture`). What a board says about a thing is found by its number, so a picture can come later without a change of the boards.
+- All boards together are never more than one file can hold (`MAX_BYTES`), so that a file can always be read again. No other number is limited. How boards are kept in an account, shared or published is an open decision of the Owner.
+- G08 and I04V lead from a theme to its items (`themes.ts`). The themes are the categories of the release, never a list of ours.
 
 ## The collections of the game
 
@@ -462,7 +476,7 @@ Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts
 
 | Count | For | Proposed |
 | --- | --- | --- |
-| `lists` | `/<language>/names` and `/<language>/found`, which only the scripts ask for. A page asks for one of them once, and only when the reader opens a list, chooses a file or narrows the results | 3 in 10 seconds |
+| `lists` | `/<language>/names`, `/<language>/found` and `/<language>/pieces`, which only the scripts ask for. A page asks for one of them once, and only when the reader opens a list, chooses a file or narrows the results. The page of the boards asks for the names at once, and for the pieces when a part is opened | 3 in 10 seconds |
 | `searches` | `/<language>/search` and `/<language>/items` with something to search for, every page of the results | 8 in 10 seconds |
 
 - **Why these.** Measured on a development computer with a release of 4,187 items and one connection to the store. Alone, all names take 0.55 s, all results 0.35 to 0.45 s, a search 0.2 s. A page that is asked for meanwhile waits for its turn, and gets 503 after 5 s: with 12 calls for all names at once, with 12 for the results of a search, with 40 searches. So what one caller may ask for in one period has to be clearly less than 5 s of work, for both counts together. With these numbers and 48 mixed calls of one caller at once, 11 were answered, 37 refused, and the page came after 3.2 to 3.7 s, three times out of three. With 4 and 10 it got 503 in two of three runs.

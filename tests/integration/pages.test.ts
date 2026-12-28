@@ -33,6 +33,8 @@ import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readFound } from '../../src/lib/server/found.ts';
 import { readNames } from '../../src/lib/server/names.ts';
+import { readPieces } from '../../src/lib/server/pieces.ts';
+import { readThemes } from '../../src/lib/server/read-model/themes.ts';
 import { readWithSections, SECTIONS } from '../../src/lib/server/read-model/systems.ts';
 import { REFERENCE_KINDS, referencesOf } from '../../src/lib/contracts/references.ts';
 import { createStoreReader, sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -301,6 +303,9 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type && !withdrawn.some((w) => w.field === null && w.ref.type === type && w.ref.id === e.id) ? e.id : [])).sort());
+			const pieces = await both(`pieces ${locale}`, (s) => readPieces(s, locale));
+			expect(Object.keys(pieces.items).every((id) => names.item.some(([known]) => known === id))).toBe(true);
+			for (const view of ['G08', 'I04V'] as const) await both(`themes ${view} ${locale}`, (s) => readThemes(s, view, locale));
 			for (const query of ['', 'q=a', 'q=11', 'method=craft', 'side=air']) {
 				const { items } = await both(`found ${query} ${locale}`, (s) => readFound(s, readConditions(new URLSearchParams(query)), locale));
 				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
