@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import type { Socket } from 'node:net';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -19,10 +20,12 @@ function rulesOf(text: string): { path: string; headers: [string, string][] }[] 
  * Gives out the files as Cloudflare documents it for the settings that build.ts writes: the headers of `_headers`, an
  * address without `.html`, and the starting page with status 200 for every other one. Only for this machine.
  * `folder` is asked for each time, so that a test can put another version in its place.
+ * `cut` is asked for each new connection and, with its path, for each request: true cuts it as a bad network does.
  */
-export async function serve(folder: () => string, port = 0): Promise<{ origin: string; server: Server }> {
+export async function serve(folder: () => string, port = 0, cut: (path?: string) => boolean = () => false): Promise<{ origin: string; server: Server }> {
 	const server = createServer(async (request, response) => {
 		const path = decodeURIComponent(new URL(request.url!, 'http://localhost').pathname);
+		if (cut(path)) return void request.socket.resetAndDestroy();
 		const root = folder();
 		const isFile = async (name: string) => (await stat(name).catch(() => null))?.isFile() === true;
 		const asked = normalize(join(root, path));
@@ -37,6 +40,7 @@ export async function serve(folder: () => string, port = 0): Promise<{ origin: s
 		if (packed) response.setHeader('content-encoding', 'gzip');
 		response.end(packed ? gzipSync(content) : content);
 	});
+	server.on('connection', (socket: Socket) => void (cut() && socket.resetAndDestroy()));
 	await new Promise<void>((resolve) => server.listen(port, 'localhost', resolve));
 	const address = server.address() as { port: number };
 	// Service workers need a secure address. This one counts as such.
