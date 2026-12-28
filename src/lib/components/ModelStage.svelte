@@ -2,8 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import type { PageContext } from '../page-context.ts';
 
-	/** Where the viewer draws, with all that moves the view. `children`: what is chosen about the things. */
-	let { page, children }: { page: PageContext; children: Snippet } = $props();
+	/** Where the viewer draws, with all that moves the view. `views`: other ways to see the things. `children`: what is chosen about them. */
+	let { page, views, children }: { page: PageContext; views?: Snippet; children: Snippet } = $props();
 	const t = $derived(page.m.models);
 	const steps = $derived([
 		{ step: 'left', text: t.left },
@@ -23,6 +23,7 @@
 	<div class="steps" role="group" aria-label={t.controls}>
 		{#each steps as { step, text } (step)}<button type="button" data-step={step}>{text}</button>{/each}
 	</div>
+	{@render views?.()}
 	<p class="note" id="model-how">{t.how}</p>
 	{@render children()}
 	<fieldset data-part="person" hidden>
@@ -32,3 +33,13 @@
 	</fieldset>
 	<button type="button" data-part="close">{t.close}</button>
 </div>
+
+<style>
+	/* The longest word in a choice would make it wider than the page. */
+	fieldset {
+		min-width: 0;
+	}
+	fieldset :global(select) {
+		max-width: 100%;
+	}
+</style>

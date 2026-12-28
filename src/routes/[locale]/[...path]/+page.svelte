@@ -150,7 +150,7 @@
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
-			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} {page} />{/if}
+			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} systems={content.entity.type === 'item' ? content.entity.systems : undefined} {page} />{/if}
 			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}

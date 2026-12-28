@@ -1,8 +1,15 @@
 import { Bone, Box3, type BufferAttribute, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Point } from '../lib/contracts/assets.ts';
+import type { Surface } from '../lib/contracts/systems.ts';
+import { besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
 import { type Colouring, filesOf } from '../lib/models/outfit.ts';
-import type { Dyed, Look, Model, Person } from '../lib/models/scene.ts';
+import { type Dyed, type Look, type Model, type Person, START } from '../lib/models/scene.ts';
 import { MOVING, openLight, RESTING } from './light.ts';
+import { openMarks } from './marks.ts';
+
+/** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. */
+export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null };
 
 /** `joints`: those that move something of it. */
 type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
@@ -31,7 +38,13 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	let later = 0;
 	let frame = 0;
 	let now: Look | null = null;
+	/** All that has a shadow. */
 	const bounds = new Box3();
+	/** With the lines of the cells. */
+	const inView = new Box3();
+	const marks = openMarks();
+	let arrangement: Arrangement = { held: null, cells: null, beside: null };
+	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
 	const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => Promise<T>) => {
 		if (!map.has(key)) {
@@ -100,8 +113,9 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
-		const middle = bounds.getCenter(new Vector3());
-		const radius = Math.max(bounds.getSize(new Vector3()).length() / 2, 0.05);
+		const same = arrangement.beside && sameView(boxed(inView));
+		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
+		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
 		const half = (FIELD * Math.PI) / 360;
 		const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect))) / now.near;
 		const turn = (now.turn * Math.PI) / 180;
@@ -111,8 +125,11 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		camera.far = away + radius * 2;
 		camera.lookAt(middle);
 		camera.updateProjectionMatrix();
-		const floorAt = now.person ? 0 : bounds.min.y;
+		const floorAt = now.person || arrangement.beside ? 0 : bounds.min.y;
+		/** About a point of the screen, wherever it is seen from. */
+		const wide = (away / height) * 0.9;
 		light.draw(camera, bounds, floorAt, MOVING);
+		marks.draw(renderer, camera, wide);
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
@@ -120,7 +137,10 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const steps = light.steps(camera, bounds, floorAt, RESTING);
 			const next = () => {
 				if (!steps.next().done) frame = requestAnimationFrame(next);
-				else canvas.dataset.still = '';
+				else {
+					marks.draw(renderer, camera, wide);
+					canvas.dataset.still = '';
+				}
 			};
 			next();
 		}, 120);
@@ -128,7 +148,26 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
 
+	/** Puts a figure in its pose and says the box around it: by the joints, as clothing has its place at rest only. Some joints move nothing that is worn and are far away. */
+	const stand = ({ root, skeleton }: Body, how: Group | null, clothes: Loaded[], [x, z]: [x: number, z: number]) => {
+		scene.add(root);
+		root.position.set(x, 0, z);
+		how?.traverse((node) => {
+			const bone = skeleton.bones[jointOf(node) ?? -1];
+			bone?.position.copy(node.position);
+			bone?.quaternion.copy(node.quaternion);
+		});
+		root.updateMatrixWorld(true);
+		const around = new Box3();
+		for (const joint of new Set(clothes.flatMap(({ joints }) => [...joints]))) around.expandByPoint(skeleton.bones[joint]!.getWorldPosition(new Vector3()));
+		return around.expandByScalar(AROUND);
+	};
+
 	return {
+		/** For the next `show`. */
+		arrange(to: Arrangement): void {
+			arrangement = to;
+		},
 		/** Only the last one asked for is shown. */
 		async show(look: Look): Promise<void> {
 			const mine = ++asked;
@@ -144,21 +183,15 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 					return { file, thing, colours };
 				})
 			);
+			const { held, cells, beside } = arrangement;
+			const guest = beside && (await body(beside.rest));
+			const [stood, clothes] = guest
+				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => load(file.path, guest.skeleton)))])
+				: [null, []];
 			if (mine !== asked) return;
 			for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 			bounds.makeEmpty();
-			if (who) {
-				scene.add(who.root);
-				stands?.traverse((node) => {
-					const bone = who.skeleton.bones[jointOf(node) ?? -1];
-					bone?.position.copy(node.position);
-					bone?.quaternion.copy(node.quaternion);
-				});
-				// By the joints, as clothing has its place at rest only. Some joints move nothing that is worn and are far away.
-				who.root.updateMatrixWorld(true);
-				for (const joint of new Set(all.flatMap(({ thing }) => [...thing.joints]))) bounds.expandByPoint(who.skeleton.bones[joint]!.getWorldPosition(new Vector3()));
-				bounds.expandByScalar(AROUND);
-			}
+			if (who) bounds.copy(stand(who, stands, all.map((a) => a.thing), [0, 0]));
 			const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;
 			for (const { file, thing, colours } of all) {
 				const skin = thing.materials.get(file.skin ?? -1);
@@ -175,7 +208,23 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 					found.material.needsUpdate = true;
 				}
 				scene.add(thing.group);
-				if (!who) bounds.expandByObject(thing.group);
+				if (who) continue;
+				thing.group.position.y = 0;
+				bounds.expandByObject(thing.group);
+			}
+			const lines = cells ? linesOf(held, cells) : [];
+			const drawn = new Box3().setFromPoints(lines.flat().map((p) => new Vector3(...p)));
+			const up = beside ? hang(held, Math.min(bounds.min.y, drawn.min.y)) : 0;
+			if (!who) for (const { thing } of all) thing.group.position.y = up;
+			bounds.translate(new Vector3(0, up, 0));
+			marks.set(lines, up);
+			inView.copy(bounds);
+			if (lines.length > 0) inView.union(drawn.translate(new Vector3(0, up, 0)));
+			if (guest) {
+				for (const { group } of clothes) scene.add(group);
+				const around = stand(guest, stood, clothes, besideAt(boxed(inView), START.turn));
+				bounds.union(around);
+				inView.union(around);
 			}
 			now = look;
 			draw();
@@ -191,6 +240,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			clearTimeout(later);
 			cancelAnimationFrame(frame);
 			light.close();
+			marks.close();
 			for (const one of await Promise.allSettled(loaded.values()))
 				if (one.status === 'fulfilled') {
 					one.value.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());

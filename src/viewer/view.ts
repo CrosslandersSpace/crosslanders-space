@@ -43,6 +43,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 
 	let stage: ReturnType<typeof openStage>;
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
+	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
+	const sizes = [...place.querySelectorAll<HTMLElement>('[data-size]')];
 	try {
 		stage = openStage(
 			canvas,
@@ -70,6 +72,14 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			place.dataset.look = writeLook(look);
 			place.dispatchEvent(new CustomEvent('model-look'));
 		};
+		/** What is pressed stays while the page is open, also when the view was closed. */
+		const arrange = () => {
+			const same = sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
+			const note = place.querySelector<HTMLElement>('[data-part="same-note"]');
+			if (note) note.hidden = !same;
+			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });
+		};
+		arrange();
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
@@ -143,6 +153,31 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			note();
 			stage.show(look).catch(() => say(place.dataset.failed));
 		};
+		const rearrange = () => {
+			arrange();
+			say(place.dataset.loading);
+			stage.show(look).then(
+				() => say(place.dataset.ready),
+				() => say(place.dataset.failed)
+			);
+		};
+		cellsButton?.addEventListener(
+			'click',
+			() => {
+				cellsButton.ariaPressed = String(cellsButton.ariaPressed !== 'true');
+				rearrange();
+			},
+			{ signal }
+		);
+		for (const button of sizes)
+			button.addEventListener(
+				'click',
+				() => {
+					for (const other of sizes) other.ariaPressed = String(other === button);
+					rearrange();
+				},
+				{ signal }
+			);
 		place.addEventListener('model-wear', (event) => change({ ...look, things: (event as CustomEvent<Look['things']>).detail }), { signal });
 		const choice = (key: string, name: string, options: HTMLOptionElement[], value: string, chosen: (value: string) => Look) => {
 			const label = document.createElement('label');

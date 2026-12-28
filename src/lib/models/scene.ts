@@ -1,4 +1,6 @@
 import type { Difference, DyePlace, Form, Point } from '../contracts/assets.ts';
+import type { Surface } from '../contracts/systems.ts';
+import type { Cells } from './footprint.ts';
 
 /** `skin`: number of the material that has the colour of the skin. `pattern`: of those that take the pattern of the dye. */
 export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[] };
@@ -28,6 +30,12 @@ export type Shown = {
 	dyes: Record<string, Dyed & { name: string }>;
 	/** null: it is not worn. */
 	person: Person | null;
+	/** Of a thing that is not worn: somebody to stand beside it, so that its size can be seen. */
+	beside?: Person | null;
+	/** On what it is held. */
+	held?: Surface | null;
+	/** What it takes of the placement grid, if that can be drawn. */
+	cells?: Cells | null;
 };
 
 /**
