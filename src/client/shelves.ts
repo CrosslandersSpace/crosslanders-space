@@ -62,6 +62,15 @@ const fill: Fill = {
 	}
 };
 
+/** The room below the header, and below the button that leads back where that is in the way. The header has more rows in some languages. */
+function makeRoom(shelf: HTMLElement): void {
+	const speech = shelf.parentElement!;
+	const back = speech.parentElement!.querySelector('.back')!.getBoundingClientRect();
+	const { bottom, right } = speech.getBoundingClientRect();
+	const header = document.querySelector('.shell > header')!.getBoundingClientRect().bottom;
+	speech.style.maxHeight = `${bottom - Math.max(header, back.left < right ? back.bottom : 0) - 8}px`;
+}
+
 function connect<P extends keyof Shelves>(place: P): void {
 	const shelf = document.querySelector<HTMLElement>(`[data-shelf="${place}"]`);
 	if (!shelf) return;
@@ -72,6 +81,7 @@ function connect<P extends keyof Shelves>(place: P): void {
 			if (typeof state === 'object') state.leave?.();
 			return;
 		}
+		makeRoom(shelf);
 		if (state !== 'empty') return;
 		state = 'asked';
 		shelf.hidden = false;
@@ -93,6 +103,7 @@ function connect<P extends keyof Shelves>(place: P): void {
 		}
 	};
 	addEventListener('hashchange', () => void look());
+	addEventListener('resize', () => shelf.checkVisibility() && makeRoom(shelf));
 	void look();
 }
 connect('songs');

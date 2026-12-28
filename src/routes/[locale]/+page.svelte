@@ -207,7 +207,7 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
-	/* A full shelf takes what the window leaves, and scrolls in itself. */
+	/* A full shelf takes what the window leaves, and scrolls in itself. The script knows how high the header is, which this only guesses. */
 	.speech:has(> :global([data-shelf]:not([hidden]))) {
 		display: flex;
 		flex-direction: column;
@@ -434,18 +434,6 @@
 	}
 	.quick {
 		display: none;
-	}
-	@media (max-width: 62rem) {
-		/* Below the button that leads back. */
-		.speech:has(> :global([data-shelf]:not([hidden]))) {
-			max-height: calc(100svh - var(--above) - var(--place-top) - 5.5rem);
-		}
-	}
-	@media (max-width: 24rem) {
-		/* The header has one row more. */
-		.speech:has(> :global([data-shelf]:not([hidden]))) {
-			max-height: calc(100svh - var(--above) - var(--place-top) - 6.5rem);
-		}
 	}
 	@media (max-width: 52rem) {
 		.speech {

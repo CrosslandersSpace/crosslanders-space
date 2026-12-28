@@ -28,6 +28,9 @@
 </div>
 
 <style>
+	.controls :is(button, select, input[type='range']) {
+		min-height: 2.75rem;
+	}
 	.controls :is(button, select) {
 		padding: 0.25rem 1rem;
 		border: 1px solid var(--control);
