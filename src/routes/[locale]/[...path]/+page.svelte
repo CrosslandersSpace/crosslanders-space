@@ -135,7 +135,7 @@
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
-			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
+			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
@@ -143,7 +143,7 @@
 		{:else if content.kind === 'guide'}
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}
-			<World {content} {here} language={text.language} {page} />
+			<World {content} dialogues={data.dialogues} {here} language={text.language} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />

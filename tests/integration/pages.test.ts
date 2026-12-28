@@ -33,6 +33,7 @@ import { createArticleSource, noArticles } from '../../src/lib/server/editorial/
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readFound } from '../../src/lib/server/found.ts';
+import { dialoguesFor, readDialogue } from '../../src/lib/server/read-model/dialogue.ts';
 import { readNames } from '../../src/lib/server/names.ts';
 import { readPieces } from '../../src/lib/server/pieces.ts';
 import { readThemes } from '../../src/lib/server/read-model/themes.ts';
@@ -301,6 +302,18 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+			for (const quest of [...projection.dialogues.map((d) => d.quest), '999999']) {
+				const read = await both(`dialogue ${quest} ${locale}`, (s) => readDialogue(s, quest, locale));
+				const of = (field: string | null) => withdrawn.some((w) => w.field === field && w.ref.type === 'quest' && w.ref.id === quest);
+				if (quest === '999999') expect(read).toBeNull();
+				else if (of(null) || of('dialogue')) expect(read).toBe('not_shown');
+				else expect(read).toMatchObject({ quest: { type: 'quest', id: quest } });
+				expect(JSON.stringify(read)).not.toContain('unavailable');
+				pages++;
+			}
+			const people = projection.entities.flatMap((e) => (e.type === 'character' ? [e.id] : [])).slice(0, 5);
+			for (const [view, all] of [['G03', quests.slice(0, 12)], ['G04', quests.slice(0, 12)], ['G05', people]] as const)
+				for (const id of all) await both(`leads to a dialogue ${view} ${id} ${locale}`, async (s) => dialoguesFor(s, await readPage(s, viewById(view), id, locale, 1, null)));
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type && !withdrawn.some((w) => w.field === null && w.ref.type === type && w.ref.id === e.id) ? e.id : [])).sort());
@@ -425,6 +438,8 @@ describe('what is withdrawn is in no page', () => {
 		await publish(projection);
 		const records = namedOnes(projection);
 		const texts = someTexts(projection, records);
+		const told = projection.dialogues.find((d) => !records.some((r) => r.ref.type === 'quest' && r.ref.id === d.quest));
+		if (told) texts.push(textOf('quest', told.quest, 'dialogue', null));
 		expect(records.length).toBeGreaterThan(5);
 		expect(texts.length).toBeGreaterThan(3);
 		await withdrawAll(db, texts);

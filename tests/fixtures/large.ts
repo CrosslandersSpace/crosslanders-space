@@ -113,6 +113,8 @@ export function whole(gameVersion: string): WebProjection {
 		templates: [],
 		labels: many(5, (i) => ({ label: 1 + i, locale: 'en' as const, text: `Rarity ${1 + i}` })),
 		kinds: [],
-		textStates: []
+		textStates: [],
+		dialogues: [],
+		dialogueTexts: []
 	};
 }

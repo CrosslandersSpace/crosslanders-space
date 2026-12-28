@@ -46,6 +46,7 @@ import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
+import { dialogues } from './dialogue-source.ts';
 import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
 import { seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
@@ -583,7 +584,8 @@ export const DATASETS = {
 	shops,
 	glossary,
 	...systemDatasets,
-	...guidanceDatasets
+	...guidanceDatasets,
+	dialogues
 };
 export type DatasetName = keyof typeof DATASETS;
 
@@ -598,7 +600,9 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	landmarks: GUIDANCE_SCHEMA,
 	tournaments: GUIDANCE_SCHEMA,
 	tutorials: GUIDANCE_SCHEMA,
-	announcements: GUIDANCE_SCHEMA
+	announcements: GUIDANCE_SCHEMA,
+	/** No schema of its own: it can be missing in a package of any. */
+	dialogues: Infinity
 };
 /**
  * The newest schema whose export was checked against these definitions. Since 58 the export has one new

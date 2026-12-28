@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { collectionPath, rolePath } from '../contracts/links.ts';
+	import { collectionPath, dialoguePath, rolePath } from '../contracts/links.ts';
 	import type { ReferenceCondition } from '../contracts/references.ts';
 	import type { ClaimState as State } from '../contracts/systems.ts';
 	import type { EntityRef } from '../contracts/web.ts';
@@ -17,10 +17,13 @@
 	let {
 		rows,
 		open = false,
+		dialogues = [],
 		page
 	}: {
 		rows: { ref: EntityRef; state?: State | null; condition?: ReferenceCondition | null; list?: number | null; part?: string | null }[];
 		open?: boolean;
+		/** Quests among them with a link to their dialogue too. */
+		dialogues?: string[];
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -44,6 +47,10 @@
 					<a href={ref.type === 'guild_role' ? rolePath(list, ref.id, page.locale) : collectionPath({ page: list, part }, ref.id, page.locale)}><WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
 				{:else}
 					<TargetLink target={{ state: 'resolved', ref }} {page} />
+				{/if}
+				{#if dialogues.includes(ref.id)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by dialoguePath -->
+					<a href={dialoguePath(ref.id, page.locale)}>({m.dialogue.ofQuest}<span class="raw">: <WordText {word} {page} /></span>)</a>
 				{/if}
 				{#if twin}{m.systems.numberHere(ref.id)}{/if}
 				{#if condition?.kind === 'choice'}

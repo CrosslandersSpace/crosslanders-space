@@ -3,6 +3,7 @@ import { lstat, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zstdDecompressSync } from 'node:zlib';
 import { isLocale, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import { DIALOGUE_TEXTS, dialogueTexts, type DialogueTextSource } from './dialogue-source.ts';
 import { count, ignored, int, key, list, nullable, object, oneOf, optional } from './decode.ts';
 import { Problems, Rejected } from './problems.ts';
 import { SEEN_DATASETS } from './seen.ts';
@@ -43,6 +44,8 @@ export type Package = {
 	manifest: Manifest;
 	source: Source;
 	texts: Map<Locale, SourceText[]>;
+	/** The texts of `source.dialogues`. */
+	dialogueTexts: Map<Locale, DialogueTextSource[]>;
 	/** Records per dataset as counted here, including datasets that are held. */
 	counts: Record<string, number>;
 };
@@ -69,7 +72,7 @@ export type Files = {
 };
 
 const SHA256 = /^[0-9a-f]{64}$/;
-const DATA_FILE = /^(data|localization)\/([A-Za-z0-9_-]+)\.jsonl\.zst$/;
+const DATA_FILE = /^(data|localization|dialogue_texts)\/([A-Za-z0-9_-]+)\.jsonl\.zst$/;
 const PLAIN_FILES = ['changes.jsonl', 'validation.json'];
 
 const manifestShape = object({
@@ -173,7 +176,7 @@ async function inventory(root: string): Promise<Map<string, number>> {
 		for (const name of await readdir(join(root, prefix))) {
 			const path = prefix ? `${prefix}/${name}` : name;
 			const info = await lstat(join(root, path));
-			if (info.isDirectory() && !prefix && (name === 'data' || name === 'localization'))
+			if (info.isDirectory() && !prefix && ['data', 'localization', 'dialogue_texts'].includes(name))
 				await visit(name);
 			else if (info.isFile()) found.set(path, info.size);
 			else throw new Rejected('unexpected_entry', 'package');
@@ -254,7 +257,7 @@ export async function readFiles(
 		const dataset = DATA_FILE.exec(file.path);
 		if (!dataset && !PLAIN_FILES.includes(file.path))
 			throw new Rejected('unexpected_file', 'manifest.files');
-		const expected = dataset && (dataset[1] === 'data' ? dataset[2] : `localization/${dataset[2]}`);
+		const expected = dataset && (dataset[1] === 'data' ? dataset[2] : `${dataset[1]}/${dataset[2]}`);
 		if ((file.dataset ?? null) !== expected) throw new Rejected('dataset_path_mismatch', 'manifest.files');
 		if (!found.has(file.path)) throw new Rejected('missing_file', file.path);
 	}
@@ -321,10 +324,12 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 	const { manifest, validation } = files;
 	const source = Object.fromEntries(Object.keys(DATASETS).map((k) => [k, []])) as unknown as Source;
 	const texts = new Map<Locale, SourceText[]>();
+	const dialogue = new Map<Locale, DialogueTextSource[]>();
 	const counts: Record<string, number> = {};
 	for (const [dataset, data] of [...files.data, ...(files.changes ? [['changes', files.changes] as const] : [])]) {
 		const isChanges = data === files.changes;
-		const locale = dataset.startsWith('localization/') ? dataset.slice(13) : null;
+		const ofDialogue = dataset.startsWith(DIALOGUE_TEXTS);
+		const locale = ofDialogue || dataset.startsWith('localization/') ? dataset.slice(dataset.indexOf('/') + 1) : null;
 		const name = !isChanges && locale === null && Object.hasOwn(DATASETS, dataset) ? (dataset as DatasetName) : null;
 		if (locale !== null && !isLocale(locale)) problems.hold('unknown_locale', dataset);
 		if (!isChanges && locale === null && name === null) problems.hold('unknown_dataset', dataset);
@@ -339,6 +344,10 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 			if (name !== null) {
 				const record = DATASETS[name](value, name, at);
 				identity = recordKey(name, record);
+				rows.push(record);
+			} else if (ofDialogue) {
+				const record = dialogueTexts(value, 'dialogue_texts', at);
+				identity = String(record.id);
 				rows.push(record);
 			} else if (locale !== null) {
 				const record = localization(value, 'localization', at);
@@ -360,6 +369,7 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 		}
 		counts[dataset] = records;
 		if (name !== null) (source as Record<string, unknown[]>)[name] = rows;
+		else if (isLocale(locale) && ofDialogue) dialogue.set(locale, rows as DialogueTextSource[]);
 		else if (isLocale(locale)) texts.set(locale, rows as SourceText[]);
 	}
 
@@ -372,6 +382,9 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 		// Valid as a file, but losing a whole dataset needs a person to look at it.
 		if (counts[name] === 0) problems.hold('empty_dataset', name);
 	}
+	// One without the other says nothing.
+	if (files.expected.has('dialogues') !== [...files.expected.keys()].some((d) => d.startsWith(DIALOGUE_TEXTS)))
+		throw new Rejected('missing_dataset', files.expected.has('dialogues') ? 'dialogue_texts' : 'dialogues');
 	// The pages say "not given" for these. Whoever loads the package has to know that it is all of them.
 	for (const where of problems.absent)
 		if (!/^(manifest|localization)\b/.test(where)) problems.warn('field_in_no_record', where);
@@ -401,5 +414,5 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 			throw new Rejected('observation_count_mismatch', 'validation.json');
 	}
 
-	return { manifest, source, texts, counts };
+	return { manifest, source, texts, dialogueTexts: dialogue, counts };
 }

@@ -10,6 +10,7 @@
 	/* The edge of a field or a button. */
 	--control: #767676;
 	--button: #efefef;
+	--mark: #ffe08a;
 	font-family: system-ui, sans-serif;
 	line-height: 1.6;
 	color: var(--text);
@@ -24,6 +25,7 @@
 		--page: #151922;
 		--control: #8a93a6;
 		--button: #2a3140;
+		--mark: #5c4a10;
 	}
 }
 * {
@@ -217,6 +219,34 @@ tbody th {
 }
 td {
 	font-variant-numeric: tabular-nums;
+}
+/* Original lines of a dialogue. The edge tells them from the words of this site. */
+.talk {
+	list-style-type: '';
+	margin: 0;
+	padding: 0;
+}
+.talk ul {
+	padding-inline-start: 1rem;
+}
+.talk li {
+	margin-block: 0.75rem;
+}
+.talk .said {
+	border-inline-start: 3px solid var(--link);
+	padding-inline-start: 0.75rem;
+}
+.talk .said > strong {
+	display: block;
+	font-size: 0.875rem;
+}
+.talk .said:target {
+	outline: 3px solid var(--link);
+	outline-offset: 4px;
+}
+mark {
+	color: var(--text);
+	background: var(--mark);
 }
 /* The line breaks of the game's own text. */
 .template {

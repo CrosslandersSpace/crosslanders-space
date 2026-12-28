@@ -36,5 +36,18 @@ export function plainText(text: string, locale: Locale): string {
 	return text.replace(INPUT_ICON, BUTTON_MARKER[locale]).replace(new RegExp(ELEMENT, 'g'), '').trim();
 }
 
+/** The same for a text that is read line by line: a picture and the symbol of a button leave a mark of their own. */
+export function markupPieces(text: string): (string | { is: 'button' | 'picture' })[] {
+	const pieces: (string | { is: 'button' | 'picture' })[] = [];
+	let end = 0;
+	for (const found of text.matchAll(new RegExp(`${INPUT_ICON.source}|${ELEMENT.source}`, 'gi'))) {
+		pieces.push(text.slice(end, found.index));
+		if (new RegExp(INPUT_ICON.source, 'i').test(found[0])) pieces.push({ is: 'button' });
+		else if (/^<img\b/i.test(found[0])) pieces.push({ is: 'picture' });
+		end = found.index + found[0].length;
+	}
+	return [...pieces, text.slice(end)];
+}
+
 /** A damaged element can stay in a text. Then the text must not be shown. */
 export const hasClientMarkup = (text: string) => CLIENT_PATH.test(text) || ELEMENT.test(text) || INPUT_ICON_BEGUN.test(text);

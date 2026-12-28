@@ -3,6 +3,7 @@
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness, systemParts } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
+	import { dialoguePath } from '../contracts/links.ts';
 	import type { ItemLinks } from '../contracts/item-links.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
@@ -53,6 +54,7 @@
 		keep = '',
 		levels,
 		levelLinks = [],
+		dialogues,
 		page
 	}: {
 		entity: PageEntity;
@@ -61,6 +63,8 @@
 		keep?: string;
 		levels?: Snippet;
 		levelLinks?: (readonly [id: string, title: string, there: boolean])[];
+		/** Of the quests here those whose dialogue can be read. */
+		dialogues: string[];
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -435,6 +439,12 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
+	{#if dialogues.includes(entity.id)}
+		<h2>{m.dialogue.title}</h2>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by dialoguePath -->
+		<p class="links"><a href={dialoguePath(entity.id, page.locale)}>{m.dialogue.read}</a></p>
+		<p class="note">{m.dialogue.readNote}</p>
+	{/if}
 	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<QuestConnections quest={entity} {pages} {heading} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
@@ -515,7 +525,7 @@
 {/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
-	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
+	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
 {/if}
 {#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
 {#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}

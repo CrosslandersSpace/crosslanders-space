@@ -34,7 +34,9 @@ export function sourceWithout(projection: WebProjection, subjects: Subject[]): P
 		...projection,
 		...withoutWithdrawn({ entities: entities.filter((e) => !gone.has(entityKey(e))), shops }, records),
 		texts: projection.texts.filter((t) => !isGone(t)),
-		templates: projection.templates.filter((t) => !isGone(t))
+		templates: projection.templates.filter((t) => !isGone(t)),
+		dialogues: withoutWithdrawn(conceal(projection.dialogues), records).filter(
+			(d) => !isGone({ ref: { type: 'quest', id: d.quest }, field: 'dialogue', part: null }))
 	};
 	const memory = createMemorySource(left);
 	const known = new Map(left.entities.map((e) => [entityKey(e), e]));
@@ -53,6 +55,9 @@ export function sourceWithout(projection: WebProjection, subjects: Subject[]): P
 		progressionRecords: memory.progressionRecords, errandOutline: memory.errandOutline, errands: memory.errands,
 		systemItems: memory.systemItems, systemsOf: memory.systemsOf, sales: memory.sales, outline: memory.outline,
 		things: memory.things, allNames: memory.allNames, holders: memory.holders, held: memory.held, shopOutline: memory.shopOutline, collectionOutline: memory.collectionOutline, shops: memory.shops,
+		withDialogue: memory.withDialogue,
+		dialogue: async (quest, locale) =>
+			(await memory.dialogue(quest, locale)) ?? (projection.dialogues.some((d) => d.quest === quest) ? 'not_shown' : null),
 		notShown: async (ref) => gone.has(entityKey(ref)) && projection.entities.some((e) => entityKey(e) === entityKey(ref)),
 		words: async (wanted, locale) => ({
 			...(await memory.words(wanted, locale)),

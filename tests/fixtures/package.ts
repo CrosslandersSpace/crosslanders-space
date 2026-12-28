@@ -309,7 +309,7 @@ export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<
 	};
 	const records: Record<string, number> = {};
 	for (const [dataset, rows] of Object.entries(f.datasets)) {
-		const path = dataset.startsWith('localization/') ? dataset : `data/${dataset}`;
+		const path = dataset.includes('/') ? dataset : `data/${dataset}`;
 		add(`${path}.jsonl.zst`, zstdCompressSync(jsonl(rows)), { dataset, records: rows.length });
 		records[dataset] = rows.length;
 	}

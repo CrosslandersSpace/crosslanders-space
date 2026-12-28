@@ -25,6 +25,8 @@ import type {
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
+import type { DialogueTextSource } from './dialogue-source.ts';
+import { projectDialogues } from './dialogue.ts';
 import { projectGuidance } from './guidance.ts';
 import { itemLinksReader } from './item-links.ts';
 import { addLore } from './lore.ts';
@@ -162,7 +164,8 @@ type TextTarget = { ref: EntityRef; part: TextRow['part'] };
 export function project(
 	source: Source,
 	texts: Map<Locale, SourceText[]>,
-	problems: Problems
+	problems: Problems,
+	dialogueTexts: Map<Locale, DialogueTextSource[]> = new Map()
 ): {
 	projection: Omit<WebProjection, 'release'>;
 	/** Localization keys that are unfinished in all languages. */
@@ -235,6 +238,8 @@ export function project(
 	};
 
 	const refs = namedReader(byIdState, problems, (speaker) => wordRef(`speakers|${speaker}`));
+
+	const dialogue = projectDialogues(source.quests, refs.speaker, (speaker) => wordRef(`speakers|${speaker}`));
 
 	const linked = ({
 		reference_state: state,
@@ -852,6 +857,9 @@ export function project(
 		}))
 	}));
 
+	// Before the texts: the words for the speakers are labels.
+	const dialogues = source.dialogues.map((own) => dialogue.of(own));
+
 	// Texts: internal keys are replaced by the public owner, or the text is withheld.
 	const owners = new Map<string, TextTarget[]>();
 	const own = (dataset: string, id: string, ref: EntityRef, part: TextRow['part'] = null) => {
@@ -1036,13 +1044,15 @@ export function project(
 		if (owner) owner.withheld = [...(owner.withheld ?? []), field].sort();
 	}
 
+	const dialogueRows = dialogue.texts(dialogueTexts, { internalKeys, unfinishedKeys }, withhold, problems);
+
 	const unused = new Set(rewardTables.keys());
 	for (const q of source.quests) for (const name of q.reward_tables) unused.delete(name);
 	for (const p of source.progressions)
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates, dialogues, dialogueTexts: dialogueRows },
 		unfinishedKeys: unfinishedKeys.size,
 		internalKeys: internalKeys.size,
 		withheldTexts,

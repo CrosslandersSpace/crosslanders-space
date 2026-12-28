@@ -7,6 +7,7 @@ import type {
 	WebProjection
 } from '../../contracts/web.ts';
 import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
+import { sampleDialogues, sampleDialogueTexts } from './sample-dialogues.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
 import { sampleItemTexts, withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
@@ -348,6 +349,8 @@ const records: WebProjection = {
 		...sampleItemTexts
 	],
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
-	textStates: []
+	textStates: [],
+	dialogues: sampleDialogues,
+	dialogueTexts: sampleDialogueTexts
 };
 export const sample: WebProjection = { ...records, entities: withFacts(records.entities) };
