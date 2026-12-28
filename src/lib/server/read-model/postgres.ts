@@ -16,6 +16,7 @@ import {
 	type QuestOutline,
 	type Window
 } from './source.ts';
+import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
@@ -153,8 +154,21 @@ const DETAIL = {
 	quest: `jsonb_build_object('type', 'quest', ${LINKS}, 'rest', e.payload - 'objectives', 'objectives', ${GOALS})`
 };
 
-/** Rows of a table with the texts of entities: each in the first language of $5 that it has. */
-const ownTexts = (table: string, column: string) => `(
+const WANTED_TEXTS = 'unnest($2::text[], $3::text[], $4::boolean[]) w (type, id, own)';
+/** All texts of the entities that a page is about, each in the first language of $5 that it has. */
+const textsIn = (table: string, column: string) => `
+	select x.entity_type, x.entity_id, x.field, x.part_kind, x.part_position, x.locale, x.${column}
+	from ${WANTED_TEXTS}
+	-- Entity by entity: as a plain join the planner reads the texts of the whole release.
+	cross join lateral (
+		select distinct on (t.part_kind, t.part_position, t.field) t.*
+		from game.${table} t
+		where t.release_id = $1 and t.entity_type = w.type and t.entity_id = w.id
+			and t.locale = any ($5::text[])
+		order by t.part_kind, t.part_position, t.field, array_position($5::text[], t.locale::text)
+	) x
+	where w.own`;
+const textRows = (column: string, from: string) => `(
 	select ${array(
 		`jsonb_build_object('ref', ${refOf('x')}, 'field', x.field, '${column}', x.${column},
 			'part', case when x.part_kind is not null
@@ -162,16 +176,25 @@ const ownTexts = (table: string, column: string) => `(
 			'fallback', nullif(x.locale::text, ($5::text[])[1]))`,
 		'x.entity_id'
 	)}
-	from unnest($2::text[], $3::text[], $4::boolean[]) w (type, id, own)
-	-- Entity by entity: as a plain join the planner reads the texts of the whole release.
-	cross join lateral (
-		select distinct on (t.part_kind, t.part_position, t.field) t.*
-		from game.${table} t
-		where t.release_id = $1 and t.entity_type = w.type and t.entity_id = w.id
-			and t.locale = any ($5::text[]) and (w.own or (t.field = 'name' and t.part_kind is null))
-		order by t.part_kind, t.part_position, t.field, array_position($5::text[], t.locale::text)
-	) x
+	from (${from}) x
 )`;
+/*
+ * Of what is only mentioned the name is enough. The search has every name ready in the language of the reader: one
+ * row instead of one for each language.
+ */
+const OWN_TEXTS = textRows('text', `
+	select n.entity_type, n.entity_id, 'name' as field, null as part_kind, null::integer as part_position, n.written_in as locale, n.name as text
+	from ${WANTED_TEXTS}
+	-- Entity by entity here too, whatever the planner takes the number of them to be.
+	cross join lateral (
+		select s.* from game.search_entry s
+		where s.release_id = $1 and s.locale = ($5::text[])[1] and s.entity_type = w.type and s.entity_id = w.id offset 0
+	) n
+	where not w.own
+	union all
+	${textsIn('localized_text', 'text')}`);
+/** A name has no gaps, so that of something mentioned is never among them. */
+const OWN_TEMPLATES = textRows('segments', textsIn('text_template', 'segments'));
 const listTexts = (table: string, column: string, name: string, wanted: string) => `(
 	select ${array(
 		`jsonb_build_object('${name}', x.${column}, 'text', x.text, 'fallback', nullif(x.locale::text, ($5::text[])[1]))`,
@@ -185,8 +208,8 @@ const listTexts = (table: string, column: string, name: string, wanted: string) 
 	) x
 )`;
 const WORDS = `jsonb_build_object(
-	'texts', ${ownTexts('localized_text', 'text')},
-	'templates', ${ownTexts('text_template', 'segments')},
+	'texts', ${OWN_TEXTS},
+	'templates', ${OWN_TEMPLATES},
 	'labels', ${listTexts('label', 'label', 'label', '$6::integer[]')},
 	'kinds', ${listTexts('quest_kind', 'quest_kind', 'questKind', '$7::text[]')},
 	'withheld', (
@@ -463,16 +486,24 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			),
 		count: async (type) =>
 			(await ask<number>('count(*)', 'from game.entity where release_id = $1 and entity_type = $2', [type]))!,
-		things: (type) =>
+		things: async (type) =>
+			(
+				await list<{ id: string; emote: boolean; kinds: Category['kind'][]; labels: number[] }>(
+					`jsonb_build_object('id', e.entity_id, 'emote', coalesce(e.systems ? 'emote', false),
+						'kinds', ${type === 'item' ? `jsonb_path_query_array(c.own, '$[*] ? (exists (@.label.label)).kind')` : `'[]'::jsonb`},
+						'labels', ${type === 'item' ? `jsonb_path_query_array(c.own, '$[*].label.label')` : `'[]'::jsonb`})`,
+					'e.position',
+					// `offset 0`: the list is taken out of the record once and not for each use.
+					`from game.entity e cross join lateral (select e.payload -> 'classification' as own offset 0) c
+					where e.release_id = $1 and e.entity_type = $2`,
+					[type]
+				)
+			).map(({ id: thing, emote, kinds, labels }) => ({ id: thing, emote, classes: kinds.map((kind, i) => ({ kind, label: labels[i]! })) })),
+		itemMethods: () =>
 			list(
-				`jsonb_build_object('id', e.entity_id, 'emote', coalesce(e.systems ? 'emote', false), 'classes', (
-					select ${array(`jsonb_build_object('kind', c.value -> 'kind', 'label', c.value #> '{label,label}')`, 'c.n')}
-					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
-					where c.value #> '{label,label}' is not null
-				))`,
+				`jsonb_build_object('id', e.entity_id, 'methods', jsonb_path_query_array(e.payload -> 'acquisition', '$[*].method'))`,
 				'e.position',
-				'from game.entity e where e.release_id = $1 and e.entity_type = $2',
-				[type]
+				`from game.entity e where e.release_id = $1 and e.entity_type = 'item'`
 			),
 		questOutline: async () => (outlines().quests ??= (await ask<QuestOutline>(QUEST_OUTLINE))!),
 		records: (type, offset, limit) => recordsOf(type, offset, limit),

@@ -139,6 +139,8 @@ export interface PageSource {
 	count(type: EntityRef['type']): Promise<number>;
 	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
+	/** How each item can be had, one method for each way that is known: also of those without a name. */
+	itemMethods(): Promise<{ id: string; methods: ResultFacts['methods'] }[]>;
 	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
 	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
 	/** The same object for all requests of a release: never change it. */

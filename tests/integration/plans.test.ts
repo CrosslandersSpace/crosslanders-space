@@ -144,6 +144,8 @@ describe('a large release', () => {
 				expect(texts).toHaveLength(mentioned - withheld.length);
 			});
 			expect(wholeTables(found), `${mentioned}: ${outline(found)}`).toEqual([]);
+			// One row for each name, not one for each language of it.
+			expect(indexes(found)).toContain('search_entry_pkey');
 		}
 	}, 60_000);
 
