@@ -69,7 +69,7 @@
 	{#each places as { id, title, who, hi, asks = [], folk, doors, near } (id)}
 		<section {id} class="place" tabindex="-1" aria-labelledby="{id}-title">
 			{#if near.length > 0}<img class="near" src={near.at(-1)!.path} srcset={srcset(near)} sizes="max(100vw, 178vh)" width={near.at(-1)!.width} height={near.at(-1)!.height} alt="" loading="lazy" />{/if}
-			<h2 id="{id}-title">{title[l]}</h2>
+			<h2 id="{id}-title" class="raw">{title[l]}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
 			<a class="back" href="#island" aria-label={m.waystation.back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 12 10 18 4 20 6 14 12 20 18 18 20 12 14 6 20 4 18 10 12 4 6z" /></svg></a>
 			<div class="speech">
@@ -183,13 +183,6 @@
 	}
 	.waystation:global([data-alive]) .near {
 		display: none;
-	}
-	h2 {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
 	}
 	.back {
 		position: absolute;
@@ -316,6 +309,7 @@
 		text-align: center;
 	}
 	.swap button {
+		flex: none;
 		width: 3rem;
 		height: 3rem;
 		border: 0;
@@ -445,6 +439,11 @@
 		}
 		.says p {
 			font-size: 1.05rem;
+		}
+		.asks {
+			max-height: 33svh;
+			overflow-y: auto;
+			padding-block-end: 0.2rem;
 		}
 		.asks a {
 			padding: 0.3rem 0.8rem;
