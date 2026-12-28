@@ -9,6 +9,7 @@ import { NAMED_AS, type EntityRef, type Slot, type Tags, type Target, type WebEn
  * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
  * `festival_quest`: as the festival that it is likely for;
  * `quest_counterpart`: as what an objective is done with; `quest_handed_out`: as what an objective may hand out;
+ * `goal_contribution`: as what counts for a shared goal; `goal_reward`: as a reward of a shared goal or a bounty;
  * `unlock`: as what can be used only when that item is unlocked;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
@@ -28,6 +29,8 @@ export const REFERENCE_KINDS = [
 	'offering',
 	'harvest',
 	'tournament',
+	'goal_contribution',
+	'goal_reward',
 	'collection',
 	'collection_reward',
 	'guild_role',
@@ -133,6 +136,11 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			claimed(e.rewards, (places) => places.flatMap((p) => p.rewards ?? []).map((slot) => (slot.kind === 'target' ? slot.target : null)), (t, state) =>
 				add('tournament', t, ['item'], { state })
 			);
+		} else if (e.type === 'shared_goal' || e.type === 'bounty') {
+			const direct = (slots: (Slot | null)[]) => slots.map((slot) => (slot?.kind === 'target' && !slot.conditional ? slot.target : null));
+			if (e.type === 'shared_goal')
+				claimed(e.contribution, (c) => direct([c.condition, c.second]), (t, state) => add('goal_contribution', t, ['item'], { state }));
+			claimed(e.rewards, direct, (t, state) => add('goal_reward', t, ['item'], { state }));
 		} else if (e.type === 'collection') {
 			const listPosition = collections++;
 			for (const target of e.items ?? []) add('collection', target, ['item'], { listPosition });

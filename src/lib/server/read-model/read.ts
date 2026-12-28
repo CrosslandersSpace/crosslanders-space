@@ -185,18 +185,18 @@ export type ListedCollection = WebCollection & { parts: ListedCollection[]; open
 export type ListRecord = ListedCollection | ShownProgression | WebRecipe | ListedShop;
 
 /** What the ID in the address of a detail page stands for. */
-const DETAILS: Partial<Record<View['id'], EntityType>> = {
-	G02: 'quest',
-	G03: 'quest',
-	G04: 'quest',
-	G05: 'character',
-	G07: 'recipe',
-	G10: 'tournament',
-	G11: 'landmark',
-	G13: 'tutorial',
-	G15: 'announcement',
-	I01V: 'item',
-	I02V: 'item'
+const DETAILS: Partial<Record<View['id'], readonly EntityType[]>> = {
+	G02: ['quest'],
+	G03: ['quest'],
+	G04: ['quest'],
+	G05: ['character'],
+	G07: ['recipe'],
+	G10: ['tournament', 'shared_goal', 'bounty'],
+	G11: ['landmark'],
+	G13: ['tutorial'],
+	G15: ['announcement'],
+	I01V: ['item'],
+	I02V: ['item']
 };
 /** Lists with a source so far; the items are in item-page.ts, the quests in quest-list.ts. The other views say that nothing is connected. */
 const LINKS: Partial<Record<View['id'], EntityType>> = {
@@ -216,13 +216,13 @@ export async function textsOf(source: PageSource, content: unknown, own: EntityR
 
 /** Whether the address is one of a record that an operator has withdrawn. Asked when there is no page. */
 export async function isNotShown(source: PageSource, view: View['id'], entityId: string): Promise<boolean> {
-	const type = DETAILS[view];
-	return type !== undefined && source.notShown({ type, id: entityId });
+	for (const type of DETAILS[view] ?? []) if (await source.notShown({ type, id: entityId })) return true;
+	return false;
 }
 
 /** A quest has one page: the errands' if it is in an errand list, otherwise the quests'. */
 export async function viewOf(source: PageSource, view: View['id'], entityId: string): Promise<View['id']> {
-	if (DETAILS[view] !== 'quest') return view;
+	if (!DETAILS[view]?.includes('quest')) return view;
 	const [quest] = await source.facts([{ type: 'quest', id: entityId }]);
 	return quest ? (quest.errand ? 'G04' : 'G03') : view;
 }
@@ -243,13 +243,17 @@ export async function namesPage(
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
 	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
+/** `types`: what the ID can stand for. No two types share one. */
 async function readEntity(
 	source: PageSource,
-	ref: EntityRef,
+	types: readonly EntityType[],
+	id: string,
 	locale: Locale,
 	page: number,
 	list: string | null
 ): Promise<PageContent | null> {
+	const refs = types.map((type): EntityRef => ({ type, id }));
+	const ref = refs[0]!;
 	let entity: PageEntity | null | undefined;
 	let given: GivenQuests | null = null;
 	let progressions: ShownProgression[] = [];
@@ -265,7 +269,7 @@ async function readEntity(
 					: characterPage(found, window);
 	} else {
 		if (list !== null || page !== 1) return null;
-		const [found] = await source.entities([ref]);
+		const [found] = await source.entities(refs);
 		entity = found as Exclude<WebEntity, WithDetail> | undefined;
 	}
 	if (!entity) return null;
@@ -391,8 +395,8 @@ export async function readPage(
 	read: ReadFilter = NO_FILTER
 ): Promise<PageContent | null> {
 	if (entityId !== null) {
-		const type = DETAILS[view.id];
-		return type ? readEntity(source, { type, id: entityId }, locale, page, list) : null;
+		const types = DETAILS[view.id];
+		return types ? readEntity(source, types, entityId, locale, page, list) : null;
 	}
 	if (view.id === 'G06') return readShops(source, locale, page, list, read);
 

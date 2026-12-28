@@ -1,4 +1,5 @@
 import { NO_TEXT, type Deal, type FilteredList } from '../../filters.ts';
+import { ACTIVITY_PARTS } from '../../contracts/recorded.ts';
 import type { Relation } from './outline.ts';
 
 /*
@@ -149,6 +150,14 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			`select ${word('emote_kind', `'music'`)} where jsonb_path_exists(e.payload, '$.systems.emote[*].motion ? (@.music == true)')`
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.systems ? 'emote'`,
+		order: 'e.position'
+	},
+	events: {
+		row: row(
+			'e.entity_id',
+			ACTIVITY_PARTS.map((part) => `select ${word('event_part', `'${part}'`)} as mark where jsonb_path_exists(e.payload, '$.activity.${part}.value ? (@ != null)')`)
+		),
+		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'announcement' and jsonb_typeof(e.payload -> 'activity') = 'object'`,
 		order: 'e.position'
 	},
 	tournaments: unmarked('tournament'),

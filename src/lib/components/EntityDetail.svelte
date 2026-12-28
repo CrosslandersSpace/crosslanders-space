@@ -19,8 +19,10 @@
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import GiftReactions from './GiftReactions.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
+	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 		import ItemSystems from './ItemSystems.svelte';
@@ -41,6 +43,7 @@
 	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
+	import SellMenu from './SellMenu.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -391,6 +394,7 @@
 		<Slots slots={one} {page} />
 		{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
 	{/each}
+	{#if entity.sellMenu}<SellMenu menu={entity.sellMenu} {page} />{/if}
 	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->
 	{#if entity.systems}<ItemSystems systems={entity.systems} seen={entity} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 	<ItemMarks item={entity} {page} />
@@ -415,7 +419,7 @@
 		</li>
 		{#if entity.memberGate}
 			<li>
-				{m.recorded.member}: {entity.memberGate.value ? `${m.recorded.memberGate[entity.memberGate.value]}${m.systems.space}${m.recorded.memberOpen}` : ''}
+				{m.recorded.member}: {entity.memberGate.value ? m.recorded.memberGate[entity.memberGate.value] : ''}
 				<ClaimState claim={entity.memberGate} {page} />
 			</li>
 		{/if}
@@ -501,6 +505,7 @@
 			[given?.key ?? '', m.givenQuests, given !== null && given.total + given.withheld > 0],
 			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
 			['part-gifts', m.gifts, hasGifts],
+			['part-gift-words', m.listed.giftReactions, !!entity.giftReactions],
 			['part-gift-xp', m.details.giftXp, !!entity.giftXp],
 			...levelLinks,
 			['part-relations', m.lore.relations, (entity.relations ?? []).length > 0],
@@ -547,10 +552,12 @@
 			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{/each}
+	{#if entity.giftReactions}<h2 id="part-gift-words">{m.listed.giftReactions}</h2><GiftReactions claim={entity.giftReactions} {page} />{/if}
 	{#if entity.giftXp}<GiftXp claim={entity.giftXp} {page} />{/if}
 	{@render levels?.()}
 	<CharacterRelations character={entity} {page} />
 {/if}
+{#if entity.type === 'item' || entity.type === 'quest' || entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />

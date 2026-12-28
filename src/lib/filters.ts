@@ -25,7 +25,8 @@ export const WAYS = {
 	tournaments: ['name', 'reward', 'reward_condition'],
 	landmarks: ['name'],
 	emotes: ['name'],
-	/** These have no names. */
+	/** These have no names of their own that a search knows. */
+	events: [],
 	tutorials: []
 } as const;
 export type FilteredList = keyof typeof WAYS;
@@ -67,6 +68,7 @@ export const GROUPS = [
 	'method',
 	'emote_kind',
 	'input',
+	'event_part',
 	...CLASSIFICATION_KINDS
 ] as const;
 export type Group = (typeof GROUPS)[number];

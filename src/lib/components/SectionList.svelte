@@ -3,6 +3,8 @@
 	import { hasGaps, roleArgs } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
+	import EventList from './EventList.svelte';
+	import ListedList from './ListedList.svelte';
 	import CurrencyRow from './CurrencyRow.svelte';
 	import GoodsList from './GoodsList.svelte';
 	import GuidanceList from './GuidanceList.svelte';
@@ -27,6 +29,13 @@
 		emotes: 'emote',
 		mounts: 'mount',
 		roles: null,
+		events: null,
+		shared_goals: null,
+		bounties: null,
+		signs: null,
+		chat_expressions: null,
+		controls: null,
+		settings: null,
 		tournaments: null,
 		landmarks: null,
 		tutorials: null,
@@ -110,6 +119,10 @@
 {#if leftOut}<p class="note">{m.withoutLine(m.acquisition)}</p>{/if}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
+{:else if content.section === 'events'}
+	<EventList events={content.events} {page} />
+{:else if 'listed' in content}
+	<ListedList section={content.section} records={content.listed} {page} />
 {:else if content.section === 'goods'}
 	<GoodsList goods={content.goods} filter={content.filter!} {page} />
 {:else if content.section === 'currencies'}
