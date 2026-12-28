@@ -112,11 +112,10 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 		await tab.open('data:text/html,');
 		// The module needs nothing from others but types.
 		const code = stripTypeScriptTypes(await readFile('src/lib/songs/engine.ts', 'utf8'));
-		// The second part has 14 equal notes at once: no song of the game has more, over all of its parts.
 		// The note ends at 1.5 s. Its level goes down for `release` and follows for 6 times `ease`: silence from 1.9 s.
-		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peak: number; left: number }>(`(async () => {
+		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peaks: number[]; bent: number; left: number }>(`(async () => {
 			const { Band, songOf } = await (async (source) => { const address = URL.createObjectURL(new Blob([source], { type: 'text/javascript' })); return import(address); })(${JSON.stringify(code)});
-			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, { part: 'bass', notes: Array.from({ length: 14 }, () => [0, 300, 45]).flat() }] };
+			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, ...[40, 14, 2, 1].map((n) => ({ part: 'bass', notes: Array.from({ length: n }, () => [0, 300, 45]).flat() }))] };
 			const settings = { version: 1, kind: 'waves', range: [36, 84], filters: [], waves: [{ times: 1, gain: 1, shape: [[1, 0]] }], attack: 0.01, decay: 0.1, hold: 0.6, release: 0.1, fall: 1, ease: 0.05, gain: 1 };
 			const draw = async (which) => {
 				const ctx = new OfflineAudioContext(1, 4 * 48000, 48000);
@@ -131,13 +130,18 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			let rises = 0;
 			for (let i = 0.7 * 48000; i < 1.2 * 48000; i++) if (data[i - 1] < 0 && data[i] >= 0) rises++;
 			const most = (from, to) => data.subarray(from * 48000, to * 48000).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
-			return { first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.95, 4), left, peak: (await draw(1)).data.reduce((a, x) => Math.max(a, Math.abs(x)), 0) };
+			const [forty, fourteen, two, one] = [await draw(1), await draw(2), await draw(3), await draw(4)].map((d) => d.data);
+			const bent = two.reduce((a, x, i) => Math.max(a, Math.abs(x - 2 * one[i])), 0);
+			return { bent, first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.95, 4), left, peaks: [forty, fourteen].map((d) => d.reduce((a, x) => Math.max(a, Math.abs(x)), 0)) };
 		})()`);
 		expect(Math.abs(heard.first - 0.5)).toBeLessThan(0.02);
 		expect(Math.abs(heard.pitch - 440)).toBeLessThanOrEqual(2);
 		expect(heard.low).toBeGreaterThan(0.05);
 		expect([heard.after, heard.left]).toEqual([0, 0]);
-		expect(heard.peak).toBeLessThan(1);
+		// 40 equal notes at once, and 14: no song of the game has more, over all of its parts.
+		for (const peak of heard.peaks) expect(peak).toBeLessThan(1);
+		// Below the limit two notes are twice one note.
+		expect(heard.bent).toBeLessThan(1e-5);
 		await tab.close();
 	});
 });

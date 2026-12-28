@@ -4,7 +4,7 @@ import { indexOf, problemOfLine } from '../../src/lib/contracts/assets.ts';
 import { isInstrument, isScore, type Score } from '../../src/lib/contracts/songs.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { clockOf, foldInto, lateness, levelAt, levels, songOf, zoneOf } from '../../src/lib/songs/engine.ts';
+import { clockOf, foldInto, lateness, levelAt, levels, limit, songOf, zoneOf } from '../../src/lib/songs/engine.ts';
 import { clockText } from '../../src/lib/songs/words.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { readForPlayer } from '../../src/lib/server/assets/songs.ts';
@@ -152,6 +152,23 @@ describe('the level of a wave', () => {
 		expect([0, 0.005, 0.01].map((at) => levelAt(line, at))).toEqual([0.6, expect.closeTo(0.8, 6), 1]);
 	});
 	it('of a note shorter than the way up does not reach the top', () => expect(Math.max(...levels(shape, 0.005, 0).map((p) => p[1]))).toBeCloseTo(0.5, 6));
+});
+
+describe('the limit of the sum of all parts', () => {
+	const curve = [...limit()];
+	const middle = (curve.length - 1) / 2;
+	const sums = curve.map((_, i) => ((i - middle) / middle) * 4);
+	it('leaves alone what is below it', () => {
+		const low = sums.flatMap((sum, i) => (Math.abs(sum) <= 0.9 ? [curve[i]! - sum] : []));
+		expect(low.length).toBeGreaterThan(500);
+		expect(Math.max(...low.map(Math.abs))).toBeLessThan(1e-7);
+	});
+	it('never gives out full scale, never less for more, and has no corner', () => {
+		expect(Math.max(...curve.map(Math.abs))).toBeLessThan(1);
+		const steps = curve.slice(1).map((y, i) => y - curve[i]!);
+		expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+		expect(Math.max(...steps.slice(1).map((s, i) => Math.abs(s - steps[i]!)))).toBeLessThan(steps[middle]! / 20);
+	});
 });
 
 describe('a file of sounds', () => {
