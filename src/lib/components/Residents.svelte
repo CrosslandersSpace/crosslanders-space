@@ -63,9 +63,11 @@
 	img {
 		display: block;
 		width: 100%;
-		height: 6rem;
-		object-fit: contain;
-		object-position: bottom;
+		height: auto;
+		/* Drawn to the upper edge: some are cut off there. */
+		aspect-ratio: 2;
+		object-fit: cover;
+		object-position: top;
 	}
 	span {
 		padding: 0.6rem 0.5rem;
