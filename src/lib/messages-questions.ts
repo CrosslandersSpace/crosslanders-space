@@ -1,7 +1,7 @@
 import type { QuestionTopic } from './contracts/articles.ts';
 
 /** Around the questions and answers. The questions of this site are articles; there are no words of players yet. */
-type QuestionMessages = Record<'title' | 'lead' | 'ours' | 'oursNote' | 'topics' | 'source' | 'none' | 'players' | 'playersClosed' | 'playersWhy' | 'playersApart', string> & { topic: Record<QuestionTopic, string> };
+type QuestionMessages = Record<'title' | 'lead' | 'ours' | 'oursNote' | 'topics' | 'source' | 'none' | 'players' | 'playersClosed' | 'playersWhy' | 'playersApart' | 'shelfLoading' | 'shelfFailed' | 'byUs' | 'whole', string> & { topic: Record<QuestionTopic, string> };
 export const questionsEn: QuestionMessages = {
 	title: 'Questions and answers',
 	lead: 'What many ask, answered from the data of the game.',
@@ -14,6 +14,10 @@ export const questionsEn: QuestionMessages = {
 	playersClosed: 'Not open yet',
 	playersWhy: 'Asking and answering needs accounts and rules for living together. Neither is decided yet, so nothing can be sent here, and there are no questions of players.',
 	playersApart: 'When it opens, the words of players will stand here, apart from the answers of this site.',
+	shelfLoading: 'Getting the questions…',
+	shelfFailed: 'The questions could not be loaded. The page of all questions may still work.',
+	byUs: 'Written by this site from the data of the game.',
+	whole: 'What it is based on',
 	topic: {
 		moving: 'Getting around',
 		storm: 'Storms',
@@ -37,6 +41,10 @@ export const questionsJa: QuestionMessages = {
 	playersClosed: 'まだ開いていません',
 	playersWhy: '質問や回答の投稿には、アカウントと利用のきまりが必要です。どちらもまだ決まっていないため、今は投稿できず、プレイヤーの質問もありません。',
 	playersApart: '開いたときは、このサイトの解説とは分けて、ここにプレイヤーの言葉が並びます。',
+	shelfLoading: '質問を集めています…',
+	shelfFailed: '質問を読み込めませんでした。下のリンクから質問広場のページを開けます。',
+	byUs: 'ゲームのデータをもとに、このサイトが書いた答えです。',
+	whole: 'もとにした情報を見る',
 	topic: {
 		moving: '移動とスタミナ',
 		storm: '嵐',

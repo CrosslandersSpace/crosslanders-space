@@ -29,7 +29,7 @@
 		<p data-part="off">{t.off}</p>
 		<button type="button" data-part="open" hidden>{t.open}</button>
 		<p data-part="status" role="status"></p>
-		<SongControls {page} />
+		<SongControls m={page.m} />
 	{:else}
 		<p>{t.silent}</p>
 	{/if}

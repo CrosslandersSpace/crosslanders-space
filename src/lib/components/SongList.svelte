@@ -105,7 +105,7 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the script gives it the address of the song -->
 				<p class="now"><a data-part="name" href={here}>{m.title}</a></p>
 				<p data-part="status" role="status"></p>
-				<SongControls brief {page} />
+				<SongControls brief m={page.m} />
 			</section>
 		</template>
 		<details class="sure">
