@@ -74,13 +74,14 @@ export function addLore(rows: Row[], quests: { connections?: QuestConnectionsSou
 	const shown = shownByQuests(entities);
 	/** An export without this one kind of relation says nothing about it. */
 	const knowsLookalike = rows.some((r) => r.relations?.some((o) => o.spoiler !== undefined));
-	const isShown = (kind: LoreRelation['kind'], self: string, who: string | null, id: number) => {
+	/** `unsaid`: nothing speaks against it, and the page of the quest does not say it. */
+	const shownAs = (kind: LoreRelation['kind'], self: string, who: string | null, id: number): 'said' | 'unsaid' | null => {
 		const quest = shown.get(String(id));
-		if (!quest) return false;
-		if (kind === 'level_quest') return who !== null && quest.giver === who && quest.levelsOf.has(self);
-		if (quest.giver !== self) return false;
-		if (who === null) return kind === 'speaks' && quest.unknownSpeaker;
-		return (kind === 'speaks' ? quest.speakers : quest.aims).has(who);
+		if (!quest) return null;
+		if (kind === 'level_quest') return who !== null && quest.giver === who && quest.levelsOf.has(self) ? 'said' : null;
+		if (quest.giver !== self) return null;
+		const said = who === null ? kind === 'speaks' && quest.unknownSpeaker : (kind === 'speaks' ? quest.speakers : quest.aims).has(who);
+		return said ? 'said' : 'unsaid';
 	};
 	const relations = (self: string, all: NonNullable<Row['relations']>): Pick<Required<CharacterLore>, 'relations' | 'sameName'> & Pick<CharacterLore, 'lookalike'> => {
 		const where = 'characters[].relations[]';
@@ -121,12 +122,16 @@ export function addLore(rows: Row[], quests: { connections?: QuestConnectionsSou
 			if (!read.value) continue;
 			const kind = KINDS[relation];
 			const { who, quests: list } = read.value;
-			const known = list.filter((q) => isShown(kind, self, characterOf(who), q.quest_id));
+			// Whom an objective names beside its own aim, like the one who gets something, is in no record of a quest. It can be
+			// shown if the export says whether it tells what happens.
+			const as = list.map((q) => shownAs(kind, self, characterOf(who), q.quest_id));
+			const known = list.filter((_, i) => as[i] === 'said' || (as[i] === 'unsaid' && spoiler !== null));
 			if (known.length < list.length) problems.warn('relation_not_on_quest_page', where);
 			if (known.length === 0) continue;
 			const group = found.get(kind) ?? { kind, others: [], withoutId: 0 };
 			found.set(kind, group);
 			if (spoiler) group.spoiler = true;
+			if (spoiler !== null && as.includes('unsaid')) group.unsaid = true;
 			if (who.state === 'resolved') group.others.push({ who, quests: known.map((q) => target('resolved', q.quest_id, where, 'quest')) });
 			else group.withoutId++;
 		}

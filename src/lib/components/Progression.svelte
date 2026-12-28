@@ -8,6 +8,7 @@
 	import { seenOf } from '../seen.ts';
 	import type { FestivalQuest } from '../server/read-model/source.ts';
 	import BeaconStates from './BeaconStates.svelte';
+	import BuildingLimits from './BuildingLimits.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -146,6 +147,7 @@
 	<p class="note">{m.recorded.festivalQuestsNote}</p>
 	<FestivalQuests quests={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ...q, state: null } : q))} {page} />
 {/if}
+{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
 {#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}
 {#if aims.length > 0}

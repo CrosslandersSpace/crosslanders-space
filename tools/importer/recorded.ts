@@ -3,6 +3,7 @@ import type { StateTexts } from '../../src/lib/contracts/details.ts';
 import type {
 	Activity,
 	BeaconStates,
+	BuildingLimits,
 	CheckedLimit,
 	FactText,
 	FestivalPeriod,
@@ -11,6 +12,7 @@ import type {
 	MemberGate,
 	ProgressionFacts,
 	RoleItems,
+	SellMenu,
 	SpecialActivity,
 	Variant
 } from '../../src/lib/contracts/recorded.ts';
@@ -47,7 +49,7 @@ export type KnownItemFacts = Record<Exclude<keyof ItemFactsSource, 'max_stack_me
 type OfLimit = { max_stack: number | null; config_names: string[] };
 
 export function recordedReader(resolver: Resolver) {
-	const { claim, neverConfirmed, given } = claimReader(resolver);
+	const { claim, neverConfirmed, given, tagsOf } = claimReader(resolver);
 	const { target } = resolver;
 
 	const never = (raw: Raw, fields: unknown[], where: string): Claim<never> => {
@@ -109,6 +111,19 @@ export function recordedReader(resolver: Resolver) {
 				return { settings: c.config_items, claim: claim(c, [c.marks], where, () => given(c.marks, where)), ...(giftMenu !== null && { giftMenu }) };
 			})
 		),
+		...later('sellMenu', known.sell_menu, raw.sell_menu, (all) =>
+			all.map((c): Variant<SellMenu> => {
+				const where = 'items[].sell_menu[]';
+				return {
+					settings: c.config_items,
+					claim: claim(c, [c.listed, c.after_unlock, c.unlock_of], where, () => {
+						if (c.unlock_of !== null && c.after_unlock === null) throw new Rejected('value_contradicts_its_state', where);
+						const unlock = c.after_unlock && { of: c.unlock_of, item: target(c.after_unlock.reference_state, c.after_unlock.item_id, where, 'item') };
+						return { listed: given(c.listed, where), unlock };
+					})
+				};
+			})
+		),
 		...later('cooperation', known.cooperation, raw.cooperation, (all) =>
 			all.map((c): Variant<'cooperative_source'> => {
 				const where = 'items[].cooperation[]';
@@ -136,7 +151,8 @@ export function recordedReader(resolver: Resolver) {
 		raw: ProgressionFactsSource,
 		known: Record<keyof ProgressionFactsSource, boolean>,
 		texts: StateTexts | null | undefined,
-		words: (key: string) => LabelRef
+		words: (key: string) => LabelRef,
+		phrase: (key: string) => LabelRef
 	): ProgressionFacts => ({
 		...later('beaconStates', known.beacon_states, raw.beacon_states, (own): BeaconStates => {
 			const where = 'progressions[].beacon_states';
@@ -153,6 +169,24 @@ export function recordedReader(resolver: Resolver) {
 					return { title, body, shownIn: s.shown_in.map(({ list, level }) => ({ list, level })) };
 				})
 			);
+		}),
+		...later('buildingLimits', known.building_limits, raw.building_limits, (own): BuildingLimits => {
+			const where = 'progressions[].building_limits';
+			return claim(own, [own.area, own.managed, own.limits], where, () => ({
+				area: given(own.area, where),
+				counted: given(own.managed, where).map((c) => tagsOf(c.tag_refs, where)),
+				limits: given(own.limits, where).map((l) => {
+					// A number holds until the next level that is named, so each has to be higher than the one before.
+					if (l.levels.length === 0 || l.levels.some((s, i) => i > 0 && (s.from_level <= l.levels[i - 1]!.from_level || s.number <= l.levels[i - 1]!.number)))
+						throw new Rejected('value_contradicts_its_state', where);
+					return {
+						tags: tagsOf(l.tag_refs, where),
+						levels: l.levels.map((s) => ({ from: s.from_level, number: s.number })),
+						full: textOf(l.none_remaining, where, phrase),
+						texts: distinct([l.placement, l.storage].map((t) => textOf(t, where, phrase)))
+					};
+				})
+			}));
 		}),
 		...later('friendLevels', known.friend_levels, raw.friend_levels, (own): Claim<true> => {
 			const where = 'progressions[].friend_levels';

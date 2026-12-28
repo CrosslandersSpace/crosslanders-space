@@ -4,7 +4,7 @@
  * and says nothing about this one. That is no "no": an item without a mark is not said to be tradable or not.
  */
 import type { Claim } from './systems.ts';
-import type { LabelRef, Target } from './web.ts';
+import type { LabelRef, Tags, Target } from './web.ts';
 
 /** `settings`: for how many settings of the item this holds. Settings of one item can differ, and none is the main one. */
 export type Variant<T> = { settings: number; claim: Claim<T> };
@@ -29,6 +29,10 @@ export type CheckedLimit = {
 	/** It is about some of the settings of the item only. Of the others nothing is known. */
 	partly?: true;
 };
+/** What has to be unlocked before the menu lists an item, where the thing that does it has no name here. */
+export const SALE_UNLOCKS = ['materials', 'clothes'] as const;
+/** What the menu of the client for selling does with it. No price, and nothing about the server. */
+export type SellMenu = { listed: boolean; unlock: { of: (typeof SALE_UNLOCKS)[number] | null; item: Target } | null };
 export type ItemFacts = {
 	/** Absent: nobody knows whether `maxStack` is the size of one stack or the most a player can hold. It says nothing about another item. */
 	checkedLimit?: CheckedLimit[];
@@ -39,6 +43,8 @@ export type ItemFacts = {
 	 * says what can be traded. It says nothing about selling it, and nothing about limits of the server.
 	 */
 	tradeMarks?: (Variant<(typeof TRADE_MARKS)[number][]> & { giftMenu?: boolean })[] | null;
+	/** null: also of an item without a price, as the menu is only read for those with one. */
+	sellMenu?: Variant<SellMenu>[] | null;
 	/** What the mark does is not known. */
 	cooperation?: Variant<(typeof COOPERATION_MARKS)[number]>[] | null;
 	/** Only of a resource: when it is there again. No export has a value. */
@@ -53,10 +59,22 @@ export type ItemFacts = {
 export type ShownIn = { list: number | null; level: number };
 /** The states that these texts name, each once. None is said to be the one that holds now. */
 export type BeaconStates = Claim<{ title: LabelRef | null; body: LabelRef | null; shownIn: ShownIn[] }[]>;
+export const BUILDING_AREAS = ['house', 'waystation'] as const;
+/**
+ * How many things of a kind the client says there can be. `counted`: conditions of which one has to be met, or a thing
+ * does not count at all. `levels`: only those that raise the number, which holds until the next one. `full` and `texts`:
+ * what the game says then. What the server refuses is not known.
+ */
+export type BuildingLimits = Claim<{
+	area: (typeof BUILDING_AREAS)[number];
+	counted: Tags[];
+	limits: { tags: Tags; levels: { from: number; number: number }[]; full: LabelRef; texts: LabelRef[] }[];
+}>;
 export type ProgressionFacts = {
 	beaconStates?: BeaconStates | null;
 	/** That its levels and points are those of a friendship. Whose friendship, and what a point counts, is not known. */
 	friendLevels?: Claim<true> | null;
+	buildingLimits?: BuildingLimits | null;
 };
 
 /** `numbers`: there are some beside the items, and nobody could say what they mean. */

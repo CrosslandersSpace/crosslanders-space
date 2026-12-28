@@ -1,7 +1,7 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
-import { LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
+import { BUILDING_AREAS, LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, MEMBER_GATES, PERIOD_SOURCES, SALE_UNLOCKS, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
 import { count, flag, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
-import { claimed, itemRef, referenceState } from './claim-source.ts';
+import { claimed, itemRef, referenceState, thing } from './claim-source.ts';
 import { Rejected } from './problems.ts';
 
 /** What no file has said so far. A value there is news, so it holds the package. */
@@ -48,6 +48,7 @@ export const itemFacts = {
 	purchase_condition: variants({ condition: nothing }),
 	/** `gift_menu`: null if the program was not read. Absent in older exports. */
 	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))), gift_menu: optional(nullable(flag)) }),
+	sell_menu: variants({ listed: nullable(flag), after_unlock: nullable(itemRef), unlock_of: nullable(oneOf(SALE_UNLOCKS)) }),
 	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) }),
 	/** Fields of the config item, with the key of the text. The words themselves are texts of the glossary. */
 	how_to_use: optional(nullable(list(claimed({ config_items: count, text_key: nullable(key), reference_state: oneOf(['resolved', 'unavailable']) })))),
@@ -55,7 +56,25 @@ export const itemFacts = {
 };
 export const respawn = variants({ interval: nothing });
 
+const selected = exactly({ tag_refs: thing.tag_refs });
 export const progressionFacts = {
+	building_limits: optional(
+		claimed({
+			area: nullable(oneOf(BUILDING_AREAS)),
+			managed: nullable(list(selected)),
+			limits: nullable(
+				list(
+					exactly({
+						tag_refs: thing.tag_refs,
+						levels: list(exactly({ from_level: count, number: count })),
+						none_remaining: textRef,
+						placement: textRef,
+						storage: textRef
+					})
+				)
+			)
+		})
+	),
 	beacon_states: optional(
 		claimed({
 			states: nullable(

@@ -158,6 +158,14 @@ describe('a character', () => {
 		const byTag = await load((d) => Object.assign(d.characters![0]!, { person: side('I30.02', true), spirit: side('I30.03') }));
 		expect(get(byTag.projection, '21').nature).toEqual({ state: 'conflict', value: 'person_by_tag', reasons: ['person_and_spirit_both_stated'] });
 	});
+	it('has whom an objective names beside its aim, which the quest itself does not say', async () => {
+		const { projection, report } = await load();
+		expect(get(projection, '21').relations[1]).toEqual({ kind: 'aim', others: [{ who: to('character', '22'), quests: [to('quest', '31')] }], withoutId: 0, spoiler: true, unsaid: true });
+		expect(report.issues.map((i) => i.code)).not.toContain('relation_not_on_quest_page');
+		// Not if the quest is of somebody else.
+		const other = await load((d) => d.characters![1]!.relations = [d.characters![0]!.relations.find((r: { relation: string }) => r.relation === 'target_in_quest_of')]);
+		expect(other.report.issues).toContainEqual(expect.objectContaining({ code: 'relation_not_on_quest_page', count: 1 }));
+	});
 	it('has a figure like it apart from its relations', async () => {
 		const { projection } = await load();
 		expect(get(projection, '21').lookalike).toEqual({ state: 'candidate', value: [to('quest', '31')], reasons: ['same_name_key_identity_not_stated'] });
@@ -183,5 +191,34 @@ describe('an item', () => {
 		const { projection, report } = await load((d) => (d.items![0]!.inferred_from_game = [inferred({ what: 'level_points', meaning: null })]));
 		expect(get(projection, '11')).not.toHaveProperty('inferredFromGame');
 		expect(report.issues).toContainEqual(expect.objectContaining({ level: 'warning', code: 'inference_not_shown' }));
+	});
+});
+
+describe('what the game client does', () => {
+	it('with an item in the menu for selling is kept for each setting', async () => {
+		const { projection } = await load();
+		const says = (settings: number, unlock: object | null) => ({ settings, claim: { state: 'confirmed_source', value: { listed: true, unlock }, reasons: [] } });
+		expect(get(projection, '11').sellMenu).toEqual([says(2, null), says(1, { of: 'materials', item: { state: 'unavailable' } })]);
+		expect(get(projection, '12').sellMenu).toBeNull();
+	});
+	it('with too many things has the numbers by level and its words, a number of the game as a gap', async () => {
+		const { projection } = await load();
+		const { state, value } = get(projection, '51').buildingLimits;
+		expect([state, value.area, value.counted.length]).toEqual(['confirmed_source', 'house', 1]);
+		const [limit] = value.limits;
+		expect(limit).toMatchObject({ tags: [{ role: 'no', state: 'resolved' }], levels: [{ from: 1, number: 40 }, { from: 3, number: 50 }] });
+		const textsOf = (l: { label: number }) => projection!.labels.filter((r) => r.label === l.label && r.locale === 'en').map((r) => r.text);
+		expect(textsOf(limit.full)).toEqual(['No more kites']);
+		expect(limit.texts).toHaveLength(1);
+		expect(textsOf(limit.texts[0])[0]).toMatch(/^Only .* kites fit\.$/);
+		expect(JSON.stringify(projection)).not.toContain('IntCap');
+	});
+	it.each<[string, (d: Fixture['datasets']) => void]>([
+		['an unlock of nothing', (d) => (d.items![0]!.sell_menu[1].after_unlock = null)],
+		['levels that go down', (d) => d.progressions![0]!.building_limits.limits[0].levels.reverse()],
+		['a limit without a number', (d) => (d.progressions![0]!.building_limits.limits[0].levels = [])]
+	])('is not taken with %s', async (_, change) => {
+		const { report } = await load(change);
+		expect(report.issues).toContainEqual(expect.objectContaining({ level: 'rejected', code: 'value_contradicts_its_state' }));
 	});
 });

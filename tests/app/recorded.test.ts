@@ -37,12 +37,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
 	});
 	it('says what the menu for gifts offers, and that selling is open', async () => {
-		const page = (giftMenu: boolean) =>
+		const page = (giftMenu: boolean, sold = false) =>
 			main(
 				`/${locale}/items/2`,
 				changed((copy) => {
 					const value: ('tradable' | 'not_tradable')[] = [giftMenu ? 'tradable' : 'not_tradable'];
-					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') {
+						e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+						if (!sold) e.sellMenu = null;
+					}
 				})
 			);
 		expect(line((await page(false)).lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.not_tradable} – ${r.giftMenu.notOffered}`);
@@ -50,6 +53,10 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(line(lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.tradable} – ${r.giftMenu.offered}`);
 		expect(text).toContain(r.saleOpen);
 		expect(text).not.toContain(r.tradeOpen);
+		// What the menu for selling does was read: only the server stays open.
+		const inMenu = (await page(true, true)).text;
+		expect(inMenu).toContain(r.saleServerOpen);
+		expect(inMenu).not.toContain(r.saleOpen);
 		// Of the settings of the other item the program was not read.
 		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.saleOpen);
 	});

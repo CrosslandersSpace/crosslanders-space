@@ -32,7 +32,7 @@
 {#if relations.length > 0}
 	<h2 id="part-relations">{m.relations}</h2>
 	<p class="note">{m.relationsNote}</p>
-	{#each relations as { kind, others, withoutId, spoiler } (kind)}
+	{#each relations as { kind, others, withoutId, spoiler, unsaid } (kind)}
 		<h3>{m.relation[kind]} <Digits text={`(${others.length + withoutId})`} {page} /></h3>
 		{#if spoiler && others.length > 0}
 			<!-- Its title says what is in it, and the reader decides. -->
@@ -47,6 +47,7 @@
 				{@render list(others.slice(LIMIT), others)}
 			</details>
 		{/if}
+		{#if unsaid}<p class="note">{m.unsaid}</p>{/if}
 		{#if withoutId > 0}<p class="unknown">{m.withoutId(withoutId)}</p>{/if}
 	{/each}
 {/if}

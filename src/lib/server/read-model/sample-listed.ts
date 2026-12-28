@@ -1,4 +1,5 @@
 import type { ListedEntity } from '../../contracts/listed.ts';
+import { NAME_GAP } from '../../contracts/name-gap.ts';
 import type { EntityRef, LabelRef, LabelRow, Slot, Target, TextRow } from '../../contracts/web.ts';
 
 /** Invented, like everything in `sample.ts`. */
@@ -101,5 +102,7 @@ export const sampleListedLabels: LabelRow[] = [
 	...label(69, 'A stone! For me?', '石!私に?'),
 	...label(70, 'It is warm.', 'あたたかい。'),
 	...label(71, 'Upper Mill', '上の水車小屋'),
-	...label(72, 'Sample shown word', 'サンプルの表示語')
+	...label(72, 'Sample shown word', 'サンプルの表示語'),
+	...label(74, 'No room for samples', 'サンプルを置く場所がありません'),
+	...label(75, `Only ${NAME_GAP.en} samples fit in here.`, `置けるサンプルは${NAME_GAP.ja}個までです。`)
 ];

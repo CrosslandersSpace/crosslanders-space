@@ -53,6 +53,10 @@ const FACTS: Record<string, object> = {
 		]
 	},
 	'2': {
+		sellMenu: [
+			{ settings: 1, claim: { state: 'confirmed_source', value: { listed: true, unlock: null }, reasons: [] } },
+			{ settings: 1, claim: { state: 'confirmed_source', value: { listed: true, unlock: { of: 'materials', item: { state: 'unavailable' } } }, reasons: [] } }
+		],
 		purchaseCondition: [{ state: 'unknown', value: null, reasons: ['no_condition_field_in_purchase_options', 'rest_of_config_not_understood'] }],
 		moreSources: [{ state: 'not_observed', value: null, reasons: ['world_object_without_item_category'] }]
 	},
@@ -86,7 +90,21 @@ const FACTS: Record<string, object> = {
 			reasons: ['selection_rule_not_in_config']
 		}
 	},
-	'10': { friendLevels: { state: 'candidate', value: true, reasons: ['between_players_not_stated'] } },
+	'10': {
+		friendLevels: { state: 'candidate', value: true, reasons: ['between_players_not_stated'] },
+		buildingLimits: {
+			state: 'confirmed_source',
+			value: {
+				area: 'house',
+				counted: [[{ role: 'all', state: 'resolved', label: 2 }]],
+				limits: [
+					{ tags: [{ role: 'no', state: 'resolved', label: 2 }], levels: [1, 2, 3, 4, 5, 6, 7].map((from) => ({ from, number: from * 50 })), full: { state: 'resolved', label: 74 }, texts: [{ state: 'resolved', label: 75 }] },
+					{ tags: [{ role: 'all', state: 'resolved', label: 2 }], levels: [{ from: 1, number: 12 }], full: { state: 'resolved', label: 74 }, texts: [{ state: 'unavailable' }] }
+				]
+			},
+			reasons: []
+		}
+	},
 	'13': {
 		items: {
 			state: 'candidate',
@@ -128,11 +146,11 @@ const FACTS: Record<string, object> = {
 	}
 };
 const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
-	item: ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
+	item: ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'sellMenu', 'cooperation', 'moreSources', 'moreUses'],
 	recipe: ['stations'],
 	character: ['nature', 'relations', 'sameName', 'lookalike', 'giftReactions'],
 	quest: ['memberGate', 'specialActivity'],
-	progression: ['beaconStates', 'friendLevels'],
+	progression: ['beaconStates', 'friendLevels', 'buildingLimits'],
 	guild_role: ['items'],
 	landmark: ['found', 'nameCount', 'placeNames'],
 	tournament: ['activity'],

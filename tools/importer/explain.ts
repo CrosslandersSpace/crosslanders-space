@@ -34,7 +34,7 @@ export const EXPLAINED: Record<string, string> = {
 	missing_locale: 'No texts in this language. The pages use another one and say so.',
 	objective_names_more: 'An objective names more things than one. The page shows the first, or says that the target is not confirmed.',
 	progression_does_not_name_character: 'The two do not name each other. Shown as the person states it.',
-	relation_not_on_quest_page: 'A relation of two characters says more than the page of the quest does. It is left out.',
+	relation_not_on_quest_page: 'A relation of two characters says more than the page of the quest does, and the export does not say whether it tells what happens, or the quest is of somebody else. It is left out.',
 	release_key_missing: 'The package names no release key. Its fingerprint takes that place.',
 	schema_newer_than_verified: 'Nobody has compared an export of this schema with the importer yet. Look for what is new in it.',
 	source_reports_unresolved_references: 'The builder of the export could not find everything that is named.',

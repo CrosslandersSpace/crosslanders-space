@@ -152,7 +152,8 @@ const PHRASES: Record<string, RegExp> = {
 	signs: /^text_\d+$/,
 	chat_expressions: /^text_\d+$/,
 	characters: /^gift_reaction_\d+$/,
-	landmarks: /^place_name_\d+$/
+	landmarks: /^place_name_\d+$/,
+	progressions: /^building_limit_\d+_(?:none_remaining|placement|storage)$/
 };
 
 /** What such a text is known by here. No tag has a name of this form. null: it is a text of another kind. */
@@ -516,12 +517,13 @@ export function project(
 	const knownOfItems = {
 		purchase_condition: fieldOf(source.items, 'purchase_condition'),
 		trade_marks: fieldOf(source.items, 'trade_marks'),
+		sell_menu: fieldOf(source.items, 'sell_menu'),
 		cooperation: fieldOf(source.items, 'cooperation'),
 		how_to_use: fieldOf(source.items, 'how_to_use'),
 		inspect_texts: fieldOf(source.items, 'inspect_texts'),
 		respawn: fieldOf(source.resources, 'respawn')
 	};
-	const knownOfProgressions = { beacon_states: fieldOf(source.progressions, 'beacon_states'), friend_levels: fieldOf(source.progressions, 'friend_levels') };
+	const knownOfProgressions = { beacon_states: fieldOf(source.progressions, 'beacon_states'), friend_levels: fieldOf(source.progressions, 'friend_levels'), building_limits: fieldOf(source.progressions, 'building_limits') };
 	const hasMemberGate = fieldOf(source.quests, 'member_gate');
 	const hasEvent = fieldOf(source.quests, 'event');
 	const festivalIds = new Set(source.festivals.map((f) => f.progression_id));
@@ -827,7 +829,7 @@ export function project(
 			progressionKind: progressionKind(p),
 			character,
 			...(p.status_messages !== undefined && { stateTexts: stateTexts ?? null }),
-			...recorded.progression(p, knownOfProgressions, stateTexts, (key) => wordRef(`state|${key}`)),
+			...recorded.progression(p, knownOfProgressions, stateTexts, (key) => wordRef(`state|${key}`), phrase),
 			...(p.holder_refs && { holders: refs.holders(p.holder_refs, character) ?? [] }),
 			levels: p.levels.map((l) => ({
 				level: l.level,

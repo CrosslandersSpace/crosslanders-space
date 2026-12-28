@@ -80,6 +80,8 @@ const WORDS = new Set<string>([
 	...recorded.LIMIT_MEANINGS,
 	...recorded.LIMIT_REASONS,
 	...recorded.TRADE_MARKS,
+	...recorded.SALE_UNLOCKS,
+	...recorded.BUILDING_AREAS,
 	...seen.SEEN_WHAT,
 	...seen.SEEN_STATES,
 	...seen.DISCOVERED_BY,

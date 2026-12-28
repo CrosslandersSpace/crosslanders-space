@@ -24,6 +24,7 @@ const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
 
 describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const m = MESSAGES[locale];
+	const r = m.recorded;
 	const at = (path: string) => `/${locale}/guide/${path}`;
 
 	it('goals say what counts and lead to their own pages', async () => {
@@ -96,6 +97,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			person.relations = [{ kind: 'aim', others: [{ who: { state: 'resolved', ref: { type: 'character', id: '3' } }, quests: [] }], withoutId: 0, spoiler: true }];
 		});
 		expect((await main(at('people/3'), spoiled)).folded.filter((t) => t.startsWith(m.listed.mayTell))).toHaveLength(1);
+	});
+	it('an item says what the menu for selling does, and that it is no price', async () => {
+		const { text } = await main(`/${locale}/items/2`);
+		for (const words of [r.sellMenu.listed, r.sellMenu.after.materials, r.sellMenu.differs, r.sellMenu.open]) expect(text).toContain(words);
+		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.sellMenu.open);
+	});
+	it('a home has its limits by level, many of them folded', async () => {
+		const { text, folded } = await main(at('activities'));
+		for (const words of [r.limits.house, r.limitsNote, r.limitFrom(1, 12)]) expect(text).toContain(words);
+		expect(folded.find((t) => t.startsWith(r.limitSpan(50, 350)))).toContain(r.limitFrom(7, 350));
 	});
 	it('both sides of a contradiction are shown', async () => {
 		const both = changed((copy) => {

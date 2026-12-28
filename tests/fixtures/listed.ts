@@ -113,6 +113,21 @@ export function withListed(f: Fixture): void {
 	delete d.tutorials![0]!.activity;
 	Object.assign(d.landmarks![0]!.place, { name_count: 2, names: ['IntPlaceOne', 'IntPlaceTwo'].map(textRef) });
 	Object.assign(d.items![1]!, { shown_terms: ['int_tag'], series_term: 'int_tag' });
+	const menu = (listed: boolean, unlock_of: string | null): Row =>
+		claim('confirmed_source', { listed, after_unlock: unlock_of && { item_id: null, reference_state: 'unavailable' }, unlock_of }, [], 'resolved');
+	d.items![0]!.sell_menu = [{ config_items: 2, ...menu(true, null) }, { config_items: 1, ...menu(true, 'materials') }];
+	const tagged = (role: string) => ({ tag_refs: [{ role, tag: 'int_tag', reference_state: 'resolved' }] });
+	const words = { none_remaining: textRef('IntFull'), placement: textRef('IntOnly'), storage: textRef('IntOnly') };
+	d.progressions![0]!.building_limits = claim(
+		'confirmed_source',
+		{
+			area: 'house',
+			managed: [tagged('all')],
+			limits: [{ ...tagged('no'), levels: [{ from_level: 1, number: 40 }, { from_level: 3, number: 50 }], ...words }]
+		},
+		[],
+		'resolved'
+	);
 	const person = d.characters![0]!;
 	person.gift_reactions = claim(
 		'confirmed_source',
@@ -159,6 +174,10 @@ export function withListed(f: Fixture): void {
 		row('characters', 21, 'gift_reaction_0', 'IntThanks', 'A stone! For me?'),
 		row('characters', 21, 'gift_reaction_1', 'IntWarm', 'It is warm.'),
 		row('characters', 21, 'gift_reaction_2', 'IntHello', 'Hello there!'),
+		...(['none_remaining', 'placement', 'storage'] as const).map((part) => ({
+			...row('progressions', 0, `building_limit_0_${part}`, part === 'none_remaining' ? 'IntFull' : 'IntOnly', part === 'none_remaining' ? 'No more kites' : 'Only {IntCap} kites fit.'),
+			id: 'int_progression'
+		})),
 		row('landmarks', 81, 'place_name_0', 'IntPlaceOne', 'Upper Mill'),
 		row('landmarks', 81, 'place_name_1', 'IntPlaceTwo', 'Lower Mill')
 	);

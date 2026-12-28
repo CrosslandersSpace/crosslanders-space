@@ -22,12 +22,14 @@ export type Nature = Claim<(typeof NATURES)[number] | (typeof BOTH_SIDES)[number
 export const LORE_RELATIONS = ['speaks', 'aim', 'level_quest'] as const;
 export type LoreRelation = {
 	kind: (typeof LORE_RELATIONS)[number];
-	/** Each with the quests that show it. The page of every such quest shows the same. */
+	/** Each with the quests that show it. */
 	others: { who: Target; quests: Target[] }[];
 	/** Others that have no ID. Only their number is known. */
 	withoutId: number;
 	/** It can tell what happens in a story. Absent also if the export does not say. */
 	spoiler?: true;
+	/** The page of some of the quests does not name them: the export says it here alone. */
+	unsaid?: true;
 };
 
 /**

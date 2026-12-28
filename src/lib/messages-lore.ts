@@ -16,6 +16,7 @@ export const loreEn = {
 	/** Above quests that name a figure with the same name and look. */
 	lookalike: 'Quests with a figure of the same name and look',
 	lookalikeNote: 'An objective of these quests names it. Whether it is this character is not stated.',
+	unsaid: 'The pages of some of these quests do not name them.',
 	withoutId: (n: number) => `Others that are ${statesEn.unknown}: ${n}`,
 	sameName: (n: number) => (n === 1 ? '1 other character on this site has the same name.' : `${n} other characters on this site have the same name.`)
 };
@@ -33,6 +34,7 @@ export const loreJa: typeof loreEn = {
 	},
 	lookalike: '同じ名称と外見の相手が出てくるクエスト',
 	lookalikeNote: 'これらのクエストの目標に指定されています。この人物と同じかどうかは記載がありません。',
+	unsaid: '一部のクエストのページには、相手の記載がありません。',
 	withoutId: (n) => `ほかに${statesJa.unknown}の相手: ${n}`,
 	sameName: (n) => `このサイトには、同じ名称の人物や精霊がほかに${n}件あります。`
 };

@@ -40,6 +40,7 @@
 	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
+	import SellMenu from './SellMenu.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -375,6 +376,7 @@
 		<Slots slots={one} {page} />
 		{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
 	{/each}
+	{#if entity.sellMenu}<SellMenu menu={entity.sellMenu} {page} />{/if}
 	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->
 	{#if entity.systems}<ItemSystems systems={entity.systems} seen={entity} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 	<ItemMarks item={entity} {page} />
