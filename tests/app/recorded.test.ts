@@ -1,5 +1,6 @@
 /** The facts that exports got last, on their pages. */
 import { describe, expect, it } from 'vitest';
+import type { Quantity } from '../../src/lib/contracts/web.ts';
 import type { CheckedLimit, SeenLimit } from '../../src/lib/contracts/recorded.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { placesInLists } from '../../src/lib/state-texts.ts';
@@ -67,6 +68,22 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(m.countsTo(1, false));
 		expect(text).toContain(m.countsTo(3, true));
 		expect(m.countsTo(1, false)).not.toBe(m.countsTo(1, true));
+	});
+	it('says once that the game files state no number for what a photo shows', async () => {
+		const page = async (quantity: Quantity) => {
+			const reader = changed((copy) => {
+				for (const e of copy.entities)
+					if (e.type === 'quest' && e.id === '5')
+						e.objectives = [{ ...e.objectives[0]!, numbers: [{ slot: 'quantity', subject: 0, quantity, unit: 'not_applicable' }], required: { value: 1, basis: 'client' } }];
+			});
+			return (await main(`/${locale}/guide/quests/5`, reader)).lines;
+		};
+		const number = `${m.valueSlot.quantity}:`;
+		const open = await page({ state: 'not_given' });
+		expect(open).toContain(m.countsTo(1, false));
+		expect(open.filter((l) => l.startsWith(number))).toEqual([]);
+		// A number of the files stays.
+		expect((await page({ state: 'given', value: 2 })).filter((l) => l.startsWith(number))).toHaveLength(1);
 	});
 	it('an item has the words of the game about using it and looking at it, each once', async () => {
 		const { text, lines } = await main(`/${locale}/items/1`);

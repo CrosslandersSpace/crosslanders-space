@@ -267,7 +267,7 @@ const en = {
 	photoSubject: (n: number) => `Photo subject ${n}`,
 	unitUnknown: 'unit not confirmed',
 	/** `files`: whether the game files state the number, or only the program takes it. */
-	countsTo: (n: number, files: boolean) => `The quest log counts to ${n} (${statesEn.program}).${files ? '' : ' The game files state no number.'}`,
+	countsTo: (n: number, files: boolean) => `The quest log counts to ${n} (${statesEn.program}).${files ? ' The game files state this number.' : ' The game files state no number.'}`,
 	objectiveOpen: 'Only confirmed conditions are listed. There may be more.',
 	objectiveNothingMark: 'no further condition confirmed',
 	objectiveNothing: `No further condition confirmed. ${statesEn.notNone}`,
@@ -611,7 +611,7 @@ const ja: Messages = {
 	oneOf: 'いずれか',
 	photoSubject: (n) => `被写体${n}`,
 	unitUnknown: '単位は未確認',
-	countsTo: (n, files) => `クエストログでは${n}まで数えます(${statesJa.program})。${files ? '' : 'ゲームデータに数の記載はありません。'}`,
+	countsTo: (n, files) => `クエストログでは${n}まで数えます(${statesJa.program})。${files ? 'この数はゲームデータに記載されています。' : 'ゲームデータに数の記載はありません。'}`,
 	objectiveOpen: '確認できた条件だけを示しています。ほかにも条件があるかもしれません。',
 	objectiveNothingMark: 'ほかの条件は未確認',
 	objectiveNothing: `ほかの条件は未確認です。${statesJa.notNone}`,

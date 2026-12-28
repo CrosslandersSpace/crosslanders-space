@@ -23,7 +23,14 @@
 	const required = $derived(
 		objective.required && !(objective.quantity?.state === 'given' && objective.quantity.value === objective.required.value) ? objective.required : null
 	);
-	const groups = $derived(objectiveLines(objective));
+	/** That the files state no number for a thing is said behind the number that the client takes. */
+	const groups = $derived(
+		objectiveLines(
+			required?.basis === 'client' && (objective.numbers ?? []).every((n) => n.slot !== 'quantity' || n.quantity.state !== 'given')
+				? { ...objective, numbers: (objective.numbers ?? []).filter((n) => n.slot !== 'quantity') }
+				: objective
+		)
+	);
 </script>
 
 {#each groups as { subject, lines } (subject)}
