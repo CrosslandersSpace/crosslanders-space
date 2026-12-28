@@ -466,12 +466,14 @@
 				max-height: calc(100% - 4rem);
 			}
 		}
-		@media (min-width: 52.01rem) and (min-height: 45rem) {
+		@media (min-width: 52.01rem) and (min-height: 50rem) {
 			#items .kind-now {
 				display: none;
 			}
 			#items .bag > #bag-kinds {
 				display: block;
+				/* The tray gives way, not the kinds. */
+				flex: none;
 				position: static;
 				width: auto;
 				max-height: none;

@@ -150,6 +150,10 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		expect(tab.sent.filter((r) => r.url.includes('/shelf/')).map((r) => new URL(r.url).search)).toEqual(['?q=zzz', '']);
 		await tab.open(`${site.origin}/en?item=1#items`);
 		await tab.until(shown('#items .card dt'));
+		// On a phone the card lies over the tray, where it is marked all the same.
+		const marked = `[...document.querySelectorAll('#items [data-item][aria-current]')].map((e) => e.dataset.item)`;
+		expect([await tab.run(marked), await tab.run(shown(tile))]).toEqual([['1'], false]);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
 		expect(await tab.run(shown('#items [data-item="1"][aria-current]'))).toBe(true);
 		await tab.run(`document.querySelector('#items .back').click()`);
 		await tab.until(`location.hash === '#island' && location.search === ''`);
