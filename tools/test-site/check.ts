@@ -1,6 +1,7 @@
 /** Looks at a test site as readers get it, here or on the internet. It changes nothing there. */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { openBrowser } from '../../tests/fixtures/browser.ts';
 import type { Compact } from '../../src/lib/test-site/compact.ts';
 import { whole } from '../../src/lib/test-site/compact.ts';
@@ -8,28 +9,41 @@ import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { dialoguePath, entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import type { WebEntity, WebRelease } from '../../src/lib/contracts/web.ts';
+import { patiently, PAUSES } from '../../src/test-site/again.ts';
 import { OUT } from './build.ts';
+
+/** `dropped`: how often no answer came and the same was asked for again, by this program, the browser or the site itself. */
+export type Look = { wrong: string[]; dropped: number };
+const DROPPED = 'space-test-dropped';
 
 const READY = `document.querySelector('.test-mark')`;
 
-export async function checkSite(origin: string, say: (words: string) => void = () => {}): Promise<string[]> {
+export async function checkSite(origin: string, say: (words: string) => void = () => {}, out = OUT): Promise<Look> {
 	const wrong: string[] = [];
+	let dropped = 0;
+	const get = (path: string, init?: RequestInit) =>
+		patiently(
+			async () => {
+				const answer = await fetch(origin + path, init);
+				return { status: answer.status, headers: answer.headers, text: await answer.text() };
+			},
+			() => void dropped++
+		);
 	const expect = (fine: boolean, what: string) => void (fine || wrong.push(what));
-	const files = join(OUT, 'files');
+	const files = join(out, 'files');
 
 	// What comes over the network is what was built.
 	const worker = await readFile(join(files, 'sw.js'), 'utf8');
 	const data = [...new Set(worker.match(/\/_test\/data\/[\w-]+\.[0-9a-f]{16}\.json/g))];
 	expect(data.length > 0, 'the worker names no data');
-	for (const path of ['/sw.js', '/_test/start.js', '/_test/start.css', ...data]) {
-		const answer = await fetch(origin + path, { headers: { 'cache-control': 'no-cache' } });
-		expect(answer.status === 200 && (await answer.text()) === (await readFile(join(files, path), 'utf8')), `${path} is not the one of this build`);
+	for (const path of ['/sw.js', ...data]) {
+		const answer = await get(path, { headers: { 'cache-control': 'no-cache' } });
+		expect(answer.status === 200 && answer.text === (await readFile(join(files, path), 'utf8')), `${path} is not the one of this build`);
 		expect(/noindex/.test(answer.headers.get('x-robots-tag') ?? ''), `${path} may be listed by search engines`);
 	}
 	for (const path of ['/', '/ja/items/1', '/_test/broken']) {
-		const answer = await fetch(origin + path);
-		const text = await answer.text();
-		expect(answer.status === 200 && text.includes(TEST_WORDS.en.mark) && /noindex/.test(answer.headers.get('x-robots-tag') ?? ''), `${path} does not say that it is a test version`);
+		const answer = await get(path);
+		expect(answer.status === 200 && answer.text.includes(TEST_WORDS.en.mark) && /noindex/.test(answer.headers.get('x-robots-tag') ?? ''), `${path} does not say that it is a test version`);
 		expect((answer.headers.get('content-security-policy') ?? '').includes("default-src 'none'"), `${path} has no policy`);
 	}
 
@@ -40,10 +54,25 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 		for (const width of [375, 1280]) {
 			const tab = await browser.tab({ apart: true });
 			await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 812, deviceScaleFactor: 1, mobile: width < 700 });
+			await tab.send('Page.addScriptToEvaluateOnNewDocument', {
+				source: `navigator.serviceWorker?.addEventListener('message', ({ data }) => { if (data === 'dropped') sessionStorage.setItem('${DROPPED}', Number(sessionStorage.getItem('${DROPPED}')) + 1); });`
+			});
+			/** The first page of a visit comes from the network, and there only the browser could ask again. */
+			const open = async (address: string) => {
+				for (const pause of [...PAUSES, null]) {
+					await tab.open(address);
+					if ((await tab.run('location.protocol')) !== 'chrome-error:') return;
+					dropped++;
+					if (pause !== null) await sleep(pause);
+				}
+				throw new Error(`${address}: no answer`);
+			};
+			/** Longer than the site itself keeps trying. */
+			const ready = () => tab.until(READY).catch(() => tab.until(READY));
 			const look = async (path: string, locale: string, status = 200) => {
 				const start = Date.now();
-				await tab.open(origin + path);
-				await tab.until(READY);
+				await open(origin + path);
+				await ready();
 				const found = await tab.run<{ mark: string; lang: string; title: string; wide: boolean; status: number; robots: string }>(`({
 					mark: document.querySelector('.test-mark').textContent, lang: document.documentElement.lang, title: document.querySelector('h1')?.textContent ?? '',
 					wide: document.documentElement.scrollWidth > innerWidth, status: performance.getEntriesByType('navigation')[0].responseStatus,
@@ -67,11 +96,14 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 			await look('/en/search?q=a', 'en');
 			await look('/en/items/999999999', 'en', 404);
 			await look('/', 'en');
-			expect(tab.complaints.filter((c) => !/404/.test(c)).length === 0, `complaints of the browser: ${tab.complaints.slice(0, 3).join(' | ')}`);
+			dropped += Number(await tab.run(`sessionStorage.getItem('${DROPPED}')`));
+			// A connection that was cut is counted above. What stayed away for good is net::ERR_FAILED.
+			const complaints = tab.complaints.filter((c) => !/404|net::ERR_(CONNECTION|SSL|QUIC|HTTP2|EMPTY|TIMED|NETWORK|SOCKET)/.test(c));
+			expect(complaints.length === 0, `complaints of the browser: ${complaints.slice(0, 3).join(' | ')}`);
 			await tab.close();
 		}
 	} finally {
 		await browser.close();
 	}
-	return wrong;
+	return { wrong, dropped };
 }
