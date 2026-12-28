@@ -58,6 +58,7 @@
 				<span data-part="found" role="status"></span>
 				<button type="button" data-part="next" aria-label={m.next}>›</button>
 			</div>
+			<small data-part="pictured" hidden>{m.pictured}</small>
 			<a class="door" data-part="door" href={list}>{open}</a>
 		</div>
 	</div>

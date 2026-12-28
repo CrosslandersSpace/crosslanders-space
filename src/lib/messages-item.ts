@@ -35,6 +35,7 @@ export const itemEn = {
 		next: 'Next leaf',
 		/** Of all: the place of the first and of the last that are shown. */
 		shown: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
+		pictured: 'With a picture first, by kind',
 		nothing: 'Nothing found',
 		loading: 'Loading the items…',
 		failed: 'The items could not be loaded. The catalog has them too.',
@@ -130,6 +131,7 @@ export const itemJa: typeof itemEn = {
 		before: '前へ',
 		next: '次へ',
 		shown: (from, to, total) => `${from}〜${to} / ${total}件`,
+		pictured: '画像のあるものから種類順',
 		nothing: '見つかりません',
 		loading: 'アイテムを読み込んでいます…',
 		failed: 'アイテムを読み込めませんでした。図鑑からも見られます。',

@@ -73,11 +73,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
+	/** With a real mouse, once the place stands still. */
+	const press = async (tab: Tab, what: string) => {
+		await tab.until(`document.getAnimations().every((a) => a.playState === 'finished' || a.effect.getTiming().iterations === Infinity)`);
+		const [x, y] = await tab.run<[number, number]>(`((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${what}').getBoundingClientRect())`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+	};
+
 	it('what stands on a shelf is what the mouse hits, not the scene behind it', { timeout: PATIENCE }, async () => {
-		const press = async (tab: Tab, what: string) => {
-			const [x, y] = await tab.run<[number, number]>(`((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${what}').getBoundingClientRect())`);
-			for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
-		};
 		for (const [place, what, then] of [
 			['songs', '#songs [data-hear]', `${hear}.dataset.playing === 'true'`],
 			['questions', '#questions [data-part=rows] button', shown('#questions .answer')],
@@ -85,11 +88,60 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		] as const) {
 			const tab = await visit(`/en#${place}`);
 			await tab.until(shown(what));
-			await tab.until(`document.getAnimations().every((a) => a.playState === 'finished' || a.effect.getTiming().iterations === Infinity)`);
 			await press(tab, what);
 			await tab.until(then);
 			await tab.close();
 		}
+	});
+
+	it.each([[1366, 650], [390, 760]])('at %i by %i a song that plays leaves three rows of the list in sight, and the rest of its player is behind a mark', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await visit('/ja#songs', MANY);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		await tab.until(shown('#songs [data-hear]'));
+		await press(tab, '#songs [data-hear]');
+		await tab.until(`Number(document.querySelector('[data-song] [data-part=seek]')?.value) > 0.1`);
+		const whole = `((box) => [...document.querySelectorAll('#songs [data-keys]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }).length)(document.querySelector('#songs [data-part=rows]').getBoundingClientRect())`;
+		expect(await tab.run<number>(whole)).toBeGreaterThanOrEqual(3);
+		const seen = async () => Promise.all(['name', 'play', 'seek', 'solo', 'all', 'speed'].map((p) => tab.run<boolean>(`document.querySelector('[data-song] [data-part=${p}]').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })`)));
+		expect(await seen()).toEqual([true, true, true, false, false, false]);
+		await press(tab, '[data-song] summary');
+		await tab.until(`document.querySelector('[data-song] details').open`);
+		expect(await seen()).toEqual([true, true, true, true, true, true]);
+		await press(tab, '[data-song] [data-part=all]');
+		await tab.until(`document.querySelector('[data-song] [data-part=all]').getAttribute('aria-pressed') === 'true'`);
+		await press(tab, '[data-song] [data-part=play]');
+		await tab.until(`document.querySelector('[data-song]').dataset.playing === 'false'`);
+		await tab.close();
+	});
+
+	it('on a phone the questions and their answer are one box that scrolls', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja#questions', MANY);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 640, deviceScaleFactor: 1, mobile: false });
+		const button = '#questions [data-part=rows] button';
+		await tab.until(shown(button));
+		const boxes = `[...document.querySelectorAll('#questions .speech, #questions .speech *')].filter((e) => e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => e.dataset.part ?? e.className)`;
+		expect((await tab.run<string[]>(boxes)).length).toBeLessThanOrEqual(1);
+		await press(tab, button);
+		await tab.until(shown('#questions .answer'));
+		expect(await tab.run(boxes)).toEqual(['filled']);
+		// From the last question the new answer is in sight again.
+		await tab.run(`document.querySelector('#questions [data-part=filled]').scrollTop = 1e5`);
+		await press(tab, '#questions [data-part=rows] li:last-child button');
+		expect(await tab.run(`[document.querySelector('#questions [data-part=filled]').scrollTop, document.querySelector('#questions li:last-child button').getAttribute('aria-pressed')]`)).toEqual([0, 'true']);
+		await tab.close();
+	});
+
+	it('all items: the bag says its order, and not for one kind', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en#items', MANY);
+		await tab.until(shown(tile));
+		const said = '#items [data-part=pictured]';
+		expect(await tab.run(shown(said))).toBe(true);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 650, deviceScaleFactor: 1, mobile: false });
+		await press(tab, '#items [data-kind-choice="furniture"]');
+		await tab.until(`location.search === '?kind=furniture' && !${shown(said)}`);
+		await press(tab, '#items [data-kind-choice=""]');
+		await tab.until(shown(said));
+		await tab.close();
 	});
 
 	it('what is typed narrows the songs and leaves the address of the place alone', { timeout: PATIENCE }, async () => {
@@ -274,7 +326,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.run(`${hear}.click()`);
 		await tab.until(`'playing' in (document.querySelector('[data-song]')?.dataset ?? {})`);
 		found.push(...(await wrong('songs', 'playing')));
-		expect(await tab.run<number>(room)).toBeGreaterThan(50);
+		expect(await tab.run<number>(room)).toBeGreaterThan(150);
 		await tab.run(`document.querySelector('#songs .back').click()`);
 		await enter(tab, 'questions');
 		await tab.until(shown('#questions [data-part=rows] button'));

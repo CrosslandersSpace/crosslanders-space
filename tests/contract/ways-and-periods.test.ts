@@ -1,4 +1,5 @@
 /** Who has a thing in a list of rewards, what a price buys, and what the texts say about how often something comes. */
+import { categoriesOf } from '../../src/lib/server/read-model/search.ts';
 import { describe, expect, it } from 'vitest';
 import type { WebEntity, WebItem, WebQuest, WebShop } from '../../src/lib/contracts/web.ts';
 import type { WebTournament } from '../../src/lib/contracts/guidance.ts';
@@ -155,6 +156,13 @@ describe('a step whose words speak of days', () => {
 });
 
 describe('the season of a material', () => {
+	it('is one choice for all seasons that some language calls the same, and two for others', () => {
+		const labels = [[1, 'en', 'Cold'], [1, 'ja', 'さむい'], [2, 'en', 'Chilly'], [2, 'ja', 'さむい'], [3, 'en', 'Early cold'], [3, 'ja', 'はやい']].map(([label, locale, text]) => ({ label, locale, text }) as never);
+		const of = (kind: 'season' | 'series') => categoriesOf([1, 2, 3].map((label) => ({ kind, label, nameless: false, id: String(label) })), labels);
+		const { categories, keys } = of('season');
+		expect([categories.map((c) => c.key), keys.get('season|1') === keys.get('season|2')]).toEqual([['season:cold', 'season:early-cold'], true]);
+		expect(of('series').categories).toHaveLength(3);
+	});
 	it('is one of its classes, once for all settings, and nothing where no tag sorts it', async () => {
 		const { projection } = await load(() => {}, [withSystems]);
 		const items = projection!.entities.filter((e): e is WebItem => e.type === 'item');

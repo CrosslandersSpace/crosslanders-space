@@ -5,6 +5,7 @@ import { ITEM_KINDS, type WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { readConditions } from '../../src/lib/search-address.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { readItemLeaf } from '../../src/lib/server/item-shelf.ts';
 import { limitedAs } from '../../src/lib/server/callers.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
@@ -25,7 +26,7 @@ const card = async (id: string, data?: Reader) => (await ask<ItemCard>('en', `?i
 
 describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const m = MESSAGES[locale];
-	it.each(['', '?q=a', '?kind=furniture'])('a leaf has what the page of the items finds, in its order: %s', async (query) => {
+	it.each(['?q=a', '?kind=furniture', '?use=craft'])('a leaf has what the page of the items finds, in its order: %s', async (query) => {
 		const conditions = readConditions(new URLSearchParams(query));
 		const page = await sampleReader.read((source) => readItems(source, conditions, locale, { page: 1, release: null }));
 		const got = await leaf(locale, query);
@@ -61,6 +62,29 @@ it('a thing with a model says how large that is before anybody loads it', async 
 	const models = cards.flatMap((c) => c.model ?? []);
 	expect(models.length).toBeGreaterThan(0);
 	for (const { open, note } of models) expect([/\d/.test(open), note !== '']).toEqual([true, true]);
+});
+
+describe('without a search or a kind', () => {
+	const index = (pictured: string[]) => ({ ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(pictured.map((id) => [`item|${id}`, [{ file: '0'.repeat(64), media: 'image/webp', width: 160, height: 160 }]])) }) }) as unknown as typeof sampleAssets;
+	it('what has a picture comes first, by the order of the kinds, and nothing is left out', async () => {
+		const mixed = changed((copy) => {
+			const one = copy.entities.find((e) => e.type === 'item')!;
+			for (const [i, kind] of ([undefined, 'song', 'clothes', 'furniture', 'song', 'furniture', undefined, 'clothes'] as const).entries()) copy.entities.push({ ...structuredClone(one), id: String(900001 + i), kind } as WebItem);
+		});
+		const page = await mixed.read((source) => readItems(source, readConditions(new URLSearchParams()), 'en', { page: 1, release: null }));
+		const before = page!.results.map((r) => ({ id: r.ref.id, kind: r.kind ? ITEM_KINDS.indexOf(r.kind) : ITEM_KINDS.length }));
+		expect(new Set(before.map((b) => b.kind)).size).toBeGreaterThan(2);
+		const pictured = before.filter((_, i) => i % 2 === 1).map((b) => b.id);
+		const byKind = (all: typeof before) => ITEM_KINDS.concat('' as never).flatMap((_, kind) => all.filter((b) => b.kind === kind).map((b) => b.id));
+		const wanted = [...byKind(before.filter((b) => pictured.includes(b.id))), ...byKind(before.filter((b) => !pictured.includes(b.id)))];
+		const got = await mixed.read((source) => readItemLeaf(source, index(pictured), readConditions(new URLSearchParams()), { page: 1, release: null }, 'en'));
+		expect(got).toMatchObject({ total: page!.total, pictured: true });
+		expect(got!.items.map((i) => i.id)).toEqual(wanted);
+		expect(got!.items.slice(0, pictured.length).every((i) => i.picture)).toBe(true);
+	});
+	it('only then is the order said', async () => {
+		expect(await Promise.all(['?q=a', '?kind=furniture', '?order=name'].map(async (q) => (await leaf('en', q)).pictured))).toEqual([undefined, undefined, undefined]);
+	});
 });
 
 it('there is nothing but leaves and items that exist', async () => {

@@ -74,6 +74,10 @@
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
+	/* The greeting is away then, so the list can have its room. */
+	.shelf:has(.bar:not([hidden])) {
+		max-height: none;
+	}
 	p {
 		margin: 0;
 	}
@@ -154,10 +158,22 @@
 	}
 	.bar {
 		flex: 0 0.01 auto;
-		min-height: 5rem;
+		min-height: 3.5rem;
 		overflow-y: auto;
 		padding-top: 0.4rem;
 		border-top: 2px solid var(--line);
+	}
+	.bar :global(section) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
+	}
+	.bar :global(p) {
+		flex: 1 1 8rem;
+	}
+	.bar :global(p:empty) {
+		display: none;
 	}
 	.now {
 		font-weight: 700;

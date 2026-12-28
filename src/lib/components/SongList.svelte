@@ -225,7 +225,17 @@
 		font-weight: 700;
 	}
 	.bar p {
+		flex: 1 1 8rem;
 		margin: 0;
+	}
+	.bar p:empty {
+		display: none;
+	}
+	.song {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
 	}
 	.sure {
 		margin-top: 1.5rem;
