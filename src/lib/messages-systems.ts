@@ -81,6 +81,9 @@ export const systemsEn = {
 		festival_by_icon_dates_not_in_config: 'Which festival it is was inferred from an icon that both have. Its dates are not in the game files.',
 		use_only_stated_in_a_text: 'Only this text states a use. The settings of the item name none.',
 		use_text_not_read: 'What this text says about a use was not read.',
+		tool_step_lists_no_lower_step: 'The game client refuses nobody whose tool is at a lower step. Whether the named step is meant to be needed is not confirmed.',
+		needed_tool_is_in_the_object_class: 'The game client takes the tool that is needed from the object itself, which was not read.',
+		station_recipe_list_not_in_client_config: 'Which recipes a station shows comes from a list that is not in the game files.',
 		condition_types_not_understood: 'There are conditions, but what they mean has not been interpreted.',
 		no_condition: 'No condition is stated.',
 		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.',
@@ -230,6 +233,10 @@ export const systemsEn = {
 	season: 'Season (classification)',
 	rarity: 'Rarity',
 	tool: 'Tool',
+	/** Before the step of the tool, with what the program does with a lower one. */
+	toolStep: { required: 'Needed at least', better_with: 'Better with at least', named: 'Step that is named' },
+	/** Behind it: how that is known. */
+	program: `(${statesEn.program})`,
 	recipientKinds: {
 		beacon: 'for a beacon',
 		npc: 'for characters',
@@ -344,6 +351,9 @@ export const systemsJa: SystemsMessages = {
 		festival_by_icon_dates_not_in_config: 'どの祭典かは、同じアイコンが使われていることからの推定です。日程はゲームデータにありません。',
 		use_only_stated_in_a_text: '用途の根拠はこの文章だけです。アイテムの設定には用途の記載がありません。',
 		use_text_not_read: 'この文章が示す用途は、まだ読み取っていません。',
+		tool_step_lists_no_lower_step: 'ゲームクライアントは、これより下の道具でも採取を拒否しません。この道具が必要とされているのかは未確認です。',
+		needed_tool_is_in_the_object_class: 'ゲームクライアントは、必要な道具を採取元そのものから読みます。その内容はまだ読み取っていません。',
+		station_recipe_list_not_in_client_config: '制作場所に表示されるレシピの一覧は、ゲームデータにありません。',
 		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
 		no_condition: '条件の記載がありません。',
 		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。',
@@ -475,6 +485,8 @@ export const systemsJa: SystemsMessages = {
 	season: '季節(分類)',
 	rarity: 'レア度',
 	tool: '道具',
+	toolStep: { required: '最低限必要な道具', better_with: 'これ以上が望ましい道具', named: '設定に名前がある道具' },
+	program: `(${statesJa.program})`,
 	recipientKinds: {
 		beacon: 'ビーコン向け',
 		npc: '人物向け',

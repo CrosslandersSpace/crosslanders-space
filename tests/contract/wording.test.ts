@@ -84,9 +84,16 @@ describe('one state has one wording', () => {
 		}
 	});
 
-	it('calls a limit a stack or what a player can hold only where that was seen or is open', () => {
+	it('calls a limit a stack or what a player can hold only where that was seen, was read from the program or is open', () => {
 		const said = texts.filter((t) => /\bstack\b|player can (hold|own|carry)/i.test(t.en) || /スタック|所持でき/.test(t.ja));
-		expect(keysOf(said)).toEqual(['item.limitDiffers.observed_meaning_differs', 'item.limitOpen', 'item.limitSeen']);
+		expect(keysOf(said)).toEqual([
+			'item.limitDiffers.client',
+			'item.limitDiffers.observed_meaning_differs',
+			'item.limitOpen',
+			'item.limitRead.holding_limit',
+			'item.limitRead.one_stack',
+			'item.limitSeen'
+		]);
 	});
 
 	it('never calls something a candidate because it meets a condition', () => {

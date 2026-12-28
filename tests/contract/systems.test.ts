@@ -196,6 +196,22 @@ describe('game systems', () => {
 		]);
 	});
 
+	it('keep what the program does with a lower step of the tool', async () => {
+		const setting = (f: Fixture, steps: object[] | null, reasons: string[] = []) =>
+			Object.assign(at(f, 'harvest_sources', 0).variants[0].tool_setting, { steps, reasons });
+		const step = (meaning: string | null, item_id: number | null = 12) => ({ item_id, reference_state: item_id === null ? 'unavailable' : 'resolved', meaning });
+		const { systemsOf } = await load((f) => setting(f, [step('required'), step('better_with'), step(null, null)], ['tool_step_lists_no_lower_step']));
+		expect(systemsOf('11')!.harvestSource![0]).toEqual({
+			settings: 1,
+			tool: { state: 'confirmed_source', value: item('12'), reasons: ['tool_step_lists_no_lower_step'] },
+			steps: [{ step: item('12'), meaning: 'required' }, { step: item('12'), meaning: 'better_with' }, { step: { state: 'unavailable' }, meaning: null }]
+		});
+		expect((await load((f) => setting(f, null))).systemsOf('11')!.harvestSource![0]).not.toHaveProperty('steps');
+		// Whether it stops somebody is said twice, and must be the same.
+		for (const change of [(f: Fixture) => setting(f, [step(null)]), (f: Fixture) => setting(f, [step('required')], ['tool_step_lists_no_lower_step'])])
+			expect((await load(change)).report.issues[0]).toMatchObject({ level: 'rejected', code: 'value_contradicts_its_state' });
+	});
+
 	it('keep the three numbers of an offering apart', async () => {
 		expect((await load()).systemsOf('12')!.offering).toMatchObject([
 			{

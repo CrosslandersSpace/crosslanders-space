@@ -216,12 +216,16 @@ export function projectSystems(
 	const harvestSource = (id: number): ItemSystems['harvestSource'] =>
 		harvestSources.get(id)?.variants.map(({ config_items, tool_setting: raw }) => {
 			const where = 'harvest_sources[].variants[].tool_setting';
+			const steps = raw.steps ?? null;
+			// A step that stops nobody has a reason that says so, and no other step has.
+			if ((steps ?? []).some((s) => s.meaning === null) !== raw.reasons.includes('tool_step_lists_no_lower_step')) throw new Rejected('value_contradicts_its_state', where);
 			return {
 				settings: config_items,
-				tool: claim(raw, [raw.tool], where, () => {
+				tool: claim(raw, [raw.tool, steps], where, () => {
 					const { reference_state, item_id } = given(raw.tool, where);
 					return target(reference_state, item_id, where, 'item');
-				})
+				}),
+				...(steps?.length && { steps: steps.map((s) => ({ step: target(s.reference_state, s.item_id, `${where}.steps[]`, 'item'), meaning: s.meaning })) })
 			};
 		});
 	/** Said by a text alone. That its level is not the one of the settings is said, and neither is corrected. */

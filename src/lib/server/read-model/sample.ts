@@ -199,9 +199,9 @@ const records: WebProjection = {
 					things: [],
 					numbers: [{ slot: 'quality', subject: null, quantity: amount(250), unit: 'unknown' }]
 				},
-				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [] },
+				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [], required: { value: 1, basis: 'client' } },
 				{
-					...noTarget, position: 3, kind: 'dye', hintArgs: null, numbers: [],
+					...noTarget, position: 3, kind: 'dye', hintArgs: null, numbers: [], required: { value: 3, basis: 'files' },
 					things: [
 						{ slot: 'dye', subject: null, relation: 'any', label: { state: 'resolved', label: 2 } },
 						{ slot: 'station', subject: null, relation: 'is', target: { state: 'unavailable' } }

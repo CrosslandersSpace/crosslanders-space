@@ -7,6 +7,8 @@ import { claim } from './systems.ts';
 type Row = Record<string, unknown>;
 const textRef = (text_key: string | null) => ({ text_key, reference_state: text_key === null ? 'unavailable' : 'resolved' });
 export const trade = (mark: string, config_items = 1): Row => ({ ...claim('candidate', { marks: [mark] }, ['name_of_tag_only'], 'resolved'), config_items });
+/** The same where the program was read. */
+export const offered = (mark: string, gift_menu: boolean): Row => ({ ...claim('confirmed_source', { marks: [mark], gift_menu }, [], 'resolved'), config_items: 1 });
 /** What the number of an item (99 in the fixture) was seen to be. */
 export const seen = (value = 99, meaning = 'holding_limit'): Row => ({ by: 'Owner', reported_on: '2026-01-05', value, meaning });
 export const limit = (over: Row = {}): Row => ({ meaning: 'holding_limit', state: 'confirmed_observation', reasons: [], references: 'not_applicable', observed: [seen()], config_items: 1, ...over });

@@ -96,7 +96,10 @@ export const CLAIM_REASONS = [
 	'festival_quest_by_client_which_and_dates_not_in_config',
 	'festival_by_icon_dates_not_in_config',
 	'use_only_stated_in_a_text',
-	'use_text_not_read'
+	'use_text_not_read',
+	'tool_step_lists_no_lower_step',
+	'needed_tool_is_in_the_object_class',
+	'station_recipe_list_not_in_client_config'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -196,8 +199,15 @@ export type Resource = {
 	rarity: Claim<LabelRef[]> | null;
 }[];
 
-/** `tool`: a setting of the thing that is harvested. Which resources it gives is not known. */
-export type HarvestSource = { settings: number; tool: Claim<Target> }[];
+/** What the program of the client does with a lower step of the tool: it refuses, or it only gives a hint. */
+export const TOOL_STEPS = ['required', 'better_with'] as const;
+/** `meaning` null: the step is named, and the program refuses nobody. */
+export type ToolStep = { step: Target; meaning: (typeof TOOL_STEPS)[number] | null };
+/**
+ * `tool`: a setting of the thing that is harvested. Which resources it gives is not known.
+ * `steps`: as sure as `tool`. Absent: none is named, or the program was not read.
+ */
+export type HarvestSource = { settings: number; tool: Claim<Target>; steps?: ToolStep[] }[];
 
 export const RECIPIENT_KINDS = ['beacon', 'npc', 'npc_onboarding', 'player', 'spirit'] as const;
 export const STATED_RECIPIENTS = ['friend', 'player'] as const;

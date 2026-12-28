@@ -8,6 +8,7 @@ import type {
 	LabelRef,
 	LabelRow,
 	NamedItem,
+	Objective,
 	ObjectiveThing,
 	KindRow,
 	Preference,
@@ -78,6 +79,14 @@ function statedQuantity(
 	if ((state === 'given') !== (value !== null))
 		throw new Rejected('quantity_contradicts_its_state', where);
 	return quantity(value);
+}
+
+/** The number of the program stands only where the game files state none. */
+function requiredNumber({ required_number: own, quantity, value_numbers }: Source['quests'][number]['objectives'][number]): Pick<Objective, 'required'> {
+	if (!own) return {};
+	const stated = quantity !== null || value_numbers?.some((n) => n.slot === 'quantity' && n.subject === null && n.state === 'given');
+	if (own.value === 0 || (own.basis === 'client_default' && stated)) throw new Rejected('value_contradicts_its_state', 'quests[].objectives[].required_number');
+	return { required: { value: own.value, basis: own.basis === 'config' ? 'files' : 'client' } };
 }
 
 /** Splits a text at its named gaps: even positions are words, odd positions are names. */
@@ -698,7 +707,8 @@ export function project(
 					quest.completion_requires?.filter((r) => r.stage === o.stage).map((r) => byId(r.quest_id, r.quest != null, 'quests[].completion_requires[]', 'quest')) ?? null
 				),
 				level: o.level,
-				quantity: quantity(o.quantity)
+				quantity: quantity(o.quantity),
+				...requiredNumber(o)
 			})),
 			completionRequires:
 				quest.completion_requires?.map((r) => ({

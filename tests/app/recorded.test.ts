@@ -35,6 +35,39 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(line(lines, r.cooperation)).toContain(reason.effect_not_confirmed);
 		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
 	});
+	it('says what the menu for gifts offers, and that selling is open', async () => {
+		const page = (giftMenu: boolean) =>
+			main(
+				`/${locale}/items/2`,
+				changed((copy) => {
+					const value: ('tradable' | 'not_tradable')[] = [giftMenu ? 'tradable' : 'not_tradable'];
+					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+				})
+			);
+		expect(line((await page(false)).lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.not_tradable} – ${r.giftMenu.notOffered}`);
+		const { lines, text } = await page(true);
+		expect(line(lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.tradable} – ${r.giftMenu.offered}`);
+		expect(text).toContain(r.saleOpen);
+		expect(text).not.toContain(r.tradeOpen);
+		// Of the settings of the other item the program was not read.
+		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.saleOpen);
+	});
+	it('tells the steps of a tool by what the game client does with a lower one', async () => {
+		const { toolStep, program } = m.systems;
+		for (const path of ['items/1', 'guide/crafting?list=harvest']) {
+			const { lines, text } = await main(`/${locale}/${path}`);
+			expect(line(lines, toolStep.required), path).toMatch(/\S/);
+			for (const title of [toolStep.required, toolStep.better_with]) expect(line(lines, title), path).toContain(program);
+			expect(line(lines, toolStep.named), path).not.toContain(program);
+			expect(text, path).toContain(reason.tool_step_lists_no_lower_step);
+		}
+	});
+	it('says of the number of an objective whether the game files state it', async () => {
+		const { text } = await main(`/${locale}/guide/quests/5`);
+		expect(text).toContain(m.countsTo(1, false));
+		expect(text).toContain(m.countsTo(3, true));
+		expect(m.countsTo(1, false)).not.toBe(m.countsTo(1, true));
+	});
 	it('an item has the words of the game about using it and looking at it, each once', async () => {
 		const { text, lines } = await main(`/${locale}/items/1`);
 		const said = (label: number) => (sampleItemTexts.find((t) => t.label === label && t.locale === locale) ?? sampleItemTexts.find((t) => t.label === label)!).text;
@@ -62,6 +95,18 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			for (const words of [t.limitOpen, t.limitPartly, ...Object.values(t.limitDiffers)]) expect(text).not.toContain(words);
 			// The other meaning is a sentence of its own.
 			expect(await say([{ state: 'confirmed_observation', reasons: [], meaning: 'one_stack', seen: [seen('one_stack', 50)] }])).toContain(t.limitSeen(seen('one_stack', 50), true, day(5)));
+		});
+		it('is one sentence where the program says what it is, and is not called checked', async () => {
+			const read = (over = {}): CheckedLimit[] => [{ state: 'confirmed_source', reasons: [], meaning: 'holding_limit', seen: [], ...over }];
+			const text = await say(read());
+			expect(text).toContain(t.limitRead.holding_limit(50));
+			expect(t.limitRead.holding_limit(50)).toContain(locale === 'en' ? 'read from the game client' : 'ゲームクライアントから読み取り');
+			for (const words of [files, t.limitOpen, t.limitPartly]) expect(text).not.toContain(words);
+			expect(await say(read({ meaning: 'one_stack' }))).toContain(t.limitRead.one_stack(50));
+			expect(await say(read({ partly: true }))).toContain(`${files} ${t.limitRead.holding_limit(50)}${m.systems.space}${t.limitPartly}`);
+			const differs = await say([{ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, seen: [seen('one_stack', 50)] }]);
+			expect(differs).toContain(t.limitDiffers.client);
+			expect(differs).not.toContain(t.limitDiffers.observed_meaning_differs);
 		});
 		it('is open without the field', async () => {
 			expect(await say()).toContain(`${files}${m.systems.space}${t.limitOpen}`);

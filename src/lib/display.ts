@@ -25,8 +25,8 @@ export const aimsAtCondition = (o: Pick<Objective, 'target' | 'targetTags'>) =>
 	o.target.state === 'not_given' && (o.targetTags ?? []).length > 0;
 
 /** Neither what nor how many: one phrase says both. */
-export const aimUnknown = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity'>) =>
-	o.target.state === 'not_given' && !aimsAtCondition(o) && o.quantity.state === 'not_given';
+export const aimUnknown = (o: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'required'>) =>
+	o.target.state === 'not_given' && !aimsAtCondition(o) && o.quantity.state === 'not_given' && !o.required;
 
 /**
  * Entries that would read word for word the same, as one entry. `count`: how many lead to the same thing, or to

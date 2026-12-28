@@ -346,6 +346,8 @@ const quests = object({
 			stage: count,
 			order: count,
 			quantity: nullable(count),
+			/** Absent: no such statement, or an older export. */
+			required_number: optional(nullable(object({ value: count, basis: oneOf(['config', 'client_default']) }))),
 			character: nullable(key),
 			character_id: nullable(id),
 			target_item: nullable(key),

@@ -7,7 +7,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 
-	/** Tags of an item whose names say something about trading or playing together. A name is no proof. */
+	/** Tags of an item about trading or playing together. A name is no proof: what the program does with a tag stands beside it. */
 	let { item, page }: { item: ItemFacts & SeenInGame; page: PageContext } = $props();
 	const m = $derived(page.m.recorded);
 	const between = $derived(page.m.search.between);
@@ -15,9 +15,14 @@
 	/** Settings that say the same thing have one line, and a different one stands beside it. */
 	const tradeLines = $derived(
 		trade
-			.map(({ claim }) => ({ claim, words: (claim.value ?? []).map((mark) => m.tradeMark[mark]).join(between) }))
+			.map(({ claim, giftMenu }) => ({
+				claim,
+				words: [(claim.value ?? []).map((mark) => m.tradeMark[mark]).join(between), giftMenu === undefined ? '' : m.giftMenu[giftMenu ? 'offered' : 'notOffered']].filter((w) => w !== '').join(' – ')
+			}))
 			.filter((l, i, all) => all.findIndex((o) => o.words === l.words && sameSureness(o.claim, l.claim)) === i)
 	);
+	/** What the program does was read for all of them, so only the rest stays open. */
+	const giftsRead = $derived(trade.every((t) => t.giftMenu !== undefined));
 	const cooperation = $derived(item.cooperation ?? []);
 	const seenTrade = $derived(seenOf(item, ['can_be_gifted', 'can_be_sold']));
 	const seenTogether = $derived(seenOf(item, ['one_player_can_harvest', 'more_with_two_players']));
@@ -32,7 +37,7 @@
 	{/if}
 	<SeenAnswers facts={seenTrade} {page} />
 	{#if trade.length > 0}
-		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), m.tradeOpen].join(page.m.systems.space)}</p>
+		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), giftsRead ? m.saleOpen : m.tradeOpen].join(page.m.systems.space)}</p>
 		{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
 	{/if}
 	{#each cooperation as { claim }, i (i)}

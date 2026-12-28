@@ -14,7 +14,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from '.
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 31;
+export const PROJECTION_VERSION = 33;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -318,7 +318,13 @@ export type Objective = {
 	/** Level of a progression target. */
 	level: number | null;
 	quantity: Quantity;
+	/**
+	 * What the quest log counts to, read from the program of the client. `client`: the game files state no number, and
+	 * the program takes this one. Never show it like a number of the game files. Absent: nothing says it.
+	 */
+	required?: { value: number; basis: (typeof REQUIRED_BASES)[number] };
 };
+export const REQUIRED_BASES = ['files', 'client'] as const;
 
 export type WebQuest = {
 	type: 'quest';

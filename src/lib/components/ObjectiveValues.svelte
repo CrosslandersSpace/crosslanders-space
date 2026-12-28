@@ -11,7 +11,7 @@
 		objective,
 		page,
 		listed = false
-	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers' | 'named'> & Partial<Pick<Objective, 'target'>>; page: PageContext; listed?: boolean } = $props();
+	}: { objective: Pick<Objective, 'kind' | 'things' | 'numbers' | 'named'> & Partial<Pick<Objective, 'target' | 'quantity' | 'required'>>; page: PageContext; listed?: boolean } = $props();
 	const m = $derived(page.m);
 	/** What the line is about, and how its things combine. */
 	const nameOf = (line: ObjectiveLine) => {
@@ -19,6 +19,10 @@
 		if ('number' in line || line.relation === 'is') return slot;
 		return `${slot} (${line.relation === 'one_of' ? m.oneOf : m.role[line.relation]})`;
 	};
+	/** Left out where the game files state the same number beside the target. */
+	const required = $derived(
+		objective.required && !(objective.quantity?.state === 'given' && objective.quantity.value === objective.required.value) ? objective.required : null
+	);
 	const groups = $derived(objectiveLines(objective));
 </script>
 
@@ -52,5 +56,6 @@
 		{/each}
 	</p>
 {/each}
+{#if required}<p>{m.countsTo(required.value, required.basis === 'files')}</p>{/if}
 <!-- How far these conditions go, and what this mark means, is said once above all objectives. -->
 {#if nothingProven(objective)}<span class="unknown">({m.objectiveNothingMark})</span>{/if}

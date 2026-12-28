@@ -10,6 +10,7 @@ import {
 	STATED_RECIPIENTS,
 	RESOURCE_GROUPS,
 	SEEN_AS,
+	TOOL_STEPS,
 	SEEN_ON,
 	SURFACES,
 	SURFACE_STATES
@@ -203,7 +204,13 @@ export const systemDatasets = {
 	}),
 	harvest_sources: object({
 		id,
-		variants: variants({ tool_setting: claimed({ tool: nullable(itemRef) }) }),
+		variants: variants({
+			tool_setting: claimed({
+				tool: nullable(itemRef),
+				/** null: none is named, or not read. Absent in older exports. */
+				steps: optional(nullable(list(object({ item_id: nullable(id), reference_state: referenceState, meaning: nullable(oneOf(TOOL_STEPS)) }))))
+			})
+		}),
 		states: object({ resources: oneOf(['not_given']) })
 	}),
 	offerings: object({
