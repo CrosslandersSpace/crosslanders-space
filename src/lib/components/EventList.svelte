@@ -8,10 +8,7 @@
 	let { events, page }: { events: WebAnnouncement[]; page: PageContext } = $props();
 	const m = $derived(page.m.listed);
 	const isTwin = (ref: WebAnnouncement) => events.filter((r) => page.nameOf(r) === page.nameOf(ref)).length > 1;
-	const partsOf = ({ activity, scenario }: WebAnnouncement) => [
-		...ACTIVITY_PARTS.filter((part) => activity?.[part]?.value).map((part) => page.m.recorded.activityPart[part]),
-		...(scenario?.value ? [`${m.scenario} (${page.m.systems.mark[scenario.state]})`] : [])
-	];
+	const partsOf = ({ activity }: WebAnnouncement) => ACTIVITY_PARTS.filter((part) => activity?.[part]?.value).map((part) => page.m.recorded.activityPart[part]);
 	const rows = $derived(events.map((record) => ({ record, twin: isTwin(record), parts: partsOf(record) })));
 </script>
 
@@ -21,6 +18,8 @@
 		<li>
 			<TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} />{#if twin}{` ${page.m.systems.numberHere(record.id)}`}{/if}
 			{#if parts.length > 0}<span class="note">{m.says}: {parts.join(page.m.search.between)}</span>{/if}
+			<!-- The text says nothing about these: their name does. -->
+			{#if record.scenario?.value}<span class="note">{m.scenario} ({page.m.systems.mark[record.scenario.state]})</span>{/if}
 		</li>
 	{/each}
 </ul>
