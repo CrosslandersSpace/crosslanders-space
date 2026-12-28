@@ -301,7 +301,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 				}
 			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
 			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);
-			const songs = await both(`songs ${locale}`, (s) => readSongs(s, locale));
+			const songs = await both(`songs ${locale}`, (s) => readSongs(s, '', locale));
+			for (const text of ['a', 'ラ', 'zzz']) await both(`songs ${text} ${locale}`, (s) => readSongs(s, text, locale));
 			if (withdrawn.length === 0) expect(songs.songs.length).toBe(projection.entities.filter((e) => e.type === 'item' && e.song).length);
 			// Things of every type can be named in an article.
 			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];

@@ -9,6 +9,7 @@ import { clockText } from '../../src/lib/songs/words.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { readForPlayer } from '../../src/lib/server/assets/songs.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
@@ -24,7 +25,9 @@ const main = async (path: string, ...rest: [Parameters<typeof openPage>[1]?]) =>
 		words,
 		cards: elements(body, 'section').map(words),
 		hrefs: elements(body, 'a').map((a) => a.attributes.href),
-		headings: elements(body, 'h2').map(words)
+		headings: elements(body, 'h2').map(words),
+		hear: elements(body, 'button').filter((b) => 'data-hear' in b.attributes),
+		rows: elements(body, 'li').filter((l) => 'data-keys' in l.attributes)
 	};
 };
 const item = (change: (item: WebItem) => void, id = '2') =>
@@ -75,14 +78,35 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('the list has each song with its price, and is found from the items and the guide', async () => {
 		const list = await main(`/${locale}/items?songs=all`);
-		expect(list.text).toContain(s.count(1));
-		expect(list.cards[0]).toContain(s.length('0:07'));
-		expect(list.cards[0]).toContain(s.canHear);
+		expect(list.text).toContain(s.found('1'));
+		expect(list.cards[0]).toContain(`${s.lengthWord} 0:07`);
 		expect(list.cards[0]).toContain(s.price);
+		expect(list.hear.map((b) => [b.attributes['data-hear'], 'hidden' in b.attributes])).toEqual([[`/${locale}/songs/2`, true]]);
+		// What works without a script, and what does not.
+		expect(list.text).toContain(s.listOff);
 		expect(list.hrefs.some((h) => h?.startsWith(`/${locale}/items/2`))).toBe(true);
 		for (const way of ['items', 'guide/start']) expect((await main(`/${locale}/${way}`)).hrefs, way).toContain(`/${locale}/items?songs=all`);
 		const none = await main(`/${locale}/items?songs=all`, item((e) => (e.song = null)));
 		expect(none.text).toContain(s.noneHere);
+	});
+	it('a song is found by a part of its name in any language, and what is not found is said', async () => {
+		const rows = async (q: string) => {
+			const { text, rows } = await main(`/${locale}/items?songs=all&q=${encodeURIComponent(q)}`);
+			return [rows.filter((r) => !('hidden' in r.attributes)).length, text.includes(s.nothing)];
+		};
+		const names = sample.texts.filter((t) => t.ref.type === 'item' && t.ref.id === '2' && t.field === 'name' && t.part === null);
+		expect(names.length).toBeGreaterThan(1);
+		for (const { text } of names) expect(await rows(text.slice(1).toUpperCase()), text).toEqual([1, false]);
+		expect(await rows('zzz')).toEqual([0, true]);
+		expect(await rows(' ')).toEqual([1, false]);
+	});
+	it('a price or a way that is not known is said in the list', async () => {
+		const list = (change: (e: WebItem) => void) => main(`/${locale}/items?songs=all`, item(change));
+		expect((await list((e) => (e.acquisition = []))).text).toContain(s.noWay);
+		expect((await list((e) => (e.acquisition = e.acquisition.filter((a) => a.method === 'buy').map((a) => ({ ...a, costs: null }))))).text).toContain(s.priceUnknown);
+		const silent = await list(() => {});
+		expect(silent.hear).toEqual([]);
+		expect(silent.text).toContain(s.silentShort);
 	});
 	it('another choice or page of the list is not there', async () => {
 		for (const query of ['?songs=some', '?songs=all&page=2']) expect((await main(`/${locale}/items${query}`)).status, query).toBe(404);

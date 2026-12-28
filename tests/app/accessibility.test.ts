@@ -359,7 +359,7 @@ it('pages load no script but those for the records of the reader, for a model an
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
 		// Those of a model and of a song only wait for a button.
-		const own = /(RecordScript|ModelView|SongPlayer)\.svelte$/.exec(file);
+		const own = /(RecordScript|ModelView|SongPlayer|SongList)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

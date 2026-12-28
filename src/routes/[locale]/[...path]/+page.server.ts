@@ -4,7 +4,7 @@ import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
-import { readConditions, readPlace, readSongsPlace } from '../../../lib/search-address.ts';
+import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
 import { readModelFacts } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
@@ -40,7 +40,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
-				? { content: songs ? await readSongs(source, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale), sections: [] }
 				: view.id === 'G14'
@@ -71,5 +71,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, hearable, allHearable, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };
