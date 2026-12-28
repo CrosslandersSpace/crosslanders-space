@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { GUIDE_PLACES } from '../contracts/articles.ts';
 	import { viewById } from '../contracts/views.ts';
+	import { filterQuery, NO_FILTER } from '../filters.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { ALL_QUESTS, mapQuery, questQuery } from '../quest-address.ts';
 	import type { GuideContent } from '../server/editorial/guide.ts';
 	import ArticleBlock from './ArticleBlock.svelte';
 	import ArticleState from './ArticleState.svelte';
@@ -23,6 +25,19 @@
 	const open = $derived(content.places.filter((p) => p.articles.length === 0));
 	/** Ways in for somebody who looks for one thing. */
 	const TOPICS = ['G13', 'G02', 'I01V', 'G07', 'G06', 'G05'] as const;
+	/** Lists that are narrowed already. What stands in them is from the game files, and their order is none of the game. */
+	const quests = $derived(`/${page.locale}/${viewById('G02').path}`);
+	const inputs = $derived(page.m.guidance.input);
+	const narrowed = $derived([
+		{ href: quests + questQuery({ ...ALL_QUESTS, kind: 'campaign' }), words: m.ways.main },
+		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'completion' }), words: m.ways.completion },
+		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'recipe' }), words: m.ways.recipe },
+		{ href: quests + mapQuery(null), words: m.ways.map },
+		...(['keyboard', 'gamepad', 'touch'] as const).map((input) => ({
+			href: `/${page.locale}/${viewById('G13').path}${filterQuery('tutorials', { ...NO_FILTER, marks: [`input:${input}`] })}`,
+			words: m.ways.controls(inputs[input])
+		}))
+	]);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
@@ -50,6 +65,13 @@
 			{#each TOPICS as id (id)}
 				<li><a href="/{page.locale}/{viewById(id).path}">{viewById(id).title[language]}</a></li>
 			{/each}
+		</ul>
+	</nav>
+	<h2 id="ways">{m.ways.title}</h2>
+	<p class="note">{m.ways.note}</p>
+	<nav aria-labelledby="ways">
+		<ul>
+			{#each narrowed as { href, words } (href)}<li><a {href}>{words}</a></li>{/each}
 		</ul>
 	</nav>
 {:else}

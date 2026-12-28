@@ -12,6 +12,8 @@ type ArticleMessages = {
 	after: string;
 	around: string;
 	topics: string;
+	/** To lists that are narrowed already. */
+	ways: Record<'title' | 'note' | 'main' | 'completion' | 'recipe' | 'map', string> & { controls: (input: string) => string };
 	none: string;
 	noneAbout: (titles: string) => string;
 	sample: string;
@@ -52,6 +54,15 @@ export const articlesEn: ArticleMessages = {
 	after: 'After',
 	around: 'Other places',
 	topics: 'What are you looking for?',
+	ways: {
+		title: 'Straight to a list',
+		note: 'These lists come from the game files. Their order is not an order stated by the game.',
+		main: 'Main quests',
+		completion: 'Quests that others need to be completed',
+		recipe: 'Quests that may unlock a recipe (candidate)',
+		map: 'How quests are connected, as a drawing and a list',
+		controls: (input) => `Tutorials: ${input}`
+	},
 	none: 'There is no approved article yet.',
 	noneAbout: (titles) => `There is no approved article yet about: ${titles}`,
 	sample: 'Invented sample article. It says nothing about the game.',
@@ -104,6 +115,15 @@ export const articlesJa: ArticleMessages = {
 	after: '後',
 	around: 'ほかの場所',
 	topics: '知りたいことから探す',
+	ways: {
+		title: '一覧から探す',
+		note: 'ゲームデータから作った一覧です。並びは、ゲームが示す順序ではありません。',
+		main: 'メインクエスト',
+		completion: 'ほかのクエストの完了に必要なクエスト',
+		recipe: 'レシピの解放につながるクエスト (候補)',
+		map: 'クエストのつながり (図と一覧)',
+		controls: (input) => `チュートリアル: ${input}`
+	},
 	none: '承認済みの記事はまだありません。',
 	noneAbout: (titles) => `承認済みの記事がまだないもの: ${titles}`,
 	sample: '架空の見本記事です。実際のゲームの内容ではありません。',
