@@ -6,7 +6,7 @@ import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
 import { readContent } from '../../../lib/server/load.ts';
-import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
+import { readFinished, readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
@@ -29,6 +29,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (opens === null || (opens && (map || place.page !== 1))) error(404);
 	const guide = view.id === 'G01' ? readGuidePlace(url.searchParams) : undefined;
 	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
+	const after = view.id === 'G01' ? readFinished(url.searchParams) : null;
+	if (after === undefined || (after !== null && guide)) error(404);
 	const { release, owner, content, sections, themes, dialogues, notShown } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
 		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false };
@@ -37,7 +39,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 			view.id === 'I01V'
 				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
-					? { content: await readGuide(articles, source, guide ?? null, locale), sections: [] }
+					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
 				: view.id === 'G14'
 					? { content: place.page === 1 ? await readWorld(articles, source, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'G02'
