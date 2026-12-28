@@ -151,12 +151,12 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.open(`${site.origin}/en?item=2#items`);
 		await tab.until(`${PLACE}?.checkVisibility()`);
 		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
-		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.size ?? b.dataset.part)`);
-		expect(await seen()).toEqual(['near', 'same', 'dark']);
+		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.part)`);
+		expect(await seen()).toEqual(['same', 'dark']);
 		expect(await tab.run(`${part('size')}.textContent`)).toContain(MESSAGES.en.models.cells(3, 0, 2));
-		await click(tab, `${PLACE}.querySelector('[data-size=same]')`);
+		await click(tab, part('same'));
 		await press(tab, 'dark');
-		expect(await seen()).toEqual(['near', 'same', 'dark', 'lamp']);
+		expect(await seen()).toEqual(['same', 'dark', 'lamp']);
 		const on = await look(tab);
 		await press(tab, 'lamp');
 		expect(brightness(await look(tab))).toBeLessThan(brightness(on));

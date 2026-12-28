@@ -8,6 +8,7 @@
 	import type { Messages } from '../messages.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import ItemIcon from './ItemIcon.svelte';
+	import ModelNotes from './ModelNotes.svelte';
 	import ModelStage from './ModelStage.svelte';
 	import ModelViews from './ModelViews.svelte';
 
@@ -81,6 +82,7 @@
 			<p data-part="status" role="status"></p>
 			<ModelStage page={{ m: all }}>
 				{#snippet views()}<ModelViews m={all} />{/snippet}
+				{#snippet notes()}<ModelNotes m={all} />{/snippet}
 				<div data-part="forms" hidden></div>
 				<fieldset data-part="dyes" hidden>
 					<legend>{t.dyes}</legend>
@@ -388,6 +390,10 @@
 		}
 		#items .model p {
 			margin: 0.3rem 0;
+		}
+		/* With the choices above it, it fits into the card. */
+		#items .model canvas {
+			height: min(26rem, 42svh);
 		}
 		#items .model > [data-part='open'] {
 			min-height: 2.75rem;

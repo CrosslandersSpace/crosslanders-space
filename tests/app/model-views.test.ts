@@ -12,7 +12,7 @@ const cells = { width: 2, depth: 1, height: 3 };
 
 it('has the buttons of the thing, and its cells in words with what is not certain about them', () => {
 	const views = viewsOf(facts, systems('candidate', cells), m);
-	expect(views).toMatchObject({ same: m.models.same(40_000), lamp: 'glow' });
+	expect(views).toMatchObject({ same: m.models.sameBytes(40_000), lamp: 'glow' });
 	expect(views.size).toContain(m.models.cells(2, 1, 3));
 	expect(views.size).toContain(m.systems.state.candidate);
 	expect(viewsOf(facts, systems('confirmed_source', cells), m).size).toBe(m.models.cells(2, 1, 3));

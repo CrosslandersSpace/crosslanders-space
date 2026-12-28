@@ -20,6 +20,8 @@
 	const searching = $derived(page.route.id === '/[locale]/search');
 	/** The front page: the place itself fills the window. */
 	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
+	/** A page that is a screen of the game fills it too. */
+	const room = $derived(page.status === 200 && (page.data.beside || page.data.content?.kind === 'search'));
 	/** The home page and the search page have the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || (!searching && page.route.id !== '/[locale]'));
 	/** What was looked for is not typed again after an error. */
@@ -66,5 +68,5 @@
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
-	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} untranslated={text.fallback} folded={island} />
+	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} untranslated={text.fallback} folded={island || room} />
 </div>
