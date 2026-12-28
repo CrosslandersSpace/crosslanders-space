@@ -31,11 +31,13 @@ export async function serve(folder: () => string, port = 0, cut: (path?: string)
 		const asked = normalize(join(root, path));
 		const inside = asked.startsWith(normalize(root)) && !path.endsWith('_headers');
 		const file = inside && (await isFile(asked)) ? asked : inside && (await isFile(`${asked}.html`)) ? `${asked}.html` : join(root, 'index.html');
-		for (const { path: rule, headers } of rulesOf(await readFile(join(root, '_headers'), 'utf8')))
+		const [rules, content] = await Promise.all([readFile(join(root, '_headers'), 'utf8'), readFile(file)]).catch(() => []);
+		// A folder that is not there, or is being written anew.
+		if (rules === undefined || content === undefined) return void response.writeHead(500).end();
+		for (const { path: rule, headers } of rulesOf(rules))
 			if (rule.endsWith('*') ? path.startsWith(rule.slice(0, -1)) : path === rule) for (const [name, value] of headers) response.setHeader(name, value);
 		if (!response.hasHeader('cache-control')) response.setHeader('cache-control', 'public, max-age=0, must-revalidate');
 		response.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream');
-		const content = await readFile(file);
 		const packed = /gzip/.test(String(request.headers['accept-encoding']));
 		if (packed) response.setHeader('content-encoding', 'gzip');
 		response.end(packed ? gzipSync(content) : content);
