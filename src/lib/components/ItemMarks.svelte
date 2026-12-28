@@ -4,6 +4,7 @@
 	import type { SeenInGame } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { hasChecked, seenOf } from '../seen.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Fold from './Fold.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
@@ -38,8 +39,8 @@
 		{/if}
 		<SeenAnswers facts={seenTrade} {page} />
 		{#if trade.length > 0}
-			<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), giftsRead ? (item.sellMenu ? m.saleServerOpen : m.saleOpen) : m.tradeOpen].join(page.m.systems.space)}</p>
-			{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
+			<Aside words={[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), giftsRead ? (item.sellMenu ? m.saleServerOpen : m.saleOpen) : m.tradeOpen].join(page.m.systems.space)} />
+			{#if hasChecked(seenTrade)}<Aside words={page.m.seen.exception} />{/if}
 		{/if}
 		{#each cooperation as { claim }, i (i)}
 			<p>{m.cooperation}: {claim.value ? m.cooperationMark[claim.value] : ''} <ClaimState {claim} {page} /></p>

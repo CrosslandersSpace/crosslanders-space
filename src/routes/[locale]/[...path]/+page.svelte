@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
 	import BackLink from '../../../lib/components/BackLink.svelte';
-	import BoardPanel from '../../../lib/components/BoardPanel.svelte';
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
@@ -10,13 +9,11 @@
 	import Guide from '../../../lib/components/Guide.svelte';
 	import World from '../../../lib/components/World.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
-	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
-	import ItemTop from '../../../lib/components/ItemTop.svelte';
+	import ItemScreen from '../../../lib/components/ItemScreen.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import FashionPlace from '../../../lib/components/FashionPlace.svelte';
 	import OutfitView from '../../../lib/components/OutfitView.svelte';
 	import SongList from '../../../lib/components/SongList.svelte';
-	import SongPlayer from '../../../lib/components/SongPlayer.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -98,6 +95,13 @@
 			from && content.kind === 'entity' && content.entity.type === 'quest' ? from.path + from.query : ''
 		)
 	);
+	const keep = $derived(from ? `&${new URLSearchParams({ from: from.path + from.query })}` : '');
+	/** The screen of the items: the list alone, or an item beside it. */
+	const items = $derived(
+		content.kind === 'search' ? { list: content, content: null }
+		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity } }
+		: null
+	);
 	const here = $derived(
 		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
 	);
@@ -131,9 +135,24 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
+	{#if !data.fashion && !items}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
+	{:else if items}
+		<ItemScreen
+			{...items}
+			listPictures={data.listPictures}
+			{heading}
+			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
+			small={data.small}
+			model={data.model}
+			hearable={data.hearable}
+			dialogues={data.dialogues}
+			sample={!data.release}
+			{here}
+			{keep}
+			{page}
+		/>
 	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->
@@ -155,15 +174,9 @@
 		{:else if content.kind === 'entity' && isGoal(content.entity)}
 			<GoalRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
-			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} small={data.small} model={data.model} {page} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
-			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
-			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}
-			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
+			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
-		{:else if content.kind === 'search'}
-			<ItemSearch {content} pictures={data.pictures} {here} {page} />
-			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'songs'}
 			<SongList {content} hearable={data.allHearable} sample={data.assetsSample} {here} {page} />
 		{:else if content.kind === 'guide'}
@@ -213,7 +226,7 @@
 				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
-			{:else}
+			{:else if content.kind !== 'search'}
 				{#if content.currencies.length > 0}
 					<Currencies lists={content.currencies} selected={content.selected} {here} keep={filter ? filterQuery(null, { text: filter.text, way: filter.way, marks: [] }).replace('?', '&') : ''} {page} />
 				{/if}

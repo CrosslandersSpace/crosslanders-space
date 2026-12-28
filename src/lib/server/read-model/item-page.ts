@@ -1,7 +1,10 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Surface } from '../../contracts/systems.ts';
 import type { LabelRef } from '../../contracts/web.ts';
-import { notStatedKind, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
+import type { ItemKind } from '../../contracts/web.ts';
+import { readBack } from '../../back.ts';
+import { viewById } from '../../contracts/views.ts';
+import { notStatedKind, readConditions, readPlace, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import { textsOf } from './read.ts';
 import { readResults, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
@@ -69,4 +72,12 @@ export async function readItems(
 		withheld: all?.withheld ?? 0,
 		texts: await textsOf(source, [found.results, categories], [], locale)
 	};
+}
+
+/** The list beside an item: the leaf that its address names (`from`), and otherwise the first one of its kind. */
+export async function readBeside(source: PageSource, kind: ItemKind | null | undefined, params: URLSearchParams, locale: Locale): Promise<SearchContent> {
+	const from = readBack(params);
+	const asked = new URLSearchParams(from?.path === viewById('I01V').path ? from.query : kind ? { kind } : {});
+	const first = { page: 1, release: null };
+	return (await readItems(source, readConditions(asked), locale, readPlace(asked) ?? first)) ?? (await readItems(source, readConditions(asked), locale, first))!;
 }

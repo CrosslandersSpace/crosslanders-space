@@ -24,6 +24,7 @@
 		clear,
 		hrefOf,
 		nearHref,
+		chosen = null,
 		page
 	}: {
 		content: ResultPage;
@@ -39,6 +40,8 @@
 		hrefOf: (page: number) => string;
 		/** The search for a name that is suggested. */
 		nearHref: (text: string) => string;
+		/** The one that is open beside the list. */
+		chosen?: string | null;
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -67,10 +70,10 @@
 			<li>
 				<!-- The name stands below it. -->
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
-				<TargetLink target={{ state: 'resolved', ref }} {page} />
+				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} {page} />
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
-				{#if types || categories.length > 0}
+				{#if types || (categories.length > 0 && (!pictures || twin))}
 					<ul class="tags note" aria-label={types ? m.search.type : m.search.categories}>
 						{#if types && !saysType(quest)}<li>{typeOf(ref)}</li>{/if}
 						{#if kindOf(quest)}<li><GameText word={kindOf(quest)} {page} /></li>{/if}
@@ -79,7 +82,7 @@
 				{/if}
 				{#if twin}
 					<p class="note">
-						{sameNameWords(m, ref.id, methods)}
+						{sameNameWords(m, methods)}
 						{#if quest?.giver}
 							{m.giver}: <TargetLink target={quest.giver} {page} />
 						{/if}

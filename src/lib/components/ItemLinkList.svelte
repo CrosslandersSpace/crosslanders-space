@@ -4,6 +4,7 @@
 	import type { Claim } from '../contracts/systems.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Tags from './Tags.svelte';
@@ -77,7 +78,7 @@
 
 {#each groups as { kind, own, states, settings } (kind)}
 	<h3>{#if NAMES_NOTHING.includes(kind)}{m.kind[kind]}{:else}{m.kind[kind]} <Digits text={`(${own.length})`} {page} />{/if}</h3>
-	{#if settings > 1}<p class="note">{m.severalSettings}</p>{/if}
+	{#if settings > 1}<Aside words={m.severalSettings} />{/if}
 	{#if states.length === 1}<ClaimState block claim={states[0]!} {page} />{/if}
 	{#if kind === OWN_COLOUR}<p>{m.ownColourNote}</p>{:else if own.some((r) => Object.keys(r.link).length > 1)}{@render list(own.slice(0, LIMIT), states.length > 1)}{/if}
 	{#if own.length > LIMIT}
@@ -86,8 +87,8 @@
 			{@render list(own.slice(LIMIT), states.length > 1)}
 		</details>
 	{/if}
-	{#if own.some((r) => r.link.published !== undefined)}<p class="note">{m.oneKindNote}</p>{/if}
-	{#if kind === 'song_for'}<p class="note">{m.songNote}</p>{/if}
+	{#if own.some((r) => r.link.published !== undefined)}<Aside words={m.oneKindNote} />{/if}
+	{#if kind === 'song_for'}<Aside words={m.songNote} />{/if}
 {/each}
-{#if rows.some((r) => LISTED_BY_CLIENT.includes(r.link.kind))}<p class="note">{m.listNote}</p>{/if}
-{#if rows.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}
+{#if rows.some((r) => LISTED_BY_CLIENT.includes(r.link.kind))}<Aside words={m.listNote} />{/if}
+{#if rows.some((r) => r.link.entries !== undefined)}<Aside words={m.entriesNote} />{/if}

@@ -7,14 +7,19 @@
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
 	import { FILTERS, iconOf, TOO_MANY } from '../item-icon.ts';
+	import { collectDoubts } from '../doubts.ts';
+	import AboutPage from './AboutPage.svelte';
+	import Aside from './Aside.svelte';
 	import ItemIcon from './ItemIcon.svelte';
 	import GameText from './GameText.svelte';
 	import RecordNarrow from './RecordNarrow.svelte';
 	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
-	let { content, pictures, here, page }: { content: SearchContent; pictures: Record<string, Picture>; here: string; page: PageContext } = $props();
+	let { content, pictures, here, chosen: open = null, page }: { content: SearchContent; pictures: Record<string, Picture>; here: string; /** The item that is open beside the list. */ chosen?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m);
+	// What is said of the list stands at its own end, not at that of the item beside it.
+	collectDoubts();
 	const conditions = $derived(content.conditions);
 	const nameOf = (choice: CategoryChoice) => {
 		const word = page.labelOf(choice.name);
@@ -66,6 +71,8 @@
 	);
 	/** A choice there must not be out of sight. */
 	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
+	/** A condition that is set must not be out of sight. */
+	const isNarrow = $derived(more || conditions.categories.length > 0 || conditions.method !== null || conditions.use !== undefined);
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
 		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || content.tooLong
@@ -92,10 +99,11 @@
 {#key searchQuery(conditions)}
 	<form class="search" role="search" aria-label={m.search.items} action="{here}#found" method="get">
 		<div class="words">
-		<label for="search-text">{m.search.text}</label>
+		<label class="raw" for="search-text">{m.search.text}</label>
 		<input
 			id="search-text"
 			type="search"
+			placeholder={m.item.bag.search}
 			name="q"
 			value={conditions.text}
 			maxlength={MAX_TEXT}
@@ -103,22 +111,27 @@
 			aria-describedby={content.tooLong ? 'search-problem' : undefined}
 			aria-invalid={content.tooLong ? 'true' : undefined}
 		/>
-		<button type="submit">{m.search.submit}</button>
+		<button type="submit" aria-label={m.search.submit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.600 11.200l5 5-1.900 1.900-5-5A7 7 0 1 1 10 3zm0 2.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z" /></svg></button>
 		</div>
 		{#each kept as category (category)}
 			<input type="hidden" name="category" value={category} />
 		{/each}
 		{#if conditions.kind}<input type="hidden" name="kind" value={conditions.kind} />{/if}
 		{#if content.kinds.length > 0}
-			<nav aria-label={m.search.type}>
+			<!-- Behind one button: the tray below needs the room. It works without a script. -->
+			<button class="now" type="button" popovertarget="kinds"><span class="raw">{m.search.type}: </span>{#if conditions.kind}<ItemIcon kind={conditions.kind} />{m.item.kinds[conditions.kind]}{:else}{m.item.bag.all}{/if} <span aria-hidden="true">▾</span></button>
+			<nav id="kinds" popover aria-label={m.search.type}>
 				<ul class="kinds">
+					<li><a href={without({ kind: undefined, categories: [] })} aria-current={conditions.kind ? undefined : 'true'}>{m.item.bag.all}</a></li>
 					{#each content.kinds as { kind, total } (kind)}
-						<!-- Another kind has other conditions. The words and the way stay, and the same one again takes it back. -->
-						<li><a href={without({ kind: kind === conditions.kind ? undefined : kind, categories: [] })} aria-current={kind === conditions.kind ? 'true' : undefined}><ItemIcon {kind} />{m.item.kinds[kind]} <small>{total}</small></a></li>
+						<!-- Another kind has other conditions. The words and the way stay. -->
+						<li><a href={without({ kind, categories: [] })} aria-current={kind === conditions.kind ? 'true' : undefined}><ItemIcon {kind} />{m.item.kinds[kind]} <small>{total}</small></a></li>
 					{/each}
 				</ul>
 			</nav>
 		{/if}
+		<details class="narrow" open={isNarrow}>
+		<summary>{m.screen.narrow}</summary>
 		<div class="few">
 		{#each own as group (group.kind)}<div>{@render classes(group)}</div>{/each}
 		{#if main.length > 0}
@@ -155,8 +168,7 @@
 		</select>
 		</div>
 		</div>
-		<details open={more}>
-			<summary>{m.search.more}</summary>
+		<div class="few">
 			{#each rest as group (group.kind)}{@render classes(group)}{/each}
 			{#if same.size > 0}<p class="note">{m.alikeLabels(same.size)}</p>{/if}
 			{#if content.sides.length > 0}
@@ -181,14 +193,16 @@
 				<option value="name" selected={conditions.order === 'name'}>{m.search.orders.name}</option>
 			</select>
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
+		</div>
+		<button class="apply" type="submit">{m.search.submit}</button>
+		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a></p>
 		</details>
 	</form>
 {/key}
-<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a></p>
 
 {#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use}
-	<h2>{m.search.chosen}</h2>
-	<ul class="links">
+	<h2 class="raw">{m.search.chosen}</h2>
+	<ul class="links taken">
 		{#each chosen as c (c.key)}
 			<li>
 				<a href={without({ categories: conditions.categories.filter((k) => k !== c.key) })}
@@ -222,16 +236,17 @@
 </div>
 <div class="found">
 {#snippet results()}
-	<SearchResults {content} own {pictures} {icons} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
-	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
-	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
+	<SearchResults {content} own chosen={open} {pictures} {icons} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	{#if content.unnamed > 0}<Aside words={m.unnamed(content.unnamed)} />{/if}
+	{#if content.notShown > 0}<Aside words={m.notShown.names(content.notShown)} />{/if}
 {/snippet}
 {#if content.results.length > 0}
 	<RecordNarrow {conditions} {page}>{@render results()}</RecordNarrow>
 {:else}
 	{@render results()}
 {/if}
-{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
+{#if content.withheld > 0}<Aside words={m.notListed(content.withheld)} />{/if}
+<AboutPage {page} />
 </div>
 
 <style>
@@ -242,48 +257,80 @@
 	.panel form {
 		max-width: none;
 	}
-	/* The field and its button on one line. */
 	.words {
+		display: flex;
+		gap: 0.4rem;
+	}
+	.words input {
+		flex: 1;
+	}
+	.panel .words button {
 		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: 0 0.5rem;
+		place-items: center;
+		flex: none;
+		width: 2.75rem;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: var(--chosen);
 	}
-	.words label {
-		grid-column: 1 / -1;
-	}
-	.words button {
-		width: auto;
-		padding-inline: 1.5rem;
-		font-weight: 700;
-		color: var(--on-dark);
-		background: var(--go);
+	.words svg {
+		width: 1.4rem;
+		fill: currentColor;
 	}
 	.panel :is(input, select, button) {
 		border-radius: 1.4rem;
 		padding-inline: 1rem;
 	}
-	.few,
-	details[open] {
+	.panel .now {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		margin: 0;
+		border-color: var(--line);
+		font-weight: 700;
+		background: none;
+		cursor: pointer;
+	}
+	.now:hover {
+		background: var(--chosen);
+	}
+	.panel .apply {
+		font-weight: 700;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.few {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 		gap: 0 0.75rem;
 	}
+	.narrow summary {
+		padding-block: 0.6rem;
+		font-size: 0.875rem;
+	}
+	[popover] {
+		width: min(26rem, 100% - 1.5rem);
+		max-height: 90svh;
+		margin: auto;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	[popover]::backdrop {
+		background: var(--veil);
+	}
 	.kinds {
-		list-style-type: '';
-		padding: 0;
-		margin-block: 0.25rem 0.75rem;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: 0.4rem;
 	}
 	.kinds li {
 		margin: 0;
-	}
-	/* All of them in few rows. */
-	@media (max-width: 30rem) {
-		.kinds small {
-			display: none;
-		}
 	}
 	.kinds a {
 		display: flex;
@@ -304,11 +351,51 @@
 		font-weight: 400;
 		color: var(--ink-quiet);
 	}
-	.kinds :global(svg) {
+	.panel :global(svg) {
 		width: 1.5rem;
 		fill: currentColor;
 	}
+	.found :global(form.records :is(summary, summary h2)) {
+		font-size: 0.875rem;
+		font-weight: 400;
+	}
 	.few label {
 		font-size: 0.875rem;
+	}
+	.taken a {
+		font-size: 0.875rem;
+	}
+	.found :global(#found) {
+		margin-block: 0.25rem;
+		font-size: 0.875rem;
+		color: var(--quiet);
+	}
+	/* A tray of pictures. The one that is open has an edge. */
+	:global([data-screen] .results[data-look='tiles']) {
+		grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+		gap: 0.4rem;
+		margin: 0;
+	}
+	:global([data-screen] [data-look='tiles'] > li) {
+		padding: 0.3rem;
+		border-radius: 0.9rem;
+	}
+	:global([data-screen] [data-look='tiles'] > li:hover) {
+		background: var(--button);
+	}
+	:global([data-screen] [data-look='tiles'] > li:has(> a[aria-current])) {
+		background: var(--chosen);
+		box-shadow: inset 0 0 0 2px var(--ink);
+	}
+	:global([data-screen] [data-look='tiles'] > li > a) {
+		font-size: 0.75rem;
+		line-height: 1.3;
+		word-break: auto-phrase;
+		text-decoration: none;
+		color: var(--ink);
+	}
+	:global([data-screen] [data-look='tiles'] .note) {
+		margin: 0;
+		font-size: 0.75rem;
 	}
 </style>

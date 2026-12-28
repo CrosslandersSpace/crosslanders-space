@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Dye } from '../contracts/details.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import DyeConditions from './DyeConditions.svelte';
 	import Labels from './Labels.svelte';
@@ -26,7 +27,7 @@
 		<DyeConditions conditions={p.accepts} {page} />
 		{#if p.first}<p>{m.first}: <TargetLink target={p.first} {page} /></p>{/if}
 	{/each}
-	{#if value.parts.length > 0}<p class="note">{m.partNote}</p>{/if}
+	{#if value.parts.length > 0}<Aside words={m.partNote} />{/if}
 	{#if value.dye}
 		<div class="line">{#if value.dye.length > 0}{m.dyeTags}: <Labels labels={value.dye} {page} />{:else}{m.noDyeTags}{/if}</div>
 	{/if}
