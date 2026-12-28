@@ -544,6 +544,26 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`${WANTED} and e.systems ? $4`,
 				[ids.map(() => 'item'), ids, system]
 			),
+		goods: (ids, rows) => {
+			/** The first entries at this place, and how many there are. */
+			const first = (field: string, where: string, names: string[]) => `(
+				select jsonb_build_object('total', count(*), 'rows', coalesce(jsonb_agg(
+					jsonb_build_object(${names.map((n) => `'${n}', f.value -> '${n}'`).join(', ')}) order by f.k
+				) filter (where f.k <= $4), '[]'))
+				from (
+					select r.value, row_number() over (order by r.n) as k
+					from jsonb_array_elements(e.payload -> '${field}') with ordinality r (value, n) where ${where}
+				) f
+			)`;
+			const paid = (condition: string) => first('uses', `r.value ->> 'use' = 'buy' and r.value ->> 'match' ${condition} 'tags'`, ['target', 'merchant', 'quantity', 'purchaseQuantity']);
+			return list(
+				`jsonb_build_object('id', e.entity_id, 'buy', ${first('acquisition', `r.value ->> 'method' = 'buy'`, ['via', 'quantity', 'costs'])},
+					'sell', e.payload -> 'sell', 'exchange', ${paid('<>')}, 'exchange_condition', ${paid('=')})`,
+				'w.n',
+				WANTED,
+				[ids.map(() => 'item'), ids, rows]
+			);
+		},
 		sales: (ids) =>
 			list(`jsonb_build_object('id', e.entity_id, 'sell', e.payload -> 'sell')`, 'w.n', WANTED, [ids.map(() => 'item'), ids]),
 		outline: async (name) => {

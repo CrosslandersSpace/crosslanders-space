@@ -114,6 +114,16 @@ export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds' |
  * What the pages are made from. Everything one source returns is from one release, in the order of
  * the export, with `unavailable` already concealed. Unknown IDs are left out.
  */
+type Payment = Pick<ItemUse, 'target' | 'merchant' | 'quantity' | 'purchaseQuantity'>;
+export type Goods = {
+	id: string;
+	/** Of the merchants, with what they ask for. */
+	buy: Cut<Pick<Acquisition, 'via' | 'quantity' | 'costs'>>;
+	sell: WebItem['sell'];
+	/** What an offer gives that asks for the item itself, or for something of which the item is one. */
+	exchange: Cut<Payment>;
+	exchange_condition: Cut<Payment>;
+};
 export interface PageSource {
 	/** null: invented sample data. */
 	readonly release: WebRelease | null;
@@ -153,6 +163,8 @@ export interface PageSource {
 	systemItems(system: keyof ItemSystems, offset: number, limit: number): Promise<Cut<{ id: string; systems: ItemSystems }>>;
 	/** Of these items, in this order. */
 	systemsOf(system: keyof ItemSystems, ids: string[]): Promise<{ id: string; systems: ItemSystems }[]>;
+	/** What these items are in trade, in this order: of the offers and the payments the first `rows` of each kind. */
+	goods(ids: string[], rows: number): Promise<Goods[]>;
 	/** What selling these items gives, in this order. */
 	sales(ids: string[]): Promise<{ id: string; sell: WebItem['sell'] }[]>;
 	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */

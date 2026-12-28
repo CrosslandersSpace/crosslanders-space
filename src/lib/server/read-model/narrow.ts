@@ -64,6 +64,7 @@ const NAMES_OF: Record<Exclude<FilteredList, 'tutorials'>, SearchType> = {
 	shops: 'character',
 	resources: 'item',
 	harvest: 'item',
+	goods: 'item',
 	sales: 'item',
 	buildings: 'item',
 	offerings: 'item',

@@ -4,6 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
 	import CurrencyRow from './CurrencyRow.svelte';
+	import GoodsList from './GoodsList.svelte';
 	import GuidanceList from './GuidanceList.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import Legend from './Legend.svelte';
@@ -15,6 +16,7 @@
 	let { content, page }: { content: SectionContent; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const NOTES = {
+		goods: null,
 		currencies: null,
 		sales: null,
 		resources: 'resource',
@@ -108,6 +110,8 @@
 {#if leftOut}<p class="note">{m.withoutLine(m.acquisition)}</p>{/if}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
+{:else if content.section === 'goods'}
+	<GoodsList goods={content.goods} filter={content.filter!} {page} />
 {:else if content.section === 'currencies'}
 	<p class="note">{page.m.filter.currency.note}</p>
 	<ul>

@@ -489,6 +489,7 @@ describe('the filters of the lists', () => {
 		shops: ['G06', null],
 		resources: ['G07', 'resources'],
 		harvest: ['G07', 'harvest'],
+		goods: ['G06', 'goods'],
 		sales: ['G06', 'sales'],
 		buildings: ['G08', 'buildings'],
 		offerings: ['G09', 'offerings'],
@@ -952,12 +953,17 @@ describe('the lists of game systems', () => {
 		const own = new Set(projection.texts.map((t) => t.text));
 		const invented = sample.texts.map((t) => t.text).filter((text) => !own.has(text));
 		const ids = new Set(projection.entities.map((e) => `${e.type}|${e.id}`));
+		// What is bought and sold are uses and ways of its own items.
+		const dealt = projection.entities.filter(
+			(e) => e.type === 'item' && (e.sell.length > 0 || e.uses.some((u) => u.use === 'buy') || e.acquisition.some((a) => a.method === 'buy'))
+		).length;
+		expect(dealt).toBeGreaterThan(0);
 		// The currencies are those of its own merchants, and no system of a thing.
 		const currencies = new Set(projection.shops.flatMap((s) => s.currencies.flatMap((c) => (c.state === 'resolved' ? [c.ref.id] : [])))).size;
 		expect(currencies).toBeGreaterThan(0);
-		const ofMerchants = [{ key: null, count: null }, { key: 'currencies', count: currencies }];
+		const ofMerchants = [{ key: null, count: null }, { key: 'goods', count: dealt }, { key: 'currencies', count: currencies }];
 		let opened = 0;
-		for (const address of [...addresses, '/en/guide/economy?list=currencies']) {
+		for (const address of [...addresses, '/en/guide/economy?list=goods', '/en/guide/economy?list=currencies']) {
 			const found = await shown(address);
 			if ('status' in found) {
 				expect([address, found.status]).toEqual([expect.stringContaining('list='), 404]);

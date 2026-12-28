@@ -231,6 +231,12 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - `entries` counts entries of the game files, also of things that are not published; there is no list to link. `published` counts the items of the site that meet a condition, of which the item gives one kind.
 - Ten of a kind are open, the rest is folded behind its number.
 
+### Buying, selling, exchanging
+
+- `/guide/economy?list=goods` has every thing that merchants offer or take, or that gives something when sold. The choice (`kind=deal:…`) says which of these; without one an entry only says what there is and how many offers, so that a price to pay and what a sale gives never stand side by side.
+- "Exchange" is only what the data states: an offer asks for the thing itself, or for something of which the thing is one (a choice of its own). Which things the game calls a currency is not decided here.
+- An entry has at most three offers (`PageSource.goods`), the first ones of the data and not the best ones; the page of the item has all.
+
 ### Currencies
 
 - `/guide/economy?list=currencies` has every thing that a merchant takes as payment, with the number of these merchants and the ways to get it. A currency without an ID is only in the choice above the merchants.

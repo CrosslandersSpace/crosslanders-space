@@ -64,6 +64,48 @@ describe('G06 merchants and currencies', () => {
 		expect(headings.map((h) => [textOf(h), elements(h, 'a').length])).toEqual([['Merla', 1], [`${m.item.merchant}: ${m.gap.unresolved}`, 0]]);
 	});
 
+	it('G06-T: buying, selling and exchanging are a choice, and never stand side by side', async () => {
+		const own = m.filter.goods;
+		const all = await openMain('/en/guide/economy?list=goods');
+		const lamp = elements(all, 'li').find((li) => textOf(li).startsWith('Round lamp'))!;
+		expect(words(lamp)).toBe(`Round lamp ${own.deals.buy} – ${own.of(1)}`);
+		expect(hrefs(lamp).at(-1)).toMatch(/#get-buy$/);
+		// No price without a choice.
+		expect(words(all)).not.toMatch(/×\d/);
+		expect(words(all)).not.toMatch(PROMISES);
+
+		const buy = words(await openMain(follow(all, `${own.deals.buy} (`)));
+		expect(buy).toContain(`${m.item.merchant}: Merla – ${m.quantityUnknown} ${m.costs} Tin coin ×30 Glass coin ×2`);
+		expect(buy).not.toMatch(/×(32|33|35)\b/);
+		expect(buy).not.toContain(m.filter.salesNote);
+		const sell = words(await openMain(follow(all, `${own.deals.sell} (`)));
+		expect(sell).toContain('Tin coin ×3');
+		expect(sell).toContain(m.filter.salesOptions);
+		expect(sell).not.toContain(m.costs);
+		// Named itself, and only meeting a condition, are two choices.
+		const exchange = words(await openMain(follow(all, `${own.deals.exchange} (`)));
+		expect(exchange).toContain(`Tin coin Round lamp – ${m.item.needs.buy('×30')} · ${m.item.merchant}: Merla`);
+		expect(exchange).not.toContain('Red clay');
+		const condition = words(await openMain(follow(all, `${own.deals.exchange_condition} (`)));
+		expect(condition).toContain(`Red clay Long bench ×2 – ${m.item.needs.buy('×3')}`);
+	});
+	it('narrows them by the way of getting, and keeps that when the choice changes', async () => {
+		const page = await openMain('/en/guide/economy?list=goods&kind=method:craft&kind=deal:buy');
+		expect(words(page)).toContain('Round lamp');
+		expect(words(page)).not.toContain('Marsh reed');
+		expect(follow(page, m.filter.goods.every)).toBe('/en/guide/economy?list=goods&kind=method%3Acraft#found');
+		expect(words(await openMain('/en/guide/economy?list=goods&kind=method:quest_reward'))).toContain('Tin coin');
+	});
+	it('shows the first offers of a thing, says how many there are, and joins equal ones', async () => {
+		const page = await openMain('/en/guide/economy?list=goods&kind=deal:buy', changed((all) => {
+			item(all, '106').acquisition = [1, 1, 2, 5].map((n) => way('buy', to('character', 303), { quantity: { state: 'given', value: n } }));
+		}));
+		const spade = elements(page, 'li').find((li) => textOf(li).startsWith('Small spade'))!;
+		expect(words(spade)).toContain(`${m.item.gets('×1')} ${m.sameEntries(2)}`);
+		expect(words(spade)).toContain(m.filter.goods.first(3, 4));
+		expect(words(spade)).not.toContain('×5');
+	});
+
 	it('lists the currencies, and says of each where it comes from', async () => {
 		for (const locale of ['en', 'ja'] as const) {
 			const own = MESSAGES[locale];

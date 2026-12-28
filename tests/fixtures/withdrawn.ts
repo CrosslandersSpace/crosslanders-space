@@ -51,7 +51,7 @@ export function sourceWithout(projection: WebProjection, subjects: Subject[]): P
 		resultFacts: memory.resultFacts, detail: memory.detail, entities: memory.entities, facts: memory.facts, count: memory.count,
 		questOutline: memory.questOutline, records: memory.records, progressions: memory.progressions,
 		progressionRecords: memory.progressionRecords, errandOutline: memory.errandOutline, errands: memory.errands,
-		systemItems: memory.systemItems, systemsOf: memory.systemsOf, sales: memory.sales, outline: memory.outline,
+		systemItems: memory.systemItems, systemsOf: memory.systemsOf, sales: memory.sales, goods: memory.goods, outline: memory.outline,
 		things: memory.things, allNames: memory.allNames, holders: memory.holders, held: memory.held, shopOutline: memory.shopOutline, collectionOutline: memory.collectionOutline, shops: memory.shops,
 		notShown: async (ref) => gone.has(entityKey(ref)) && projection.entities.some((e) => entityKey(e) === entityKey(ref)),
 		words: async (wanted, locale) => ({

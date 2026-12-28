@@ -138,6 +138,7 @@ export const systemsEn = {
 	/** What a view shows besides these lists. */
 	base: { G06: 'Merchants', G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
 	sections: {
+		goods: 'Buying, selling, exchanging',
 		currencies: 'Currencies',
 		sales: 'Selling',
 		resources: 'Resources',
@@ -415,6 +416,7 @@ export const systemsJa: SystemsMessages = {
 	onThisPage: 'このページに載っているもの',
 	base: { G06: '商人', G07: 'レシピ', G08: 'レベル', G09: 'レベル', G10: '祭典' },
 	sections: {
+		goods: '購入・売却・交換',
 		currencies: '通貨',
 		sales: '売却',
 		resources: '資源',
