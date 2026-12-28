@@ -152,6 +152,14 @@ describe('G12 social and emotes', () => {
 		expect(unlocked).toContain('Slow bow');
 		expect(unlocked).not.toContain('Quick hop');
 	});
+	it('narrows them to those for several people, and offers no mark for what the files do not state', async () => {
+		expect(await entries('/en/guide/social?kind=emote_kind:several')).toEqual(['Quick hop']);
+		const page = await openMain('/en/guide/social');
+		expect(words(page)).toContain(m.systems.motionPersons(3));
+		expect(optionsOf(page)).toContain('emote_kind:several');
+		expect(optionsOf(page)).not.toContain('emote_kind:music');
+		expect(words(await openMain('/en/guide/social?kind=emote_kind:music'))).toContain(m.search.ignored);
+	});
 	it('G12-T: nothing is said about giving things away or being friends without a source', async () => {
 		for (const locale of ['en', 'ja'] as const) {
 			const page = await openMain(`/${locale}/guide/social`);

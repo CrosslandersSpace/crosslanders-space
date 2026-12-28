@@ -41,7 +41,8 @@ export const filterEn = {
 		role: 'What is known about the person',
 		quest_kind: 'Kind of quest',
 		goal: 'Kind of objective',
-		input: 'Text for this way to play'
+		input: 'Text for this way to play',
+		emote_kind: 'Stated in the game files'
 	},
 	roles: { gifts: 'Preferences for gifts', levels: 'Friendship levels', quests: 'Gives quests', shop: 'Is a merchant' },
 	back: (title: string) => `Back to the list: ${title}`,
@@ -88,7 +89,8 @@ export const filterJa: typeof filterEn = {
 		role: '人物についてわかっていること',
 		quest_kind: 'クエストの種類',
 		goal: '目標の種類',
-		input: '操作方法ごとの文面'
+		input: '操作方法ごとの文面',
+		emote_kind: 'ゲームデータにある設定'
 	},
 	roles: { gifts: 'ギフトの好み', levels: '友情レベル', quests: 'クエストを依頼する', shop: '商人' },
 	back: (title) => `一覧に戻る: ${title}`,

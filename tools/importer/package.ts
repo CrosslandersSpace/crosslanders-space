@@ -108,6 +108,8 @@ const validationShape = object({
 	references_to_unpublished: count,
 	references_to_unpublished_examples: ignored,
 	publication_rules_sha256: optional(nullable(key)),
+	/** Digest of the list of what was seen in the game. The values themselves are at their items. */
+	ingame_observations_sha256: optional(nullable(key)),
 	/** Counts of what the export left out because of its internal name. Nothing here depends on it. */
 	withheld_by_name: ignored,
 	/** How the builder compared its references with the records. Nothing here depends on it. */

@@ -167,9 +167,18 @@ export type Gained = {
 
 export const PLAYS = ['loop', 'once'] as const;
 export const PHASES = ['enter', 'loop', 'exit', 'once'] as const;
-/** `motion`: as the game files state it, not as seen in the game. Absent: the export does not have it. */
+/**
+ * `motion`: as the game files state it, not as seen in the game. Absent: the export does not have it.
+ * `persons`: how many take part. Absent: no number is stated, which does not mean one. `music`: whether it is
+ * set to follow the music. Absent: not stated.
+ */
 export type Emote = Gained & {
-	motion?: { play: (typeof PLAYS)[number]; parts: { phase: (typeof PHASES)[number]; seconds: number }[] };
+	motion?: {
+		play: (typeof PLAYS)[number];
+		parts: { phase: (typeof PHASES)[number]; seconds: number }[];
+		persons?: number;
+		music?: boolean;
+	};
 };
 
 /** `movement` never has a value: no file states one for a single mount. Absent: the export says nothing about it. */

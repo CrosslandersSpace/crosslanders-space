@@ -21,7 +21,7 @@ import type { PageTexts, QuestPage } from '../../src/lib/server/read-model/read.
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { readWithSections } from '../../src/lib/server/read-model/systems.ts';
 import { elements, readHtml, textOf } from '../fixtures/html.ts';
-import { openPage } from '../fixtures/pages.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
 const NO_TEXTS: PageTexts = { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } };
@@ -446,11 +446,27 @@ describe('what names a thing on another page', () => {
 });
 
 describe('how an emote plays', () => {
+	const motionPersonsOf = MESSAGES.en.systems.motionPersons;
 	it('is told with the lengths of the files, and that nobody checked them in the game', async () => {
 		const { body } = await openPage('/en/items/1');
 		const said = elements(body, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
 		expect(said).toContain('Animation: repeats – start 1.5 s / repeated part 4.33 s');
 		expect(said).toContain('The lengths are those in the game files. They were not checked in the game.');
 		expect(said).toContain(MESSAGES.en.systems.notes.mount);
+	});
+	it('has the number of participants and the music only where the files state them', async () => {
+		const said = async (address: string, change?: (p: WebProjection) => void) =>
+			elements((await openPage(address, change && changed(change))).body, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
+		const silent = (p: WebProjection) => {
+			for (const e of p.entities) if (e.type === 'item') for (const { motion } of e.systems?.emote ?? []) { delete motion?.persons; delete motion?.music; }
+		};
+		for (const locale of ['en', 'ja'] as const) {
+			const { motionPersons, motionMusic } = MESSAGES[locale].systems;
+			const page = await said(`/${locale}/items/1`);
+			expect(page).toContain(motionPersons(2));
+			expect(page).toContain(motionMusic);
+			expect((await said(`/${locale}/items/1`, silent)).filter((p) => p === motionMusic || /参加人数|participant/.test(p))).toEqual([]);
+		}
+		expect(motionPersonsOf(1)).toBe('The game files list 1 participant for it.');
 	});
 });

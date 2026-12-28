@@ -94,12 +94,13 @@
 	{#if state !== 'confirmed_source'}<p>{m.name}: <ClaimState claim={{ state, reasons: [] }} {page} /></p>{/if}
 {/snippet}
 
-{#snippet animation({ play, parts }: NonNullable<Emote['motion']>)}
+{#snippet animation({ play, parts, music }: NonNullable<Emote['motion']>)}
 	<p>
 		{m.motion}: {m.play[play]}{#each parts as { phase, seconds }, i (i)}{i > 0 ? ' / ' : ' – '}{m.phase[phase]}
 			{m.seconds(Math.round(seconds * 100) / 100)}{/each}
 	</p>
 	<p class="note">{m.motionBasis}</p>
+	{#if music}<p>{m.motionMusic}</p>{/if}
 {/snippet}
 
 {#each parts as { system, titles } (system)}
@@ -151,6 +152,7 @@
 					<ClaimState claim={g.acquisition} {said} {page} />
 				</p>
 			{/if}
+			{#if 'motion' in g && g.motion?.persons}<p>{m.motionPersons(g.motion.persons)}</p>{/if}
 			{#if !listed && 'motion' in g && g.motion}{@render animation(g.motion)}{/if}
 		{/each}
 		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}

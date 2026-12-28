@@ -217,6 +217,10 @@ export const systemsEn = {
 	phase: { enter: 'start', loop: 'repeated part', exit: 'end', once: 'single part' },
 	seconds: (n: number) => `${n} s`,
 	motionBasis: 'The lengths are those in the game files. They were not checked in the game.',
+	/** Only where a number is stated: of the others the page says nothing, because nothing follows for them. */
+	motionPersons: (n: number) => `The game files list ${n} ${n === 1 ? 'participant' : 'participants'} for it.`,
+	motionMusic: 'The game files set it to follow music. What that does in the game is not confirmed.',
+	emoteKinds: { several: 'for several people', music: 'follows music' },
 	movement: 'Movement',
 	/** Behind the missing value, which must not read as "all the same". */
 	movementOpen: 'Whether mounts differ in how fast they move is not confirmed.',
@@ -460,6 +464,9 @@ export const systemsJa: SystemsMessages = {
 	phase: { enter: '始まり', loop: '繰り返す部分', exit: '終わり', once: '1回の部分' },
 	seconds: (n) => `${n}秒`,
 	motionBasis: '長さはゲームデータ上の値です。ゲーム内では確認していません。',
+	motionPersons: (n) => `ゲームデータ上の参加人数は${n}人です。`,
+	motionMusic: 'ゲームデータでは、音楽に合わせる設定です。ゲーム内での働きは未確認です。',
+	emoteKinds: { several: '複数人で行う', music: '音楽に合わせる' },
 	movement: '移動',
 	movementOpen: '乗り物によって速さが違うかどうかは未確認です。',
 	houseNumber: 'ゲームデータ上の番号',

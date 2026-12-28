@@ -140,8 +140,17 @@ export function projectSystems(
 		gained(list, where).map((g, i) => {
 			const definition = list[i]!.appearance?.definition;
 			if (!definition) return g;
-			const { play, parts } = definition;
-			return { ...g, motion: { play, parts: parts.map(({ phase, seconds }) => ({ phase, seconds })) } };
+			const { play, parts, synced_to_music: music = null, persons = null } = definition;
+			if (persons === 0) throw new Rejected('value_contradicts_its_state', where);
+			return {
+				...g,
+				motion: {
+					play,
+					parts: parts.map(({ phase, seconds }) => ({ phase, seconds })),
+					...(persons !== null && { persons }),
+					...(music !== null && { music })
+				}
+			};
 		});
 	const mounts = (list: SourceOf<'mount'>, where: string): Mount[] =>
 		gained(list, where).map((g, i) => {

@@ -33,6 +33,10 @@ export type Way = (typeof WAYS)[FilteredList][number];
 export const PERSON_ROLES = ['gifts', 'levels', 'quests', 'shop'] as const;
 export type PersonRole = (typeof PERSON_ROLES)[number];
 
+/** What the game files state of some emotes. Of the others they state nothing. */
+export const EMOTE_KINDS = ['several', 'music'] as const;
+export type EmoteKind = (typeof EMOTE_KINDS)[number];
+
 /** The word of a mark whose name has no text in any language. */
 export const NO_TEXT = 'no_text';
 
@@ -51,6 +55,7 @@ export const GROUPS = [
 	'season',
 	'recipient_kind',
 	'method',
+	'emote_kind',
 	'input',
 	...CLASSIFICATION_KINDS
 ] as const;
