@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveView, VIEWS as PAGES } from '../../src/lib/contracts/views.ts';
 import { pack, unpack } from '../../src/lib/waystation/pack.ts';
 import { PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
+import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
 import { placeInPicture, SIGNS, VIEWS } from '../../src/lib/waystation/views.ts';
 
 const page = readFileSync(new URL('../../src/routes/[locale]/+page.svelte', import.meta.url), 'utf8');
@@ -13,6 +14,19 @@ describe('the island', () => {
 		expect(new Set(PLACES.map((p) => p.id)).size).toBe(PLACES.length);
 		expect(new Set(PLACES.map((p) => p.path)).size).toBe(PLACES.length);
 		expect(Object.keys(VIEWS).sort()).toEqual(['home', ...PLACES.map((p) => p.id)].sort());
+	});
+	it('has somebody at each place who leads on to its page, in both languages', () => {
+		for (const { id, path } of PLACES) {
+			const { who, hi, asks = [], folk, doors } = TALK[id];
+			expect(doors.map((d) => d.path), id).toContain(path);
+			for (const { path: door } of doors) expect(resolveView(door.split('?')[0]!)?.view, door).toBeTruthy();
+			const words = [who, hi, ...asks.flatMap((a) => [a.ask, a.answer]), ...(folk ? [folk.ask, folk.answer] : []), ...doors.map((d) => d.words)];
+			for (const { ja, en } of [...words, ...(folk ? FOLK.flatMap((f) => [f.who, f.about]) : [])]) {
+				expect(ja.trim() && en.trim(), id).toBeTruthy();
+				// Short enough to be read over the scene on a phone.
+				expect(Math.max(ja.length, en.length / 2.5), ja).toBeLessThanOrEqual(110);
+			}
+		}
 	});
 	it('stands behind every page', () => {
 		for (const { id } of PAGES) expect(VIEWS).toHaveProperty(placeBehind(id, false));
