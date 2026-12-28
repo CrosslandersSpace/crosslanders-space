@@ -2,7 +2,7 @@
 	import { languageOf, optionText } from '../hints.ts';
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { ALL_QUESTS, LINK_CHOICES, mapQuery, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
+	import { ALL_QUESTS, LINK_CHOICES, mapQuery, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
 	import Digits from './Digits.svelte';
@@ -123,6 +123,7 @@
 {#if content.groups > 0}
 	<p class="links"><a href={here + mapQuery(null)}>{m.questMap.mapOf(content.groups)}</a></p>
 {/if}
+<p class="links"><a href={here + OPENINGS}>{m.openings.find}</a></p>
 
 {#if any}
 	<h2>{m.search.chosen}</h2>

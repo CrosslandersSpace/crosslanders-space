@@ -54,6 +54,21 @@ describe('what the client does', () => {
 			value: [{ method: 'reward_table', viaKind: 'progression', level: 2, via: { state: 'resolved' } }, {}]
 		});
 	});
+	const gainOf = (d: Fixture['datasets']) => d.items!.find((i) => i.emote)!.emote[0].acquisition;
+	const gained = async (change: Change) => {
+		const { report, projection } = await load(change);
+		expect(report.status).toBe('accepted');
+		return projection!.entities.flatMap((e) => (e.type === 'item' ? (e.systems?.emote ?? []) : []))[0]!.acquisition;
+	};
+	it('has the level of a gesture as sure where its condition names it too', async () => {
+		expect(await gained((d) => Object.assign(gainOf(d), { state: 'confirmed_source', reasons: [] }))).toMatchObject({ state: 'confirmed_source', reasons: [], value: [{ method: 'reward_table', level: 2 }, {}] });
+	});
+	it('has the level that only the condition of a gesture names as asked for', async () => {
+		const asked = await gained((d) => {
+			Object.assign(gainOf(d), { reasons: ['level_only_from_the_gate_of_the_emote'] }).ways[0].relation = 'gate_asks_for_the_level';
+		});
+		expect(asked).toMatchObject({ state: 'candidate', reasons: ['level_only_from_the_gate_of_the_emote'], value: [{ method: 'level_unlock', viaKind: 'progression', level: 2 }, {}] });
+	});
 	it('says how far the tests of a tutorial were read', async () => {
 		expect(get((await load()).projection, '84').conditions).toEqual({ state: 'candidate', value: 'tests_partly_read', reasons: [] });
 		const { projection, report } = await load((d) =>
@@ -87,6 +102,7 @@ describe('a package does not get in', () => {
 		['with a recipient of a text called confirmed', recipients({ state: 'confirmed_source' }), 'candidate_stated_as_confirmed'],
 		['with a recipient that nobody knows', recipients({ stated_recipient: 'int_new' }), 'unknown_value'],
 		['with an inferred level called confirmed', (d) => (gain(d).state = 'confirmed_source'), 'candidate_stated_as_confirmed'],
+		['with a level that only a condition asks for called confirmed', (d) => (Object.assign(gain(d), { state: 'confirmed_source', reasons: [] }).ways[0].relation = 'gate_asks_for_the_level'), 'candidate_stated_as_confirmed'],
 		['with an inferred level without the level', (d) => (gain(d).ways[0].level = null), 'value_contradicts_its_state'],
 		['with a unit without its reason', contribution({ reasons: [] }), 'value_contradicts_its_state'],
 		['with a unit without an amount', contribution({ amount: null }), 'value_contradicts_its_state']

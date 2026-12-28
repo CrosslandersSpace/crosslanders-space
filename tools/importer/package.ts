@@ -122,6 +122,7 @@ const validationShape = object({
 	claim_references: ignored,
 	/** Counts of what is in `sources`, `uses` and `stations`, for the checker of the export. */
 	item_links: ignored,
+	unlocks: ignored,
 	/** Records without a public ID, counted by attribute: they are not in the export. Nothing here depends on it. */
 	left_out_records: ignored,
 	/** Values that were left out, counted by reason. Nothing here depends on it: a missing value is never a "no". */

@@ -20,6 +20,7 @@ import {
 import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
+import type { OpeningRecords } from './openings.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
@@ -292,6 +293,30 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			) k
 			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
 		) g
+	)
+)`;
+
+const OPENINGS = `jsonb_build_object(
+	'levels', (
+		select ${array(`jsonb_build_object('id', e.entity_id, 'level', l.value -> 'level', 'unlocks', l.value -> 'unlocks')`, 'e.position, l.n')}
+		from game.entity e cross join lateral jsonb_array_elements(e.payload -> 'levels') with ordinality l (value, n)
+		where e.release_id = $1 and e.entity_type = 'progression' and jsonb_array_length(l.value -> 'unlocks') > 0
+	),
+	'quests', (
+		select ${array(`jsonb_build_object('id', e.entity_id, 'state', e.payload #> '{opens,state}', 'opens', e.payload #> '{opens,value}')`, 'e.position')}
+		from game.entity e
+		where e.release_id = $1 and e.entity_type = 'quest' and jsonb_typeof(e.payload #> '{opens,value}') = 'array'
+	),
+	'things', (
+		select ${array(
+			`jsonb_build_object('ref', ${refOf('e')}, 'gates', (
+				select ${array(`jsonb_build_object('state', g.value -> 'state', 'gate', g.value -> 'value')`, 'g.n')}
+				from jsonb_array_elements(e.payload -> 'openedBy') with ordinality g (value, n) where jsonb_typeof(g.value -> 'value') = 'object'
+			))`,
+			'e.position'
+		)}
+		from game.entity e
+		where e.release_id = $1 and e.entity_type in ('item', 'character') and jsonb_typeof(e.payload -> 'openedBy') = 'array' and e.payload -> 'openedBy' <> '[]'
 	)
 )`;
 
@@ -622,6 +647,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'collection'`
 			)),
+		openings: async () => (outlines().openings ??= (await ask<OpeningRecords>(OPENINGS))!),
 		shops: (positions) =>
 			list(
 				's.payload',

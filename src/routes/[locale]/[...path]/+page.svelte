@@ -12,6 +12,7 @@
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
+	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
@@ -34,7 +35,7 @@
 	import { backTo, readBack } from '../../../lib/back.ts';
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
-	import { mapQuery, questQuery } from '../../../lib/quest-address.ts';
+	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
@@ -64,6 +65,7 @@
 		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
 		if (content.kind === 'quests') return questQuery(content.conditions, n);
 		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
+		if (content.kind === 'openings') return OPENINGS;
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
 	/** What the reader can note something about here. */
@@ -95,6 +97,7 @@
 			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
+			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && !content.tooLong && questQuery(content.conditions) !== '' ? ` (${m.search.count(content.total)})` : '') +
@@ -149,6 +152,8 @@
 			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'quest_map'}
 			<QuestMap {content} {here} {page} />
+		{:else if content.kind === 'openings'}
+			<OpeningsList {content} {here} {page} />
 		{:else}
 			{#if data.view.id === 'I03V'}
 				<RecordOverview {page} />

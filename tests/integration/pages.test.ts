@@ -30,6 +30,7 @@ import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
+import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readFound } from '../../src/lib/server/found.ts';
@@ -296,6 +297,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
 					expect(map === null).toBe(quest === '999999' || withdrawn.some((s) => !s.field && s.ref.type === 'quest' && s.ref.id === quest));
 				}
+			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
+			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);
 			// Things of every type can be named in an article.
 			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
 			const article = structuredClone(sampleArticles[0]!);
