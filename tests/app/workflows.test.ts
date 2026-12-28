@@ -40,7 +40,7 @@ describe('workflows', () => {
 	});
 	it('run the tests in a browser, which are skipped without their variable', () => {
 		const browser = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  browser:$/m)[1];
-		expect(browser).toMatch(/run: npm run build\n\s+- run: npm test -- \$\{\{ matrix\.tests \}\} --maxWorkers=2 --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n\n/);
+		expect(browser).toMatch(/run: npm run build\n\s+- run: npm test -- \$\{\{ matrix\.tests \}\} --maxWorkers=\$\{\{ matrix\.workers \|\| 1 \}\} --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n\n/);
 		const parts = [...browser!.matchAll(/^\s+tests: (.+)$/gm)].map(([, tests]) => tests!);
 		/** What Vitest does with the words: a file is taken when its path has one of them in it. */
 		const taken = (part: string, file: string) => {
