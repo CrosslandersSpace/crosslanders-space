@@ -8,8 +8,8 @@ import { readConditions, readPlace, readSongsPlace, readText } from '../../../li
 import { hasFigure, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
-import { readFinished, readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
-import { readQuestions } from '../../../lib/server/editorial/questions.ts';
+import { readGuide, readGuidePlace, readGuideStep } from '../../../lib/server/editorial/guide.ts';
+import { readQuestionPlace, readQuestions } from '../../../lib/server/editorial/questions.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
@@ -19,6 +19,9 @@ import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/rea
 import { readSongs } from '../../../lib/server/read-model/songs.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
+import { neededFor, peopleOf } from '../../../lib/path-needs.ts';
+import { stopAfter, stopsOf } from '../../../lib/path-stops.ts';
+import { portraitsOf, type Portrait } from '../../../lib/server/editorial/stories.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
@@ -35,8 +38,10 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (songs === null || (songs && place.page !== 1)) error(404);
 	const guide = view.id === 'G01' ? readGuidePlace(url.searchParams) : undefined;
 	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
-	const after = view.id === 'G01' ? readFinished(url.searchParams) : null;
-	if (after === undefined || (after !== null && guide)) error(404);
+	const step = view.id === 'G01' ? readGuideStep(url.searchParams) : undefined;
+	if (step === null) error(404);
+	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
+	if (asking === null || (asking && place.page !== 1)) error(404);
 	const { release, owner, content, sections, themes, dialogues, notShown } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
 		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false };
@@ -45,11 +50,11 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 			view.id === 'I01V'
 				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
-					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
+					? { content: await readGuide(articles, source, guide ?? null, locale, step?.after, step), sections: [] }
 				: view.id === 'G14'
 					? { content: place.page === 1 ? await readWorld(articles, source, assets, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'C01'
-					? { content: place.page === 1 ? await readQuestions(articles, source, locale) : null, sections: [] }
+					? { content: await readQuestions(articles, source, locale, asking), sections: [] }
 				: view.id === 'G02'
 					? {
 							content: opens
@@ -76,11 +81,17 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	/** Large on the page of an item, and in the list as large as a phone shows it. */
 	const pictures = view.id === 'I02V' && entityId !== null ? await readPictures(assets, [entityId], 1024) : content.kind === 'search' ? await readPictures(assets, content.results.map((r) => r.ref.id), 400) : {};
 	const named = view.id === 'I02V' && content.kind === 'entity' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
-	const small = await readSmallPictures(assets, named);
+	const path = content.kind === 'guide' ? content.path : null;
+	const stops = path ? stopsOf(path) : [];
+	const stop = content.kind === 'guide' && (content.at.show === 'next' || content.at.after !== null) ? stops[stopAfter(stops, content.at.after)]?.step : null;
+	const needed = stop ? neededFor(stop).flatMap((n) => (n.target.state === 'resolved' && n.target.ref.type === 'item' ? [n.target.ref.id] : [])) : [];
+	const small = await readSmallPictures(assets, [...named, ...needed]);
+	const portraits = stop ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const faces = Object.fromEntries(stop ? peopleOf(stop).flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])) : []);
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, pictures, small, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, small, faces, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

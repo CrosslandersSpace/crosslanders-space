@@ -1,16 +1,13 @@
-/** What the places of the songs and of the questions on the front page show at once. */
+/** What the place of the songs on the front page shows at once. */
 import { describe, expect, it } from 'vitest';
 import type { Acquisition, Slot, WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
-import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
-import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
-import { readQuestionShelf, readSongShelf } from '../../src/lib/server/shelves.ts';
+import { readSongShelf } from '../../src/lib/server/shelves.ts';
 import { GET } from '../../src/routes/[locale]/shelf/[place]/+server.ts';
 import { changed } from '../fixtures/pages.ts';
-import type { QuestionArticle } from '../../src/lib/contracts/articles.ts';
 
 const text = (words: { text: string }[]) => words.map((w) => w.text).join('');
 const songs = (locale: 'en' | 'ja', reader: Reader = sampleReader, assets = sampleAssets) => reader.read((source) => readSongShelf(source, assets, locale));
@@ -42,27 +39,19 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const other = await get((all) => all.map((a) => ({ ...a, method: 'quest_reward', costs: null })));
 		expect(other).toBe(m.method.quest_reward);
 	});
-	it('a question has the short answer and leads to the whole one', async () => {
-		const [first] = await sampleReader.read((source) => readQuestionShelf(source, createArticleSource(sampleArticles, true), locale));
-		const question = sampleArticles.find((a): a is QuestionArticle => a.view === 'C01')!;
-		const words = question.words.find((w) => w.locale === locale)!;
-		expect(first).toMatchObject({ page: `/${locale}/community/questions#${question.id}`, question: { text: words.title } });
-		expect(text(first!.answer)).toContain(words.texts['sample-question-answer']![0]);
-	});
 });
 
-it('without files or answers a shelf is empty', async () => {
+it('without files a shelf is empty', async () => {
 	expect(await songs('ja', sampleReader, noAssets)).toEqual([]);
-	expect(await sampleReader.read((source) => readQuestionShelf(source, noArticles, 'ja'))).toEqual([]);
 });
 
-it('there are two shelves, in the languages of the site', async () => {
+it('there is a shelf only where a place has one, in the languages of the site', async () => {
 	const ask = async (locale: string, place: string) => {
 		try {
-			return (await GET({ params: { locale, place }, locals: { data: sampleReader, assets: sampleAssets, articles: createArticleSource(sampleArticles, true) } } as never)).status;
+			return (await GET({ params: { locale, place }, locals: { data: sampleReader, assets: sampleAssets } } as never)).status;
 		} catch (problem) {
 			return (problem as { status: number }).status;
 		}
 	};
-	expect([await ask('ja', 'songs'), await ask('en', 'questions'), await ask('ja', 'start'), await ask('en', 'world'), await ask('ja', 'photos'), await ask('xx', 'songs')]).toEqual([200, 200, 200, 200, 404, 404]);
+	expect([await ask('ja', 'songs'), await ask('en', 'questions'), await ask('ja', 'start'), await ask('en', 'world'), await ask('ja', 'photos'), await ask('xx', 'songs')]).toEqual([200, 404, 404, 404, 404, 404]);
 });

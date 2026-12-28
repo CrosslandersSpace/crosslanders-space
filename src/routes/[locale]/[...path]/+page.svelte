@@ -106,6 +106,9 @@
 			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
+			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
+			(content.kind === 'questions' && content.place.topic ? `: ${m.questions.topic[content.place.topic]}` : '') +
+			(content.kind === 'questions' && content.place.text ? `: ${content.place.text}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
@@ -131,7 +134,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
+	{#if !data.fashion && !['world', 'questions', 'guide'].includes(content.kind) && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if data.view.id === 'I04V'}
@@ -145,6 +148,12 @@
 		<RelatedPages view={data.view} {page} />
 	{:else if content.kind === 'not_connected'}
 		<p>{m.notConnected}</p>
+	{:else if content.kind === 'world'}
+		<World {content} dialogues={data.dialogues} {here} title={title + part} language={text.language} {page} />
+	{:else if content.kind === 'guide'}
+		<Guide {content} small={data.small} faces={data.faces} {here} title={title + part} language={text.language} {page} />
+	{:else if content.kind === 'questions'}
+		<Questions {content} {here} title={title + part} language={text.language} {page} />
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
@@ -166,12 +175,6 @@
 			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'songs'}
 			<SongList {content} hearable={data.allHearable} sample={data.assetsSample} {here} {page} />
-		{:else if content.kind === 'guide'}
-			<Guide {content} {here} language={text.language} {page} />
-		{:else if content.kind === 'world'}
-			<World {content} dialogues={data.dialogues} {here} language={text.language} {page} />
-		{:else if content.kind === 'questions'}
-			<Questions {content} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />

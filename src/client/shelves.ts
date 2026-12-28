@@ -1,11 +1,11 @@
 import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
 import { asked, itemBag } from './item-bag.ts';
-import { articleRows, stepCard } from './path-shelf.ts';
+import './screen.ts';
 import { songList } from './song-list.ts';
 import { roomForMark } from './test-mark.ts';
 
 /**
- * The places of the island where one can hear a song, read an answer, look at an item or see the next quest at once. What stands on a shelf is asked for
+ * The places of the island where one can hear a song or look at an item at once. What stands on a shelf is asked for
  * when its place is opened, never before. Without this the links to the full pages are there.
  */
 const part = <E extends HTMLElement>(name: string, within: ParentNode) => within.querySelector<E>(`[data-part="${name}"]`)!;
@@ -44,36 +44,7 @@ const fill: Fill = {
 		part('found', shelf).textContent = shelf.dataset.found!.replace('{n}', String(songs.length));
 		return songList(shelf);
 	},
-	questions: (shelf, questions) => {
-		const answer = part('answer', shelf);
-		const greeting = shelf.parentElement!.querySelector<HTMLElement>('.hi');
-		const buttons = questions.map(({ page, question, answer: said }) => {
-			const item = copy('row', shelf);
-			const button = item.querySelector('button')!;
-			button.replaceChildren(...words([question]));
-			button.addEventListener('click', () => {
-				for (const other of buttons) other.querySelector('button')!.setAttribute('aria-pressed', String(other === item));
-				part('asked', answer).replaceChildren(...words([question]));
-				part('said', answer).replaceChildren(...words(said));
-				part<HTMLAnchorElement>('page', answer).href = page;
-				answer.hidden = false;
-				if (greeting) greeting.hidden = true;
-				part('filled', shelf).scrollTop = 0;
-			});
-			return item;
-		});
-		part('rows', shelf).replaceChildren(...buttons);
-		return {
-			leave: () => {
-				for (const item of buttons) item.querySelector('button')!.setAttribute('aria-pressed', 'false');
-				answer.hidden = true;
-				if (greeting) greeting.hidden = false;
-			}
-		};
-	},
-	items: (shelf, leaf) => itemBag(shelf, leaf, words),
-	start: (shelf, steps) => stepCard(shelf, steps, words),
-	world: (shelf, articles) => articleRows(shelf, articles, words)
+	items: (shelf, leaf) => itemBag(shelf, leaf, words)
 };
 
 /** The room below the header, and below the button that leads back where that is in the way. The header has more rows in some languages. */
@@ -126,7 +97,4 @@ function connect<P extends keyof Shelves>(place: P): void {
 }
 roomForMark();
 connect('songs');
-connect('questions');
 connect('items');
-connect('start');
-connect('world');
