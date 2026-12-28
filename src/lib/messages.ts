@@ -32,7 +32,6 @@ const en = {
 	site: "Crosslanders' Space",
 	unofficial: 'Unofficial fan project. Internal development shell.',
 	language: 'Language',
-	chooseLanguage: 'Choose a language',
 	home: 'Home',
 	waystation: {
 		places: 'Places of the Waystation',
@@ -439,7 +438,6 @@ const ja: Messages = {
 	site: 'Crosslanders’ Space',
 	unofficial: '非公式のファンプロジェクトです。内部開発用の画面です。',
 	language: '言語',
-	chooseLanguage: '言語を選ぶ',
 	home: 'ホーム',
 	waystation: {
 		places: 'ウェイステーションの行き先',

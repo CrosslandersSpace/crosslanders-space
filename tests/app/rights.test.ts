@@ -29,7 +29,7 @@ describe('the page about rights', () => {
 		}
 	});
 	it('is reached without a language as well', async () => {
-		for (const at of ['/', '/xx']) expect(elements((await openPage(at)).body, 'a').map((a) => a.attributes.href), at).toContain('/en/rights');
+		expect(elements((await openPage('/xx')).body, 'a').map((a) => a.attributes.href)).toContain('/en/rights');
 	});
 	it.each(['en', 'ja'] as const)('says in %s that the site is unofficial and has no licence, and where to write', async (locale) => {
 		const m = MESSAGES[locale];

@@ -45,23 +45,24 @@ body {
 }
 /* Only on the public test site. */
 :root:has(.test-mark) {
-	--above: 1.8rem;
+	--above: 1.5rem;
 }
 .test-mark {
-	padding: 0.3rem 1rem;
-	font-size: 0.8125rem;
-	line-height: 1.45;
+	/* The height of its link, which a finger has to hit. */
+	line-height: 1.5rem;
+	padding-inline: 1rem;
+	font-size: 0.75rem;
 	color: var(--on-dark);
 	background: var(--ink);
 }
 .test-mark a {
-	/* High enough for a finger, without making the mark higher. */
 	display: inline-block;
-	margin-block: -0.3rem;
-	padding-block: 0.3rem;
 	color: inherit;
 }
 .test-mark p {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 0.75rem;
 	margin: 0;
 }
 h1,
@@ -308,9 +309,6 @@ footer {
 @media (max-width: 52rem) {
 	:root {
 		--place-top: 4.2rem;
-	}
-	:root:has(.test-mark) {
-		--above: 4.2rem;
 	}
 	.shell > header :is(.site, summary),
 	.shell > header > a {
@@ -904,10 +902,4 @@ article li {
 	min-height: 2.75rem;
 	line-height: 2.75rem;
 	margin: 0;
-}
-/* The mark of the test site takes four lines on the smallest phones. */
-@media (max-width: 23rem) {
-	:root:has(.test-mark) {
-		--above: 5.4rem;
-	}
 }

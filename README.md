@@ -43,7 +43,7 @@ npm run rehearse -- <package that is public> <package that follows>   # all of t
 | `src/lib/server/read-model/` | Data for the pages: `read.ts` makes a page from a `PageSource`, which is the sample in memory (`memory.ts`) or the store (`postgres.ts`) |
 | `src/lib/server/editorial/` | The articles of the editors, and what a release says about the things in them |
 | `src/lib/records/`, `src/lib/boards/`, `src/client/` | The reader's own records and boards: the rules, and the script in the browser |
-| `src/routes/` | Language choice, and one route for all views, resolved by the view registry |
+| `src/routes/` | The way from `/` to the language of the browser (`browser-language.ts`, English if the site has none of its languages), and one route for all views, resolved by the view registry |
 | `tools/importer/` | Package verification, private source records, projection, final guard, loading into the store |
 | `tools/editorial/` | The list of what editors have to read again |
 | `supabase/migrations/` | The store: `ops` and `staging` are private, `game` is what the website may read |
