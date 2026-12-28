@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
+import { to, use, way, world } from '../fixtures/guide.ts';
 import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const merchants = async (query: string) => [...cards(await openMain(`/en/guide/economy?${query}`), 'h2').keys()];
+
+const changed = (change: (world: WebProjection) => void) => {
+	const all = structuredClone(world);
+	change(all);
+	return all;
+};
+const item = (all: WebProjection, id: string) => all.entities.find((e): e is WebItem => e.type === 'item' && e.id === id)!;
 
 describe('G06 merchants and currencies', () => {
 	it('finds a merchant by name, by what is offered and by what an offer costs', async () => {
@@ -53,6 +62,55 @@ describe('G06 merchants and currencies', () => {
 		const page = await openMain('/en/guide/economy');
 		const headings = elements(page, 'h2').filter((h) => /^shop-/.test(h.attributes.id ?? ''));
 		expect(headings.map((h) => [textOf(h), elements(h, 'a').length])).toEqual([['Merla', 1], [`${m.item.merchant}: ${m.gap.unresolved}`, 0]]);
+	});
+
+	it('lists the currencies, and says of each where it comes from', async () => {
+		for (const locale of ['en', 'ja'] as const) {
+			const own = MESSAGES[locale];
+			const page = await openMain(`/${locale}/guide/economy?list=currencies`);
+			const lines = elements(page, 'li').filter((li) => textOf(li).includes(own.filter.currency.takenBy(1).slice(0, -1)));
+			expect(lines.map((li) => hrefs(li))).toEqual([[`/${locale}/guide/economy?list=108`], [`/${locale}/guide/economy?list=109`]]);
+			expect(textOf(lines[0]!)).toContain(own.filter.currency.takenBy(2));
+			expect(textOf(lines[0]!)).toContain(`${own.acquisition}: ${own.method.quest_reward}${own.search.between}${own.systems.sections.sales}`);
+			expect(textOf(lines[1]!)).toContain(`${own.acquisition}: ${own.systems.sections.sales}`);
+			expect(words(page)).not.toMatch(PROMISES);
+		}
+		const none = await openMain('/en/guide/economy?list=currencies', changed((all) => {
+			item(all, '101').sell = [];
+		}));
+		expect(words(none)).toContain(`Glass coin ${m.filter.currency.takenBy(1)} ${m.acquisition}: ${m.unknown}`);
+	});
+	it('says above the merchants of a currency where it comes from and what it is for', async () => {
+		const page = await openMain('/en/guide/economy?list=108');
+		const parts = cards(page, 'h3');
+		const reward = [...parts].find(([title]) => title.startsWith(m.method.quest_reward))![1];
+		expect(words(reward)).toContain(`Reeds for the roof – ${m.item.gets('×20')}`);
+		expect(hrefs(reward).some((h) => /^\/en\/items\/108(\?from=[^#]+)?#get-quest_reward$/.test(h))).toBe(true);
+		const errands = await openMain(follow(page, m.filter.currency.errands));
+		expect(words(errands)).toContain('Reeds for the roof');
+		// The prices stand with the merchants, and nobody adds them up.
+		const pays = [...parts].find(([title]) => title.startsWith(m.use.buy))![1];
+		expect(words(pays)).toContain(m.filter.currency.pays);
+		expect(words(pays)).not.toContain('Round lamp –');
+		expect(words(page).replaceAll(m.stockNote, '').replaceAll(m.filter.currency.some(6), '')).not.toMatch(PROMISES);
+		// A list that is narrowed is about the merchants only.
+		expect(words(await openMain('/en/guide/economy?list=108&q=lamp&by=offer'))).not.toContain(m.filter.currency.some(6));
+	});
+	it('shows some different entries of a kind, and says so where none is known', async () => {
+		const page = await openMain('/en/guide/economy?list=109', changed((all) => {
+			const coin = item(all, '109');
+			coin.acquisition = [
+				...[1, 1, 2, 3, 4, 5, 6, 7].map((level) => way('level_reward', to('progression', 401), { level })),
+				way('reward_table', { state: 'unresolved' })
+			];
+			coin.uses = [use('gift', to('character', 301), { match: 'tags', preference: 'dislike' })];
+		}));
+		const parts = [...cards(page, 'h3')];
+		const levels = parts.find(([title]) => title.startsWith(m.method.level_reward))![1];
+		expect(elements(levels, 'li').map((li) => /\(Level \d\)/.exec(textOf(li))?.[0])).toEqual([1, 2, 3, 4, 5, 6].map((n) => `(Level ${n})`));
+		expect(words(levels)).toContain(m.filter.currency.all(m.method.level_reward, 8));
+		expect(words(parts.find(([title]) => title.startsWith(m.method.reward_table))![1])).toContain(m.filter.currency.open(1, 1));
+		expect(words(parts.find(([title]) => title.startsWith(m.use.gift))![1])).toContain(`${m.preference.dislike}: Olda (${m.meetsCondition})`);
 	});
 
 	it('leads from a currency to what gives it, and from an item to both sides', async () => {

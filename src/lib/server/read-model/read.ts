@@ -49,6 +49,7 @@ import {
 	type CollectionSpot
 } from './lists.ts';
 import { NO_FILTER, type ReadFilter } from '../../filters.ts';
+import { givesMark, readCurrency, type CurrencyBrief } from './currency.ts';
 import { narrow, type Filter } from './narrow.ts';
 import { createMemorySource } from './memory.ts';
 import { sample } from './sample.ts';
@@ -148,8 +149,8 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & 
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
-/** `sold`: selling something gives it. */
-export type ChosenCurrency = CurrencyList & { sold: boolean };
+/** `sold`: selling something gives it. `brief`: only at the beginning of its list, before that is narrowed. */
+export type ChosenCurrency = CurrencyList & { sold: boolean; brief: CurrencyBrief | null };
 export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
@@ -305,9 +306,11 @@ async function readShops(source: PageSource, locale: Locale, page: number, list:
 	if (!found) return null;
 	const positions = found.rows.map((s) => s.position);
 	const records = (await source.shops(positions)).map((shop, i) => ({ ...shop, position: positions[i]! }));
-	const texts = await textsOf(source, [records, currencies, filter], [], locale);
-	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === `gives:${selected.key}`));
-	return { kind: 'records', records, currencies, selected: selected && { ...selected, sold }, filter, paging: found.paging, texts };
+	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === givesMark(selected.key)));
+	const item = page === 1 && !filter.active && !filter.tooLong && selected?.currency.state === 'resolved' ? selected.currency.ref : null;
+	const brief = item && (await readCurrency(source, item));
+	const texts = await textsOf(source, [records, currencies, filter, brief], [], locale);
+	return { kind: 'records', records, currencies, selected: selected && { ...selected, sold, brief }, filter, paging: found.paging, texts };
 }
 
 async function readErrands(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {

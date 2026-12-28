@@ -6,6 +6,8 @@
 	import Aim from './Aim.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
+	import ObjectiveNotes from './ObjectiveNotes.svelte';
+	import ObjectiveValues from './ObjectiveValues.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** `lang`: of the words of the article. Names of the game and the interface have their own. */
@@ -31,6 +33,7 @@
 	{:else if value.kind === 'options'}
 		<CostOptions options={value.options} {page} />
 	{:else}
+		{#if value.kind === 'objectives'}<ObjectiveNotes objectives={value.rows} {page} />{/if}
 		<ul>
 			{#if value.kind === 'targets'}
 				{#each value.rows as { target, quantity }, i (i)}
@@ -40,7 +43,13 @@
 					</li>
 				{/each}
 			{:else}
-				{#each value.rows as objective, i (i)}<li><Aim {objective} {page} /></li>{/each}
+				{#each value.rows as objective, i (i)}
+					<li>
+						{page.m.objectiveKind[objective.kind]}:
+						<Aim {objective} {page} />
+						<ObjectiveValues {objective} {page} listed />
+					</li>
+				{/each}
 			{/if}
 		</ul>
 	{/if}
