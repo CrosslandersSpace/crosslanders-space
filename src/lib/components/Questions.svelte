@@ -37,7 +37,10 @@
 					<h5 lang={q.lang}>{section.title}</h5>
 					{#each section.blocks as block (block.id)}<ArticleBlock {block} lang={q.lang} {page} />{/each}
 				{/each}
-				<p class="source">{m.source}: {#each q.sources as target, i (i)}{i > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{/each}</p>
+				<details class="source">
+					<summary>{m.source} ({q.sources.length})</summary>
+					<ul>{#each q.sources as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+				</details>
 				{#if q.translation === 'outdated' || q.translation === 'missing'}<p class="note">{state[q.translation](LOCALE_NAMES[q.lang])}</p>{/if}
 			</div>
 		{/each}
@@ -93,9 +96,14 @@
 		font-size: 1.1rem;
 		margin: 0;
 	}
-	.source {
+	.topics li {
+		margin: 0;
+	}
+	summary {
+		min-height: 2.75rem;
+		line-height: 2.75rem;
 		color: var(--quiet);
-		font-size: 0.95rem;
+		cursor: pointer;
 	}
 	.players {
 		margin-top: 2.5rem;
