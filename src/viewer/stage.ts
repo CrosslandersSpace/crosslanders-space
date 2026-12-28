@@ -1,9 +1,11 @@
-import { Bone, Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, type BufferAttribute, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type Colouring, filesOf } from '../lib/models/outfit.ts';
 import type { Dyed, Look, Model, Person } from '../lib/models/scene.ts';
+import { lightUp } from './light.ts';
 
-type Loaded = { group: Group; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
+/** `joints`: those that move something of it. */
+type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
 /** Around the joints of a person, for body, hair and hats. Metres. */
@@ -19,9 +21,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD, 1, 0.01, 200);
-	const sun = new DirectionalLight(new Color(0xffffff), 1.8);
-	sun.position.set(2, 4, 3);
-	scene.add(new HemisphereLight(new Color(0xffffff), new Color(0xb8b0a4), 2.2), sun);
 	const loaded = new Map<string, Promise<Loaded>>();
 	const strips = new Map<string, Promise<Texture>>();
 	const poses = new Map<string, Promise<Group>>();
@@ -62,21 +61,25 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
 			const materials: Loaded['materials'] = new Map();
 			const worn = new Group();
+			const joints = new Set<number>();
 			file.updateMatrixWorld(true);
 			file.traverse((part) => {
 				if (!(part instanceof Mesh)) return;
 				const material = part.material as MeshStandardMaterial;
+				material.onBeforeCompile = lightUp;
 				const number = parser.associations.get(material)?.materials;
 				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
 				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
 				const moved = new SkinnedMesh(part.geometry, material);
 				moved.bind(skeleton, part.matrixWorld);
+				const { skinIndex, skinWeight } = part.geometry.attributes as Record<string, BufferAttribute>;
+				for (let i = 0; i < skinIndex!.count; i++) for (let c = 0; c < 4; c++) if (skinWeight!.getComponent(i, c) > 0) joints.add(skinIndex!.getComponent(i, c));
 				moved.frustumCulled = false;
 				// The layers of a face lie on each other.
 				moved.renderOrder = number ?? 0;
 				worn.add(moved);
 			});
-			return { group: skeleton ? worn : file, materials };
+			return { group: skeleton ? worn : file, joints, materials };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
 		kept(strips, path, async () => {
@@ -135,9 +138,9 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 					bone?.position.copy(node.position);
 					bone?.quaternion.copy(node.quaternion);
 				});
-				// By the joints alone, so that the view does not jump when something else is worn.
+				// By the joints, as clothing has its place at rest only. Some joints move nothing that is worn and are far away.
 				who.root.updateMatrixWorld(true);
-				for (const bone of who.skeleton.bones) bounds.expandByPoint(bone.getWorldPosition(new Vector3()));
+				for (const joint of new Set(all.flatMap(({ thing }) => [...thing.joints]))) bounds.expandByPoint(who.skeleton.bones[joint]!.getWorldPosition(new Vector3()));
 				bounds.expandByScalar(AROUND);
 			}
 			const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;

@@ -13,6 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
+import { lit } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -43,7 +44,9 @@ describe('the line of a file', () => {
 		['box', { box: [[2, 0, 0], [1, 1, 1]] }],
 		['dye', { dye: [{ place: 'hat', material: 0 }] }],
 		['skeleton', { skeleton: 4 }],
-		['state', { state: 'half' }],
+		['state', { state: 'unfinished' }],
+		['stage', { stage: 'withered' }],
+		['rarity', { rarity: 'gold' }],
 		['variant', { variant: 0 }],
 		['pattern', { pattern: ['x'] }],
 		['with_hat', { with_hat: { file: 'x' } }],
@@ -205,8 +208,10 @@ describe('something that is worn', () => {
 		expect(wardrobe.person.fills.length).toBe(4);
 		expect(await readWardrobe(noAssets)).toBeNull();
 	});
-	it('is not shown while a part of it is unknown', async () => {
-		expect(await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, state: 'unfinished' } : l)))).toBeNull();
+	it('says which stage and rarity each form of it is', async () => {
+		const plant = lines.find((l) => l.about.id === '2')!;
+		const shown = await shownOf([...lines.filter((l) => l !== plant), { ...plant, variant: 2, stage: 'sprout' } as AssetLine, { ...plant, stage: 'grown', rarity: 'common' } as AssetLine]);
+		expect(shown!.models.map((m) => m.form)).toEqual([{ stage: 'grown', rarity: 'common' }, { stage: 'sprout', rarity: null }]);
 	});
 	it('takes the pattern and the strip of one dye', async () => {
 		const dye = { path: 'strip', pattern: 'pattern', name: '', accent: false };
@@ -250,5 +255,21 @@ describe('the folder of the makers', () => {
 		expect(await problem({ ...one, bytes: 5 }, [[one.file, made.bytes]])).toEqual(['size']);
 		expect(await problem(lineOf(text), [[lineOf(text).file, text]])).toEqual(['kind']);
 		expect((await read([{ ...one, use: 'x' }], new Map())).problems).toEqual(['line 1: use']);
+	});
+});
+
+describe('the light of the 3D view', () => {
+	it.each([
+		[[77, 97, 145], [111, 147, 219]],
+		[[54, 87, 117], [81, 135, 183]],
+		[[100, 121, 103], [141, 177, 159]],
+		[[167, 170, 163], [216, 225, 225]]
+	])('shows the dye %j about as bright as the game draws it, %j', (dye, drawn) => {
+		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255, 1) - drawn[i]! / 255)).toBeLessThan(0.045);
+	});
+	it('gets brighter without a step and never reaches full white', () => {
+		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100, 1));
+		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.02);
+		expect(all.at(-1)).toBeLessThan(1);
 	});
 });

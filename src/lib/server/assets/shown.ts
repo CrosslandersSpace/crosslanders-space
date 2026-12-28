@@ -15,7 +15,7 @@ const modelOf = (line: ModelLine | BodyLine, dyesOf: (place: DyePlace) => string
 		skin: m.skin ?? null,
 		pattern: m.pattern ?? []
 	});
-	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null };
+	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null, form: { stage: line.stage ?? null, rarity: line.rarity ?? null } };
 };
 /** The figure for something that is worn. null: it is not worn, or there is no figure with its skeleton. */
 function personFor(line: Pick<ModelLine, 'skeleton' | 'about'>, { poses, skins, fills }: AssetIndex): Person | null {

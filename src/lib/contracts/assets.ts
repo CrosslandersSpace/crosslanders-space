@@ -5,7 +5,11 @@ import type { EntityRef } from './web.ts';
  * Files made from the game for this site: pictures, models and sounds. A file is named by its content, so it never
  * changes. The makers write one line for each into `assets.jsonl`; the pages read an index that is made from it.
  */
-export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'painting', 'marking_colour', 'pattern_place', 'light'] as const;
+export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'marking_colour', 'pattern_place', 'light'] as const;
+/** Of a plant in a pot. `rarity` only of a grown one. */
+export const STAGES = ['sprout', 'young', 'growing', 'grown', 'young_dry', 'dry'] as const;
+export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const;
+export type Form = { stage: (typeof STAGES)[number] | null; rarity: (typeof RARITIES)[number] | null };
 /** In what a model is known to look other than in the game. */
 export type Difference = (typeof DIFFERENCES)[number];
 export type Point = [x: number, y: number, z: number];
@@ -42,8 +46,9 @@ export type ModelLine = File & {
 	pattern?: number[];
 	/** Other forms of the same thing: 2, 3 … The one without a number is the thing itself. */
 	variant?: number;
-	/** `unfinished`: a part of it is not known, and it is not shown. */
-	state?: 'made' | 'unfinished';
+	stage?: NonNullable<Form['stage']>;
+	rarity?: NonNullable<Form['rarity']>;
+	state?: 'made';
 };
 /** Why a thing has no model. */
 export type NoModelLine = { about: EntityRef; use: 'no_model'; reason: string };
@@ -154,7 +159,9 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.skin !== undefined && l.skin !== null && !isMaterial(l.skin)) return 'skin';
 	if (l.pattern !== undefined && !(Array.isArray(l.pattern) && l.pattern.every(isMaterial))) return 'pattern';
 	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
-	if (l.state !== undefined && l.state !== 'made' && l.state !== 'unfinished') return 'state';
+	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
+	if (l.rarity !== undefined && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
+	if (l.state !== undefined && l.state !== 'made') return 'state';
 	if (l.marking !== undefined && !isMaterial(l.marking)) return 'marking';
 	const hat = l.with_hat as Raw | undefined;
 	if (hat && !(isFile(hat) && isDye(hat.dye))) return 'with_hat';
@@ -186,7 +193,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
-		if (line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) continue;
+		if (line.use === 'no_model') continue;
 		// A word of the makers. The pages go by what it covers.
 		if (line.use === 'model') delete line.slot;
 		if (isOfFigure(line)) {

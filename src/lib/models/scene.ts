@@ -1,9 +1,9 @@
-import type { Difference, DyePlace, Point } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Form, Point } from '../contracts/assets.ts';
 
 /** `skin`: number of the material that has the colour of the skin. `pattern`: of those that take the pattern of the dye. */
 export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[] };
 /** `covers`: parts of the body, for what a person wears. */
-export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null };
+export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null; form: Form };
 /** What clothing is shown on. */
 export type Person = {
 	/** The pose that all clothing is made in. It is not offered. */
@@ -35,7 +35,7 @@ export type Look = { things: { id: string; model: number; dyes: Partial<Record<D
 /** Three quarters from the front, a little from above. */
 export const START = { turn: 30, lift: 18, near: 1 };
 /** A person: from the height of the eyes. */
-export const START_PERSON = { turn: 20, lift: 4, near: 1.35 };
+export const START_PERSON = { turn: 20, lift: 4, near: 1.08 };
 export const LIFT = { least: -20, most: 85 };
 export const NEAR = { least: 0.5, most: 6 };
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));

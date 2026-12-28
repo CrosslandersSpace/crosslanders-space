@@ -73,7 +73,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
-		if (line.use === 'skin' || line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) return [];
+		if (line.use === 'skin' || line.use === 'no_model') return [];
 		if (!isOfFigure(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];

@@ -146,6 +146,12 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		};
 		const original = () => new Option(place.dataset.original!, '');
 		if (!given) {
+			const nameOf = ({ form: { stage, rarity } }: Shown['models'][number], i: number) =>
+				[stage, rarity].flatMap((key) => (key ? [words[`form-${key}`]!] : [])).join(' · ') || words['form-number']!.replace('0', String(i + 1));
+			part('forms').hidden = shown.models.length < 2;
+			part('forms').replaceChildren(
+				choice('form', words.form!, shown.models.map((m, i) => new Option(nameOf(m, i), String(i))), '0', (model) => ({ ...look, things: [{ ...look.things[0]!, model: Number(model) }] }))
+			);
 			part('dyes').hidden = rows.length === 0;
 			part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
 			part('places').replaceChildren(

@@ -27,6 +27,7 @@
 	<button type="button" data-part="open" hidden>{t.open(facts.bytes, PROGRAM)}</button>
 	<p data-part="status" role="status"></p>
 	<ModelStage {page}>
+		<div data-part="forms" hidden></div>
 		<fieldset data-part="dyes" hidden>
 			<legend>{t.dyes}</legend>
 			<div data-part="places"></div>
