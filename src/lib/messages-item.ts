@@ -69,7 +69,7 @@ export const itemJa: typeof itemEn = {
 	limitDiffers: {
 		observed_value_differs: `${statesJa.conflict}: ゲームデータの数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
 		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`,
-		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、${statesJa.program}った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
+		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、ゲームクライアントから読み取った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
 	},
 	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
 	gets: (amount) => `入手数 ${amount}`,

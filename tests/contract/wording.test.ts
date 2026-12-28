@@ -96,6 +96,10 @@ describe('one state has one wording', () => {
 		]);
 	});
 
+	it('joins no verb ending to a noun form', () => {
+		expect(keysOf(texts.filter((t) => /りった|りって/.test(t.ja)))).toEqual([]);
+	});
+
 	it('never calls something a candidate because it meets a condition', () => {
 		expect(keysOf(texts.filter((t) => t.ja.includes(statesJa.candidate) || /candidate|possibilit/i.test(t.en)))).toEqual([
 			'systems.mark.candidate',

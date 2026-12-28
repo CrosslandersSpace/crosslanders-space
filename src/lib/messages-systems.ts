@@ -470,7 +470,7 @@ export const systemsJa: SystemsMessages = {
 		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
 	},
-	clientSurface: `設置面は、${statesJa.program}ったものです。サーバーが何を許可するかは未確認です。`,
+	clientSurface: `設置面は、ゲームクライアントから読み取ったものです。サーバーが何を許可するかは未確認です。`,
 	placementOpen: (ground, tagged) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}${tagged ? 'タグがどの場所を許可するか、' : ''}設置数などの制限があるかは未確認です。`,
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
@@ -533,7 +533,7 @@ export const systemsJa: SystemsMessages = {
 	rolePermissionsNote: '役職ごとにできることは読み取っていません。',
 	roleLimits: '1日の上限',
 	roleLimit: { proposals: '提案', stashes: '保管', storageDeletes: '保管庫からの削除' },
-	roleLimitsNote: `1日の上限は、${statesJa.program}った値です。サーバーがこの値で制限しているかは未確認です。`,
+	roleLimitsNote: `1日の上限は、ゲームクライアントから読み取った値です。サーバーがこの値で制限しているかは未確認です。`,
 	roleLimitsNotRead: 'このバージョンの1日の上限は、まだ読み取っていません。',
 	filledMark: '下線部はこのサイトが補った値',
 	gap: 'ゲームが補う値',
