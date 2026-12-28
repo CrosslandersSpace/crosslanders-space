@@ -168,13 +168,13 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			expect(await tab.run(`[${seen}, location.search]`)).toEqual([1, '?songs=all']);
 			await tab.close();
 		});
-		it('fits on a phone, with parts that a finger can hit', { timeout: PATIENCE }, async () => {
+		it.each([320, 390])('fits on a phone of %i px with everything open, with parts that a finger can hit', { timeout: PATIENCE }, async (width) => {
 			const tab = await browser.tab({ apart: true });
-			await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+			await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
 			await all(tab, '/ja/items?songs=all');
 			await tab.run(`${hear}.click()`);
 			await tab.until(`${hear}.dataset.playing === 'true'`);
-			await tab.run(`document.querySelector('[data-song] details').open = true`);
+			await tab.run(`document.querySelectorAll('main details').forEach((d) => (d.open = true))`);
 			expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
 			const small = `[...document.querySelectorAll('[data-songs] :is(button, select, summary, input[type=range], input[type=search], .row label)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML)`;
 			expect(await tab.run(small)).toEqual([]);

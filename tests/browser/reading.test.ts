@@ -10,7 +10,7 @@ import { openPreview } from '../fixtures/preview.ts';
 const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
-	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2'],
+	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
 	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/world', '/guide/world?article=sample-tale&step=sample-tale-two'],
 	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
@@ -77,8 +77,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const screen = (width: number, height = 800) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	const media = (...features: [string, string][]) => tab.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
-	/** The script has started: the records and the boards, each if the page has them, show what needs it. */
-	const started = `(() => { const there = ['[data-records]', '[data-boards]'].filter((area) => document.querySelector(area)); return there.length > 0 && there.every((area) => document.querySelector(area + ' [data-when="on"]:not([hidden])')); })()`;
+	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it. */
+	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length > 0 && there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
 	const settled = () => tab.until(`!document.querySelector('script[type=module]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
