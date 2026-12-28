@@ -64,7 +64,7 @@ export function songList(list: HTMLElement, kept: (text: string) => void = () =>
 		kept(key === '' ? '' : field.value);
 	};
 	field.addEventListener('input', narrow);
-	part<HTMLFormElement>('find').addEventListener('submit', (event) => {
+	list.querySelector('form')?.addEventListener('submit', (event) => {
 		event.preventDefault();
 		narrow();
 	});

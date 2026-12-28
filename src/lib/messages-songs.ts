@@ -65,6 +65,7 @@ export const songsEn = {
 	noneHere: 'There are no songs in this data.',
 	/** At the place on the island. */
 	wayUnknown: 'how to get it is not known',
+	priceThere: 'price: see its page',
 	shelfLoading: 'Getting the songs…',
 	shelfFailed: 'The songs could not be loaded. The page of all songs may still work.'
 };
@@ -127,6 +128,7 @@ export const songsJa: SongMessages = {
 	listNote: 'ゲームファイルの内容で、ゲーム内で確かめたものではありません。名前順に並べたもので、ゲーム内の順序ではありません。',
 	noneHere: 'このデータには曲がありません。',
 	wayUnknown: '入手方法は未確認です',
+	priceThere: '価格は曲のページに',
 	shelfLoading: '曲を並べています…',
 	shelfFailed: '曲を読み込めませんでした。下のリンクから全曲のページを開けます。'
 };

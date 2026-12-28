@@ -31,11 +31,10 @@
 >
 	<p class="state" data-part="state" role="status"></p>
 	<div class="filled" data-part="filled" hidden>
-		<form role="search" action="{root}/items" data-part="find">
-			<input type="hidden" name="songs" value="all" />
-			<label><span class="raw">{m.search}</span><input type="search" name="q" maxlength={MAX_TEXT} placeholder={m.search} autocomplete="off" /></label>
+		<div class="find" role="search" aria-label={m.list}>
+			<label><span class="raw">{m.search}</span><input type="search" maxlength={MAX_TEXT} placeholder={m.search} autocomplete="off" /></label>
 			<span role="status" data-part="found"></span>
-		</form>
+		</div>
 		<ul data-part="rows"></ul>
 		<div class="bar" data-part="bar" hidden></div>
 	</div>
@@ -44,7 +43,8 @@
 			<button type="button" data-hear="" aria-label={m.play}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5v14l11-7z" /><path class="stop" d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
 			</button>
-			<span class="title" data-part="title"></span>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the script gives it the address of the song -->
+			<a class="title" data-part="title" href={root}>{m.title}</a>
 			<span class="get" data-part="get"></span>
 		</li>
 	</template>
@@ -79,7 +79,7 @@
 		flex-direction: column;
 		max-height: max(15rem, 100svh - var(--above) - var(--place-top) - 17rem);
 	}
-	form {
+	.find {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;

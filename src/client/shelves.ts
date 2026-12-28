@@ -25,6 +25,7 @@ const fill: Fill = {
 				const button = row.querySelector('button')!;
 				Object.assign(button.dataset, { hear: shelf.dataset.hearAt!.replace('{id}', id), page, name: name.text, ...(name.lang && { lang: name.lang }) });
 				button.setAttribute('aria-label', shelf.dataset.play!.replace('{song}', () => name.text));
+				part<HTMLAnchorElement>('title', row).href = page;
 				part('title', row).replaceChildren(...words([name]));
 				part('get', row).replaceChildren(...words(get));
 				return row;

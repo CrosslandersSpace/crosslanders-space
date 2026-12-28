@@ -1,6 +1,6 @@
 /** What the places of the songs and of the questions on the front page show at once. */
 import { describe, expect, it } from 'vitest';
-import type { Acquisition, WebItem } from '../../src/lib/contracts/web.ts';
+import type { Acquisition, Slot, WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
@@ -27,7 +27,11 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(song).toMatchObject({ id: '2', page: `/${locale}/items/2` });
 		expect(song!.name.text).not.toBe('');
 		expect(song!.keys.length).toBeGreaterThan(1);
-		expect(text(song!.get)).toMatch(/×\d/);
+		// It costs one of several things, which is too much for a few words.
+		expect(text(song!.get)).toBe(m.songs.priceThere);
+		const isPlain = (c: Slot) => c.kind === 'target' && !c.conditional && c.target.state === 'resolved';
+		const plain = ways((all) => all.map((a) => ({ ...a, costs: [all.flatMap((o) => o.costs ?? []).find(isPlain)!] })));
+		expect(text((await songs(locale, plain))[0]!.get)).toMatch(/×\d/);
 	});
 	it('what is not known about the way to a song is said', async () => {
 		const get = async (change: Parameters<typeof ways>[0]) => text((await songs(locale, ways(change)))[0]!.get);

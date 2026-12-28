@@ -26,7 +26,8 @@ function inBrief(ways: Way[], page: PageContext): ShelfWord[] {
 	if (prices.length > 0) {
 		const costs = prices.find((p) => p.costs?.length)?.costs;
 		const isPlain = (slot: Slot) => slot.kind === 'target' && !slot.conditional && targetDisplay(slot.target, page.wordOf, page.pathOf).known;
-		if (!costs?.every(isPlain)) return [{ text: m.songs.priceUnknown }];
+		if (!costs) return [{ text: m.songs.priceUnknown }];
+		if (!costs.every(isPlain)) return [{ text: m.songs.priceThere }];
 		return costs.flatMap((slot, i) =>
 			slot.kind === 'target' ? [{ text: i > 0 ? ' + ' : '' }, wordOfTarget(slot.target, page), { text: ` ${quantityText(slot.quantity, m)}` }] : []
 		).filter((w) => w.text !== '');
