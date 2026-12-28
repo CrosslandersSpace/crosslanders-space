@@ -21,6 +21,7 @@
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
+	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
@@ -106,7 +107,6 @@
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
-			(content.kind === 'songs' ? `: ${m.songs.list}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && !content.tooLong && questQuery(content.conditions) !== '' ? ` (${m.search.count(content.total)})` : '') +
@@ -115,7 +115,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
@@ -164,11 +164,13 @@
 			<ItemSearch {content} pictures={data.pictures} {here} {page} />
 			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'songs'}
-			<SongList {content} hearable={data.allHearable} {here} {page} />
+			<SongList {content} hearable={data.allHearable} sample={data.assetsSample} {here} {page} />
 		{:else if content.kind === 'guide'}
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}
 			<World {content} dialogues={data.dialogues} {here} language={text.language} {page} />
+		{:else if content.kind === 'questions'}
+			<Questions {content} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />

@@ -11,6 +11,7 @@ import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
+import { questionsEn, questionsJa } from './messages-questions.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
@@ -87,6 +88,7 @@ const en = {
 	listed: listedEn,
 	openings: openingsEn,
 	songs: songsEn,
+	questions: questionsEn,
 	lore: loreEn,
 	details: detailsEn,
 	recorded: recordedEn,
@@ -486,6 +488,7 @@ const ja: Messages = {
 	listed: listedJa,
 	openings: openingsJa,
 	songs: songsJa,
+	questions: questionsJa,
 	lore: loreJa,
 	details: detailsJa,
 	recorded: recordedJa,

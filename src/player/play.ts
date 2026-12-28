@@ -12,7 +12,15 @@ type Shown = { row: Row; box: HTMLInputElement; choice: HTMLSelectElement; note:
 /** Connects the parts of the page with the band. All words are in the page. Nothing plays before the reader asks. */
 async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
-	const button = part<HTMLButtonElement>('open');
+	/** null: in a list, where the button of the song stays. */
+	const button = place.querySelector<HTMLButtonElement>('[data-part=open]');
+	let closed = false;
+	const ends: (() => void)[] = [() => void sound.close()];
+	const end = () => {
+		closed = true;
+		for (const one of ends) one();
+	};
+	place.addEventListener('song-close', end, { once: true });
 	const words = place.dataset;
 	const say = (text: string | undefined) => void (part('status').textContent = text ?? '');
 	try {
@@ -51,6 +59,11 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 		const labels = JSON.parse(words.parts!) as Record<SongPart, string>;
 		const shown: Shown[] = [];
 		const isSolo = (row: Row) => row.part.part === 'melody';
+		/** For the list around it. */
+		const state = () => {
+			place.dataset.playing = String(playing.playing);
+			place.dispatchEvent(new CustomEvent('song-state', { bubbles: true }));
+		};
 		const show = () => {
 			play.textContent = (playing.playing ? words.pause : words.play)!;
 			const text = `${clockText(playing.at)} / ${clockText(song.seconds)}`;
@@ -60,6 +73,7 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 			solo.setAttribute('aria-pressed', String(shown.every(({ row }) => row.on === isSolo(row))));
 			all.setAttribute('aria-pressed', String(shown.every(({ row }) => row.on)));
 			for (const { row, box } of shown) box.checked = row.on;
+			if (place.dataset.playing !== String(playing.playing) && 'playing' in place.dataset) state();
 		};
 		const rows = song.parts.filter((p) => p.part !== 'special').map((p): Row => ({ part: p, on: p.part === 'melody', sound: null, next: 0 }));
 		const playing = new Playing(band, rows, show);
@@ -109,7 +123,7 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 
 		seek.max = String(song.seconds);
 		play.addEventListener('click', () => {
-			void sound.resume();
+			sound.resume().catch(() => {});
 			if (playing.playing) playing.pause();
 			else playing.play();
 		});
@@ -124,23 +138,30 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 		});
 		solo.addEventListener('click', () => shown.forEach((one) => turn(one, isSolo(one.row))));
 		all.addEventListener('click', () => shown.forEach((one) => turn(one, true)));
-		setInterval(() => playing.playing && show(), 250);
+		const timer = setInterval(() => playing.playing && show(), 250);
 		// A page that is left is silent, also when the browser keeps it.
-		addEventListener('pagehide', () => playing.pause());
+		const left = () => playing.pause();
+		addEventListener('pagehide', left);
+		ends.unshift(left, () => clearInterval(timer), () => removeEventListener('pagehide', left));
 
 		await Promise.all(shown.map(choose));
+		if (closed) return;
 		part('player').hidden = false;
-		button.hidden = true;
 		say('');
 		playing.play();
-		play.focus();
-		place.dataset.playing = '';
+		if (button) {
+			button.hidden = true;
+			play.focus();
+		}
+		state();
 	} catch {
-		void sound.close();
-		button.disabled = false;
+		if (closed) return;
+		end();
+		place.removeEventListener('song-close', end);
+		place.dataset.gone = 'yes';
+		if (button) button.disabled = false;
 		say(words.failed);
 	}
 }
 
-for (const place of document.querySelectorAll<HTMLElement>('[data-song]'))
-	place.addEventListener('song-open', (event) => void open(place, (event as CustomEvent<AudioContext>).detail));
+document.addEventListener('song-open', (event) => void open(event.target as HTMLElement, (event as CustomEvent<AudioContext>).detail));

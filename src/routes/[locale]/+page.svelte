@@ -3,7 +3,9 @@
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
+	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
+	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { StillFile } from '../../lib/server/assets/waystation.ts';
 	import { PLACES } from '../../lib/waystation/places.ts';
@@ -86,6 +88,8 @@
 						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
 					</div>
 				{/if}
+				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
+				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
 					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
@@ -203,7 +207,18 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
+	/* A full shelf takes what the window leaves, and scrolls in itself. */
+	.speech:has(> :global([data-shelf]:not([hidden]))) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		max-height: calc(100svh - var(--above) - var(--place-top) - 2.25rem);
+	}
+	.speech:has(:global([data-part='bar']:not([hidden]))) > .hi {
+		display: none;
+	}
 	.speech > * {
+		flex: none;
 		pointer-events: auto;
 	}
 	.says {
@@ -419,6 +434,18 @@
 	}
 	.quick {
 		display: none;
+	}
+	@media (max-width: 62rem) {
+		/* Below the button that leads back. */
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 5.5rem);
+		}
+	}
+	@media (max-width: 24rem) {
+		/* The header has one row more. */
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 6.5rem);
+		}
 	}
 	@media (max-width: 52rem) {
 		.speech {

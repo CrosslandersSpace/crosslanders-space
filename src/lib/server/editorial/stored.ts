@@ -1,4 +1,4 @@
-import { ORIGINAL, problemsOf, publishedOf, type Article, type ArticleWords, type GuideArticle, type Published, type WorldArticle } from '../../contracts/articles.ts';
+import { ORIGINAL, problemsOf, publishedOf, type Article, type ArticleWords, type GuideArticle, type Published, type QuestionArticle, type WorldArticle } from '../../contracts/articles.ts';
 import { isLocale, LOCALES, type Locale } from '../../contracts/locales.ts';
 import { ArticlesUnavailable, type ArticleSource } from './source.ts';
 
@@ -7,7 +7,7 @@ import { ArticlesUnavailable, type ArticleSource } from './source.ts';
  * readers may see is decided here, once for every store. The README has the rules, "Where articles are kept".
  */
 
-export type Structure = Omit<GuideArticle, 'id' | 'revision' | 'words'> | Omit<WorldArticle, 'id' | 'revision' | 'words'>;
+export type Structure = Omit<GuideArticle, 'id' | 'revision' | 'words'> | Omit<WorldArticle, 'id' | 'revision' | 'words'> | Omit<QuestionArticle, 'id' | 'revision' | 'words'>;
 export type StoredWords = Omit<ArticleWords, 'revision' | 'approval'>;
 export type StoredRevision = { revision: number; structure: Structure; words: StoredWords[] };
 /**
