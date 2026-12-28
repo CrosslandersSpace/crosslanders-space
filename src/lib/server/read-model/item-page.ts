@@ -15,6 +15,8 @@ export type SearchContent = ResultPage & {
 	categories: CategoryChoice[];
 	/** What one can choose from. None: this release does not have it. */
 	sides: Surface[];
+	/** Whether one can ask for what takes a dye; likewise. */
+	dyes: boolean;
 	/** Items without a name, which come last; only counted while no condition is set. */
 	unnamed: number;
 	/** Items whose name is withdrawn; likewise. */
@@ -24,11 +26,12 @@ export type SearchContent = ResultPage & {
 };
 
 /** What is searched for: only by categories that there are. `query` null: the text is too long. */
-export async function itemQuery(source: PageSource, { text, categories, method, side, tooLong }: Omit<ReadConditions, 'ignored'>) {
+export async function itemQuery(source: PageSource, { text, categories, method, side, dyed, order, tooLong }: Omit<ReadConditions, 'ignored'>) {
 	const known = await source.search.categories();
 	const sides = await source.search.sides();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method, ...(side && sides.includes(side) && { side }) };
-	return { known, sides, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
+	const dyes = await source.search.dyes();
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method, ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
+	return { known, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
 }
 
 /** null: there is no such page of results. */
@@ -38,7 +41,7 @@ export async function readItems(
 	locale: Locale,
 	place: Place
 ): Promise<SearchContent | null> {
-	const { known, sides, conditions, query } = await itemQuery(source, { ...read, tooLong });
+	const { known, sides, dyes, conditions, query } = await itemQuery(source, { ...read, tooLong });
 	const found = await readResults(source, query, locale, place);
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
@@ -46,15 +49,16 @@ export async function readItems(
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.side;
+	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.side && !conditions.dyed;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	return {
 		kind: 'search',
 		conditions,
 		tooLong,
-		ignored: ignored || conditions.categories.length < read.categories.length || conditions.side !== read.side,
+		ignored: ignored || conditions.categories.length < read.categories.length || conditions.side !== read.side || conditions.dyed !== read.dyed,
 		categories,
 		sides,
+		dyes,
 		...found,
 		unnamed: all ? all.total - all.named - all.notShown.length : 0,
 		notShown: all?.notShown.length ?? 0,

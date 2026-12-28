@@ -1,3 +1,4 @@
+import type { Dye } from '../../src/lib/contracts/details.ts';
 import { SURFACES, type Surface } from '../../src/lib/contracts/systems.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
@@ -58,6 +59,12 @@ const WORDS: Record<Locale, string[]> = {
 	'zh-Hant': ['燈', '蘆葦🏮']
 };
 
+/** 1: only is a dye. 2 to 4: takes one, in each of the three places. */
+const dyeOf = (which: number): Dye => {
+	const one = [{ things: [], tags: [] }];
+	const value = { accepts: which === 2 ? one : [], accent: which === 3 ? one : [], parts: [{ part: 1, accepts: which === 4 ? one : [], first: null }], dye: which === 1 ? [] : null };
+	return { settings: 1, dyeing: { state: 'confirmed_source', value, reasons: [] }, first: { state: 'not_observed', value: null, reasons: [] } };
+};
 /** Many entities with invented names: often alike, often missing in a language. */
 function invented(seed: number, size: number): WebProjection {
 	const next = numbers(seed);
@@ -106,7 +113,8 @@ function invented(seed: number, size: number): WebProjection {
 							reasons: [],
 							// Of an item with the number 6n + 1 the side is only inferred.
 							value: [{ tags: [], surface: SURFACES[Number(id) % 4]!, surfaceState: Number(id) % 6 === 1 ? ('inferred' as const) : ('read_in_client' as const), surfaceByTag: [], settings: 1 }]
-						}
+						},
+						...(Number(id) % 5 > 0 && { dye: [dyeOf(Number(id) % 5)] })
 					}
 				})
 			});
@@ -232,6 +240,16 @@ describe('the search in the store', () => {
 			for (const text of ['', 'l'])
 				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) for (const locale of ['en', 'ja'] as const) await same({ ...ALL, side, text, categories: category, method, locale });
 		expect(found).toBeGreaterThan(before);
+		expect([await store.dyes(), await memory.dyes()]).toEqual([true, true]);
+		const [all, dyed] = [await memory.find({ ...ALL, types: ['item'] }), await memory.find({ ...ALL, types: ['item'], dyed: true })];
+		expect(dyed.total).toBeGreaterThan(0);
+		expect(dyed.total).toBeLessThan(all.total);
+		for (const text of ['', 'l', 'ランプ', 'é'])
+			for (const locale of LOCALES)
+				for (const conditions of [{ dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+					await same({ ...ALL, types: ['item'], text, locale, ...conditions });
+		// Of every kind too, although no page asks for it.
+		await same({ ...ALL, order: 'name', limit: 500 });
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });

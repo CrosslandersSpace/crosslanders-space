@@ -55,7 +55,7 @@ const twins: WebProjection = {
 
 describe('all results of a search for items', () => {
 	const cases: [string, Reader, Locale[], string[]][] = [
-		['texts in some languages only', readerOf(patchy), [...LOCALES], ['', '?q=lantern', '?q=flicken', '?q=1', '?q=40', '?category=series:~1', '?method=craft', '?q=none-has-this']],
+		['texts in some languages only', readerOf(patchy), [...LOCALES], ['', '?q=lantern', '?q=flicken', '?q=1', '?q=40', '?category=series:~1', '?method=craft', '?q=a&dye=stated&order=name', '?q=none-has-this']],
 		['two of the same name', readerOf(twins), ['en', 'ja', 'de'], ['', '?q=sample+l', '?q=サンプル', '?category=rarity:sample-grade', '?category=rarity:unknown&method=nonsense']],
 		['several pages', longReader(), ['en', 'ko'], ['', '?q=long', '?q=LONG+100', '?q=1']]
 	];

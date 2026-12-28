@@ -12,6 +12,7 @@ import {
 	siteQuery,
 	type SearchType
 } from '../../src/lib/search-address.ts';
+import { readBack } from '../../src/lib/back.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -308,6 +309,18 @@ describe('the conditions in an address', () => {
 		expect(read('side=')).not.toHaveProperty('side');
 	});
 
+	it('have what takes a dye, and the order', () => {
+		const query = searchQuery({ text: 'a', categories: [], method: null, dyed: true, order: 'name' }, 2);
+		expect(query).toBe('?q=a&dye=stated&order=name&page=2');
+		expect(read(query)).toMatchObject({ dyed: true, order: 'name', ignored: false });
+		expect(readBack(new URLSearchParams({ from: `items${query}` }))).toMatchObject({ path: 'items', query });
+		for (const wrong of ['dye=yes', 'order=price', 'order=constructor']) {
+			expect(read(wrong), wrong).toMatchObject({ ignored: true });
+			for (const field of ['dyed', 'order']) expect(read(wrong), wrong).not.toHaveProperty(field);
+		}
+		expect(read('dye=&order=')).toEqual({ text: '', categories: [], method: null, tooLong: false, ignored: false });
+	});
+
 	it('take empty fields as no condition and keep one category of each group', () => {
 		expect(read('q=&category=&method=')).toEqual({ text: '', categories: [], method: null, tooLong: false, ignored: false });
 		expect(read('category=rarity:a&category=series:b&category=rarity:c').categories).toEqual(['rarity:c', 'series:b']);
@@ -376,6 +389,45 @@ describe('the page of items', () => {
 			expect(elements(body, 'select').some((s) => s.attributes.name === 'side')).toBe(true);
 			expect(elements((await openPage(`/${locale}/items`)).body, 'select').some((s) => s.attributes.name === 'side')).toBe(false);
 		}
+	});
+
+	it('can be narrowed to what takes a dye, only where the release has it', async () => {
+		// The other one is a dye itself.
+		expect(await read('dye=stated')).toMatchObject({ dyes: true, total: 1, ignored: false, unnamed: 0, conditions: { dyed: true }, results: [{ ref: { id: '2' } }] });
+		const plain = structuredClone(sample);
+		for (const e of plain.entities) if (e.type === 'item') delete e.systems?.dye;
+		const without = createMemorySource(plain);
+		expect(await readItems(without, readConditions(new URLSearchParams('dye=stated')), 'en', { page: 1, release: null })).toMatchObject({ dyes: false, total: 2, ignored: true });
+		for (const locale of ['en', 'ja'] as const) {
+			const m = MESSAGES[locale].search;
+			const { body } = await openPage(`/${locale}/items?dye=stated&order=name`);
+			expect(textOf(body).replace(/\s+/g, ' ')).toContain(`${m.remove}: ${m.dye} – ${m.dyeStated}`);
+			// Taking the condition away keeps the order.
+			expect(elements(body, 'a').map((l) => l.attributes.href)).toContain(`/${locale}/items?order=name`);
+			const bare = await openPage(`/${locale}/items`, { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(without), close: async () => {} } as Reader);
+			expect(elements(bare.body, 'select').map((s) => s.attributes.name)).not.toContain('dye');
+		}
+	});
+
+	it('can be in the order of the names, and what has none stays last', async () => {
+		const named = structuredClone(sample);
+		const [first] = named.entities.filter((e) => e.type === 'item');
+		const names = ['b lamp', 'Éclair', 'a lamp', '𠮷', '\ue000', null, 'B lamp', 'lamp'];
+		named.entities.push(...names.map((_, i) => ({ ...(first as WebItem), id: String(900 - i) })));
+		for (const [i, text] of names.entries()) if (text) named.texts.push({ ref: { type: 'item', id: String(900 - i) }, part: null, field: 'name', locale: 'en', text });
+		const source = createMemorySource(named);
+		const ids = async (query: string) => (await readItems(source, readConditions(new URLSearchParams(query)), 'en', { page: 1, release: null }))!.results.flatMap(({ ref }) => (Number(ref.id) > 800 ? ref.id : []));
+		// Equal names by number; a character of two halves comes after all others.
+		expect(await ids('order=name')).toEqual(['898', '894', '900', '899', '893', '896', '897', '895']);
+		expect(await ids('')).toEqual(['893', '894', '896', '897', '898', '899', '900', '895']);
+		// The best match does not come first.
+		expect(await ids('q=lamp')).toEqual(['893', '894', '898', '900']);
+		expect(await ids('q=lamp&order=name')).toEqual(['898', '894', '900', '893']);
+	});
+
+	it('says of the order by name that characters do not tell how they are read, where there are such', async () => {
+		for (const [address, said] of [['/ja/items?order=name', true], ['/ja/items', false], ['/en/items?order=name', false]] as const)
+			expect(textOf((await openPage(address)).body).includes(MESSAGES[address.startsWith('/ja') ? 'ja' : 'en'].search.orderNote), address).toBe(said);
 	});
 
 	it('has an empty result, no page behind the last, and no search for a text that is too long', async () => {
@@ -489,6 +541,7 @@ describe('a list over a change of release', () => {
 	const searchOf = (release: string, total = 120): NameSearch => ({
 		release,
 		sides: async () => [],
+		dyes: async () => false,
 		find: async ({ offset }) => {
 			asked.push(offset);
 			return { total, hits: [{ ref: { type: 'item', id: offset === 0 ? '1' : '2' }, match: null, twin: false }] };

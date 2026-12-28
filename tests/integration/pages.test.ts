@@ -309,7 +309,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const pieces = await both(`pieces ${locale}`, (s) => readPieces(s, locale));
 			expect(Object.keys(pieces.items).every((id) => names.item.some(([known]) => known === id))).toBe(true);
 			for (const view of ['G08', 'I04V'] as const) await both(`themes ${view} ${locale}`, (s) => readThemes(s, view, locale));
-			for (const query of ['', 'q=a', 'q=11', 'method=craft', 'side=air']) {
+			for (const query of ['', 'q=a', 'q=11', 'method=craft', 'side=air', 'dye=stated', 'q=a&order=name']) {
 				const { items } = await both(`found ${query} ${locale}`, (s) => readFound(s, readConditions(new URLSearchParams(query)), locale));
 				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
 			}
@@ -752,6 +752,7 @@ describe('the searches', () => {
 			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),
 			...['craft', 'buy', 'nonsense'].map((method) => `method=${method}`),
 			...['air', 'ground', 'wall', 'nonsense'].map((side) => `side=${side}`),
+			...['dye=stated', 'order=name', 'dye=stated&order=name', 'order=nonsense'],
 			`category=${encodeURIComponent(categories[0]!.key)}&method=craft`,
 			'category=rarity:nothing'
 		];
