@@ -84,9 +84,9 @@ export type SongLine = ScoreLine | SoundsLine | InstrumentLine;
 export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine | SongLine;
 /** A layer for the face, in the place of `ModelLine.marking`. */
 export type MarkingLine = Omit<File, 'about'> & { about: OfFigure; use: 'marking'; media: 'image/png'; width: number; height: number };
-/** Of the front page: `scenery` is a pack of all its models, `still` a picture of a view of it. `about.id` names the view. */
+/** Of the front page: `scenery` is a pack of all its models as they are seen from afar, `detail` one of what is seen from near or later, `set` one of the furniture set that `about.id` names, `still` a picture of the view that it names. */
 export type WaystationLine = Omit<File, 'about'> & { about: { type: 'waystation'; id: string } } & (
-		| { use: 'scenery'; media: 'application/gzip' }
+		| { use: 'scenery' | 'detail' | 'set'; media: 'application/gzip' }
 		| { use: 'still'; media: 'image/webp'; width: number; height: number }
 	);
 export const FLAMES = ['candle', 'fire'] as const;
@@ -180,8 +180,8 @@ export const isOfWaystation = (line: AnyLine): line is WaystationLine => line.ab
 function problemOfWaystation(l: Raw, about: Raw): string | null {
 	if (about.type !== 'waystation' || !/^[a-z]{1,20}$/.test(String(about.id))) return 'about';
 	if (!isFile(l)) return 'file';
-	if (l.media !== (l.use === 'scenery' ? 'application/gzip' : 'image/webp')) return 'media';
-	return l.use === 'scenery' || (isCount(l.width, 4096) && isCount(l.height, 4096)) ? null : 'size';
+	if (l.media !== (l.use === 'still' ? 'image/webp' : 'application/gzip')) return 'media';
+	return l.use !== 'still' || (isCount(l.width, 4096) && isCount(l.height, 4096)) ? null : 'size';
 }
 export const isOfFigure = (line: AnyLine): line is AvatarLine | BodyLine => line.about.type === 'avatar';
 function problemOfAvatar(l: Raw, about: Raw): string | null {
@@ -207,7 +207,7 @@ export function problemOfLine(line: unknown): string | null {
 	const about = (l.about ?? {}) as Raw;
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
-	if (l.use === 'scenery' || l.use === 'still') return problemOfWaystation(l, about);
+	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'set' || l.use === 'still') return problemOfWaystation(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
 	if (l.use === 'flame') return problemOfFlame(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
@@ -255,18 +255,18 @@ export type AssetIndex = {
 	markings: { id: string; file: string }[];
 	/** Worn where nothing else is, the better ones first: what everybody has at the start, the bare body, heads. */
 	fills: (ModelLine | BodyLine)[];
-	/** The front page. Its stills by view, the smaller ones first. */
-	waystation: { scenery: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
+	/** The front page. Its stills by view, the smaller ones first. The sets of furniture by their names. */
+	waystation: { scenery: { file: string; bytes: number } | null; detail: { file: string; bytes: number } | null; sets: Record<string, { file: string; bytes: number }>; stills: Record<string, Still[]> };
 	/** By the file of the model. */
 	lamps: Record<string, Lamp>;
 	flames: Partial<Record<FlameKind, Flame>>;
 };
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, sets: {}, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, sets: {}, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -280,8 +280,9 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		if (line.use === 'model') delete line.slot;
 		if (isOfWaystation(line)) {
 			const { file, bytes } = line;
-			if (line.use === 'scenery') index.waystation.scenery = { file, bytes };
-			else (index.waystation.stills[line.about.id] ??= []).push({ file, width: line.width, height: line.height });
+			if (line.use === 'still') (index.waystation.stills[line.about.id] ??= []).push({ file, width: line.width, height: line.height });
+			else if (line.use === 'set') index.waystation.sets[line.about.id] = { file, bytes };
+			else index.waystation[line.use] = { file, bytes };
 			continue;
 		}
 		if (isOfFigure(line)) {

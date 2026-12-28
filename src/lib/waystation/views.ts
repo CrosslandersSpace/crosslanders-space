@@ -1,33 +1,49 @@
 import type { PlaceId } from './places.ts';
 
 export type Point = readonly [x: number, y: number, z: number];
-/** `at`: what is looked at. The words lie over the lowest third, so it is rather low. `from`: from which side. `wide`, `high`: the metres that have to fit. */
-export type Framing = { at: Point; from: Point; wide: number; high: number; /** On a high window: the X of whoever speaks there, where that is not the middle. */ narrow?: number };
+/** `at`: what is looked at. `from`: from which side. `wide`, `high`: the metres that have to fit. */
+export type Framing = { at: Point; from: Point; wide: number; high: number; /** On a high window: what is looked at there instead. */ narrow?: Point };
 /** Degrees from the lower to the upper edge of the whole picture. */
 export const FIELD = 30;
 /** The whole picture is as wide as this, times its height. */
 export const SHAPE = 16 / 9;
+/** Of the height of the window from its upper edge: where the eyes are of whoever speaks. The words lie below. */
+export const EYES = { wide: 0.3, narrow: { talk: 0.26, menu: 0.22 } } as const;
+/**
+ * Near to somebody. `eyes`: their height; `side`: the camera stands so far to the right of the one who looks to the
+ * front, for one metre before; `high`: metres from the lower to the upper edge. Somebody at a place with panels at both
+ * sides stands a little to the left, and the middle is free for a thing.
+ */
+function near([x, eyes, z]: Point, side: number, high: number, kind: 'talk' | 'menu'): Framing {
+	const from: Point = [side, 0.1, 1];
+	const [rx, , rz] = unit(cross([-from[0], 0, -from[2]], [0, 1, 0]));
+	const shift = kind === 'menu' ? 0.12 * high * SHAPE : 0;
+	const at = (share: number, aside: number): Point => [x + rx * aside, eyes - (0.5 - share) * high, z + rz * aside];
+	return { at: at(EYES.wide, shift), from, wide: high, high, narrow: at(EYES.narrow[kind], 0) };
+}
 export const VIEWS: Record<PlaceId | 'home', Framing> = {
-	home: { at: [0, 4.3, 0], from: [0, 0.1, 1], wide: 33, high: 14.5 },
-	world: { at: [-1.3, 0.3, 6.3], from: [0.1, 0.15, 1], wide: 6, high: 4 },
-	start: { at: [3.3, 0.25, 5.1], from: [-0.12, 0.16, 1], wide: 6.4, high: 4.4, narrow: 4.7 },
-	items: { at: [-3.7, 1.05, -4], from: [0.12, 0.14, 1], wide: 7, high: 4.6 },
-	furniture: { at: [-11.2, 0.35, 5.6], from: [0.25, 0.42, 1], wide: 7, high: 5.6 },
-	fashion: { at: [7.9, 0.75, 4.4], from: [0.1, 0.14, 1], wide: 5.4, high: 4, narrow: 9 },
-	photos: { at: [6.4, 1.5, -1.2], from: [0, 0.03, 1], wide: 6.4, high: 5, narrow: 5.6 },
-	questions: { at: [11.6, 0.6, 3.6], from: [-0.2, 0.26, 1], wide: 7.4, high: 5.2, narrow: 10.2 },
-	songs: { at: [0.4, 0.8, -3.2], from: [0.1, 0.12, 1], wide: 7, high: 4 }
+	home: { at: [0, 3.3, -3], from: [0, 0.2, 1], wide: 33, high: 14.5 },
+	world: near([-2, 1.9, -8], 0.12, 4.6, 'talk'),
+	start: near([3.4, 1.5, 6], -0.25, 4, 'talk'),
+	items: near([-9.3, 2, -5.6], 0.75, 4.8, 'menu'),
+	furniture: near([-10.4, 1.5, 3.2], 0.5, 5, 'menu'),
+	fashion: near([-7.8, 1.7, 6.7], 0.4, 4.4, 'menu'),
+	photos: near([10.4, 1.7, -0.9], -0.6, 4.6, 'talk'),
+	questions: near([9.4, 1.8, 3.9], -0.6, 4.4, 'talk'),
+	songs: near([7.9, 1.7, -5.6], -0.6, 4.6, 'menu')
 };
+/** The same place on a window that is higher than wide. */
+export const onWindow = (view: Framing, isHigh: boolean): Framing => (isHigh && view.narrow ? { ...view, at: view.narrow, wide: view.high * 0.45 } : view);
 /** Where the name of each place hangs. */
 export const SIGNS: Record<PlaceId, Point> = {
-	world: [-1.6, 2.5, 6.4],
-	start: [4.0, 2.1, 5.4],
-	items: [-3.9, 3.7, -4.4],
-	furniture: [-11.4, 2.7, 5.2],
-	fashion: [8.2, 2.7, 4.2],
-	photos: [6.4, 5.1, -1.4],
-	questions: [12.8, 2.7, 3.2],
-	songs: [0.9, 2.3, -3.4]
+	world: [-2, 3.7, -8],
+	start: [3.9, 2.9, 6],
+	items: [-10.6, 4.2, -7],
+	furniture: [-12.6, 3, 1.6],
+	fashion: [-8.4, 3, 6.7],
+	photos: [12, 5, -1.6],
+	questions: [10.4, 3.1, 4.4],
+	songs: [8.8, 3.2, -6]
 };
 
 const slope = Math.tan((FIELD * Math.PI) / 360);
@@ -50,10 +66,16 @@ export function placeInPicture(point: Point, view: Framing = VIEWS.home): { left
 	const far = dot(to, ahead) * slope;
 	return { left: 50 + (50 * dot(to, right)) / far / SHAPE, top: 50 - (50 * dot(to, up)) / far };
 }
-const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: Point): Point => {
+function minus(a: Point, b: Point): Point {
+	return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+function dot(a: Point, b: Point): number {
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+function cross(a: Point, b: Point): Point {
+	return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function unit(a: Point): Point {
 	const long = Math.hypot(...a);
 	return [a[0] / long, a[1] / long, a[2] / long];
-};
+}

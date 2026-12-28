@@ -26,6 +26,8 @@
 	const still = $derived(data.stills.at(-1));
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
 	const l = $derived(text.language);
+	/** What can stand in the garden instead, for the buttons there. It comes when somebody asks for it. */
+	const furniture = $derived(data.sets.map(({ id, path }) => ({ id, path, name: SET_NAMES[id][l] })));
 	const places = $derived(PLACES.map(({ id, title }) => ({ id, title, near: data.near[id], ...TALK[id] })));
 	const srcset = (stills: StillFile[]) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
@@ -35,7 +37,13 @@
 	<script type="module" src={starter}></script>
 </svelte:head>
 
-<div class="waystation" id="island" data-waystation data-scenery={data.scenery} data-script={world}>
+{#snippet swap(label: string, choices: { id: string; name: string; path: string | null }[])}
+	<div class="swap" data-choices={JSON.stringify(choices)} role="group" aria-label={label} hidden>
+		<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="name" aria-live="polite">{choices[0]!.name}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
+	</div>
+{/snippet}
+
+<div class="waystation" id="island" data-waystation data-scenery={data.scenery.first} data-detail={data.scenery.detail} data-script={world}>
 	<!-- Behind the picture, which fades away when the scene is there. -->
 	<canvas aria-hidden="true"></canvas>
 	<div class="frame" data-part="frame">
@@ -84,11 +92,7 @@
 						<div class="says" id="{id}-who-{i + 1}" tabindex="-1"><b>{one[l]}</b><p>{about[l]}</p><small>{m.waystation.own}</small></div>
 					{/each}
 				{/if}
-				{#if id === 'furniture'}
-					<div class="swap" data-part="swap" data-language={l} role="group" aria-label={m.waystation.sets} hidden>
-						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
-					</div>
-				{/if}
+				{#if id === 'furniture' && furniture.length > 1}{@render swap(m.waystation.sets, furniture)}{/if}
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
 				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
 				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
@@ -330,6 +334,9 @@
 		word-break: auto-phrase;
 		padding-inline: 0.75rem;
 		text-align: center;
+	}
+	.swap:global([aria-busy]) b {
+		opacity: 0.6;
 	}
 	.swap button {
 		flex: none;

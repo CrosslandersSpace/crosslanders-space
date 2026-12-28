@@ -1,5 +1,5 @@
 import { type BufferGeometry, Mesh, type PerspectiveCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, type Texture, Vector3, Vector4, type WebGLRenderer } from 'three';
-import type { FlameKind, Point } from '../lib/contracts/assets.ts';
+import type { Flame, FlameKind, Point } from '../lib/contracts/assets.ts';
 import type { ShownFlame } from '../lib/models/scene.ts';
 
 /** A flat flame that turns to the camera around the upright axis. */
@@ -33,6 +33,27 @@ void main() {
 	#include <colorspace_fragment>
 }`;
 
+/** The flame of an effect. Its uniform `moved` goes from 0 to 1 again and again, `much` hides it at 0. */
+export function flameMaterial(how: Pick<Flame, 'bands' | 'top' | 'bottom' | 'noise_scale' | 'erode' | 'speed'>, shape: Texture, noise: Texture): ShaderMaterial {
+	Object.assign(noise, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, needsUpdate: true });
+	const band = (i: number) => how.bands[Math.min(i, how.bands.length - 1)]!;
+	const uniforms = {
+		shape: { value: shape },
+		noise: { value: noise },
+		bands: { value: Array.from({ length: 8 }, (_, i) => new Vector4(...band(i).rgba).divideScalar(255)) },
+		ends: { value: Array.from({ length: 8 }, (_, i) => band(i).to) },
+		upper: { value: new Vector3(...how.top) },
+		lower: { value: new Vector3(...how.bottom) },
+		noiseScale: { value: how.noise_scale },
+		erode: { value: how.erode },
+		moved: { value: 0 },
+		much: { value: 1 }
+	};
+	const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, depthWrite: false });
+	material.userData.speed = how.speed;
+	return material;
+}
+
 export function openFlames(picture: (path: string) => Promise<Texture>) {
 	const scene = new Scene();
 	const kinds = new Map<FlameKind, { geometry: BufferGeometry; material: ShaderMaterial }>();
@@ -51,23 +72,8 @@ export function openFlames(picture: (path: string) => Promise<Texture>) {
 			if (!still()) return;
 			clear();
 			for (const [kind, one, [shape, noise]] of ready) {
-				Object.assign(noise, { wrapS: RepeatWrapping, wrapT: RepeatWrapping, needsUpdate: true });
 				const [width, height] = one.size;
-				const band = (i: number) => one.bands[Math.min(i, one.bands.length - 1)]!;
-				const uniforms = {
-					shape: { value: shape },
-					noise: { value: noise },
-					bands: { value: Array.from({ length: 8 }, (_, i) => new Vector4(...band(i).rgba).divideScalar(255)) },
-					ends: { value: Array.from({ length: 8 }, (_, i) => band(i).to) },
-					upper: { value: new Vector3(...one.top) },
-					lower: { value: new Vector3(...one.bottom) },
-					noiseScale: { value: one.noise_scale },
-					erode: { value: one.erode },
-					moved: { value: 0 },
-					much: { value: 1 }
-				};
-				const material = new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, depthWrite: false });
-				material.userData.speed = one.speed;
+				const material = flameMaterial(one, shape, noise);
 				kinds.set(kind, { geometry: new PlaneGeometry(width, height).translate(0, height / 2, 0), material });
 			}
 			for (const { kind, at } of flames) {

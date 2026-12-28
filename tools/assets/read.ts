@@ -96,7 +96,10 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		else {
 			files.set(place, { from, to: place });
 			if (line.media === 'model/gltf-binary') words.add(wordsOfModel(bytes));
-			if (line.media === 'application/gzip') for (const [name, model] of unpack(gunzipSync(bytes))) if (!name.startsWith('photo-')) words.add(wordsOfModel(Buffer.from(model)));
+			if (line.media === 'application/gzip') {
+				const pack = unpack(gunzipSync(bytes));
+				for (const name of pack.names) if (!/^(photo|flame)\b/.test(name)) words.add(wordsOfModel(Buffer.from(pack.get(name)!)));
+			}
 			if (line.media === 'application/json') words.add(bytes.toString('utf8'));
 		}
 	}

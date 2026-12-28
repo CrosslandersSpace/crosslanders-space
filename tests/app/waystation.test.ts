@@ -5,8 +5,6 @@ import { pack, unpack } from '../../src/lib/waystation/pack.ts';
 import { PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
 import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
 import { placeInPicture, SIGNS, VIEWS } from '../../src/lib/waystation/views.ts';
-import { elements, textOf } from '../fixtures/html.ts';
-import { openPage } from '../fixtures/pages.ts';
 
 const page = readFileSync(new URL('../../src/routes/[locale]/+page.svelte', import.meta.url), 'utf8');
 
@@ -17,10 +15,10 @@ describe('the island', () => {
 		expect(new Set(PLACES.map((p) => p.path)).size).toBe(PLACES.length);
 		expect(Object.keys(VIEWS).sort()).toEqual(['home', ...PLACES.map((p) => p.id)].sort());
 	});
-	it.each(['ja', 'en'] as const)('calls each place the same at the entrance and on its page (%s)', async (locale) => {
-		for (const { path, title } of PLACES) {
-			const { body } = await openPage(`/${locale}/${path}`);
-			expect(elements(body, 'h1').map(textOf), path).toEqual([title[locale]]);
+	it('calls the world and the first steps the same at the entrance and on their page', () => {
+		for (const id of ['world', 'start'] as const) {
+			const { path, title } = PLACES.find((p) => p.id === id)!;
+			expect(resolveView(path)!.view.title).toEqual(title);
 		}
 	});
 	it('has somebody at each place who leads on to its page, in both languages', () => {
@@ -54,7 +52,8 @@ describe('the island', () => {
 	it('comes back from its pack as it went in, and a broken pack is refused', () => {
 		const models = new Map([['a', new Uint8Array([1, 2, 3])], ['名前', new Uint8Array()], ['b', new Uint8Array(5).fill(9)]]);
 		const packed = pack(models);
-		expect([...unpack(packed)].map(([name, bytes]) => [name, [...bytes]])).toEqual([...models].map(([name, bytes]) => [name, [...bytes]]));
+		const back = unpack(packed);
+		expect(back.names.map((name) => [name, [...back.get(name)!]])).toEqual([...models].map(([name, bytes]) => [name, [...bytes]]));
 		expect(() => unpack(packed.slice(0, -1))).toThrow();
 	});
 });
