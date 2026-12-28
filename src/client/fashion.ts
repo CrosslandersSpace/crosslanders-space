@@ -14,6 +14,7 @@ import { element, find, nameIn, say, shownIn } from './page.ts';
 import { loadPieces } from './pieces.ts';
 import { roomForMark } from './test-mark.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
 const HASH = '#look=';
@@ -347,7 +348,7 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 	// ——— The beginning ———
 	function show(asked: boolean) {
 		open.disabled = true;
-		say(status, f.loading);
+		tell(status, f.loading, true);
 		openViewer(place, { wardrobe, look: { ...view, things: inViewer() }, turning: !asked });
 	}
 	open.addEventListener('click', () => show(true));
@@ -388,7 +389,7 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 		draw();
 		drawThings();
 	});
-	say(status, f.loading);
+	tell(status, f.loading, true);
 	void Promise.all([
 		loadNames(),
 		fetch(place.dataset.fashion!, { credentials: 'omit', referrerPolicy: 'no-referrer' })

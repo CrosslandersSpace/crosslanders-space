@@ -71,9 +71,9 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	it('is dark, with a lamp to turn off and on again, by keyboard too', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		const day = await look(tab);
-		expect(await tab.run(`[${part('lamp')}.checkVisibility(), ${part('dark-note')}.checkVisibility()]`)).toEqual([false, false]);
+		expect(await tab.run(`[${part('lamp')}.checkVisibility(), ${part('dark-note')}.checkVisibility(), ${part('dark-note')}.closest('[popover]') !== null]`)).toEqual([false, false, true]);
 		await press(tab, 'dark');
-		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed, ${part('dark-note')}.checkVisibility()]`)).toEqual(['true', true, 'true', true]);
+		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed]`)).toEqual(['true', true, 'true']);
 		const on = await look(tab);
 		expect(rgb(on, 3, 3)).toEqual(ROOM);
 		expect(brightness(on)).toBeLessThan(brightness(day) / 2);
@@ -153,7 +153,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
 		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.part)`);
 		expect(await seen()).toEqual(['same', 'dark']);
-		expect(await tab.run(`${part('size')}.textContent`)).toContain(MESSAGES.en.models.cells(3, 0, 2));
+		expect(await tab.run(`${part('size')}.textContent`)).toBe(MESSAGES.en.models.likely(MESSAGES.en.models.cells(3, 0, 2)));
 		await click(tab, part('same'));
 		await press(tab, 'dark');
 		expect(await seen()).toEqual(['same', 'dark', 'lamp']);

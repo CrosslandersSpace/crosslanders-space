@@ -2,8 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import type { PageContext } from '../page-context.ts';
 
-	/** Where the viewer draws, with all that moves the view. `views`: other ways to see the things, before the picture; `notes`: what is said about them. `children`: what is chosen about the things. */
-	let { page, views, notes, children }: { page: Pick<PageContext, 'm'>; views?: Snippet; notes?: Snippet; children: Snippet } = $props();
+	/** Where the viewer draws, with all that moves the view. `views`: other ways to see the things, before the picture; `size`: how large a thing is, in one line; `notes`: what is said about it all, behind the question mark. `children`: what is chosen about the things. */
+	let { page, views, size, notes, children }: { page: Pick<PageContext, 'm'>; views?: Snippet; size?: Snippet; notes?: Snippet; children: Snippet } = $props();
 	const t = $derived(page.m.models);
 	const steps = $derived([
 		{ step: 'left', text: t.left, sign: '↺' },
@@ -24,16 +24,19 @@
 	<canvas tabindex="0" role="application" aria-describedby="model-how"></canvas>
 	<div class="steps" role="group" aria-label={t.controls}>
 		{#each steps as { step, text, sign } (step)}<button type="button" data-step={step} aria-label={text} title={text}>{sign}</button>{/each}
-		<button type="button" class="about" popovertarget="model-how" aria-label={t.aboutView} title={t.aboutView}>?</button>
+		<button type="button" class="about" popovertarget="model-about" aria-label={t.aboutView} title={t.aboutView}>?</button>
 	</div>
-	<p id="model-how" popover>{t.how}</p>
+	<div id="model-about" popover>
+		<p id="model-how">{t.how}</p>
+		{@render notes?.()}
+		<p class="note" data-part="person-note" hidden>{t.personNote}</p>
 	</div>
-	{@render notes?.()}
+	</div>
+	{@render size?.()}
 	{@render children()}
 	<fieldset data-part="person" hidden>
 		<legend>{t.person}</legend>
 		<div data-part="figure"></div>
-		<p class="note">{t.personNote}</p>
 	</fieldset>
 	<button type="button" data-part="close">{t.close}</button>
 </div>
@@ -111,6 +114,30 @@
 		color: var(--ink);
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	/* The size in cells, in one line. */
+	div > :global([data-part='size']) {
+		margin-block: 0.4rem;
+		font-weight: 700;
+		text-align: center;
+	}
+	/* While it waits: three dots, and words only for who does not see them. */
+	:global([data-viewer] [data-part='status'].waits)::before {
+		content: '● ● ●';
+		display: block;
+		text-align: center;
+		letter-spacing: 0.2em;
+		color: var(--button);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		:global([data-viewer] [data-part='status'].waits)::before {
+			animation: waits 1.4s ease-in-out infinite alternate;
+		}
+	}
+	@keyframes waits {
+		from {
+			opacity: 0.25;
+		}
 	}
 	[popover]::backdrop {
 		background: var(--veil);
