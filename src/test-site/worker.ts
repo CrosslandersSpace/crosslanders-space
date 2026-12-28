@@ -92,7 +92,10 @@ worker.addEventListener('fetch', (event) => {
 
 async function page(request: Request): Promise<Response> {
 	try {
-		const answer = await site.fetch(new Request(request.url, { method: request.method, headers: request.headers }), env);
+		const headers = new Headers(request.headers);
+		// The browser adds it only on the way to the network, behind this worker.
+		if (!headers.has('accept-language')) headers.set('accept-language', navigator.languages.join(','));
+		const answer = await site.fetch(new Request(request.url, { method: request.method, headers }), env);
 		if (answer.status < 500) return answer;
 	} catch {
 		// The same as an answer that says so.

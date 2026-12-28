@@ -63,8 +63,7 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	const used = new URLSearchParams();
 	let release: string | null = null;
 	let articles = false;
-	if (route === '/') path = '/';
-	else if (!isLocale(locale)) return null;
+	if (!isLocale(locale)) return null;
 	else if (route === '/[locale]') path = `/${locale}`;
 	else if (route === '/[locale]/rights') path = `/${locale}/rights`;
 	else if (route === '/[locale]/dialogue/[quest]') {
