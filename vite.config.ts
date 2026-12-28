@@ -14,7 +14,8 @@ export default defineConfig({
 		: [
 				sveltekit({
 					// No remote bindings: development must never reach a real cloud resource.
-					adapter: adapter({ remoteBindings: false, inspectorPort: false })
+					// Previews of tests run side by side: each has its own state, or they lock the files of each other.
+					adapter: adapter({ remoteBindings: false, inspectorPort: false, persistState: !process.env.TEST_PREVIEW })
 				})
 			],
 	resolve: testing

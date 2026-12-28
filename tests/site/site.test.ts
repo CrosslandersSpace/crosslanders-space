@@ -52,11 +52,11 @@ let callers = 0;
 const fetch = (address: string | URL, { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {}) =>
 	globalThis.fetch(address, { ...init, headers: { 'cf-connecting-ip': `10.0.${++callers >> 8}.${callers & 255}`, ...headers } });
 
-/** The pages where a reader can note something also have a script of this site, and two may ask for something: for the names, and for all results of a search. */
+/** The pages where a reader can note something also have a script of this site, and three may ask for something: for the names, for what is known about all items, and for all results of a search. */
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
-	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'G07'].includes(view)) return POLICY;
-	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
+	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07'].includes(view)) return POLICY;
+	return `${POLICY}; script-src 'self'${['I01V', 'I03V', 'I04V'].includes(view) ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */
@@ -194,7 +194,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		else expect(response.headers.has('etag'), path).toBe(false);
 		// What the policy forbids would be missing on the page.
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
-		expect(scripts.length, path).toBe(html.includes('data-records=') ? 1 : 0);
+		expect(scripts.length, path).toBe(/data-(records|boards)=/.test(html) ? 1 : 0);
 		for (const script of scripts) expect(script, path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
 		expect(html.replace(scripts[0] ?? '', ''), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
@@ -300,6 +300,19 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		await allClosed();
 	});
 
+	it('sends what the boards of a reader need about all items, the same to everybody', async () => {
+		for (const language of LANGUAGES) {
+			const response = await fetch(`${origin}/${language}/pieces`);
+			expect(response.status).toBe(200);
+			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+			const pieces = await response.text();
+			expect(Object.keys(JSON.parse(pieces)).length).toBeGreaterThan(0);
+			expect(pieces).not.toMatch(/int_|TEMP/);
+		}
+		expect((await fetch(`${origin}/xx/pieces`)).status).toBe(404);
+		await allClosed();
+	});
+
 	it('sends all results of a search at once, and nothing without data', async () => {
 		const name = nameOf('item', '11')!;
 		for (const query of ['', `?q=${encodeURIComponent(name.toUpperCase())}`]) {
@@ -317,7 +330,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 	});
 
 	it('never lets an answer for the script be kept, whatever stands in its address', async () => {
-		for (const path of ['found', 'found?q=a', 'found?q=a&unknown=1', 'found?page=3&release=1', 'names', 'names?unknown=1'])
+		for (const path of ['found', 'found?q=a', 'found?q=a&unknown=1', 'found?page=3&release=1', 'names', 'names?unknown=1', 'pieces', 'pieces?unknown=1'])
 			for (const headers of [{}, { 'if-none-match': '*' }] as Record<string, string>[]) {
 				const response = await fetch(`${origin}/en/${path}`, { headers });
 				expect([response.status, response.headers.get('cache-control'), response.headers.has('etag')], path).toEqual([200, 'no-store', false]);
@@ -333,7 +346,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		// The local runtime counts by the clock. So all of this is in one window.
 		const next = () => sleep(period * 1000 - (Date.now() % (period * 1000)) + 200);
 		await next();
-		const all = await Promise.all(Array.from({ length: LIMITS.lists.limit + 3 }, (_, i) => by(anna, i % 2 ? '/en/names' : '/en/found?q=a')));
+		const all = await Promise.all(Array.from({ length: LIMITS.lists.limit + 3 }, (_, i) => by(anna, ['/en/names', '/en/found?q=a', '/en/pieces'][i % 3]!)));
 		expect(all.map((r) => r.status).sort()).toEqual([...Array(LIMITS.lists.limit).fill(200), 429, 429, 429]);
 		for (const response of all.filter((r) => r.status === 429)) {
 			expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(period) });
@@ -341,7 +354,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			expect(await response.json()).toEqual({ message: 'too many requests' });
 		}
 		// Neither another reader nor another page of the same one is held up.
-		for (const path of ['/en/names', '/en/found?q=a']) expect((await by(ben, path)).status, path).toBe(200);
+		for (const path of ['/en/names', '/en/found?q=a', '/en/pieces']) expect((await by(ben, path)).status, path).toBe(200);
 		for (const path of ['/en/items/11', '/en/items/collection', '/en/search?q=a']) expect((await by(anna, path)).status, path).toBe(200);
 		await next();
 		expect((await by(anna, '/en/names')).status).toBe(200);
@@ -465,7 +478,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			for (const word of [own, reason]) expect(page).not.toContain(word);
 			for (const path of ['items', 'guide/economy', 'guide/crafting', `search?q=${encodeURIComponent(own)}`])
 				expect(await ask(`/${language}/${path}`, 200, language), path).not.toContain('/items/11"');
-			for (const path of ['names', 'found']) {
+			for (const path of ['names', 'found', 'pieces']) {
 				const response = await fetch(`${origin}/${language}/${path}`);
 				expect([response.status, response.headers.get('cache-control'), response.headers.get('etag')], path).toEqual([200, 'no-store', null]);
 				const text = await response.text();

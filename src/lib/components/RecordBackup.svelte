@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { PageContext } from '../page-context.ts';
 
-	/** A file of everything the reader has noted, and the way back from it. Without the script it is not there. */
-	let { page }: { page: PageContext } = $props();
-	const t = $derived(page.m.records.backup);
+	/** A file of everything the reader has noted, or of all boards, and the way back from it. Without the script it is not there. */
+	let { boards = false, page }: { boards?: boolean; page: PageContext } = $props();
+	const t = $derived((boards ? page.m.boards : page.m.records).backup);
 </script>
 
-<section class="records" data-records="backup" aria-labelledby="backup" data-when="on" hidden>
+<section class="records" data-records={boards ? undefined : 'backup'} data-boards={boards ? 'backup' : undefined} aria-labelledby="backup" data-when="on" hidden>
 	<h2 id="backup">{t.title}</h2>
 	<p class="note">{t.note}</p>
 	<div class="search"><button type="button" data-part="save">{t.save}</button></div>

@@ -76,7 +76,9 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const screen = (width: number, height = 800) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	const media = (...features: [string, string][]) => tab.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
-	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-records] [data-when="on"]:not([hidden])')`);
+	/** The script has started: the records and the boards, each if the page has them, show what needs it. */
+	const started = `(() => { const there = ['[data-records]', '[data-boards]'].filter((area) => document.querySelector(area)); return there.length > 0 && there.every((area) => document.querySelector(area + ' [data-when="on"]:not([hidden])')); })()`;
+	const settled = () => tab.until(`!document.querySelector('script[type=module]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
 		await settled();
@@ -171,7 +173,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		expect((await widths())[1]).toBeGreaterThan(usual * 1.4);
 	}, PATIENCE);
 
-	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection'])('nothing on %s moves when the script starts', async (address) => {
+	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio'])('nothing on %s moves when the script starts', async (address) => {
 		const fresh = await browser.tab({ apart: true });
 		await fresh.send('Page.addScriptToEvaluateOnNewDocument', {
 			source: `window.moved = 0; new PerformanceObserver((list) => { for (const e of list.getEntries()) moved += e.value; }).observe({ type: 'layout-shift', buffered: true });`
@@ -180,7 +182,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await fresh.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 200_000, uploadThroughput: 100_000 });
 		await fresh.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 2000, deviceScaleFactor: 1, mobile: false });
 		await fresh.open(site.origin + address);
-		await fresh.until(`document.querySelector('[data-records] [data-when="on"]:not([hidden])')`);
+		await fresh.until(started);
 		await fresh.run(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))))`);
 		expect(await fresh.run<number>('moved')).toBeLessThan(0.02);
 		await fresh.close();
