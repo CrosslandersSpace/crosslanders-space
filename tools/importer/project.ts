@@ -857,8 +857,12 @@ export function project(
 		}))
 	}));
 
+	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
+	const withheldTexts: Record<string, number> = {};
+	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+
 	// Before the texts: the words for the speakers are labels.
-	const dialogues = source.dialogues.map((own) => dialogue.of(own));
+	const told = dialogue(source.dialogues, dialogueTexts, { internalKeys, unfinishedKeys }, withhold, problems);
 
 	// Texts: internal keys are replaced by the public owner, or the text is withheld.
 	const owners = new Map<string, TextTarget[]>();
@@ -910,8 +914,6 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
-
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];
 	const labelled = new Set<string>();
@@ -922,8 +924,6 @@ export function project(
 	/** Things with a name that is unfinished or internal in at least one language. That we cannot read one is no such reason. */
 	const namesWithheld = new Set<string>();
 	const withheldFields: (TextTarget & { field: TextField })[] = [];
-	const withheldTexts: Record<string, number> = {};
-	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	/** Names of progressions so far, by ID and language; null: withheld. */
 	const named = new Map<string, string | null>();
 	for (const [locale, list] of texts)
@@ -1049,21 +1049,20 @@ export function project(
 		if (owner) owner.withheld = [...(owner.withheld ?? []), field].sort();
 	}
 
-	const dialogueRows = dialogue.texts(dialogueTexts, { internalKeys, unfinishedKeys }, withhold, problems);
-
 	const unused = new Set(rewardTables.keys());
 	for (const q of source.quests) for (const name of q.reward_tables) unused.delete(name);
 	for (const p of source.progressions)
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates, dialogues, dialogueTexts: dialogueRows },
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates, dialogues: told.dialogues, dialogueTexts: told.texts },
 		unfinishedKeys: unfinishedKeys.size,
 		internalKeys: internalKeys.size,
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,
 			progressions: progressionsWithoutId,
+			dialogues_without_a_text: told.withoutText,
 			reward_tables_without_a_public_owner: unused.size
 		}
 	};

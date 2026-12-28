@@ -49,13 +49,13 @@ const problemOf = (text: DialogueText): string | null => {
 	return textProblem(text.map((p) => (typeof p === 'string' ? p : p.is === 'player_forms' ? ` ${p.forms.join(' ')} ` : ' ')).join('').trim() || '-');
 };
 
-/** `speaker` and `word` are those of `project.ts`. The texts come after the records: their keys are known only then. */
+/** `speaker` and `word` are those of `project.ts`. */
 export function projectDialogues(quests: Source['quests'], speaker: (ref: NamedRef) => Target, word: (speaker: string) => LabelRef) {
 	const objectives = new Map(quests.map((q) => [q.id, new Map(q.objectives.map((o, position) => [o.name, position]))]));
 	/** By quest: the keys in the order of their numbers. */
 	const keys = new Map<number, string[]>();
 
-	const of = (source: DialogueSource): WebDialogue => {
+	const of = (source: DialogueSource): Omit<WebDialogue, 'speakers'> => {
 		const own = objectives.get(source.id);
 		if (!own) throw new Rejected('reference_to_unknown_record', 'dialogues[].id', String(source.id));
 		const numbers = new Map<string, number>();
@@ -92,7 +92,6 @@ export function projectDialogues(quests: Source['quests'], speaker: (ref: NamedR
 		keys.set(source.id, [...numbers.keys()]);
 		return {
 			quest: String(source.id),
-			speakers: source.speakers.map((s): DialogueSpeaker => ('player' in s ? s : { ...speaker(s), label: s.label && word(s.label.id) })),
 			texts: numbers.size,
 			conversations
 		};
@@ -141,5 +140,20 @@ export function projectDialogues(quests: Source['quests'], speaker: (ref: NamedR
 			})
 		);
 	};
-	return { of, texts };
+	/** A dialogue without a text that can be shown in any language is none for readers; its speakers would only tell that there is one. */
+	return (dialogues: DialogueSource[], ...rest: Parameters<typeof texts>): { dialogues: WebDialogue[]; texts: DialogueTextRow[]; withoutText: number } => {
+		const made = dialogues.map((own) => ({ own, dialogue: of(own) }));
+		const rows = texts(...rest);
+		const readable = new Set(rows.filter((r) => r.texts.some((t) => t !== null)).map((r) => r.quest));
+		const shown = made.filter(({ dialogue }) => readable.has(dialogue.quest));
+		return {
+			dialogues: shown.map(({ own, dialogue: { quest, ...course } }) => ({
+				quest,
+				speakers: own.speakers.map((s): DialogueSpeaker => ('player' in s ? s : { ...speaker(s), label: s.label && word(s.label.id) })),
+				...course
+			})),
+			texts: rows.filter((r) => readable.has(r.quest)),
+			withoutText: made.length - shown.length
+		};
+	};
 }

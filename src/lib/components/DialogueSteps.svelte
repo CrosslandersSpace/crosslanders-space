@@ -24,6 +24,7 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m.dialogue);
+	const TOLD = { end: 'end', open: 'openEnd', joined: 'joined', after_open: 'afterOpen' } as const;
 	const whoSays = ({ speaker }: DialogueLine | DialogueOption) => (speaker === null ? undefined : names[speaker]);
 </script>
 
@@ -53,7 +54,7 @@
 		{:else if step.kind === 'go'}
 			<li class="links"><a href="#{at}-part-{step.part}">{m.goOn(step.part)}</a></li>
 		{:else}
-			<li class="note">{step.kind === 'end' ? m.end : m.openEnd}</li>
+			<li class="note">{m[TOLD[step.kind]]}</li>
 		{/if}
 	{/each}
 </ol>

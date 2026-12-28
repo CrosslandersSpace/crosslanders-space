@@ -19,9 +19,9 @@ export async function readDialogue(source: PageSource, id: string, locale: Local
 	const found = await source.dialogue(id, locale);
 	if (!found || found === 'not_shown') return found;
 	const quest: EntityRef = { type: 'quest', id };
-	const detail = await source.detail(quest, { list: null, page: 1, size: 1 });
-	if (detail?.type !== 'quest') return null;
-	const objectives = detail.objectives.map(({ goal: { position, stage, kind, hintArgs } }) => ({ position, stage, kind, hintArgs }));
+	const [record] = await source.entities([quest]);
+	if (record?.type !== 'quest') return null;
+	const objectives = record.objectives.map(({ position, stage, kind, hintArgs }) => ({ position, stage, kind, hintArgs }));
 	const texts = await textsOf(source, [objectives, found.dialogue.speakers], [quest], locale);
 	// What the dialogue calls somebody would tell the name that is withdrawn.
 	const speakers = found.dialogue.speakers.map((s) => ('ref' in s && texts.notShown.names.includes(s.ref.id) ? { ...s, label: null } : s));

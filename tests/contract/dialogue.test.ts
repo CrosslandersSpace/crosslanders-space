@@ -61,6 +61,12 @@ describe('the import of dialogues', () => {
 		const { texts } = await good((f) => (wordsOf(f, 'ja').text_states = { IntSay_1: { display_state } }));
 		expect([texts.en![0], texts.ja![0]]).toEqual([null, null]);
 	});
+	it('has no page for a dialogue of which no text can be shown', async () => {
+		const { projection, report } = await good((f) => {
+			for (const locale of ['en', 'ja']) for (const key of Object.keys(wordsOf(f, locale).texts)) wordsOf(f, locale).texts[key] = 'TEMP';
+		});
+		expect([projection.dialogues, projection.dialogueTexts, report.withheldRecords.dialogues_without_a_text]).toEqual([[], [], 1]);
+	});
 	it('takes an export without any', async () => {
 		const { projection } = await good((f) => {
 			for (const dataset of ['dialogues', 'dialogue_texts/en', 'dialogue_texts/ja']) delete f.datasets[dataset];
@@ -138,6 +144,15 @@ describe('the layout of a dialogue', () => {
 		const choice = parts[0]!.steps[2] as Extract<Step, { kind: 'choice' }>;
 		expect(choice.options.map((o) => kinds(o.next))).toEqual([['line', 'go 2'], ['line', 'line', 'go 2'], ['open']]);
 		expect(loose.map(kinds)).toEqual([['line', 'end']]);
+	});
+	it('goes on behind a choice with what all of its answers lead to, unless something else leads there too', () => {
+		const choice = (...ways: (number | null)[]) => ({ after: 'choice', options: ways.map((way, n) => ({ text: 10 + n, speaker: 0, to: way })) }) as Partial<DialogueLine>;
+		const all = layOut({ start: 0, blocks: [[line(0, choice(1, 2))], [line(1, to(2))], [line(2)]] });
+		expect(all.parts.map((p) => kinds(p.steps))).toEqual([['line', 'choice', 'joined', 'line', 'end']]);
+		const other = layOut({ start: 0, blocks: [[line(0, choice(1, 2))], [line(1, to(2))], [line(2, to(2))]] });
+		expect(other.parts.map((p) => kinds(p.steps))).toEqual([['line', 'choice'], ['line', 'go 2']]);
+		// An answer of which nobody knows where it leads.
+		expect(layOut({ start: 0, blocks: [[line(0, choice(null, 1)), line(3)], [line(1)]] }).parts.map((p) => kinds(p.steps))).toEqual([['line', 'choice', 'after_open', 'line', 'end']]);
 	});
 	it('says of no part that it is reached if the beginning is not known', () => {
 		expect(layOut({ start: null, blocks: [[line(0, to(1))], [line(1)]] }).parts.map((p) => p.reached)).toEqual([false]);

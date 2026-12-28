@@ -76,7 +76,7 @@
 	<p class="note">{d.original}</p>
 	<p class="note">{d.styles}</p>
 	{#if hasForms}<p class="note">{d.formsNote}</p>{/if}
-	{#if together && languages[0]}<p class="note"><ShownIn {languages} {page} /></p>{/if}
+	{#if together && languages[0]}<p>{d.allIn}<ShownIn {languages} {page} /></p>{/if}
 	<h2>{d.speakers}</h2>
 	<ul class="links">
 		{#each speakers as { word, otherwise, href }, i (i)}

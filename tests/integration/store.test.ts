@@ -515,9 +515,9 @@ describe('the schema', () => {
 
 	it('stays out of the website', async () => {
 		const src = new URL('../../src/', import.meta.url);
-		for (const file of await readdir(src, { recursive: true }))
-			if (/\.(ts|js|svelte)$/.test(file))
-				expect(await readFile(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/pglite|tools\/importer/);
+		const files = (await readdir(src, { recursive: true })).filter((file) => /\.(ts|js|svelte)$/.test(file));
+		expect(files.length).toBeGreaterThan(100);
+		await Promise.all(files.map(async (file) => expect(await readFile(new URL(file.replaceAll('\\', '/'), src), 'utf8'), file).not.toMatch(/pglite|tools\/importer/)));
 	});
 });
 
