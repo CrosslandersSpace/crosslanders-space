@@ -9,6 +9,7 @@
 	import { MAX_TEXT } from '../search-address.ts';
 	import ItemIcon from './ItemIcon.svelte';
 	import ModelStage from './ModelStage.svelte';
+	import ModelViews from './ModelViews.svelte';
 
 	/**
 	 * The bag of the librarian, at the place of the items on the island. Without the script it is a form and links to the
@@ -79,6 +80,7 @@
 			<button type="button" data-part="open">{t.title}</button>
 			<p data-part="status" role="status"></p>
 			<ModelStage page={{ m: all }}>
+				{#snippet views()}<ModelViews m={all} />{/snippet}
 				<div data-part="forms" hidden></div>
 				<fieldset data-part="dyes" hidden>
 					<legend>{t.dyes}</legend>

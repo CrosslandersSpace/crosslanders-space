@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EntityRef, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
+import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -27,6 +28,10 @@ describe('the stories of the world', () => {
 		const link = elements(body, 'a').find((a) => a.attributes.href === '/en/guide/world?story=3')!;
 		expect(textOf(link)).toContain(nameOf('character', '3'));
 		expect(elements(link, 'img')[0]!.attributes.src).toMatch(/^\/assets\//);
+		// Who has no picture has a sign in its place.
+		const without = await openPage('/en/guide/world', undefined, undefined, noAssets);
+		const face = elements(without.body, 'a').find((a) => a.attributes.href === '/en/guide/world?story=3')!;
+		expect([elements(face, 'img').length, elements(face, 'svg').length, elements(link, 'svg').length]).toEqual([0, 1, 0]);
 		const { stories, texts } = data.content as { stories: unknown; texts: { texts: { ref: EntityRef }[] } };
 		expect(JSON.stringify(stories)).not.toContain('"quest"');
 		expect(JSON.stringify(texts)).not.toContain(nameOf('quest', '4'));

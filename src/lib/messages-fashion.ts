@@ -3,8 +3,8 @@ export const fashionEn = {
 	title: 'Fashion',
 	enter: 'Put an outfit together on a figure',
 	/** Without a script. */
-	off: 'Putting outfits together needs JavaScript. All clothes are in the encyclopedia too.',
-	search: 'Clothes in the encyclopedia',
+	off: 'Putting outfits together needs JavaScript. All clothes are in the item catalog too.',
+	search: 'Clothes in the item catalog',
 	open: 'Show the figure in 3D (about 1 MB)',
 	loading: 'Loading…',
 	failed: 'The clothes cannot be loaded right now. Please try again later.',

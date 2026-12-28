@@ -392,7 +392,7 @@
 			<ol>{#each entity.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol>
 			<p class="note">{m.songs.prefersNote}</p>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-			<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.find}</a></p>
+			<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.list}</a></p>
 		</Fold>
 	{/if}
 	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->

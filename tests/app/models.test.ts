@@ -53,6 +53,19 @@ describe('the line of a file', () => {
 		['differs', { differs: ['something'] }]
 	])('is refused for its %s', (what, change) => expect(problemOfLine({ ...line, ...change })).toBe(what));
 
+	const lamp = { about: line.about, use: 'light', model: FILE, switch: true, fade: 0.2, glow: [{ material: 1, slot: 7, on: 15, off: 0.3 }], lights: [{ kind: 'normal', at: [0, 1, 0], at_from: 'point', colour: [1, 0.9, 0.5], strength: 1, radius: 2.5, exponent: 1 }], flames: [{ kind: 'candle', at: [0, 1, 0] }] };
+	const picture = { file: FILE, media: 'image/webp', bytes: 9, size: [8, 8] };
+	const flame = { about: { type: 'effect', id: 'candle' }, use: 'flame', kind: 'candle', shape: picture, noise: picture, bands: [{ to: 1, rgba: [1, 2, 3, 255] }], top: [1, 1, 1], bottom: [2, 2, 2], noise_scale: 0.5, size: [0.1, 0.2], erode: 1, speed: 0.5, stands_on_point: true };
+	it('of a lamp or a flame is known, and refused where a number cannot be', () => {
+		expect([lamp, { ...lamp, fade: null, lights: undefined, flames: undefined }, flame].map(problemOfLine)).toEqual([null, null, null]);
+		expect([{ ...lamp, model: 'x' }, { ...lamp, switch: 1 }, { ...lamp, fade: -1 }, { ...lamp, glow: [{ material: 1 }] }, { ...lamp, lights: [{ ...lamp.lights[0], radius: 0 }] }, { ...lamp, flames: [{ kind: 'spark', at: [0, 0, 0] }] }].map(problemOfLine)).toEqual(['model', 'switch', 'fade', 'glow', 'lights', 'flames']);
+		expect([{ ...flame, kind: 'spark' }, { ...flame, noise: { ...picture, media: 'image/png' } }, { ...flame, bands: [] }, { ...flame, top: [-1, 0, 0] }, { ...flame, erode: null }, { ...flame, stands_on_point: false }, { ...flame, size: [0, 1] }].map(problemOfLine)).toEqual(['about', 'noise', 'bands', 'colour', 'noise', 'stands_on_point', 'size']);
+	});
+	it('of a lamp is found by the file of its model, without the words of the makers', () => {
+		const { index } = indexOf([lamp as never, flame as never], () => []);
+		expect(index.lamps[FILE]!.lights).toEqual([{ at: [0, 1, 0], colour: [1, 0.9, 0.5], strength: 1, radius: 2.5, exponent: 1 }]);
+		expect(Object.keys(index.flames.candle!)).not.toContain('about');
+	});
 	it('puts the thing itself before its other forms', () => {
 		const { index } = indexOf([{ ...line, variant: 3 }, { ...line, variant: 2 }, line] as AssetLine[], () => []);
 		expect(index.models['item|2']!.map((m) => m.variant)).toEqual([undefined, 2, 3]);

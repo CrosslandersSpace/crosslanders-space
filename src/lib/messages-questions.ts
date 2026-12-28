@@ -3,7 +3,7 @@ import type { QuestionTopic } from './contracts/articles.ts';
 /** Around the questions and answers. The questions of this site are articles; there are no words of players yet. */
 type QuestionMessages = Record<'title' | 'lead' | 'ours' | 'oursNote' | 'topics' | 'source' | 'none' | 'players' | 'playersClosed' | 'playersWhy' | 'playersApart' | 'shelfLoading' | 'shelfFailed' | 'byUs' | 'whole', string> & { topic: Record<QuestionTopic, string> };
 export const questionsEn: QuestionMessages = {
-	title: 'Questions and answers',
+	title: 'Questions',
 	lead: 'What many ask, answered from the data of the game.',
 	ours: 'Answered by this site',
 	oursNote: 'We wrote these answers ourselves, from the texts and data in the game files. Below each one stands where it comes from. They are not words of the makers of the game, and not of players.',

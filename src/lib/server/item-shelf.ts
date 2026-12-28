@@ -8,6 +8,7 @@ import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
 import { holdersOf, itemFacts, pieceText, type Fact, type Piece } from '../item-facts.ts';
 import { iconOf } from '../item-icon.ts';
 import { PROGRAM } from '../messages-models.ts';
+import { viewsOf } from '../models/views.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext, type PageContext } from '../page-context.ts';
 import { MAX_RESULTS, type Conditions, type Place, type ReadConditions } from '../search-address.ts';
@@ -119,6 +120,6 @@ export async function readItemCard(source: PageSource, assets: AssetSource, id: 
 	return {
 		...onShelf({ id, kind: item.kind, classes: item.classification.map((c) => c.kind) }, await readPictures(assets, [id], CARD), page),
 		rows: [...shown.filter(isWay), ...shown.filter(isUse)].map((f) => rowOf(f, page, small)),
-		...(model && { model: { open: t.open(model.bytes, PROGRAM), note: [model.sample ? t.invented : t.note, ...(gaps.length > 0 ? [t.gaps(gaps.map((d) => t.differs[d]))] : [])].join(page.m.systems.space) } })
+		...(model && { model: { open: t.open(model.bytes, PROGRAM), views: viewsOf(model, item.systems, page.m), note: [model.sample ? t.invented : t.note, ...(gaps.length > 0 ? [t.gaps(gaps.map((d) => t.differs[d]))] : [])].join(page.m.systems.space) } })
 	};
 }

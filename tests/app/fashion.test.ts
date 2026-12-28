@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newBoard, type Board } from '../../src/lib/boards/model.ts';
-import { dress, dyed, ofBoard, putOn, takeOff, wornOf } from '../../src/lib/boards/outfit.ts';
+import { dress, dyed, ofBoard, putOn, rankOf, takeOff, wornOf } from '../../src/lib/boards/outfit.ts';
 import { fashionEn, fashionJa } from '../../src/lib/messages-fashion.ts';
 
 const COVERS: Record<string, string[]> = { 1: ['torso'], 2: ['torso', 'legs'], 3: ['legs'], 4: ['hat'] };
@@ -55,6 +55,21 @@ describe('an outfit that is saved into a board', () => {
 			{ key: 'y', type: 'item', id: '2' }
 		]);
 	});
+});
+
+it('has the groups of clothes as one gets dressed, those with nothing to be seen on the figure last', () => {
+	const groups: Record<string, string[][]> = {
+		glasses: [['glasses']],
+		unseen: [],
+		hats: [['hat'], ['hat'], ['head']],
+		whole: [['torso', 'legs'], ['torso', 'legs'], ['torso']],
+		shoes: [['feet'], ['legs', 'feet']],
+		tops: [['torso'], ['torso'], ['torso', 'legs']],
+		unnamed: [[]],
+		trousers: [['legs']]
+	};
+	const order = Object.keys(groups).sort((a, b) => rankOf(groups[a]!) - rankOf(groups[b]!));
+	expect(order).toEqual(['tops', 'whole', 'trousers', 'shoes', 'hats', 'glasses', 'unnamed', 'unseen']);
 });
 
 it('has the same words in both languages', () => {

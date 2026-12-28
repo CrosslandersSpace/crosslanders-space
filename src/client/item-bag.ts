@@ -1,4 +1,5 @@
 import type { ItemCard, ItemLeaf, ItemOnShelf, ShelfWord } from '../lib/contracts/shelves.ts';
+import { fillViews } from './model-views.ts';
 import { openViewer } from './viewer.ts';
 
 /** On a line where every byte counts the tray has signs instead of pictures; the card has its picture. */
@@ -150,6 +151,7 @@ export function itemBag(shelf: HTMLElement, first: ItemLeaf, words: (all: ShelfW
 		model.dataset.model = `${shelf.dataset.models}/${item.id}`;
 		openModel.textContent = view.open;
 		part('note', model).textContent = view.note;
+		fillViews(model, view.views);
 	};
 	const openCard = async (id: string) => {
 		look?.abort();
