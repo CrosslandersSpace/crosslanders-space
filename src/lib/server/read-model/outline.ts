@@ -1,6 +1,6 @@
 import { plainKey } from '../../contracts/search-key.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
-import { GROUPS, NO_TEXT, type FilteredList, type Group, type Mark } from '../../filters.ts';
+import { GROUPS, NO_TEXT, type EmoteKind, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
 /*
  * What a list can be narrowed by: for each record its marks, and which records name a thing. Here it is
@@ -95,6 +95,8 @@ const refs = (group: Group, targets: Target[]): RawMark[] => targets.flatMap((t)
 
 const words = (group: Group, all: string[]): RawMark[] => all.flatMap((word) => (word === 'unknown' ? [] : { group, word }));
 
+const emoteKind = (word: EmoteKind): RawMark => ({ group: 'emote_kind', word });
+
 /** The marks of every record of a list, from the projection. */
 export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): RawRow[] {
 	if (list === 'shops') return shops.map((_, i) => ({ id: String(i), marks: [] }));
@@ -139,7 +141,13 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 		if (list === 'offerings' && systems?.offering)
 			return words('recipient_kind', systems.offering.flatMap((o) => o.recipients.value?.kinds ?? []));
 		if (list === 'emotes' && systems?.emote)
-			return words('method', systems.emote.flatMap((g) => (g.acquisition?.value ?? []).map((w) => w.method)));
+			return [
+				...words('method', systems.emote.flatMap((g) => (g.acquisition?.value ?? []).map((w) => w.method))),
+				...systems.emote.flatMap(({ motion }) => [
+					...((motion?.persons ?? 0) > 1 ? [emoteKind('several')] : []),
+					...(motion?.music ? [emoteKind('music')] : [])
+				])
+			];
 		if (list === 'tutorials' && e.type === 'tutorial')
 			return words('input', (e.texts.value ?? []).flatMap((s) => s.messages.flatMap((t) => t.inputs)));
 		if ((list === 'tournaments' && e.type === 'tournament') || (list === 'landmarks' && e.type === 'landmark')) return [];

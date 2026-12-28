@@ -81,10 +81,10 @@ const seconds: Decoder<number> = (v, at, ctx) => {
 const emoteDefinition = object({
 	play: oneOf(PLAYS),
 	parts: list(object({ phase: oneOf(PHASES), seconds })),
-	/** Left out: what the game does with the music is not known. */
-	synced_to_music: ignored,
-	/** Left out: only stated for some, so nothing follows from it for the others. */
-	persons: ignored
+	/** null or absent: not stated. What the game does with the music is not known. */
+	synced_to_music: optional(nullable(flag)),
+	/** Absent: no number is stated, which does not mean one person. */
+	persons: optional(nullable(count))
 });
 /** Left out: it is about files, and says nothing about how a mount looks. */
 const mountDefinition = list(object({ own_mesh: ignored, replaced_materials: ignored }));

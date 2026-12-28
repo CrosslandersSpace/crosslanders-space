@@ -127,7 +127,11 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 		order: 'e.position'
 	},
 	emotes: {
-		row: row('e.entity_id', [words('method', '$.systems.emote[*].acquisition.value[*].method')]),
+		row: row('e.entity_id', [
+			words('method', '$.systems.emote[*].acquisition.value[*].method'),
+			`select ${word('emote_kind', `'several'`)} where jsonb_path_exists(e.payload, '$.systems.emote[*].motion ? (@.persons > 1)')`,
+			`select ${word('emote_kind', `'music'`)} where jsonb_path_exists(e.payload, '$.systems.emote[*].motion ? (@.music == true)')`
+		]),
 		from: `from game.entity e where e.release_id = $1 and e.systems ? 'emote'`,
 		order: 'e.position'
 	},

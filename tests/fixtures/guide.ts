@@ -172,7 +172,7 @@ export const world: WebProjection = {
 		item(115, {
 			systems: { emote: gained(sure([{ method: 'level_unlock' as const, viaKind: 'progression' as const, via: to('progression', 401), quantity: NONE, level: 2 }])) }
 		}),
-		item(116, { systems: { emote: gained(silent) } }),
+		item(116, { systems: { emote: gained(silent).map((g) => ({ ...g, motion: { play: 'loop' as const, parts: [], persons: 3 } })) } }),
 		item(117, { systems: { offering: offering(['npc'], [to('character', 301)], { contribution: likely({ amount: 70, unit: 'unknown', rewards: null }) }) } }),
 		item(118, { systems: { offering: offering(['beacon'], []) } }),
 		role,

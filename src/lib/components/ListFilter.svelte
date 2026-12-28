@@ -46,6 +46,7 @@
 			goal: m.objectiveKind,
 			recipient_kind: m.systems.recipientKinds,
 			method: m.method,
+			emote_kind: m.systems.emoteKinds,
 			input: m.guidance.input
 		};
 		return { text: words[k.group]?.[k.word] ?? m.unknown, language: null };

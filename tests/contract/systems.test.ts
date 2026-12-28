@@ -138,7 +138,7 @@ describe('game systems', () => {
 			play: 'loop',
 			parts: [{ phase: 'enter', seconds: 1.5 }, { phase: 'loop', seconds: 4.3333 }],
 			synced_to_music: true,
-			persons: 1
+			persons: 2
 		};
 		const read = (f: Fixture, change: Record<string, unknown> = {}) => {
 			Object.assign(at(f, 'items', 3).emote[0].appearance, { state: 'confirmed_source', reasons: [], definition: { ...definition, ...change } });
@@ -148,11 +148,16 @@ describe('game systems', () => {
 		expect(report.status).toBe('accepted');
 		expect(codes).not.toContain('unknown_field');
 		const { emote, mount } = systemsOf('14')!;
-		expect(emote![0]!.motion).toEqual({ play: definition.play, parts: definition.parts });
-		expect(JSON.stringify([emote, mount])).not.toMatch(/music|persons|mesh|materials/i);
+		expect(emote![0]!.motion).toEqual({ play: definition.play, parts: definition.parts, persons: 2, music: true });
+		expect(JSON.stringify([emote, mount])).not.toMatch(/mesh|materials/i);
+		// Not stated is not one person, and not "without music".
+		const silent = (await load((f) => read(f, { persons: null, synced_to_music: null }))).systemsOf('14')!.emote![0]!.motion;
+		expect(silent).toEqual({ play: definition.play, parts: definition.parts });
 		expect((await load()).systemsOf('14')!.emote![0]).not.toHaveProperty('motion');
 
 		expect((await load((f) => read(f, { play: 'int_new' }))).codes).toContain('unknown_value');
+		expect((await load((f) => read(f, { persons: 0 }))).report.issues[0]).toMatchObject({ level: 'rejected', code: 'value_contradicts_its_state' });
+		expect((await load((f) => read(f, { persons: 'two' }))).report.issues[0]).toMatchObject({ level: 'rejected', code: 'invalid_field' });
 		expect((await load((f) => read(f, { parts: [{ phase: 'loop', seconds: '4' }] }))).report.issues[0]).toMatchObject({ level: 'rejected', code: 'invalid_field' });
 	}, 20_000);
 
