@@ -59,7 +59,7 @@ export const articlesEn: ArticleMessages = {
 		note: 'These lists come from the game files. Their order is not an order stated by the game.',
 		main: 'Main quests',
 		completion: 'Quests that others need to be completed',
-		recipe: 'Quests that may unlock a recipe (candidate)',
+		recipe: 'Quests that may unlock a recipe',
 		map: 'How quests are connected, as a drawing and a list',
 		controls: (input) => `Tutorials: ${input}`
 	},
@@ -120,7 +120,7 @@ export const articlesJa: ArticleMessages = {
 		note: 'ゲームデータから作った一覧です。並びは、ゲームが示す順序ではありません。',
 		main: 'メインクエスト',
 		completion: 'ほかのクエストの完了に必要なクエスト',
-		recipe: 'レシピの解放につながるクエスト (候補)',
+		recipe: 'レシピの解放につながるクエスト',
 		map: 'クエストのつながり (図と一覧)',
 		controls: (input) => `チュートリアル: ${input}`
 	},

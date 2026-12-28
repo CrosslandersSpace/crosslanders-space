@@ -31,7 +31,7 @@
 	const narrowed = $derived([
 		{ href: quests + questQuery({ ...ALL_QUESTS, kind: 'campaign' }), words: m.ways.main },
 		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'completion' }), words: m.ways.completion },
-		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'recipe' }), words: m.ways.recipe },
+		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'recipe' }), words: `${m.ways.recipe} (${page.m.systems.mark.candidate})` },
 		{ href: quests + mapQuery(null), words: m.ways.map },
 		...(['keyboard', 'gamepad', 'touch'] as const).map((input) => ({
 			href: `/${page.locale}/${viewById('G13').path}${filterQuery('tutorials', { ...NO_FILTER, marks: [`input:${input}`] })}`,
