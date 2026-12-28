@@ -118,10 +118,10 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		const shown = () => tab.run<string[]>(`[...document.querySelectorAll('.place')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
 		const said = () => tab.run<string[]>(`[...document.querySelectorAll('.says')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
 		const found: Record<string, unknown> = {};
-		/** Nothing to scroll, everything to read and to hit, and the words within the window. */
+		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello, .island > footer')].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
 		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
