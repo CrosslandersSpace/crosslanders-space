@@ -467,12 +467,12 @@ A test version for everybody, with real data, that is updated often. It is not t
 npm run test-site -- build <export> [--articles <file>]   # files in dist/test-site, looked at in a browser here
 npm run test-site -- show                                 # give them out on this machine only
 npm run test-site -- deploy <export> [--articles <file>]  # build, look, send, look again
-npm run test-site -- rollback                             # the version before
+npm run test-site -- rollback                             # the last one that passed before this one
 npm run test-site -- pause                                # a page that says so; the workers of the readers go away
 ```
 
 - **It refuses** a package that the import refuses, an article with a statement that is another one in this release, a file in which an internal name of the export is left, and more or larger files than the free plan takes.
-- **After sending** it looks at the site on the internet at the width of a phone and of a computer: that every file is the one of this build, status, mark, language, heading, width, and complaints of the browser. If something is wrong after three tries, it takes the version before; the first version of all is paused instead.
+- **After sending** it looks at the site on the internet at the width of a phone and of a computer: that every file is the one of this build, status, mark, language, heading, width, and complaints of the browser. If something is wrong after three tries, it goes back to the last version that passed this look, also after several bad ones in a row; as long as none has passed, the site is paused. Which ones passed is in `dist/test-site-passed.json`, only on the PC that deploys.
 - **Versions.** The worker has the list of its files, and their names have the digest of their content, so code and data of two versions never mix. A new worker takes over only when it has everything. The old files are then thrown away. What the reader has noted is in another place and is never touched.
 - **When something breaks.** A page that the worker cannot make becomes the starting page, which looks for a newer version. After three tries in a minute it says so and offers to load everything again. `/_test/broken` does the same at any time.
 - **Without service workers or scripts** there is one sentence that says so. Not tried: Safari, iOS and Firefox, and a real private window; the tests use Chrome or Edge, and refuse the service worker the way that a private window does.
