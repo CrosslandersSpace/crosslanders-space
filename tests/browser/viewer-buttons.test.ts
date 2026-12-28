@@ -1,0 +1,131 @@
+/**
+ * The buttons of the 3D view, in a real browser with a real mouse, on the site as it is built with the sample data
+ * (`npm run build`). Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { click } from '../fixtures/drawn.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+const m = MESSAGES.ja.models;
+const PLACE = `document.querySelector('[data-model]')`;
+const CANVAS = `${PLACE}.querySelector('canvas')`;
+const part = (name: string) => `${PLACE}.querySelector('[data-part="${name}"]')`;
+const sign = (name: string) => `${PLACE}.querySelector('[data-step="${name}"]')`;
+
+describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	const visit = async (path: string, [width, height]: readonly [number, number]) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+		await tab.open(site.origin + path);
+		await tab.until(`${PLACE}?.checkVisibility() && !${part('open')}.hidden`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		return tab;
+	};
+	/** A press where the thing is now. Nothing is moved into sight for it. */
+	const press = async (tab: Tab, element: string) => {
+		const [x, y] = await tab.run<[number, number]>(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${element}.getBoundingClientRect())`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+	};
+	/** Which of these a finger would not meet in all four corners and in the middle. */
+	const outOfSight = (tab: Tab, elements: string) =>
+		tab.run<string[]>(`[...${elements}].filter((b) => b.checkVisibility()).filter((b) => {
+			const { left, top, right, bottom } = b.getBoundingClientRect();
+			const [w, h] = [(right - left) / 4, (bottom - top) / 4];
+			return [[left + w, top + h], [right - w, top + h], [left + w, bottom - h], [right - w, bottom - h], [(left + right) / 2, (top + bottom) / 2]].some(([x, y]) => !b.contains(document.elementFromPoint(x, y)));
+		}).map((b) => b.outerHTML)`);
+	const names = (tab: Tab) => tab.run<string[]>(`[...${part('views')}.children].filter((b) => b.checkVisibility()).map((b) => b.dataset.part)`);
+
+	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja?item=2#items']] as const)
+		for (const size of [[1366, 650], [390, 760]] as const)
+			it(`has the choices first and in sight ${where} at ${size.join(' x ')}`, { timeout: PATIENCE }, async () => {
+				const tab = await visit(path, size);
+				// The sample does not say where the cells of its lamp lie. A thing where it does has this button too.
+				await tab.run(`void (${part('cells')}.hidden = false)`);
+				expect(await names(tab)).toEqual(['same', 'cells', 'dark']);
+				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
+				await press(tab, part('dark'));
+				await tab.until(`${part('lamp')}.checkVisibility()`);
+				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
+				// The thing alone at first, so that it is large. How many cells it takes stands under it only with them.
+				const line = `[${part('cells')}.ariaPressed, ${part('size')}.checkVisibility()]`;
+				expect(await tab.run(line)).toEqual(['false', false]);
+				await press(tab, part('cells'));
+				expect(await tab.run(line)).toEqual(['true', true]);
+				await press(tab, part('cells'));
+				expect(await tab.run(line)).toEqual(['false', false]);
+				for (const name of ['same', 'cells', 'lamp']) {
+					const before = await tab.run<string>(`${part(name)}.ariaPressed`);
+					await press(tab, part(name));
+					expect(await tab.run(`${part(name)}.ariaPressed`), name).not.toBe(before);
+				}
+				expect(tab.complaints).toEqual([]);
+				await tab.close();
+			});
+
+	it('turns and comes closer by the signs over the picture, each with a name', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2', [390, 760]);
+		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+		expect(await outOfSight(tab, `${PLACE}.querySelectorAll('.window button')`)).toEqual([]);
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.window button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.nearer, m.farther, m.reset, m.aboutView]);
+		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
+		const start = await view();
+		const [turn, lift, near] = start.split(',').map(Number) as [number, number, number];
+		const wanted: [string, string][] = [
+			['right', `${turn + 15},${lift},${near}`],
+			['left', start],
+			['up', `${turn},${lift + 10},${near}`],
+			['down', start],
+			['nearer', `${turn},${lift},${near * 1.25}`],
+			['farther', start],
+			['left', `${turn - 15},${lift},${near}`],
+			['reset', start]
+		];
+		for (const [name, there] of wanted) {
+			await press(tab, sign(name));
+			expect(await view(), name).toBe(there);
+		}
+		// Between the signs the picture takes the mouse.
+		expect(await tab.run(`((r) => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === ${CANVAS})(${CANVAS}.getBoundingClientRect())`)).toBe(true);
+		await tab.close();
+	});
+
+	it('has no word in sight while it waits, and none when it is there', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2', [390, 760]);
+		const line = part('status');
+		const inSight = `[...${line}.childNodes].filter((n) => !n.classList?.contains('raw')).map((n) => n.textContent).join('')`;
+		expect(await tab.run(`[${line}.textContent, ${inSight}, ${line}.classList.contains('waits')]`)).toEqual([m.ready, '', false]);
+		await tab.run(`void ${part('close')}.click()`);
+		expect(await tab.run(`(${part('open')}.click(), [${line}.textContent, ${inSight}, ${line}.classList.contains('waits'), getComputedStyle(${line}, '::before').content !== 'none'])`)).toEqual([m.loading, '', true, true]);
+		await tab.until(`!${line}.classList.contains('waits')`);
+		await tab.close();
+	});
+
+	it('says how to turn behind the question mark, and Escape closes only that', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja?item=2#items', [390, 760]);
+		const hint = `document.getElementById('model-how')`;
+		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
+		expect(await tab.run(`${hint}.checkVisibility()`)).toBe(false);
+		await press(tab, `${PLACE}.querySelector('.about')`);
+		expect(await tab.run(`[${hint}.checkVisibility(), ${hint}.textContent]`)).toEqual([true, m.how]);
+		// All that is said about the view is there, and nowhere else.
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.note')].filter((p) => !p.closest('[popover]')).map((p) => p.textContent)`)).toEqual([]);
+		await tab.key('Escape');
+		await tab.until(`!${hint}.checkVisibility()`);
+		expect(await tab.run(`[${CANVAS}.checkVisibility(), location.hash]`)).toEqual([true, '#items']);
+		await tab.close();
+	});
+});

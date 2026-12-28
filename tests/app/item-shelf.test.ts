@@ -56,12 +56,12 @@ it('what is not known about the way is said, not left out', async () => {
 	expect(first!.lines.map(text).join() + (first!.mark ?? '')).not.toBe('');
 });
 
-it('a thing with a model says how large that is before anybody loads it', async () => {
+it('a thing with a model says how it was made, and never how many bytes it has', async () => {
 	const { items } = await leaf('en');
 	const cards = await Promise.all(items.map((i) => card(i.id)));
 	const models = cards.flatMap((c) => c.model ?? []);
 	expect(models.length).toBeGreaterThan(0);
-	for (const { open, note } of models) expect([/\d/.test(open), note !== '']).toEqual([true, true]);
+	for (const { note } of models) expect([note !== '', /\d ?[KM]B/.test(JSON.stringify(models))]).toEqual([true, false]);
 });
 
 describe('without a search or a kind', () => {

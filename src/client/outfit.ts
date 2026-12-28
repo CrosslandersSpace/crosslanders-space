@@ -10,6 +10,7 @@ import { newKey } from './boards.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, say, shownIn } from './page.ts';
 import type { Studio } from './studio.ts';
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
 type Piece = Pick<model.Piece, 'key' | 'id' | 'colours'>;
@@ -99,7 +100,7 @@ export function connectOutfit(place: HTMLElement, studio: Studio | null) {
 	open.addEventListener('click', async () => {
 		open.disabled = true;
 		const status = find(place, 'status');
-		say(status, m.loading);
+		tell(status, m.loading, true);
 		wardrobe ??= await fetch(place.dataset.outfit!, { credentials: 'omit', referrerPolicy: 'no-referrer' })
 			.then((answer) => (answer.ok ? (answer.json() as Promise<Wardrobe>) : null))
 			.catch(() => null);

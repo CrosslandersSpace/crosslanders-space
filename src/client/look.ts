@@ -1,3 +1,4 @@
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
 /** The button of the 3D view of a thing. */
@@ -8,7 +9,7 @@ for (const place of document.querySelectorAll<HTMLElement>('[data-model]')) {
 	open.hidden = false;
 	open.addEventListener('click', () => {
 		open.disabled = true;
-		part('status').textContent = place.dataset.loading!;
+		tell(part('status'), place.dataset.loading, true);
 		openViewer(place);
 	});
 }
