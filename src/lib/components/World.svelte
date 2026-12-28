@@ -1,81 +1,170 @@
 <script lang="ts">
 	import type { WorldTopic } from '../contracts/articles.ts';
 	import { dialoguePath } from '../contracts/links.ts';
+	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { ALL_QUESTS, questQuery } from '../quest-address.ts';
+	import type { Teller } from '../server/editorial/stories.ts';
 	import type { WorldContent } from '../server/editorial/world.ts';
-	import ArticleBlock from './ArticleBlock.svelte';
-	import ArticleState from './ArticleState.svelte';
-	import ShownIn from './ShownIn.svelte';
+	import type { Choice } from '../talk/choices.ts';
+	import { asksOf, firstChoices } from '../talk/first.ts';
+	import { say, sayArticle, type Piece } from '../talk/sayings.ts';
+	import { PLACES } from '../waystation/places.ts';
+	import { FOLK, TALK } from '../waystation/talk.ts';
+	import GameScreen from './GameScreen.svelte';
 	import Residents from './Residents.svelte';
 	import StoryChapters from './StoryChapters.svelte';
-	import WordText from './WordText.svelte';
+	import Talk from './Talk.svelte';
+	import TalkChoices from './TalkChoices.svelte';
+	import TalkScripts from './TalkScripts.svelte';
 
-	/** The world and the story: all articles with their summaries and who lives there, one article as far as the reader wants to go, or one story. */
-	let { content, dialogues, here, language, page }: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
-	const m = $derived(page.m.articles);
-	const article = $derived(content.article);
-	const told = $derived(
-		dialogues.flatMap((id) => {
-			const word = page.wordOf({ type: 'quest', id });
-			return word ? [{ id, word }] : [];
-		})
-	);
-	const own = $derived(`${here}?article=${article?.id}`);
+	/** The world and its stories, as Eudora tells them: one answer at a time, and what can be asked next. */
+	let {
+		content,
+		dialogues,
+		here,
+		title,
+		language,
+		page
+	}: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; title: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	const m = $derived(page.m.talk);
+	const own = $derived(page.m.articles);
+	const world = $derived(TALK.world);
+	/** Of an interface that is not translated the words are English. */
+	const tell = (words: { ja: string; en: string }): Piece[] => say(words[language], language);
+
+	/** Somebody whom the game introduces lives here, spirit or not. */
+	const isResident = ({ ref, nature, portrait }: Teller) => nature !== 'spirit' || portrait !== null || page.textOf(ref, 'bio') !== null;
+	const byName = (a: Teller, b: Teller) =>
+		Number(!a.portrait) - Number(!b.portrait) || (page.nameOf(a.ref) ?? '').localeCompare(page.nameOf(b.ref) ?? '', page.locale);
 	/** Where the facts about a topic are. */
-	const FACTS: Partial<Record<WorldTopic, 'G05' | 'G11'>> = { people: 'G05', places: 'G11' };
-	const topics = $derived(
-		content.article === null && content.story === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
-	);
-	const facts = $derived(topics.flatMap((t) => t.facts ?? []));
-	const written = $derived(topics.filter((t) => t.articles.length > 0));
+	const LISTS = (['G05', 'G11'] as const).map(viewById);
+
+	type Step = { heading?: { words: string; lang?: Locale | undefined }; pieces: Piece[]; choices: Choice[]; far?: Choice[]; back: string; doubts?: string[]; face?: Teller['portrait']; below?: 'faces' | 'chapters'; faces?: Teller[] };
+	const step = $derived.by((): Step => {
+		const c = content;
+		if (c.story) {
+			const { of, parts, portrait } = c.story;
+			const name = of ? (page.nameOf(of) ?? page.m.unknown) : page.m.stories.main;
+			const self = `${here}?story=${of?.id ?? 'main'}`;
+			const titleOf = (p: (typeof parts)[number]) => (of ? page.m.stories.story : [page.m.stories.from[p.from], ...(p.whose ? [page.nameOf(p.whose.ref) ?? page.m.unknown] : [])].join(' '));
+			if (c.part !== null)
+				return {
+					pieces: say(m.world.chaptersHi, language),
+					choices: [],
+					back: self,
+					below: 'chapters',
+					doubts: [page.m.stories[parts[c.part]!.from]]
+				};
+			const chapters = parts.map((p, i): Choice => ({ href: `${self}&part=${i}`, words: titleOf(p), small: `${m.world.quests(p.chapters.length)}${of ? ` · ${m.world.spoilers}` : ''}` }));
+			if (!of) return { pieces: say(m.world.mainHi, language), choices: chapters, back: here };
+			const bio = page.textOf(of, 'bio');
+			const about = FOLK.find((f) => f.who[page.locale === 'ja' ? 'ja' : 'en'] === name)?.about;
+			const record = page.pathOf(of);
+			return {
+				face: portrait,
+				pieces: [
+					...(about ? tell(about) : []),
+					...(bio ? say(bio.text, bio.fallback ?? page.locale, { quote: true }) : []),
+					...(about || bio ? [] : say(m.world.nobody(name), language))
+				],
+				choices: [
+					...chapters,
+					...(record ? [{ href: record, words: page.m.stories.record, go: true }] : []),
+					{ href: `/${page.locale}/${viewById('G02').path}${questQuery({ ...ALL_QUESTS, giver: of.id })}`, words: page.m.stories.others, go: true }
+				],
+				back: `${here}?show=people`
+			};
+		}
+		if (c.article) {
+			const { article, step, steps } = c;
+			const self = `${here}?article=${article.id}`;
+			const told = dialogues.flatMap((id): Choice[] => {
+				const word = page.wordOf({ type: 'quest', id });
+				return word ? [{ href: dialoguePath(id, page.locale), words: `${page.m.dialogue.title}: ${word.text}`, small: m.world.spoilers, go: true }] : [];
+			});
+			return {
+				heading: { words: article.title, lang: article.lang },
+				pieces: sayArticle(article),
+				far:
+					steps.length > 0
+						? [{ href: self, words: own.noSpoilers, now: step === null }, ...steps.map(({ id, title }): Choice => ({ href: `${self}&step=${id}`, words: title, lang: article.lang, now: step === id }))]
+						: [],
+				choices: told,
+				back: here,
+				doubts: [
+					...(c.sample ? [own.sample] : []),
+					own.worldNote,
+					...(steps.length > 0 ? [own.howFarNote] : []),
+					`${own.translation[article.translation](LOCALE_NAMES[article.lang])} · ${own.revision(article.revision)}`
+				]
+			};
+		}
+		const { ask, show, topics, stories } = c;
+		const named = stories.tellers.filter((t) => page.wordOf(t.ref)).sort(byName);
+		const asked = world.asks!;
+		const askOf = (id: string) => asksOf('world', [id], here, language);
+		const more: Choice = { href: `${here}?show=more`, words: m.world.more };
+		const doubts = c.sample ? [own.sample] : [];
+		const articlesOf = (topic: WorldTopic | undefined) => topics.flatMap((t) => (t.topic === topic ? t.articles : []));
+		if (ask !== null) {
+			const { answer, topic } = asked.find((a) => a.id === ask)!;
+			const at = asked.findIndex((a) => a.id === ask);
+			return {
+				pieces: tell(answer),
+				choices: [
+					...articlesOf(topic).map((a): Choice => ({ href: `${here}?article=${a.id}`, words: m.world.deeper, small: a.title, lang: a.lang })),
+					...[1, 2].flatMap((n) => askOf(asked[(at + n) % asked.length]!.id)),
+					more
+				],
+				back: here,
+				doubts
+			};
+		}
+		if (show === 'people' || show === 'spirits') {
+			const [residents, spirits] = [named.filter(isResident), named.filter((t) => !isResident(t))];
+			return {
+				pieces: say(show === 'people' ? m.world.peopleHi : m.world.spiritsHi, language),
+				choices: show === 'people' && spirits.length > 0 ? [{ href: `${here}?show=spirits`, words: m.world.spirits(spirits.length) }] : [],
+				back: show === 'people' ? here : `${here}?show=people`,
+				below: 'faces',
+				faces: show === 'people' ? residents : spirits
+			};
+		}
+		if (show === 'ways')
+			return {
+				pieces: say(m.world.waysHi, language),
+				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], small: p.line[language], go: true })),
+				back: here
+			};
+		if (show === 'more') {
+			const told = new Set(asked.map((a) => a.topic));
+			return {
+				pieces: say(m.world.moreHi, language),
+				choices: [
+					...['spirits', 'waystation', 'wilderness', 'beginning'].flatMap(askOf),
+					...topics.filter((t) => !told.has(t.topic)).flatMap((t) => t.articles.map((a): Choice => ({ href: `${here}?article=${a.id}`, words: a.title, lang: a.lang }))),
+					...LISTS.map((v): Choice => ({ href: `/${page.locale}/${v.path}`, words: v.title[language], go: true }))
+				],
+				back: here,
+				doubts
+			};
+		}
+		return { pieces: tell(world.hi), choices: firstChoices('world', here, language, page.m, { lacks: stories.main > 0 ? [] : ['story'] }), back: `/${page.locale}#island`, doubts };
+	});
+	const back = $derived({ href: step.back, words: step.back.endsWith('#island') ? m.plaza : m.back });
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-{#if content.sample}<p class="note">{m.sample}</p>{/if}
-{#if content.article === null && content.story === null}
-	{#each written as { topic, articles } (topic)}
-		{#each articles as article (article.id)}
-			<h2 lang={article.lang}><a href="{here}?article={article.id}">{article.title}</a></h2>
-			<ArticleBlock block={article.summary} lang={article.lang} {page} />
-		{/each}
-	{/each}
-	<Residents stories={content.stories} {here} {page} />
-	<h2 id="facts">{page.m.stories.facts}</h2>
-	<ul class="links">{#each facts as { path, title } (path)}<li><a href="/{page.locale}/{path}">{title[language]}</a></li>{/each}</ul>
-	{#if written.length > 0}<p class="note">{m.worldNote}</p>{/if}
-{:else if content.article === null}
-	<StoryChapters story={content.story!} {here} {page} />
-{:else if article}
-	<p class="note">{m.worldNote}</p>
-	<h2 id={article.id} lang={article.lang}>{article.title}</h2>
-	<ArticleState {article} {page} />
-	<ArticleBlock block={article.summary} lang={article.lang} {page} />
-	<!-- Before anything of the story. -->
-	{#if content.steps.length > 0}
-		<h3 id="how-far">{m.howFar}</h3>
-		<nav aria-labelledby="how-far">
-			<ul>
-				<li><a href={own} aria-current={content.step === null ? 'page' : undefined}>{m.noSpoilers}</a></li>
-				{#each content.steps as { id, title } (id)}
-					<li><a href="{own}&step={id}" aria-current={content.step === id ? 'page' : undefined} lang={article.lang}>{title}</a></li>
-				{/each}
-			</ul>
-		</nav>
-		<p class="note">{m.howFarNote}</p>
-	{/if}
-	{#each article.sections ?? [] as section (section.id)}
-		<h3 id={section.id} lang={article.lang}>{section.title}</h3>
-		{#each section.blocks as block (block.id)}<ArticleBlock {block} lang={article.lang} {page} />{/each}
-	{/each}
-	{#if told.length > 0}
-		<h3>{page.m.dialogue.inArticle}</h3>
-		<p class="note">{page.m.dialogue.spoiler}</p>
-		<ul class="links">
-			{#each told as { id, word } (id)}
-				<li><a href={dialoguePath(id, page.locale)}>{page.m.dialogue.title}: <WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} /></li>
-			{/each}
-		</ul>
-	{/if}
-	<p class="links"><a href={here}>{m.allArticles}</a></p>
-{/if}
+{#snippet below()}
+	{#if step.faces}<Residents tellers={step.faces} {here} {page} />{:else if content.story && content.part !== null}<StoryChapters part={content.story.parts[content.part]!} {page} />{/if}
+{/snippet}
+<TalkScripts />
+<GameScreen form="talk" {title} {back}>
+	{#key content}
+		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
+			{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
+			<TalkChoices label={m.choices} choices={step.choices} />
+		</Talk>
+	{/key}
+</GameScreen>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Slot, Target } from '../contracts/web.ts';
-	import { conditionWords, quantityText, slotText } from '../display.ts';
+	import { conditionWords, onlyMatch, quantityText, slotText } from '../display.ts';
 	import { isKnown } from '../item-brief.ts';
 	import { holdersOf, pieceText, type Piece } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -19,9 +19,11 @@
 {#snippet mini(target: Target)}{@render drawn(smallOf(target))}{/snippet}
 {#snippet drawn(one: Picture | undefined)}{#if one}<img class="mini" src={one.path} width={one.width} height={one.height} alt="" />{/if}{/snippet}
 {#snippet slot(s: Slot)}
-	<span class="thing">{#if s.kind === 'target'}{@render mini(s.target)}<TargetLink target={s.target} {page} />{:else}{conditionWords(s, page) ?? slotText(s, m)}{/if}{#if s.quantity.state === 'given'} <b><Digits text={quantityText(s.quantity, m)} {page} /></b>{/if}</span>
+	<span class="thing">{#if s.kind === 'target'}{@render mini(s.target)}<TargetLink target={s.target} {page} />{:else}{#if onlyMatch(s)}{@render mini(onlyMatch(s)!)}{/if}{conditionWords(s, page) ?? slotText(s, m)}{/if}{#if s.quantity.state === 'given'} <b><Digits text={quantityText(s.quantity, m)} {page} /></b>{/if}</span>
 {/snippet}
 {#each shown as p, i (i)}
+	<!-- All parts of one price are needed. Of two offers one is enough. -->
+	{#if i > 0 && p.kind === 'offer' && shown[i - 1]!.kind === 'offer'}<span class="sign">{m.screen.or}</span>{:else if i > 0 && p.kind === 'slot' && shown[i - 1]!.kind === 'slot'}<span class="sign">+</span>{/if}
 	{#if p.kind === 'offer'}
 		<span class="offer">
 			{#each holdersOf(p.offer) as { kind, target }, h (h)}<span>{m.item.holder[kind]}: <TargetLink {target} {page} /></span>{/each}
@@ -30,7 +32,7 @@
 			{#if p.offer.gives}<span>{m.item.forRecipe}:</span>{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
 			{#if p.offer.quantity.state === 'given' && p.offer.quantity.value !== 1}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
-			{#each p.offer.costs ?? [] as s, j (j)}{@render slot(s)}{/each}
+			{#each p.offer.costs ?? [] as s, j (j)}{#if j > 0}<span class="sign">+</span>{/if}{@render slot(s)}{/each}
 		</span>
 	{:else if p.kind === 'slot'}{@render slot(p.slot)}
 	{:else if p.kind === 'thing'}
@@ -50,6 +52,11 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0 0.3rem;
+	}
+	.sign {
+		align-self: center;
+		font-weight: 700;
+		color: var(--quiet);
 	}
 	.mini {
 		width: 2rem;

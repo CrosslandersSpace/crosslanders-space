@@ -20,7 +20,7 @@ function connect(place: HTMLElement): void {
 		openViewer(place);
 	});
 	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.
-	if (place.closest('[data-look-of]') && !sparing()) open.click();
+	if (place.closest('[data-look-of]') && place.checkVisibility() && !sparing()) open.click();
 }
 const all = () => document.querySelectorAll<HTMLElement>('[data-model]').forEach(connect);
 all();

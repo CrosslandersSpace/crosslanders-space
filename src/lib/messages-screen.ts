@@ -30,7 +30,12 @@ export const screenEn = {
 	/** Only the kind of a way is known. */
 	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
 	kinds: 'What kind',
-	narrow: 'More choices',
+	narrow: 'Filter',
+	/** Between two ways of which one is enough. */
+	or: 'or',
+	/** A kind of thing, and what it has to be too. */
+	that: (kind: string, also: string) => `${kind} (${also})`,
+	limit: { holding_limit: (n: number) => `You can hold up to ${n} of it.`, one_stack: (n: number) => `Up to ${n} of it fit in one slot.` },
 	dyeable: 'Can be dyed',
 	/** Another thing with the same name. */
 	other: (n: number) => `No. ${n} of this name`,
@@ -50,6 +55,9 @@ export const screenJa: typeof screenEn = {
 	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
 	kinds: '種類',
 	narrow: 'しぼりこむ',
+	or: 'または',
+	that: (kind, also) => `${kind}(${also})`,
+	limit: { holding_limit: (n) => `持てるのは合わせて${n}個までです。`, one_stack: (n) => `1つの枠に${n}個まで入ります。` },
 	dyeable: '染色できる',
 	other: (n) => `同じ名前の${n}つ目`,
 	twins: (n) => `同じ名前のものがほかに${n}つあります`,

@@ -60,8 +60,12 @@
 			gap: 0 1rem;
 		}
 		/* Nothing is chosen yet: the tray has the room. */
-		.menu:not(.chosen) > :global([data-pane='list']) {
+		.menu:not(:has(> :global([data-pane='thing']))) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
+		}
+		/* The list itself stands beside it. */
+		.menu:has(> :global([data-pane='list'])) > .back {
+			display: none;
 		}
 		.menu > .back {
 			position: absolute;
@@ -89,7 +93,9 @@
 			z-index: 1;
 			inset: calc(var(--place-top) + 0.25rem) auto auto 0.75rem;
 		}
-		.menu.chosen > :global([data-pane='list']) {
+		/* One of the two at a time: what lies open beside a list on a wide window was not chosen here. */
+		.menu.chosen > :global([data-pane='list']),
+		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {
 			display: none;
 		}
 	}

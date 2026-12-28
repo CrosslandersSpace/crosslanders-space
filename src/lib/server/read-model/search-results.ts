@@ -41,7 +41,7 @@ export type ResultPage = Pick<ReadConditions, 'tooLong' | 'ignored'> & {
 	restarted: boolean;
 	texts: PageTexts;
 };
-const RESULTS_PER_PAGE = 50;
+export const RESULTS_PER_PAGE = 50;
 
 function resultOf(hit: NameHit, facts: ResultFacts | undefined): SearchResult {
 	if (!facts) throw new Error('found something that is not in the release');

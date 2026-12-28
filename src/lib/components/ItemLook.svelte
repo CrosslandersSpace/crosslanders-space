@@ -23,6 +23,8 @@
 		overflow: hidden auto;
 		overscroll-behavior: contain;
 		scrollbar-width: none;
+		/* A round floor, so that the thing stands somewhere. */
+		background: radial-gradient(ellipse 38% 11% at 50% 78%, var(--shadow) 0 60%, transparent 100%) no-repeat;
 	}
 	.still,
 	.sign {
@@ -59,8 +61,19 @@
 			position: absolute;
 			clip-path: inset(50%);
 		}
+		.look .model [data-part='stage']:not([hidden]) {
+			display: flex;
+			flex-direction: column;
+			height: 100%;
+		}
+		.look .model .window {
+			flex: 1;
+			min-height: 0;
+		}
 		.look .model canvas {
-			height: min(72cqh, 34rem);
+			width: 100%;
+			height: 100%;
+			aspect-ratio: auto;
 			border: 0;
 			background: none;
 		}
@@ -94,9 +107,6 @@
 		.sign {
 			inset: 0;
 			height: 100%;
-		}
-		:global(.look .model canvas) {
-			height: 100cqh;
 		}
 	}
 	.look {

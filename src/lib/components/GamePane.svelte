@@ -37,8 +37,11 @@
 		scrollbar-width: thin;
 		padding: 0.75rem 1rem 1rem;
 	}
+	/* What opens in it gets no more than half. */
 	.foot {
 		flex: none;
+		max-height: 60%;
+		overflow-y: auto;
 		padding: 0.4rem 1rem;
 		border-block-start: 1px solid var(--line);
 	}

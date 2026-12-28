@@ -1,3 +1,4 @@
+import { talkEn, talkJa } from './messages-talk.ts';
 import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
 import { detailsEn, detailsJa } from './messages-details.ts';
@@ -94,6 +95,7 @@ const en = {
 	itemLinks: itemLinksEn,
 	listed: listedEn,
 	openings: openingsEn,
+	talk: talkEn,
 	firstSteps: firstStepsEn,
 	stories: storiesEn,
 	songs: songsEn,
@@ -505,6 +507,7 @@ const ja: Messages = {
 	itemLinks: itemLinksJa,
 	listed: listedJa,
 	openings: openingsJa,
+	talk: talkJa,
 	firstSteps: firstStepsJa,
 	stories: storiesJa,
 	songs: songsJa,

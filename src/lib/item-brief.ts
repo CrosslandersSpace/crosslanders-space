@@ -1,5 +1,6 @@
 import type { ClaimState } from './contracts/systems.ts';
 import type { ItemKind } from './contracts/web.ts';
+import { countSame } from './display.ts';
 import { factTitle, holdersOf, type Fact, type FactKey, type ItemFactsPage, type Offer, type Piece } from './item-facts.ts';
 import { PLACED, WORN } from './messages-screen.ts';
 import type { Messages } from './messages.ts';
@@ -20,13 +21,24 @@ export const briefTitle = (key: FactKey, m: Messages) => (key === 'way-none' ? m
 /** One of the few lines beside the name. `words`: in place of values. `tab`: where all of it stands. */
 export type FirstFact = { key: string; title: string; pieces: Piece[]; words?: string; mark: ClaimState | null; tab: 'get' | 'use' | 'place' };
 const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer));
-/** One offer is enough here, the others are counted. */
-const oneOffer = (fact: Fact): Piece[] => {
-	const known = fact.short.filter(isShown);
-	const offers = known.filter((p) => p.kind === 'offer');
-	if (offers.length < 2) return known;
-	const more = known.reduce((n, p) => n + (p.kind === 'more' ? p.count : 0), offers.length - 1);
-	return [offers[0]!, ...known.filter((p) => p.kind !== 'offer' && p.kind !== 'more'), { kind: 'more', count: more }];
+type Row = NonNullable<Fact['long']['acquisition']>[number]['rows'][number];
+/** What the record says of a way: the offers of the thing itself, and those of its recipe, which are no way to the thing. */
+const offersOf = (fact: Fact) => {
+	const rows = (fact.long.acquisition ?? []).flatMap((g) => g.rows);
+	const saysWhere = (r: Row) => (r.via.state === 'resolved' || holdersOf(r).length > 0 ? 0 : 1);
+	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b));
+	return { own: known.filter((r) => !r.gives), recipe: known.filter((r) => r.gives), hidden: (fact.count ?? rows.length) - rows.length };
+};
+/** Two ways can be compared at once. Of more there is one here, and the others are counted. */
+const few = (offers: Offer[], hidden: number): Piece[] => {
+	const shown = offers.length === 2 && hidden === 0 ? offers : offers.slice(0, 1);
+	const more = offers.length + hidden - shown.length;
+	return [...shown.map((offer): Piece => ({ kind: 'offer', offer })), ...(more > 0 ? [{ kind: 'more', count: more } as const] : [])];
+};
+const waysOf = (fact: Fact): { recipe: boolean; pieces: Piece[] } => {
+	if (!fact.long.acquisition) return { recipe: false, pieces: fact.short.filter(isShown) };
+	const { own, recipe, hidden } = offersOf(fact);
+	return own.length > 0 ? { recipe: false, pieces: few(own, hidden) } : { recipe: true, pieces: few(recipe, hidden) };
 };
 /** What a doubt of a missing value would be is said in the tab of the details. */
 const markOf = ({ mark }: Fact) => mark?.state ?? null;
@@ -37,7 +49,10 @@ export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | nu
 	const ways = all.filter(isWay);
 	const known = ways.filter((f) => f.short.some(isShown));
 	const needs = all.filter((f) => f.key === 'system-building' && f.short.some(isShown));
-	const lines = [...known, ...needs].slice(0, 2).map((f): FirstFact => ({ key: f.key, title: briefTitle(f.key, m), pieces: oneOffer(f), mark: markOf(f), tab: 'get' }));
+	const got = known.map((f) => ({ f, ...waysOf(f) }));
+	const lines = [...got.filter((g) => !g.recipe), ...needs.map((f) => ({ f, recipe: false, pieces: f.short.filter(isShown) })), ...got.filter((g) => g.recipe)]
+		.slice(0, 2)
+		.map(({ f, recipe, pieces }): FirstFact => ({ key: f.key, title: recipe ? m.item.recipe : briefTitle(f.key, m), pieces, mark: markOf(f), tab: 'get' }));
 	if (lines.length === 0) {
 		const named = ways.filter((f) => f.key !== 'way-none').map((f) => briefTitle(f.key, m));
 		lines.push({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : m.screen.noWay, mark: null, tab: 'get' });
@@ -56,3 +71,10 @@ export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | nu
 			: { key: last[0]!.key, title: briefTitle(last[0]!.key, m), pieces: last[0]!.short.filter(isShown).filter((p, i) => p.kind === 'more' || i < 3), mark: marks[0]!, tab: 'use' }
 	];
 }
+
+/** Whether the lines beside the name say all of an offer already. What fits a condition, and where the recipe is, stands only in the tab. */
+export const saidFirst = (lines: FirstFact[]) => {
+	const said = new Set(lines.flatMap((l) => l.pieces.flatMap((p) => (p.kind === 'offer' ? [JSON.stringify(p.offer)] : []))));
+	return (offer: Offer) =>
+		said.has(JSON.stringify(offer)) && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
+};

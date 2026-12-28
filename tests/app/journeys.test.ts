@@ -33,8 +33,8 @@ const backOf = (main: Element, title: string, m = MESSAGES.en) =>
 
 describe('the ways over several pages', () => {
 	it('F01: from the start page over the guide to a quest, to what it needs and how that is made, and back to the list as it was', async () => {
-		const [, guide, place, quest] = await walk('/en', sampleReader, ['/en/guide/start', /\?place=/, /\/guide\/quests\/\d+/]);
-		expect(guide!.address).toBe('/en/guide/start');
+		const [, places, place, quest] = await walk('/en', sampleReader, [/^\/en\/guide\/start\?show=places/, /\?place=/, /\/guide\/quests\/\d+/]);
+		expect(places!.address).toBe('/en/guide/start?show=places');
 		// The list, limited; then a quest of it that names a thing.
 		const list = '/en/guide/quests?linked=quest';
 		const pages = await walk(list, sampleReader, ['/en/guide/quests/5', '/en/items/1', '/en/guide/crafting/7']);

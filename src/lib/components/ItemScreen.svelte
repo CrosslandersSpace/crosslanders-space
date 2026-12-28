@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import screen from '../../client/screen.ts?worker&url';
 	import { viewById } from '../contracts/views.ts';
 	import { backTo } from '../back.ts';
 	import { hasNameGap } from '../contracts/name-gap.ts';
@@ -21,8 +22,10 @@
 	import ItemSearch from './ItemSearch.svelte';
 	import ItemTabs from './ItemTabs.svelte';
 	import ItemTop from './ItemTop.svelte';
+	import PlaceIcon from './PlaceIcon.svelte';
 	import RecordPanel from './RecordPanel.svelte';
 	import SongPlayer from './SongPlayer.svelte';
+	import WordText from './WordText.svelte';
 	import type { ItemPage } from '../server/read-model/read.ts';
 
 	/**
@@ -33,6 +36,8 @@
 		list,
 		listPictures,
 		content = null,
+		preview = false,
+		itemPage,
 		heading,
 		picture = null,
 		small = {},
@@ -47,6 +52,10 @@
 		list: SearchContent;
 		listPictures: Record<string, Picture>;
 		content?: (Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage }) | null;
+		/** The item was not asked for: it is the first of the list, and lies open beside it on a wide window. */
+		preview?: boolean;
+		/** The names of what the item leads to. */
+		itemPage: PageContext;
 		heading: Snippet;
 		picture?: Picture | null;
 		small?: Record<string, Picture>;
@@ -65,42 +74,60 @@
 	/** The names on the list are texts of their own, and lead to the same list again. */
 	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query)));
 	const item = $derived(content?.entity ?? null);
-	const facts = $derived(item && itemFacts(item, page));
-	const word = $derived(item && page.wordOf(item));
-	const hasGap = $derived(!!item && ((!!word && hasNameGap(word.text)) || hasGaps(page, textsShown(item, false, page))));
+	const facts = $derived(item && itemFacts(item, itemPage));
+	const word = $derived(item && itemPage.wordOf(item));
+	const hasGap = $derived(!!item && ((!!word && hasNameGap(word.text)) || hasGaps(itemPage, textsShown(item, false, itemPage))));
+	const place = $derived(viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
 </script>
 
-<GameScreen form="menu" chosen={!!item} back={item && { href: `/${page.locale}/${items}${query}`, words: s.toList }}>
+{#snippet name()}<h2>{#if word}<WordText {word} page={itemPage} />{:else}{m.unknown}{/if}</h2>{/snippet}
+
+<!-- From one thing to the next without a new page. Without it each link is one. -->
+<svelte:head><script type="module" src={screen}></script></svelte:head>
+<GameScreen form="menu" chosen={!!item && !preview} back={item && !preview ? { href: `/${page.locale}/${items}${query}`, words: s.toList } : null}>
 	{#if item && facts && content}
 		<GamePane name="thing" key={item.id} label={s.thing}>
-			{#if item.song}<div class="player"><SongPlayer {item} {hearable} {page} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} {page} />{/if}
+			{#if item.song}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
-		<GamePane name="facts" key={item.id} label={s.facts}>
+		{#snippet mine()}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
+		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
-			<ItemTop {item} title={heading} {facts} {small} {page} />
+			<ItemTop {item} title={preview ? name : heading} {facts} {small} page={itemPage} />
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
-			<ItemTabs {item} {facts} {here} {keep} {dialogues} {page}>
-				{#snippet mine()}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
+			<ItemTabs {item} {facts} here={preview ? itemPage.pathOf({ type: 'item', id: item.id })! : here} {keep} {dialogues} page={itemPage}>
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
 	<GamePane name="list" key={query || 'all'} label={s.list}>
-		{#if !item}
-			{@render heading()}
-			{#if sample}<p class="note">{m.sampleData}</p>{/if}
-		{/if}
+		<div class="head">
+			<PlaceIcon id="items" />
+			{#if item && !preview}<p>{place}</p>{:else}{@render heading()}{/if}
+		</div>
+		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
 		<ItemSearch content={list} pictures={listPictures} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
 	</GamePane>
 </GameScreen>
 
 <style>
-	:global([data-pane='list'] h1) {
-		margin: 0 0 0.5rem;
-		font-size: 1.25rem;
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-block-end: 0.4rem;
+	}
+	.head :is(p, :global(h1)) {
+		margin: 0;
+		font-size: 1.0625rem;
+		font-weight: 700;
+		line-height: 1.3;
+	}
+	.head :global(svg) {
+		width: 1.4rem;
+		fill: currentColor;
 	}
 	.player {
 		height: 100%;
