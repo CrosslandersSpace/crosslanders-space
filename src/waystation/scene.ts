@@ -1,12 +1,13 @@
 import {
-	AmbientLight, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
-	Float32BufferAttribute, FloatType, Fog, Group, HalfFloatType, IcosahedronGeometry, InstancedMesh, LinearFilter, type Material, Matrix4, Mesh, MeshBasicMaterial,
+	AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
+	Float32BufferAttribute, FloatType, Fog, Group, HalfFloatType, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopOnce, type Material, Matrix4, Mesh, MeshBasicMaterial,
 	type MeshStandardMaterial, MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial,
-	SphereGeometry, SRGBColorSpace, Texture, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, Box3
+	SkinnedMesh, SphereGeometry, SRGBColorSpace, Texture, UniformsLib, UniformsUtils, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, Box3
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SET_IDS, type SetId } from '../lib/waystation/sets.ts';
 import { FIELD } from '../lib/waystation/views.ts';
 import { ARCHED, CLOUDS, COPY, CROWN, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY } from './shaders.ts';
 
@@ -77,16 +78,13 @@ const PLACED: Placed[] = [
 	at('tree-nut-big', -2.6, -11, 200, { scale: 0.92, up: -0.05 }),
 	at('eudora-house', 1.5, -7.9, -6),
 	at('tree-cluster', -1.9, -7.4, 0, { scale: 0.8, up: -0.05 }),
-	at('tree-fruit-big', 5.2, -11.2, 300, { scale: 0.92, up: -0.05 }),
-	at('tree-nut-big', 8.6, -11, 60, { scale: 0.9, up: -0.05 }),
-	at('tree-pine', 11.6, -11.2, 40, { scale: 0.8, up: -0.05 }),
 	at('tree-cluster', -18.6, 1.6, 50, { scale: 0.8, up: -0.05 }),
 	// The house.
 	wall('3101', 0, 3.5, 0), wall('3109', 3.5, 0, 90), wall('3105', 0, -3.5, 180), wall('3109', -3.5, 0, 270),
 	wall('3107', 3.5, 3.5, 0), wall('3107', -3.5, 3.5, 270), wall('3107', 3.5, -3.5, 90), wall('3107', -3.5, -3.5, 180),
 	wall('3102', 0, 0, 0, 5), wall('3104', 0, 5, 0, -0.45),
 	// The stop of the trolley.
-	at('station-cover-iron', 13.4, -3.4, 0, { scale: 0.9 }), at('station-pole', 18, -2.4, 0, { scale: 0.75 }), at('trolley', 14.4, -8.4, 4, { y: 0.1 }), at('sign', 10.4, -1.6, 10),
+	at('station-cover-iron', 13.4, -3.4, 0, { scale: 0.9 }), at('station-pole', 18, -2.4, 0, { scale: 0.75 }), at('sign', 10.4, -1.6, 10),
 	// What stands at the places.
 	at('1466', 3, 4.2, -10), at('1457', -5.4, 2),
 	at('1462', 6.4, -1.6, 0, { scale: 0.85 }), at('bulletin-board', 8.1, -1.25, 0, { scale: 0.85, up: 1.5 }), at('easel', 9.4, 0.2, -24, { scale: 1.3 }),
@@ -94,12 +92,43 @@ const PLACED: Placed[] = [
 	at('1188', 12.4, 3.6, 12), at('1231', 12.4, 3.6, 0, { up: 1 }), at('1413', 11.6, 3.9, 0, { up: 1 }),
 	at('1239', 0.6, -3.4), at('553', 0.6, -3.4, -10, { up: 0.5 }),
 	at('1198', -2.6, -4.6), at('1198', -4.7, -4.6),
-	// A set of furniture in the garden.
-	at('1494', -11.4, 5.2, 0, { up: 0.05 }), at('1485', -12.6, 3.5), at('1486', -10.2, 3.5), at('1482', -10.2, 3.5, 0, { up: 0.5 }),
-	at('1488', -13, 2.8), at('1488', -11, 2.8), at('1488', -9, 2.8), at('1481', -12.2, 5.7, 20, { up: 0.06 }), at('1495', -10.5, 5.5, 0, { up: 0.06 }),
 	// Bushes and flowers.
 	at('3061', -5.4, -7.6), at('3064', -16, 0.4, 60), at('3061', 16.4, 1.2, 60), at('1479', 3, 8.6), at('1479', -2.6, 8.2), at('1479', -4.4, 7.6)
 ];
+/** The train of the game has two cars. The first leads, its front is at -X; the second hangs this far behind it. */
+const TRAIN = [at('trolley', 0, 0, 0, { y: 0 }), at('trolley-2', 9.737, 0, 0, { y: 0 })];
+const RAIL = { y: 0.5, z: -13.4, stop: 8.6, away: 62 };
+/** Seconds: it stands, leaves, is away, comes. Then it begins again. */
+const TIMES = { stands: 26, leaves: 16, away: 9, comes: 16 };
+/** Metres along X from where it stops. It flies towards -X. */
+export function trainAt(seconds: number): number {
+	const { stands, leaves, away, comes } = TIMES;
+	const t = seconds % (stands + leaves + away + comes);
+	if (t < stands) return 0;
+	if (t < stands + leaves) return -RAIL.away * ((t - stands) / leaves) ** 2;
+	return t < stands + leaves + away ? -RAIL.away : RAIL.away * (1 - (t - stands - leaves - away) / comes) ** 2;
+}
+/** Sets of furniture in the garden, one at a time. Each stands around the middle of its rug. */
+const GARDEN = { x: -11.4, z: 5.2 };
+const inGarden = (model: string, x: number, z: number, turn = 0, up = 0): Placed => at(model, GARDEN.x + x, GARDEN.z + z, turn, { up });
+const SETS = {
+	wild: [
+		inGarden('1494', 0, 0, 0, 0.05), inGarden('1485', -1.2, -1.7), inGarden('1486', 1.2, -1.7), inGarden('1482', 1.2, -1.7, 0, 0.5),
+		inGarden('1488', -1.6, -2.4), inGarden('1488', 0.4, -2.4), inGarden('1488', 2.4, -2.4), inGarden('1481', -0.8, 0.5, 20, 0.06), inGarden('1495', 0.9, 0.3, 0, 0.06)
+	],
+	witch: [
+		inGarden('1508', 0, 0, 0, 0.05), inGarden('1500', 0, 0.1, 0, 0.06), inGarden('1512', -1.7, -1.3, 20), inGarden('1507', -1.7, -1.3, 0, 1),
+		inGarden('1498', 1.7, -1.3, -20), inGarden('1502', 1.5, 1, -30), inGarden('1514', -1.4, 1.2)
+	],
+	cafe: [
+		inGarden('1407', 0, 0, 0, 0.05), inGarden('1411', 0, 0, 0, 0.06), inGarden('1413', -0.25, 0, 30, 1.05), inGarden('1418', 0.35, 0.25, 0, 1.05), inGarden('1419', -1.5, 0.3),
+		inGarden('1419', 1.5, 0.4), inGarden('1410', -1.9, -1.4, 10), inGarden('1412', 1.9, -1.4), inGarden('1417', 1.9, -1.4, 0, 1)
+	],
+	swamp: [
+		inGarden('1371', 0, 0.3, 0, 0.05), inGarden('1372', 0, -1.5), inGarden('1377', 0.2, 0.4, 0, 0.1), inGarden('1375', 0.2, 0.4, 0, 1.1), inGarden('1373', 2.1, -1.3),
+		inGarden('1374', -2.4, -0.4, 60), inGarden('1378', -1.4, 0.9, 50)
+	]
+} satisfies Record<SetId, Placed[]>;
 /** They stand before other places, and are not there when one of those is looked at. */
 const BEFORE: Placed[] = [at('1478', 9.8, 8.6), at('1488', 5.2, 10, -6), at('1488', 7.2, 9.8, -8)];
 /** Who lives here, and the mirror beside one of them. Each can be hidden. */
@@ -182,6 +211,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 
 	const loader = new GLTFLoader();
 	const loaded = new Map<string, Promise<Group | null>>();
+	const loadedClips = new Map<string, AnimationClip[]>();
 	const load = (name: string): Promise<Group | null> => {
 		if (!loaded.has(name)) loaded.set(name, read(name));
 		return loaded.get(name)!;
@@ -190,7 +220,8 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 		const file = models.get(name);
 		if (!file) return null;
 		await breathe();
-		const { scene: group } = await loader.parseAsync(file.buffer, '');
+		const { scene: group, animations } = await loader.parseAsync(file.buffer, '');
+		loadedClips.set(name, animations);
 		group.traverse((o) => {
 			if (!(o instanceof Mesh)) return;
 			const own = o.material as MeshStandardMaterial;
@@ -204,7 +235,9 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 				emissiveMap: own.emissiveMap,
 				emissiveIntensity: own.emissiveIntensity
 			});
-			o.castShadow = o.receiveShadow = true;
+			o.castShadow = true;
+			// Shadows are drawn once: on a body that moves its own would stay behind.
+			o.receiveShadow = !(o instanceof SkinnedMesh);
 		});
 		return group;
 	}
@@ -215,10 +248,15 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 		spot.scale.setScalar(scale);
 		into.add(spot);
 		const group = await load(model);
-		if (group) spot.add(group.clone());
+		// A body with bones is there once, and a plain copy would hang on the bones of the first.
+		if (group) spot.add(loadedClips.get(model)?.length ? group : group.clone());
 		return spot;
 	};
 	const residents = {} as Record<Resident, Group>;
+	const sets = {} as Record<SetId, Group[]>;
+	const train = new Group();
+	train.position.set(RAIL.stop, RAIL.y, RAIL.z);
+	scene.add(train);
 	const before: Group[] = [];
 	const floats: Object3D[] = [];
 
@@ -230,6 +268,11 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 	await Promise.all([
 		...PLACED.map((p) => place(p)),
 		...BEFORE.map(async (p) => before.push(await place(p))),
+		...TRAIN.map(async (p) => {
+			// It moves, and shadows are drawn once.
+			(await place(p, train)).traverse((o) => (o.castShadow = false));
+		}),
+		...SET_IDS.map(async (id) => (sets[id] = await Promise.all(SETS[id].map((p) => place(p))))),
 		...(Object.keys(RESIDENTS) as Resident[]).map(async (name) => (residents[name] = await place(RESIDENTS[name]))),
 		place(at('beacon', 0, 0, 0, { scale: 1.15, y: 4.6 }), onBeacon),
 		...FAR.map(async ([kind, x, y, z, high, colour]) => {
@@ -262,6 +305,28 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 		})
 	]);
 
+	// They move as in the game while nobody speaks to them. Who has no movement of the game breathes at least.
+	type Alive = { name: Resident; body: Object3D; i: number; moves?: { mixer: AnimationMixer; rest: AnimationAction; wave: AnimationAction | null } };
+	const alive = (Object.keys(RESIDENTS) as Resident[]).flatMap((name, i): Alive[] => {
+		const body = residents[name].children[0];
+		if (!body || name === 'mirror') return [];
+		const clips = loadedClips.get(RESIDENTS[name].model) ?? [];
+		const idle = clips.find((c) => c.name === 'idle');
+		if (!idle) return [{ name, body, i }];
+		const mixer = new AnimationMixer(body);
+		const rest = mixer.clipAction(idle).play();
+		// Not all in the same step.
+		mixer.update(i * 1.7);
+		const extra = clips.find((c) => c.name === 'extra');
+		const wave = extra ? mixer.clipAction(extra).setLoop(LoopOnce, 1) : null;
+		if (wave) {
+			wave.clampWhenFinished = true;
+			mixer.addEventListener('finished', () => rest.reset().play().crossFadeFrom(wave, 0.3, false));
+		}
+		return [{ name, body, i, moves: { mixer, rest, wave } }];
+	});
+	let drifted = 0;
+
 	const lights = Array.from({ length: 26 }, (_, n) => {
 		const light = new Mesh(new SphereGeometry(1, 10, 8), new MeshBasicMaterial({ color: n % 3 ? '#dffcff' : '#fff3b8' }));
 		light.scale.setScalar(within(0.05, 0.13));
@@ -284,6 +349,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 	return {
 		camera,
 		residents,
+		sets,
 		before,
 		lights,
 		size(width: number, height: number, ratio: number): void {
@@ -300,7 +366,24 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 		drift(time: number): void {
 			for (const [i, one] of floats.entries()) one.position.y = (one.userData.y ??= one.position.y) + 0.45 * Math.sin(time / 2600 + Math.min(i, 2) * 2);
 			for (const [i, { light, home }] of lights.entries()) light.position.set(home.x + Math.sin(time / 3100 + i) * 0.8, home.y + Math.sin(time / 2300 + i * 1.7) * 0.5, home.z);
+			train.position.x = RAIL.stop + trainAt(time / 1000);
+			train.position.y = RAIL.y + 0.12 * Math.sin(time / 1700);
+			const passed = Math.min(0.2, Math.max(0, (time - drifted) / 1000));
+			drifted = time;
+			for (const { body, moves, i } of alive) {
+				if (moves) moves.mixer.update(passed);
+				else {
+					const breath = Math.sin(time / 620 + i * 1.9);
+					body.scale.set(1 - 0.006 * breath, 1 + 0.014 * breath, 1 - 0.006 * breath);
+					body.rotation.set(0, 0.05 * Math.sin(time / 2300 + i * 2.3), 0.018 * Math.sin(time / 1500 + i));
+				}
+			}
 			clouds.position.x = Math.sin(time / 60_000) * 14;
+		},
+		/** Somebody has come to this one. */
+		greet(name: Resident): void {
+			const moves = alive.find((a) => a.name === name)?.moves;
+			if (moves?.wave && !moves.wave.isRunning()) moves.wave.reset().play().crossFadeFrom(moves.rest, 0.25, false);
 		},
 		/** Waits until everything asked for is drawn: reading one point back cannot be answered earlier. */
 		finished(): void {
