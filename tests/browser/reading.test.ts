@@ -121,9 +121,11 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .talk, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
+		const answering = await tab.run<number>(`document.querySelectorAll('.place > .talking .choices a').length`);
+		expect(answering).toBeGreaterThan(8);
 		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
 		expect(places).toHaveLength(8);
 		for (const [width, height] of [[1920, 960], [1366, 620], [1280, 620], [320, 640]] as const) {
@@ -136,6 +138,16 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await shown()).toEqual([id]);
 				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
+				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
+				const steps = await tab.run<string[]>(`[...document.querySelectorAll('#${id} > .talking .choices a')].map((e) => e.getAttribute('href'))`);
+				for (const step of steps) {
+					await go(`#${id} > .talking .choices a[href="${step}"]`);
+					await tab.until(`location.pathname + location.search === '${step}' && Boolean(document.querySelector('#${id} [data-screen]'))`);
+					expect(await shown()).toEqual([id]);
+					await look(`${width}: ${step}`);
+					await tab.run('history.back()');
+					await tab.until(`location.hash === '#${id}' && !document.querySelector('[data-screen]')`);
+				}
 				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
 				for (const ask of asks) {
 					await go(`#${id} [data-ask][href="${ask}"]`);
