@@ -35,6 +35,7 @@ import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
 import { readSongs } from '../../src/lib/server/read-model/songs.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { readFound } from '../../src/lib/server/found.ts';
 import { dialoguesFor, readDialogue } from '../../src/lib/server/read-model/dialogue.ts';
@@ -313,7 +314,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
-				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: 'sample-tale', step, story: null }, locale));
 			for (const quest of [...projection.dialogues.map((d) => d.quest), '999999']) {
 				const read = await both(`dialogue ${quest} ${locale}`, (s) => readDialogue(s, quest, locale));
 				const of = (field: string | null) => withdrawn.some((w) => w.field === field && w.ref.type === 'quest' && w.ref.id === quest);
@@ -336,7 +337,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 				const { items } = await both(`found ${query} ${locale}`, (s) => readFound(s, readConditions(new URLSearchParams(query)), locale));
 				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
 			}
-			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
+			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story: null }, locale));
+			for (const story of ['main', ...people, '999999']) await both(`story ${story} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story }, locale));
 			await both(`questions ${locale}`, (s) => readQuestions(sampleArticleSource, s, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}

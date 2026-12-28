@@ -37,7 +37,7 @@ export async function dialoguesFor(source: PageSource, content: PageContent | { 
 		if (entity.type === 'quest') quests.add(entity.id);
 		if (entity.type === 'character') for (const group of entity.backlinks) if (group.kind === 'speaker') for (const { ref } of group.rows) if (ref.type === 'quest') quests.add(ref.id);
 	}
-	if (content.kind === 'world' && 'article' in content) {
+	if (content.kind === 'world' && 'article' in content && content.article) {
 		const visit = (value: unknown): void => {
 			if (typeof value !== 'object' || value === null) return;
 			if ('type' in value && 'id' in value && value.type === 'quest') quests.add(String(value.id));

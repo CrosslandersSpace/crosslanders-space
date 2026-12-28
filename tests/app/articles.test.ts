@@ -416,7 +416,10 @@ describe('the world and the story', () => {
 		const name = 'Sample Resident';
 		const person = sample.texts.find((t) => t.ref.type === 'character' && t.ref.id === '3' && t.field === 'name' && t.locale === 'en')?.text ?? name;
 		expect(await sent(at('sample-tale-one'))).toContain(person);
-		for (const address of ['/en/guide/world', at()]) expect(await sent(address)).not.toContain(person);
+		expect(await sent(at())).not.toContain(person);
+		// Who lives in the world stands there anyway, but not because of the article.
+		const { topics } = (await openPage('/en/guide/world')).data.content as { topics: unknown };
+		expect(JSON.stringify(topics)).not.toContain('"character"');
 	});
 	it('has nothing of an article in a search', async () => {
 		for (const query of ['first half', 'middle of the sample', '前半', 'invented world', 'sample-tale']) {

@@ -105,6 +105,7 @@
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
 			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
+			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +

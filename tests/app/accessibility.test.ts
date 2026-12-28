@@ -139,6 +139,8 @@ const ADDRESSES = [
 			'/guide/quests?giver=999',
 			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
 			'/guide/world?article=sample-tale',
+			'/guide/world?story=main',
+			'/guide/world?story=3',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
 			'/guide/quests?map=groups',
 			'/guide/quests?map=83',
