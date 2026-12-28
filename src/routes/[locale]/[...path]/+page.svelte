@@ -12,6 +12,7 @@
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import ModelView from '../../../lib/components/ModelView.svelte';
+	import OutfitView from '../../../lib/components/OutfitView.svelte';
 	import SongList from '../../../lib/components/SongList.svelte';
 	import SongPlayer from '../../../lib/components/SongPlayer.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
@@ -128,6 +129,7 @@
 	{#if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<MoodBoard {page} />
+		{#if data.figure}<OutfitView sample={!data.release} {page} />{/if}
 		<RecordBackup boards {page} />
 		<Themes groups={data.themes} {page} />
 		<RelatedPages view={data.view} {page} />

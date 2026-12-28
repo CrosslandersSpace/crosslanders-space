@@ -5,7 +5,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
-import { readModelFacts } from '../../../lib/server/assets/shown.ts';
+import { hasFigure, readModelFacts } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
@@ -72,7 +72,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (!content) error(404);
 	const model = view.id === 'I02V' && entityId !== null ? await readModelFacts(assets, entityId) : null;
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
+	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, figure, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

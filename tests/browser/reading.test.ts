@@ -85,7 +85,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await settled();
 	};
 
-	it.each(ADDRESSES)('%s can be read and used on the smallest phone, in light and dark, with large letters, and with everything open', async (address) => {
+	it.each(ADDRESSES)('%s can be read and used on the smallest phone, whatever colours the device is set to, with large letters, and with everything open', async (address) => {
 		await screen(320);
 		await media(['prefers-color-scheme', 'light']);
 		await open(address);

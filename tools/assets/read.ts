@@ -2,9 +2,11 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { indexOf, isOfFigure, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
+import { gunzipSync } from 'node:zlib';
+import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
 import { isInstrument, isScore } from '../../src/lib/contracts/songs.ts';
 import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
+import { unpack } from '../../src/lib/waystation/pack.ts';
 import { labelsOfDye } from '../../src/lib/models/labels.ts';
 
 const at = (place: number, text: string) => (bytes: Buffer) => bytes.subarray(place, place + text.length).toString('latin1') === text;
@@ -16,7 +18,8 @@ const BEGINS: Record<Media, (bytes: Buffer) => boolean> = {
 	'audio/mpeg': (bytes) => at(0, 'ID3')(bytes) || (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0),
 	'audio/mp4': at(4, 'ftyp'),
 	'audio/ogg': at(0, 'OggS'),
-	'application/json': at(0, '{')
+	'application/json': at(0, '{'),
+	'application/gzip': at(0, '\x1f\x8b')
 };
 /** What is wrong with the content of a file of a song or an instrument. */
 function problemOfContent(use: AnyLine['use'] | null, bytes: Buffer): string | null {
@@ -73,8 +76,8 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
-		if (line.use === 'skin' || line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) return [];
-		if (!isOfFigure(line) && there(line.about) === null) return [];
+		if (line.use === 'skin' || line.use === 'no_model') return [];
+		if (!isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
 	});
@@ -92,6 +95,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		else {
 			files.set(place, { from, to: place });
 			if (line.media === 'model/gltf-binary') words.add(wordsOfModel(bytes));
+			if (line.media === 'application/gzip') for (const [name, model] of unpack(gunzipSync(bytes))) if (!name.startsWith('photo-')) words.add(wordsOfModel(Buffer.from(model)));
 			if (line.media === 'application/json') words.add(bytes.toString('utf8'));
 		}
 	}

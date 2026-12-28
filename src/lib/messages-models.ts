@@ -1,4 +1,4 @@
-import type { Difference, DyePlace } from './contracts/assets.ts';
+import type { Difference, DyePlace, Form } from './contracts/assets.ts';
 
 const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
@@ -46,6 +46,11 @@ export const modelsEn = {
 	note: 'Made from the game files for this site. Surfaces, light and movement can look different in the game.',
 	invented: 'This model is invented, like all sample data.',
 	gaps: (what: string[]) => `Not shown here as in the game: ${what.join(', ')}.`,
+	form: 'Form',
+	/** 0 stands for its number. */
+	formNumber: 'Form 0',
+	stages: { sprout: 'Sprout', young: 'Young', growing: 'Growing', grown: 'Grown', young_dry: 'Young, dry', dry: 'Dry' } satisfies Record<NonNullable<Form['stage']>, string>,
+	rarities: { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' } satisfies Record<NonNullable<Form['rarity']>, string>,
 	differs: {
 		surface_marks: 'marks on the surface',
 		pattern: 'patterns',
@@ -56,13 +61,38 @@ export const modelsEn = {
 		water: 'water',
 		movement: 'movement',
 		season_colour: 'colors that change with the season',
-		painting: 'the picture in the frame',
 		marking_colour: 'the color of marks on the face',
 		pattern_place: 'the exact place of a pattern',
 		light: 'light in windows'
 	} satisfies Record<Difference, string>
 };
 export type ModelMessages = typeof modelsEn;
+/** Bytes of the script of the viewer, as it is sent. tests/browser/models.test.ts compares it with the build. */
+export const PROGRAM = 140_000;
+/** For the script of the viewer, which has no words of its own. */
+export const viewerWords = (t: ModelMessages) => ({
+	'data-loading': t.loading,
+	'data-failed': t.failed,
+	'data-no-webgl': t.noWebgl,
+	'data-ready': t.ready,
+	'data-original': t.original,
+	'data-places': JSON.stringify({
+		...Object.fromEntries((['item', 'accent', 'part-0'] as const).map((p) => [p, t.place(p)])),
+		poses: t.pose,
+		pose: t.poseNumber,
+		'pose-stand': t.stand,
+		'pose-walk': t.walk,
+		'pose-open': t.open_arms,
+		'pose-hip': t.hip,
+		'pose-peace': t.peace,
+		'pose-sit': t.sit,
+		skin: t.skin,
+		tone: t.tone,
+		form: t.form,
+		'form-number': t.formNumber,
+		...Object.fromEntries([...Object.entries(t.stages), ...Object.entries(t.rarities)].map(([key, text]) => [`form-${key}`, text]))
+	})
+});
 export const modelsJa: ModelMessages = {
 	title: '3D表示',
 	open: (bytes, program) => `3Dで表示する（約${size(bytes + program)}）`,
@@ -102,6 +132,10 @@ export const modelsJa: ModelMessages = {
 	note: 'このサイトのためにゲームファイルから作ったモデルです。質感・光・動きはゲーム内と異なることがあります。',
 	invented: 'このモデルは、ほかのサンプルデータと同じく架空のものです。',
 	gaps: (what) => `ゲーム内のとおりには表示していないもの: ${what.join('、')}`,
+	form: '形',
+	formNumber: '形0',
+	stages: { sprout: '芽', young: '若い株', growing: '成長中', grown: '成長後', young_dry: '若い株（乾いた状態）', dry: '乾いた状態' },
+	rarities: { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legendary: 'レジェンダリー', mythic: 'ミシック' },
 	differs: {
 		surface_marks: '表面の筆跡のような模様',
 		pattern: '柄',
@@ -112,7 +146,6 @@ export const modelsJa: ModelMessages = {
 		water: '水',
 		movement: '動き',
 		season_colour: '季節で変わる色',
-		painting: '額の中の絵',
 		marking_colour: '顔の模様の色',
 		pattern_place: '柄の正確な位置',
 		light: '窓の光'

@@ -1,6 +1,7 @@
-import { indexOf, placeOfFile, type AssetLine, type Media } from '../../contracts/assets.ts';
+import { indexOf, placeOfFile, type AnyLine, type Media } from '../../contracts/assets.ts';
 import { labelsOfDye } from '../../models/labels.ts';
-import { model, strip, type Block } from '../../models/make.ts';
+import { model, pose, strip, type Block } from '../../models/make.ts';
+import { pack } from '../../waystation/pack.ts';
 import type { Instrument, Score } from '../../contracts/songs.ts';
 import { sample } from '../read-model/sample.ts';
 import { SAMPLE_SOUNDS } from './sample-sounds.ts';
@@ -17,6 +18,19 @@ const LAMP: Block[] = [
 	// It stands at the front, so that front and back can be told apart.
 	{ least: [-0.05, 0.08, 0.2], most: [0.05, 0.16, 0.3], material: 1, colour: 6 }
 ];
+
+/** An invented figure of blocks: hips, chest and head are joints, each above the one before. */
+const JOINTS = [0.9, 0.35, 0.35];
+const FIGURE: Record<string, Block[]> = {
+	legs: [-1, 1].map((side) => ({ least: [side * 0.12 - 0.08, 0.12, -0.08], most: [side * 0.12 + 0.08, 0.95, 0.08], material: 0, colour: 0, joint: 0 })),
+	feet: [-1, 1].map((side) => ({ least: [side * 0.12 - 0.08, 0, -0.08], most: [side * 0.12 + 0.08, 0.12, 0.2], material: 0, colour: 0, joint: 0 })),
+	torso: [
+		{ least: [-0.22, 0.95, -0.12], most: [0.22, 1.5, 0.12], material: 0, colour: 0, joint: 1 },
+		{ least: [0.22, 1.36, -0.07], most: [0.7, 1.5, 0.07], material: 0, colour: 0, joint: 1 },
+		{ least: [-0.7, 1.36, -0.07], most: [-0.22, 1.5, 0.07], material: 0, colour: 0, joint: 1 }
+	],
+	head: [{ least: [-0.13, 1.56, -0.13], most: [0.13, 1.86, 0.13], material: 0, colour: 0, joint: 2 }]
+};
 
 /** An invented tune: a scale up and down, with a stroke on each beat. */
 const QUARTER = 480;
@@ -68,7 +82,7 @@ async function make() {
 		return { file, media, bytes: bytes.length };
 	};
 	const { bytes, triangles, box } = model(LAMP, [strip(shades(140, 96, 60)), strip(shades(250, 214, 130))]);
-	const lines: AssetLine[] = [
+	const lines: AnyLine[] = [
 		{
 			about: { type: 'item', id: '2' },
 			use: 'model',
@@ -88,6 +102,18 @@ async function make() {
 		{ about: { type: 'item', id: '1' }, use: 'instrument', ...(await keep(written(PIPE), 'application/json')), beat: false, first: ['melody', 'bass'], sounds: [] },
 		{ about: { type: 'item', id: '2' }, use: 'instrument', ...(await keep(written(STROKES), 'application/json')), beat: true, first: ['rhythm'], sounds: [{ file: sounds.file, bytes: sounds.bytes }] }
 	);
+	// The island without any thing on it.
+	const empty = await new Response(new Blob([new Uint8Array(pack(new Map()))]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+	lines.push({ about: { type: 'waystation', id: 'home' }, use: 'scenery', ...(await keep(new Uint8Array(empty), 'application/gzip')) });
+	const bend = { rest: 0, stand: 3, walk: 14 };
+	const poses = await Promise.all(
+		Object.entries(bend).map(async ([id, turn]) => ({ about: { type: 'avatar', id }, use: 'pose', ...(await keep(pose(JOINTS.map((up) => ({ up, turn }))), 'model/gltf-binary')) }) as const)
+	);
+	lines.push(...poses, { about: { type: 'avatar', id: 'skin-1' }, use: 'skin', rgb: [0.1, 0.03, 0.02] }, { about: { type: 'avatar', id: 'skin-2' }, use: 'skin', rgb: [0.6, 0.35, 0.2] });
+	for (const [part, blocks] of Object.entries(FIGURE)) {
+		const { bytes, ...measures } = model(blocks, [strip([[200, 190, 180]])], 1);
+		lines.push({ about: { type: 'avatar', id: part }, use: 'model', ...(await keep(bytes, 'model/gltf-binary')), ...measures, dye: [], skin: 0, skeleton: poses[0]!.file, covers: [part], differs: [] });
+	}
 	return { index: indexOf(lines, (ref) => labelsOfDye(sample.entities, ref)).index, files };
 }
 let made: ReturnType<typeof make> | undefined;

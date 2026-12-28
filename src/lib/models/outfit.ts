@@ -1,5 +1,5 @@
 import type { DyePlace } from '../contracts/assets.ts';
-import type { Look, Model, ModelFile, Shown } from './scene.ts';
+import type { Dyed, Look, Model, ModelFile, Person } from './scene.ts';
 
 /** Without one of these a person has a hole. */
 const NEEDED = ['head', 'torso', 'legs', 'feet'];
@@ -15,16 +15,30 @@ export function filled(worn: Model[], fills: Model[]): Model[] {
 	return all;
 }
 
+/**
+ * What of these is worn: the first that wants a part of the body has it. `null` in `covers`: there is no model.
+ * The answer has for each its place in the list of the one that is worn instead of it, or itself.
+ */
+export function wear(covers: (string[] | null)[]): (number | null)[] {
+	const on: number[] = [];
+	return covers.map((parts, i) => {
+		if (!parts) return null;
+		const instead = on.find((other) => covers[other]!.some((part) => parts.includes(part)));
+		if (instead !== undefined) return instead;
+		on.push(i);
+		return i;
+	});
+}
+
 export type Colouring = { path: string; pattern: boolean };
 /** The files that a look needs, each with the pictures of colours for its materials. null: its own. */
-export function filesOf({ things, person }: Look, find: (id: string) => Shown): { file: ModelFile; colours: Map<number, Colouring | null> }[] {
+export function filesOf({ things }: Look, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, person: Person | null): { file: ModelFile; colours: Map<number, Colouring | null> }[] {
 	const chosen = things.map(({ id, model, dyes }) => ({ shown: find(id), model: find(id).models[model]!, dyes }));
-	const fills = person ? (chosen[0]?.shown.person?.fills ?? []) : [];
 	const models = filled(
 		chosen.map((c) => c.model),
-		fills
+		person?.fills ?? []
 	);
-	const hat = person !== undefined && models.some((m) => m.covers.includes('hat'));
+	const hat = person !== null && models.some((m) => m.covers.includes('hat'));
 	return models.map((model, i) => {
 		const file = (hat && model.withHat) || model;
 		// The chosen ones come first, in their order.

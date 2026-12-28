@@ -5,7 +5,11 @@ import type { EntityRef } from './web.ts';
  * Files made from the game for this site: pictures, models and sounds. A file is named by its content, so it never
  * changes. The makers write one line for each into `assets.jsonl`; the pages read an index that is made from it.
  */
-export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'painting', 'marking_colour', 'pattern_place', 'light'] as const;
+export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'marking_colour', 'pattern_place', 'light'] as const;
+/** Of a plant in a pot. `rarity` only of a grown one. */
+export const STAGES = ['sprout', 'young', 'growing', 'grown', 'young_dry', 'dry'] as const;
+export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const;
+export type Form = { stage: (typeof STAGES)[number] | null; rarity: (typeof RARITIES)[number] | null };
 /** In what a model is known to look other than in the game. */
 export type Difference = (typeof DIFFERENCES)[number];
 export type Point = [x: number, y: number, z: number];
@@ -42,8 +46,9 @@ export type ModelLine = File & {
 	pattern?: number[];
 	/** Other forms of the same thing: 2, 3 … The one without a number is the thing itself. */
 	variant?: number;
-	/** `unfinished`: a part of it is not known, and it is not shown. */
-	state?: 'made' | 'unfinished';
+	stage?: NonNullable<Form['stage']>;
+	rarity?: NonNullable<Form['rarity']>;
+	state?: 'made';
 };
 /** Why a thing has no model. */
 export type NoModelLine = { about: EntityRef; use: 'no_model'; reason: string };
@@ -79,11 +84,16 @@ export type SongLine = ScoreLine | SoundsLine | InstrumentLine;
 export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine | SongLine;
 /** A layer for the face, in the place of `ModelLine.marking`. */
 export type MarkingLine = Omit<File, 'about'> & { about: OfFigure; use: 'marking'; media: 'image/png'; width: number; height: number };
-export type AnyLine = AssetLine | AvatarLine | NoModelLine | BodyLine;
+/** Of the front page: `scenery` is a pack of all its models, `still` a picture of a view of it. `about.id` names the view. */
+export type WaystationLine = Omit<File, 'about'> & { about: { type: 'waystation'; id: string } } & (
+		| { use: 'scenery'; media: 'application/gzip' }
+		| { use: 'still'; media: 'image/webp'; width: number; height: number }
+	);
+export type AnyLine = AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
-const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'application/json': 'json' } as const satisfies Record<AssetLine['media'], string>;
+const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'application/json': 'json', 'application/gzip': 'gz' } as const satisfies Record<AssetLine['media'] | WaystationLine['media'], string>;
 export type Media = keyof typeof ENDINGS;
 const MEDIA: Record<AssetLine['use'], readonly Media[]> = {
 	model: ['model/gltf-binary'],
@@ -110,6 +120,13 @@ const isPoint = (value: unknown) => Array.isArray(value) && value.length === 3 &
 type Raw = Record<string, unknown>;
 
 export type BodyLine = Omit<ModelLine, 'about'> & { about: OfFigure };
+export const isOfWaystation = (line: AnyLine): line is WaystationLine => line.about.type === 'waystation';
+function problemOfWaystation(l: Raw, about: Raw): string | null {
+	if (about.type !== 'waystation' || !/^[a-z]{1,20}$/.test(String(about.id))) return 'about';
+	if (!isFile(l)) return 'file';
+	if (l.media !== (l.use === 'scenery' ? 'application/gzip' : 'image/webp')) return 'media';
+	return l.use === 'scenery' || (isCount(l.width, 4096) && isCount(l.height, 4096)) ? null : 'size';
+}
 export const isOfFigure = (line: AnyLine): line is AvatarLine | BodyLine => line.about.type === 'avatar';
 function problemOfAvatar(l: Raw, about: Raw): string | null {
 	if (about.type !== 'avatar' || !/^[a-z0-9_-]{1,40}$/.test(String(about.id))) return 'about';
@@ -134,6 +151,7 @@ export function problemOfLine(line: unknown): string | null {
 	const about = (l.about ?? {}) as Raw;
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
+	if (l.use === 'scenery' || l.use === 'still') return problemOfWaystation(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
@@ -154,7 +172,9 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.skin !== undefined && l.skin !== null && !isMaterial(l.skin)) return 'skin';
 	if (l.pattern !== undefined && !(Array.isArray(l.pattern) && l.pattern.every(isMaterial))) return 'pattern';
 	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
-	if (l.state !== undefined && l.state !== 'made' && l.state !== 'unfinished') return 'state';
+	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
+	if (l.rarity !== undefined && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
+	if (l.state !== undefined && l.state !== 'made') return 'state';
 	if (l.marking !== undefined && !isMaterial(l.marking)) return 'marking';
 	const hat = l.with_hat as Raw | undefined;
 	if (hat && !(isFile(hat) && isDye(hat.dye))) return 'with_hat';
@@ -177,18 +197,27 @@ export type AssetIndex = {
 	markings: { id: string; file: string }[];
 	/** Worn where nothing else is, the better ones first: what everybody has at the start, the bare body, heads. */
 	fills: (ModelLine | BodyLine)[];
+	/** The front page. Its stills by view, the smaller ones first. */
+	waystation: { scenery: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
 };
-export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [] };
+export type Still = { file: string; width: number; height: number };
+export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [] };
+	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
-		if (line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) continue;
+		if (line.use === 'no_model') continue;
 		// A word of the makers. The pages go by what it covers.
 		if (line.use === 'model') delete line.slot;
+		if (isOfWaystation(line)) {
+			const { file, bytes } = line;
+			if (line.use === 'scenery') index.waystation.scenery = { file, bytes };
+			else (index.waystation.stills[line.about.id] ??= []).push({ file, width: line.width, height: line.height });
+			continue;
+		}
 		if (isOfFigure(line)) {
 			const { id } = line.about;
 			if (line.use === 'pose') index.poses.push({ id, file: line.file, bytes: line.bytes });
@@ -211,6 +240,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		else if (line.use === 'picture') (index.pictures[key] ??= []).push(line);
 	}
 	for (const forms of Object.values(index.models)) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));
+	for (const some of Object.values(index.waystation.stills)) some.sort((a, b) => a.width - b.width);
 	index.fills.push(...bodies);
 	return { index, leftOut };
 }

@@ -5,7 +5,8 @@
 const POLICY = {
 	'default-src': "'none'",
 	'style-src': "'self'",
-	'img-src': 'data:',
+	// The place that stands behind a page.
+	'img-src': "'self' data:",
 	'form-action': "'self'",
 	'base-uri': "'none'",
 	'frame-ancestors': "'none'"
@@ -17,11 +18,13 @@ const POLICY = {
  * for the same and for what is known about all items, and the search of the items for all of its results.
  */
 const OWN_RECORDS: Record<string, Record<string, string>> = {
+	// The living scene over the picture. It unpacks the colours of its models into addresses of the page itself.
+	home: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	I01V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	// The model and its colours, which the viewer unpacks into addresses of the page itself.
+	// Models and their colours, which the viewer unpacks into addresses of the page itself. Also on I04V.
 	I02V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	I04V: { 'script-src': "'self'", 'connect-src': "'self'" },
+	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	G07: { 'script-src': "'self'" }
 };
 

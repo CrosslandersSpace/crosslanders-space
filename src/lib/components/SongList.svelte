@@ -162,7 +162,7 @@
 		height: 3.25rem;
 		border: 0;
 		border-radius: 50%;
-		background: var(--link);
+		background: var(--go);
 		cursor: pointer;
 	}
 	.hear button[hidden] {
@@ -170,7 +170,7 @@
 	}
 	.hear svg {
 		width: 1.75rem;
-		fill: var(--page);
+		fill: var(--on-dark);
 	}
 	.stop,
 	.hear button:global([data-playing='true']) .go {
