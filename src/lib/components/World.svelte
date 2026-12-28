@@ -136,7 +136,7 @@
 		if (show === 'ways')
 			return {
 				pieces: say(m.world.waysHi, language),
-				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], small: p.line[language] })),
+				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], sign: p.id })),
 				back: here
 			};
 		if (show === 'more') {
@@ -164,8 +164,10 @@
 <GameScreen form="talk" {title} {back}>
 	{#key content}
 		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
-			{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
-			<TalkChoices label={m.choices} choices={step.choices} />
+			{#snippet children(end)}
+				{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
+				<TalkChoices label={m.choices} choices={step.choices} {end} />
+			{/snippet}
 		</Talk>
 	{/key}
 </GameScreen>

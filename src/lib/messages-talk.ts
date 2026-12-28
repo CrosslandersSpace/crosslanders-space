@@ -11,7 +11,7 @@ export const talkEn = {
 	maybe: 'perhaps',
 	world: {
 		ways: 'Where do I find …?',
-		waysHi: 'This Waystation has a place for everything. Where shall I take you?',
+		waysHi: 'Where shall I take you?',
 		more: 'Ask something else',
 		moreHi: 'Of course. What is it about?',
 		deeper: 'Tell me more',
@@ -41,6 +41,7 @@ export const talkEn = {
 		/** Who speaks if the game names nobody. */
 		nobody: 'Quest',
 		nothing: 'The game has no words of its own about this quest. Here is what there is to do.',
+		little: 'I have little to tell about this quest yet.',
 		unknown: 'What the game says about this quest is not known yet.',
 		about: (name: string) => `Who is ${name}?`,
 		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' },
@@ -80,7 +81,7 @@ export const talkJa: typeof talkEn = {
 	maybe: 'たぶん',
 	world: {
 		ways: 'どこに何がありますか？',
-		waysHi: 'ここには、いろいろな場所がありますよ。どちらへご案内しましょう？',
+		waysHi: 'どちらへご案内しましょう？',
 		more: 'ほかのことを聞く',
 		moreHi: 'もちろん。何のお話にしましょう？',
 		deeper: 'もっと詳しく',
@@ -109,9 +110,10 @@ export const talkJa: typeof talkEn = {
 	quest: {
 		nobody: 'クエスト',
 		nothing: 'このクエストには、ゲーム内の説明文がありません。やることは下にまとめました。',
+		little: 'このクエストについて、お話しできることはまだ少ないのです。',
 		unknown: 'このクエストの説明文は、まだわかっていません。',
 		about: (name) => `${name}について`,
-		tabs: { todo: 'やること', get: 'もらえるもの', links: '前後のクエスト' },
+		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' },
 		noTodo: 'やることはわかっていません。',
 		noGet: 'もらえるものは見つかっていません。',
 		noLinks: 'ほかのクエストとのつながりは見つかっていません。'

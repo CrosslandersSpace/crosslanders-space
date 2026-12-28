@@ -67,7 +67,7 @@
 		const text = page.textOf(entity, 'description');
 		if (template) return sayHint(template, page.locale, true);
 		if (text) return say(text.text, text.fallback ?? page.locale, { quote: true });
-		return say(entity.withheld?.includes('description') ? q.unknown : q.nothing, language);
+		return say(entity.withheld?.includes('description') ? q.unknown : entity.objectives.length > 0 ? q.nothing : q.little, language);
 	});
 	const choices = $derived.by((): Choice[] => [
 		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers, go: true }] : []),
@@ -229,6 +229,6 @@
 <TalkScripts />
 <GameScreen form="talk" {title} titleIn={name && !name.ours ? (name.fallback ?? page.locale) : undefined} {back}>
 	<Talk who={giver?.text ?? q.nobody} whoIn={giver && !giver.ours ? (giver.fallback ?? page.locale) : undefined} heading={name && { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) }} {pieces} {face} {doubts} {below} {page}>
-		<TalkChoices label={m.talk.choices} {choices} />
+		{#snippet children(end)}<TalkChoices label={m.talk.choices} {choices} {end} />{/snippet}
 	</Talk>
 </GameScreen>

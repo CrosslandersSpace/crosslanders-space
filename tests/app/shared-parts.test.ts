@@ -157,7 +157,7 @@ describe('the page of a quest', () => {
 	});
 	it('says in one sentence what has no confirmed information, and what a reward listed twice is', () => {
 		const none = words(quest([]));
-		expect(none).toContain(m.talk.quest.nothing);
+		expect(none).toContain(m.talk.quest.little);
 		expect(none).toContain(m.questMap.noneInFiles([m.objectives, m.completion, m.rewards].join(', ')));
 		const text = words(quest(all, [[entry('1'), entry('1')]]));
 		expect(text).toContain(m.talk.quest.nothing);
