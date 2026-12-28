@@ -1,7 +1,7 @@
 import type { NameIndex } from '../lib/contracts/names.ts';
 import type { PieceIndex } from '../lib/contracts/pieces.ts';
 import { cleanName, newBoard, type Board } from '../lib/boards/model.ts';
-import { dress, dyed, ofBoard, ofLook, putOn, takeOff, toThings, wornOf, type Worn } from '../lib/boards/outfit.ts';
+import { dress, dyed, ofBoard, ofLook, putOn, takeOff, toThings, wornOf, type Worn, rankOf } from '../lib/boards/outfit.ts';
 import { fashionMessagesOf } from '../lib/messages-fashion.ts';
 import { messagesOf } from '../lib/messages-records.ts';
 import { readLook, START_PERSON, writeLook, type Look, type Wardrobe } from '../lib/models/scene.ts';
@@ -128,8 +128,8 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 		const order = [...all.filter((t) => coversOf(t.ref.id)), ...all.filter((t) => !coversOf(t.ref.id))];
 		for (const i of parts) clothes.set(i, order.filter((t) => t.categories.includes(i)));
 		clothes.set('other', order.filter((t) => coversOf(t.ref.id) && !t.categories.some((c) => parts.includes(c))));
-		const seen = (some: Thing[]) => Number(some.some((t) => coversOf(t.ref.id)));
-		clothes = new Map([...clothes].filter(([, some]) => some.length > 0).sort(([, a], [, b]) => seen(b) - seen(a)));
+		const rank = new Map([...clothes].map(([key, some]) => [key, key === 'other' ? 99 : rankOf(some.flatMap((t) => (coversOf(t.ref.id) ? [coversOf(t.ref.id)!] : [])))]));
+		clothes = new Map([...clothes].filter(([, some]) => some.length > 0).sort(([a], [b]) => rank.get(a)! - rank.get(b)!));
 	}
 	function drawParts() {
 		const nameOfPart = (key: number | 'other') => {
@@ -155,6 +155,13 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 			)
 		);
 		row.scrollLeft = at;
+		// The pressed one is always seen, with a bit of its neighbours.
+		const pressed = row.querySelector<HTMLElement>('[aria-pressed="true"]');
+		if (pressed) {
+			const [own, all] = [pressed.getBoundingClientRect(), row.getBoundingClientRect()];
+			if (own.left < all.left + 40) row.scrollLeft += own.left - all.left - 40;
+			else if (own.right > all.right - 40) row.scrollLeft += own.right - all.right + 40;
+		}
 		if (active?.startsWith('part-')) document.getElementById(active)?.focus();
 	}
 	function drawThings() {
