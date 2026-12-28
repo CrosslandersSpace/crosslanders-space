@@ -20,6 +20,7 @@ import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { BETWEEN_WORDS } from '../../src/lib/server/read-model/search.ts';
 import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
@@ -771,6 +772,28 @@ describe('the searches', () => {
 	it('give the same pages of the sample in every language', async () => {
 		expect(await compareSearches(smallSample('1.0'), LOCALES)).toBeGreaterThan(500);
 	}, 180_000);
+	it('know the beginning of a word after each sign that stands between words, and after no other', async () => {
+		const signs = [...BETWEEN_WORDS, ' ', '#', '_', '%', '\\', '^', '|', '*', '$', '{', '='];
+		const names = [...signs.map((sign, i) => [`Night${sign}Mill ${i}`, `ab ${sign}mill`][i % 2]!), 'Mill', 'Windmill', 'Mill-Night', 'Old-Night Mill', 'Mill(Night)-Mill'];
+		const item = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		const projection: WebProjection = {
+			...smallSample('1.0'),
+			entities: [...sample.entities, ...names.map((_, i): WebItem => ({ ...item, id: String(5000 + i), systems: undefined, seenInGame: undefined }))],
+			texts: [...sample.texts, ...names.map((text, i) => ({ ref: { type: 'item' as const, id: String(5000 + i) }, part: null, field: 'name' as const, locale: 'en' as const, text }))]
+		};
+		const id = await publish(projection);
+		for (const q of ['mill', 'm', 'night', 'night mill', 'night-mill', 'night (mill', '-mill', '(', ' mill', 'i'])
+			for (let page = 1; page < 9; page++) {
+				const address = `/en/items?q=${encodeURIComponent(q)}`;
+				const wanted = await open(memory(projection), pageOf(address, page, 'sample')).catch((e: Refusal) => e.status);
+				const found = await open(store(), pageOf(address, page, id)).catch((e: Refusal) => e.status);
+				if (typeof wanted === 'number' || typeof found === 'number') {
+					expect([q, page, found]).toEqual([q, page, wanted]);
+					break;
+				}
+				expect({ ...found.content, release: '' }, `${q} ${page}`).toEqual({ ...wanted.content, release: '' });
+			}
+	});
 	it('give the same pages of names that are there in some languages only, or in none', async () => {
 		expect(await compareSearches(patchy, ['en', 'ja', 'de', 'ko', 'tr'])).toBeGreaterThan(100);
 	}, 120_000);
