@@ -36,6 +36,8 @@ describe('what is counted', () => {
 		['/en/items?category=rarity%3Ax', 'searches'],
 		['/en/items?q=&method=craft', 'searches'],
 		['/en/items?side=wall', 'searches'],
+		['/en/items?dye=stated', 'searches'],
+		['/en/items?order=name', 'searches'],
 		// Nothing was searched for.
 		['/en/search', null],
 		['/en/search?q=&type=', null],

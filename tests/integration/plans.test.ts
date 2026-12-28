@@ -100,6 +100,7 @@ describe('a large release', () => {
 			const found = await plans(async ({ search }) => {
 				const query = { types: SEARCH_TYPES, text: 'lamp', categories: [], method: null, locale, offset: 0, limit: 50 };
 				expect((await search.find(query)).total).toBeGreaterThan(1000);
+				expect((await search.find({ ...query, order: 'name' })).total).toBeGreaterThan(1000);
 			});
 			expect(wholeTables(found), outline(found)).toEqual([]);
 			// In the order of the entities, with all that is compared.
