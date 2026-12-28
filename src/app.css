@@ -267,12 +267,13 @@ footer {
 	pointer-events: none;
 }
 @media (max-width: 60rem) {
-	.shell:has([data-room]) > header > .search {
+	.shell:has([data-room]) > header > :is(.search, .records-link) {
 		display: none;
 	}
 }
+/* The navigation around it says to a screen reader what the button is for. */
 @media (max-width: 24rem) {
-	.shell:has([data-room]) > header > .records-link {
+	.shell:has([data-room]) > header summary .word {
 		display: none;
 	}
 }

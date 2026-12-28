@@ -79,7 +79,7 @@
 		<h2 id="fashion-saving">{f.save}</h2>
 		<p data-part="no-store" hidden>{f.noStore}</p>
 		<div data-part="store" hidden>
-			<button type="button" data-part="save-again" hidden></button>
+			<button type="button" data-part="save-again" hidden>{f.save}</button>
 			<form data-part="save-new" autocomplete="off">
 				<label for="fashion-name">{f.name}</label>
 				<input id="fashion-name" data-part="name" maxlength={MAX_NAME} />
@@ -293,6 +293,11 @@
 		margin: 0;
 		content-visibility: auto;
 		contain-intrinsic-size: auto 8rem;
+	}
+	/* Words in place of things. */
+	.things :global(li:not(:has(> button))) {
+		grid-column: 1 / -1;
+		contain-intrinsic-size: auto 2rem;
 	}
 	.things :global(li > button) {
 		display: grid;
