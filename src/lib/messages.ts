@@ -14,6 +14,7 @@ import { firstStepsEn, firstStepsJa } from './messages-first-steps.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
+import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
@@ -84,6 +85,8 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	about: aboutEn,
+	screen: screenEn,
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
@@ -493,6 +496,8 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	about: aboutJa,
+	screen: screenJa,
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,

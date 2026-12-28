@@ -1,0 +1,62 @@
+import type { ItemKind } from './contracts/web.ts';
+
+/** Words of the screens of the game form: panels, tabs, and the one place for what is not known. */
+export const aboutEn = {
+	title: 'About the information on this page',
+	/** Beside a value that is not proven. The reason stands at the end of the page. */
+	perhaps: 'probably',
+	/** Beside a value of which there are two. */
+	differs: 'sources differ',
+	/** What our own words are. */
+	basis: 'Read from the files of the game.'
+};
+export const aboutJa: typeof aboutEn = {
+	title: 'このページの情報について',
+	perhaps: 'たぶん',
+	differs: '食い違いあり',
+	basis: 'ゲームデータから読み取った内容です。'
+};
+
+export const screenEn = {
+	list: 'Choose an item',
+	thing: 'How it looks',
+	facts: 'About the item',
+	/** One step back, to the list. */
+	toList: 'List',
+	tabs: { label: 'More about it', get: 'Get it', use: 'Use it', place: 'Decorate', wear: 'Wear it', about: 'Details' },
+	/** Of clothes there is no placing, and of materials neither. */
+	noWay: 'How to get it is not known yet.',
+	noUse: 'What it is for is not known yet.',
+	/** Only the kind of a way is known. */
+	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
+	kinds: 'What kind',
+	narrow: 'More choices',
+	dyeable: 'Can be dyed',
+	/** Another thing with the same name. */
+	other: (n: number) => `No. ${n} of this name`,
+	twins: (n: number) => (n === 1 ? 'One more has the same name' : `${n} more have the same name`),
+	series: 'Belongs to',
+	aboutList: 'About this list',
+	board: 'Plan with it'
+};
+export const screenJa: typeof screenEn = {
+	list: 'アイテムを選ぶ',
+	thing: '見た目',
+	facts: 'このアイテムについて',
+	toList: '一覧',
+	tabs: { label: 'もっと見る', get: '手に入れる', use: '使いみち', place: '飾る', wear: '着る', about: 'くわしく' },
+	noWay: '入手方法はまだわかっていません。',
+	noUse: '使いみちはまだわかっていません。',
+	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
+	kinds: '種類',
+	narrow: 'しぼりこむ',
+	dyeable: '染色できる',
+	other: (n) => `同じ名前の${n}つ目`,
+	twins: (n) => `同じ名前のものがほかに${n}つあります`,
+	series: '仲間',
+	aboutList: 'この一覧について',
+	board: 'これで計画する'
+};
+/** Things that one puts somewhere, and things that one wears: the third tab has their word. */
+export const PLACED: readonly ItemKind[] = ['furniture', 'building', 'dye'];
+export const WORN: readonly ItemKind[] = ['clothes'];
