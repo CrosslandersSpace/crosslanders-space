@@ -43,7 +43,11 @@ export async function readWardrobe(assets: AssetSource): Promise<Wardrobe | null
 	const person = personFor({ skeleton, about: { type: 'item', id: '' } }, index);
 	if (!person) return null;
 	const worn = Object.entries(index.models).flatMap(([key, [line]]) => (line!.skeleton === skeleton ? [[key.slice('item|'.length), modelOf(line!, () => [])] as const] : []));
-	return { person, models: Object.fromEntries(worn), dyes: Object.fromEntries(index.dyes.map((d) => [d.id, dyedWith(d)])) };
+	const pictures = worn.flatMap(([id]) => {
+		const smallest = [...(index.pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width)[0];
+		return smallest ? [[id, assetPath(smallest)] as const] : [];
+	});
+	return { person, models: Object.fromEntries(worn), dyes: Object.fromEntries(index.dyes.map((d) => [d.id, dyedWith(d)])), pictures: Object.fromEntries(pictures) };
 }
 
 /** What the page of an item says before anybody asks for the model. null: there is none, and the page says nothing. */

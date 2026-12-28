@@ -13,6 +13,7 @@
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ItemTop from '../../../lib/components/ItemTop.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
+	import FashionPlace from '../../../lib/components/FashionPlace.svelte';
 	import OutfitView from '../../../lib/components/OutfitView.svelte';
 	import SongList from '../../../lib/components/SongList.svelte';
 	import SongPlayer from '../../../lib/components/SongPlayer.svelte';
@@ -116,7 +117,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
+	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
 
 <!-- On the page of a person the levels stand before what other pages say. -->
@@ -129,9 +130,13 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
-	{#if data.view.id === 'I04V'}
+	{#if !data.fashion && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
+	{#if data.fashion}
+		<FashionPlace sample={!data.release} {page} />
+	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->
+		{#if data.figure}<p class="links"><a href="{here}?for=outfit">{m.fashion.title}: {m.fashion.enter}</a></p>{/if}
 		<MoodBoard {page} />
 		{#if data.figure}<OutfitView sample={!data.release} {page} />{/if}
 		<RecordBackup boards {page} />

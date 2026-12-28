@@ -72,7 +72,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const pictures = view.id === 'I02V' && entityId !== null ? await readPictures(assets, [entityId], 1024) : content.kind === 'search' ? await readPictures(assets, content.results.map((r) => r.ref.id), 400) : {};
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
+	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, pictures, figure, hearable, allHearable, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, figure, fashion, hearable, allHearable, release, outage: null };
 };

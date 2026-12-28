@@ -30,7 +30,7 @@ export const TALK: Record<PlaceId, Talk> = {
 				ask: { ja: '精霊って何者？', en: 'What are spirits?' },
 				answer: {
 					ja: 'この地をさまよう、不思議な存在です。困っている精霊は、薬・音楽・ダンスなどで助けられます。怒りをぶつけたいだけの「荒ぶる精霊」もいて、できるのは音楽で気をそらすことくらいです。',
-					en: 'Mysterious beings that wander this land. One in trouble can be helped, with a potion, music or a dance for example. A Raging Spirit only wants to vent its anger; about all you can do is distract it with music.'
+					en: 'Mysterious beings that wander this land. One in trouble can be helped, with a potion, music or a dance for example. Raging Spirits are simply angry: music can draw their attention away, and not much more can be done.'
 				}
 			},
 			{
@@ -121,7 +121,7 @@ export const TALK: Record<PlaceId, Talk> = {
 	fashion: {
 		who: { ja: '洋服のクマ', en: 'Clothing Bear' },
 		hi: { ja: '組み合わせも、染め色も。買う前に着てみよう。', en: 'Outfits and dyes: try them on before you buy.' },
-		doors: [{ path: 'items/studio', words: { ja: '着せかえてみる', en: 'Try outfits on' } }]
+		doors: [{ path: 'items/studio?for=outfit', words: { ja: '着せかえてみる', en: 'Try outfits on' } }]
 	},
 	photos: {
 		who: { ja: '絵描きのクマ', en: 'Painter Bear' },
