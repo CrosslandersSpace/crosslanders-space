@@ -7,7 +7,7 @@
  * only be 10 or 60 seconds. The short one ends a burst, which is what takes the store from the others, and lets
  * a reader go on soon.
  *
- * - `lists`: all names, and all results of a search, for the scripts. A page asks for one of them at most once.
+ * - `lists`: all names, all results of a search, and what a board says about all items, for the scripts. A page asks for one of them at most once, that of the boards for the names and, if the reader opens a part of it, for the last.
  * - `searches`: a page of the results of a search. It has a count of its own, or a reader who searches a lot
  *   would lose the names, and the other way round.
  *

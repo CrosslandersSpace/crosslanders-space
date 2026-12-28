@@ -54,6 +54,23 @@ describe('G08 homes and building', () => {
 			for (const id of ['108', '112']) expect(words(await openMain(`/${locale}/items/${id}`))).not.toContain(backlinks.building);
 		}
 	});
+	it('leads from a theme to its things, by what the release calls it, and to what it can be planned with', async () => {
+		for (const locale of ['en', 'ja'] as const) {
+			const page = await openMain(`/${locale}/guide/living`);
+			const nav = elements(page, 'nav').find((n) => n.attributes['aria-labelledby'] === 'themes')!;
+			const links = elements(nav, 'a');
+			expect(links.length).toBeGreaterThan(0);
+			for (const link of links) {
+				expect(link.attributes.href).toMatch(new RegExp(`^/${locale}/items\\?category=decor_(category|style|utility|size)%3A[^&]+#found$`));
+				// It finds something: a theme is never a word of ours.
+				const found = await openMain(link.attributes.href!.split('#')[0]!);
+				expect(hrefs(found).some((h) => new RegExp(`^/${locale}/items/\\d+`).test(h)), link.attributes.href).toBe(true);
+			}
+			expect(hrefs(page)).toContain(`/${locale}/items/studio`);
+		}
+		// Only there: another list of the guide has none.
+		expect(words(await openMain('/en/guide/crafting'))).not.toContain(m.boards.themes);
+	});
 	it('G08-T: a number of the game files says what it is of, and is no limit on a plot', async () => {
 		const houses = await openMain('/en/guide/living?list=houses');
 		expect(words(houses)).toContain(`${m.systems.houseNumber}: 2`);

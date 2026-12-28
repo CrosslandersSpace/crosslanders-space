@@ -23,7 +23,10 @@
 		['G11', 'G12'],
 		['G12', 'G05'],
 		['G13', 'G15'],
-		['I01V', 'I03V']
+		['G08', 'I04V'],
+		['I01V', 'I03V'],
+		['I01V', 'I04V'],
+		['I03V', 'I04V']
 	];
 	const related = $derived(PAIRS.flatMap(([a, b]) => (a === view.id ? viewById(b) : b === view.id ? viewById(a) : [])));
 	const m = $derived(page.m);

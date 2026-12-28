@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
 	import BackLink from '../../../lib/components/BackLink.svelte';
+	import BoardPanel from '../../../lib/components/BoardPanel.svelte';
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
@@ -10,6 +11,7 @@
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
+	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
@@ -26,6 +28,7 @@
 	import SectionList from '../../../lib/components/SectionList.svelte';
 	import Sections from '../../../lib/components/Sections.svelte';
 	import TargetLink from '../../../lib/components/TargetLink.svelte';
+	import Themes from '../../../lib/components/Themes.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { joinShops } from '../../../lib/display.ts';
 	import { backTo, readBack } from '../../../lib/back.ts';
@@ -109,12 +112,18 @@
 {#snippet levels()}
 	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
 {/snippet}
-{#if noted || data.view.id === 'I03V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
+{#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
 	<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>
-	{#if content.kind === 'not_connected'}
+	{#if data.view.id === 'I04V'}
+		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
+		<MoodBoard {page} />
+		<RecordBackup boards {page} />
+		<Themes groups={data.themes} {page} />
+		<RelatedPages view={data.view} {page} />
+	{:else if content.kind === 'not_connected'}
 		<p>{m.notConnected}</p>
 	{:else}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
@@ -125,6 +134,7 @@
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
+			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
 			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
@@ -156,6 +166,7 @@
 					{page}
 				/>
 			{/if}
+			<Themes groups={data.themes} {page} />
 			{#if filter}<ListFilter {filter} {list} {here} {page} />{/if}
 			{#if content.kind === 'section'}
 				<SectionList {content} {page} />

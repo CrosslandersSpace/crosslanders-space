@@ -25,9 +25,9 @@ describe('the headers of every page', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				['I01V', 'I03V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : ['I02V', 'G07'].includes(id) ? ["script-src 'self'"] : []
+				['I01V', 'I03V', 'I04V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : ['I02V', 'G07'].includes(id) ? ["script-src 'self'"] : []
 			);
-		for (const other of ['start', 'home', 'search', 'names', 'found', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
+		for (const other of ['start', 'home', 'search', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});
 
 	it('replace what a page has set itself', () => {

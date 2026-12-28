@@ -8,7 +8,7 @@ type Asked = { route: string | null; params: Partial<Record<string, string>>; ur
 /** Which count a request is on. null: none, as almost every page: lists without conditions, records, articles. */
 export function limitedAs({ route, params, url }: Asked): Limited | null {
 	if (!isLocale(params.locale)) return null;
-	if (route === '/[locale]/names' || route === '/[locale]/found') return 'lists';
+	if (route === '/[locale]/names' || route === '/[locale]/found' || route === '/[locale]/pieces') return 'lists';
 	// An empty value is what an untouched field sends.
 	const has = (...names: string[]) => names.some((name) => url.searchParams.getAll(name).some((value) => value !== ''));
 	if (route === '/[locale]/search') return has('q', 'type') ? 'searches' : null;

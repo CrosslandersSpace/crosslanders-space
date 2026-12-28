@@ -12,14 +12,15 @@ const POLICY = {
 };
 
 /**
- * Pages where the reader can note something. Their script is a file of this site. Two of them
- * may also ask for something, and only this site: the page of all records for the list of all names, and the search
- * of the items for all of its results.
+ * Pages where the reader can note something or has boards. Their script is a file of this site. Three of them
+ * may also ask for something, and only this site: the page of all records for the list of all names, that of the boards
+ * for the same and for what is known about all items, and the search of the items for all of its results.
  */
 const OWN_RECORDS: Record<string, Record<string, string>> = {
 	I01V: { 'script-src': "'self'", 'connect-src': "'self'" },
 	I02V: { 'script-src': "'self'" },
 	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
+	I04V: { 'script-src': "'self'", 'connect-src': "'self'" },
 	G07: { 'script-src': "'self'" }
 };
 

@@ -67,6 +67,7 @@ p,
 a {
 	color: var(--link);
 }
+textarea:focus-visible,
 :is(a, summary, input, select, button):focus-visible {
 	outline: 3px solid var(--link);
 	outline-offset: 2px;
@@ -227,7 +228,7 @@ td {
 	gap: 0.25rem;
 	max-width: 30rem;
 }
-.search :is(input, select, button) {
+.search :is(input, select, button, textarea) {
 	font: inherit;
 	width: 100%;
 	min-width: 0;
@@ -434,5 +435,37 @@ article li {
 	flex-wrap: wrap;
 	align-items: center;
 	column-gap: 1rem;
+	color: var(--quiet);
+}
+/* The things of a board, beside each other where there is room. The order of the reader is the order of the page. */
+.board {
+	list-style-type: '';
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: 0.75rem;
+}
+.board > li {
+	display: grid;
+	grid-template-columns: 4.5rem 1fr;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 0.5rem;
+}
+.board > li > * {
+	min-width: 0;
+}
+/* Where a picture belongs once there is one. */
+.picture {
+	display: grid;
+	place-items: center;
+	align-self: start;
+	aspect-ratio: 1;
+	border: 1px dashed var(--control);
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+	text-align: center;
 	color: var(--quiet);
 }

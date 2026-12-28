@@ -40,7 +40,7 @@ describe('one state has one wording', () => {
 			notNone: 'notNone'
 		} as const;
 		// Sentences of their own; the tests below look at them. A class without a known group is no state.
-		const others = ['outage.', 'systems.meaning.', 'systems.groups.', 'systems.disputed', 'questMap.', 'backlinks.', 'records.problem.'];
+		const others = ['outage.', 'systems.meaning.', 'systems.groups.', 'systems.disputed', 'questMap.', 'backlinks.', 'records.problem.', 'boards.problem.'];
 		let seen = 0;
 		for (const { key, name, en, ja } of texts) {
 			if (!Object.hasOwn(words, name) || others.some((o) => key.startsWith(o))) continue;
