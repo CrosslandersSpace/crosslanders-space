@@ -109,9 +109,13 @@
 			padding-inline: 0.75rem;
 			font-size: 0.9375rem;
 		}
+		/* Four in a row. */
+		li:has(> .sign) {
+			flex: 0 0 calc(25% - 0.375rem);
+		}
 		.sign {
-			width: 5.25rem;
-			padding-inline: 0.15rem;
+			width: 100%;
+			padding-inline: 0.1rem;
 			font-size: 0.8125rem;
 		}
 	}

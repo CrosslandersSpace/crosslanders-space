@@ -179,6 +179,12 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all[i - 1].bottom > r.top + 1 && bad.push('on each other'));
 					if (talk.querySelector('.says').getBoundingClientRect().height < 55) bad.push('hardly any room to read');
 					for (const e of talk.querySelectorAll('.choices a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
+					// The sign and what it opens: the same press closes it.
+					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
+					const sign = talk.querySelector('[data-about] > summary').getBoundingClientRect();
+					if (sheet && (sheet.top < head - 1 || sheet.bottom > sign.top || sheet.left < 0 || sheet.right > innerWidth)) bad.push('sheet ' + [head, sheet.top, sheet.bottom, sign.top].map(Math.round));
+					// Who speaks is seen down to the feet, and the bubble points there.
+					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && talk.getBoundingClientRect().top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.5)) bad.push('covers who speaks: ' + Math.round(talk.getBoundingClientRect().top));
 					if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 					if (innerWidth > 1000 && document.documentElement.scrollHeight > innerHeight) bad.push('the page scrolls');
 					return [...new Set(bad)];

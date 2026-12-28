@@ -68,7 +68,7 @@
 		position: absolute;
 		z-index: 1;
 		inset: auto 0 3.75rem;
-		max-height: min(24rem, 60svh);
+		max-height: min(24rem, 100svh - var(--above) - var(--place-top) - 6rem);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;

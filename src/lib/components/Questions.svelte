@@ -72,12 +72,13 @@
 <GameScreen form="talk" {title} {back}>
 	<Talk who={TALK.questions.who[language]} pieces={step.pieces} heading={step.asked ? { words: step.asked.title, lang: step.asked.lang } : null} doubts={[...(content.sample ? [page.m.articles.sample] : []), ...(step.doubts ?? [])]} about={sources} {page}>
 		{#snippet children(end)}
-			<TalkChoices id={content.place.text ? 'found' : undefined} label={m.choices} choices={step.choices} {end} />
+			<TalkChoices id={content.place.text ? 'found' : undefined} label={m.choices} choices={step.choices} end={step.search ? undefined : end} />
 			{#if step.search}
 				<form action="{here}#found" role="search" aria-label={m.questions.search}>
 					<label class="raw" for="ask-for">{m.questions.search}</label>
 					<input id="ask-for" type="search" name="q" value={content.place.text ?? ''} maxlength={MAX_TEXT} placeholder={m.questions.search} />
 					<button>{m.questions.find}</button>
+					{@render end()}
 				</form>
 			{/if}
 		{/snippet}
