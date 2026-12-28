@@ -68,8 +68,24 @@ export function connectOpen(root: HTMLDetailsElement, own: Own) {
 	onShow(() => draw());
 }
 
+/** What is in the part of a collection, made of the template of the page when it is opened, with IDs of its own. */
+function fill(root: HTMLElement) {
+	const level = root.dataset.level!;
+	const made = document.querySelector<HTMLTemplateElement>(`template[data-open-level="${level}"]`)!.content.cloneNode(true) as DocumentFragment;
+	for (const part of made.querySelectorAll('[id], [for], [aria-labelledby]'))
+		for (const name of ['id', 'for', 'aria-labelledby']) {
+			const id = part.getAttribute(name);
+			if (id) part.setAttribute(name, id.replace(`open-${level}`, `open-${root.dataset.id}`));
+		}
+	root.append(made);
+}
+
 /** The same of one collection of the game. Its members stand above with their links, so nothing has to be asked for. */
 export function connectOpenOfCollection(root: HTMLDetailsElement, own: Own) {
+	root.addEventListener('toggle', () => showOpenOfCollection(root, own), { once: true });
+}
+function showOpenOfCollection(root: HTMLDetailsElement, own: Own) {
+	fill(root);
 	const { m, records, onShow } = own;
 	const question = find<HTMLSelectElement>(root, 'question');
 	const members = new Map(

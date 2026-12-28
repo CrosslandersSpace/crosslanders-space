@@ -42,7 +42,8 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-<h2>{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
+<!-- The forms and the steps of the list lead here, past the form that is above it on every page. -->
+<h2 id="found">{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
 {#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.tooLong}

@@ -366,7 +366,7 @@ describe('the page of items', () => {
 		expect(await found(`${wrong(elsewhere)}&side=ceiling`)).toMatchObject({ total: 0, near: [] });
 		expect(await found(`${wrong(here)}&side=ceiling&method=buy`)).toMatchObject({ total: 0, near: [{ text: here }] });
 		const misspelled = await openPage(`/en/items?${wrong(here)}&side=ceiling&method=buy`, { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(source), close: async () => {} } as Reader);
-		expect(elements(misspelled.body, 'a').map((l) => l.attributes.href)).toContain(`/en/items${searchQuery({ text: here, categories: [], method: null, side: 'ceiling' })}`);
+		expect(elements(misspelled.body, 'a').map((l) => l.attributes.href)).toContain(`/en/items${searchQuery({ text: here, categories: [], method: null, side: 'ceiling' })}#found`);
 		for (const locale of ['en', 'ja'] as const) {
 			const m = MESSAGES[locale];
 			const reader = { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(source), close: async () => {} };

@@ -367,6 +367,19 @@ article li {
 [hidden] {
 	display: none !important;
 }
+/*
+ * What the script shows as soon as it runs has its room from the start, so that nothing below it moves. Where the
+ * script cannot work, it gives the room back. The first line takes the place of the words for a page without it.
+ */
+@media (scripting: enabled) {
+	[data-when='on'][hidden]:not([data-part='kept']) {
+		display: block !important;
+		visibility: hidden;
+	}
+	.search[data-when='on'][hidden] {
+		display: grid !important;
+	}
+}
 .records {
 	padding-block-end: 0.25rem;
 }

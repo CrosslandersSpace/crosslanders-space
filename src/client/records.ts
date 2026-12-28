@@ -30,5 +30,6 @@ connect().catch((error: unknown) => {
 	for (const place of places) {
 		const words = messagesOf(document).problem[problemOf(error)];
 		for (const part of place.querySelectorAll<HTMLElement>('[data-when="off"]')) part.textContent = words;
+		for (const part of [place, ...place.querySelectorAll<HTMLElement>('[data-when="on"]')]) if (part.hidden) part.dataset.when = 'never';
 	}
 });

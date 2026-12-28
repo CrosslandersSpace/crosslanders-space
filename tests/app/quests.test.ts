@@ -191,6 +191,21 @@ describe('the addresses', () => {
 });
 
 const source = createMemorySource(sample);
+it('groups with one name are told apart on the map, and the others only have their name', async () => {
+	const two = changed((copy) => {
+		const plain = copy.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '82')!;
+		for (const [first, last] of [['191', '192'], ['193', '194']] as const) {
+			copy.entities.push({ ...plain, id: first }, { ...plain, id: last, completionRequires: needs(last, first).completionRequires });
+			for (const id of [first, last]) copy.texts.push({ ref: { type: 'quest', id }, part: null, field: 'name', locale: 'en', text: 'Twin' });
+		}
+	});
+	const { body } = await openPage('/en/guide/quests?map=groups', two);
+	const names = elements(body, 'a').filter((a) => a.attributes.href?.includes('map=')).map(textOf).filter((t) => t.includes('more'));
+	expect(names.filter((n) => n.startsWith('Twin'))).toEqual(['191', '193'].map((id) => `Twin ${en.systems.numberHere(id)} ${en.questMap.andOthers(1)}`));
+	expect(new Set(names).size).toBe(names.length);
+	expect(names.filter((n) => !n.startsWith('Twin')).join()).not.toContain('number');
+});
+
 describe('the list of the quests', () => {
 	const ids = async (over: Partial<Parameters<typeof readQuests>[1]>) => (await readQuests(source, { ...FREE, ...over }, 'en', 1))!.rows.map((r) => r.ref.id);
 	it('is limited by giver, kind and connections, which all have to apply', async () => {
@@ -261,13 +276,13 @@ describe('the list of the quests', () => {
 			return list ? elements(list, 'a').map((a) => a.attributes.href) : [];
 		};
 		const here = '/en/guide/quests';
-		expect(await near('q=sample+errnad&giver=3')).toEqual([`${here}?q=Sample+Errand`]);
-		expect(await near('q=sample+rede&by=goal')).toEqual([`${here}?q=Sample+Reed&by=goal`]);
+		expect(await near('q=sample+errnad&giver=3')).toEqual([`${here}?q=Sample+Errand#found`]);
+		expect(await near('q=sample+rede&by=goal')).toEqual([`${here}?q=Sample+Reed&by=goal#found`]);
 		// It is one of the names, and no objective names it.
 		expect(await near('q=sample+lantren&by=goal')).toEqual([]);
 		// A person, by an objective about them.
-		expect(await near('q=sample+nieghbour&by=goal')).toEqual([`${here}?q=Sample+Neighbour&by=goal`]);
-		expect(await near('q=sample+lantren&by=unlock')).toEqual([`${here}?q=Sample+Lantern&by=unlock`]);
+		expect(await near('q=sample+nieghbour&by=goal')).toEqual([`${here}?q=Sample+Neighbour&by=goal#found`]);
+		expect(await near('q=sample+lantren&by=unlock')).toEqual([`${here}?q=Sample+Lantern&by=unlock#found`]);
 		// The text is right, and the person gives no such quest.
 		expect(await near('q=sample+visit&giver=3')).toEqual([]);
 	});
@@ -310,7 +325,7 @@ describe('the list of the quests', () => {
 	it('is a plain form that keeps what was chosen', async () => {
 		const { body } = await openPage('/en/guide/quests?kind=errand&giver=3');
 		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === en.questMap.filter)!;
-		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests' });
+		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests#found' });
 		const chosen = elements(form, 'option').filter((o) => 'selected' in o.attributes);
 		expect(chosen.map((o) => o.attributes.value)).toEqual(['errand', '3', 'name']);
 		const links = elements(body, 'a').map((a) => a.attributes.href);

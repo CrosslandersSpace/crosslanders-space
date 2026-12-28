@@ -2,20 +2,15 @@
  * The reader's own records in a real browser, on the site as it is built with the sample data (`npm run build`).
  * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { NameIndex } from '../../src/lib/contracts/names.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { openPreview } from '../fixtures/preview.ts';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const r = MESSAGES.en.records;
 const t = r.overview;
 /** Other work on the same computer can make a browser slow. */
@@ -24,39 +19,20 @@ const TIME = '2030-01-07T10:00:00.000Z';
 
 describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser (needs a build and TEST_BROWSER)', () => {
 	let browser: Browser;
-	let preview: ChildProcess;
+	let site: Awaited<ReturnType<typeof openPreview>>;
 	let origin: string;
 	let folder: string;
 	const tabs: Tab[] = [];
 
 	beforeAll(async () => {
 		folder = await mkdtemp(join(tmpdir(), 'space-records-'));
-		const server = createServer();
-		await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-		const { port } = server.address() as AddressInfo;
-		await new Promise((resolve) => server.close(resolve));
-		origin = `http://127.0.0.1:${port}`;
-		preview = spawn(
-			process.execPath,
-			['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-			{ cwd: ROOT, env: { ...process.env, VITEST: undefined }, detached: process.platform !== 'win32' }
-		);
-		let log = '';
-		for (const stream of [preview.stdout!, preview.stderr!]) stream.on('data', (data) => (log += data));
-		for (let tries = 0; !(await fetch(`${origin}/en`).then((a) => a.ok, () => false)); tries++) {
-			if (tries === 120 || preview.exitCode !== null) throw new Error(`the site does not start:\n${log}`);
-			await sleep(500);
-		}
+		site = await openPreview();
+		origin = site.origin;
 		browser = await openBrowser();
 	}, 120_000);
 	afterAll(async () => {
 		await browser?.close();
-		if (preview?.pid && preview.exitCode === null) {
-			const gone = new Promise((resolve) => preview.once('exit', resolve));
-			if (process.platform === 'win32') await promisify(execFile)('taskkill', ['/F', '/T', '/PID', String(preview.pid)]);
-			else process.kill(-preview.pid, 'SIGTERM');
-			await gone;
-		}
+		await site?.close();
 		if (folder) await rm(folder, { recursive: true, force: true });
 	}, 60_000);
 

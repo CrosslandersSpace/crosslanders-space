@@ -16,9 +16,12 @@
 	const groups = $derived(
 		content.groups.map((quests) => {
 			const first = quests.find((q) => page.nameOf(q.ref) !== null) ?? quests[0]!;
-			return { ref: first.ref, others: quests.length - 1, isOpen: quests.some((q) => q.ref.id === chosen?.ref.id) };
+			const name = page.nameOf(first.ref);
+			return { ref: first.ref, name, others: quests.length - 1, isOpen: quests.some((q) => q.ref.id === chosen?.ref.id) };
 		})
 	);
+	/** Groups with one name are told apart by the number of that quest. */
+	const twins = $derived(new Set(groups.filter((g, i) => g.name !== null && groups.some((o, k) => k !== i && o.name === g.name)).map((g) => g.ref.id)));
 	const words = $derived(group?.columns.flat().map((q) => page.nameOf(q.ref)) ?? []);
 	/** What tells a quest apart when its name does not. */
 	const markOf = (ref: EntityRef) => {
@@ -74,7 +77,7 @@
 				{#each groups as { ref, others, isOpen } (ref.id)}
 					<li>
 						<a href={here + mapQuery(ref.id, only)} aria-current={isOpen ? 'page' : undefined}
-							><span><GameText word={page.wordOf(ref)} otherwise={`${m.gap.no_text} ${m.systems.numberHere(ref.id)}`} {page} /> {m.questMap.andOthers(others)}</span></a
+							><span><GameText word={page.wordOf(ref)} otherwise={`${m.gap.no_text} ${m.systems.numberHere(ref.id)}`} {page} /> {twins.has(ref.id) ? `${m.systems.numberHere(ref.id)} ` : ''}{m.questMap.andOthers(others)}</span></a
 						>
 					</li>
 				{/each}
