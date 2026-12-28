@@ -112,10 +112,11 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 		await tab.open('data:text/html,');
 		// The module needs nothing from others but types.
 		const code = stripTypeScriptTypes(await readFile('src/lib/songs/engine.ts', 'utf8'));
+		// The second part has 14 equal notes at once: no song of the game has more, over all of its parts.
 		// The note ends at 1.5 s. Its level goes down for `release` and follows for 6 times `ease`: silence from 1.9 s.
 		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peak: number; left: number }>(`(async () => {
 			const { Band, songOf } = await (async (source) => { const address = URL.createObjectURL(new Blob([source], { type: 'text/javascript' })); return import(address); })(${JSON.stringify(code)});
-			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, { part: 'bass', notes: Array.from({ length: 40 }, () => [0, 300, 45]).flat() }] };
+			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, { part: 'bass', notes: Array.from({ length: 14 }, () => [0, 300, 45]).flat() }] };
 			const settings = { version: 1, kind: 'waves', range: [36, 84], filters: [], waves: [{ times: 1, gain: 1, shape: [[1, 0]] }], attack: 0.01, decay: 0.1, hold: 0.6, release: 0.1, fall: 1, ease: 0.05, gain: 1 };
 			const draw = async (which) => {
 				const ctx = new OfflineAudioContext(1, 4 * 48000, 48000);
