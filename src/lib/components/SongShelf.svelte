@@ -123,6 +123,9 @@
 		border-top: 1px solid var(--line);
 	}
 	.title {
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
 		font-weight: 700;
 	}
 	.get {

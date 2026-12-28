@@ -99,10 +99,6 @@
 <!-- What the script makes has no class of this file, so the rules are for the place. -->
 <style>
 	:global {
-		/* An open place needs the room of these lines. The footer says the same. */
-		.shell:has(#items:target) > header > p {
-			display: none;
-		}
 		#items .speech {
 			display: flex;
 			flex-direction: column;
@@ -443,7 +439,8 @@
 				inset: var(--place-top) clamp(0.75rem, 2vw, 1.5rem) 1.25rem;
 				translate: none;
 				width: auto;
-				max-height: none;
+				/* The script sets a height for the narrow window. Here each of the two has its own. */
+				max-height: none !important;
 				display: grid;
 				grid-template: minmax(0, 1fr) / min(36rem, 38vw) minmax(0, 1fr) minmax(0, 22rem);
 				align-items: end;
@@ -483,8 +480,8 @@
 			}
 		}
 		@media (max-width: 52rem) {
-			#items .speech {
-				max-height: min(62svh, 100svh - var(--above) - var(--place-top) - 4.75rem);
+			#items .speech > .shelf > * {
+				max-height: 62svh;
 			}
 			/* The tray needs the room. */
 			#items .speech:has(.filled:not([hidden])) .hi {

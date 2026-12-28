@@ -177,6 +177,10 @@
 	.place:is(:target, :has(:target)) {
 		display: block;
 	}
+	/* The footer says what the lines of the header say, and an open place needs the room. The mark of the test site is none of them. */
+	:global(.shell:has(.place:is(:target, :has(:target))) > header > p) {
+		display: none;
+	}
 	.near {
 		position: absolute;
 		inset: 0;
@@ -210,7 +214,7 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
-	/* A full shelf takes what the window leaves, and scrolls in itself. */
+	/* A full shelf takes what the window leaves, and scrolls in itself. The script knows how high the header is, which this only guesses. */
 	.speech:has(> :global([data-shelf]:not([hidden]))) {
 		display: flex;
 		flex-direction: column;
@@ -437,18 +441,6 @@
 	}
 	.quick {
 		display: none;
-	}
-	@media (max-width: 62rem) {
-		/* Below the button that leads back. */
-		.speech:has(> :global([data-shelf]:not([hidden]))) {
-			max-height: calc(100svh - var(--above) - var(--place-top) - 5.5rem);
-		}
-	}
-	@media (max-width: 24rem) {
-		/* The header has one row more. */
-		.speech:has(> :global([data-shelf]:not([hidden]))) {
-			max-height: calc(100svh - var(--above) - var(--place-top) - 6.5rem);
-		}
 	}
 	@media (max-width: 52rem) {
 		.speech {
