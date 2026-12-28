@@ -3,6 +3,10 @@ import {
 	AMOUNT_UNITS,
 	ASSET_KINDS,
 	AXIS_BASES,
+	FOOTPRINT_SHAPES,
+	FOOTPRINT_TURNS,
+	HOLDING_SIDES,
+	SUPPORT_MEASURES,
 	EMPTY_CLAIM_STATES,
 	PHASES,
 	PLAYS,
@@ -32,7 +36,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { claimed, itemRef, referenceState, tag, thing } from './claim-source.ts';
-import { itemDye } from './details-source.ts';
+import { condition, itemDye } from './details-source.ts';
 import { festivalPeriod, itemFacts, respawn, roleItems } from './recorded-source.ts';
 import { Rejected } from './problems.ts';
 import { seenInGame } from './seen-source.ts';
@@ -67,7 +71,21 @@ const placementShape = {
 				surface_by_tag: list(nullable(oneOf(['wall', 'ceiling']))),
 				/** A code without a confirmed meaning. */
 				surface_code: nullable(int),
-				config_items: count
+				config_items: count,
+				/** Only where the program of the client was read. */
+				support: optional(
+					list(
+						object({
+							ground: flag,
+							items: oneOf(['any', 'selected']),
+							enough: oneOf(SUPPORT_MEASURES),
+							holds: list(oneOf(HOLDING_SIDES)),
+							config_items: count,
+							allowed: optional(list(condition)),
+							excluded: optional(list(condition))
+						})
+					)
+				)
 			})
 		)
 	),
@@ -147,10 +165,11 @@ export const itemSystems = {
 			cells_basis: nullable(oneOf(['read_from_original'])),
 			axis_basis: nullable(oneOf(AXIS_BASES)),
 			footprints: nullable(
-				list(object({ depth: count, width: count, height: count, config_items: count }))
+				list(object({ depth: count, width: count, height: count, config_items: count, turns: optional(list(oneOf(FOOTPRINT_TURNS))) }))
 			),
-			shape_state: nullable(oneOf(['unknown'])),
-			rotation_state: nullable(oneOf(['unknown'])),
+			shape: optional(nullable(oneOf(FOOTPRINT_SHAPES))),
+			shape_state: nullable(oneOf(['unknown', 'read_in_client'])),
+			rotation_state: nullable(oneOf(['unknown', 'read_in_client'])),
 			/** The last two say whether the number of a turn agrees with the box: a check of the reading, not for readers. */
 			boxes_in_set_pieces: seen([...SEEN_AS, 'turn_agrees', 'turn_contradicts'])
 		})

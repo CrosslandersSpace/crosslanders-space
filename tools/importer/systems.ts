@@ -1,6 +1,8 @@
 /** Game systems: from source records to web records. Like `project.ts`, it writes out every field. */
-import type { Dye } from '../../src/lib/contracts/details.ts';
+import type { Dye, DyeCondition } from '../../src/lib/contracts/details.ts';
 import {
+	FOOTPRINT_TURNS,
+	HOLDING_SIDES,
 	SEEN_AS,
 	SEEN_ON,
 	type AmountUnit,
@@ -16,6 +18,7 @@ import {
 	type Placement,
 	type RoleLimits,
 	type Seen,
+	type Support,
 	type WebGuildRole
 } from '../../src/lib/contracts/systems.ts';
 import {
@@ -24,7 +27,7 @@ import {
 	type EntityType
 } from '../../src/lib/contracts/web.ts';
 import { claimReader, type ReferenceState, type Resolver } from './claims.ts';
-import type { DyeSource } from './details-source.ts';
+import type { ConditionSource, DyeSource } from './details-source.ts';
 import { Rejected } from './problems.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
 import type { ItemSystemsSource, SystemRecords } from './systems-source.ts';
@@ -32,7 +35,7 @@ import type { ItemSystemsSource, SystemRecords } from './systems-source.ts';
 export function projectSystems(
 	source: SystemRecords,
 	resolver: Resolver,
-	dye: (list: DyeSource) => Dye[]
+	{ dye, conditions }: { dye: (list: DyeSource) => Dye[]; conditions: (list: ConditionSource[], where: string) => DyeCondition[] }
 ): {
 	item: (id: number, own: ItemSystemsSource) => ItemSystems | undefined;
 	festival: (progression: number) => Festival | undefined;
@@ -49,32 +52,59 @@ export function projectSystems(
 		return c.amount === null ? null : (c.amount_unit ?? 'unknown');
 	};
 	type SourceOf<K extends keyof ItemSystemsSource> = NonNullable<ItemSystemsSource[K]>;
+	const support = (c: NonNullable<SourceOf<'placement'>['conditions']>[number], where: string): Support[] => {
+		const all = c.support!;
+		// It says something about each setting, and only where the program was read.
+		if (c.surface_state !== 'read_in_client' || all.length === 0 || all.reduce((n, s) => n + s.config_items, 0) !== c.config_items)
+			throw new Rejected('value_contradicts_its_state', where);
+		return all.map((s) => {
+			const [allowed, excluded] = [s.allowed ?? [], s.excluded ?? []];
+			if ((s.items === 'selected') !== allowed.length + excluded.length > 0 || new Set(s.holds).size !== s.holds.length)
+				throw new Rejected('value_contradicts_its_state', where);
+			return {
+				ground: s.ground,
+				selected: s.items === 'any' ? null : { allowed: conditions(allowed, where), excluded: conditions(excluded, where) },
+				enough: s.enough,
+				holds: HOLDING_SIDES.filter((side) => s.holds.includes(side)),
+				settings: s.config_items
+			};
+		});
+	};
 	const placement = (p: Omit<SourceOf<'placement'>, 'stands_on_in_set_pieces'>, where: string): Claim<Placement[]> =>
 		claim(p, [p.conditions, p.surface_basis, p.limits_state], where, () =>
 			given(p.conditions, where).map((c) => {
 				// What was read in the program has a side, and nothing else says so.
 				const read = c.surface_state === 'read_in_client';
 				if (read !== (p.surface_basis === 'client_program') || (read && c.surface === null)) throw new Rejected('value_contradicts_its_state', where);
+				if (c.support) neverConfirmed(p, where);
 				if (!read && c.surface !== null && c.surface !== 'wall' && c.surface !== 'ceiling') problems.hold('unknown_value', where);
 				return {
 					tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where, t.target_ref)),
 					surface: c.surface,
 					surfaceState: c.surface_state,
 					surfaceByTag: c.surface_by_tag.filter((s) => s !== null),
-					settings: c.config_items
+					settings: c.config_items,
+					...(c.support && { support: support(c, where) })
 				};
 			})
 		);
 	const footprint = (f: SourceOf<'footprint'>, where: string): Claim<Footprint> => {
-		if (f.axis_basis !== 'checked_in_game') neverConfirmed(f, where);
-		const fields = [f.unit, f.cells_basis, f.axis_basis, f.footprints, f.shape_state, f.rotation_state];
+		if (f.axis_basis !== 'checked_in_game' && f.axis_basis !== 'read_in_client') neverConfirmed(f, where);
+		const fields = [f.unit, f.cells_basis, f.axis_basis, f.footprints, f.shape ?? null, f.shape_state, f.rotation_state];
+		// Both were read, and then each size has its turns, or neither was.
+		const read = f.shape_state === 'read_in_client';
+		const whole = (turns: string[] | undefined) => (read ? !!turns?.length && new Set(turns).size === turns.length : turns === undefined);
+		if (read !== (f.rotation_state === 'read_in_client') || read !== (f.shape != null) || !(f.footprints ?? []).every((s) => whole(s.turns)))
+			throw new Rejected('value_contradicts_its_state', where);
 		return claim(f, fields, where, () => ({
 			axisBasis: given(f.axis_basis, where),
-			sizes: given(f.footprints, where).map(({ depth, width, height, config_items }) => ({
+			...(f.shape && { shape: f.shape }),
+			sizes: given(f.footprints, where).map(({ depth, width, height, config_items, turns }) => ({
 				depth,
 				width,
 				height,
-				settings: config_items
+				settings: config_items,
+				...(turns && { turns: FOOTPRINT_TURNS.filter((t) => turns.includes(t)) })
 			}))
 		}));
 	};

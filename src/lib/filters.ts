@@ -17,6 +17,8 @@ export const WAYS = {
 	shops: ['merchant', 'offer', 'cost', 'cost_condition'],
 	resources: ['name'],
 	harvest: ['name'],
+	/** Things that merchants offer or take, or that give something when sold. */
+	goods: ['name'],
 	sales: ['name'],
 	buildings: ['name', 'material', 'material_condition'],
 	offerings: ['name', 'recipient'],
@@ -37,12 +39,20 @@ export type PersonRole = (typeof PERSON_ROLES)[number];
 export const EMOTE_KINDS = ['several', 'music'] as const;
 export type EmoteKind = (typeof EMOTE_KINDS)[number];
 
+/**
+ * What the game files state of a thing in trade: merchants offer it, it gives something when sold, an offer asks for it
+ * itself, or for something of which it is one.
+ */
+export const DEALS = ['buy', 'sell', 'exchange', 'exchange_condition'] as const;
+export type Deal = (typeof DEALS)[number];
+
 /** The word of a mark whose name has no text in any language. */
 export const NO_TEXT = 'no_text';
 
 /** In the order in which they are offered. One mark of each group can be chosen. */
 export const GROUPS = [
 	'role',
+	'deal',
 	'errand_list',
 	'quest_kind',
 	'goal',

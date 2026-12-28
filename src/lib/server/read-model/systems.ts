@@ -8,10 +8,11 @@ import { currencyEntries, currencyRefs, type CurrencyEntry } from './currency.ts
 import { pagingOf, ROWS_PER_PAGE } from './lists.ts';
 import { narrow, type Filter } from './narrow.ts';
 import { readPage, textsOf, type PageContent, type PageTexts, type Paging } from './read.ts';
-import type { PageSource } from './source.ts';
+import type { Goods, PageSource } from './source.ts';
 
 /** Lists that a view shows beside what it has already. The key is in the address. */
 export const SECTIONS = [
+	'goods',
 	'currencies',
 	'sales',
 	'resources',
@@ -37,10 +38,10 @@ const GUIDANCE = {
 } as const satisfies Partial<Record<Section, GuidanceType>>;
 export type GuidanceSection = keyof typeof GUIDANCE;
 const isGuidanceSection = (s: Section): s is GuidanceSection => Object.hasOwn(GUIDANCE, s);
-type ItemSection = Exclude<Section, 'currencies' | 'sales' | 'roles' | GuidanceSection>;
+type ItemSection = Exclude<Section, 'goods' | 'currencies' | 'sales' | 'roles' | GuidanceSection>;
 
 const VIEW_SECTIONS: Partial<Record<View['id'], readonly Section[]>> = {
-	G06: ['currencies', 'sales'],
+	G06: ['goods', 'currencies', 'sales'],
 	G07: ['resources', 'harvest'],
 	G08: ['buildings', 'houses'],
 	G09: ['roles', 'offerings'],
@@ -61,7 +62,9 @@ const SYSTEM = {
 } as const satisfies Record<ItemSection, keyof ItemSystems>;
 /** Entries that take many lines each, so that a page stays readable on a phone. */
 const LONG_ROWS_PER_PAGE = 20;
-const LONG_ROWS: readonly Section[] = ['buildings', 'tutorials', 'announcements'];
+const LONG_ROWS: readonly Section[] = ['goods', 'buildings', 'tutorials', 'announcements'];
+/** Offers of one thing, and offers that ask for it, in the list of goods. The page of the item has all. */
+const GOODS_ENTRIES = 3;
 
 /** An offering can have dozens of recipients: a list counts them, the page of the item names them. */
 export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & {
@@ -71,6 +74,7 @@ export type OfferingRow = Pick<Offering[number], 'settings' | 'contribution'> & 
 export type SectionContent = { kind: 'section'; filter: Filter | null; paging: Paging; texts: PageTexts } & (
 	| { section: Exclude<ItemSection, 'offerings'>; rows: { ref: EntityRef; systems: ItemSystems }[] }
 	| { section: 'offerings'; offerings: { ref: EntityRef; variants: OfferingRow[] }[] }
+	| { section: 'goods'; goods: Goods[] }
 	| { section: 'currencies'; currencies: CurrencyEntry[] }
 	| { section: 'sales'; sales: { ref: EntityRef; sell: WebItem['sell'] }[] }
 	| { section: 'roles'; roles: WebGuildRole[] }
@@ -130,6 +134,14 @@ async function readSection(
 		if (!paging) return null;
 		const currencies = await currencyEntries(source, all.slice(offset, offset + size));
 		return { kind: 'section', section, currencies, filter: null, paging, texts: await textsOf(source, currencies, [], locale) };
+	}
+	if (section === 'goods') {
+		const { filter, ids } = await narrow(source, 'goods', read, locale);
+		const all = ids ?? (await source.outline('goods')).map((r) => r.id);
+		const paging = pagingOf(all.length, page, size);
+		if (!paging) return null;
+		const goods = await source.goods(all.slice(offset, offset + size), GOODS_ENTRIES);
+		return { kind: 'section', section, goods, filter, paging, texts: await textsOf(source, [goods.map((g) => ({ ref: { type: 'item', id: g.id }, ...g })), filter], [], locale) };
 	}
 	if (section === 'sales') {
 		const { filter, ids } = await narrow(source, 'sales', read, locale);
@@ -193,8 +205,8 @@ export async function readWithSections(
 	for (const key of VIEW_SECTIONS[view.id] ?? []) {
 		const { total } = await (key === 'currencies'
 			? currencyRefs(source).then((all) => ({ total: all.length }))
-			: key === 'sales'
-			? source.outline('sales').then((rows) => ({ total: rows.length }))
+			: key === 'sales' || key === 'goods'
+			? source.outline(key).then((rows) => ({ total: rows.length }))
 			: key === 'roles'
 			? source.records('guild_role', 0, 0)
 			: isGuidanceSection(key)

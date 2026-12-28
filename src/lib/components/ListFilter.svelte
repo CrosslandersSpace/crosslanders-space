@@ -43,6 +43,7 @@
 		if (k.word === NO_TEXT) return { text: m.gap.no_text, language: null };
 		const words: Partial<Record<Mark['group'], Record<string, string>>> = {
 			role: f.roles,
+			deal: f.goods.deals,
 			goal: m.objectiveKind,
 			recipient_kind: m.systems.recipientKinds,
 			method: m.method,

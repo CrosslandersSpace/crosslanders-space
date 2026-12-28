@@ -24,8 +24,7 @@ export async function readPieces(source: PageSource, locale: Locale): Promise<Pi
 	const { ids, notShown } = await source.names({ type: 'item' }, locale, 0, ALL);
 	const hidden = new Set(notShown);
 	const shown = new Set(ids.filter((id) => !hidden.has(id)));
-	const refs = [...shown].map((id) => ({ type: 'item' as const, id }));
-	const ways = new Map((await source.resultFacts(refs)).map((f) => [f.ref.id, f.methods.map((m) => ACQUISITION_METHODS.indexOf(m)).sort((a, b) => a - b)]));
+	const ways = new Map((await source.itemMethods()).map((i) => [i.id, [...new Set(i.methods)].map((m) => ACQUISITION_METHODS.indexOf(m)).sort((a, b) => a - b)]));
 
 	const recipes = await source.things('recipe');
 	const makes = new Map<string, string>();

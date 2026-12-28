@@ -8,6 +8,7 @@ import { entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALE_NAMES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebEntity } from '../../src/lib/contracts/web.ts';
+import { DEALS } from '../../src/lib/filters.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageTexts } from '../../src/lib/server/read-model/read.ts';
@@ -77,6 +78,7 @@ describe('styles', () => {
 
 /** One of every kind of page, in a language with and one without its own interface. */
 const LISTS: Record<Section, string> = {
+	goods: 'guide/economy',
 	currencies: 'guide/economy',
 	sales: 'guide/economy',
 	resources: 'guide/crafting',
@@ -103,6 +105,7 @@ const ADDRESSES = [
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
 			'/guide/economy?list=1',
+			...DEALS.map((d) => `/guide/economy?list=goods&kind=deal:${d}`),
 			'/guide/crafting?q=a&by=material',
 			'/guide/crafting?q=nothing-has-this-name&kind=rarity:sample-grade',
 			`/guide/crafting?q=${'x'.repeat(101)}`,

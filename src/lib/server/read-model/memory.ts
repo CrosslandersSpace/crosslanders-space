@@ -159,6 +159,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
 				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
 			}),
+		itemMethods: async () => published.entities.flatMap((e) => (e.type === 'item' ? [{ id: e.id, methods: e.acquisition.map((a) => a.method) }] : [])),
 		allNames: async (type, locale) =>
 			[...indexOf(locale).texts.values()].flat().flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
@@ -235,6 +236,25 @@ export function createMemorySource(projection: WebProjection): PageSource {
 				const e = entityOf({ type: 'item', id });
 				const own = e?.type === 'item' ? e.systems?.[system] : undefined;
 				return own === undefined ? [] : [{ id, systems: { [system]: own } as ItemSystems }];
+			}),
+		goods: async (ids, rows) =>
+			ids.flatMap((id) => {
+				const e = entityOf({ type: 'item', id });
+				if (e?.type !== 'item') return [];
+				const first = <T>(all: T[]) => ({ total: all.length, rows: all.slice(0, rows) });
+				const paid = (condition: boolean) =>
+					first(
+						e.uses
+							.filter((u) => u.use === 'buy' && (u.match === 'tags') === condition)
+							.map(({ target, merchant, quantity, purchaseQuantity }) => ({ target, merchant, quantity, purchaseQuantity }))
+					);
+				return {
+					id,
+					buy: first(e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs }) => ({ via, quantity, costs }))),
+					sell: e.sell,
+					exchange: paid(false),
+					exchange_condition: paid(true)
+				};
 			}),
 		sales: async (ids) =>
 			ids.flatMap((id) => {

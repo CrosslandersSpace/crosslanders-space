@@ -1,6 +1,6 @@
 import { plainKey } from '../../contracts/search-key.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
-import { GROUPS, NO_TEXT, type EmoteKind, type FilteredList, type Group, type Mark } from '../../filters.ts';
+import { GROUPS, NO_TEXT, type Deal, type EmoteKind, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
 /*
  * What a list can be narrowed by: for each record its marks, and which records name a thing. Here it is
@@ -134,6 +134,17 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 			]);
 		if (list === 'harvest' && e.type === 'item' && e.systems?.harvestSource)
 			return refs('tool', e.systems.harvestSource.flatMap((h) => h.tool.value ?? []));
+		if (list === 'goods' && e.type === 'item') {
+			const paid = e.uses.filter((u) => u.use === 'buy');
+			const deals: Record<Deal, boolean> = {
+				buy: e.acquisition.some((a) => a.method === 'buy'),
+				sell: e.sell.length > 0,
+				exchange: paid.some((u) => u.match !== 'tags'),
+				exchange_condition: paid.some((u) => u.match === 'tags')
+			};
+			const stated = Object.entries(deals).flatMap(([word, has]) => (has ? word : []));
+			return stated.length > 0 ? [...words('deal', stated), ...words('method', [...new Set(e.acquisition.map((a) => a.method))])] : null;
+		}
 		if (list === 'sales' && e.type === 'item' && e.sell.length > 0)
 			return refs('gives', e.sell.flat().flatMap((s) => (s.kind === 'target' ? s.target : [])));
 		const systems = e.type === 'item' ? e.systems : undefined;

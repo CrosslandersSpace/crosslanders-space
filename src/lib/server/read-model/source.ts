@@ -115,6 +115,16 @@ export type Words = Pick<PageTexts, 'texts' | 'templates' | 'labels' | 'kinds' |
  * What the pages are made from. Everything one source returns is from one release, in the order of
  * the export, with `unavailable` already concealed. Unknown IDs are left out.
  */
+type Payment = Pick<ItemUse, 'target' | 'merchant' | 'quantity' | 'purchaseQuantity'>;
+export type Goods = {
+	id: string;
+	/** Of the merchants, with what they ask for. */
+	buy: Cut<Pick<Acquisition, 'via' | 'quantity' | 'costs'>>;
+	sell: WebItem['sell'];
+	/** What an offer gives that asks for the item itself, or for something of which the item is one. */
+	exchange: Cut<Payment>;
+	exchange_condition: Cut<Payment>;
+};
 export interface PageSource {
 	/** null: invented sample data. */
 	readonly release: WebRelease | null;
@@ -140,6 +150,8 @@ export interface PageSource {
 	count(type: EntityRef['type']): Promise<number>;
 	/** All of a type in the order of the export, with or without a name, also if that is withheld. Only items have classes, each with the number of its label. */
 	things(type: EntityRef['type']): Promise<{ id: string; classes: Pick<Category, 'kind' | 'label'>[]; emote: boolean }[]>;
+	/** How each item can be had, one method for each way that is known: also of those without a name. */
+	itemMethods(): Promise<{ id: string; methods: ResultFacts['methods'] }[]>;
 	/** The names of a type as a reader of the language sees them, all at once: far less work than asking for thousands of single ones. What is not among them can still have a name that nobody could type. */
 	allNames(type: Exclude<SearchType, 'recipe'>, locale: Locale): Promise<{ id: string; text: string; fallback: Locale | null }[]>;
 	/** The same object for all requests of a release: never change it. */
@@ -154,6 +166,8 @@ export interface PageSource {
 	systemItems(system: keyof ItemSystems, offset: number, limit: number): Promise<Cut<{ id: string; systems: ItemSystems }>>;
 	/** Of these items, in this order. */
 	systemsOf(system: keyof ItemSystems, ids: string[]): Promise<{ id: string; systems: ItemSystems }[]>;
+	/** What these items are in trade, in this order: of the offers and the payments the first `rows` of each kind. */
+	goods(ids: string[], rows: number): Promise<Goods[]>;
 	/** What selling these items gives, in this order. */
 	sales(ids: string[]): Promise<{ id: string; sell: WebItem['sell'] }[]>;
 	/** Every record of a list with its marks. The marks are the same objects for all requests: never change them. */

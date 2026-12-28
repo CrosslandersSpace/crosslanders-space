@@ -483,6 +483,9 @@ article li {
 	padding: 0.75rem;
 	border: 1px solid var(--line);
 	border-radius: 0.5rem;
+	/* What is not in view is not laid out: with hundreds of things every step waited for that. */
+	content-visibility: auto;
+	contain-intrinsic-size: auto 11rem;
 }
 .board > li > * {
 	min-width: 0;
