@@ -1,4 +1,4 @@
-import { Bone, Box3, type BufferAttribute, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
@@ -11,12 +11,9 @@ import { openMarks } from './marks.ts';
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null };
 
-/** `joints`: those that move something of it. */
-type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
+type Loaded = { group: Group; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
-/** Around the joints of a person, for body, hair and hats. Metres. */
-const AROUND = 0.2;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
 /**
@@ -78,7 +75,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
 			const materials: Loaded['materials'] = new Map();
 			const worn = new Group();
-			const joints = new Set<number>();
 			file.updateMatrixWorld(true);
 			file.traverse((part) => {
 				if (!(part instanceof Mesh)) return;
@@ -88,14 +84,12 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
 				const moved = new SkinnedMesh(part.geometry, material);
 				moved.bind(skeleton, part.matrixWorld);
-				const { skinIndex, skinWeight } = part.geometry.attributes as Record<string, BufferAttribute>;
-				for (let i = 0; i < skinIndex!.count; i++) for (let c = 0; c < 4; c++) if (skinWeight!.getComponent(i, c) > 0) joints.add(skinIndex!.getComponent(i, c));
 				moved.frustumCulled = false;
 				// The layers of a face lie on each other.
 				moved.renderOrder = number ?? 0;
 				worn.add(moved);
 			});
-			return { group: skeleton ? worn : file, joints, materials };
+			return { group: skeleton ? worn : file, materials };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
 		kept(strips, path, async () => {
@@ -148,7 +142,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
 
-	/** Puts a figure in its pose and says the box around it: by the joints, as clothing has its place at rest only. Some joints move nothing that is worn and are far away. */
+	/** Puts a figure in its pose and says the box around all that it wears, a high hat too. */
 	const stand = ({ root, skeleton }: Body, how: Group | null, clothes: Loaded[], [x, z]: [x: number, z: number]) => {
 		scene.add(root);
 		root.position.set(x, 0, z);
@@ -159,8 +153,16 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		});
 		root.updateMatrixWorld(true);
 		const around = new Box3();
-		for (const joint of new Set(clothes.flatMap(({ joints }) => [...joints]))) around.expandByPoint(skeleton.bones[joint]!.getWorldPosition(new Vector3()));
-		return around.expandByScalar(AROUND);
+		for (const { group } of clothes) {
+			group.updateMatrixWorld(true);
+			group.traverse((part) => {
+				if (!(part instanceof SkinnedMesh)) return;
+				// The file says only where it is at rest.
+				part.computeBoundingBox();
+				around.union(part.boundingBox!);
+			});
+		}
+		return around;
 	};
 
 	return {
