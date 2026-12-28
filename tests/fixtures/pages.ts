@@ -19,6 +19,7 @@ import Frame from '../../src/routes/[locale]/+layout.svelte';
 import FrameError from '../../src/routes/[locale]/+error.svelte';
 import Home from '../../src/routes/[locale]/+page.svelte';
 import View from '../../src/routes/[locale]/[...path]/+page.svelte';
+import Rights from '../../src/routes/[locale]/rights/+page.svelte';
 import Search from '../../src/routes/[locale]/search/+page.svelte';
 import { page } from './app.ts';
 import { readHtml, type Element } from './html.ts';
@@ -90,7 +91,7 @@ export async function openPage(
 		return finish(show(RootError, {}));
 	}
 	const [id, loader, component] =
-		path === '' ? ['', null, Home] : path === 'search' ? ['/search', search.load, Search] : ['/[...path]', view.load, View];
+		path === '' ? ['', null, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : ['/[...path]', view.load, View];
 	page.route.id = `/[locale]${id}`;
 	const outer = await load(frame.load);
 	page.data = outer;

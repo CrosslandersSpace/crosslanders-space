@@ -11,6 +11,7 @@ export function viewName({ route, params }: Asked): string {
 	if (route === null || !isLocale(params.locale)) return 'unknown';
 	if (route === '/[locale]') return 'home';
 	if (route === '/[locale]/search') return 'search';
+	if (route === '/[locale]/rights') return 'rights';
 	if (route === '/[locale]/names') return 'names';
 	if (route === '/[locale]/found') return 'found';
 	if (route === '/[locale]/pieces') return 'pieces';
@@ -60,6 +61,7 @@ export function pageAddress({ route, params, url }: Asked): PageAddress | null {
 	if (route === '/') path = '/';
 	else if (!isLocale(locale)) return null;
 	else if (route === '/[locale]') path = `/${locale}`;
+	else if (route === '/[locale]/rights') path = `/${locale}/rights`;
 	// Without a text there is only the form.
 	else if (route === '/[locale]/search') path = `/${locale}/search`;
 	else {
