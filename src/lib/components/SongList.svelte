@@ -126,11 +126,12 @@
 	}
 	.find {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.5rem;
 		max-width: 34rem;
 	}
 	.field {
-		flex: 1;
+		flex: 1 1 10rem;
 		min-width: 0;
 	}
 	.field input {
