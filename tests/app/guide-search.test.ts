@@ -63,7 +63,7 @@ describe('I01V finding items', () => {
 		const page = await openMain('/en/items?q=round', twins);
 		for (const id of ['103', '120']) expect(words(page)).toContain(m.search.sameName(id));
 		const lamp = await openMain(hrefs(page).find((h) => h.startsWith('/en/items/103'))!, twins);
-		expect(follow(lamp, m.filter.back('Items'))).toBe('/en/items?q=round');
+		expect(follow(lamp, m.filter.back('Item catalog'))).toBe('/en/items?q=round');
 		expect(hrefs(page)).toContain('/en/items/collection');
 	});
 	it('takes conditions back one by one', async () => {

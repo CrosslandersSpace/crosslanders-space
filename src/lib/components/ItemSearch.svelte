@@ -183,7 +183,7 @@
 		</details>
 	</form>
 {/key}
-<p class="links"><a href="{here}{SONGS}">{m.songs.find}</a></p>
+<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a></p>
 
 {#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use}
 	<h2>{m.search.chosen}</h2>
