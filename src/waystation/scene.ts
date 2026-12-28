@@ -99,7 +99,7 @@ const PLACED: Placed[] = [
 const TRAIN = [at('trolley', 0, 0, 0, { y: 0 }), at('trolley-2', 9.737, 0, 0, { y: 0 })];
 const RAIL = { y: 0.5, z: -13.4, stop: 8.6, away: 62 };
 /** Seconds: it stands, leaves, is away, comes. Then it begins again. */
-const TIMES = { stands: 26, leaves: 16, away: 9, comes: 16 };
+const TIMES = { stands: 40, leaves: 14, away: 4, comes: 14 };
 /** Metres along X from where it stops. It flies towards -X. */
 export function trainAt(seconds: number): number {
 	const { stands, leaves, away, comes } = TIMES;
