@@ -56,7 +56,7 @@
 	{#if own && items.length > 0}
 		<!-- What the reader has of it. The whole is known only if every member is. Those whose name is not shown are left out. -->
 		<ul class="note" data-share={items.every((t) => t.state === 'resolved') ? 'whole' : 'part'} data-uncounted={uncounted} hidden></ul>
-		{#if marked}<RecordOpen collection={{ id: record.id, uncounted }} level={top ? 3 : 4} {page} />{/if}
+		{#if marked}<RecordOpen collection={{ ref: record, uncounted }} level={top ? 3 : 4} {page} />{/if}
 	{/if}
 	{#if record.rewards}
 		{#if top}<h3>{m.rewards}</h3>{:else}<p class="part">{m.rewards}</p>{/if}

@@ -17,6 +17,8 @@
 	const tournaments = $derived(records.filter((r) => r.type === 'tournament'));
 	const entry = $derived(legendOf(tournaments.map((r) => r.entry)));
 	const rewards = $derived(legendOf(tournaments.map((r) => r.rewards)));
+	/** Two with one name are told apart by their number. */
+	const isTwin = (ref: GuidanceEntity) => records.filter((r) => page.nameOf(r) !== null && page.nameOf(r) === page.nameOf(ref)).length > 1;
 	/** Only if it holds for all of them: a text has no room for a mark. */
 	const texts = $derived.by(() => {
 		const tutorials = records.filter((r) => r.type === 'tutorial');
@@ -41,7 +43,7 @@
 {:else}
 	{#each records as record (record.id)}
 		<section class="card">
-			<h3><TargetLink target={targetOf(record)} {page} /></h3>
+			<h3><TargetLink target={targetOf(record)} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
 			{#if record.type === 'tournament'}
 				<TournamentFacts {record} listed said={[...entry, ...rewards]} {page} />
 			{:else if record.type === 'tutorial'}

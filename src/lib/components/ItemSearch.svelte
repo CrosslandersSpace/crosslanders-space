@@ -36,7 +36,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <!-- Made anew for every search: a choice that was taken back must not stay in a field. -->
 {#key searchQuery(conditions)}
-	<form class="search" role="search" aria-label={m.search.items} action={here} method="get">
+	<form class="search" role="search" aria-label={m.search.items} action="{here}#found" method="get">
 		<label for="search-text">{m.search.text}</label>
 		<input
 			id="search-text"
@@ -97,7 +97,7 @@
 {/if}
 
 {#snippet results()}
-	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} nearHref={(text) => here + searchQuery({ text, categories: [], method: null })} {page} />
+	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null }) + '#found'} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}

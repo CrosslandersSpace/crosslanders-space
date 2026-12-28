@@ -27,7 +27,7 @@
 	class={compact ? 'search compact' : 'search'}
 	role="search"
 	aria-label={m.search.site}
-	action={resolve('/[locale]/search', { locale })}
+	action="{resolve('/[locale]/search', { locale })}#found"
 	method="get"
 >
 	<label for="site-search">{compact ? m.search.site : m.search.text}</label>

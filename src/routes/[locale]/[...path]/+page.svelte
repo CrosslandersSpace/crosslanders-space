@@ -18,6 +18,7 @@
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordMany from '../../../lib/components/RecordMany.svelte';
 	import RecordOpen from '../../../lib/components/RecordOpen.svelte';
+	import RecordOpenTemplates from '../../../lib/components/RecordOpenTemplates.svelte';
 	import RecordOverview from '../../../lib/components/RecordOverview.svelte';
 	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RecordScript from '../../../lib/components/RecordScript.svelte';
@@ -92,6 +93,8 @@
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
+			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
+			(content.kind === 'quests' && !content.tooLong && questQuery(content.conditions) !== '' ? ` (${m.search.count(content.total)})` : '') +
 			(filter?.text ? `: ${filter.text}` : '') +
 			(filter?.active && !filter.tooLong ? ` (${m.search.count(filter.found)})` : '') +
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
@@ -142,7 +145,7 @@
 				<RecordOpen {page} />
 				<RecordBackup {page} />
 				<h2>{m.collections}</h2>
-				{#if marked}<RecordMany below {page} />{/if}
+				{#if marked}<RecordMany below {page} /><RecordOpenTemplates {page} />{/if}
 			{/if}
 			{#if data.sections.length > 1}
 				<Sections
@@ -157,11 +160,13 @@
 			{#if content.kind === 'section'}
 				<SectionList {content} {page} />
 			{:else if content.kind === 'links'}
-				<ul class="links">
-					{#each content.refs as ref (ref.id)}
-						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
-					{/each}
-				</ul>
+				{#if content.refs.length > 0}
+					<ul class="links">
+						{#each content.refs as ref (ref.id)}
+							<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
+						{/each}
+					</ul>
+				{/if}
 				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 				{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
@@ -179,7 +184,7 @@
 					<RecordCard {record} own={data.view.id === 'I03V'} {page} />
 				{/each}
 			{/if}
-			<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n)} {m} />
+			<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />
 			<RelatedPages view={data.view} {page} />
 		{/if}
 	{/if}

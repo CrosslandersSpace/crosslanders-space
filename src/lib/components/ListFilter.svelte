@@ -127,17 +127,19 @@
 			</details>
 		{/if}
 	{/if}
-	<ul class="links">
-		{#each chosen as k (k.key)}
-			<li>
-				<a href={hrefWith({ marks: now.marks.filter((key) => key !== k.key) })}
-					>{m.search.remove}: {titles[k.group]} – <GameText word={k.word} otherwise={k.text} {page} /></a
-				>
-			</li>
-		{/each}
-		{#if filter.other && filter.other.found > 0}
-			<li><a href={hrefWith({ way: filter.other.way })}>{f.ways[filter.other.way]} (<Digits text={String(filter.other.found)} {page} />)</a></li>
-		{/if}
-		{#if filter.active}<li><a href={here + filterQuery(list, { text: '', way: null, marks: [] })}>{m.search.clear}</a></li>{/if}
-	</ul>
+	{#if chosen.length > 0 || filter.active || (filter.other && filter.other.found > 0)}
+		<ul class="links">
+			{#each chosen as k (k.key)}
+				<li>
+					<a href={hrefWith({ marks: now.marks.filter((key) => key !== k.key) })}
+						>{m.search.remove}: {titles[k.group]} – <GameText word={k.word} otherwise={k.text} {page} /></a
+					>
+				</li>
+			{/each}
+			{#if filter.other && filter.other.found > 0}
+				<li><a href={hrefWith({ way: filter.other.way })}>{f.ways[filter.other.way]} (<Digits text={String(filter.other.found)} {page} />)</a></li>
+			{/if}
+			{#if filter.active}<li><a href={here + filterQuery(list, { text: '', way: null, marks: [] })}>{m.search.clear}</a></li>{/if}
+		</ul>
+	{/if}
 {/if}

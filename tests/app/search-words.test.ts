@@ -29,7 +29,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(m.search.nearNote);
 		const list = elements(body, 'ul').find((u) => u.attributes['aria-labelledby'] === 'near')!;
 		const [first] = elements(list, 'a');
-		expect(first!.attributes.href).toMatch(/&type=item$/);
+		expect(first!.attributes.href).toMatch(/&type=item#found$/);
 		expect(textOf((await openPage(first!.attributes.href!)).body)).not.toContain(m.search.nothing);
 		expect(await words(`/${locale}/search?q=zzz`)).not.toContain(m.search.near);
 	});
