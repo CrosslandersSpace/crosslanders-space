@@ -315,7 +315,7 @@ const OPENINGS = `jsonb_build_object(
 			'e.position'
 		)}
 		from game.entity e
-		where e.release_id = $1 and e.entity_type in ('item', 'character') and jsonb_path_exists(e.payload, '$.openedBy[0]')
+		where e.release_id = $1 and e.entity_type in ('item', 'character') and jsonb_typeof(e.payload -> 'openedBy') = 'array' and e.payload -> 'openedBy' <> '[]'
 	)
 )`;
 

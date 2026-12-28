@@ -36,7 +36,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a feature without a name stands at the end, and a quest is only a candidate', async () => {
 		const { cards } = await main(list);
-		expect(cards.at(-1)).toContain(o.unnamed(903));
+		expect(cards.at(-1)).toContain(o.unnamed(913));
 		expect(cards.at(-1)).toContain(`${o.step} 2`);
 		expect(cards.at(-1)).toContain(`(${m.systems.mark.candidate})`);
 		expect(cards.at(-1)).toContain(o.nothing);
