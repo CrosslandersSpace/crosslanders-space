@@ -29,6 +29,9 @@ export type World = {
 	close(): void;
 };
 
+/** So many pictures of the scene are drawn before the still goes away. */
+const READY = 3;
+
 /**
  * Draws over the still, in the same frame: `picture` is the box of the whole picture, `frame` the window onto it, which
  * the reader can move sideways. `onSlow`: this device draws too slowly even with fewer points.
@@ -46,6 +49,9 @@ async function open({ canvas, picture, frame, file, onSlow }: { canvas: HTMLCanv
 	let waited = FRAME;
 	let count = 0;
 	let asked = 0;
+	let drawn = 0;
+	let ready = () => {};
+	const there = new Promise<void>((done) => (ready = done));
 	const box = { wide: 1, high: 1, seenWide: 1, seenHigh: 1 };
 	const fit = () => {
 		Object.assign(box, { wide: picture.clientWidth, high: picture.clientHeight, seenWide: frame.clientWidth, seenHigh: frame.clientHeight });
@@ -78,6 +84,10 @@ async function open({ canvas, picture, frame, file, onSlow }: { canvas: HTMLCanv
 		scene.drift(time);
 		aim();
 		scene.draw();
+		if (drawn < READY && ++drawn === READY) {
+			scene.finished();
+			ready();
+		}
 		waited = waited * 0.9 + passed * 0.1;
 		if (++count < 30 || waited < 48) return;
 		count = 0;
@@ -94,14 +104,19 @@ async function open({ canvas, picture, frame, file, onSlow }: { canvas: HTMLCanv
 			asked = requestAnimationFrame(step);
 		}
 	};
-	const sized = new ResizeObserver(fit);
+	// A new size empties the canvas: it is drawn again at once.
+	const sized = new ResizeObserver(() => {
+		fit();
+		aim();
+		scene.draw();
+	});
 	sized.observe(frame);
 	fit();
 	showFor(scene, 'home');
-	aim();
-	scene.draw();
 	document.addEventListener('visibilitychange', run);
 	run();
+	// The still goes away only when the scene can be seen: on a slow device its first pictures take seconds.
+	await there;
 	return {
 		fly: (to, long) =>
 			new Promise((done) => {
