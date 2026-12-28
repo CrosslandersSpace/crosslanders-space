@@ -1,5 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { SearchType } from '../../search-address.ts';
+import type { ShownDialogueText, WebDialogue } from '../../contracts/dialogue.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
@@ -186,6 +187,10 @@ export interface PageSource {
 	/** All songs. The same object for all requests of a release: never change it. */
 	songs(): Promise<SongRecord[]>;
 	shops(positions: number[]): Promise<WebShop[]>;
+	/** Those of these quests with a dialogue that can be read. */
+	withDialogue(quests: string[]): Promise<string[]>;
+	/** Of one quest, with every text in the first language that has it. `not_shown`: an operator has withdrawn it. null: there is none. */
+	dialogue(quest: string, locale: Locale): Promise<{ dialogue: WebDialogue; texts: (ShownDialogueText | null)[] } | 'not_shown' | null>;
 }
 
 /** Why there is nothing to show. Never shown as an empty list, and never replaced by the sample. */

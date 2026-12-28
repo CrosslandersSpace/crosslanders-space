@@ -1,3 +1,4 @@
+import { chooseTexts } from '../../contracts/dialogue.ts';
 import { conceal } from '../../contracts/conceal.ts';
 import { referencesOf, type ReferenceRow } from '../../contracts/references.ts';
 import type { Locale } from '../../contracts/locales.ts';
@@ -33,7 +34,7 @@ const isName = (t: PageText) => t.field === 'name' && t.part === null;
 
 /** A whole projection, kept in memory. For the sample, the test site, and to compare other sources with. `concealed`: `conceal` was done before. */
 export function createMemorySource(projection: WebProjection, { concealed = false } = {}): PageSource {
-	const published = concealed ? projection : conceal({ entities: projection.entities, shops: projection.shops });
+	const published = concealed ? projection : conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
 	const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 	const entityOf = (ref: EntityRef) => entities.get(entityKey(ref));
 	const progressions = published.entities.filter((e) => e.type === 'progression');
@@ -278,6 +279,11 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
 		openings: async () => (openings ??= openingsIn(published.entities)),
 		songs: async () => (songs ??= songsIn(published.entities)),
-		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
+		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? []),
+		withDialogue: async (ids) => ids.filter((id) => published.dialogues.some((d) => d.quest === id)),
+		dialogue: async (id, locale) => {
+			const dialogue = published.dialogues.find((d) => d.quest === id);
+			return dialogue ? { dialogue, texts: chooseTexts(projection.dialogueTexts.filter((t) => t.quest === id), dialogue.texts, locale) } : null;
+		}
 	};
 }

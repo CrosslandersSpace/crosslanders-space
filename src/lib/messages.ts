@@ -12,6 +12,7 @@ import { openingsEn, openingsJa } from './messages-openings.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
+import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
@@ -66,6 +67,7 @@ const en = {
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
+	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	openings: openingsEn,
 	songs: songsEn,
@@ -439,6 +441,7 @@ const ja: Messages = {
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
+	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	openings: openingsJa,
 	songs: songsJa,

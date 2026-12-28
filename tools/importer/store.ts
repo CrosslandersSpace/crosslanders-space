@@ -144,7 +144,7 @@ export async function loadRelease(
 	const before = await readPointer(db, 'preview');
 	// Visitors can query the read models directly, so they hold the same words as the pages.
 	let concealed = 0;
-	const open = conceal({ entities: projection.entities, shops: projection.shops }, () => concealed++);
+	const open = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues }, () => concealed++);
 	const kinds: Record<string, unknown[]> = {
 		entity: open.entities,
 		shop: open.shops,
@@ -155,7 +155,9 @@ export async function loadRelease(
 		text_state: projection.textStates,
 		search: searchRows(projection.texts),
 		// Of what visitors get, so that no reference tells more than the records.
-		reference: referencesOf(open.entities)
+		reference: referencesOf(open.entities),
+		dialogue: open.dialogues,
+		dialogue_text: projection.dialogueTexts
 	};
 	const rows = Object.fromEntries(Object.entries(kinds).map(([kind, list]) => [kind, list.length]));
 	const digest = createHash('sha256').update(JSON.stringify(projection.release));

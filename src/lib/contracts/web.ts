@@ -5,6 +5,7 @@
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
 import type { CharacterLore } from './lore.ts';
+import type { DialogueTextRow, WebDialogue } from './dialogue.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
@@ -456,7 +457,9 @@ export const TEXT_FIELDS = [
 	'message_default',
 	'message_gamepad',
 	'message_keyboard',
-	'message_touch'
+	'message_touch',
+	/** Of a quest: its whole dialogue. It is no text of the records, but it is withdrawn like one. */
+	'dialogue'
 ] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
 export const TEXT_PARTS = ['objective', 'level', 'message'] as const;
@@ -515,4 +518,7 @@ export type WebProjection = {
 	kinds: KindRow[];
 	/** No row here has a row in `texts` or `templates`. */
 	textStates: TextStateRow[];
+	/** Conversations of quests. Only the page of the dialogue of one quest reads them. */
+	dialogues: WebDialogue[];
+	dialogueTexts: DialogueTextRow[];
 };

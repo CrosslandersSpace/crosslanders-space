@@ -25,6 +25,8 @@ import type {
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
+import type { DialogueTextSource } from './dialogue-source.ts';
+import { projectDialogues } from './dialogue.ts';
 import { projectGuidance } from './guidance.ts';
 import { itemLinksReader } from './item-links.ts';
 import { openingsReader } from './openings.ts';
@@ -166,7 +168,8 @@ type TextTarget = { ref: EntityRef; part: TextRow['part'] };
 export function project(
 	source: Source,
 	texts: Map<Locale, SourceText[]>,
-	problems: Problems
+	problems: Problems,
+	dialogueTexts: Map<Locale, DialogueTextSource[]> = new Map()
 ): {
 	projection: Omit<WebProjection, 'release'>;
 	/** Localization keys that are unfinished in all languages. */
@@ -239,6 +242,8 @@ export function project(
 	};
 
 	const refs = namedReader(byIdState, problems, (speaker) => wordRef(`speakers|${speaker}`));
+
+	const dialogue = projectDialogues(source.quests, refs.speaker, (speaker) => wordRef(`speakers|${speaker}`));
 
 	const linked = ({
 		reference_state: state,
@@ -870,6 +875,13 @@ export function project(
 		}))
 	}));
 
+	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
+	const withheldTexts: Record<string, number> = {};
+	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+
+	// Before the texts: the words for the speakers are labels.
+	const told = dialogue(source.dialogues, dialogueTexts, { internalKeys, unfinishedKeys }, withhold, problems);
+
 	// Texts: internal keys are replaced by the public owner, or the text is withheld.
 	const owners = new Map<string, TextTarget[]>();
 	const own = (dataset: string, id: string, ref: EntityRef, part: TextRow['part'] = null) => {
@@ -920,8 +932,6 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
-
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [];
 	const labelled = new Set<string>();
@@ -932,8 +942,6 @@ export function project(
 	/** Things with a name that is unfinished or internal in at least one language. That we cannot read one is no such reason. */
 	const namesWithheld = new Set<string>();
 	const withheldFields: (TextTarget & { field: TextField })[] = [];
-	const withheldTexts: Record<string, number> = {};
-	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	/** Names of progressions so far, by ID and language; null: withheld. */
 	const named = new Map<string, string | null>();
 	for (const [locale, list] of texts)
@@ -1065,13 +1073,14 @@ export function project(
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates, dialogues: told.dialogues, dialogueTexts: told.texts },
 		unfinishedKeys: unfinishedKeys.size,
 		internalKeys: internalKeys.size,
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,
 			progressions: progressionsWithoutId,
+			dialogues_without_a_text: told.withoutText,
 			reward_tables_without_a_public_owner: unused.size
 		}
 	};

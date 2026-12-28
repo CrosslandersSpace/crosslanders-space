@@ -22,6 +22,9 @@ export type ImportReport = {
 	/** Hints with gaps: whether each language can fill them is decided when they are shown. */
 	projectedTemplates: number;
 	projectedLabels: number;
+	/** Quests with a dialogue, and the texts of these in all languages. */
+	projectedDialogues: number;
+	projectedDialogueTexts: number;
 	withheldRecords: Record<string, number>;
 	withheldTexts: Record<string, number>;
 	/** Localization keys whose English text is marked: hidden in every language. */
@@ -69,6 +72,8 @@ export async function importPackage(
 		projectedTexts: {},
 		projectedTemplates: 0,
 		projectedLabels: 0,
+		projectedDialogues: 0,
+		projectedDialogueTexts: 0,
 		withheldRecords: {},
 		withheldTexts: {},
 		unfinishedKeys: 0,
@@ -87,7 +92,7 @@ export async function importPackage(
 			report.sourceRecords = pack.counts;
 		}
 		if (pack && !problems.held) {
-			const result = project(pack.source, pack.texts, problems);
+			const result = project(pack.source, pack.texts, problems, pack.dialogueTexts);
 			const { gameVersion: stated } = pack.manifest;
 			const gameVersion = stated !== null && GAME_VERSION.test(stated) ? stated : null;
 			if (gameVersion === null) problems.warn('game_version_not_shown', 'manifest.game_version');
@@ -99,6 +104,8 @@ export async function importPackage(
 				report.projectedTexts[locale] = (report.projectedTexts[locale] ?? 0) + 1;
 			report.projectedTemplates = projection.templates.length;
 			report.projectedLabels = new Set(projection.labels.map((l) => l.label)).size;
+			report.projectedDialogues = projection.dialogues.length;
+			report.projectedDialogueTexts = projection.dialogueTexts.reduce((n, r) => n + r.texts.filter((t) => t !== null).length, 0);
 			report.withheldRecords = result.withheldRecords;
 			report.withheldTexts = result.withheldTexts;
 			report.unfinishedKeys = result.unfinishedKeys;

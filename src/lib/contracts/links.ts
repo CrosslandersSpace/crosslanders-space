@@ -21,6 +21,9 @@ export function entityPath(ref: EntityRef, locale: Locale, errand = false): stri
 	return view ? `/${locale}/${viewById(view).path}/${ref.id}` : null;
 }
 
+/** The dialogue of a quest has an address of its own, whichever page the quest has. */
+export const dialoguePath = (quest: string, locale: Locale) => `/${locale}/dialogue/${quest}`;
+
 /** The heading of a progression on the page that shows it. */
 export const progressionAnchor = (id: string) => `progression-${id}`;
 
