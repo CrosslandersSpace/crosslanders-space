@@ -8,6 +8,7 @@
 	import type { GuideContent } from '../server/editorial/guide.ts';
 	import ArticleBlock from './ArticleBlock.svelte';
 	import ArticleState from './ArticleState.svelte';
+	import FirstSteps from './FirstSteps.svelte';
 
 	/** The beginner guide: all places with their summaries, or one of them. `here`: its address without a choice. */
 	let { content, here, language, page }: { content: GuideContent; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
@@ -46,10 +47,11 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 {#if content.sample}<p class="note">{m.sample}</p>{/if}
 {#if content.place === null}
+	{#if content.path}<FirstSteps path={content.path} {here} {page} />{/if}
 	{#if written.length > 0}
-		<h2>{m.choose}</h2>
+		<h2 id="places">{m.choose}</h2>
 		<p class="note">{m.chooseNote}</p>
-	<ol class="results">
+	<ol class="results" aria-labelledby="places">
 		{#each written as { place, articles } (place)}
 			<li>
 				<p class="links"><a href="{here}?place={place}">{m.places[place]}</a></p>
@@ -62,6 +64,8 @@
 	</ol>
 	{/if}
 	{#if open.length > 0}<p class="unknown">{written.length > 0 ? m.noneAbout(open.map((p) => m.places[p.place]).join(page.m.search.between)) : m.none}</p>{/if}
+	<details open={content.path === null}>
+	<summary>{page.m.firstSteps.more}</summary>
 	<h2 id="topics">{m.topics}</h2>
 	<nav aria-labelledby="topics">
 		<ul>
@@ -77,6 +81,7 @@
 			{#each narrowed as { href, words } (href)}<li><a {href}>{words}</a></li>{/each}
 		</ul>
 	</nav>
+	</details>
 {:else}
 	<h2>{m.places[content.place]}</h2>
 	{#each content.places[0]!.articles as article (article.id)}

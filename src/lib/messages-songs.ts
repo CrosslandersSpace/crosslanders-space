@@ -1,4 +1,5 @@
 import type { SongPart } from './contracts/songs.ts';
+import { statesEn, statesJa } from './messages-states.ts';
 
 /** Songs and their player. The words of the player are all in the page; the script only shows them. */
 export const songsEn = {
@@ -64,7 +65,7 @@ export const songsEn = {
 	listNote: 'All is from the game files, not seen in the game. The order is by name and is none of the game.',
 	noneHere: 'There are no songs in this data.',
 	/** At the place on the island. */
-	wayUnknown: 'how to get it is not known',
+	wayUnknown: `how to get it: ${statesEn.notStated}`,
 	priceThere: 'price: see its page',
 	shelfLoading: 'Getting the songs…',
 	shelfFailed: 'The songs could not be loaded. The page of all songs may still work.'
@@ -127,7 +128,7 @@ export const songsJa: SongMessages = {
 	sellerMissing: '売り手の表示がない曲は、だれが売っているかがゲームデータに記載されていません。',
 	listNote: 'ゲームファイルの内容で、ゲーム内で確かめたものではありません。名前順に並べたもので、ゲーム内の順序ではありません。',
 	noneHere: 'このデータには曲がありません。',
-	wayUnknown: '入手方法は未確認です',
+	wayUnknown: `入手方法: ${statesJa.notStated}`,
 	priceThere: '価格は曲のページに',
 	shelfLoading: '曲を並べています…',
 	shelfFailed: '曲を読み込めませんでした。下のリンクから全曲のページを開けます。'
