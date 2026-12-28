@@ -259,6 +259,31 @@ footer {
 .island {
 	position: relative;
 }
+/* On the front page all is in the window at once, so the footer is one line in the corner of the scene. */
+.island > footer {
+	width: auto;
+	margin: 0;
+	padding: 0 0.75rem;
+}
+.island > footer > details > div {
+	padding-block-end: 0.5rem;
+}
+@media (min-width: 52.01rem) {
+	:root:has(.island) {
+		scrollbar-gutter: auto;
+	}
+	.island > footer {
+		position: absolute;
+		z-index: 2;
+		inset: auto auto 0.75rem 0.75rem;
+		max-width: min(30rem, 100% - 1.5rem);
+		border-radius: 1.4rem;
+	}
+	.island > footer > details[open] > div {
+		max-height: 60vh;
+		overflow-y: auto;
+	}
+}
 /* A place that fills the window needs the room of the header for itself. The footer says what its lines say, the menu leads to the search and to the records. */
 .shell:has([data-room]) > header > p {
 	display: none;
