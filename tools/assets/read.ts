@@ -29,11 +29,15 @@ export type Release = {
 	problems: string[];
 };
 
-export async function readAssets(directory: string, projection: WebProjection): Promise<Release> {
+/** `directories`: one for each maker. Together they are one release. */
+export async function readAssets(directories: string[], projection: WebProjection): Promise<Release> {
 	const problems: string[] = [];
-	const lines = (await readFile(join(directory, 'assets.jsonl'), 'utf8')).split('\n').filter((l) => l.trim() !== '');
-	const fine: (AssetLine | AvatarLine)[] = [];
-	for (const [i, text] of lines.entries()) {
+	const lines: { text: string; from: string; at: string }[] = [];
+	for (const [n, from] of directories.entries())
+		for (const [i, text] of (await readFile(join(from, 'assets.jsonl'), 'utf8')).split('\n').entries())
+			if (text.trim() !== '') lines.push({ text, from, at: `${directories.length > 1 ? `folder ${n + 1}, ` : ''}line ${i + 1}` });
+	const fine: { line: AssetLine | AvatarLine; directory: string }[] = [];
+	for (const { text, from, at } of lines) {
 		let line: unknown;
 		try {
 			line = JSON.parse(text);
@@ -41,8 +45,8 @@ export async function readAssets(directory: string, projection: WebProjection): 
 			line = null;
 		}
 		const problem = problemOfLine(line);
-		if (problem) problems.push(`line ${i + 1}: ${problem}`);
-		else fine.push(line as AssetLine | AvatarLine);
+		if (problem) problems.push(`${at}: ${problem}`);
+		else fine.push({ line: line as AssetLine | AvatarLine, directory: from });
 	}
 
 	const entities = new Map(projection.entities.map((e) => [`${e.type}|${e.id}`, e]));
@@ -50,10 +54,13 @@ export async function readAssets(directory: string, projection: WebProjection): 
 		const entity = entities.get(`${ref.type}|${ref.id}`);
 		return entity ? labelsOfDye([entity], ref) : null;
 	};
-	const { index, leftOut } = indexOf(fine, there);
+	const { index, leftOut } = indexOf(
+		fine.map((f) => f.line),
+		there
+	);
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
-	for (const line of fine) {
+	for (const { line, directory } of fine) {
 		if (line.use === 'skin' || (line.use !== 'pose' && there(line.about) === null)) continue;
 		const place = placeOfFile(line);
 		if (files.has(place)) continue;
