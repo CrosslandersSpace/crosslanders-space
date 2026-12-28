@@ -174,6 +174,10 @@
 	.place:is(:target, :has(:target)) {
 		display: block;
 	}
+	/* The footer says what the lines of the header say, and an open place needs the room. The mark of the test site is none of them. */
+	:global(.shell:has(.place:is(:target, :has(:target))) > header > p) {
+		display: none;
+	}
 	.near {
 		position: absolute;
 		inset: 0;
