@@ -10,6 +10,8 @@
 	/* The edge of a field or a button. */
 	--control: #767676;
 	--button: #efefef;
+	/* Behind a model, the same light ground in both. */
+	--stage: #dfe3ea;
 	font-family: system-ui, sans-serif;
 	line-height: 1.6;
 	color: var(--text);
@@ -24,6 +26,7 @@
 		--page: #151922;
 		--control: #8a93a6;
 		--button: #2a3140;
+		--stage: #dfe3ea;
 	}
 }
 * {
@@ -490,7 +493,7 @@ article li {
 	height: min(26rem, 70vh);
 	border: 1px solid var(--line);
 	border-radius: 0.5rem;
-	background: #dfe3ea;
+	background: var(--stage);
 	cursor: grab;
 	/* One finger up and down moves the page, sideways the model. */
 	touch-action: pan-y;

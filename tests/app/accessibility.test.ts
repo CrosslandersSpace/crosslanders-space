@@ -50,7 +50,7 @@ describe('styles', () => {
 		expect(css).toContain('color-scheme: light dark;');
 		// Colours have a name, and only the names are used.
 		expect(css.replace(/--[a-z]+: #[0-9a-f]{6};/g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl|color:(?! var\()/);
-		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--page)', 'background: var(--button)']);
+		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--page)', 'background: var(--button)', 'background: var(--stage)']);
 	});
 	it.each([['light', light!], ['dark', dark!]])('keep text and controls readable in the %s scheme', (_, part) => {
 		const colours = coloursOf(part);
@@ -346,12 +346,14 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but the one for the records of the reader', () => {
+it('pages load no script but those for the records of the reader, for a model and for a song', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		if (!file.endsWith('RecordScript.svelte')) expect(text, file).not.toMatch(/<script(?! lang="ts">)/);
+		// Those of a model and of a song only wait for a button.
+		const own = /(RecordScript|ModelView|SongPlayer)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });
