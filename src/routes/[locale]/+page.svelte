@@ -260,6 +260,8 @@
 			text-align: center;
 			font-size: 0.75rem;
 			line-height: 1.2;
+			/* Not in the middle of a word, where the browser knows the words. */
+			word-break: auto-phrase;
 			font-weight: 700;
 			text-decoration: none;
 			color: var(--ink);
