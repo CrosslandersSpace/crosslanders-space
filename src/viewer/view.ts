@@ -45,11 +45,15 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
 	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
 	const sizes = [...place.querySelectorAll<HTMLElement>('[data-size]')];
+	const darkButton = place.querySelector<HTMLElement>('[data-part="dark"]');
+	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
+	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
 		stage = openStage(
 			canvas,
 			(id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown),
-			() => shown.person
+			() => shown.person,
+			() => shown.flames
 		);
 	} catch {
 		end(place.dataset.noWebgl);
@@ -72,6 +76,14 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			place.dataset.look = writeLook(look);
 			place.dispatchEvent(new CustomEvent('model-look'));
 		};
+		const enter = () => {
+			const dark = darkButton?.ariaPressed === 'true';
+			canvas.toggleAttribute('data-dark', dark);
+			if (lampButton) lampButton.hidden = !dark;
+			const note = place.querySelector<HTMLElement>('[data-part="dark-note"]');
+			if (note) note.hidden = !dark;
+			stage.enter({ dark, on: !lampButton || lampButton.ariaPressed === 'true', calm });
+		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
 			const same = sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
@@ -80,9 +92,11 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });
 		};
 		arrange();
+		enter();
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
+		enter();
 		button.hidden = true;
 		say(place.dataset.ready);
 		canvas.dataset.shown = '';
@@ -153,11 +167,14 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			note();
 			stage.show(look).catch(() => say(place.dataset.failed));
 		};
-		const rearrange = () => {
+		const rearrange = (then = () => {}) => {
 			arrange();
 			say(place.dataset.loading);
 			stage.show(look).then(
-				() => say(place.dataset.ready),
+				() => {
+					say(place.dataset.ready);
+					then();
+				},
 				() => say(place.dataset.failed)
 			);
 		};
@@ -166,6 +183,23 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			() => {
 				cellsButton.ariaPressed = String(cellsButton.ariaPressed !== 'true');
 				rearrange();
+			},
+			{ signal }
+		);
+		darkButton?.addEventListener(
+			'click',
+			() => {
+				darkButton.ariaPressed = String(darkButton.ariaPressed !== 'true');
+				enter();
+				rearrange(enter);
+			},
+			{ signal }
+		);
+		lampButton?.addEventListener(
+			'click',
+			() => {
+				lampButton.ariaPressed = String(lampButton.ariaPressed !== 'true');
+				enter();
 			},
 			{ signal }
 		);
@@ -227,7 +261,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
-		if (given?.turning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		if (given?.turning && !calm) {
 			const from = look.turn;
 			const began = performance.now();
 			let [last, slow, frame] = [began, 0, 0];

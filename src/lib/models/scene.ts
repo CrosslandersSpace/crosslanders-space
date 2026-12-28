@@ -1,11 +1,16 @@
-import type { Difference, DyePlace, Form, Point } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Cells } from './footprint.ts';
 
 /** `skin`: number of the material that has the colour of the skin. `pattern`: of those that take the pattern of the dye. */
-export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[] };
+export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[];
+	/** How it looks in the dark, if it lights or glows. */
+	lamp?: Lamp;
+};
 /** `covers`: parts of the body, for what a person wears. */
 export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null; form: Form };
+/** `shape`, `noise`: where the pictures are. */
+export type ShownFlame = Omit<Flame, 'shape' | 'noise'> & { shape: string; noise: string };
 /** What clothing is shown on. */
 export type Person = {
 	/** The pose that all clothing is made in. It is not offered. */
@@ -36,6 +41,8 @@ export type Shown = {
 	held?: Surface | null;
 	/** What it takes of the placement grid, if that can be drawn. */
 	cells?: Cells | null;
+	/** The kinds that its models have. */
+	flames?: Partial<Record<FlameKind, ShownFlame>>;
 };
 
 /**

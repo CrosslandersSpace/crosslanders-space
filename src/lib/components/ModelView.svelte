@@ -40,6 +40,8 @@
 					<button type="button" data-size="same" aria-pressed="false">{t.same(facts.beside)}</button>
 				{/if}
 				{#if place.cells}<button type="button" data-part="cells" aria-pressed="true">{t.showCells}</button>{/if}
+				{#if facts.lamp}<button type="button" data-part="dark" aria-pressed="false">{t.dark}</button>{/if}
+				{#if facts.lamp === 'switch'}<button type="button" data-part="lamp" aria-pressed="true" hidden>{t.lamp}</button>{/if}
 			</div>
 			{#if sizes.length > 0}
 				<p>
@@ -48,6 +50,7 @@
 				</p>
 				<p class="note">{t.cellNote}{#if sizes.length > 1}{page.m.systems.space}{t.severalCells}{:else if linesOf(place.held, sizes[0]!).length === 0}{page.m.systems.space}{t.noGrid}{/if}</p>
 			{/if}
+			{#if facts.lamp}<p class="note" data-part="dark-note" hidden>{t.darkNote}</p>{/if}
 			{#if facts.beside}<p class="note" data-part="same-note" hidden>{t.sameNote}</p>{/if}
 		{/snippet}
 		<div data-part="forms" hidden></div>
@@ -67,7 +70,8 @@
 	fieldset {
 		min-width: 0;
 	}
-	[aria-pressed='true'] {
+	/* The script changes it: in the page as it comes some are not pressed. */
+	.steps :global([aria-pressed='true']) {
 		background: var(--chosen);
 		box-shadow: inset 0 0 0 3px var(--ink);
 	}

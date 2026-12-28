@@ -1,4 +1,4 @@
-import { assetPath, type AssetIndex, type BodyLine, type DyePlace, type ModelLine } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type ModelLine } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import { dyesFor } from '../../models/dyes.ts';
@@ -73,6 +73,8 @@ export async function readModelFacts(assets: AssetSource, id: string) {
 		differs: model.differs,
 		sample: assets.sample,
 		worn: line.skeleton !== null,
+		/** In the dark. `switch`: it can be turned on and off. */
+		lamp: ((lamps) => (lamps.some((l) => l?.switch) ? ('switch' as const) : lamps.some(Boolean) ? ('glow' as const) : null))(line.skeleton === null ? index.models[`item|${id}`]!.map((m) => index.lamps[m.file]) : []),
 		/** Of the figure that shows the size of a thing. null: there is none, or the thing is worn itself. */
 		beside: beside && bytesOf(beside, index, filesOf({ things: [], ...from }, () => ({ models: [], dyes: {} }), beside).map((f) => f.file))
 	};
@@ -89,6 +91,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	const settings = (await source.systemsOf('dye', [id])).flatMap(({ systems }) => systems.dye ?? []);
 	const fitting = new Map<DyePlace, string[]>();
 	for (const { place } of models.flatMap((m) => m.dye)) if (!fitting.has(place)) fitting.set(place, dyesFor(place, settings, index.dyes));
+	const kinds = new Set(models.flatMap((m) => index.lamps[m.file]?.flames.map((f) => f.kind) ?? []));
 	const wanted = new Set([...fitting.values()].flat());
 	const dyes = index.dyes.filter((d) => wanted.has(d.id));
 	const named: EntityRef[] = [thing, ...dyes.map((d): EntityRef => ({ type: 'item', id: d.id }))];
@@ -98,7 +101,8 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	return {
 		id,
 		name: nameOf(id),
-		models: models.map((m) => modelOf(m, (place) => fitting.get(place) ?? [])),
+		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }) })),
+		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),
 		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }) })

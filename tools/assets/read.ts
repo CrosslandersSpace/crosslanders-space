@@ -76,7 +76,8 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
-		if (line.use === 'skin' || line.use === 'no_model') return [];
+		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light') return [];
+		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
 		if (!isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
@@ -99,6 +100,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 			if (line.media === 'application/json') words.add(bytes.toString('utf8'));
 		}
 	}
+	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)
 		for (const { file } of sounds) if (!files.has(placeOfFile({ file, media: 'audio/mp4' }))) problems.push(`${file}: sounds of an instrument are missing`);

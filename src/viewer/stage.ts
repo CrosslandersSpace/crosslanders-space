@@ -1,15 +1,20 @@
-import { Bone, Box3, type BufferAttribute, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, type BufferAttribute, Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
 import { type Colouring, filesOf } from '../lib/models/outfit.ts';
-import { type Dyed, type Look, type Model, type Person, START } from '../lib/models/scene.ts';
+import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
+import { openFlames } from './flames.ts';
 import { MOVING, openLight, RESTING } from './light.ts';
 import { openMarks } from './marks.ts';
 
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null };
+/** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. */
+export type Room = { dark: boolean; on: boolean; calm: boolean };
+/** Between two pictures of a flame, in milliseconds. */
+const FLICKER = 80;
 
 /** `joints`: those that move something of it. */
 type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
@@ -23,7 +28,7 @@ const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice
  * Draws a `Look`. It knows nothing of the page around it. Several things stand in one scene, each with its own dyes;
  * what a person wears moves with one skeleton.
  */
-export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, figure: () => Person | null) {
+export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, figure: () => Person | null, flamesOf: () => Shown['flames'] = () => undefined) {
 	// Throws without WebGL.
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
@@ -33,6 +38,12 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const poses = new Map<string, Promise<Group>>();
 	const bodies = new Map<string, Promise<Body>>();
 	const light = openLight(renderer, scene);
+	const flames = openFlames((path) => kept(strips, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
+	let room: Room = { dark: false, on: false, calm: true };
+	/** How much of the lamp there is, on its way to on or off. */
+	let lit = 0;
+	/** The first thing with a lamp, and how high it hangs. */
+	let lamp: { of: NonNullable<ModelFile['lamp']>; up: number } | null = null;
 	let asked = 0;
 	/** The finer drawing that follows when nothing moves any more. */
 	let later = 0;
@@ -106,6 +117,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			return Object.assign(texture, { magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
 		});
 
+	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
 		if (!now || width === 0 || height === 0) return;
@@ -128,22 +140,55 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		const floorAt = now.person || arrangement.beside ? 0 : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
 		const wide = (away / height) * 0.9;
+		const source = lamp?.of.lights[0];
+		light.night(
+			room.dark
+				? { on: lit, lamp: source ? { at: new Vector3(...source.at).setY(source.at[1] + lamp!.up), colour: new Color(...source.colour).multiplyScalar(source.strength), radius: source.radius, exponent: source.exponent } : null }
+				: null
+		);
+		const over = () => {
+			marks.draw(renderer, camera, wide);
+			if (room.dark) flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
+		};
 		light.draw(camera, bounds, floorAt, MOVING);
-		marks.draw(renderer, camera, wide);
+		over();
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
+		if (room.dark && !room.calm && lit > 0 && flames.any()) {
+			canvas.dataset.still = '';
+			flicker();
+			return;
+		}
 		later = window.setTimeout(() => {
 			const steps = light.steps(camera, bounds, floorAt, RESTING);
 			const next = () => {
 				if (!steps.next().done) frame = requestAnimationFrame(next);
 				else {
-					marks.draw(renderer, camera, wide);
+					over();
 					canvas.dataset.still = '';
 				}
 			};
 			next();
 		}, 120);
+	}
+	/** Not where it is not seen. Where drawing is slow the flames stand still, so that the page stays usable. */
+	let slow = 0;
+	function flicker(): void {
+		later = window.setTimeout(() => {
+			frame = requestAnimationFrame(() => {
+				const { top, bottom } = canvas.getBoundingClientRect();
+				if (bottom < 0 || top > innerHeight) return flicker();
+				const began = performance.now();
+				draw();
+				// The time until the graphics are done, not only until they are told what to do.
+				renderer.getContext().finish();
+				slow = performance.now() - began > FLICKER / 2 ? slow + 1 : 0;
+				if (slow < 5) return;
+				room = { ...room, calm: true };
+				draw();
+			});
+		}, FLICKER);
 	}
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
@@ -168,6 +213,21 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		arrange(to: Arrangement): void {
 			arrangement = to;
 		},
+		/** Without `show` nothing changes but the light. */
+		enter(to: Room): void {
+			const before = lit;
+			room = to;
+			const goal = to.dark && to.on ? 1 : 0;
+			const takes = (to.calm || !to.dark ? 0 : (lamp?.of.fade ?? 0)) * 1000;
+			const began = performance.now();
+			const next = () => {
+				const share = takes === 0 ? 1 : Math.min(1, (performance.now() - began) / takes);
+				lit = before + (goal - before) * share;
+				draw();
+				if (share < 1 && room === to) requestAnimationFrame(next);
+			};
+			next();
+		},
 		/** Only the last one asked for is shown. */
 		async show(look: Look): Promise<void> {
 			const mine = ++asked;
@@ -183,6 +243,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 					return { file, thing, colours };
 				})
 			);
+			lamp = null;
 			const { held, cells, beside } = arrangement;
 			const guest = beside && (await body(beside.rest));
 			const [stood, clothes] = guest
@@ -216,6 +277,13 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const drawn = new Box3().setFromPoints(lines.flat().map((p) => new Vector3(...p)));
 			const up = beside ? hang(held, Math.min(bounds.min.y, drawn.min.y)) : 0;
 			if (!who) for (const { thing } of all) thing.group.position.y = up;
+			for (const { file, thing } of all)
+				for (const [number, { material }] of thing.materials) light.glow(material, file.lamp?.glow.filter((g) => g.material === number) ?? []);
+			const own = all.find((a) => a.file.lamp)?.file.lamp;
+			// Only for what is seen in the dark.
+			await flames.set(room.dark ? (own?.flames ?? []) : [], flamesOf() ?? {}, up, () => mine === asked);
+			if (mine !== asked) return;
+			lamp = own ? { of: own, up } : null;
 			bounds.translate(new Vector3(0, up, 0));
 			marks.set(lines, up);
 			inView.copy(bounds);
@@ -240,6 +308,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			clearTimeout(later);
 			cancelAnimationFrame(frame);
 			light.close();
+			flames.clear();
 			marks.close();
 			for (const one of await Promise.allSettled(loaded.values()))
 				if (one.status === 'fulfilled') {

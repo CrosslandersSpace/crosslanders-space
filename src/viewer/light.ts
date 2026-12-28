@@ -59,6 +59,20 @@ uniform sampler2D lightHere;
 uniform vec2 lightSize;
 uniform vec3 sunFrom;
 uniform vec3 upwards;
+uniform float night;
+uniform float lampOn;
+uniform vec3 lampAt;
+uniform vec3 lampColour;
+uniform float lampRadius;
+uniform float lampExponent;
+uniform vec3 glows[4];
+/** How much of the light of the lamp comes to this point. */
+float lampHere(vec3 facing) {
+	vec3 to = lampAt + vViewPosition;
+	float part = dot(to, to) / (lampRadius * lampRadius);
+	if (lampOn == 0.0 || part >= 1.0) return 0.0;
+	return lampOn * pow(1.0 - part, lampExponent) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+}
 /** x: how much of the sun is seen, y: how much of the sky. */
 vec2 lightAt() {
 	vec4 here = texture2D(lightHere, gl_FragCoord.xy / lightSize);
@@ -87,6 +101,12 @@ if (phase == 2) {
 vec2 light = lightAt();
 float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal, sunFrom));
 #ifdef IS_GROUND
+	if (night > 0.0) {
+		vec3 pool = lampColour * lampHere(normal);
+		float most = max(max(pool.r, pool.g), pool.b);
+		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.72, 0.68, 0.66), 1.0)).rgb, min(most, 1.0) * 0.8);
+		return;
+	}
 	float dark = 0.34 * (1.0 - smoothstep(0.1, 0.9, light.x)) + 0.4 * smoothstep(0.18, 0.95, 1.0 - light.y);
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, dark);
 #else
@@ -100,6 +120,20 @@ float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal
 	}
 	shown *= mix(${vec(SHADE)}, vec3(1.0), sunny);
 	shown *= mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
+	if (night > 0.0) {
+		vec3 near = min(lampColour * lampHere(normal), vec3(1.0));
+		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + inSun(diffuseColor.rgb) * near;
+		#ifdef USE_MAP
+			float column = floor(vMapUv.x * float(textureSize(map, 0).x));
+			for (int i = 0; i < 4; i++) if (glows[i].x == column) {
+				vec3 bright = diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn);
+				float most = max(max(bright.r, bright.g), bright.b);
+				// What is brighter than white goes a little towards it and keeps its colour.
+				bright = mix(bright / max(most, 1.0), vec3(1.0), 0.35 * smoothstep(1.0, 12.0, most));
+				shown = max(shown, sRGBTransferOETF(vec4(bright, 1.0)).rgb);
+			}
+		#endif
+	}
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, diffuseColor.a);
 #endif
 `;
@@ -115,6 +149,7 @@ uniform sampler2D colours;
 uniform vec2 size;
 uniform float wide;
 uniform float reach;
+uniform float dim;
 vec4 at(vec2 by) { return texture2D(shape, (gl_FragCoord.xy + by) / size); }
 void main() {
 	vec4 here = at(vec2(0.0));
@@ -141,7 +176,7 @@ void main() {
 	float dark = max(min(outer, 1.0) * 0.95, min(inner, 1.0) * 0.7);
 	if (dark == 0.0) discard;
 	vec3 own = texture2D(colours, (gl_FragCoord.xy + front) / size).rgb;
-	gl_FragColor = vec4(own * own * 0.42, dark);
+	gl_FragColor = vec4(own * own * 0.42 * dim, dark);
 }`
 };
 
@@ -151,6 +186,11 @@ export type Quality = { sun: number; sky: number; map: number; line: number };
 export const MOVING: Quality = { sun: 3, sky: 0, map: 1024, line: 1.6 };
 export const RESTING: Quality = { sun: 8, sky: 88, map: 1024, line: 1.6 };
 export const PICTURE: Quality = { sun: 16, sky: 240, map: 2048, line: 1.6 };
+
+/** What is there instead of the sun. `on`: how much of the lamp, 0 to 1. `at`: in the scene. */
+export type Night = { on: number; lamp: { at: Vector3; colour: Color; radius: number; exponent: number } | null };
+/** A column of the strip of a material that is so many times as bright, on and off. */
+export type Glow = { slot: number; on: number; off: number };
 
 /** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. */
 export function openLight(renderer: WebGLRenderer, scene: Scene) {
@@ -166,20 +206,32 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		lightHere: { value: null as WebGLRenderTarget['texture'] | null },
 		lightSize: { value: new Vector2() },
 		sunFrom: { value: new Vector3() },
-		upwards: { value: new Vector3() }
+		upwards: { value: new Vector3() },
+		night: { value: 0 },
+		lampOn: { value: 0 },
+		lampAt: { value: new Vector3() },
+		lampColour: { value: new Color() },
+		lampRadius: { value: 1 },
+		lampExponent: { value: 1 }
 	};
-	const patch = (shader: WebGLProgramParametersWithUniforms) => {
-		Object.assign(shader.uniforms, uniforms);
+	const glows = new WeakMap<Material, { value: Vector3[] }>();
+	const glowOf = (material: Material) => {
+		if (!glows.has(material)) glows.set(material, { value: Array.from({ length: 4 }, () => new Vector3(-1, 0, 0)) });
+		return glows.get(material)!;
+	};
+	let night: Night | null = null;
+	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) });
 		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
 	floor.defines = { ...floor.defines, IS_GROUND: '' };
-	floor.onBeforeCompile = patch;
+	floor.onBeforeCompile = (shader) => patch(shader, floor);
 	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
 	ground.renderOrder = -1;
 	const eye = new OrthographicCamera();
-	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 } } });
+	const lines = new ShaderMaterial({ ...LINES, transparent: true, depthTest: false, depthWrite: false, uniforms: { shape: { value: null }, colours: { value: null }, size: { value: new Vector2() }, wide: { value: 1 }, reach: { value: 1 }, dim: { value: 1 } } });
 	const sheet = new Mesh(new PlaneGeometry(2, 2), lines);
 	sheet.frustumCulled = false;
 	const over = new Scene().add(sheet);
@@ -213,7 +265,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 			const { material } = mesh;
 			if (!ready.has(material)) {
 				ready.add(material);
-				material.onBeforeCompile = patch;
+				material.onBeforeCompile = (shader) => patch(shader, material);
 				material.needsUpdate = true;
 			}
 			if (material.transparent) layers.push(mesh);
@@ -239,6 +291,15 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		const inView = (v: Vector3) => v.transformDirection(camera.matrixWorldInverse);
 		uniforms.sunFrom.value.copy(inView(SUN.clone().transformDirection(turn)));
 		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
+		uniforms.night.value = night ? 1 : 0;
+		uniforms.lampOn.value = night?.on ?? 0;
+		uniforms.lampColour.value.set(0);
+		if (night?.lamp) {
+			uniforms.lampAt.value.copy(night.lamp.at).applyMatrix4(camera.matrixWorldInverse);
+			uniforms.lampColour.value.copy(night.lamp.colour);
+			uniforms.lampRadius.value = night.lamp.radius;
+			uniforms.lampExponent.value = night.lamp.exponent;
+		}
 		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
 			uniforms.phase.value = phase;
 			// What is drawn into must not be read at the same time, not even by a part of the program that is not run.
@@ -302,7 +363,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		uniforms.phase.value = 3;
 		uniforms.beamDepth.value = null;
 		uniforms.lightHere.value = light.texture;
-		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius } });
+		Object.assign(lines.uniforms, { shape: { value: shape.texture }, colours: { value: colours.texture }, size: { value: size }, wide: { value: Math.max((size.y / 1000) * line, 0.75) }, reach: { value: radius }, dim: { value: night ? 0.12 : 1 } });
 		scene.add(ground);
 		ground.visible = floorAt !== null;
 		renderer.clear();
@@ -313,6 +374,13 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 	}
 	return {
 		steps,
+		/** From the next drawing on. null: the sun again. */
+		night(to: Night | null): void {
+			night = to;
+		},
+		glow(material: Material, faces: Glow[]): void {
+			for (const [i, at] of glowOf(material).value.entries()) at.set(faces[i]?.slot ?? -1, faces[i]?.on ?? 0, faces[i]?.off ?? 0);
+		},
 		/** All of it at once. */
 		draw(...how: Parameters<typeof steps>): void {
 			const all = steps(...how);

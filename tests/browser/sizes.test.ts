@@ -2,7 +2,6 @@
  * The real size of a thing and its cells in the 3D view, in a real browser, with invented things on the site as it is
  * built with the sample data (`npm run build`). Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
-import { PerspectiveCamera, Vector3 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Surface } from '../../src/lib/contracts/systems.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -10,6 +9,7 @@ import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../
 import { model, strip } from '../../src/lib/models/make.ts';
 import { type Shown, START } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -64,24 +64,6 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await tab.run(`(delete ${CANVAS}.dataset.still, ${what}.click())`);
 		await tab.until(`'still' in ${CANVAS}.dataset`);
 	};
-	type Picture = { width: number; height: number; points: Uint8Array };
-	const look = async (tab: Tab): Promise<Picture> => {
-		await tab.until(`'still' in ${CANVAS}.dataset`);
-		const clip = await tab.run<object>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${CANVAS}.getBoundingClientRect()))`);
-		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
-		const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
-		const { width, height, points } = await tab.run<{ width: number; height: number; points: string }>(`(async () => {
-			const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data as string}'), (c) => c.charCodeAt(0))]));
-			const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
-			place.drawImage(picture, 0, 0);
-			const { data } = place.getImageData(0, 0, picture.width, picture.height);
-			let points = '';
-			for (let i = 0; i < data.length; i += 8192) points += String.fromCharCode(...data.subarray(i, i + 8192));
-			return { width: picture.width, height: picture.height, points: btoa(points) };
-		})()`);
-		return { width, height, points: new Uint8Array(Buffer.from(points, 'base64')) };
-	};
-	const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 	/** How high the red thing stands in the picture. */
 	const heightOfRed = (picture: Picture) => {
 		const rows = Array.from({ length: picture.height }, (_, y) => y).filter((y) =>
@@ -90,21 +72,6 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		return rows.length === 0 ? 0 : rows.at(-1)! - rows[0]! + 1;
 	};
 	const panel = (tall: number): Box => [[-0.15, 0, -0.01], [0.15, tall, 0.01]];
-
-	/** The camera of the viewer at the start, calculated here again. */
-	const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number) => {
-		const camera = new PerspectiveCamera(30, width / height);
-		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
-		const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
-		const middle = new Vector3(...at);
-		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
-		camera.lookAt(middle);
-		camera.updateMatrixWorld();
-		return (...point: [number, number, number]) => {
-			const { x, y } = new Vector3(...point).project(camera);
-			return [((x + 1) / 2) * width, ((1 - y) / 2) * height] as const;
-		};
-	};
 
 	it('loads the figure only when sizes are compared, and says so before', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
@@ -116,6 +83,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await press(tab, size('same'));
 		expect(files()).toBeGreaterThan(before + 2);
 		expect(await tab.run(`[${size('same')}.ariaPressed, ${size('near')}.ariaPressed, ${part('same-note')}.hidden]`)).toEqual(['true', 'false', false]);
+		// It is seen which one is pressed.
+		expect(await tab.run(`[${size('same')}, ${size('near')}].map((b) => getComputedStyle(b).boxShadow === 'none')`)).toEqual([false, true]);
 		// Turning, zooming and going back work as always.
 		const start = await tab.run(`${PLACE}.dataset.look`);
 		await tab.run(`${PLACE}.querySelector('[data-step=nearer]').click()`);
