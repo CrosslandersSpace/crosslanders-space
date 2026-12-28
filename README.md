@@ -231,6 +231,12 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - `entries` counts entries of the game files, also of things that are not published; there is no list to link. `published` counts the items of the site that meet a condition, of which the item gives one kind.
 - Ten of a kind are open, the rest is folded behind its number.
 
+### Currencies
+
+- `/guide/economy?list=currencies` has every thing that a merchant takes as payment, with the number of these merchants and the ways to get it. A currency without an ID is only in the choice above the merchants.
+- The list of one currency (`?list=<id>`) says above its merchants how to get it and what it is for (`read-model/currency.ts`): of each kind the number of all entries, at most six of them, those with different names first, and a way to the whole list on the page of the item. The prices stand with the merchants only. The page says this once, on the first page of the list and before it is narrowed.
+- Only the first 50 entries of a kind are looked through. If none of them says what it is about, the page says that of these entries, not of all.
+
 ## Narrowing lists
 
 Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text names, and marks such as a kind or a tool. Everything is in the address (`q`, `by`, `kind`), in words that are the same in every language and release. `src/lib/filters.ts` has the lists and ways, `src/lib/server/read-model/narrow.ts` the rules, `outline.ts` and `store-outline.ts` the same facts from memory and from the store.

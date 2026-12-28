@@ -29,6 +29,16 @@ export const filterEn = {
 	salesNote: 'What an item gives when it is sold, as stated in the game files. What it costs to buy is a different number, and stands with the merchants.',
 	salesOptions: 'Several options are different ways to sell. Different currencies are never added up.',
 	soldFor: 'Items that give it when sold',
+	currency: {
+		note: 'What merchants in the game files take as payment, the most common first. Each one leads to where it comes from, what it is for, and its merchants.',
+		takenBy: (n: number) => `Merchants that take it: ${n}`,
+		some: (n: number) => `At most ${n} entries of each kind stand here. The page of the item has all of them, and what they cost. Whether one can be used now is not confirmed.`,
+		all: (kind: string, n: number) => `${kind}: all entries (${n})`,
+		/** No entry says it, out of the first ones that were looked at. */
+		open: (read: number, all: number) => (read < all ? `Which ones the first ${read} of them are is not confirmed.` : 'Which ones they are is not confirmed.'),
+		errands: 'Errands that name it as a reward',
+		pays: 'The merchants below have what it pays for.'
+	},
 	conditionNote: 'These entries ask for a condition, and what you looked for is listed as meeting it.',
 	foreign: (n: number) => `Found by a name in another language: ${n}`,
 	foreignFirst: (n: number) => `The first ${n} of them:`,
@@ -77,6 +87,15 @@ export const filterJa: typeof filterEn = {
 	salesNote: 'ゲームデータにある、アイテムを売却したときに得られるものです。購入時の費用は別の数値で、商人の一覧にあります。',
 	salesOptions: '複数の選択肢は、それぞれ別の売り方です。異なる通貨は合算していません。',
 	soldFor: '売却するとこれを得られるアイテム',
+	currency: {
+		note: 'ゲームデータで商人への支払いに使うものを、取り扱う商人の多い順に並べています。それぞれのページに、入手方法、用途、商人の一覧があります。',
+		takenBy: (n) => `これで支払える商人: ${n}`,
+		some: (n) => `ここには、種類ごとに${n}件までを示しています。すべての項目と、それに必要なものは、アイテムのページにあります。現在利用できるかどうかは未確認です。`,
+		all: (kind, n) => `${kind}: すべての項目 (${n})`,
+		open: (read, all) => (read < all ? `最初の${read}件がどれなのかは未確認です。` : 'どれなのかは未確認です。'),
+		errands: 'これを報酬に指定しているお使い',
+		pays: '支払って得られるものは、下の商人の一覧にあります。'
+	},
 	conditionNote: '条件を指定している項目です。探しているものは、その条件に合うものとして載っています。',
 	foreign: (n) => `別の言語の名称で一致したもの: ${n}件`,
 	foreignFirst: (n) => `このうち最初の${n}件:`,
