@@ -302,6 +302,11 @@ export async function buildScene(canvas: HTMLCanvasElement, models: ReadonlyMap<
 			for (const [i, { light, home }] of lights.entries()) light.position.set(home.x + Math.sin(time / 3100 + i) * 0.8, home.y + Math.sin(time / 2300 + i * 1.7) * 0.5, home.z);
 			clouds.position.x = Math.sin(time / 60_000) * 14;
 		},
+		/** Waits until everything asked for is drawn: reading one point back cannot be answered earlier. */
+		finished(): void {
+			const gl = renderer.getContext();
+			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+		},
 		draw(): void {
 			renderer.setRenderTarget(drawn);
 			renderer.render(scene, camera);

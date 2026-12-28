@@ -51,8 +51,10 @@
 			<p class="raw" id="fashion-how">{t.how}</p>
 		</div>
 		<noscript><p class="off">{f.off} <a href={pathOf('I01V')}>{f.search}</a></p></noscript>
-		<button type="button" data-part="open" hidden>{f.open}</button>
-		<p data-part="status" role="status"></p>
+		<div class="before">
+			<p data-part="status" role="status"></p>
+			<button type="button" data-part="open" hidden>{f.open}</button>
+		</div>
 	</div>
 	<div class="tools" data-part="tools" hidden>
 		<button type="button" data-part="undo" disabled>{f.undo}</button>
@@ -114,6 +116,8 @@
 		color: var(--ink);
 	}
 	.view {
+		/* How wide they are. */
+		--steps: 2.75rem;
 		position: relative;
 		grid-area: 1 / 1;
 	}
@@ -192,13 +196,22 @@
 	[data-part='flat']:has(+ [data-part='stage']:not([hidden])) {
 		display: none;
 	}
-	[data-part='open'],
-	[data-part='status'],
+	/* Beside the steps. */
+	.before,
 	.off {
 		position: absolute;
-		inset: auto auto 1rem 0.75rem;
-		max-width: calc(100% - 4.5rem);
+		inset: auto calc(0.75rem + var(--steps)) 1rem 0.75rem;
 		margin: 0;
+	}
+	.before {
+		display: grid;
+		justify-items: start;
+		gap: 0.5rem;
+		pointer-events: none;
+	}
+	.before > * {
+		margin: 0;
+		pointer-events: auto;
 	}
 	[data-part='status']:not(:empty),
 	.off {
@@ -210,9 +223,6 @@
 		padding-inline: 1rem;
 		color: var(--on-dark);
 		background: var(--go);
-	}
-	[data-part='open']:not([hidden]) + [data-part='status'] {
-		inset-block-end: 4.25rem;
 	}
 	.tools {
 		position: absolute;
@@ -423,6 +433,9 @@
 		.tools button {
 			padding-inline: 0.5rem;
 			font-size: 0.9rem;
+		}
+		.view {
+			--steps: 5.75rem;
 		}
 		.steps {
 			grid-template-columns: auto auto;

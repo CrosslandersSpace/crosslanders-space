@@ -28,7 +28,7 @@ export const fashionEn = {
 	part: (n: string) => `Color of part ${n}`,
 	asItComes: 'As it comes',
 	ways: 'How to get it',
-	noWay: 'Not known from the game data.',
+	noWay: 'The game data does not say it.',
 	noWays: 'This cannot be loaded right now. Please try again later.',
 	recipe: 'Recipe',
 	page: 'All about it',
@@ -53,7 +53,7 @@ export const fashionEn = {
 	shareNote: 'It has the clothes, colors, pose and view. The part that says what is worn is not sent to this site.',
 	pose: 'Pose and skin',
 	close: 'Close',
-	about: 'What is not known for sure',
+	about: 'How this was found out',
 	aboutParts: 'Which clothes exclude each other was read from the shapes of the models. For scarves over the hair it is assumed.'
 };
 export type FashionMessages = typeof fashionEn;
@@ -84,7 +84,7 @@ export const fashionJa: FashionMessages = {
 	part: (n) => `部位${n}の色`,
 	asItComes: '元の色',
 	ways: '入手方法',
-	noWay: 'ゲームデータからは分かっていません。',
+	noWay: 'ゲームデータに記載がありません。',
 	noWays: '読み込めませんでした。時間をおいてもう一度お試しください。',
 	recipe: 'レシピ',
 	page: '詳しく見る',
@@ -109,7 +109,7 @@ export const fashionJa: FashionMessages = {
 	shareNote: '衣装・色・ポーズ・向きが含まれます。何を着ているかを表す部分は、このサイトには送られません。',
 	pose: 'ポーズと肌の色',
 	close: '閉じる',
-	about: '確実ではないこと',
+	about: '調べ方について',
 	aboutParts: '同時に着られない衣装は、モデルの形から読み取っています。髪を覆うかぶりものについては推定です。'
 };
 /** In the script: the words of the interface as the page has it. */
