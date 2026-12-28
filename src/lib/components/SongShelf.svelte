@@ -59,8 +59,15 @@
 </div>
 
 <style>
+	.shelf:not([hidden]) {
+		display: flex;
+	}
 	.shelf {
+		flex: 0 1 auto;
+		flex-direction: column;
 		width: 100%;
+		min-height: 0;
+		max-height: max(20rem, 48svh);
 		padding: 0.6rem 1rem;
 		border-radius: 1.6rem;
 		color: var(--ink);
@@ -77,7 +84,7 @@
 	.filled:not([hidden]) {
 		display: flex;
 		flex-direction: column;
-		max-height: max(15rem, 100svh - var(--above) - var(--place-top) - 17rem);
+		min-height: 0;
 	}
 	.find {
 		display: flex;
@@ -99,7 +106,7 @@
 		font: inherit;
 	}
 	ul {
-		flex: 1 1 auto;
+		flex: 1 100 auto;
 		min-height: 4rem;
 		margin: 0;
 		padding: 0;
@@ -143,7 +150,7 @@
 		display: inline;
 	}
 	.bar {
-		flex: 0 1 auto;
+		flex: 0 0.01 auto;
 		min-height: 5rem;
 		overflow-y: auto;
 		padding-top: 0.4rem;

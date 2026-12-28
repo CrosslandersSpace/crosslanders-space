@@ -2,7 +2,8 @@
 export function startSong(place: HTMLElement, failed: () => void): void {
 	// Sound is made well ahead: with less, a busy computer leaves gaps that sound like crackling.
 	const sound = new AudioContext({ latencyHint: 0.17 });
-	void sound.resume();
+	// It waits for ever where the browser does not allow sound, and fails when the song is left before that.
+	sound.resume().catch(() => {});
 	// Another song can have taken its place while the player was on its way.
 	const begin = () => (place.isConnected ? place.dispatchEvent(new CustomEvent('song-open', { detail: sound, bubbles: true })) : sound.close());
 	const there = document.querySelector<HTMLScriptElement>('script[data-player-script]');

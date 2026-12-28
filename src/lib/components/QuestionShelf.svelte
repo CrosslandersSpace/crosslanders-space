@@ -12,7 +12,7 @@
 <div class="shelf" data-shelf="questions" data-from="{root}/shelf/questions" data-loading={m.shelfLoading} data-failed={m.shelfFailed} hidden>
 	<p class="state" data-part="state" role="status"></p>
 	<div data-part="filled" hidden>
-		<div role="status">
+		<div class="said" role="status">
 			<div class="answer" data-part="answer" hidden>
 				<h3 data-part="asked">{m.title}</h3>
 				<p data-part="said"></p>
@@ -26,8 +26,17 @@
 </div>
 
 <style>
+	.shelf:not([hidden]),
+	.shelf > div:not([hidden]),
+	.said:has(.answer:not([hidden])) {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+	}
 	.shelf {
+		flex: 0 1 auto;
 		width: 100%;
+		min-height: 0;
 	}
 	.state:not(:empty),
 	.answer {
@@ -42,7 +51,7 @@
 		display: none;
 	}
 	.answer {
-		max-height: max(9rem, 100svh - var(--above) - var(--place-top) - 21rem);
+		min-height: 6rem;
 		overflow-y: auto;
 	}
 	h3 {
@@ -65,6 +74,8 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 0.5rem;
+		flex: 0 1 auto;
+		min-height: 3rem;
 		max-height: 11.5rem;
 		margin: 0;
 		padding: 0 0 0.25rem;

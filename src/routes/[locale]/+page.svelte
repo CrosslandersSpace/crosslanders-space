@@ -207,7 +207,18 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
+	/* A full shelf takes what the window leaves, and scrolls in itself. */
+	.speech:has(> :global([data-shelf]:not([hidden]))) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		max-height: calc(100svh - var(--above) - var(--place-top) - 2.25rem);
+	}
+	.speech:has(:global([data-part='bar']:not([hidden]))) > .hi {
+		display: none;
+	}
 	.speech > * {
+		flex: none;
 		pointer-events: auto;
 	}
 	.says {
@@ -423,6 +434,18 @@
 	}
 	.quick {
 		display: none;
+	}
+	@media (max-width: 62rem) {
+		/* Below the button that leads back. */
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 5.5rem);
+		}
+	}
+	@media (max-width: 24rem) {
+		/* The header has one row more. */
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 6.5rem);
+		}
 	}
 	@media (max-width: 52rem) {
 		.speech {

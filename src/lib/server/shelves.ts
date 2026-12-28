@@ -2,7 +2,7 @@ import type { Locale } from '../contracts/locales.ts';
 import type { QuestionOnShelf, ShelfWord, SongOnShelf } from '../contracts/shelves.ts';
 import type { Slot, Target } from '../contracts/web.ts';
 import { targetDisplay } from '../contracts/links.ts';
-import { quantityText } from '../display.ts';
+import { groupDigits, quantityText } from '../display.ts';
 import type { Word } from '../hints.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext, type PageContext } from '../page-context.ts';
@@ -29,7 +29,7 @@ function inBrief(ways: Way[], page: PageContext): ShelfWord[] {
 		if (!costs) return [{ text: m.songs.priceUnknown }];
 		if (!costs.every(isPlain)) return [{ text: m.songs.priceThere }];
 		return costs.flatMap((slot, i) =>
-			slot.kind === 'target' ? [{ text: i > 0 ? ' + ' : '' }, wordOfTarget(slot.target, page), { text: ` ${quantityText(slot.quantity, m)}` }] : []
+			slot.kind === 'target' ? [{ text: i > 0 ? ' + ' : '' }, wordOfTarget(slot.target, page), { text: ` ${groupDigits(quantityText(slot.quantity, m), page.locale).map((p) => p.grouped ?? p.text).join('')}` }] : []
 		).filter((w) => w.text !== '');
 	}
 	if (others.length > 0) return [{ text: [...new Set(others.map((o) => m.method[o.method]))].join(m.search.between) }];

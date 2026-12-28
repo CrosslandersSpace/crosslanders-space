@@ -122,6 +122,8 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 				}
 				const parts = [...place.querySelector('.speech').children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
 				parts.forEach((r, i) => i > 0 && parts[i - 1].bottom > r.top + 1 && bad.push('on each other'));
+				const back = place.querySelector('.back').getBoundingClientRect(), speech = place.querySelector('.speech').getBoundingClientRect();
+				if (back.bottom > speech.top && back.left < speech.right) bad.push('below the button that leads back');
 				if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 				for (const e of place.querySelectorAll('[data-shelf] :is(button, input, a, summary)')) if (e.checkVisibility() && getComputedStyle(e).display !== 'inline' && (e.closest('label') ?? e).getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
 				return [...new Set(bad)];

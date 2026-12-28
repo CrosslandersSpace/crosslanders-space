@@ -32,6 +32,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const isPlain = (c: Slot) => c.kind === 'target' && !c.conditional && c.target.state === 'resolved';
 		const plain = ways((all) => all.map((a) => ({ ...a, costs: [all.flatMap((o) => o.costs ?? []).find(isPlain)!] })));
 		expect(text((await songs(locale, plain))[0]!.get)).toMatch(/×\d/);
+		const dear = ways((all) => all.map((a) => ({ ...a, costs: [{ ...all.flatMap((o) => o.costs ?? []).find(isPlain)!, quantity: { state: 'given', value: 25000 } }] })));
+		expect(text((await songs(locale, dear))[0]!.get)).toMatch(/×25,000$/);
 	});
 	it('what is not known about the way to a song is said', async () => {
 		const get = async (change: Parameters<typeof ways>[0]) => text((await songs(locale, ways(change)))[0]!.get);

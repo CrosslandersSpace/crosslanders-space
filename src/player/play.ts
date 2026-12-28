@@ -123,7 +123,7 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 
 		seek.max = String(song.seconds);
 		play.addEventListener('click', () => {
-			void sound.resume();
+			sound.resume().catch(() => {});
 			if (playing.playing) playing.pause();
 			else playing.play();
 		});
