@@ -29,6 +29,7 @@ import type {
 	QuestEventSource,
 	RespawnSource,
 	RoleItemsSource,
+	ScenarioSource,
 	TextRefSource
 } from './recorded-source.ts';
 
@@ -201,7 +202,6 @@ export function recordedReader(resolver: Resolver) {
 			);
 		const { name, participation, rules, rewards } = raw;
 		if (name) {
-			neverConfirmed(name, `${where}.name`);
 			// The page has the name as its title, or says that there is none.
 			claim(name, [name.name_key], `${where}.name`, () => null);
 		}
@@ -215,8 +215,9 @@ export function recordedReader(resolver: Resolver) {
 			}
 		): Activity => {
 			const at = `${where}.${key}`;
-			neverConfirmed(own, at);
 			const { basis = null, texts, pause_texts: pause = null, numbers_state: numbers = null } = own;
+			// A text can state something. What only raw numbers say, or what is not settled as an activity, is not confirmed.
+			if (basis === 'rewards' || numbers !== null || own.reasons.includes('scope_not_decided')) neverConfirmed(own, at);
 			return {
 				[key]: claim(own, [basis, texts, pause, numbers], at, () => ({ basis, texts: place(texts, at), pause: place(pause, at), numbers }))
 			};
@@ -224,16 +225,18 @@ export function recordedReader(resolver: Resolver) {
 		return {
 			...(participation && part('participation', participation)),
 			...(rules && part('rules', rules)),
-			...(rewards && part('rewards', rewards))
+			...(rewards && part('rewards', rewards)),
+			...([name, participation, rules, rewards].some((own) => own?.reasons.includes('scope_not_decided')) && { scopeOpen: true as const })
 		};
 	};
 
 	/** `tutorials`: the records that have a text, by its key. */
 	const landmark = (
 		raw: LandmarkFactsSource,
-		known: Record<keyof LandmarkFactsSource, boolean>,
+		known: Record<keyof LandmarkFactsSource | 'names', boolean>,
 		nameKey: string | null,
-		tutorials: (key: string) => Target[]
+		tutorials: (key: string) => Target[],
+		words: (key: string) => LabelRef
 	): LandmarkFacts => ({
 		...later('found', known.discovery, raw.discovery, (own): NonNullable<LandmarkFacts['found']> => {
 			const where = 'landmarks[].discovery';
@@ -254,8 +257,20 @@ export function recordedReader(resolver: Resolver) {
 			claim(own, [own.place_type, own.name_key, own.name_count], where, () => null);
 			if (own.name_key !== null && own.name_key !== nameKey) throw new Rejected('name_of_another_record', where);
 			return own.name_count;
+		}),
+		...later('placeNames', known.names, raw.place?.names, (own) => {
+			const where = 'landmarks[].place.names[]';
+			if (own.length !== raw.place!.name_count) throw new Rejected('value_contradicts_its_state', where);
+			return own.map((t) => textOf(t, where, words));
 		})
 	});
+
+	/** What the timer of the activity is called is in no export yet that has a text for it. */
+	const scenario = (raw: ScenarioSource): Claim<true> => {
+		const where = 'announcements[].scenario';
+		neverConfirmed(raw, where);
+		return claim(raw, [raw.linked_by], where, () => true as const);
+	};
 
 	const memberGate = (raw: MemberGateSource): MemberGate => {
 		const where = 'quests[].member_gate';
@@ -273,5 +288,5 @@ export function recordedReader(resolver: Resolver) {
 			festival: festival && target(festival.reference_state, festival.progression_id, where, 'progression')
 		}));
 	};
-	return { item, progression, roleItems, period, activity, landmark, memberGate, specialActivity };
+	return { item, progression, roleItems, period, activity, landmark, scenario, memberGate, specialActivity };
 }

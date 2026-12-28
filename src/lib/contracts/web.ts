@@ -8,13 +8,14 @@ import type { CharacterLore } from './lore.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
+import type { ListedEntity } from './listed.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 34;
+export const PROJECTION_VERSION = 37;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -27,7 +28,13 @@ export const ENTITY_TYPES = [
 	'landmark',
 	'tournament',
 	'tutorial',
-	'announcement'
+	'announcement',
+	'shared_goal',
+	'bounty',
+	'control',
+	'setting',
+	'sign',
+	'chat_expression'
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -165,7 +172,9 @@ export const CLASSIFICATION_KINDS = [
 	'tier',
 	'resource_family',
 	'dye_quality',
-	'food'
+	'food',
+	/** A word that the game shows with the item. Without one nothing is said about the item. */
+	'shown_term'
 ] as const;
 
 export type WebItem = {
@@ -438,7 +447,8 @@ export type WebEntity = (WebItem
 	| WebProgression
 	| WebCollection
 	| WebGuildRole
-	| GuidanceEntity) & WithheldTexts;
+	| GuidanceEntity
+	| ListedEntity) & WithheldTexts;
 
 export const TEXT_FIELDS = [
 	'name',

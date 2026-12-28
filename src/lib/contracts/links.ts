@@ -10,6 +10,8 @@ const DETAIL_VIEW: Partial<Record<EntityType, ViewId>> = {
 	character: 'G05',
 	recipe: 'G07',
 	tournament: 'G10',
+	shared_goal: 'G10',
+	bounty: 'G10',
 	landmark: 'G11',
 	tutorial: 'G13',
 	announcement: 'G15'

@@ -40,6 +40,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
+import { listedDatasets, LISTED_SCHEMA } from './listed-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
 import { itemLinks, recipeStations } from './item-links-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
@@ -47,7 +48,7 @@ import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
 import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
-import { seenInGame } from './seen-source.ts';
+import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
@@ -115,6 +116,9 @@ const items = object({
 	classification: list(
 		object({ kind: oneOf(CLASSIFICATION_KINDS), group: ignored, tag: key, name_key: nullable(key) })
 	),
+	/** Tags whose word the game shows. */
+	shown_terms: optional(nullable(list(key))),
+	series_term: optional(nullable(key)),
 	acquisition: list(
 		object({
 			method: oneOf(ACQUISITION_METHODS),
@@ -151,6 +155,7 @@ const items = object({
 	),
 	...itemSystems,
 	...itemLinks,
+	inferred_from_game: inferredFromGame,
 	seen_in_game: seenInGame(
 		'works_as_text_says',
 		'on_floor',
@@ -317,6 +322,7 @@ const quests = object({
 	...questCandidates,
 	member_gate: memberGate,
 	event: questEvent,
+	inferred_from_game: inferredFromGame,
 	seen_in_game: seenInGame('other_song_counts', 'target_number', 'shown_number', 'learned_recipe', 'offered_right_after', 'offered', 'shown_in_game', 'usable_as_member'),
 	connections: questConnections,
 	states: optional(
@@ -420,6 +426,7 @@ const recipes = object({
 	output_quantity_state: optional(quantityState),
 	options: list(object({ option: count, station: nullable(key), costs: list(cost) })),
 	...recipeStations,
+	inferred_from_game: inferredFromGame,
 	seen_in_game: seenInGame('shown_at_station')
 });
 
@@ -583,7 +590,8 @@ export const DATASETS = {
 	shops,
 	glossary,
 	...systemDatasets,
-	...guidanceDatasets
+	...guidanceDatasets,
+	...listedDatasets
 };
 export type DatasetName = keyof typeof DATASETS;
 
@@ -598,7 +606,13 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	landmarks: GUIDANCE_SCHEMA,
 	tournaments: GUIDANCE_SCHEMA,
 	tutorials: GUIDANCE_SCHEMA,
-	announcements: GUIDANCE_SCHEMA
+	announcements: GUIDANCE_SCHEMA,
+	shared_goals: LISTED_SCHEMA,
+	bounties: LISTED_SCHEMA,
+	controls: LISTED_SCHEMA,
+	settings: LISTED_SCHEMA,
+	signs: LISTED_SCHEMA,
+	chat_expressions: LISTED_SCHEMA
 };
 /**
  * The newest schema whose export was checked against these definitions. Since 58 the export has one new
@@ -607,9 +621,9 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
  * 59 settings of worlds, plots, guilds and invitations, 60 raw values of landmarks, 61 scenarios. With 62 to 65
  * came how emotes play (62), the reason `blank_text` (64), and the fields of `details-source.ts`, `features` of
  * tutorials, and `regions`, `period` and `source` of announcements, which do not depend on a schema of their own.
- * Exports of the schemas 68 and 69 were imported with nothing held.
+ * Exports of the schemas 68 and 69 were imported with nothing held. 70 added the datasets of `listed-source.ts`.
  */
-export const VERIFIED_SCHEMA = 69;
+export const VERIFIED_SCHEMA = 70;
 
 export type Source = { [K in DatasetName]: Decoded<(typeof DATASETS)[K]>[] };
 export type SourceText = Decoded<typeof localization>;

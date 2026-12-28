@@ -102,7 +102,15 @@ export const CLAIM_REASONS = [
 	'no_dye_names_the_unlock_item',
 	'tool_step_lists_no_lower_step',
 	'needed_tool_is_in_the_object_class',
-	'station_recipe_list_not_in_client_config'
+	'object_activity_is_sent_by_the_server',
+	'station_recipe_list_not_in_client_config',
+	'target_number_not_marked',
+	'sign_linked_by_name',
+	'announcement_linked_by_name',
+	'no_name_for_players',
+	'person_and_spirit_both_stated',
+	'no_default_key',
+	'option_without_text_key'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 

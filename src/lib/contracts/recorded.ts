@@ -66,8 +66,8 @@ export const PERIOD_SOURCES = ['announcement', 'progression'] as const;
 /** Lengths of a festival that texts state. Beginning, end, time zone and realm are in no export. */
 export type FestivalPeriod = Claim<{ days: number; statedBy: (typeof PERIOD_SOURCES)[number][] }[]>;
 
-/** Where a record says it: in its description, in one of its messages, or in a text that is not published. */
-export type FactText = { field: 'description' } | { message: number } | { state: 'unavailable' };
+/** Where a record says it: in its description, title or button, in one of its messages, in a text of a sign, or in a text that is not published. */
+export type FactText = { field: 'description' | 'title' | 'button' } | { message: number } | { sign: LabelRef } | { state: 'unavailable' };
 export const ACTIVITY_PARTS = ['participation', 'rules', 'rewards'] as const;
 export const ACTIVITY_BASES = ['entry', 'rewards'] as const;
 /** `basis`: the part of the same record that has the value. `pause`: texts that stop the activity for a while. */
@@ -77,8 +77,9 @@ export type ActivityPart = Claim<{
 	pause: FactText[];
 	numbers: 'given_not_understood' | null;
 }>;
-/** What a tournament or a tutorial says about an activity. Whether it is one of its own is not settled. */
-export type Activity = { [K in (typeof ACTIVITY_PARTS)[number]]?: ActivityPart };
+/** What a tournament, a tutorial or an announcement says about an activity. */
+/** `scopeOpen`: whether it is an activity of its own is not settled in this export. */
+export type Activity = { [K in (typeof ACTIVITY_PARTS)[number]]?: ActivityPart } & { scopeOpen?: true };
 
 export type LandmarkFacts = {
 	/** The condition itself is in no export. */
@@ -91,6 +92,8 @@ export type LandmarkFacts = {
 	}> | null;
 	/** How many texts the game files name for its name; which place has which is not known. */
 	nameCount?: number | null;
+	/** All of these names. */
+	placeNames?: LabelRef[] | null;
 };
 
 export const MEMBER_GATES = ['cozy_club_member'] as const;

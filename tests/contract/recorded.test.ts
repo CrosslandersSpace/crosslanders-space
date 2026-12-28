@@ -189,7 +189,8 @@ describe('the facts', () => {
 		expect(get(projection, '84').activity).toEqual({
 			participation: { state: 'not_observed', value: null, reasons: [] },
 			rules: { state: 'candidate', value: { basis: null, texts: [{ message: 1 }, { state: 'unavailable' }], pause: [], numbers: null }, reasons: [] },
-			rewards: { state: 'not_observed', value: null, reasons: [] }
+			rewards: { state: 'not_observed', value: null, reasons: [] },
+			scopeOpen: true
 		});
 	});
 	it('lead from a landmark to the tutorial with a general text, and count its names', async () => {

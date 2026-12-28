@@ -32,10 +32,16 @@
 {#if relations.length > 0}
 	<h2 id="part-relations">{m.relations}</h2>
 	<p class="note">{m.relationsNote}</p>
-	{#each relations as { kind, others, withoutId } (kind)}
+	{#each relations as { kind, others, withoutId, spoiler } (kind)}
 		<h3>{m.relation[kind]} <Digits text={`(${others.length + withoutId})`} {page} /></h3>
-		{#if others.length > 0}{@render list(others.slice(0, LIMIT), others)}{/if}
-		{#if others.length > LIMIT}
+		{#if spoiler && others.length > 0}
+			<!-- Its title says what is in it, and the reader decides. -->
+			<details>
+				<summary>{page.m.listed.mayTell}</summary>
+				{@render list(others, others)}
+			</details>
+		{:else if others.length > 0}{@render list(others.slice(0, LIMIT), others)}{/if}
+		{#if !spoiler && others.length > LIMIT}
 			<details>
 				<summary>{page.m.more(others.length - LIMIT)}</summary>
 				{@render list(others.slice(LIMIT), others)}
@@ -43,6 +49,15 @@
 		{/if}
 		{#if withoutId > 0}<p class="unknown">{m.withoutId(withoutId)}</p>{/if}
 	{/each}
+{/if}
+{#if character.lookalike?.value}
+	<h3>{m.lookalike}</h3>
+	<p class="note">{m.lookalikeNote}</p>
+	<ClaimState block claim={character.lookalike} {page} />
+	<details>
+		<summary>{page.m.listed.mayTell}</summary>
+		<ul class="links">{#each character.lookalike.value as quest, i (i)}<li><TargetLink target={quest} {page} /></li>{/each}</ul>
+	</details>
 {/if}
 {#if character.sameName?.value}
 	<p><Digits text={m.sameName(character.sameName.value)} {page} /> <ClaimState claim={character.sameName} {page} /></p>

@@ -17,8 +17,10 @@
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import GiftReactions from './GiftReactions.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
+	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 		import ItemSystems from './ItemSystems.svelte';
@@ -464,6 +466,7 @@
 		parts={[
 			[given?.key ?? '', m.givenQuests, given !== null && given.total + given.withheld > 0],
 			['part-gifts', m.gifts, hasGifts],
+			['part-gift-words', m.listed.giftReactions, !!entity.giftReactions],
 			['part-gift-xp', m.details.giftXp, !!entity.giftXp],
 			...levelLinks,
 			['part-relations', m.lore.relations, (entity.relations ?? []).length > 0],
@@ -509,10 +512,12 @@
 			<ul class="links">{#each rule.candidates as target, j (j)}<li><TargetLink {target} {page} /></li>{/each}</ul>
 		{/if}
 	{/each}
+	{#if entity.giftReactions}<h2 id="part-gift-words">{m.listed.giftReactions}</h2><GiftReactions claim={entity.giftReactions} {page} />{/if}
 	{#if entity.giftXp}<GiftXp claim={entity.giftXp} {page} />{/if}
 	{@render levels?.()}
 	<CharacterRelations character={entity} {page} />
 {/if}
+{#if entity.type === 'item' || entity.type === 'quest' || entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />

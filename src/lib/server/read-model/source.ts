@@ -2,6 +2,7 @@ import type { Locale } from '../../contracts/locales.ts';
 import type { SearchType } from '../../search-address.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
+import type { ListedType } from '../../contracts/listed.ts';
 import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
 import type {
 	Acquisition,
@@ -98,7 +99,7 @@ export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' |
 /** Types whose records a list shows in full. */
 /** `state`: of the claim of the quest. `giver`: tells quests with one name apart. */
 export type FestivalQuest = { ref: EntityRef; state: ClaimState | null; giver: Target };
-export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType;
+export type RecordType = 'recipe' | 'collection' | 'guild_role' | GuidanceType | ListedType;
 /** `named`: its merchant has a name in some language. */
 export type ShopOutline = { position: number; named: boolean; currencies: Target[]; stock: { length: number } };
 export type CollectionOutline = Pick<WebCollection, 'id' | 'kind' | 'categories' | 'groups'>;

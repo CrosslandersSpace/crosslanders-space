@@ -59,7 +59,16 @@ const FACTS: Record<string, object> = {
 	'3': {
 		nature: { state: 'candidate', value: 'spirit', reasons: ['only_an_unexplained_tag_says_it'] },
 		relations: [{ kind: 'speaks', others: [], withoutId: 1 }],
-		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] }
+		sameName: { state: 'candidate', value: 2, reasons: ['same_name_key_identity_not_stated'] },
+		lookalike: { state: 'candidate', value: [to('quest', '5')], reasons: ['same_name_key_identity_not_stated'] },
+		giftReactions: {
+			state: 'confirmed_source',
+			value: [
+				{ to: { target: to('item', '1') }, oneOf: [[{ state: 'resolved', label: 69 }, { state: 'resolved', label: 70 }], [{ state: 'resolved', label: 67 }]] },
+				{ to: { tags: [{ role: 'any', state: 'resolved', label: 2 }] }, oneOf: [[{ state: 'unavailable' }]] }
+			],
+			reasons: []
+		}
 	},
 	'4': {
 		memberGate: { state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] },
@@ -91,10 +100,20 @@ const FACTS: Record<string, object> = {
 			value: { box: [24, 24, 12], guidance: [{ state: 'resolved', ref: { type: 'tutorial', id: '18' } }], settings: 'given_not_understood' },
 			reasons: ['condition_not_stated_for_landmark', 'settings_not_understood']
 		},
-		nameCount: 3
+		nameCount: 3,
+		placeNames: [{ state: 'resolved', label: 71 }, { state: 'no_text', label: 73 }, { state: 'unavailable' }]
+	},
+	'19': {
+		activity: {
+			participation: { state: 'confirmed_source', value: { basis: null, texts: [{ field: 'description' }], pause: [], numbers: null }, reasons: [] },
+			rules: { state: 'candidate', value: { basis: null, texts: [{ sign: { state: 'resolved', label: 65 } }], pause: [], numbers: null }, reasons: ['sign_linked_by_name'] },
+			rewards: silent()
+		},
+		scenario: { state: 'candidate', value: true, reasons: ['announcement_linked_by_name', 'no_name_for_players'] }
 	},
 	'17': {
 		activity: {
+			scopeOpen: true,
 			participation: { state: 'candidate', value: { basis: 'entry', texts: [], pause: [], numbers: null }, reasons: ['condition_on_submitted_item_inferred'] },
 			rules: { state: 'candidate', value: { basis: null, texts: [{ field: 'description' }], pause: [], numbers: 'given_not_understood' }, reasons: [] },
 			rewards: { state: 'candidate', value: { basis: 'rewards', texts: [], pause: [], numbers: null }, reasons: ['place_meaning_inferred'] }
@@ -111,13 +130,14 @@ const FACTS: Record<string, object> = {
 const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
 	item: ['howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'moreSources', 'moreUses'],
 	recipe: ['stations'],
-	character: ['nature', 'relations', 'sameName'],
+	character: ['nature', 'relations', 'sameName', 'lookalike', 'giftReactions'],
 	quest: ['memberGate', 'specialActivity'],
 	progression: ['beaconStates', 'friendLevels'],
 	guild_role: ['items'],
-	landmark: ['found', 'nameCount'],
+	landmark: ['found', 'nameCount', 'placeNames'],
 	tournament: ['activity'],
-	tutorial: ['activity']
+	tutorial: ['activity'],
+	announcement: ['activity', 'scenario']
 };
 export const withFacts = (entities: WebEntity[]): WebEntity[] =>
 	entities.map((e) => ({ ...e, ...Object.fromEntries((FIELDS[e.type] ?? []).map((f) => [f, null])), ...FACTS[e.id], ...(sampleSeen[e.id] && { seenInGame: sampleSeen[e.id] }) }) as WebEntity);

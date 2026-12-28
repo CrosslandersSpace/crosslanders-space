@@ -98,18 +98,20 @@ export const festivalPeriod = optional(
 	})
 );
 
-const activity = <K extends 'tournament' | 'tutorial'>(kind: K) =>
+const activity = <K extends string>(...kinds: K[]) =>
 	optional(
 		object({
-			definition_kind: oneOf([kind]),
+			definition_kind: oneOf(kinds),
 			name: optional(claimed({ name_key: nullable(key) })),
 			participation: optional(claimed({ basis: nullable(oneOf(['entry'])), texts, pause_texts: texts })),
 			rules: optional(claimed({ texts, numbers_state: numbers })),
 			rewards: optional(claimed({ basis: nullable(oneOf(['rewards'])), texts }))
 		})
 	);
-export const tournamentActivity = activity('tournament');
+export const tournamentActivity = activity('tournament', 'event');
 export const tutorialActivity = activity('tutorial');
+export const announcementActivity = activity('event');
+export const scenario = optional(claimed({ linked_by: nullable(oneOf(['internal_name'])), timer_heading: nullable(textRef) }));
 
 export const landmarkFacts = {
 	discovery: optional(
@@ -123,7 +125,7 @@ export const landmarkFacts = {
 		})
 	),
 	place: optional(
-		claimed({ place_type: nullable(oneOf(['landmark'])), name_key: nullable(key), name_count: nullable(count) })
+		claimed({ place_type: nullable(oneOf(['landmark'])), name_key: nullable(key), name_count: nullable(count), names: optional(texts) })
 	)
 };
 
@@ -152,7 +154,8 @@ export type RespawnSource = Decoded<typeof respawn>;
 export type ProgressionFactsSource = { [K in keyof typeof progressionFacts]: Decoded<(typeof progressionFacts)[K]> };
 export type RoleItemsSource = NonNullable<Decoded<typeof roleItems>>;
 export type PeriodSource = NonNullable<Decoded<typeof festivalPeriod>>;
-export type ActivitySource = NonNullable<Decoded<typeof tournamentActivity>> | NonNullable<Decoded<typeof tutorialActivity>>;
+export type ActivitySource = NonNullable<Decoded<typeof tournamentActivity>> | NonNullable<Decoded<typeof tutorialActivity>> | NonNullable<Decoded<typeof announcementActivity>>;
+export type ScenarioSource = NonNullable<Decoded<typeof scenario>>;
 export type LandmarkFactsSource = { [K in keyof typeof landmarkFacts]: Decoded<(typeof landmarkFacts)[K]> };
 export type QuestEventSource = NonNullable<Decoded<typeof questEvent>>;
 export type MemberGateSource = NonNullable<Decoded<typeof memberGate>>;

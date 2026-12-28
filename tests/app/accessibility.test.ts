@@ -88,9 +88,16 @@ const LISTS: Record<Section, string> = {
 	offerings: 'guide/guild',
 	emotes: 'guide/social',
 	mounts: 'guide/explore',
+	events: 'guide/activities',
+	shared_goals: 'guide/activities',
+	bounties: 'guide/activities',
 	tournaments: 'guide/activities',
 	landmarks: 'guide/explore',
+	signs: 'guide/explore',
+	chat_expressions: 'guide/social',
 	tutorials: 'guide/help',
+	controls: 'guide/help',
+	settings: 'guide/help',
 	announcements: 'guide/news'
 };
 const ADDRESSES = [
@@ -115,6 +122,7 @@ const ADDRESSES = [
 			'/guide/living?list=buildings&by=material&q=a',
 			'/guide/guild?list=offerings&kind=recipient_kind:npc',
 			'/guide/activities?list=tournaments&by=reward&q=a',
+			'/guide/activities?list=events&kind=event_part:rules',
 			'/guide/explore?q=a',
 			'/guide/social?kind=method:level_unlock',
 			'/guide/help?kind=input:touch&q=a',

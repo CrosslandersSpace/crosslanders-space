@@ -1,6 +1,6 @@
 /** Landmarks, tournaments, tutorials and announcements: from source records to web records. */
 import { INPUTS, messageField, type EntryChecks, type GuidanceEntity, type Place, type WebTutorial } from '../../src/lib/contracts/guidance.ts';
-import type { TextField, TextRow } from '../../src/lib/contracts/web.ts';
+import type { LabelRef, TextField, TextRow } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
@@ -11,7 +11,9 @@ import type { FactText } from '../../src/lib/contracts/recorded.ts';
 export function projectGuidance(
 	source: GuidanceRecords,
 	resolver: Resolver,
-	seen: ReturnType<typeof seenReader>
+	seen: ReturnType<typeof seenReader>,
+	/** Texts that are no name, title or description, and the keys of those that stand on signs. */
+	phrases: { word: (key: string) => LabelRef; signs: Set<string> }
 ): {
 	entities: GuidanceEntity[];
 	/** Where a text of a tutorial belongs; undefined: no message of this tutorial has such a text. */
@@ -26,9 +28,9 @@ export function projectGuidance(
 	const keysOf = ({ texts }: GuidanceRecords['tutorials'][number]) =>
 		(texts.steps ?? []).flatMap((s) => s.messages).map((message) => INPUTS.flatMap((input) => message[`${input}_key`] ?? []));
 	const tutorialsByText = Map.groupBy(source.tutorials.flatMap((t) => keysOf(t).flat().map((key) => ({ key, id: t.id }))), (t) => t.key);
-	const knownOfLandmarks = { discovery: fieldOf(source.landmarks, 'discovery'), place: fieldOf(source.landmarks, 'place') };
+	const knownOfLandmarks = { discovery: fieldOf(source.landmarks, 'discovery'), place: fieldOf(source.landmarks, 'place'), names: source.landmarks.some((l) => l.place?.names !== undefined) };
 	const landmarks = source.landmarks.map(
-		({ id, name, states, discovery, place, seen_in_game: own }): GuidanceEntity => ({
+		({ id, name, states, discovery, place, seen_in_game: own, inferred_from_game }): GuidanceEntity => ({
 			type: 'landmark',
 			id: String(id),
 			nameState: nameState(name, 'landmarks[].name'),
@@ -36,9 +38,11 @@ export function projectGuidance(
 			discovery: states.discovery,
 			facilities: states.facilities,
 			...recorded.landmark({ discovery, place }, knownOfLandmarks, name.name_key, (key) =>
-				(tutorialsByText.get(key) ?? []).map((t) => target('resolved', t.id, 'landmarks[].discovery', 'tutorial'))
+				(tutorialsByText.get(key) ?? []).map((t) => target('resolved', t.id, 'landmarks[].discovery', 'tutorial')),
+				phrases.word
 			),
-			...seen([own, { where: 'landmarks[]' }])
+			...seen([own, { where: 'landmarks[]' }]),
+			...seen.inferred(inferred_from_game, 'landmarks[]')
 		})
 	);
 
@@ -50,7 +54,8 @@ export function projectGuidance(
 			throw new Rejected('value_contradicts_its_state', where);
 		return { lengthSeconds: length, better };
 	};
-	const hasActivity = { tournaments: fieldOf(source.tournaments, 'activity'), tutorials: fieldOf(source.tutorials, 'activity') };
+	const hasActivity = { tournaments: fieldOf(source.tournaments, 'activity'), tutorials: fieldOf(source.tutorials, 'activity'), announcements: fieldOf(source.announcements, 'activity') };
+	const hasScenario = fieldOf(source.announcements, 'scenario');
 	const hasChecks = source.tournaments.some((t) => t.entry.better !== undefined);
 	const tournaments = source.tournaments.map((t): GuidanceEntity => {
 		const { entry, rewards, states } = t;
@@ -93,7 +98,8 @@ export function projectGuidance(
 			...seen([
 				t.seen_in_game,
 				{ where: 'tournaments[]', own: ({ index: [place, entry] }) => rewards.places?.[place!]?.entries?.[entry!]?.entry_quantity }
-			])
+			]),
+			...seen.inferred(t.inferred_from_game, 'tournaments[]')
 		};
 	});
 
@@ -156,7 +162,7 @@ export function projectGuidance(
 		if ((raw.state === 'unknown') !== (state === 'not_read')) throw new Rejected('value_contradicts_its_state', where);
 		return state;
 	};
-	const announcements = source.announcements.map(({ id, text, regions, period, source: from, states }): GuidanceEntity => {
+	const announcements = source.announcements.map(({ id, text, regions, period, source: from, activity, scenario, states }): GuidanceEntity => {
 		// Where the text is from is what `origin` says already.
 		if (from) claim(from, [from.source_kind], 'announcements[].source', () => null);
 		return {
@@ -170,7 +176,14 @@ export function projectGuidance(
 			origin: states.origin,
 			region: silent(regions, states.region, 'announcements[].regions'),
 			period: silent(period, states.period, 'announcements[].period'),
-			currentlyShown: states.currently_shown
+			currentlyShown: states.currently_shown,
+			...later('activity', hasActivity.announcements, activity, (own) => {
+				const named = [activity?.participation, activity?.rules, activity?.rewards].flatMap((part) => [...(part?.texts ?? []), ...(part && 'pause_texts' in part ? (part.pause_texts ?? []) : [])]);
+				const fields = (['description', 'title', 'button'] as const).flatMap((field): [string, FactText][] => (text[`${field}_key`] === null ? [] : [[text[`${field}_key`]!, { field }]]));
+				const signs = named.flatMap(({ text_key: key }): [string, FactText][] => (key !== null && phrases.signs.has(key) ? [[key, { sign: phrases.word(key) }]] : []));
+				return recorded.activity(own, new Map([...signs, ...fields]), 'announcements[].activity');
+			}),
+			...later('scenario', hasScenario, scenario, recorded.scenario)
 		};
 	});
 

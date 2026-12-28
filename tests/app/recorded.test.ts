@@ -275,7 +275,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		await says('guide/guild', r.beaconStates);
 		await says('guide/guild?list=roles', r.roleItems, m.systems.roleLimits);
 		await says('guide/activities/17', r.activity);
-		await says('guide/help/18', r.activity);
+		// An export without it for tutorials can also be a newer one, which counts none of them as an activity.
+		expect((await main(`/${locale}/guide/help/18`, older)).text).not.toContain(r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);
 		expect(landmark.text).toContain(m.guidance.notRead([m.guidance.location, m.guidance.discovery, m.guidance.facilities].join(m.search.between)));
 		expect((await main(`/${locale}/guide/explore`, older)).text).toContain(m.guidance.landmarks);

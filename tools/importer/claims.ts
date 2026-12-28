@@ -64,6 +64,9 @@ const SILENT = new Set([
 	'no_description_key',
 	'no_contribution_setting',
 	'no_key',
+	// The page says it once above all controls and settings.
+	'platform_not_stated',
+	'raw_values_not_understood',
 	'no_message_text',
 	'no_offering_cost',
 	'no_preference_or_level',

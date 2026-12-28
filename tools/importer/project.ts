@@ -26,6 +26,7 @@ import type {
 	WebShop
 } from '../../src/lib/contracts/web.ts';
 import { projectGuidance } from './guidance.ts';
+import { projectListed } from './listed.ts';
 import { itemLinksReader } from './item-links.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
@@ -145,13 +146,24 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 	return null;
 }
 
+/** Texts beside names, titles and descriptions: a record can have any number of them, and several can have the same. */
+const PHRASES: Record<string, RegExp> = {
+	settings: /^place_\d+_(?:category|button|option_\d+)$/,
+	signs: /^text_\d+$/,
+	chat_expressions: /^text_\d+$/,
+	characters: /^gift_reaction_\d+$/,
+	landmarks: /^place_name_\d+$/
+};
+
 /** What such a text is known by here. No tag has a name of this form. null: it is a text of another kind. */
 const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
 	dataset === 'speakers' && field === 'text'
 		? `speakers|${id}`
 		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
 			? `state|${key}`
-			: null;
+			: key !== null && Object.hasOwn(PHRASES, dataset) && PHRASES[dataset]!.test(field)
+				? `phrase|${key}`
+				: null;
 
 type TextTarget = { ref: EntityRef; part: TextRow['part'] };
 
@@ -189,6 +201,12 @@ export function project(
 	register('tournament', source.tournaments, 'tournaments');
 	register('tutorial', source.tutorials, 'tutorials');
 	register('announcement', source.announcements, 'announcements');
+	register('shared_goal', source.shared_goals, 'shared_goals');
+	register('bounty', source.bounties, 'bounties');
+	register('control', source.controls, 'controls');
+	register('setting', source.settings, 'settings');
+	register('sign', source.signs, 'signs');
+	register('chat_expression', source.chat_expressions, 'chat_expressions');
 
 	/** For fields without a stated reference state: derived from the ID and the package only. */
 	const byId = (
@@ -296,6 +314,15 @@ export function project(
 		return label;
 	};
 	const wordRef = (word: string): LabelRef => (loose.has(word) ? { state: 'resolved', label: numberOf(word) } : { state: 'no_text' });
+	const phrase = (key: string) => wordRef(`phrase|${key}`);
+	/** Words of the settings themselves. They are the same in every language. */
+	const literals = new Map<number, string>();
+	const literal = (words: string): LabelRef => {
+		if (textProblem(words) !== null) return { state: 'no_text' };
+		const label = numberOf(`literal|${words}`);
+		literals.set(label, words);
+		return { state: 'resolved', label };
+	};
 	/** `target`: what it is, although no language has a text for it. */
 	const labelRef = (state: LabelRef['state'], tag: string | null, where: string, target?: TargetRef): LabelRef => {
 		if (target && state !== 'no_text') throw new Rejected('reference_contradicts_its_state', where);
@@ -481,7 +508,8 @@ export function project(
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
 	const seen = seenReader(resolver, (words) => textProblem(words) === null);
-	const guidance = projectGuidance(source, resolver, seen);
+	const guidance = projectGuidance(source, resolver, seen, { word: phrase, signs: new Set(source.signs.flatMap((s) => s.texts.map((t) => t.text_key))) });
+	const listed = projectListed(source, resolver, phrase, literal);
 	const recorded = recordedReader(resolver);
 	const resources = new Map(source.resources.map((r) => [r.id, r]));
 	const offerings = new Map(source.offerings.map((o) => [o.id, o]));
@@ -503,7 +531,7 @@ export function project(
 		...role,
 		...seen([source.guild_roles[i]!.seen_in_game, { where: 'guild_roles[]', own: ({ what }) => role.limits?.[DAILY[what as keyof typeof DAILY]] ?? null }])
 	}));
-	const entities: WebEntity[] = [...roles, ...guidance.entities];
+	const entities: WebEntity[] = [...roles, ...guidance.entities, ...listed];
 
 	for (const item of source.items) {
 		const own = systems.item(item.id, item);
@@ -511,7 +539,12 @@ export function project(
 			type: 'item',
 			id: String(item.id),
 			maxStack: quantity(item.max_stack),
-			classification: item.classification.map((c) => ({
+			classification: [
+				...item.classification,
+				...(item.shown_terms ?? []).map((tag) => ({ kind: 'shown_term' as const, tag, name_key: tag })),
+				// The word of a series that the item is in by nothing else.
+				...(item.series_term == null ? [] : [{ kind: 'series' as const, tag: item.series_term, name_key: item.series_term }])
+			].map((c) => ({
 				kind: c.kind,
 				label: labelRef(
 					c.name_key !== null && available.has(`tags|${c.tag}|name`) ? 'resolved' : 'no_text',
@@ -557,6 +590,7 @@ export function project(
 			...(own && { systems: own }),
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item.id, item, knownOfLinks),
+			...seen.inferred(item.inferred_from_game, 'items[]'),
 			...seen(
 				[
 					item.seen_in_game,
@@ -749,7 +783,8 @@ export function project(
 						return entry && entry.recipe.recipe_id;
 					}
 				}
-			])
+			]),
+			...seen.inferred(quest.inferred_from_game, 'quests[]')
 		});
 
 	for (const recipe of source.recipes)
@@ -768,7 +803,8 @@ export function project(
 				costs: o.costs.map((c) => slot(c, 'recipes[].options[].costs[]'))
 			})),
 			...links.recipe(recipe, knowsStations),
-			...seen([recipe.seen_in_game, { where: 'recipes[]' }])
+			...seen([recipe.seen_in_game, { where: 'recipes[]' }]),
+			...seen.inferred(recipe.inferred_from_game, 'recipes[]')
 		});
 
 	let progressionsWithoutId = 0;
@@ -838,7 +874,7 @@ export function project(
 		});
 	}
 
-	addLore(source.characters, source.quests, entities, resolver);
+	addLore(source.characters, source.quests, entities, resolver, phrase);
 
 	const shops: WebShop[] = source.shops.map((s) => ({
 		type: 'shop',
@@ -861,7 +897,7 @@ export function project(
 		else owners.set(key, [{ ref, part }]);
 	};
 	const internalNames = new Set<string>();
-	for (const [id, type] of types) if (type !== 'progression') own(`${type}s`, String(id), { type, id: String(id) });
+	for (const [id, type] of types) if (type !== 'progression') own(type === 'bounty' ? 'bounties' : `${type}s`, String(id), { type, id: String(id) });
 	for (const p of source.progressions) {
 		internalNames.add(p.name);
 		if (p.id === undefined) continue;
@@ -895,7 +931,12 @@ export function project(
 		guild_roles: { name: 'name', description: 'description', permissions: 'permissions' },
 		landmarks: { name: 'name' },
 		tournaments: { name: 'name', description: 'description' },
-		announcements: { title: 'title', description: 'description', button: 'button' }
+		announcements: { title: 'title', description: 'description', button: 'button' },
+		shared_goals: { name: 'name', description: 'description' },
+		bounties: { name: 'name', description: 'description' },
+		controls: { name: 'name' },
+		settings: { name: 'name', description: 'description' },
+		signs: { title: 'title' }
 	};
 	const calendars = new Map(
 		source.quests.flatMap((q) => (q.calendar_guidance === undefined ? [] : [[String(q.id), calendarGuidance(q) ?? null] as const]))
@@ -905,7 +946,7 @@ export function project(
 	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
 
 	const textStates: TextStateRow[] = [];
-	const labels: LabelRow[] = [];
+	const labels: LabelRow[] = [...literals].flatMap(([label, text]) => [...texts.keys()].map((locale) => ({ label, locale, text })));
 	const labelled = new Set<string>();
 	const kinds: KindRow[] = [];
 	const usedKinds = new Set(source.quests.map((q) => q.kind_name));
@@ -932,7 +973,8 @@ export function project(
 			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers';
 			const plain = plainText(t.text, locale);
 			// In a text of an item too, what the game fills in is shown as a gap: it is a word for many, without a template of its own.
-			const one = isName ? nameOfOne(plain) : ofItems ? plain : null;
+			const isPhrase = looseText(t)?.startsWith('phrase|') ?? false;
+			const one = isName ? nameOfOne(plain) : ofItems || isPhrase ? plain : null;
 			const clean = one === null ? plain : showGaps(one, locale);
 			const gaps = splitGaps(clean);
 			// Every text keeps its gaps; what is left between them is checked like any text. A name with a gap is an ordinary name.
