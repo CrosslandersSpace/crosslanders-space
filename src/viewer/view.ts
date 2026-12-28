@@ -22,6 +22,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	// A canvas that was closed cannot be drawn on again.
 	const canvas = old.cloneNode() as HTMLCanvasElement;
 	delete canvas.dataset.shown;
+	delete canvas.dataset.still;
 	old.replaceWith(canvas);
 	const button = part<HTMLButtonElement>('open');
 	const say = (text: string | undefined) => void (part('status').textContent = text ?? '');
@@ -127,7 +128,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		canvas.addEventListener('webglcontextlost', () => end(place.dataset.failed), { signal });
 
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
-		const rows = shown.models[0]?.places.filter((p) => p.dyes.length > 0) ?? [];
+		// Several materials can take the same dye: one choice for all of them.
+		const rows = shown.models[0]?.places.filter((p, i, all) => p.dyes.length > 0 && all.findIndex((q) => q.place === p.place) === i) ?? [];
 		const change = (to: Look) => {
 			look = to;
 			note();
