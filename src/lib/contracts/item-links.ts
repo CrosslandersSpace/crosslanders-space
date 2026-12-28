@@ -21,12 +21,14 @@ export const USE_LINK_KINDS = [
 	/** Something can be used only when this item is unlocked. */
 	'unlocks',
 	'dye_of_station',
+	/** An enhancement of the tool. */
 	'step_of_tool',
+	/** The thing plays the song or joins in. Whether a player gets something from that is not said. */
 	'song_for'
 ] as const;
 export type LinkKind = (typeof SOURCE_KINDS)[number] | (typeof USE_LINK_KINDS)[number];
 /** What these mean is known only from a pattern, or it says less than it seems: never confirmed. */
-export const ONLY_CANDIDATES: readonly LinkKind[] = ['shop_section', 'dye_of_station', 'step_of_tool', 'song_for'];
+export const ONLY_CANDIDATES: readonly LinkKind[] = ['shop_section', 'dye_of_station'];
 
 /** What of a thing takes the dye. */
 export const DYED = ['item', 'accent', 'part'] as const;

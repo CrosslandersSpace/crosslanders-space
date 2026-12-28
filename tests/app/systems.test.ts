@@ -3,7 +3,7 @@ import type { Component } from 'svelte';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { legendOf, mergeRarities } from '../../src/lib/claims.ts';
-import { CLAIM_REASONS, type ItemSystems } from '../../src/lib/contracts/systems.ts';
+import { CLAIM_REASONS, SURFACES, type ItemSystems, type Surface } from '../../src/lib/contracts/systems.ts';
 import { VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -272,6 +272,29 @@ describe('on the page', () => {
 		expect(text).toContain(m.recipientKinds.player);
 		expect(text).toContain(m.reason.no_recipient_in_config);
 		expect(text).not.toContain(m.recipientCount(0));
+	});
+
+	it.each(['en', 'ja'] as const)('the side on which the client places a thing is said, with what stays open, in %s', async (locale) => {
+		const own = MESSAGES[locale].systems;
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, locale);
+		const placed = async (...surfaces: Surface[]) => {
+			const value = surfaces.map((surface) => ({ tags: [], surface, surfaceState: 'read_in_client' as const, surfaceByTag: ['wall' as const], settings: 1 }));
+			return (await words('ItemSystems', { systems: { placement: { state: 'candidate', value, reasons: [] } }, page })).text;
+		};
+		for (const surface of SURFACES) {
+			const text = await placed(surface);
+			expect(text).toContain(`${own.surfaceLabel}: ${own.surface[surface]} (${own.surfaceState.read_in_client})`);
+			// The doubt is about the tags, so it is before the side.
+			expect(text.indexOf(own.state.candidate)).toBeLessThan(text.indexOf(own.surfaceLabel));
+			expect(text.split(own.state.candidate)).toHaveLength(2);
+			expect(text).toContain([own.clientSurface, own.placementOpen(surface === 'ground')].join(own.space));
+			for (const other of [own.notes.placement, own.disputed(own.surface.wall), own.surfaceState.inferred]) expect(text).not.toContain(other);
+		}
+		// Of furniture, only for what stands.
+		expect(own.placementOpen(false)).not.toMatch(/furniture|家具/);
+		const two = await placed('air', 'ground');
+		expect(two.split(own.clientSurface)).toHaveLength(2);
+		expect(two).toContain(own.placementOpen(true));
 	});
 
 	it('placement and cells that do not apply for one reason are said once', async () => {

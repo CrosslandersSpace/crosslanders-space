@@ -142,6 +142,7 @@ function large(): WebProjection {
 	const things = many(130, (i): WebItem => ({
 		...item,
 		id: String(2000 + i),
+		...(i < 8 && { systems: { ...item.systems, placement: { state: 'candidate', reasons: [], value: [{ tags: [], surface: i % 2 ? 'air' : 'ground', surfaceState: 'read_in_client', surfaceByTag: [], settings: 1 }] } } }),
 		sell: i > 9 ? [[{ kind: 'target', target: to('item', 2000), conditional: false, tags: null, quantity: item.uses[0]!.quantity }]] : [],
 		uses: i === 0 ? many(140, (n) => ({ ...item.uses[0]!, use: n % 3 ? 'gift' : 'craft', target: n % 3 ? to('character', 3) : to('item', 2000 + (n % 130)) })) : [],
 		acquisition: i === 1 ? many(120, (n) => ({ ...item.acquisition[0]!, method: 'craft', via: n % 7 ? to('recipe', 4000 + (n % 25)) : gaps[n % 3]! })) : []
@@ -300,7 +301,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type && !withdrawn.some((w) => w.field === null && w.ref.type === type && w.ref.id === e.id) ? e.id : [])).sort());
-			for (const query of ['', 'q=a', 'q=11', 'method=craft']) {
+			for (const query of ['', 'q=a', 'q=11', 'method=craft', 'side=air']) {
 				const { items } = await both(`found ${query} ${locale}`, (s) => readFound(s, readConditions(new URLSearchParams(query)), locale));
 				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
 			}
@@ -737,6 +738,7 @@ describe('the searches', () => {
 		const conditions = [
 			...categories.map((c) => `category=${encodeURIComponent(c.key)}`),
 			...['craft', 'buy', 'nonsense'].map((method) => `method=${method}`),
+			...['air', 'ground', 'wall', 'nonsense'].map((side) => `side=${side}`),
 			`category=${encodeURIComponent(categories[0]!.key)}&method=craft`,
 			'category=rarity:nothing'
 		];

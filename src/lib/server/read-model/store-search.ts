@@ -1,5 +1,6 @@
 import { LOCALES } from '../../contracts/locales.ts';
 import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
+import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import type { LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
@@ -19,7 +20,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
  * is withdrawn of it, because a record that was given back or taken away changes them.
  */
 export type CategoryCache = {
-	current?: { release: string; mark: string; categories: Category[]; options: Map<string, { kind: string; label: number }[]> };
+	current?: { release: string; mark: string; categories: Category[]; sides: Surface[]; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
 	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[] };
 };
@@ -50,17 +51,26 @@ select (select id::text from published) as release,
 	(
 		select coalesce(jsonb_agg(jsonb_build_object('label', l.label, 'locale', l.locale, 'text', l.text)), '[]')
 		from game.label l where l.${OF_RELEASE} and l.label in (select label from used)
-	) as labels`;
+	) as labels,
+	(
+		select coalesce(jsonb_agg(distinct p.value -> 'surface'), '[]')
+		from game.entity e
+		cross join lateral jsonb_path_query(e.payload, '$.systems.placement.value[*] ? (@.surfaceState == "read_in_client")') p (value)
+		where e.${OF_RELEASE} and e.entity_type = 'item' and (select id::text from published) is distinct from $1::text
+	) as sides`;
 
 /** SQL for the key with a space in the place of what stands between words. */
 const spaced = (key: string) => `translate(${key}, '${BETWEEN_WORDS.replaceAll("'", "''")}', '${' '.repeat(BETWEEN_WORDS.length)}')`;
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
+/** There is a condition that only an item can meet. */
+const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null)';
 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
+ * $10: the side on which the client places it; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
 const FIND = `
@@ -105,8 +115,9 @@ recipe_shown as materialized (
 allowed as materialized (
 	select e.entity_id::text as id
 	from game.entity e
-	where e.${OF_RELEASE} and e.entity_type = 'item' and ($8::jsonb is not null or $9::text is not null)
+	where e.${OF_RELEASE} and e.entity_type = 'item' and ${ITEMS_ONLY}
 		and ($9::text is null or e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text)))
+		and ($10::text is null or e.payload #> '{systems,placement,value}' @> jsonb_build_array(jsonb_build_object('surface', $10::text, 'surfaceState', 'read_in_client')))
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
 			where not exists (
@@ -118,16 +129,16 @@ target as (
 	select type, id, type as name_type, id as name_id
 	from best
 	where type <> 'recipe' and type = any ($3::text[])
-		and (($8::jsonb is null and $9::text is null) or (type = 'item' and id in (select id from allowed)))
+		and (not ${ITEMS_ONLY} or (type = 'item' and id in (select id from allowed)))
 	union all
-	select 'recipe', id, name_type, name_id from recipe where $8::jsonb is null and $9::text is null
+	select 'recipe', id, name_type, name_id from recipe where not ${ITEMS_ONLY}
 ),
 -- What has no name in any language, if nothing is looked for or its number is. A withheld name is not a missing one.
 nameless as (
 	select e.entity_type::text as type, e.entity_id::text as id
 	from game.entity e
 	where e.${OF_RELEASE} and e.entity_type::text = any ($3::text[]) and ($1::text = '' or e.entity_id::text = $1::text)
-		and (($8::jsonb is null and $9::text is null) or (e.entity_type = 'item' and e.entity_id::text in (select id from allowed)))
+		and (not ${ITEMS_ONLY} or (e.entity_type = 'item' and e.entity_id::text in (select id from allowed)))
 		and not e.name_withheld
 		and case when e.entity_type = 'recipe' then e.entity_id::text not in (select id::text from recipe_shown)
 			and e.entity_id::text not in (
@@ -216,12 +227,13 @@ select (select id::text from published) as release,
 
 /** The search of the in-memory index, answered by the store. */
 export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}, mark = release): NameSearch {
-	const load = async () => {
+	const read = async () => {
 		const known = cache.current?.mark === mark ? cache.current : null;
-		const { used, labels } = await ask<{
+		const { used, labels, sides } = await ask<{
 			release: string | null;
 			used: UsedCategory[];
 			labels: LabelRow[];
+			sides: Surface[];
 		}>(CATEGORIES, [known && release]);
 		if (known) return known;
 		const { categories, keys } = categoriesOf(used, labels);
@@ -229,12 +241,16 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			used.filter(({ kind, label }) => keys.has(`${kind}|${label}`)),
 			({ kind, label }) => keys.get(`${kind}|${label}`)!
 		);
-		return (cache.current = { release, mark, categories, options });
+		return (cache.current = { release, mark, categories, sides: SURFACES.filter((s) => sides.includes(s)), options });
 	};
+	/** Asked once by one search: all its answers are from one release. */
+	let loaded: ReturnType<typeof read> | undefined;
+	const load = () => (loaded ??= read());
 	return {
 		release,
 		categories: async () => (await load()).categories,
-		async find({ text, types, categories, method, locale, offset, limit }) {
+		sides: async () => (await load()).sides,
+		async find({ text, types, categories, method, side, locale, offset, limit }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -251,7 +267,8 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				offset,
 				limit,
 				wanted && JSON.stringify(wanted),
-				method
+				method,
+				side ?? null
 			]);
 			return { total, hits };
 		},

@@ -12,6 +12,9 @@ import {
 	siteQuery,
 	type SearchType
 } from '../../src/lib/search-address.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import type { Reader } from '../../src/lib/server/read-model/reader.ts';
 import { readSiteSearch } from '../../src/lib/server/read-model/site-search.ts';
 import { sampleSource } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
@@ -20,7 +23,9 @@ import { searchRows } from '../../tools/importer/store.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
 import { createNameSearch, type NameQuery, type NameSearch } from '../../src/lib/server/read-model/search.ts';
 import { importPackage } from '../../tools/importer/import.ts';
+import { elements, textOf } from '../fixtures/html.ts';
 import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
+import { openPage } from '../fixtures/pages.ts';
 
 type Names = Partial<Record<Locale, string>>;
 const unknown = { state: 'not_given' } as const;
@@ -296,6 +301,13 @@ describe('the conditions in an address', () => {
 		expect(searchQuery({ text: '', categories: [], method: null })).toBe('');
 	});
 
+	it('have the side on which a thing is placed', () => {
+		expect(read(searchQuery({ text: '', categories: [], method: null, side: 'air' }))).toMatchObject({ side: 'air', ignored: false });
+		expect(read('side=below')).toMatchObject({ ignored: true });
+		expect(read('side=below')).not.toHaveProperty('side');
+		expect(read('side=')).not.toHaveProperty('side');
+	});
+
 	it('take empty fields as no condition and keep one category of each group', () => {
 		expect(read('q=&category=&method=')).toEqual({ text: '', categories: [], method: null, tooLong: false, ignored: false });
 		expect(read('category=rarity:a&category=series:b&category=rarity:c').categories).toEqual(['rarity:c', 'series:b']);
@@ -332,6 +344,28 @@ describe('the page of items', () => {
 			{ ref: { type: 'item', id: '2' }, match: { locale: 'ja' }, categories: [{ label: 1 }], methods: null }
 		]);
 		expect((await read('category=rarity:sample-grade', 1, 'ja'))!.results.map((r) => r.ref.id)).toEqual(['2']);
+	});
+
+	it('can be narrowed by the side only where the release has it', async () => {
+		// In the sample a side is only inferred.
+		expect(await read('side=ceiling')).toMatchObject({ sides: [], total: 2, ignored: true });
+		const placed = structuredClone(sample);
+		const lamp = placed.entities.find((e) => e.type === 'item' && e.id === '2');
+		if (lamp?.type !== 'item') throw new Error('no item');
+		lamp.systems!.placement!.value![1]!.surfaceState = 'read_in_client';
+		const source = createMemorySource(placed);
+		const found = (query: string) => readItems(source, readConditions(new URLSearchParams(query)), 'en', { page: 1, release: null });
+		expect(await found('side=ceiling')).toMatchObject({ sides: ['ceiling'], total: 1, ignored: false, conditions: { side: 'ceiling' }, results: [{ ref: { id: '2' } }] });
+		expect(await found('side=wall')).toMatchObject({ total: 2, ignored: true });
+		for (const locale of ['en', 'ja'] as const) {
+			const m = MESSAGES[locale];
+			const reader = { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(source), close: async () => {} };
+			const { body } = await openPage(`/${locale}/items?side=ceiling`, reader as Reader);
+			const text = textOf(body).replace(/\s+/g, ' ');
+			expect(text).toContain(`${m.search.remove}: ${m.search.side} – ${m.systems.surface.ceiling}`);
+			expect(elements(body, 'select').some((s) => s.attributes.name === 'side')).toBe(true);
+			expect(elements((await openPage(`/${locale}/items`)).body, 'select').some((s) => s.attributes.name === 'side')).toBe(false);
+		}
 	});
 
 	it('has an empty result, no page behind the last, and no search for a text that is too long', async () => {
@@ -444,6 +478,7 @@ describe('a list over a change of release', () => {
 	const asked: number[] = [];
 	const searchOf = (release: string, total = 120): NameSearch => ({
 		release,
+		sides: async () => [],
 		find: async ({ offset }) => {
 			asked.push(offset);
 			return { total, hits: [{ ref: { type: 'item', id: offset === 0 ? '1' : '2' }, match: null, twin: false }] };

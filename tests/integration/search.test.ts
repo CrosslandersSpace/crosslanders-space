@@ -1,3 +1,4 @@
+import { SURFACES } from '../../src/lib/contracts/systems.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
@@ -94,7 +95,17 @@ function invented(seed: number, size: number): WebProjection {
 					costs: null
 				})),
 				sell: [],
-				uses: []
+				uses: [],
+				...(Number(id) % 3 > 0 && {
+					systems: {
+						placement: {
+							state: 'candidate' as const,
+							reasons: [],
+							// Of an item with the number 6n + 1 the side is only inferred.
+							value: [{ tags: [], surface: SURFACES[Number(id) % 4]!, surfaceState: Number(id) % 6 === 1 ? ('inferred' as const) : ('read_in_client' as const), surfaceByTag: [], settings: 1 }]
+						}
+					}
+				})
 			});
 		else if (type === 'quest')
 			entities.push({
@@ -206,6 +217,16 @@ describe('the search in the store', () => {
 		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
 			for (const method of [null, 'buy', 'craft'] as const)
 				await same({ ...ALL, types: ['item'], categories: wanted, method, text: next(2) ? '' : 'a', locale: 'ja' });
+		// Not every side is there, and one that is not finds nothing.
+		const sides = await store.sides();
+		expect(sides).toEqual(await memory.sides());
+		expect(sides.length).toBeGreaterThan(0);
+		expect(sides).not.toContain('corner');
+		const before = found;
+		for (const side of SURFACES)
+			for (const text of ['', 'l'])
+				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) await same({ ...ALL, side, text, categories: category, method });
+		expect(found).toBeGreaterThan(before);
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });

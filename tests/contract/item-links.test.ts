@@ -66,6 +66,13 @@ describe('an item', () => {
 		const { projection } = await load((d) => (d.items![0]!.uses = [same(), same()]));
 		expect(get(projection, '11').moreUses).toHaveLength(1);
 	});
+	it('takes a song and the enhancement of a tool as confirmed, or as a candidate of an older export', async () => {
+		for (const state of ['confirmed_source', 'candidate']) {
+			const { report, projection } = await load((d) => (d.items![0]!.uses = [ways(state, [{ kind: 'song_for', ...named(12) }, { kind: 'step_of_tool', ...named(12) }])]));
+			expect(report.status).toBe('accepted');
+			expect(get(projection, '11').moreUses).toMatchObject([{ state, value: [{ kind: 'song_for' }, { kind: 'step_of_tool' }] }]);
+		}
+	});
 	it('tells nothing about a withdrawn one', async () => {
 		const { projection } = await load();
 		const left = withoutWithdrawn(get(projection, '11').moreUses, [{ type: 'item', id: '12' }]);
@@ -89,7 +96,7 @@ describe('a package does not get in', () => {
 		['with a kind of use that nobody knows', uses('confirmed_source', { kind: 'int_new', ...named(12) }), 'held', 'unknown_value'],
 		['with a source among the uses', uses('confirmed_source', { kind: 'acquire_recycle', config_item_count: 1 }), 'held', 'unknown_value'],
 		['with a word for the colours that nobody knows', uses('confirmed_source', { kind: 'dyes', config_item_count: 1, colours: 'int_new' }), 'held', 'unknown_value'],
-		['with a meaning that is only a pattern, confirmed', uses('confirmed_source', { kind: 'song_for', ...named(12) }), 'held', 'candidate_stated_as_confirmed'],
+		['with a meaning that is only a pattern, confirmed', uses('confirmed_source', { kind: 'dye_of_station', ...named(12) }), 'held', 'candidate_stated_as_confirmed'],
 		['with a shop section, confirmed', sources('confirmed_source', { kind: 'shop_section', target_id: 21, reference_state: 'resolved' }), 'held', 'candidate_stated_as_confirmed'],
 		['with a yield by tags, confirmed', sources('confirmed_source', { kind: 'acquire_recycle', config_item_count: 2, match: 'tags' }), 'held', 'candidate_stated_as_confirmed'],
 		['with a station, confirmed', (d) => (d.recipes![0]!.stations = [stations('confirmed_source', [12])]), 'held', 'candidate_stated_as_confirmed'],

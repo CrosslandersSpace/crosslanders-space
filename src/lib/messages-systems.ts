@@ -183,17 +183,25 @@ export const systemsEn = {
 	optionsNote: 'Each option is a different way.',
 	putOn: 'Can be put on',
 	surface: {
+		ground: 'on the floor or the ground',
 		wall: 'on a wall',
-		ceiling: 'on a ceiling'
+		ceiling: 'on a ceiling',
+		air: 'in the air, without any support',
+		corner: 'in a corner'
 	},
 	surfaceLabel: 'Surface',
 	surfaceState: {
+		read_in_client: 'as the game client places it',
 		inferred: 'inferred from the game files',
 		not_told_apart: 'on the floor or on furniture; the game files do not tell which',
 		unknown: statesEn.unknown,
 		disputed: statesEn.conflict,
 		not_read: 'not read yet'
 	},
+	/** Once for what was read in the program. */
+	clientSurface: 'The surface was read from the program of the game client. What the server allows is not confirmed.',
+	placementOpen: (ground: boolean) =>
+		`${ground ? 'Whether it can also stand on other furniture, which places its tags allow,' : 'Which places its tags allow'} and whether there are limits, such as a number per place, is not confirmed.`,
 	disputed: (surface: string) => `One setting says "${surface}", another one does not agree.`,
 	cells: (depth: number, width: number, height: number) => `Depth ${depth}, width ${width}, height ${height} (cells)`,
 	/** Before the counts of what was seen in scenes that the game itself has furnished. */
@@ -426,15 +434,18 @@ export const systemsJa: SystemsMessages = {
 	option: (n) => `方法${n}`,
 	optionsNote: 'それぞれ別の方法です。',
 	putOn: '置ける場所',
-	surface: { wall: '壁', ceiling: '天井' },
+	surface: { ground: '床や地面', wall: '壁', ceiling: '天井', air: '支えのない空中', corner: '角' },
 	surfaceLabel: '設置面',
 	surfaceState: {
+		read_in_client: 'ゲームクライアントでの置かれ方',
 		inferred: 'ゲームデータからの推定',
 		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
 		unknown: statesJa.unknown,
 		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
 	},
+	clientSurface: '設置面は、ゲームクライアントのプログラムから読み取ったものです。サーバーが何を許可するかは未確認です。',
+	placementOpen: (ground) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}タグがどの場所を許可するか、設置数などの制限があるかは未確認です。`,
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
 	seenOnTitle: 'ゲームに用意された場面(セットピース)で、すぐ下にあったもの',

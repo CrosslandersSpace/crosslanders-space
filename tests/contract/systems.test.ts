@@ -78,6 +78,22 @@ describe('game systems', () => {
 		});
 	});
 
+	it('keep the side that was read in the client, and what a tag says beside it', async () => {
+		const { report, codes, systemsOf } = await load((f) => {
+			const { placement } = at(f, 'items', 1);
+			const [one] = placement.conditions;
+			Object.assign(placement, { surface_basis: 'client_program', reasons: ['placement_rules_not_extracted'] });
+			placement.conditions = ['ground', 'air', 'corner'].map((surface) => ({ ...one, surface, surface_state: 'read_in_client', surface_code: null }));
+		});
+		expect(report.status).toBe('accepted');
+		expect(codes).toEqual(['manifest_not_compared_with_an_approved_hash']);
+		expect(systemsOf('12')!.placement).toMatchObject({
+			state: 'candidate',
+			reasons: [],
+			value: ['ground', 'air', 'corner'].map((surface) => ({ surface, surfaceState: 'read_in_client', surfaceByTag: ['wall'] }))
+		});
+	});
+
 	it('keep the ways to get an emote, and that none is known', async () => {
 		const own = (await load()).systemsOf('14')!;
 		expect(own.emote).toMatchObject([
@@ -249,6 +265,8 @@ describe('a package', () => {
 		['a value of a movement that was not recorded', (f) => Object.assign(at(f, 'items', 3).mount[0].movement, { state: 'not_recorded', values: [{ int_new: 1 }] })],
 		['a movement that has a state for a value', (f) => (at(f, 'items', 3).mount[0].movement.state = 'candidate')],
 		['a value of a movement', (f) => (at(f, 'items', 3).mount[0].movement.values = [{ int_new: 1 }])],
+		['a side that is only inferred and', (f) => (at(f, 'items', 1).placement.conditions[0].surface = 'air')],
+		['a basis of a surface', (f) => (at(f, 'items', 1).placement.surface_basis = 'int_new')],
 		['a surface', (f) => (at(f, 'items', 1).placement.conditions[0].surface = 'int_new')],
 		['a way to get something', (f) => (at(f, 'items', 3).emote[0].acquisition.ways[0].relation = 'int_new')],
 		['a kind of recipient', (f) => (at(f, 'offerings', 0).variants[0].recipients.kinds[0] = 'int_new')],
@@ -290,6 +308,13 @@ describe('a package', () => {
 	});
 
 	it.each<[string, string, (f: Fixture) => void]>([
+		['a side that was read without the client', 'value_contradicts_its_state', (f) => (at(f, 'items', 1).placement.conditions[0].surface_state = 'read_in_client')],
+		['an inferred side of the client', 'value_contradicts_its_state', (f) => (at(f, 'items', 1).placement.surface_basis = 'client_program')],
+		['no side in the client', 'value_contradicts_its_state', (f) => {
+			const { placement } = at(f, 'items', 1);
+			placement.surface_basis = 'client_program';
+			Object.assign(placement.conditions[0], { surface: null, surface_state: 'read_in_client' });
+		}],
 		['a value in a state without one', 'value_contradicts_its_state', (f) => (at(f, 'resources', 0).variants[0].season.state = 'unknown')],
 		['no value in a state with one', 'value_contradicts_its_state', (f) => (at(f, 'resources', 0).variants[1].season.state = 'candidate')],
 		['a resolved reference without an ID', 'reference_contradicts_its_state', (f) => (at(f, 'harvest_sources', 0).variants[0].tool_setting.tool.item_id = null)],

@@ -84,10 +84,14 @@
 				content.roles.some((r) => r.items === undefined) ? page.m.questMap.notInRelease(page.m.recorded.roleItems) : ''
 			];
 		}
-		if (content.section === 'buildings')
+		if (content.section === 'buildings') {
+			const placed = content.rows.flatMap((r) => r.systems.building ?? []).flatMap((b) => b.placement?.value ?? []);
+			const read = placed.filter((p) => p.surfaceState === 'read_in_client');
 			return [
-				content.rows.some((r) => r.systems.building?.some((b) => b.placement?.value?.some((p) => p.surfaceState === 'not_read'))) ? m.surfaceNotRead : ''
+				placed.some((p) => p.surfaceState === 'not_read') ? m.surfaceNotRead : '',
+				...(read.length > 0 ? [m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'))] : [])
 			];
+		}
 		return [];
 	});
 </script>

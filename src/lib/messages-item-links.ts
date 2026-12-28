@@ -15,8 +15,8 @@ export const itemLinksEn = {
 		needed_by: 'Needed for',
 		unlocks: 'Has to be unlocked before these can be used',
 		dye_of_station: 'Dye of these places',
-		step_of_tool: 'Step of this tool',
-		song_for: 'Song for these things'
+		step_of_tool: 'Enhancement of this tool',
+		song_for: 'These things play this song or join in'
 	} satisfies Kinds as Kinds,
 	/** `entries` counts what the game files name, and most of it is not on this site. */
 	entries: {
@@ -33,6 +33,7 @@ export const itemLinksEn = {
 	oneKind: (n: number) => `One kind of item that meets a condition. ${n === 1 ? '1 item on this site meets it' : `${n} items on this site meet it`}.`,
 	oneKindNote: 'The game files do not say which kind it is.',
 	oneOf: 'One of',
+	songNote: 'What a player gets when a thing plays or joins in is not confirmed.',
 	/** Of one ID, such as a thing in several sizes. */
 	severalSettings: 'The game files have several settings for this item. Not every line belongs to each of them.',
 	/** In a list of the page: what this release has no field for. */
@@ -54,8 +55,8 @@ export const itemLinksJa: typeof itemLinksEn = {
 		needed_by: '必要とするもの',
 		unlocks: '先にこれの解放が必要なもの',
 		dye_of_station: '染料として使う場所',
-		step_of_tool: 'これを手順に含む道具',
-		song_for: '曲として反応するもの'
+		step_of_tool: 'これで強化する道具',
+		song_for: 'この曲を演奏するもの・一緒に演奏するもの'
 	},
 	entries: {
 		acquire_recycle: (n) => `これが得られるゲームデータ上の項目: ${n}件`,
@@ -70,6 +71,7 @@ export const itemLinksJa: typeof itemLinksEn = {
 	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
 	severalSettings: 'このアイテムにはゲームデータ上の設定が複数あります。すべての行がそれぞれの設定に当てはまるとは限りません。',
 	oneOf: '次のうちのひとつ',
+	songNote: '演奏によってプレイヤーが何を得られるかは未確認です。',
 	field: 'リサイクル、引き渡し、染料としての用途、これを必要とするもの',
 	stations: '制作できる可能性がある場所',
 	stationsField: '制作できる可能性がある場所'
