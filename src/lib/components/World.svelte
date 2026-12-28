@@ -136,7 +136,7 @@
 		if (show === 'ways')
 			return {
 				pieces: say(m.world.waysHi, language),
-				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], small: p.line[language], go: true })),
+				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], small: p.line[language] })),
 				back: here
 			};
 		if (show === 'more') {

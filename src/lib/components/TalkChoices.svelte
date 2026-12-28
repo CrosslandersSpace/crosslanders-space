@@ -79,4 +79,7 @@
 	small {
 		font-weight: 400;
 	}
+	:is(.go, [aria-current]) small {
+		color: inherit;
+	}
 </style>
