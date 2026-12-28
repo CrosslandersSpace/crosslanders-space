@@ -32,6 +32,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
+import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { readFound } from '../../src/lib/server/found.ts';
 import { readNames } from '../../src/lib/server/names.ts';
 import { readPieces } from '../../src/lib/server/pieces.ts';
@@ -718,7 +719,7 @@ type Refusal = { status: number; body: { outage?: string } };
 async function open(data: Reader, address: string): Promise<SearchPage> {
 	const url = new URL(address, 'http://localhost');
 	const [locale, ...path] = url.pathname.slice(1).split('/');
-	const event = { params: { locale, path: path.join('/') }, url, locals: { data, articles: noArticles } } as never;
+	const event = { params: { locale, path: path.join('/') }, url, locals: { data, articles: noArticles, assets: noAssets } } as never;
 	try {
 		return (await (path[0] === 'search' ? loadSearch(event) : loadView(event))) as unknown as SearchPage;
 	} finally {

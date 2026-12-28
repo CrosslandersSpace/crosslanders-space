@@ -11,6 +11,7 @@
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
+	import ModelView from '../../../lib/components/ModelView.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
@@ -135,6 +136,7 @@
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
+			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} {page} />{/if}
 			<EntityDetail entity={content.entity} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}

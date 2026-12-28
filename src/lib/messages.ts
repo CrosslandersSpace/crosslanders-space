@@ -6,6 +6,7 @@ import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
+import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
@@ -69,6 +70,7 @@ const en = {
 	recorded: recordedEn,
 	records: recordsEn,
 	boards: boardsEn,
+	models: modelsEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -439,6 +441,7 @@ const ja: Messages = {
 	recorded: recordedJa,
 	records: recordsJa,
 	boards: boardsJa,
+	models: modelsJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',

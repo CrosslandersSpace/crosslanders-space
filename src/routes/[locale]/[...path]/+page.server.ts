@@ -5,6 +5,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
+import { readModelFacts } from '../../../lib/server/assets/shown.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
@@ -15,7 +16,7 @@ import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url, locals: { data, articles } }) => {
+export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
 	const found = resolveView(params.path);
 	const place = readPlace(url.searchParams);
 	const { locale } = params;
@@ -56,6 +57,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	// 404 also says that a server does not want to tell whether there is something; the page says more.
 	if (notShown) error(404, { message: 'not shown', notShown });
 	if (!content) error(404);
+	const model = view.id === 'I02V' && entityId !== null ? await readModelFacts(assets, entityId) : null;
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, release, outage: null };
+	return { view, content, sections, themes, model, release, outage: null };
 };

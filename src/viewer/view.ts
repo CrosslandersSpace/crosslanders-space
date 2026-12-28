@@ -1,0 +1,146 @@
+import { START, turned, type Look, type Shown } from '../lib/models/scene.ts';
+import type { DyePlace } from '../lib/contracts/assets.ts';
+import { openStage } from './stage.ts';
+
+const STEP: Record<string, Parameters<typeof turned>[1]> = {
+	left: { turn: -15 },
+	right: { turn: 15 },
+	up: { lift: 10 },
+	down: { lift: -10 },
+	nearer: { near: 1.25 },
+	farther: { near: 0.8 }
+};
+const KEYS: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'nearer', '=': 'nearer', '-': 'farther', '0': 'reset' };
+
+/** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. */
+async function open(place: HTMLElement): Promise<void> {
+	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
+	const old = place.querySelector('canvas')!;
+	// A canvas that was closed cannot be drawn on again.
+	const canvas = old.cloneNode() as HTMLCanvasElement;
+	delete canvas.dataset.shown;
+	old.replaceWith(canvas);
+	const button = part<HTMLButtonElement>('open');
+	const say = (text: string | undefined) => void (part('status').textContent = text ?? '');
+	const done = new AbortController();
+	const { signal } = done;
+	const end = (text: string | undefined) => {
+		done.abort();
+		part('stage').hidden = true;
+		button.hidden = false;
+		button.disabled = false;
+		say(text);
+	};
+
+	let stage: ReturnType<typeof openStage>;
+	let shown: Shown;
+	try {
+		stage = openStage(canvas, () => shown);
+	} catch {
+		end(place.dataset.noWebgl);
+		button.hidden = true;
+		return;
+	}
+	try {
+		const answer = await fetch(place.dataset.model!);
+		if (!answer.ok) throw new Error(String(answer.status));
+		shown = (await answer.json()) as Shown;
+		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name));
+		let look: Look = { things: [{ id: shown.id, model: 0, dyes: {} }], ...START };
+		// Without its size nothing can be drawn.
+		part('stage').hidden = false;
+		await stage.show(look);
+		button.hidden = true;
+		say(place.dataset.ready);
+		canvas.dataset.shown = '';
+
+		const turnTo = (to: Look) => stage.turnTo((look = to));
+		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...START } : turned(look, STEP[name]!));
+		for (const control of place.querySelectorAll<HTMLElement>('[data-step]')) control.addEventListener('click', () => step(control.dataset.step!), { signal });
+		canvas.addEventListener(
+			'keydown',
+			(event) => {
+				const name = KEYS[event.key];
+				if (!name || event.ctrlKey || event.metaKey || event.altKey) return;
+				event.preventDefault();
+				step(name);
+			},
+			{ signal }
+		);
+		canvas.addEventListener(
+			'wheel',
+			(event) => {
+				// The page scrolls as always until the reader has clicked on the picture.
+				if (document.activeElement !== canvas) return;
+				event.preventDefault();
+				turnTo(turned(look, { near: Math.exp(-event.deltaY / 600) }));
+			},
+			{ signal, passive: false }
+		);
+		const fingers = new Map<number, { x: number; y: number }>();
+		const apart = () => {
+			const [a, b] = [...fingers.values()];
+			return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+		};
+		canvas.addEventListener(
+			'pointerdown',
+			(event) => {
+				fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+				canvas.setPointerCapture(event.pointerId);
+			},
+			{ signal }
+		);
+		canvas.addEventListener(
+			'pointermove',
+			(event) => {
+				const last = fingers.get(event.pointerId);
+				if (!last) return;
+				const before = apart();
+				fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+				turnTo(
+					fingers.size > 1
+						? turned(look, { near: before > 0 ? apart() / before : 1 })
+						: turned(look, { turn: (last.x - event.clientX) / 2, lift: event.pointerType === 'touch' ? 0 : (event.clientY - last.y) / 3 })
+				);
+			},
+			{ signal }
+		);
+		for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, (event) => void fingers.delete(event.pointerId), { signal });
+		canvas.addEventListener('webglcontextlost', () => end(place.dataset.failed), { signal });
+
+		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
+		const rows = shown.models[0]!.places.filter((p) => p.dyes.length > 0);
+		part('dyes').hidden = rows.length === 0;
+		part('places').replaceChildren(
+			...rows.map(({ place: at, dyes }) => {
+				const label = document.createElement('label');
+				const choice = document.createElement('select');
+				choice.dataset.place = at;
+				choice.append(new Option(place.dataset.original!, ''), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id)));
+				label.append(words[at] ?? words['part-0']!.replace('0', at.slice(5)), ' ', choice);
+				choice.addEventListener('change', () => {
+					const dyed: Partial<Record<DyePlace, string>> = { ...look.things[0]!.dyes };
+					if (choice.value) dyed[at] = choice.value;
+					else delete dyed[at];
+					look = { ...look, things: [{ ...look.things[0]!, dyes: dyed }] };
+					stage.show(look).catch(() => say(place.dataset.failed));
+				});
+				return label;
+			})
+		);
+		part('close').addEventListener(
+			'click',
+			() => {
+				end('');
+				void stage.close();
+				button.focus();
+			},
+			{ signal }
+		);
+	} catch {
+		end(place.dataset.failed);
+		void stage.close();
+	}
+}
+
+for (const place of document.querySelectorAll<HTMLElement>('[data-model]')) place.addEventListener('model-open', () => void open(place));

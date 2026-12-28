@@ -29,6 +29,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/node": "^24.19.5",
 		"@types/pg": "^8.23.1",
+		"@types/three": "0.188.0",
 		"eslint": "^10.17.0",
 		"eslint-plugin-svelte": "^3.24.1",
 		"fake-indexeddb": "^6.2.9",
@@ -41,6 +42,7 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
-		"pg": "^8.23.1"
+		"pg": "^8.23.1",
+		"three": "0.188.0"
 	}
 }

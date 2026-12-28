@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
+import type { Dye } from '../../src/lib/contracts/details.ts';
+import { dyesFor } from '../../src/lib/models/dyes.ts';
+import { LIFT, NEAR, readLook, START, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { readShown } from '../../src/lib/server/assets/shown.ts';
+import { giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
+import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
+
+const FILE = 'ab'.repeat(32);
+const line = { about: { type: 'item', id: '2' }, use: 'model', file: FILE, media: 'model/gltf-binary', bytes: 9, triangles: 3, box: [[0, 0, 0], [1, 1, 1]], dye: [{ place: 'part-3', material: 0 }], skeleton: null, differs: ['glow'] };
+
+describe('the line of a file', () => {
+	it('is accepted as agreed', () => {
+		expect(problemOfLine(line)).toBeNull();
+		expect(problemOfLine({ about: line.about, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1 })).toBeNull();
+		expect(problemOfLine({ about: line.about, use: 'audio', file: FILE, media: 'audio/mpeg', bytes: 9, seconds: 61.5 })).toBeNull();
+	});
+	it.each<[string, object]>([
+		['use', { use: 'font' }],
+		['media', { media: 'text/html' }],
+		['file', { file: '../secret' }],
+		['bytes', { bytes: 26 * 1024 * 1024 }],
+		['about', { about: { type: 'item', id: 2 } }],
+		['triangles', { triangles: 0 }],
+		['box', { box: [[2, 0, 0], [1, 1, 1]] }],
+		['dye', { dye: [{ place: 'hat', material: 0 }] }],
+		['skeleton', { skeleton: 4 }],
+		['differs', { differs: ['something'] }]
+	])('is refused for its %s', (what, change) => expect(problemOfLine({ ...line, ...change })).toBe(what));
+
+	it('leaves out what is not there for readers', () => {
+		const { index, leftOut } = indexOf([line as AssetLine], () => null);
+		expect([index, leftOut]).toEqual([NO_ASSETS, 1]);
+	});
+});
+
+describe('the address of a file', () => {
+	it('is its content, and is read back', () => {
+		const path = assetPath({ file: FILE, media: 'model/gltf-binary' });
+		expect(path).toBe(`/assets/ab/${FILE}.glb`);
+		expect(readPlace('ab', `${FILE}.glb`)).toEqual({ file: FILE, media: 'model/gltf-binary' });
+	});
+	it.each([['cd', `${FILE}.glb`], ['ab', `${FILE}.html`], ['ab', 'assets.jsonl'], ['a', `${FILE}.glb`], ['ab', `${FILE}.GLB`]])('is nothing else: %s/%s', (folder, name) => expect(readPlace(folder, name)).toBeNull());
+});
+
+describe('giving out a file', () => {
+	const ask = async (headers: Record<string, string> = {}, change = (name: string) => name) => {
+		const { path } = (await sampleReader.read((source) => readShown(source, sampleAssets, '2', 'en')))!.models[0]!;
+		const [, , folder, name] = path.split('/');
+		return giveFile(sampleAssets, { folder: folder!, name: change(name!) }, new Request(`http://localhost${path}`, { headers }));
+	};
+	it('keeps it for ever, for this site only', async () => {
+		const answer = await ask();
+		expect([answer.status, answer.headers.get('content-type')]).toEqual([200, 'model/gltf-binary']);
+		expect(answer.headers.get('cache-control')).toContain('immutable');
+		expect(answer.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+		expect(answer.headers.get('content-disposition')).toBeNull();
+		expect(new TextDecoder().decode((await answer.arrayBuffer()).slice(0, 4))).toBe('glTF');
+	});
+	it('gives a part, as a player of sound asks for it', async () => {
+		const whole = await (await ask()).arrayBuffer();
+		const answer = await ask({ range: 'bytes=4-7' });
+		expect([answer.status, answer.headers.get('content-range')]).toEqual([206, `bytes 4-7/${whole.byteLength}`]);
+		expect(await answer.arrayBuffer()).toEqual(whole.slice(4, 8));
+		expect((await ask({ range: `bytes=${whole.byteLength}-` })).status).toBe(416);
+	});
+	it('gives nothing to another site, to a window of its own, or for another name', async () => {
+		for (const answer of [await ask({ 'sec-fetch-site': 'cross-site' }), await ask({ 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' }), await ask({}, (name) => name.replace(/.\./, 'x.'))]) {
+			expect([answer.status, answer.headers.get('cache-control')]).toEqual([404, 'no-store']);
+			expect(await answer.text()).toBe('');
+		}
+	});
+	it.each([['bytes=0-', { from: 0, to: 9 }], ['bytes=-3', { from: 7, to: 9 }], ['bytes=2-99', { from: 2, to: 9 }], ['bytes=5-2', 'none'], ['bytes=0-1,3-4', null], [null, null], ['bytes=-', null]])('reads the range %s', (header, expected) => expect(readRange(header, 10)).toEqual(expected));
+});
+
+describe('the dyes for a place', () => {
+	const tag = (role: 'all' | 'any' | 'no', label: number) => ({ role, state: 'resolved', label }) as const;
+	const setting = (value: object): Dye => ({ settings: 1, dyeing: { state: 'confirmed_source', value: { accepts: [], accent: [], parts: [], dye: null, ...value }, reasons: [] }, first: null }) as Dye;
+	const dyes = [{ id: '10', file: FILE, labels: [1] }, { id: '11', file: FILE, labels: [1, 2] }, { id: '12', file: FILE, labels: [3] }];
+	it('meet all, any and none of the tags', () => {
+		const fit = (...tags: ReturnType<typeof tag>[]) => dyesFor('item', [setting({ accepts: [{ things: [], tags }] })], dyes);
+		expect(fit(tag('all', 1), tag('all', 2))).toEqual(['11']);
+		expect(fit(tag('any', 2), tag('any', 3))).toEqual(['11', '12']);
+		expect(fit(tag('all', 1), tag('no', 2))).toEqual(['10']);
+		expect(fit()).toEqual([]);
+	});
+	it('are those of that place only, and those named', () => {
+		const settings = [setting({ accent: [{ things: [{ state: 'resolved', ref: { type: 'item', id: '12' } }], tags: [] }], parts: [{ part: 3, accepts: [{ things: [], tags: [tag('all', 2)] }], first: null }] })];
+		expect([dyesFor('item', settings, dyes), dyesFor('accent', settings, dyes), dyesFor('part-3', settings, dyes), dyesFor('part-4', settings, dyes)]).toEqual([[], ['12'], ['11'], []]);
+	});
+	it('are none if a setting says nothing', () => {
+		expect(dyesFor('item', [{ settings: 1, dyeing: { state: 'not_observed', value: null, reasons: [] }, first: null }], dyes)).toEqual([]);
+	});
+});
+
+describe('what the viewer gets', () => {
+	it('is the model of the sample with its dyes and their names', async () => {
+		const shown = (await sampleReader.read((source) => readShown(source, sampleAssets, '2', 'ja')))!;
+		expect(shown.models).toHaveLength(1);
+		expect(shown.models[0]!.places.map((p) => [p.place, p.dyes])).toEqual([['item', ['1']], ['accent', ['1']]]);
+		expect(shown.dyes['1']!.name).not.toMatch(/^#/);
+	});
+	it('is nothing without a model, or without files', async () => {
+		expect(await sampleReader.read((source) => readShown(source, sampleAssets, '1', 'ja'))).toBeNull();
+		expect(await sampleReader.read((source) => readShown(source, noAssets, '2', 'ja'))).toBeNull();
+	});
+});
+
+describe('the view as one value', () => {
+	const look: Look = { things: [{ id: '2', model: 0, dyes: { item: '1', 'part-3': '7' } }, { id: '9', model: 1, dyes: {} }], ...START };
+	it('goes into an address and back', () => {
+		expect(writeLook(look)).toBe('2.0:item.1:part-3.7_9.1~30,18,1');
+		expect(readLook(writeLook(look))).toEqual(look);
+	});
+	it.each(['', '2.0', '2.0~a,b,c', '2.0:hat.1~1,2,3', 'x.0~1,2,3', '2.0~1.2.3,4,5'])('refuses %j', (text) => expect(readLook(text)).toBeNull());
+	it('stays within its limits', () => {
+		expect(turned(look, { turn: -40, lift: 500, near: 100 })).toMatchObject({ turn: 350, lift: LIFT.most, near: NEAR.most });
+	});
+});

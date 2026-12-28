@@ -3,6 +3,8 @@ import { SPACE_DATABASE } from '$app/env/private';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env, waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
+import { sampleAssets } from './lib/server/assets/sample.ts';
+import { noAssets } from './lib/server/assets/source.ts';
 import { answer, type Pages } from './lib/server/answer.ts';
 import { countIn, refusedReader } from './lib/server/callers.ts';
 import { connectTo } from './lib/server/connect.ts';
@@ -37,6 +39,11 @@ function openPages(): Pages | null {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { locals, request, url, params } = event;
+	// No invented model beside a real release.
+	const assets = TEST_SITE || SPACE_DATABASE ? noAssets : sampleAssets;
+	locals.assets = assets;
+	// A file is not a page: it is kept for ever, and needs no data.
+	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
 	const files = TEST_SITE ? (env as { SPACE_FILES: SiteFiles }).SPACE_FILES : null;
