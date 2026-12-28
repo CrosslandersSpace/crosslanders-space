@@ -9,6 +9,7 @@ import type {
 import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
 import { sampleOpeningLabels, withOpenings } from './sample-openings.ts';
+import { withSongs } from './sample-songs.ts';
 import { sampleItemTexts, withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
@@ -352,4 +353,4 @@ const records: WebProjection = {
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: []
 };
-export const sample: WebProjection = { ...records, entities: withOpenings(withFacts(records.entities)) };
+export const sample: WebProjection = { ...records, entities: withSongs(withOpenings(withFacts(records.entities))) };

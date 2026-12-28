@@ -1,7 +1,9 @@
 import { indexOf, placeOfFile, type AssetLine, type Media } from '../../contracts/assets.ts';
 import { labelsOfDye } from '../../models/labels.ts';
 import { model, strip, type Block } from '../../models/make.ts';
+import type { Instrument, Score } from '../../contracts/songs.ts';
 import { sample } from '../read-model/sample.ts';
+import { SAMPLE_SOUNDS } from './sample-sounds.ts';
 import type { AssetSource } from './source.ts';
 
 const shades = (red: number, green: number, blue: number) =>
@@ -15,6 +17,48 @@ const LAMP: Block[] = [
 	// It stands at the front, so that front and back can be told apart.
 	{ least: [-0.05, 0.08, 0.2], most: [0.05, 0.16, 0.3], material: 1, colour: 6 }
 ];
+
+/** An invented tune: a scale up and down, with a stroke on each beat. */
+const QUARTER = 480;
+const TUNE = [60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60, 60];
+const SONG: Score = {
+	version: 1,
+	ppq: QUARTER,
+	tempo: [0, 500_000, 8 * QUARTER, 400_000],
+	end: 16 * QUARTER,
+	parts: [
+		{ part: 'melody', notes: TUNE.flatMap((note, i) => [i === 0 ? 0 : QUARTER, QUARTER - 60, note]) },
+		{ part: 'bass', notes: [48, 53, 55, 48].flatMap((note, i) => [i === 0 ? 0 : 4 * QUARTER, 4 * QUARTER - 60, note]), bend: [0, 8192, 2 * QUARTER, 9000, 3 * QUARTER, 8192] },
+		{ part: 'rhythm', notes: TUNE.flatMap((_, i) => [i === 0 ? 0 : QUARTER, 120, [36, 45, 42, 45][i % 4]!]) },
+		{ part: 'special', notes: [0, QUARTER, 60] }
+	]
+};
+const PIPE: Instrument = {
+	version: 1,
+	kind: 'waves',
+	range: [48, 84],
+	filters: [{ type: 'lowpass', frequency: 4000, gain: 0, q: 0 }],
+	waves: [{ times: 1, gain: 0.8, shape: [[1, 0], [0.3, 90]] }, { times: 2, gain: 0.2, shape: 'triangle' }],
+	attack: 0.01,
+	decay: 0.1,
+	hold: 0.6,
+	release: 0.1,
+	fall: 1,
+	ease: 0.05,
+	gain: 0.8
+};
+const STROKES: Instrument = {
+	version: 1,
+	kind: 'sounds',
+	range: [36, 51],
+	filters: [{ type: 'peaking', frequency: 400, gain: 2, width: 1 }],
+	unpitched: true,
+	strum: 0,
+	fall: null,
+	release: 0.2,
+	mark: 0.05,
+	banks: [{ file: 0, scale: 1, zones: [{ root: 36, takes: [[0.1, 0.25], [0.4, 0.25]] }, { root: 42, takes: [[0.7, 0.25]], gain: 0.8, dry: true }] }]
+};
 
 async function make() {
 	const files = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -37,6 +81,13 @@ async function make() {
 		},
 		{ about: { type: 'item', id: '1' }, use: 'dye', ...(await keep(strip(shades(70, 130, 220)), 'image/png')), width: 16, height: 1 }
 	];
+	const written = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+	const sounds = await keep(Uint8Array.from(atob(SAMPLE_SOUNDS), (c) => c.charCodeAt(0)), 'audio/mp4');
+	lines.push(
+		{ about: { type: 'item', id: '2' }, use: 'score', ...(await keep(written(SONG), 'application/json')), seconds: 7.2 },
+		{ about: { type: 'item', id: '1' }, use: 'instrument', ...(await keep(written(PIPE), 'application/json')), beat: false, first: ['melody', 'bass'], sounds: [] },
+		{ about: { type: 'item', id: '2' }, use: 'instrument', ...(await keep(written(STROKES), 'application/json')), beat: true, first: ['rhythm'], sounds: [{ file: sounds.file, bytes: sounds.bytes }] }
+	);
 	return { index: indexOf(lines, (ref) => labelsOfDye(sample.entities, ref)).index, files };
 }
 let made: ReturnType<typeof make> | undefined;

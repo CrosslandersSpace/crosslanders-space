@@ -31,6 +31,14 @@ const MAX_CATEGORY = 200;
 /** All results at once: more than any release has. */
 export const MAX_RESULTS = 1_000_000;
 
+/** The list of the songs, with their prices. */
+export const SONGS = '?songs=all';
+/** undefined: the address does not ask for it. null: there cannot be such a list. */
+export const readSongsPlace = (params: URLSearchParams) => {
+	const songs = params.get('songs');
+	return songs === null ? undefined : songs === 'all' || null;
+};
+
 const kindOf = (category: string) => category.slice(0, category.indexOf(':'));
 
 /** One category of each kind: a later one takes the place of an earlier one. */

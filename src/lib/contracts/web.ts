@@ -9,13 +9,14 @@ import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts'
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { Openings, QuestOpenings, Unlock } from './openings.ts';
+import type { Playable } from './songs.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 36;
+export const PROJECTION_VERSION = 38;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -181,7 +182,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks & Openings & SeenInGame;
+} & ItemFacts & ItemLinks & Openings & Playable & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;

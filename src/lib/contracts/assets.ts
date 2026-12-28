@@ -1,3 +1,4 @@
+import { SONG_PARTS, type SongPart } from './songs.ts';
 import type { EntityRef } from './web.ts';
 
 /**
@@ -43,16 +44,35 @@ export type SkinLine = { about: { type: 'avatar'; id: string }; use: 'skin'; rgb
 export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; height: number };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
-export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine;
+/** The notes of a song. The player makes the sound of them in the browser. */
+export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
+/** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
+export type SoundsLine = File & { use: 'sounds'; media: 'audio/mp4'; seconds: number };
+/** How an instrument sounds: `Instrument` in songs.ts. */
+export type InstrumentLine = File & {
+	use: 'instrument';
+	media: 'application/json';
+	/** It is for the rhythm. */
+	beat: boolean;
+	/** The parts that it plays unless the reader chooses. */
+	first: SongPart[];
+	/** All but the first are only for songs with `tone`. */
+	sounds: { file: string; bytes: number }[];
+};
+export type SongLine = ScoreLine | SoundsLine | InstrumentLine;
+export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine | SongLine;
 export type AvatarLine = PoseLine | SkinLine;
 
-const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' } as const satisfies Record<AssetLine['media'], string>;
+const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'application/json': 'json' } as const satisfies Record<AssetLine['media'], string>;
 export type Media = keyof typeof ENDINGS;
 const MEDIA: Record<AssetLine['use'], readonly Media[]> = {
 	model: ['model/gltf-binary'],
 	dye: ['image/png'],
 	audio: ['audio/mpeg', 'audio/mp4', 'audio/ogg'],
-	picture: ['image/webp', 'image/png']
+	picture: ['image/webp', 'image/png'],
+	score: ['application/json'],
+	sounds: ['audio/mp4'],
+	instrument: ['application/json']
 };
 
 /** `3f/3f…e1.glb`, in the folder of the makers, in every store and in the address. */
@@ -76,6 +96,14 @@ function problemOfAvatar(l: Raw, about: Raw): string | null {
 	return l.media !== 'model/gltf-binary' ? 'media' : typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file) ? 'file' : isCount(l.bytes, 25 * 1024 * 1024) ? null : 'bytes';
 }
 
+/** What is wrong with what only the lines of songs have. */
+function problemOfSong(l: Raw): string | null {
+	if (l.use !== 'instrument') return typeof l.seconds === 'number' && l.seconds > 0 ? null : 'seconds';
+	if (typeof l.beat !== 'boolean') return 'beat';
+	if (!Array.isArray(l.first) || !l.first.every((p) => (SONG_PARTS as readonly unknown[]).includes(p))) return 'first';
+	return Array.isArray(l.sounds) && (l.sounds as Raw[]).every((s) => /^[0-9a-f]{64}$/.test(String(s.file)) && isCount(s.bytes, 25 * 1024 * 1024)) ? null : 'sounds';
+}
+
 /** What is wrong with a line. Nothing of it is shown to readers. */
 export function problemOfLine(line: unknown): string | null {
 	const l = (line ?? {}) as Raw;
@@ -86,6 +114,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
 	if (!isCount(l.bytes, 25 * 1024 * 1024)) return 'bytes';
 	if (typeof about.type !== 'string' || typeof about.id !== 'string') return 'about';
+	if (l.use === 'score' || l.use === 'sounds' || l.use === 'instrument') return problemOfSong(l);
 	if (l.use === 'audio') return typeof l.seconds === 'number' && l.seconds > 0 ? null : 'seconds';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
@@ -104,17 +133,20 @@ export type AssetIndex = {
 	models: Record<string, ModelLine[]>;
 	sounds: Record<string, SoundLine[]>;
 	pictures: Record<string, PictureLine[]>;
+	scores: Record<string, ScoreLine>;
+	/** In the order of the makers. */
+	instruments: InstrumentLine[];
 	/** `labels`: the numbers of the tags that the dye has, in the release of the index. */
 	dyes: { id: string; file: string; labels: number[] }[];
 	/** What clothing is shown on. */
 	poses: { id: string; file: string; bytes: number }[];
 	skins: { id: string; rgb: Point }[];
 };
-export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [] };
+export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [] };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: (AssetLine | AvatarLine)[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [] };
+	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [] };
 	let leftOut = 0;
 	for (const line of lines) {
 		if (line.use === 'pose') index.poses.push({ id: line.about.id, file: line.file, bytes: line.bytes });
@@ -126,7 +158,9 @@ export function indexOf(lines: (AssetLine | AvatarLine)[], labelsOf: (ref: Entit
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels });
 		else if (line.use === 'model') (index.models[key] ??= []).push(line);
 		else if (line.use === 'audio') (index.sounds[key] ??= []).push(line);
-		else (index.pictures[key] ??= []).push(line);
+		else if (line.use === 'score') index.scores[key] = line;
+		else if (line.use === 'instrument') index.instruments.push(line);
+		else if (line.use === 'picture') (index.pictures[key] ??= []).push(line);
 	}
 	return { index, leftOut };
 }

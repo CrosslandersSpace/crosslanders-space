@@ -31,6 +31,7 @@ import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
+import { readSongs } from '../../src/lib/server/read-model/songs.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
@@ -298,6 +299,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 				}
 			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
 			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);
+			const songs = await both(`songs ${locale}`, (s) => readSongs(s, locale));
+			if (withdrawn.length === 0) expect(songs.songs.length).toBe(projection.entities.filter((e) => e.type === 'item' && e.song).length);
 			// Things of every type can be named in an article.
 			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
 			const article = structuredClone(sampleArticles[0]!);

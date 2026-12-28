@@ -22,6 +22,7 @@ import type {
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import type { OpeningRecords } from './openings.ts';
+import type { SongRecord } from './songs.ts';
 import type { Held, Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
@@ -182,6 +183,8 @@ export interface PageSource {
 	collectionOutline(): Promise<CollectionOutline[]>;
 	/** What is unlocked by what, of all records. The same object for all requests of a release: never change it. */
 	openings(): Promise<OpeningRecords>;
+	/** All songs. The same object for all requests of a release: never change it. */
+	songs(): Promise<SongRecord[]>;
 	shops(positions: number[]): Promise<WebShop[]>;
 }
 

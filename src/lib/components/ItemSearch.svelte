@@ -2,7 +2,7 @@
 	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { MAX_TEXT, searchQuery, type Conditions } from '../search-address.ts';
+	import { MAX_TEXT, searchQuery, SONGS, type Conditions } from '../search-address.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS } from '../contracts/web.ts';
 	import GameText from './GameText.svelte';
@@ -36,6 +36,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+<p class="links"><a href="{here}{SONGS}">{m.songs.find}</a></p>
 <!-- Made anew for every search: a choice that was taken back must not stay in a field. -->
 {#key searchQuery(conditions)}
 	<form class="search" role="search" aria-label={m.search.items} action="{here}#found" method="get">

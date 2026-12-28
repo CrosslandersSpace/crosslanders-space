@@ -6,9 +6,9 @@ import type { EntityRef, LabelRow, Target, WebEntity } from '../../contracts/web
 const to = (type: EntityRef['type'], id: string): Target => ({ state: 'resolved', ref: { type, id } });
 const named = (label: number) => ({ state: 'resolved', label }) as const;
 const feature = (own: NonNullable<Unlock['feature']>): Unlock => ({ state: 'unresolved', feature: own });
-const STALL = named(901);
-const LETTERS = named(902);
-const NAMELESS = { state: 'no_text', label: 903 } as const;
+const STALL = named(911);
+const LETTERS = named(912);
+const NAMELESS = { state: 'no_text', label: 913 } as const;
 
 const AT_LEVEL: Unlock[] = [
 	feature({ name: STALL, opens: [{ what: 'shop_items', count: 4 }, { what: 'recipes', count: 1, station: to('item', '2'), recipes: { state: 'candidate', refs: [{ state: 'unavailable' }] } }], use: null }),
@@ -26,7 +26,7 @@ const GATES: Record<string, Claim<Gate>[]> = {
 	],
 	'3': [
 		gate('candidate', { what: 'give_gifts', needs: { name: NAMELESS }, by: [{ opener: { target: to('quest', '82'), stage: 1, as: 'step' }, state: 'candidate' }] }),
-		gate('candidate', { what: 'relationship', needs: { name: { state: 'no_text', label: 904 } }, by: [] }, ['opener_not_in_client_config'])
+		gate('candidate', { what: 'relationship', needs: { name: { state: 'no_text', label: 914 } }, by: [] }, ['opener_not_in_client_config'])
 	]
 };
 export const withOpenings = (entities: WebEntity[]): WebEntity[] =>
@@ -39,7 +39,7 @@ export const withOpenings = (entities: WebEntity[]): WebEntity[] =>
 		return e;
 	});
 export const sampleOpeningLabels: LabelRow[] = [
-	{ label: 901, locale: 'en', text: 'Sample stall' },
-	{ label: 901, locale: 'ja', text: 'サンプルの露店' },
-	{ label: 902, locale: 'en', text: 'Sample letters' }
+	{ label: 911, locale: 'en', text: 'Sample stall' },
+	{ label: 911, locale: 'ja', text: 'サンプルの露店' },
+	{ label: 912, locale: 'en', text: 'Sample letters' }
 ];
