@@ -1,9 +1,10 @@
 import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
 import { asked, itemBag } from './item-bag.ts';
+import { articleRows, stepCard } from './path-shelf.ts';
 import { songList } from './song-list.ts';
 
 /**
- * The places of the island where one can hear a song, read an answer or look at an item at once. What stands on a shelf is asked for
+ * The places of the island where one can hear a song, read an answer, look at an item or see the next quest at once. What stands on a shelf is asked for
  * when its place is opened, never before. Without this the links to the full pages are there.
  */
 const part = <E extends HTMLElement>(name: string, within: ParentNode) => within.querySelector<E>(`[data-part="${name}"]`)!;
@@ -68,7 +69,9 @@ const fill: Fill = {
 			}
 		};
 	},
-	items: (shelf, leaf) => itemBag(shelf, leaf, words)
+	items: (shelf, leaf) => itemBag(shelf, leaf, words),
+	start: (shelf, steps) => stepCard(shelf, steps, words),
+	world: (shelf, articles) => articleRows(shelf, articles, words)
 };
 
 /** The room below the header, and below the button that leads back where that is in the way. The header has more rows in some languages. */
@@ -122,3 +125,5 @@ function connect<P extends keyof Shelves>(place: P): void {
 connect('songs');
 connect('questions');
 connect('items');
+connect('start');
+connect('world');

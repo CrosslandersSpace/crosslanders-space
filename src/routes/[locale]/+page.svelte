@@ -2,11 +2,13 @@
 	import { resolve } from '$app/paths';
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
+	import ArticleShelf from '../../lib/components/ArticleShelf.svelte';
 	import ItemShelf from '../../lib/components/ItemShelf.svelte';
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
 	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import SongShelf from '../../lib/components/SongShelf.svelte';
+	import StepShelf from '../../lib/components/StepShelf.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { StillFile } from '../../lib/server/assets/waystation.ts';
 	import { PLACES } from '../../lib/waystation/places.ts';
@@ -89,6 +91,8 @@
 						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
 					</div>
 				{/if}
+				{#if id === 'world'}<ArticleShelf locale={data.locale} {m} />{/if}
+				{#if id === 'start'}<StepShelf locale={data.locale} who={who[l]} {m} />{/if}
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
 				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
 				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
@@ -224,8 +228,24 @@
 	.speech:has(:global([data-part='bar']:not([hidden]))) > .hi {
 		display: none;
 	}
+	/* The quest stands in the words of the resident. */
+	.speech:has(> :global([data-shelf='start'] > [data-part='filled']:not([hidden]))) > .hi {
+		display: none;
+	}
+	/* Beside a quest or an article the questions stand back, and an answer has the room to itself. */
+	.speech:has(> :global(:is([data-shelf='start'], [data-shelf='world']):not([hidden]))) > .asks:not(.folk) {
+		max-height: 6.6rem;
+		overflow-y: auto;
+		padding-block-end: 0.25rem;
+	}
+	.speech:has(.says:target) > :global(:is([data-shelf='start'], [data-shelf='world'])) {
+		display: none;
+	}
 	.speech > * {
 		flex: none;
+	}
+	/* The shelves are components of their own, so this has to reach them too: a press would go through them to the scene. */
+	.speech > :global(*) {
 		pointer-events: auto;
 	}
 	.says {
@@ -443,6 +463,9 @@
 		display: none;
 	}
 	@media (max-width: 52rem) {
+		.speech:has(> :global([data-shelf='world'] > [data-part='filled']:not([hidden]))) > .hi {
+			display: none;
+		}
 		.speech {
 			bottom: 0.75rem;
 			gap: 0.6rem;
@@ -462,6 +485,9 @@
 			max-height: 33svh;
 			overflow-y: auto;
 			padding-block-end: 0.2rem;
+		}
+		.speech:has(> :global(:is([data-shelf='start'], [data-shelf='world']):not([hidden]))) > .asks:not(.folk) {
+			max-height: clamp(3.1rem, 16svh, 6.6rem);
 		}
 		.asks a {
 			padding: 0.3rem 0.8rem;

@@ -64,5 +64,5 @@ it('there are two shelves, in the languages of the site', async () => {
 			return (problem as { status: number }).status;
 		}
 	};
-	expect([await ask('ja', 'songs'), await ask('en', 'questions'), await ask('ja', 'photos'), await ask('xx', 'songs')]).toEqual([200, 200, 404, 404]);
+	expect([await ask('ja', 'songs'), await ask('en', 'questions'), await ask('ja', 'start'), await ask('en', 'world'), await ask('ja', 'photos'), await ask('xx', 'songs')]).toEqual([200, 200, 200, 200, 404, 404]);
 });

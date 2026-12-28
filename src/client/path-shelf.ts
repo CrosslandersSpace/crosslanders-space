@@ -10,13 +10,13 @@ const fillLine = (name: string, card: HTMLElement, all: HTMLElement[]) => {
 };
 
 /** The first quests, one at a time: what comes later is not shown before somebody goes on to it. */
-export function stepCard(shelf: HTMLElement, steps: StepOnShelf[], words: Words): void {
+export function stepCard(shelf: HTMLElement, steps: StepOnShelf[], words: Words): { leave?: () => void } {
 	const card = part('card', shelf);
 	const [before, next] = [part<HTMLButtonElement>('before', shelf), part<HTMLButtonElement>('next', shelf)];
 	let now = 0;
 	const show = () => {
 		const { name, todo, giver, needs, waits, page } = steps[now]!;
-		part('at', card).textContent = card.dataset.at!.replace('{at}', String(now + 1)).replace('{all}', String(steps.length));
+		part('at', shelf).textContent = shelf.dataset.at!.replace('{at}', String(now + 1)).replace('{all}', String(steps.length));
 		fillLine('name', card, name ? words([name]) : []);
 		fillLine('todo', card, todo ? words(todo) : []);
 		fillLine('giver', card, giver ? words([giver]) : []);
@@ -30,7 +30,7 @@ export function stepCard(shelf: HTMLElement, steps: StepOnShelf[], words: Words)
 			})
 		);
 		part('waits', card).hidden = !waits;
-		part<HTMLAnchorElement>('page', card).href = page;
+		part<HTMLAnchorElement>('page', shelf).href = page;
 		// A button that goes away while it has the focus would lose the place of the keyboard.
 		before.setAttribute('aria-disabled', String(now === 0));
 		next.setAttribute('aria-disabled', String(now === steps.length - 1));
@@ -43,10 +43,12 @@ export function stepCard(shelf: HTMLElement, steps: StepOnShelf[], words: Words)
 			show();
 		});
 	if (steps.length > 0) show();
+	// Who comes back goes on at the same step.
+	return {};
 }
 
 /** Every article with its first words. Each title is the link to all of it. */
-export function articleRows(shelf: HTMLElement, articles: ArticleOnShelf[], words: Words): void {
+export function articleRows(shelf: HTMLElement, articles: ArticleOnShelf[], words: Words): { leave?: () => void } {
 	part('rows', shelf).replaceChildren(
 		...articles.map(({ title, text, page }) => {
 			const row = part<HTMLTemplateElement>('row', shelf).content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -56,4 +58,5 @@ export function articleRows(shelf: HTMLElement, articles: ArticleOnShelf[], word
 			return row;
 		})
 	);
+	return {};
 }

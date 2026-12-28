@@ -12,7 +12,7 @@
 	<p class="state" data-part="state" role="status"></p>
 	<div data-part="filled" hidden><ul data-part="rows"></ul></div>
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the script gives it the address of the article -->
-	<template data-part="row"><li><h3><a data-part="title" href="{root}/guide/world">{m.articles.allArticles}</a></h3><p data-part="text"></p><small>{m.articles.noSpoilers}</small></li></template>
+	<template data-part="row"><li><a data-part="title" href="{root}/guide/world">{m.articles.allArticles}</a><p data-part="text"></p><small>{m.articles.noSpoilers}</small></li></template>
 </div>
 
 <style>
@@ -50,14 +50,12 @@
 		overflow-y: auto;
 		list-style: none;
 	}
-	h3 {
-		margin: 0;
-		font-size: 1.05rem;
-	}
-	h3 a {
+	a {
 		display: flex;
 		align-items: center;
 		min-height: 2.75rem;
+		font-size: 1.05rem;
+		font-weight: 700;
 	}
 	p {
 		margin: 0;
