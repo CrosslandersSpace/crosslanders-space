@@ -85,7 +85,8 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);
 		expect(await tab.run(heading)).toBe(NAMES.old);
-		expect(await tab.run<string>(`${MARK}.textContent`)).toContain(TEST_WORDS.en.note);
+		expect(await tab.run<string>(`${MARK}.textContent`)).toContain(TEST_WORDS.en.brief);
+		expect(await tab.run<string>(`document.querySelector('footer').textContent`)).toContain(TEST_WORDS.en.note);
 		expect(await tab.run('document.body.textContent')).not.toContain('Internal development');
 		site.server.closeAllConnections();
 		put('nowhere');

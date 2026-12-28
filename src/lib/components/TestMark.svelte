@@ -9,4 +9,4 @@
 </script>
 
 <!-- Before everything else, also for who only hears the page. -->
-<aside class="test-mark" lang={locale} aria-label={words.mark}><p><strong>{words.mark}</strong> {words.note} <a href={resolve('/[locale]/rights', { locale })}>{RIGHTS_NAME[locale]}</a></p></aside>
+<aside class="test-mark" lang={locale} aria-label={words.mark}><p><strong>{words.mark}</strong> <span>{words.brief}</span> <a href={resolve('/[locale]/rights', { locale })}>{RIGHTS_NAME[locale]}</a></p></aside>

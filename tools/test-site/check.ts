@@ -78,7 +78,7 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 					wide: document.documentElement.scrollWidth > innerWidth, status: performance.getEntriesByType('navigation')[0].responseStatus,
 					robots: document.querySelector('meta[name=robots]').content })`);
 				const words = TEST_WORDS[locale as keyof typeof TEST_WORDS];
-				expect(found.mark.includes(words.mark) && found.mark.includes(words.note), `${path}: the mark is not there in ${locale}`);
+				expect(found.mark.includes(words.mark) && found.mark.includes(words.brief), `${path}: the mark is not there in ${locale}`);
 				expect(found.lang === locale, `${path}: the language is ${found.lang}`);
 				expect(found.title.trim() !== '', `${path}: no heading`);
 				expect(!found.wide, `${path}: wider than the window of ${width}`);
