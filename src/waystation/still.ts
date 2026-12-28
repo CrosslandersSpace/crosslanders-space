@@ -5,7 +5,7 @@ import { showFor } from './world.ts';
 
 /** Only for tools/waystation: gives out the picture of each view. It is no part of the site. */
 Object.assign(window, {
-	still: async (file: string, name: keyof typeof VIEWS, width: number, quality: number) => {
+	still: async (file: string, name: keyof typeof VIEWS, width: number, quality: number, from?: [number, number, number], to?: [number, number, number]) => {
 		const kept = window as unknown as { scene?: Awaited<ReturnType<typeof buildScene>> };
 		if (!kept.scene) {
 			const answer = await fetch(file);
@@ -19,8 +19,8 @@ Object.assign(window, {
 		showFor(scene, name);
 		scene.camera.fov = FIELD;
 		scene.camera.aspect = SHAPE;
-		scene.camera.position.set(...standFor(VIEWS[name]));
-		scene.camera.lookAt(...VIEWS[name].at);
+		scene.camera.position.set(...(from ?? standFor(VIEWS[name])));
+		scene.camera.lookAt(...(to ?? VIEWS[name].at));
 		scene.camera.clearViewOffset();
 		scene.draw();
 		const small = new OffscreenCanvas(width, height);

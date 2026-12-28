@@ -1,6 +1,7 @@
 /**
  * Makes the materials of the front page from models: one pack of the models and a picture of each view.
  * node tools/waystation/make.ts --items <release of models> --stage <folder of *.glb> --photos <folder of *.webp> --out <folder>
+ * With `--look <x,y,z,x,y,z>…` (from, to) it only makes pictures from there, look-1.webp and so on, for building the scene.
  * The result is given to `npm run test-site` with `--assets`. It never goes into Git.
  */
 import { createHash } from 'node:crypto';
@@ -16,7 +17,7 @@ import { pack } from '../../src/lib/waystation/pack.ts';
 import { VIEWS } from '../../src/lib/waystation/views.ts';
 import { ROOT } from '../test-site/build.ts';
 
-const { values } = parseArgs({ options: { items: { type: 'string' }, stage: { type: 'string' }, photos: { type: 'string' }, out: { type: 'string' } } });
+const { values } = parseArgs({ options: { items: { type: 'string' }, stage: { type: 'string' }, photos: { type: 'string' }, out: { type: 'string' }, look: { type: 'string', multiple: true } } });
 const { items, stage, photos, out } = values;
 if (!items || !stage || !out) throw new Error('--items, --stage and --out are needed');
 
@@ -35,7 +36,8 @@ for (const name of [...names].sort()) {
 }
 for (const [i, name] of (photos ? await readdir(photos) : []).filter((f) => f.endsWith('.webp')).sort().entries()) models.set(`photo-${i + 1}`, await readFile(join(photos!, name)));
 
-await rm(out, { recursive: true, force: true });
+if (!values.look) await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
 const made: WaystationLine[] = [];
 const keep = async (bytes: Uint8Array, media: WaystationLine['media']) => {
 	const file = createHash('sha256').update(bytes).digest('hex');
@@ -66,7 +68,13 @@ const browser = await openBrowser();
 try {
 	const tab = await browser.tab();
 	await tab.open(`http://localhost:${(server.address() as { port: number }).port}/`);
-	for (const name of Object.keys(VIEWS) as (keyof typeof VIEWS)[])
+	for (const [i, look] of (values.look ?? []).entries()) {
+		const p = look.split(',').map(Number);
+		const { base64 } = await tab.run<{ base64: string }>(`still('/pack', 'home', 1280, 0.85, ${JSON.stringify(p.slice(0, 3))}, ${JSON.stringify(p.slice(3))})`);
+		await writeFile(join(out, `look-${i + 1}.webp`), Buffer.from(base64, 'base64'));
+	}
+	if (values.look) process.exitCode = 0;
+	else for (const name of Object.keys(VIEWS) as (keyof typeof VIEWS)[])
 		for (const width of name === 'home' ? [1280, 1920, 2560] : [1280, 1920]) {
 			const { height, base64 } = await tab.run<{ height: number; base64: string }>(`still('/pack', '${name}', ${width}, ${name === 'home' ? 0.82 : 0.72})`);
 			const still = { about: { type: 'waystation', id: name }, use: 'still', media: 'image/webp', width, height } as const;
@@ -77,6 +85,6 @@ try {
 	server.closeAllConnections();
 	server.close();
 }
-await writeFile(join(out, 'assets.jsonl'), made.map((l) => JSON.stringify(l)).join('\n') + '\n');
+if (!values.look) await writeFile(join(out, 'assets.jsonl'), made.map((l) => JSON.stringify(l)).join('\n') + '\n');
 console.log(`${models.size} models in ${(packed.length / 1e6).toFixed(1)} MB; missing: ${missing.join(', ') || 'none'}`);
 for (const l of made) if (l.use === 'still') console.log(`  ${l.about.id} ${l.width}×${l.height} ${Math.round(l.bytes / 1000)} KB`);
