@@ -95,7 +95,7 @@
 			const read = placed.filter((p) => p.surfaceState === 'read_in_client');
 			return [
 				placed.some((p) => p.surfaceState === 'not_read') ? m.surfaceNotRead : '',
-				...(read.length > 0 ? [m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'), read.some((p) => p.tags.length > 0))] : [])
+				...(read.length > 0 ? [m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground' && !p.support), read.some((p) => p.tags.length > 0))] : [])
 			];
 		}
 		return [];

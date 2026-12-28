@@ -1,6 +1,7 @@
 /** Sources and uses of items and stations of recipes that no other field of the export has. */
 import { describe, expect, it } from 'vitest';
 import { withoutWithdrawn } from '../../src/lib/contracts/conceal.ts';
+import { referencesOf } from '../../src/lib/contracts/references.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -60,6 +61,15 @@ describe('an item', () => {
 		const older = (await load(undefined, withMeanings)).projection;
 		for (const field of ['moreSources', 'moreUses']) expect(get(older, '11')).not.toHaveProperty(field);
 		expect(recipeOf(older)).not.toHaveProperty('stations');
+	});
+	it('leads from what is unlocked to the item that unlocks it, once and with its state', async () => {
+		const links = async (...uses: ReturnType<typeof ways>[]) =>
+			referencesOf((await load((d) => (d.items![0]!.uses = uses))).projection!.entities)
+				.filter((r) => r.kind === 'unlock')
+				.map((r) => [r.from.id, r.to.id, r.state]);
+		const one = ways('confirmed_source', [{ kind: 'unlocks', ...named(12) }, { kind: 'recycle_for', ...named(13) }]);
+		expect(await links(one, one)).toEqual([['11', '12', 'confirmed_source']]);
+		expect(await links(ways('confirmed_source', [{ kind: 'recycle_for', ...named(12) }]))).toEqual([]);
 	});
 	it('says once what several settings say alike', async () => {
 		const same = () => ways('confirmed_source', [{ kind: 'unlocks', ...named(12) }]);

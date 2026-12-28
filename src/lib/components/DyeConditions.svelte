@@ -4,8 +4,8 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** What a dye has to be. */
-	let { conditions, page }: { conditions: DyeCondition[]; page: PageContext } = $props();
+	/** What a dye has to be. `together`: the heading says how several belong together. */
+	let { conditions, together = false, page }: { conditions: DyeCondition[]; together?: boolean; page: PageContext } = $props();
 </script>
 
 <ul>
@@ -17,4 +17,4 @@
 		</li>
 	{/each}
 </ul>
-{#if conditions.length > 1}<p class="note">{page.m.details.severalConditions}</p>{/if}
+{#if conditions.length > 1 && !together}<p class="note">{page.m.details.severalConditions}</p>{/if}

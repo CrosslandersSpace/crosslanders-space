@@ -41,7 +41,9 @@ export const filterEn = {
 			exchange: 'Merchants ask for these, named themselves, and give something else for them.',
 			exchange_condition: 'Merchants ask for anything that meets a condition, and these are listed as meeting it. They give something else for them.'
 		},
-		of: (n: number) => `offers: ${n}`,
+		/** Once for all entries. */
+		buyOpen: 'Where an entry has no merchant, or no number of what one gets, it is not stated or not confirmed.',
+		of: (n: number) => (n === 1 ? '1 offer' : `${n} offers`),
 		first: (n: number, all: number) => `${n} of ${all} offers stand here. The page of the item has all of them.`
 	},
 	currency: {
@@ -114,8 +116,9 @@ export const filterJa: typeof filterEn = {
 			exchange: '商人が直接指定して求めるもので、渡すと別のものを得られます。',
 			exchange_condition: '商人が条件を指定して求めるもののうち、その条件に合うものとして掲載されているものです。渡すと別のものを得られます。'
 		},
-		of: (n) => `取り扱い ${n}件`,
-		first: (n, all) => `取り扱い${all}件のうち${n}件を示しています。すべての項目は、アイテムのページにあります。`
+		buyOpen: '商人や得られる数を示していない項目は、その記載がないか、未確認です。',
+		of: (n) => `${n}件`,
+		first: (n, all) => `${all}件のうち${n}件を示しています。すべての項目は、アイテムのページにあります。`
 	},
 	currency: {
 		note: 'ゲームデータで商人への支払いに使うものを、取り扱う商人の多い順に並べています。それぞれのページに、入手方法、用途、商人の一覧があります。',

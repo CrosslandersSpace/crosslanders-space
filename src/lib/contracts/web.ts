@@ -14,7 +14,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from '.
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 33;
+export const PROJECTION_VERSION = 34;
 
 export const ENTITY_TYPES = [
 	'item',

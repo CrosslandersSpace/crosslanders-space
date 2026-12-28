@@ -3,6 +3,8 @@ import {
 	AMOUNT_UNITS,
 	ASSET_KINDS,
 	AXIS_BASES,
+	HOLDING_SIDES,
+	SUPPORT_MEASURES,
 	EMPTY_CLAIM_STATES,
 	PHASES,
 	PLAYS,
@@ -32,7 +34,7 @@ import {
 	type Decoder
 } from './decode.ts';
 import { claimed, itemRef, referenceState, tag, thing } from './claim-source.ts';
-import { itemDye } from './details-source.ts';
+import { condition, itemDye } from './details-source.ts';
 import { festivalPeriod, itemFacts, respawn, roleItems } from './recorded-source.ts';
 import { Rejected } from './problems.ts';
 import { seenInGame } from './seen-source.ts';
@@ -67,7 +69,21 @@ const placementShape = {
 				surface_by_tag: list(nullable(oneOf(['wall', 'ceiling']))),
 				/** A code without a confirmed meaning. */
 				surface_code: nullable(int),
-				config_items: count
+				config_items: count,
+				/** Only where the program of the client was read. */
+				support: optional(
+					list(
+						object({
+							ground: flag,
+							items: oneOf(['any', 'selected']),
+							enough: oneOf(SUPPORT_MEASURES),
+							holds: list(oneOf(HOLDING_SIDES)),
+							config_items: count,
+							allowed: optional(list(condition)),
+							excluded: optional(list(condition))
+						})
+					)
+				)
 			})
 		)
 	),

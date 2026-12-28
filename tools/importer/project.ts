@@ -478,7 +478,7 @@ export function project(
 	const knownOfLinks = { sources: fieldOf(source.items, 'sources'), uses: fieldOf(source.items, 'uses') };
 	const knowsStations = fieldOf(source.recipes, 'stations');
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
-	const systems = projectSystems(source, resolver, details.dye);
+	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
 	const seen = seenReader(resolver, (words) => textProblem(words) === null);
 	const guidance = projectGuidance(source, resolver, seen);

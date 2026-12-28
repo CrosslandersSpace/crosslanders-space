@@ -60,6 +60,14 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(headings).toContain(`${l.kind.unlocks} (13)`);
 		expect(text).toContain(m.more(3));
 	});
+	it('a thing that has to be unlocked names the item that does it', async () => {
+		const unlocked = changed((copy) => {
+			item(copy).moreUses = [{ state: 'confirmed_source', value: [{ kind: 'unlocks', target: to('2') }], reasons: [] }];
+		});
+		const { headings, text } = await main(`/${locale}/items/2`, unlocked);
+		expect(headings).toContain(`${m.backlinks.unlock} (1)`);
+		expect(text).not.toContain(l.kind.unlocks);
+	});
 	it('why nothing is stated has a line only where the page says nothing else', async () => {
 		const why = [reason.world_object_without_item_category, m.systems.notNone].join(m.systems.space);
 		expect((await main(`/${locale}/items/2`)).text).not.toContain(why);

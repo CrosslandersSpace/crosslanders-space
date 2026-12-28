@@ -56,6 +56,8 @@ const WORDS = new Set<string>([
 	...systems.TOOL_STEPS,
 	...web.REQUIRED_BASES,
 	...systems.AXIS_BASES,
+	...systems.HOLDING_SIDES,
+	...systems.SUPPORT_MEASURES,
 	...systems.SEEN_ON,
 	...systems.SEEN_AS,
 	...systems.ASSET_KINDS,

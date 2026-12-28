@@ -81,6 +81,7 @@ export const systemsEn = {
 		festival_quest_by_client_which_and_dates_not_in_config: 'Which activity it belongs to, and when that is, is not in the game files.',
 		festival_by_icon_dates_not_in_config: 'Which festival it is was inferred from an icon that both have. Its dates are not in the game files.',
 		use_only_stated_in_a_text: 'Only this text states a use. The settings of the item name none.',
+		no_dye_names_the_unlock_item: 'No dye in the game files names this item as what unlocks it.',
 		use_text_not_read: 'What this text says about a use was not read.',
 		tool_step_lists_no_lower_step: 'The game client refuses nobody whose tool is at a lower step. Whether the named step is meant to be needed is not confirmed.',
 		needed_tool_is_in_the_object_class: 'The game client takes the tool that is needed from the object itself, which was not read.',
@@ -206,7 +207,22 @@ export const systemsEn = {
 	},
 	/** Once for what was read in the program. */
 	clientSurface: `The surface was ${statesEn.program}. What the server allows is not confirmed.`,
-	/** `tagged`: it has tags for places. */
+	support: {
+		title: 'What can hold it',
+		ground: 'the ground',
+		noGround: 'The ground does not count.',
+		any: 'any item that holds things on the side in question',
+		anyOnTop: 'any item that holds things on top',
+		selected: 'an item to which this applies',
+		allowed: 'One of these has to fit',
+		excluded: 'None of these may fit',
+		enough: { one_cell: 'It is enough if one cell of its side is held.', every_cell: 'Every cell of its side has to be held.' },
+		holds: 'It holds other things',
+		sides: { above: 'on top', beside: 'at its sides', below: 'below it' },
+		holdsNothing: 'It holds no other things.',
+		basis: `This was ${statesEn.program}: it is what the client lets a player do. It was not checked in the game.`
+	},
+	/** `ground`: a thing for the ground of which no support was read. `tagged`: it has tags for places. */
 	placementOpen: (ground: boolean, tagged: boolean) => {
 		const open = [...(ground ? ['whether it can also stand on other furniture'] : []), ...(tagged ? ['which places its tags allow'] : []), 'whether there are limits, such as a number per place'];
 		const words = open.length > 1 ? `${open.slice(0, -1).join(', ')} and ${open.at(-1)}` : open[0]!;
@@ -220,6 +236,7 @@ export const systemsEn = {
 	seenAsTitle: 'In the set pieces of the game (scenes that it has furnished itself)',
 	seenAs: { as_given: 'as given', quarter_turn: 'turned a quarter', same_either_way: 'the same either way', differs: 'of another size' },
 	axesInferred: 'Which number is the depth, the width or the height was inferred.',
+	axesRead: `Which number is the depth (forward), the width (to the right) and the height was ${statesEn.program}. It was not checked in the game.`,
 	acquisition: 'How to get it',
 	inRewardList: 'in a list of rewards',
 	motion: 'Animation',
@@ -364,6 +381,7 @@ export const systemsJa: SystemsMessages = {
 		festival_quest_by_client_which_and_dates_not_in_config: 'どの活動のものか、いつ行われるかは、ゲームデータにありません。',
 		festival_by_icon_dates_not_in_config: 'どの祭典かは、同じアイコンが使われていることからの推定です。日程はゲームデータにありません。',
 		use_only_stated_in_a_text: '用途の根拠はこの文章だけです。アイテムの設定には用途の記載がありません。',
+		no_dye_names_the_unlock_item: 'ゲームデータには、このアイテムで解放される染料の記載がありません。',
 		use_text_not_read: 'この文章が示す用途は、まだ読み取っていません。',
 		tool_step_lists_no_lower_step: 'ゲームクライアントは、これより下の道具でも採取を拒否しません。この道具が必要とされているのかは未確認です。',
 		needed_tool_is_in_the_object_class: 'ゲームクライアントは、必要な道具を採取元そのものから読みます。その内容はまだ読み取っていません。',
@@ -475,6 +493,21 @@ export const systemsJa: SystemsMessages = {
 		not_read: 'まだ読み取っていません'
 	},
 	clientSurface: `設置面は、ゲームクライアントから読み取ったものです。サーバーが何を許可するかは未確認です。`,
+	support: {
+		title: '支えになるもの',
+		ground: '地面',
+		noGround: '地面は支えになりません。',
+		any: '該当する面で物を支えるすべてのアイテム',
+		anyOnTop: '上に物を置けるすべてのアイテム',
+		selected: '次に当てはまるアイテム',
+		allowed: 'いずれかに当てはまるもの',
+		excluded: 'どれにも当てはまらないもの',
+		enough: { one_cell: '接する面の1マスが支えられていれば足ります。', every_cell: '接する面のすべてのマスに支えが必要です。' },
+		holds: 'ほかの物を支える面',
+		sides: { above: '上', beside: '横', below: '下' },
+		holdsNothing: 'ほかの物は支えません。',
+		basis: `支えの内容は、ゲームクライアントから読み取ったものです。クライアントがプレイヤーに許す範囲を示し、ゲーム内では確かめていません。`
+	},
 	placementOpen: (ground, tagged) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}${tagged ? 'タグがどの場所を許可するか、' : ''}設置数などの制限があるかは未確認です。`,
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
@@ -483,6 +516,7 @@ export const systemsJa: SystemsMessages = {
 	seenAsTitle: 'ゲームに用意された場面(セットピース)での置かれ方',
 	seenAs: { as_given: 'そのままの向き', quarter_turn: '90度回した向き', same_either_way: 'どちらの向きでも同じ', differs: '異なる大きさ' },
 	axesInferred: 'どの数値が奥行・幅・高さにあたるかは推定です。',
+	axesRead: `どの数値が奥行(前方向)・幅(右方向)・高さにあたるかは、ゲームクライアントから読み取ったものです。ゲーム内では確かめていません。`,
 	acquisition: '入手方法',
 	inRewardList: '報酬の一覧にある',
 	motion: '動き',

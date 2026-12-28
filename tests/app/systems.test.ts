@@ -3,7 +3,7 @@ import type { Component } from 'svelte';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { legendOf, mergeRarities } from '../../src/lib/claims.ts';
-import { CLAIM_REASONS, SURFACES, type ItemSystems, type Surface } from '../../src/lib/contracts/systems.ts';
+import { CLAIM_REASONS, SURFACES, type ItemSystems, type Support, type Surface } from '../../src/lib/contracts/systems.ts';
 import { VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -205,6 +205,42 @@ describe('on the page', () => {
 		const shown = (await words('ItemSystems', { systems: checked, page })).text;
 		expect(shown).not.toContain(m.axesInferred);
 		expect(shown).toContain(m.state.confirmed_observation);
+	});
+
+	it.each(['en', 'ja'] as const)('directions that were read in the client are called that, and shape and rotation stay open, in %s', async (locale) => {
+		const own = MESSAGES[locale].systems;
+		const read: ItemSystems = {
+			footprint: { state: 'confirmed_source', value: { axisBasis: 'read_in_client', sizes: [{ depth: 2, width: 3, height: 1, settings: 1 }] }, reasons: [] }
+		};
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, locale);
+		const { text } = await words('ItemSystems', { systems: read, page });
+		expect(text).toContain(own.cells(2, 3, 1));
+		expect(text).toContain(own.axesRead);
+		expect(text).toContain(own.notes.footprint);
+		for (const other of [own.axesInferred, own.state.confirmed_observation]) expect(text).not.toContain(other);
+	});
+
+	it.each(['en', 'ja'] as const)('what can hold a thing is said with its basis, and stays a candidate, in %s', async (locale) => {
+		const own = MESSAGES[locale].systems;
+		const s = own.support;
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, locale);
+		const shown = async (surface: Surface, ...support: Support[]) =>
+			(await words('ItemSystems', { systems: { placement: { state: 'candidate', reasons: [], value: [{ tags: [], surface, surfaceState: 'read_in_client', surfaceByTag: [], settings: support.length, support }] } }, page })).text;
+		const any: Support = { ground: true, selected: null, enough: 'every_cell', holds: ['above', 'below'], settings: 1 };
+		const table = await shown('ground', any);
+		expect(table).toContain(`${s.title}: ${s.ground} / ${s.anyOnTop}`);
+		expect(table).toContain(s.enough.every_cell);
+		expect(table).toContain(`${s.holds}: ${s.sides.above} / ${s.sides.below}`);
+		for (const said of [s.basis, own.state.candidate, own.clientSurface, own.placementOpen(false, false)]) expect(table).toContain(said);
+		// It says now whether furniture can hold it, so that is open no longer.
+		for (const other of [own.placementOpen(true, false), own.severalValues, s.noGround]) expect(table).not.toContain(other);
+		const plants = [1, 2].map((n) => ({ things: [], tags: [{ role: 'all' as const, state: 'no_text' as const, label: n }] }));
+		const plant = await shown('wall', { ground: false, selected: { allowed: plants, excluded: plants.slice(1) }, enough: 'one_cell', holds: [], settings: 1 });
+		expect(plant).toContain(`${s.title}: ${s.selected}`);
+		for (const said of [s.allowed, s.excluded, s.noGround, s.enough.one_cell, s.holdsNothing]) expect(plant).toContain(said);
+		// How they belong together is known here.
+		expect(plant).not.toContain(MESSAGES[locale].details.severalConditions);
+		expect(await shown('wall', any, { ...any, ground: false })).toContain(own.severalValues);
 	});
 
 	it('a season is a classification, and a tool belongs to the place', async () => {

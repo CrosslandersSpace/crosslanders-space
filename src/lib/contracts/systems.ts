@@ -3,7 +3,7 @@
  * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
 import type { SeenInGame } from './seen.ts';
-import type { Dye } from './details.ts';
+import type { Dye, DyeCondition } from './details.ts';
 import type { FestivalPeriod, RoleItems } from './recorded.ts';
 import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
 
@@ -99,6 +99,7 @@ export const CLAIM_REASONS = [
 	'festival_by_icon_dates_not_in_config',
 	'use_only_stated_in_a_text',
 	'use_text_not_read',
+	'no_dye_names_the_unlock_item',
 	'tool_step_lists_no_lower_step',
 	'needed_tool_is_in_the_object_class',
 	'station_recipe_list_not_in_client_config'
@@ -128,12 +129,31 @@ export type Placement = {
 	surfaceByTag: Surface[];
 	/** For how many settings of the item this holds. */
 	settings: number;
+	/** Absent: not read, or the export does not say. */
+	support?: Support[];
+};
+/** On which of its own sides a thing holds others. */
+export const HOLDING_SIDES = ['above', 'beside', 'below'] as const;
+export const SUPPORT_MEASURES = ['one_cell', 'every_cell'] as const;
+/** On what the program of the game lets the settings of a placement stand. Never more than a candidate: the server may refuse it. */
+export type Support = {
+	/** Whether the ground counts. */
+	ground: boolean;
+	/** null: every item that holds things on that side. Otherwise one that meets one of `allowed`, if there are any, and none of `excluded`. */
+	selected: { allowed: DyeCondition[]; excluded: DyeCondition[] } | null;
+	/** How much of its side needs something there. */
+	enough: (typeof SUPPORT_MEASURES)[number];
+	holds: (typeof HOLDING_SIDES)[number][];
+	settings: number;
 };
 
-export const AXIS_BASES = ['inferred_from_originals', 'checked_in_game'] as const;
+/**
+ * `read_in_client`: the program of the game takes the numbers for cells along the thing's own forward, right and up
+ * direction. Nobody checked it in the running game, and it says nothing about shape and rotation.
+ */
+export const AXIS_BASES = ['inferred_from_originals', 'read_in_client', 'checked_in_game'] as const;
 /** Cells of the placement grid, not the size of the model. 0 is a value. */
 export type Footprint = {
-	/** Unless checked in the game, which number is which direction is inferred. */
 	axisBasis: (typeof AXIS_BASES)[number];
 	sizes: { depth: number; width: number; height: number; settings: number }[];
 };

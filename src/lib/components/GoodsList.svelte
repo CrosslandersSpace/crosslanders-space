@@ -48,6 +48,7 @@
 	</ul>
 </nav>
 {#if deal}<p>{words.means[deal]}</p>{/if}
+{#if deal === 'buy' && goods.some((g) => g.buy.rows.some((o) => o.via.state === 'not_given' || o.quantity.state !== 'given'))}<p class="note">{words.buyOpen}</p>{/if}
 {#if deal === 'sell'}<p class="note">{[m.filter.salesNote, ...(goods.some((g) => g.sell.length > 1) ? [m.filter.salesOptions] : [])].join(m.systems.space)}</p>{/if}
 <ul>
 	{#each goods as g, i (g.id)}
@@ -68,8 +69,8 @@
 					{#if deal === 'buy'}
 						{#each countSame(g.buy.rows) as { one: offer, count }, n (n)}
 							<li>
-								{m.item.merchant}: <TargetLink target={offer.via} {page} />
-								– <Digits text={amount(offer.quantity, m.item.gets)} {page} />
+								{#if offer.via.state !== 'not_given' || !offer.costs}{m.item.merchant}: <TargetLink target={offer.via} {page} />{/if}
+								{#if offer.quantity.state === 'given'}<Digits text={quantityText(offer.quantity, m)} {page} />{/if}
 								{#if count > 1}{m.sameEntries(count)}{/if}
 								{#if offer.costs}
 									<p class="part">{m.costs}</p>

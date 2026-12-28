@@ -87,6 +87,55 @@ describe('game systems', () => {
 		expect(hits.map((h) => h.ref.id)).toEqual(['12']);
 	});
 
+	const supported = (f: Fixture, ...support: object[]) => {
+		const { placement } = at(f, 'items', 1);
+		Object.assign(placement, { surface_basis: 'client_program', reasons: ['place_tag_not_refused_in_client', 'placement_rules_not_extracted'] });
+		Object.assign(placement.conditions[0], { surface: 'ground', surface_state: 'read_in_client', surface_code: null, config_items: support.length, support });
+	};
+	const anything = { ground: true, items: 'any', enough: 'every_cell', holds: ['below', 'above'], config_items: 1 };
+	const tagged = { item_id: null, reference_state: null, choice: null, tag_refs: [{ role: 'all', tag: 'int_tag', reference_state: 'resolved' }] };
+
+	it('keep what can hold a thing in the client, and which of its sides hold others', async () => {
+		const { report, codes, systemsOf } = await load((f) =>
+			supported(f, anything, { ground: false, items: 'selected', enough: 'one_cell', holds: [], config_items: 1, allowed: [tagged] })
+		);
+		expect(report.status).toBe('accepted');
+		expect(codes).toEqual(['manifest_not_compared_with_an_approved_hash']);
+		const { state, reasons, value } = systemsOf('12')!.placement!;
+		expect({ state, reasons }).toEqual({ state: 'candidate', reasons: [] });
+		expect(value![0]!.support).toEqual([
+			{ ground: true, selected: null, enough: 'every_cell', holds: ['above', 'below'], settings: 1 },
+			{ ground: false, selected: { allowed: [{ things: [], tags: [{ role: 'all', ...label }] }], excluded: [] }, enough: 'one_cell', holds: [], settings: 1 }
+		]);
+		// An export without it says nothing about it.
+		expect((await load()).systemsOf('12')!.placement!.value![0]).not.toHaveProperty('support');
+	});
+	it.each<[string, (f: Fixture) => void]>([
+		['selected things without a condition', (f) => supported(f, { ...anything, items: 'selected' })],
+		['a condition for any thing', (f) => supported(f, { ...anything, excluded: [tagged] })],
+		['a side twice', (f) => supported(f, { ...anything, holds: ['above', 'above'] })],
+		['another number of settings', (f) => supported(f, { ...anything, config_items: 2 })],
+		['none', (f) => supported(f)],
+		['a side that was not read', (f) => {
+			supported(f, anything);
+			const { placement } = at(f, 'items', 1);
+			placement.surface_basis = 'inferred_from_originals';
+			Object.assign(placement.conditions[0], { surface: 'wall', surface_state: 'inferred' });
+		}]
+	])('refuse a support with %s', async (_, change) => {
+		const { report } = await load(change);
+		expect(report.status).toBe('rejected');
+		expect(report.issues.map((i) => i.code)).toContain('value_contradicts_its_state');
+	});
+	it('hold a confirmed support: the server may refuse it', async () => {
+		const { report } = await load((f) => {
+			supported(f, anything);
+			at(f, 'items', 1).placement.state = 'confirmed_source';
+		});
+		expect(report.status).toBe('held');
+		expect(report.issues.map((i) => i.code)).toContain('candidate_stated_as_confirmed');
+	});
+
 	it('keep both sides of a conflict', async () => {
 		const { systemsOf } = await load((f) => {
 			const { placement } = at(f, 'items', 1);
@@ -369,6 +418,14 @@ describe('a package', () => {
 		);
 		expect(report.status).toBe('accepted');
 		expect(systemsOf('12')!.footprint).toMatchObject({ state: 'confirmed_observation', value: { axisBasis: 'checked_in_game' } });
+	});
+
+	it('may confirm the directions of a footprint that were read in the client', async () => {
+		const { report, systemsOf } = await load((f) =>
+			Object.assign(at(f, 'items', 1).footprint, { state: 'confirmed_source', axis_basis: 'read_in_client', reasons: [] })
+		);
+		expect(report.status).toBe('accepted');
+		expect(systemsOf('12')!.footprint).toMatchObject({ state: 'confirmed_source', value: { axisBasis: 'read_in_client' } });
 	});
 
 	it('with a new reason is accepted, and the reason is not passed on', async () => {

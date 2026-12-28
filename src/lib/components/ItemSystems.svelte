@@ -143,7 +143,7 @@
 			{#if footprint.value.sizes.length > 1}<p class="note">{m.severalValues}</p>{/if}
 		{/if}
 		<p>
-			<ClaimState claim={footprintClaim!} {page} />{#if footprint?.value && footprint.value.axisBasis !== 'checked_in_game'}{m.space}{m.axesInferred}{/if}
+			<ClaimState claim={footprintClaim!} {page} />{#if footprint?.value && footprint.value.axisBasis !== 'checked_in_game'}{m.space}{footprint.value.axisBasis === 'read_in_client' ? m.axesRead : m.axesInferred}{/if}
 		</p>
 		{#if systems.seenAs}<SeenInSets title={m.seenAsTitle} seen={systems.seenAs} words={m.seenAs} said={systems.seenOn ? [systems.seenOn] : []} {page} />{/if}
 	{:else if system === 'mount' || system === 'emote'}

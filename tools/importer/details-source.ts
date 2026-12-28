@@ -9,7 +9,7 @@ const nothing: Decoder<null> = (v, at, ctx) => {
 	if (v !== null) ctx.problems.hold('unknown_value', at);
 	return null;
 };
-const condition = object({ item_id: thing.item_id, reference_state: thing.reference_state, choice: thing.choice, tag_refs: list(object({ role: oneOf(TAG_ROLES), ...tag })) });
+export const condition = object({ item_id: thing.item_id, reference_state: thing.reference_state, choice: thing.choice, tag_refs: list(object({ role: oneOf(TAG_ROLES), ...tag })) });
 const conditions = nullable(list(condition));
 
 /** Beside a text about a state. What it counts is not known, so it goes no further. Other numbers mean that it was read wrongly. */
@@ -86,6 +86,7 @@ export const questCandidates = {
 	)
 };
 
+export type ConditionSource = Decoded<typeof condition>;
 export type DyeSource = NonNullable<Decoded<typeof itemDye>>;
 export type GiftXpSource = NonNullable<Decoded<typeof giftXp>>;
 export type StatusSource = NonNullable<Decoded<typeof statusMessages>>;

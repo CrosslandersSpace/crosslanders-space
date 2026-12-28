@@ -75,8 +75,9 @@ describe('G06 merchants and currencies', () => {
 		expect(words(all)).not.toMatch(PROMISES);
 
 		const buy = words(await openMain(follow(all, `${own.deals.buy} (`)));
-		expect(buy).toContain(`${m.item.merchant}: Merla – ${m.quantityUnknown} ${m.costs} Tin coin ×30 Glass coin ×2`);
+		expect(buy).toContain(`${m.item.merchant}: Merla ${m.costs} Tin coin ×30 Glass coin ×2`);
 		expect(buy).not.toMatch(/×(32|33|35)\b/);
+		expect(buy).toContain(own.buyOpen);
 		expect(buy).not.toContain(m.filter.salesNote);
 		const sell = words(await openMain(follow(all, `${own.deals.sell} (`)));
 		expect(sell).toContain('Tin coin ×3');
@@ -101,7 +102,7 @@ describe('G06 merchants and currencies', () => {
 			item(all, '106').acquisition = [1, 1, 2, 5].map((n) => way('buy', to('character', 303), { quantity: { state: 'given', value: n } }));
 		}));
 		const spade = elements(page, 'li').find((li) => textOf(li).startsWith('Small spade'))!;
-		expect(words(spade)).toContain(`${m.item.gets('×1')} ${m.sameEntries(2)}`);
+		expect(words(spade)).toContain(`×1 ${m.sameEntries(2)}`);
 		expect(words(spade)).toContain(m.filter.goods.first(3, 4));
 		expect(words(spade)).not.toContain('×5');
 	});
