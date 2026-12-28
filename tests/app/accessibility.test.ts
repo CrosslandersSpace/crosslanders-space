@@ -76,6 +76,7 @@ describe('styles', () => {
 
 /** One of every kind of page, in a language with and one without its own interface. */
 const LISTS: Record<Section, string> = {
+	currencies: 'guide/economy',
 	sales: 'guide/economy',
 	resources: 'guide/crafting',
 	harvest: 'guide/crafting',
@@ -100,6 +101,7 @@ const ADDRESSES = [
 			...sample.entities.flatMap((e) => entityPath(e, locale as Locale, isErrand(e))?.slice(3) ?? []),
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',
+			'/guide/economy?list=1',
 			'/guide/crafting?q=a&by=material',
 			'/guide/crafting?q=nothing-has-this-name&kind=rarity:sample-grade',
 			`/guide/crafting?q=${'x'.repeat(101)}`,

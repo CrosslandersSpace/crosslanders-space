@@ -5,7 +5,7 @@ import type { Acquisition, Objective, ProgressionLevel, Quantity, Slot, Target, 
 export type Fact = { state: FactState; value: FactValue | null };
 export type FactValue =
 	| { kind: 'targets'; rows: { target: Target; quantity: Quantity | null }[] }
-	| { kind: 'objectives'; rows: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers'>[] }
+	| { kind: 'objectives'; rows: Pick<Objective, 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'required'>[] }
 	/** Alternatives. */
 	| { kind: 'options'; options: Slot[][] };
 
@@ -29,7 +29,9 @@ export function factOf(record: WebEntity, field: FactField): Fact {
 			return listed(rows, { kind: 'targets', rows });
 		}
 		if (field === 'quest.objectives') {
-			const rows = record.objectives.map(({ target, targetTags, quantity, things, numbers }) => ({ target, targetTags, quantity, things, numbers }));
+			const rows = record.objectives.map(({ kind, target, targetTags, quantity, things, numbers, required }) => ({
+				kind, target, targetTags, quantity, things, numbers, ...(required ? { required } : {})
+			}));
 			return listed(rows, { kind: 'objectives', rows });
 		}
 	}
@@ -159,6 +161,8 @@ function compare(was: unknown, now: unknown, at: string, key: string): Differenc
 			keys
 				// These items stood for a condition that was not described yet.
 				.filter((k) => k !== 'matches' || isDescribed(was) || !isDescribed(now))
+				// Kept later than the rest of an objective. Every export had it, so it is no news.
+				.filter((k) => k !== 'kind' || Object.hasOwn(was, k))
 				.map((k) => compare(was[k], now[k], `${at}.${k}`, k))
 		);
 	}

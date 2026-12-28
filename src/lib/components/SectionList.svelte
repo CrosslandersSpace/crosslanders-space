@@ -3,6 +3,7 @@
 	import { hasGaps, roleArgs } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
+	import CurrencyRow from './CurrencyRow.svelte';
 	import GuidanceList from './GuidanceList.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import Legend from './Legend.svelte';
@@ -14,6 +15,7 @@
 	let { content, page }: { content: SectionContent; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const NOTES = {
+		currencies: null,
 		sales: null,
 		resources: 'resource',
 		harvest: 'harvestSource',
@@ -55,7 +57,7 @@
 	const leftOut = $derived('rows' in content && content.section === 'emotes' && content.rows.some((r) => r.systems.emote?.some((e) => saysNoWay(e, said))));
 	/** Names that several rows of this page have. */
 	const twins = $derived.by(() => {
-		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : content.section === 'sales' ? content.sales : [];
+		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : content.section === 'sales' ? content.sales : content.section === 'currencies' ? content.currencies : [];
 		const names = refs.map((r) => page.nameOf(r.ref));
 		return new Set(names.filter((n, i) => n !== null && names.indexOf(n) !== i));
 	});
@@ -106,6 +108,11 @@
 {#if leftOut}<p class="note">{m.withoutLine(m.acquisition)}</p>{/if}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
+{:else if content.section === 'currencies'}
+	<p class="note">{page.m.filter.currency.note}</p>
+	<ul>
+		{#each content.currencies as entry (entry.ref.id)}<CurrencyRow {entry} twin={twins.has(page.nameOf(entry.ref))} {page} />{/each}
+	</ul>
 {:else if content.section === 'sales'}
 	<p class="note">{[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)}</p>
 	<ul>
