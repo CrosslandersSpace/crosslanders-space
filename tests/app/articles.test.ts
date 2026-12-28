@@ -62,6 +62,28 @@ describe('the beginner guide', () => {
 		expect(textOf(real.body)).not.toContain(m.choose);
 		expect(await noArticles.articles('G01')).toEqual([]);
 	});
+	it.each(['en', 'ja'] as const)('leads to lists that are narrowed already, also without an article (%s)', async (locale) => {
+		// With a main quest and a text for touch screens, which the sample does not have.
+		const release = JSON.stringify(withQuest('5', { questKind: 'campaign' }));
+		expect(release).toContain('"inputs":["gamepad","keyboard"]');
+		const reader = readerOf(JSON.parse(release.replace('"inputs":["gamepad","keyboard"]', '"inputs":["gamepad","keyboard","touch"]')) as WebProjection);
+		const { body } = await openPage(`/${locale}/guide/start`, reader);
+		const w = MESSAGES[locale].articles.ways;
+		const nav = elements(body, 'nav').find((n) => n.attributes['aria-labelledby'] === 'ways')!;
+		const links = elements(nav, 'a').map((a) => a.attributes.href!);
+		expect(links).toHaveLength(7);
+		// What it says about the order is no claim about the game.
+		expect(textOf(body)).toContain(w.note);
+		for (const href of links) {
+			const list = await openPage(href, reader);
+			expect(list.status, href).toBe(200);
+			expect(textOf(list.body), href).not.toContain(MESSAGES[locale].search.ignored);
+		}
+		const quests = links.filter((h) => /[?&](kind|unlock)=/.test(h) && h.includes('/quests'));
+		expect(quests).toHaveLength(3);
+		const all = textOf(elements((await openPage(`/${locale}/guide/quests`, reader)).body, 'h2').find((h) => h.attributes.id === 'found')!);
+		for (const href of quests) expect(textOf(elements((await openPage(href, reader)).body, 'h2').find((h) => h.attributes.id === 'found')!), href).not.toBe(all);
+	});
 	it('names things in the language of the reader and marks the language of every part', async () => {
 		const { body } = await openPage('/de/guide/start?place=village');
 		const paragraph = elements(body, 'p').find((p) => textOf(p).startsWith('A sample text.'))!;

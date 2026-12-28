@@ -438,6 +438,24 @@ Still to be decided, because no setting in this repository controls it:
 - the statement and parameter logs of the database, which receives the text as a parameter;
 - where the records of failures go. While the logs are off, somebody sees them only with a real-time log. Workers Logs would keep them, but whether they can be kept without the address of the request was not looked into; the health answer needs no log.
 
+### The limits of Cloudflare Workers
+
+The numbers of Cloudflare are from its documentation ([limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-28). Beside them is what the build for a store does in the local Workers runtime, with a real export in a local store. The local runtime enforces none of them.
+
+| Limit | Free plan | Paid plan | Here |
+| --- | --- | --- | --- |
+| CPU time of a request | **10 ms** | 30 s, can be set | the start page 5 to 9 ms, most pages 10 to 75 ms, all names or all results 90 to 160 ms. Without the encryption of a hosted store, which comes on top |
+| Size of the Worker | 64 MiB | 64 MiB | 4 MB with source maps; the code is 1.4 MB |
+| Start of the code | 1 s | 1 s | the first module takes 20 ms in Node. The first page after a start took 1.1 to 1.7 s on a busy computer, with the start of the local tools in it |
+| Connections that wait at once | 6 | 6 | 1 for each page |
+| Requests to elsewhere, for one page | 50 | 10,000 | 1 connection; with kept pages one reading and one writing more |
+| Memory of an instance | 128 MB | 128 MB | measured with the same code in Node: 17 MB after 600 pages and no more than after 200; 51 MB at most while ten callers got all results |
+| Writings to Workers KV | 1,000 a day | paid by number | one for each page that is kept for the first time |
+
+- **The free plan is not enough**: nearly every page with game data needs more than its CPU time. A paid plan is a decision of the Owner.
+- A store that refuses connections is said at once; one that is silent, after 5 seconds. When it is back, so are the pages, without a restart. Connections that are cut in the middle end as an outage page, never as half a page.
+- With one connection to the store, 60 pages at once were all answered. Of 20 calls for all results at once half got 503 after 5 seconds: that is what the limit below is for, and more connections.
+
 ### A limit for each caller
 
 Some answers are a lot of work, and anybody can ask for them. `src/lib/limits.ts` says how often one caller may, and `cloudflare.config.ts` declares it as two rate limiting bindings in the modes `store` and `store-kept`. Every other build has no limit. **The numbers are a proposed default, not a decision:** CTRL has to settle them before a deployment.

@@ -4,6 +4,7 @@
 	import Footer from '../../lib/components/Footer.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
+	import { viewById } from '../../lib/contracts/views.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import { readText } from '../../lib/search-address.ts';
 	import type { LayoutProps } from './$types';
@@ -11,6 +12,7 @@
 	let { data, children }: LayoutProps = $props();
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
+	const records = viewById('I03V');
 	const path = $derived(page.params.path ?? '');
 	const searching = $derived(page.route.id === '/[locale]/search');
 	/** The home page and the search page have the whole form, but not when there is an error instead. */
@@ -23,6 +25,8 @@
 	<a class="skip" href="#content">{m.skip}</a>
 	<header>
 		<a href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
+		<!-- What the reader has noted and its backup are reached from everywhere. -->
+		<a href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
 		<p>{m.unofficial}</p>
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
 		<nav aria-label={m.language}>

@@ -158,6 +158,19 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		PATIENCE
 	);
 
+	it('the drawing of the quests can be seen as a whole and larger, by the keyboard alone', async () => {
+		await screen(320);
+		await open('/en/guide/quests?map=83');
+		const widths = () => tab.run<[number, number]>(`[document.querySelector('.drawing').clientWidth, Math.round(document.querySelector('.drawing svg').getBoundingClientRect().width)]`);
+		const [room, usual] = await widths();
+		expect(usual).toBeGreaterThan(room);
+		await tab.run(`document.querySelector('.size input').focus()`);
+		await tab.key('ArrowDown');
+		expect(await widths()).toEqual([room, room]);
+		await tab.key('ArrowDown');
+		expect((await widths())[1]).toBeGreaterThan(usual * 1.4);
+	}, PATIENCE);
+
 	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection'])('nothing on %s moves when the script starts', async (address) => {
 		const fresh = await browser.tab({ apart: true });
 		await fresh.send('Page.addScriptToEvaluateOnNewDocument', {
