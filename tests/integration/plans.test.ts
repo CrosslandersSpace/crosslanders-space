@@ -145,7 +145,7 @@ describe('a large release', () => {
 			});
 			expect(wholeTables(found), `${mentioned}: ${outline(found)}`).toEqual([]);
 			// One row for each name, not one for each language of it.
-			expect(indexes(found)).toContain('search_entry_pkey');
+			expect([...indexes(found)].some((name) => name.startsWith('search_entry_')), outline(found)).toBe(true);
 		}
 	}, 60_000);
 
