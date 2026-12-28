@@ -26,6 +26,7 @@ const release = (entity: EntityRef, over: Partial<WebQuest> | Partial<WebItem>):
 	return { ...sample, release: { gameVersion: '1.0' }, entities, labels: [...sample.labels, ...LABELS].filter((l) => used.has(l.label)) };
 };
 const goals = (...over: Over[]) => release(quest, { objectives: over.map(aim) });
+const counted = (value: number) => goals({ required: { value, basis: 'client' } });
 const rewards = (...slots: Slot[]) => release(quest, { rewards: slots.map((s) => [s]) });
 const slot = (over: object = {}): Slot => ({ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(1), ...over }) as Slot;
 const price = (cost: Slot) =>
@@ -105,6 +106,11 @@ export const FACT_CHANGES: FactChange[] = [
 		null
 	),
 	objectives('a nameless label with another role', goals({ targetTags: [{ role: 'any', state: 'no_text', label: 909 }] }), goals({ targetTags: [{ role: 'no', state: 'no_text', label: 909 }] }), 'changed'),
+	objectives('a number of the quest log where the files state none', goals({}), counted(3), 'new_information', ['value.rows.0.required']),
+	objectives('another number of the quest log', counted(3), counted(4), 'changed', ['value.rows.0.required.value']),
+	objectives('the number of the quest log gone', counted(3), goals({}), 'changed', ['value.rows.0.required']),
+	objectives('another kind of objective', goals({ kind: 'deliver' }), goals({ kind: 'craft' }), 'changed', ['value.rows.0.kind']),
+	objectives('a kind that was not kept yet', cut(goals({}), 'kind'), goals({}), null),
 	objectives('no record', plain, without(plain, quest), 'gone'),
 	of('quest.accept_condition', quest)('a state that nobody knew', release(quest, { acceptCondition: 'unknown' }), release(quest, { acceptCondition: 'not_read' }), 'changed', ['state']),
 	of('quest.giver', quest)('a value of which nothing is known any more', release(quest, { giver: to('character', '3') }), release(quest, { giver: { state: 'unresolved' } }), 'changed', ['state']),

@@ -167,6 +167,21 @@ describe('the facts in an article', () => {
 		const some = [{ stage: 0, target: { state: 'not_given' }, conditional: true, tags: null, quantity: { state: 'not_given' } }] as WebQuest['completionRequires'];
 		expect(factOf({ ...quest, completionRequires: some }, 'quest.completion_requires').state).toBe('not_read');
 	});
+	it('say of an objective what it is and how far the quest log counts', async () => {
+		const about = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.objectives.some((o) => o.required?.basis === 'client'))!;
+		const article = change((a) => (a.sections[0]!.blocks[1] = { id: 'sample-garden-needs', kind: 'fact', fact: { about: { type: 'quest', id: about.id }, field: 'quest.objectives' }, seen: 'given' }));
+		const counted = about.objectives.filter((o) => o.required && o.quantity.state !== 'given');
+		expect(counted.length).toBeGreaterThan(0);
+		for (const locale of ['en', 'ja'] as const) {
+			const words = MESSAGES[locale];
+			const rows = elements((await village([article], locale, readerOf(withQuest(about.id, { objectives: counted })))).body, 'li').map(textOf);
+			for (const o of counted) {
+				const row = rows.filter((r) => r.startsWith(`${words.objectiveKind[o.kind]}:`) && r.includes(words.countsTo(o.required!.value, o.required!.basis === 'files')));
+				expect(row.length, o.kind).toBeGreaterThan(0);
+				for (const r of row) expect(r).not.toContain(words.quantityUnknown);
+			}
+		}
+	});
 	it('are compared whatever the order of their fields', () => {
 		const target = { state: 'resolved', ref: { type: 'item', id: '1' } } as const;
 		const turned = { ref: { id: '1', type: 'item' }, state: 'resolved' } as const;
