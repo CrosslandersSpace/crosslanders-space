@@ -49,6 +49,7 @@ import {
 import { claimReader, type Resolver } from './claims.ts';
 import { projectDetails } from './details.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
+import { seenReader } from './seen.ts';
 import { projectSystems } from './systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
@@ -469,9 +470,11 @@ export function project(
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
 	const systems = projectSystems(source, resolver, details.dye);
 	const { claim, given } = claimReader(resolver);
-	const guidance = projectGuidance(source, resolver);
+	const seen = seenReader(resolver, (words) => textProblem(words) === null);
+	const guidance = projectGuidance(source, resolver, seen);
 	const recorded = recordedReader(resolver);
 	const resources = new Map(source.resources.map((r) => [r.id, r]));
+	const offerings = new Map(source.offerings.map((o) => [o.id, o]));
 	const knownOfItems = {
 		purchase_condition: fieldOf(source.items, 'purchase_condition'),
 		trade_marks: fieldOf(source.items, 'trade_marks'),
@@ -538,7 +541,31 @@ export function project(
 			}),
 			...(own && { systems: own }),
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
-			...links.item(item, knownOfLinks)
+			...links.item(item, knownOfLinks),
+			...seen(
+				[
+					item.seen_in_game,
+					{
+						where: 'items[]',
+						settings: item.config_names.length,
+						own: ({ what, index: [i] }) => item.footprint?.footprints?.[i!]?.[what === 'footprint_width' ? 'width' : 'depth'],
+						text: (key) => (item.how_to_use?.some((u) => u.text_key === key) ? wordRef(`item|${key}`) : undefined)
+					}
+				],
+				[resources.get(item.id)?.seen_in_game, { where: 'resources[]', settings: item.config_names.length }],
+				[
+					offerings.get(item.id)?.seen_in_game,
+					{
+						where: 'offerings[]',
+						settings: item.config_names.length,
+						// It does not say which setting it is about. One of them must have the number.
+						own: ({ in_files }) => {
+							const amounts = offerings.get(item.id)!.variants.map((v) => v.contribution?.amount ?? null);
+							return amounts.find((amount) => amount === in_files);
+						}
+					}
+				]
+			)
 		});
 	}
 
@@ -695,7 +722,18 @@ export function project(
 			...later('memberGate', hasMemberGate, quest.member_gate, recorded.memberGate),
 			...later('specialActivity', hasEvent, quest.event, (own) => recorded.specialActivity(own, (id) => festivalIds.has(id))),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
-			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]'))
+			rewards: quest.reward_tables.map((name) => rewards(name, 'quests[].reward_tables[]')),
+			...seen([
+				quest.seen_in_game,
+				{
+					where: 'quests[]',
+					own: ({ what, index: [i] }) => {
+						if (what !== 'learned_recipe') return quest.objectives[i!] && null;
+						const entry = quest.recipe_unlock?.entries?.[i!];
+						return entry && entry.recipe.recipe_id;
+					}
+				}
+			])
 		});
 
 	for (const recipe of source.recipes)
@@ -713,7 +751,8 @@ export function project(
 				station: o.station === null ? NOT_GIVEN : { state: 'unresolved' },
 				costs: o.costs.map((c) => slot(c, 'recipes[].options[].costs[]'))
 			})),
-			...links.recipe(recipe, knowsStations)
+			...links.recipe(recipe, knowsStations),
+			...seen([recipe.seen_in_game, { where: 'recipes[]' }])
 		});
 
 	let progressionsWithoutId = 0;
@@ -749,7 +788,8 @@ export function project(
 					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
 				)
 			})),
-			...(festival && { festival })
+			...(festival && { festival }),
+			...seen([p.seen_in_game, { where: 'progressions[]', own: ({ level }) => p.levels.find((l) => l.level === level)?.points }])
 		});
 	}
 
@@ -777,7 +817,8 @@ export function project(
 					target: stated(r.reference_state, r.item_id, 'collections[].rewards[]', 'item'),
 					quantity: statedQuantity(r.quantity, r.quantity_state, 'collections[].rewards[]')
 				})),
-			grantCondition: c.states.grant_condition
+			grantCondition: c.states.grant_condition,
+			...seen([c.seen_in_game, { where: 'collections[]', own: ({ index: [i] }) => c.rewards?.[i!]?.quantity }])
 		});
 	}
 

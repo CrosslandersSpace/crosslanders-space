@@ -2,8 +2,10 @@
 	import type { Target, WebRecipe } from '../contracts/web.ts';
 	import { joinRows, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -18,6 +20,7 @@
 	const keyOf = (target: Target) => (target.state === 'resolved' && page.wordOf(target.ref) ? target.ref.id : null);
 	const shown = (targets: Target[]): Shown[] =>
 		joinRows(targets.map((target) => ({ target })), 'target', keyOf).map(({ row, count }) => ({ target: row.target, count }));
+	const seen = $derived(seenOf(recipe, ['shown_at_station']));
 	const several = $derived(recipe.options.length > 1);
 </script>
 
@@ -48,13 +51,15 @@
 	{/if}
 {/snippet}
 {#if level === 2}
-	{#if stations.length > 0}
+	{#if stations.length > 0 || seen.length > 0}
 		<h2>{m.itemLinks.stations}</h2>
 		{#each stations as claim, i (i)}
 			<ClaimState block {claim} {page} />
 			{@render list(shown(claim.value ?? []))}
 		{/each}
-	{:else if recipe.stations === undefined}
+		<SeenAnswers facts={seen} {page} />
+	{/if}
+	{#if recipe.stations === undefined}
 		<p class="unknown">{m.questMap.notInRelease(m.itemLinks.stationsField)}</p>
 	{/if}
 {/if}

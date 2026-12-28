@@ -5,6 +5,7 @@ import { zstdDecompressSync } from 'node:zlib';
 import { isLocale, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { count, ignored, int, key, list, nullable, object, oneOf, optional } from './decode.ts';
 import { Problems, Rejected } from './problems.ts';
+import { SEEN_DATASETS } from './seen.ts';
 import {
 	ADDED_WITH_SCHEMA,
 	DATASETS,
@@ -110,6 +111,8 @@ const validationShape = object({
 	publication_rules_sha256: optional(nullable(key)),
 	/** Digest of the list of what was seen in the game. The values themselves are at their items. */
 	ingame_observations_sha256: optional(nullable(key)),
+	/** How many of that list are at their records, and how many are left out and why. Absent: the export has no such field. */
+	seen_in_game: optional(object({ shown: count, not_in_package: count, without_id: count, not_applied: count })),
 	/** Counts of what the export left out because of its internal name. Nothing here depends on it. */
 	withheld_by_name: ignored,
 	/** How the builder compared its references with the records. Nothing here depends on it. */
@@ -392,6 +395,10 @@ export function decodePackage(files: Files, problems: Problems, limits: Limits =
 			Object.entries(counts).some(([k, n]) => reported.get(k) !== n)
 		)
 			throw new Rejected('record_count_mismatch', 'validation.json');
+		// None may get lost on the way, and none may be there that the export does not count.
+		const seen = SEEN_DATASETS.flatMap((d) => source[d].flatMap((r) => r.seen_in_game ?? []));
+		if (seen.reduce((n, s) => n + s.records, 0) !== (validation.seen_in_game?.shown ?? 0))
+			throw new Rejected('observation_count_mismatch', 'validation.json');
 	}
 
 	return { manifest, source, texts, counts };

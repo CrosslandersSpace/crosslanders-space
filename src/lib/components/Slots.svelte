@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Slot } from '../contracts/web.ts';
 	import { quantityText, slotText, timesBefore, type ListMark } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -9,6 +10,7 @@
 
 	/**
 	 * `raw`: the numbers are those of the entries in the game files, not what a player gets.
+	 * `after`: what else is said of an entry, by its place.
 	 * `marks`: of the lists that other entries have too. `prefix`: of their IDs on this page.
 	 */
 	let {
@@ -16,8 +18,9 @@
 		raw = false,
 		marks = [],
 		prefix = 'list',
+		after,
 		page
-	}: { slots: Slot[]; raw?: boolean; marks?: (ListMark | null)[]; prefix?: string; page: PageContext } = $props();
+	}: { slots: Slot[]; raw?: boolean; marks?: (ListMark | null)[]; prefix?: string; after?: Snippet<[number]>; page: PageContext } = $props();
 	const thingsOf = (slot: Slot) => (slot.kind === 'condition' ? slot.matches : slot.kind === 'choice' ? slot.items : null) ?? [];
 	const amount = ({ quantity }: Slot) =>
 		raw && quantity.state === 'given' ? page.m.systems.raw(quantity.value) : quantityText(quantity, page.m);
@@ -46,6 +49,7 @@
 			{:else if slot.kind !== 'choice'}
 				<Tags tags={slot.tags} inline matches={slot.kind === 'condition' ? slot.matches : undefined} {page} />
 			{:else if slot.items}<Matches targets={slot.items} {page} />{/if}
+			{@render after?.(i)}
 		</li>
 	{/each}
 </ul>

@@ -11,6 +11,7 @@ export const EXPLAINED: Record<string, string> = {
 	not_recorded: 'The export was made without reading this, so nobody knows what is missing. It needs a new export after an update.',
 	person_and_spirit: 'The export says of one record that it is a person and that it is a spirit. How the site shows that is not decided.',
 	references_disagree: 'An older and a newer field name different things for one fact. Somebody has to find out which is right.',
+	stated_words_not_for_readers: 'Somebody noted words of the game that are unfinished or internal. A person has to look at them.',
 	unknown_compression: 'The files cannot be read by this importer.',
 	unknown_dataset: 'This importer does not know the dataset. Nothing of it was read.',
 	unknown_format: 'This is no export that the importer knows.',
