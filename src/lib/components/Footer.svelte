@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Locale } from '../contracts/locales.ts';
+	import { TEST_SITE } from '../test-site/mode.ts';
+	import { TEST_WORDS } from '../test-site/words.ts';
 	import type { WebRelease } from '../contracts/web.ts';
 	import type { Messages } from '../messages.ts';
 	import type { Outage } from '../server/read-model/source.ts';
@@ -11,6 +13,7 @@
 </script>
 
 {#snippet lines()}
+	{#if TEST_SITE}<p lang={locale}>{TEST_WORDS[locale].note}</p>{/if}
 	<!-- The header has it too, but not where a place fills the window. -->
 	{#if untranslated}<p>{m.notTranslated}</p>{/if}
 	<dl>
@@ -29,5 +32,5 @@
 {/snippet}
 
 <footer class={{ folded }}>
-	{#if folded}<details><summary>{f.brief}</summary><div>{@render lines()}</div></details>{:else}{@render lines()}{/if}
+	{#if folded}<details><summary>{TEST_SITE ? f.about : f.brief}</summary><div>{@render lines()}</div></details>{:else}{@render lines()}{/if}
 </footer>
