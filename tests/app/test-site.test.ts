@@ -14,7 +14,8 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { compact, whole, type Compact } from '../../src/lib/test-site/compact.ts';
-import { filesFor, filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
+import { filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
+import { filesFor } from '../../src/lib/test-site/needed.ts';
 import type { PartRow } from '../../src/lib/test-site/parts.ts';
 import { patiently, PAUSES, Refused, unlessRefused } from '../../src/test-site/again.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
@@ -132,6 +133,15 @@ describe('the files of a release', () => {
 		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]*"text":/);
 	});
 
+	it('can make a search ready before anybody searches', async () => {
+		const asked: FileName[] = [];
+		const files = opened(sample, asked);
+		await files.prepare('ja');
+		expect(asked.splice(0).sort()).toEqual(['search', 'seen-ja']);
+		await openPage('/ja/search?q=lamp', files.reader('ja'));
+		expect(asked).toEqual(['release']);
+	});
+
 	it('have the index of the models too', async () => {
 		const index = await sampleAssets.index();
 		const { files } = filesOf(sample, [], index);
@@ -146,7 +156,7 @@ describe('the files of a release', () => {
 		expect(asked.sort()).toEqual(['release', 'search', 'seen-ja']);
 		await openPage('/ja/items/1', files.reader('ja'));
 		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
-		for (const [path, names] of [['/ja', ['release']], ['/ja/items?q=a', asked], ['/ja/search?q=a', asked], ['/ja/items/1', ['release', 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', ['release', 'records', 'names', 'texts-ja']]] as const)
+		for (const [path, names] of [['/ja', asked], ['/ja/items?q=a', asked], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'records', 'names', 'texts-ja']]] as const)
 			expect(filesFor(new URL(path, 'https://x')), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;

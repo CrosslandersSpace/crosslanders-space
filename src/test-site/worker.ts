@@ -1,5 +1,7 @@
 import site from 'site-server';
-import { filesFor, openFiles, type FileName } from '../lib/test-site/files.ts';
+import { isLocale } from '../lib/contracts/locales.ts';
+import { openFiles, type FileName } from '../lib/test-site/files.ts';
+import { filesFor } from '../lib/test-site/needed.ts';
 import type { PartRow } from '../lib/test-site/parts.ts';
 import { patiently } from './again.ts';
 import { OURS } from './ours.ts';
@@ -21,6 +23,7 @@ type Fetched = Extended & { request: Request; respondWith(answer: Promise<Respon
 /** Only what is used here: the types of a page and of a worker cannot be loaded together. */
 const worker = self as unknown as {
 	skipWaiting(): Promise<void>;
+	registration: { active: unknown };
 	clients: { claim(): Promise<void>; matchAll(wanted: { includeUncontrolled: boolean }): Promise<{ url: string; postMessage(what: unknown): void }[]> };
 	location: Location;
 	addEventListener(type: 'install' | 'activate', listener: (event: Extended) => void): void;
@@ -52,6 +55,8 @@ async function fileAt(address: string, more?: RequestInit): Promise<Response> {
 	if (!coming.has(address)) coming.set(address, bring(address, more).finally(() => coming.delete(address)));
 	return (await coming.get(address)!).clone();
 }
+/** The same for a reader who waits for it: nothing else is loaded meanwhile. */
+const neededAt = (address: string) => waited(fileAt(address));
 async function bring(address: string, more?: RequestInit): Promise<Response> {
 	const place = await caches.open(HERE).catch(() => null);
 	const known = await place?.match(address);
@@ -63,16 +68,34 @@ async function bring(address: string, more?: RequestInit): Promise<Response> {
 	return found;
 }
 
-env.SPACE_FILES = openFiles(async (name) => {
+const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
-	return (await (await fileAt(address)).json()) as unknown;
-}, async (number) => (await (await fileAt(`${__VERSION__.parts}${number}.json`)).json()) as PartRow[]);
+	return (await (await neededAt(address)).json()) as unknown;
+}, async (number) => (await (await neededAt(`${__VERSION__.parts}${number}.json`)).json()) as PartRow[]);
+env.SPACE_FILES = files;
 
-/** When a page or one of its files was last asked for. */
-let asked = 0;
+/** How much a reader waits for at the moment, and when the last of it was there. */
+let waiting = 0;
+let served = 0;
 const QUIET = 4000;
+async function waited<T>(answer: Promise<T>): Promise<T> {
+	waiting++;
+	try {
+		return await answer;
+	} finally {
+		waiting--;
+		served = Date.now();
+	}
+}
+const quietIn = () => (waiting > 0 ? QUIET : served + QUIET - Date.now());
 let ahead: Promise<void> | undefined;
+/** So that a search that follows starts at once: after this page is there, and before anything large is loaded. */
+async function searchAhead(address: URL): Promise<void> {
+	const locale = address.pathname.split('/')[1];
+	await new Promise((resolve) => setTimeout(resolve, 500));
+	if (waiting === 0 && isLocale(locale)) await files.prepare(locale).catch(() => {});
+}
 /** Everything else, so that the next pages are there without the network. It waits until nobody needs the line. Who saves data gets it page by page. */
 function restAhead(address: URL): Promise<void> {
 	if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve();
@@ -81,17 +104,22 @@ function restAhead(address: URL): Promise<void> {
 		const { data, large } = __VERSION__;
 		const texts = data[`texts-${locale}` as FileName] ? ([`texts-${locale}`, `seen-${locale}`] as FileName[]) : [];
 		for (const file of [data.search, ...texts.map((name) => data[name]!), data.records, data.names, data.articles, data.assets, ...large]) {
-			for (let left = asked + QUIET - Date.now(); left > 0; left = asked + QUIET - Date.now()) await new Promise((resolve) => setTimeout(resolve, left));
+			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}
 	})().catch(() => (ahead = undefined)));
 }
+
+/** The page that waits for the first version, made while the rest of what it needs is still on its way. */
+const made = new Map<string, Promise<Response | null>>();
 
 worker.addEventListener('install', (event) => {
 	// With all that the page needs that waits for it. A version that does not have this never takes over.
 	const all = async () => {
 		const pages = await worker.clients.matchAll({ includeUncontrolled: true });
 		const needed = new Set(pages.flatMap(({ url }) => filesFor(new URL(url))));
+		const first = worker.registration.active ? undefined : pages[0]?.url;
+		if (first !== undefined) made.set(first, answerTo(new Request(first, { headers: { accept: 'text/html' } })));
 		// Each to its end also when one fails: what is stored by then stays, and the next try asks only for the rest.
 		const ends = await Promise.allSettled([...__VERSION__.files, ...[...needed].flatMap((name) => __VERSION__.data[name] ?? [])].map((address) => fileAt(address)));
 		for (const end of ends) if (end.status === 'rejected') throw end.reason;
@@ -111,25 +139,31 @@ worker.addEventListener('fetch', (event) => {
 	const { request } = event;
 	const address = new URL(request.url);
 	const { origin, pathname } = address;
-	asked = Date.now();
 	if (origin !== worker.location.origin || (request.method !== 'GET' && request.method !== 'HEAD')) return;
-	if (kept.has(pathname)) return event.respondWith(fileAt(pathname));
+	if (kept.has(pathname)) return event.respondWith(neededAt(pathname));
 	// Pictures, models and sounds: not kept here, only asked for again. A player that wants a part of a sound asks by itself.
-	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(ask(pathname));
+	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(waited(ask(pathname)));
 	// The way out when this worker is broken must not lead through it.
 	if (pathname === '/sw.js' || pathname.startsWith('/_test/') || pathname.startsWith('/assets/') || pathname.startsWith('/_app/')) return;
-	const answer = page(request);
+	const answer = waited(page(request));
 	event.respondWith(answer);
-	event.waitUntil(answer.then(() => restAhead(address), () => {}));
+	event.waitUntil(answer.then(() => searchAhead(address)).then(() => restAhead(address), () => {}));
 });
 
-async function page(request: Request): Promise<Response> {
+/** Null if the site has no answer. */
+async function answerTo(request: Request): Promise<Response | null> {
 	try {
 		const answer = await site.fetch(new Request(request.url, { method: request.method, headers: request.headers }), env);
-		if (answer.status < 500) return answer;
+		return answer.status < 500 ? answer : null;
 	} catch {
 		// The same as an answer that says so.
+		return null;
 	}
-	// The page that starts the site. It looks for a newer version, and says so if that does not help either.
-	return ask('/');
+}
+async function page(request: Request): Promise<Response> {
+	const ready = request.method === 'GET' ? made.get(request.url) : undefined;
+	// Only once: a page is of the moment at which it is asked for.
+	made.clear();
+	// Without an answer the page that starts the site. It looks for a newer version, and says so if that does not help either.
+	return (await ready) ?? (await answerTo(request)) ?? ask('/');
 }

@@ -47,6 +47,8 @@ const headers = (own: Own) => `/*
   Cross-Origin-Resource-Policy: same-origin
 `;
 
+/** What the first page can ask for before the worker is there. Filled in when it is known. */
+const NOTHING_AHEAD = '{"data":{},"files":[]}';
 const page = (kind: 'start' | 'broken' | 'paused', own: Own) => `<!doctype html>
 <html lang="en" data-kind="${kind}">
 	<head>
@@ -57,6 +59,7 @@ const page = (kind: 'start' | 'broken' | 'paused', own: Own) => `<!doctype html>
 		<link rel="icon" href="data:," />
 		<style>${own.style}</style>
 		<script type="application/json" id="words">${JSON.stringify(TEST_WORDS).replaceAll('<', '\\u003c')}</script>
+		<script type="application/json" id="ahead">${NOTHING_AHEAD}</script>
 		<script type="module">${own.script}</script>
 	</head>
 	<body>
@@ -194,6 +197,8 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const own = (await readdir(app, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => '/_app/' + relative(app, join(f.parentPath, f.name)).replaceAll('\\', '/'));
 	const isLarge = new Map(await Promise.all(own.sort().map(async (path) => [path, (await stat(join(out, 'files', path))).size > LARGE] as const)));
 	const version = { data, parts: folder, files: own.filter((path) => !isLarge.get(path)), large: own.filter((path) => isLarge.get(path)) };
+	const start = join(out, 'files/index.html');
+	await writeFile(start, (await readFile(start, 'utf8')).replace(NOTHING_AHEAD, JSON.stringify({ data, files: version.files })));
 	const worker = (id: string) =>
 		script(out, 'src/test-site/worker.ts', 'sw.js', {
 			define: { __VERSION__: JSON.stringify({ id, ...version }) },

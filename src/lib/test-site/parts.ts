@@ -6,7 +6,7 @@ import type { EntityFacts, PageSource, ResultFacts, WordsWanted } from '../serve
 import { entityKey, inLocale } from '../server/read-model/lists.ts';
 import { candidatesIn, loose, nearest, nearRule } from '../server/read-model/near.ts';
 import { entityFactsOf, resultFactsOf } from '../server/read-model/memory.ts';
-import { entriesOf, findIn, shownOf, sidesIn, type Category, type Entry, type KindCount, type Name, type NameSearch, type Own, type Shown } from '../server/read-model/search.ts';
+import { entriesOf, findIn, shownOf, sidesIn, type Category, type Entry, type KindCount, type Name, type NameSearch, type Own } from '../server/read-model/search.ts';
 
 /**
  * The search in small files, for who opens the site with one. What all searches need is short; the names are cut by
@@ -60,6 +60,7 @@ export type SearchFile = {
 	things: { ids: number[]; types: Column<EntityRef['type']> };
 	categories: Category[];
 	kinds: KindCount[];
+	common: string[];
 	/** How long each part is, so that the shortest is asked for. */
 	lengths: number[];
 };
@@ -68,24 +69,35 @@ export type SeenFile = { names: (string | [string, number])[]; labels: LabelRow[
 /** A name, its key if that is more than the name in small letters, then pairs: a thing, and the languages in which it is called so, as bits. */
 export type PartRow = [text: string, key: string | 0, ...number[]];
 
-/** By what the names with this key are cut: each pair of characters, and each single one where words have no spaces. */
-const signsOf = (key: string) => {
-	const letters = [...loose(key)];
-	return new Set([...letters.slice(1).map((c, i) => letters[i]! + c), ...letters.filter(isUnspaced)]);
-};
-/** Of these any will do for a search: each has all names with the key in them. None: the key is too short. */
-function signsFor(key: string): string[] {
-	const letters = [...loose(key)];
-	const pairs = letters.slice(1).map((c, i) => letters[i]! + c);
-	return pairs.length > 0 ? pairs : letters.filter(isUnspaced);
+const lettersOf = (key: string) => [...loose(key)];
+const isPair = (sign: string) => !sign.includes(' ');
+const pairsIn = (letters: string[]) => letters.slice(1).map((c, i) => letters[i]! + c);
+/**
+ * Any of these will do for a search: each stands for all names with the key in them. A pair that very many names have
+ * is `common`; where two of them follow one another their three letters are a sign too, which far fewer names have.
+ * None: the key is too short.
+ */
+function signsFor(key: string, common: Map<string, number>): string[] {
+	const letters = lettersOf(key);
+	const pairs = pairsIn(letters);
+	const signs = [...pairs.filter(isPair), ...pairs.slice(1).flatMap((pair, i) => (common.has(pairs[i]!) && common.has(pair) ? pairs[i]! + letters[i + 2]! : []))];
+	return signs.length > 0 ? signs : letters.filter(isUnspaced);
 }
-function partOf(sign: string): number {
+/** By what the names with this key are cut: also by each single character where words have no spaces. */
+const signsOf = (key: string, common: Map<string, number>) => new Set([...signsFor(key, common), ...lettersOf(key).filter(isUnspaced)]);
+/** In more names than this a pair is common. */
+export const COMMON = 1500;
+/** A common pair has a file to itself, so that no rare one is in a long file. */
+function partOf(sign: string, common: Map<string, number>): number {
+	const own = common.get(sign);
+	if (own !== undefined) return own;
 	let hash = 2166136261;
 	for (const c of sign) hash = Math.imul(hash ^ c.codePointAt(0)!, 16777619);
-	return ((hash ^ (hash >>> 13)) >>> 0) % PARTS;
+	return common.size + (((hash ^ (hash >>> 13)) >>> 0) % (PARTS - common.size));
 }
+const numbered = (pairs: string[]) => new Map(pairs.map((pair, i) => [pair, i]));
 
-export function partsOf(projection: WebProjection, entities: WebEntity[]) {
+export function partsOf(projection: WebProjection, entities: WebEntity[], most = COMMON) {
 	const { entries, nameOf, categories, kinds } = entriesOf({ entities, labels: projection.labels });
 	const byKey = new Map(entities.map((e) => [entityKey(e), e]));
 	const names = Map.groupBy(projection.texts.filter((t) => t.field === 'name' && t.part === null), (t) => entityKey(t.ref));
@@ -102,8 +114,12 @@ export function partsOf(projection: WebProjection, entities: WebEntity[]) {
 			rows.get(text)!.push(thing, bits);
 		}
 	}
+	const often = new Map<string, number>();
+	for (const row of rows.values()) for (const pair of new Set(pairsIn(lettersOf(keyIn(row))).filter(isPair))) often.set(pair, (often.get(pair) ?? 0) + 1);
+	// Never so many that nothing is left for the others.
+	const common = numbered([...often].filter(([, n]) => n > most).map(([pair]) => pair).sort().slice(0, PARTS / 2));
 	const parts: PartRow[][] = Array.from({ length: PARTS }, () => []);
-	for (const row of rows.values()) for (const part of new Set([...signsOf(keyIn(row))].map(partOf))) parts[part]!.push(row);
+	for (const row of rows.values()) for (const part of new Set([...signsOf(keyIn(row), common)].map((sign) => partOf(sign, common)))) parts[part]!.push(row);
 
 	const filed = entries.map((entry): FiledEntry => {
 		const e = byKey.get(entityKey(entry.ref))!;
@@ -119,6 +135,7 @@ export function partsOf(projection: WebProjection, entities: WebEntity[]) {
 		things: { ids: steps(things.map((t) => Number(t.id))), types: columnOf(things.map((t) => t.type)) },
 		categories,
 		kinds,
+		common: [...common.keys()],
 		lengths: parts.map((p) => (p.length === 0 ? 0 : JSON.stringify(p).length))
 	};
 	const labels = labelsOf(search);
@@ -174,6 +191,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 		const name = seen.names[thing];
 		return name === undefined ? undefined : typeof name === 'string' ? { locale, text: name } : { locale: LOCALES[name[1]]!, text: name[0] };
 	};
+	const common = numbered(file.common);
 	const visible = shownOf(entries, (entry) => nameAt(nameOf.get(entry)!));
 
 	let every: Promise<PartRow[]> | undefined;
@@ -192,7 +210,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const rowsWith = async (keys: string[]): Promise<Iterable<PartRow>> => {
 		const wanted = new Set<number>();
 		for (const key of keys) {
-			const parts = signsFor(key).map(partOf);
+			const parts = signsFor(key, common).map((sign) => partOf(sign, common));
 			if (parts.length === 0) return everyRow();
 			wanted.add(parts.reduce((a, b) => (file.lengths[b]! < file.lengths[a]! ? b : a)));
 		}

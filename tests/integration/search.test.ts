@@ -22,6 +22,7 @@ import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { filesOf, openFiles } from '../../src/lib/test-site/files.ts';
+import type { SearchFile } from '../../src/lib/test-site/parts.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
@@ -198,7 +199,9 @@ describe('the search in the store', () => {
 		await publish(await load(projection, 'a'));
 		const memory = createNameSearch(projection);
 		const store = await openSearch();
-		const { files, parts: cut } = filesOf(projection, []);
+		// Few names, so that a pair is soon a common one here.
+		const { files, parts: cut } = filesOf(projection, [], undefined, 5);
+		expect((files.get('search') as SearchFile).common.length).toBeGreaterThan(10);
 		const site = openFiles(async (name) => files.get(name), async (number) => cut[number]!);
 		/** In the language of the page, as a reader searches. */
 		const inParts = <T>(locale: Locale, use: (search: NameSearch) => Promise<T>) => site.reader(locale).read((source) => use(source.search));
