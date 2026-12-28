@@ -108,6 +108,7 @@ export const CLAIM_REASONS = [
 	'target_number_not_marked',
 	'shown_target_is_sent_by_the_server',
 	'time_of_overall_limit_not_known',
+	'client_shows_the_entry_quantity',
 	'sign_linked_by_name',
 	'announcement_linked_by_name',
 	'no_name_for_players',
