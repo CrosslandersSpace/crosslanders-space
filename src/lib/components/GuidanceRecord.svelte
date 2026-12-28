@@ -9,6 +9,7 @@
 	import InferredAnswers from './InferredAnswers.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
 	import TutorialTexts from './TutorialTexts.svelte';
 
@@ -67,6 +68,7 @@
 	<p class="note">{m.tournaments}</p>
 	<h2>{page.m.description}</h2>
 	<RecordText of={record} field="description" named={record.described} {page} />
+	<StatedPeriods periods={record.statedPeriods} {page} />
 	<TournamentFacts {record} {page} />
 	<InferredAnswers facts={record.inferredFromGame} {page} />
 	{@render activity()}

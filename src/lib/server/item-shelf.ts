@@ -4,7 +4,7 @@ import type { ItemKind, Slot, Target } from '../contracts/web.ts';
 import { viewById } from '../contracts/views.ts';
 import { groupDigits, quantityText, slotText } from '../display.ts';
 import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
-import { itemFacts, pieceText, type Fact, type Piece } from '../item-facts.ts';
+import { holdersOf, itemFacts, pieceText, type Fact, type Piece } from '../item-facts.ts';
 import { iconOf } from '../item-icon.ts';
 import { PROGRAM } from '../messages-models.ts';
 import { messagesFor } from '../messages.ts';
@@ -56,13 +56,14 @@ const between = (all: ShelfWord[][], sign: string) => all.flatMap((words, i) => 
 function wordsOf(piece: Piece, { mark }: Fact, page: PageContext, small: Small): ShelfWord[] {
 	const { m } = page;
 	if (piece.kind === 'offer') {
-		const { via, level, quantity, costs } = piece.offer;
+		const { via, level, quantity, costs, gives } = piece.offer;
 		return between(
 			[
+				...holdersOf(piece.offer).map(({ kind, target }): ShelfWord[] => [{ text: `${m.item.holder[kind]}: ` }, wordOfTarget(target, page)]),
 				...(via.state === 'resolved' || !isKnown(piece.offer) ? [[via.state === 'resolved' ? wordOfTarget(via, page) : { text: m.gap[via.state] }]] : []),
 				...(level === null ? [] : [[{ text: `${m.level} ${level}` }]]),
 				...((quantity.state === 'given' ? quantity.value !== 1 : !mark) ? [[{ text: digits(quantityText(quantity, m), page) }]] : []),
-				...(costs?.length ? [between(costs.map((c) => slotWords(c, page, small)), ' + ')] : [])
+				...(costs?.length ? [[...(gives ? [{ text: `${m.item.forRecipe}: ` }] : []), ...between(costs.map((c) => slotWords(c, page, small)), ' + ')]] : [])
 			],
 			m.search.between
 		);

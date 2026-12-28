@@ -65,6 +65,15 @@ export const itemEn = {
 	limitPartly: 'The game files have several settings for this item, and this is about some of them only. For the others it is not confirmed.',
 	/** What one purchase, craft or reward gives. */
 	gets: (amount: string) => `gives ${amount}`,
+	/** What names the table of a reward, before its name. */
+	holder: { quest_step: 'Quest', tournament: 'Tournament', shared_goal: 'Shared goal', bounty: 'Bounty', beacon_offering: 'Beacon offering', bundle: 'Bundle' },
+	holderOpen: 'Each of these is in a list of rewards. Whether one always gets it from there is not confirmed.',
+	/** Before a price. */
+	forRecipe: 'Recipe',
+	forRecipeOpen: 'A price marked “Recipe” buys the recipe that makes this item, not the item itself.',
+	anyShop: 'A price without a merchant is the one that the game files give for any shop without a price of its own. Whether a shop sells it, and which one, is not confirmed.',
+	shopNotFound: 'For a price without a merchant the shop was not found.',
+	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game client counts ${n}. That one gets as many is not confirmed.`,
 	/** What is needed of this item. */
 	needs: { quest: (amount: string) => `asks for ${amount}`, craft: (amount: string) => `takes ${amount}`, buy: (amount: string) => `costs ${amount}` },
 	/** Above entries that all have it. */
@@ -145,6 +154,13 @@ export const itemJa: typeof itemEn = {
 	},
 	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
+	holder: { quest_step: 'クエスト', tournament: '大会', shared_goal: '共同の目標', bounty: '協力の依頼', beacon_offering: 'ビーコンへの供物', bundle: 'セット' },
+	holderOpen: 'いずれも報酬の一覧に含まれています。そこから必ず手に入るかどうかは未確認です。',
+	forRecipe: 'レシピ',
+	forRecipeOpen: '「レシピ」と付いた価格で買えるのは、このアイテムを作るレシピです。アイテムそのものの価格ではありません。',
+	anyShop: '商人を示していない価格は、独自の価格を持たない店に共通するものとしてゲームデータにある価格です。売っている店があるか、どの店かは未確認です。',
+	shopNotFound: '商人を示していない価格には、店が見つかっていないものがあります。',
+	countedInClient: (n) => `入手数の記載がない場合、ゲームクライアントは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
 	allByCondition: 'ここに示す項目は、すべて条件に合うものとして掲載しています。',
 	sameNamed: (n) => `同じ名称のもの${n}件(このサイトでの番号)`,

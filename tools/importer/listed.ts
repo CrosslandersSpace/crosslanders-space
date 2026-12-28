@@ -3,6 +3,7 @@ import { PLAIN_KEYS, type ControlKey, type ListedEntity, type NamedKey } from '.
 import type { LabelRef } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Resolver } from './claims.ts';
 import type { ListedRecords } from './listed-source.ts';
+import { periodsOf } from './recorded.ts';
 import { Rejected } from './problems.ts';
 
 /** What the program that the game is made with calls the keys, beside letters. */
@@ -81,6 +82,7 @@ export function projectListed(source: ListedRecords, resolver: Resolver, phrase:
 				return { goal: target(reference_state, shared_goal_id, at('goal'), 'shared_goal'), numbers: goal.numbers_state, ...(limits !== undefined && { limits: limits && { perDay: limits.per_day, second: limits.overall !== null } }) };
 			}),
 			rewards: rewardsOf(b.rewards, at('rewards')),
+			...periodsOf(b.stated_periods, at('stated_periods'), problems),
 			availability: states.availability,
 			schedule: states.schedule,
 			targetQuantity: states.target_quantity

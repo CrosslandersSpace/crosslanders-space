@@ -9,12 +9,14 @@ import {
 	CLASSIFICATION_KINDS,
 	COLLECTION_KINDS,
 	DISPLAY_STATES,
+	HOLDER_KINDS,
 	LABEL_GAPS,
 	MATCHES,
 	NAMED_AS,
 	NUMBER_SLOTS,
 	PREFERENCES,
 	PROGRESSION_KINDS,
+	SHOP_REASONS,
 	TAG_ROLES,
 	TEXT_STATES,
 	THING_RELATIONS,
@@ -26,6 +28,7 @@ import {
 } from '../../src/lib/contracts/web.ts';
 import {
 	count,
+	flag,
 	id,
 	ignored,
 	int,
@@ -50,7 +53,7 @@ import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
 import { dialogues } from './dialogue-source.ts';
-import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
+import { memberGate, progressionFacts, questEvent, statedPeriods } from './recorded-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
@@ -105,6 +108,9 @@ const cost = object({
 	quantity: nullable(count)
 });
 
+/** The files state no quantity there. The program counts with this one. */
+const inClient = optional(nullable(object({ value: count, basis: oneOf(['program']), at: ignored })));
+
 const items = object({
 	id,
 	config_names: list(key),
@@ -137,7 +143,14 @@ const items = object({
 			reward_table: ignored,
 			/** The name of the table looks like a test of the developers. */
 			table_kind: optional(nullable(object({ value: oneOf(['test']), state: oneOf(['candidate']), basis: ignored }))),
-			held_by: ignored,
+			/** Without: nobody knows what names the table. Its name proves nothing. */
+			held_by: optional(
+				nullable(list(object({ kind: oneOf(HOLDER_KINDS), ref: object({ dataset: key, id }), objective: ignored, stage: optional(nullable(count)), order: ignored })))
+			),
+			gives: optional(nullable(oneOf(['item', 'recipe']))),
+			price_for: optional(nullable(oneOf(['named_shop', 'shops_without_own_price']))),
+			shop_reason: optional(nullable(oneOf(SHOP_REASONS))),
+			quantity_in_client: inClient,
 			station: ignored
 		})
 	),
@@ -418,13 +431,28 @@ const quests = object({
 							kind: oneOf(['calendar_guidance']),
 							expression: oneOf(CALENDAR_EXPRESSIONS),
 							reference_state: referenceState,
-							ref: nullable(object({ dataset: key, id: textId, field: key }))
+							ref: nullable(object({ dataset: key, id: textId, field: key })),
+							step: optional(
+								nullable(
+									object({
+										objective: ignored,
+										stage: ignored,
+										order: ignored,
+										ends_with: key,
+										quest_id: nullable(id),
+										unlock: ignored,
+										unlock_listed_by: list(object({ quest_id: id, stage: ignored, state: oneOf(['candidate']) }))
+									})
+								)
+							)
 						})
 					)
-				)
+				),
+				day_flag: optional(nullable(flag))
 			})
 		)
 	),
+	stated_periods: statedPeriods,
 	reward_tables: list(key)
 });
 
@@ -561,6 +589,7 @@ const shops = object({
 			item_id: nullable(id),
 			option: count,
 			quantity: nullable(count),
+			quantity_in_client: inClient,
 			costs: list(cost)
 		})
 	)

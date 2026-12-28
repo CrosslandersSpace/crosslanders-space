@@ -3,7 +3,7 @@ import { linkSureness, type ItemLink, type LinkKind } from './contracts/item-lin
 import { hasNameGap } from './contracts/name-gap.ts';
 import type { SeenFact, SeenWhat } from './contracts/seen.ts';
 import type { ClaimState, Gained, ItemSystems, Surface } from './contracts/systems.ts';
-import type { Acquisition, AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
+import type { Acquisition, AcquisitionMethod, Holder, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
 import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
@@ -43,10 +43,24 @@ export type FactKey =
 	| 'prefers'
 	| 'other';
 
+export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
+/** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
+export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
+	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()
+];
+/** What the rows of a way leave open, each once. */
+export const openOf = (rows: Pick<Acquisition, 'holders' | 'gives' | 'anyShop' | 'shopReason' | 'countedInClient'>[], m: Messages): string[] => [
+	...(rows.some((r) => r.gives === 'recipe') ? [m.item.forRecipeOpen] : []),
+	...(rows.some((r) => r.anyShop) ? [m.item.anyShop] : []),
+	...(rows.some((r) => r.shopReason === 'shop_without_record') ? [m.item.shopNotFound] : []),
+	...[...new Set(rows.flatMap((r) => r.countedInClient ?? []))].map(m.item.countedInClient),
+	...(rows.some((r) => holdersOf(r).length > 0) ? [m.item.holderOpen] : [])
+];
+
 /** What the screen shows of a fact: things with pictures, numbers and signs, and no sentence. */
 export type Piece =
 	/** One way to get it, with all that the record says of it. `costs` null: none are stated. */
-	| { kind: 'offer'; offer: Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs'> }
+	| { kind: 'offer'; offer: Offer }
 	| { kind: 'slot'; slot: Slot }
 	| { kind: 'thing'; target: Target; quantity: Quantity | null; preference: Preference | null }
 	| { kind: 'label'; label: LabelRef }
@@ -190,9 +204,9 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	classesAt('first', byTier ? ['tier'] : FIRST_CLASSES);
 
 	// How to get it.
-	const offersOf = (rows: Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs'>[], total: number): Piece[] => {
-		const named = ({ via }: { via: Target }) => (via.state === 'resolved' ? 0 : 1);
-		// Those that say where come first.
+	const offersOf = (rows: Offer[], total: number): Piece[] => {
+		// Those that say where come first, and what buys only the recipe comes last.
+		const named = (o: Offer) => (o.via.state === 'resolved' || holdersOf(o).length > 0 ? 0 : 1) + (o.gives ? 2 : 0);
 		const offers = countSame(rows).sort((a, b) => named(a.one) - named(b.one));
 		const shown = offers.slice(0, SHOWN);
 		return orOpen([...shown.map(({ one }): Piece => ({ kind: 'offer', offer: one })), ...more(total - shown.reduce((n, o) => n + o.count, 0))]);
@@ -212,6 +226,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		if (group.rows.some((r) => r.match === 'tags')) say(key, m.meetsCondition, 'candidate', true);
 		if (group.rows.some((r) => r.quantity.state === 'not_given')) say(key, m.quantityUnknown, 'unknown', true);
 		slotsSay(key, group.rows.flatMap((r) => r.costs ?? []));
+		for (const words of openOf(group.rows, m)) say(key, words, 'candidate');
 		for (const c of condition) claim(key, c, false, m.recorded.purchase);
 	}
 	const gained: Gained[] = [...(systems.mount ?? []), ...(systems.emote ?? [])];
@@ -310,6 +325,10 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	if (resource?.length) {
 		const seasons = countSame(resource.flatMap((r) => r.season?.value ?? [])).map(({ one }) => one);
 		system('second', 'resource', orOpen(labelPieces(seasons)));
+		// The class is made of the same tags, so it is said once.
+		const sorted = classes.get('season');
+		if (sorted) all.get('system-resource')!.long.classification = sorted;
+		classes.delete('season');
 		if (item.respawn?.length) {
 			all.get('system-resource')!.long.respawn = item.respawn;
 			left.delete('respawn');
@@ -511,9 +530,11 @@ export function pieceText(piece: Piece, page: PageContext): string {
 	const slotOf = (slot: Slot) => `${slot.kind === 'target' ? nameOf(slot.target) : slotText(slot, m)} ${quantityText(slot.quantity, m)}`;
 	switch (piece.kind) {
 		case 'offer': {
-			const { via, level, quantity, costs } = piece.offer;
+			const { via, level, quantity, costs, gives } = piece.offer;
+			const holders = holdersOf(piece.offer);
 			return [
-				nameOf(via),
+				...(holders.length > 0 ? holders.map((h) => `${m.item.holder[h.kind]}: ${nameOf(h.target)}`) : [nameOf(via)]),
+				...(gives ? [m.item.forRecipe] : []),
 				...(level === null ? [] : [`${m.level} ${level}`]),
 				quantityText(quantity, m),
 				...(costs ? [`${m.costs}: ${costs.map(slotOf).join(' + ')}`] : [])

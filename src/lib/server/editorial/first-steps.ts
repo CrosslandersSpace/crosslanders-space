@@ -1,5 +1,6 @@
 import type { GuidePlace, PublishedArticle } from '../../contracts/articles.ts';
 import { edgeOf, type CalendarEntry, type CalendarGuidance } from '../../contracts/quest-relations.ts';
+import type { StatedPeriod } from '../../contracts/recorded.ts';
 import type { QuestOpenings } from '../../contracts/openings.ts';
 import type { EntityRef, Objective, Target, WebQuest } from '../../contracts/web.ts';
 import { openedBy, type OpenedFeature } from '../read-model/openings.ts';
@@ -23,6 +24,7 @@ export type PathStep = {
 	giver: Target;
 	goals: PathGoal[];
 	days: CalendarEntry[];
+	periods?: StatedPeriod[] | undefined;
 	opens: NonNullable<QuestOpenings['opens']> | null;
 	/** What an approved article says about it, and where. */
 	told: { place: GuidePlace; lang: ShownArticle['lang']; blocks: ShownBlock[] }[];
@@ -35,7 +37,7 @@ export type PathEntry = {
 	together: boolean;
 };
 /** `wait`: words of the guidance about days, before anything of this part. `line`: only if no entry has them. */
-export type PathPart = { wait: { expression: CalendarEntry['expression']; line: GuideLine | null } | null; entries: PathEntry[] };
+export type PathPart = { wait: { expression: CalendarEntry['expression']; ends?: CalendarEntry['ends']; line: GuideLine | null } | null; entries: PathEntry[] };
 export type FirstSteps = {
 	guide: EntityRef;
 	/** The quest that asks for all the first ones. */
@@ -113,14 +115,14 @@ export async function readFirstSteps(source: PageSource, after: string | null): 
 		const quest = quests.get(id);
 		if (!quest) return [];
 		return [
-			{ ref: questRef(id), giver: quest.giver, goals: inOrder(quest.objectives).map(goalOf), days: daysOf(quest.calendarGuidance), opens: quest.opens ?? null, told: [] }
+			{ ref: questRef(id), giver: quest.giver, goals: inOrder(quest.objectives).map(goalOf), days: daysOf(quest.calendarGuidance), ...(quest.statedPeriods && { periods: quest.statedPeriods }), opens: quest.opens ?? null, told: [] }
 		];
 	};
 
 	const lines = inOrder(guide.objectives).map((o): GuideLine => ({ quest: questRef(guide.id), goal: goalOf(o) }));
 	const waits = new Map(
-		daysOf(guide.calendarGuidance).flatMap(({ part, target, expression }) =>
-			part?.kind === 'objective' && idOf(target) === guide.id ? [[part.position, expression] as const] : []
+		daysOf(guide.calendarGuidance).flatMap(({ part, target, expression, ends }) =>
+			part?.kind === 'objective' && idOf(target) === guide.id ? [[part.position, { expression, ...(ends && { ends }) }] as const] : []
 		)
 	);
 	const parts: PathPart[] = [{ wait: null, entries: before.flatMap(stepOf).map((step) => ({ line: null, step, together: false })) }];
@@ -130,11 +132,11 @@ export async function readFirstSteps(source: PageSource, after: string | null): 
 		const own = lines.filter((l) => l.goal.stage === stage);
 		const ids = (stages.find((s) => s.stage === stage)?.quests ?? []).flatMap((t) => idOf(t) ?? []);
 		const free = own.filter((l) => !ids.includes(idOf(l.goal.target) ?? ''));
-		const expression = own.map((l) => waits.get(l.goal.position)).find((e) => e !== undefined);
-		if (expression) {
+		const wait = own.map((l) => waits.get(l.goal.position)).find((e) => e !== undefined);
+		if (wait) {
 			const said = free.find((l) => waits.has(l.goal.position)) ?? null;
 			if (said) free.splice(free.indexOf(said), 1);
-			parts.push({ wait: { expression, line: said }, entries: [] });
+			parts.push({ wait: { ...wait, line: said }, entries: [] });
 		}
 		const entries = [
 			...ids.flatMap(stepOf).map((step) => ({ line: own.find((l) => idOf(l.goal.target) === step.ref.id) ?? null, step })),

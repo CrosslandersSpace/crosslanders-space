@@ -17,6 +17,7 @@
 	let { record, own = false, places = [], noted = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; places?: number[]; noted?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
+	const counted = $derived(record.type === 'shop' ? [...new Set(record.stock.flatMap((offer) => offer.countedInClient ?? []))] : []);
 	const marks = $derived(record.type === 'shop' ? listMarks(record.stock.map((offer) => offer.costs)) : []);
 </script>
 
@@ -38,6 +39,7 @@
 		</ul>
 		{#if record.stock.length > 0}
 			{#if !noted}<p>{m.stockNote}</p>{/if}
+			{#each counted as n (n)}<p class="note">{m.item.countedInClient(n)}</p>{/each}
 			<!-- Closed when long: a merchant can offer more than a hundred things. -->
 			<details open={record.stock.length <= OPEN_LIMIT}>
 				<summary>{m.offers(record.stock.length)}</summary>

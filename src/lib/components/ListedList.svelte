@@ -11,6 +11,7 @@
 	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
 	import Slots from './Slots.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** Shared goals, bounties, controls, settings, signs or phrases of the chat. What holds for all is said once, above them. */
@@ -53,10 +54,12 @@
 
 <p class="note">{m[NOTES[section]]}</p>
 {#each counts as claim (claim.state)}<Legend titles={[section === 'bounties' ? m.goal : m.contribution]} {claim} {page} />{/each}
+{#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
 {#each goals as record (record.id)}
 	<section class="card">
 		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
 		{#if record.type === 'bounty'}
+			<StatedPeriods periods={record.statedPeriods} noted {page} />
 			<p>{m.goal}: {#if record.goal.value}<TargetLink target={record.goal.value.goal} {page} />{/if} <ClaimState claim={record.goal} said={counts} {page} /></p>
 		{:else}
 			<p class="part">{m.contribution} <ClaimState claim={record.contribution} said={counts} {page} /></p>

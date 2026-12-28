@@ -20,6 +20,7 @@ import { peopleEn, peopleJa } from './messages-people.ts';
 import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
+import { periodsEn, periodsJa } from './messages-periods.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { capital, statesEn, statesJa } from './messages-states.ts';
 import { seenEn, seenJa } from './messages-seen.ts';
@@ -102,6 +103,7 @@ const en = {
 	fashion: fashionEn,
 	models: modelsEn,
 	questMap: questsEn,
+	periods: periodsEn,
 	articles: articlesEn,
 	description: 'Description',
 	search: {
@@ -165,6 +167,7 @@ const en = {
 		foundAs: (language: string) => `Found by its name in another language (${language}):`,
 		sameName: (id: string) => `Another one of the same type has the same name. This is number ${id} on this site.`,
 		between: ', ',
+		seasonNote: 'The season only sorts materials. It is not the time in which one can be had.',
 		kinds: {
 			rarity: 'Rarity',
 			clothing_part: 'Part of an outfit',
@@ -179,6 +182,7 @@ const en = {
 			resource_family: 'Kind of material',
 			dye_quality: 'Quality of a dye',
 			food: 'Food',
+			season: 'Season (classification)',
 			shown_term: 'Word shown with the item'
 		}
 	},
@@ -506,6 +510,7 @@ const ja: Messages = {
 	fashion: fashionJa,
 	models: modelsJa,
 	questMap: questsJa,
+	periods: periodsJa,
 	articles: articlesJa,
 	description: '説明',
 	search: {
@@ -566,6 +571,7 @@ const ja: Messages = {
 		foundAs: (language) => `別の言語の名称で一致(${language}):`,
 		sameName: (id) => `同じ種類・同じ名称のものがほかにもあります。このサイトでの番号は${id}です。`,
 		between: '、',
+		seasonNote: '季節は素材を分けるための分類です。入手できる期間ではありません。',
 		kinds: {
 			rarity: 'レア度',
 			clothing_part: '衣装の部位',
@@ -580,6 +586,7 @@ const ja: Messages = {
 			resource_family: '素材の種類',
 			dye_quality: '染料の品質',
 			food: '食べ物',
+			season: '季節(分類)',
 			shown_term: 'ゲームで表示される語'
 		}
 	},
