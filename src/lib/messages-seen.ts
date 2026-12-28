@@ -62,6 +62,8 @@ export const seenEn = {
 	hiddenDiffer: 'The game files or another report say something else, which this page does not have. Which one holds is not confirmed.',
 	about: { objective: 'this objective', entry: 'this entry', text: 'this text', thing: 'what is named here', level: 'this level' } satisfies Record<About, string> as Record<About, string>,
 	only: (about: string[]) => `This is only about ${about.join(' and ')}.`,
+	/** Below a part that says in general what is open. */
+	exception: 'What is called not confirmed here does not include what was checked in the game.',
 	partly: 'The game files have several settings for this item. What was seen is about some of them only.',
 	/** What an answer leaves open that a reader could take from it. */
 	open: {
@@ -125,6 +127,7 @@ export const seenJa: typeof seenEn = {
 	hiddenDiffer: 'ゲームデータまたは別の報告に、このページにはない異なる内容があります。どちらが正しいかは未確認です。',
 	about: { objective: 'この目標', entry: 'この項目', text: 'この文章', thing: 'ここに挙げた対象', level: 'このレベル' },
 	only: (about) => `${about.join('と')}についてだけの内容です。`,
+	exception: 'ここで未確認としている内容に、ゲーム内で確認済みの内容は含まれません。',
 	partly: 'ゲームデータにはこのアイテムの設定が複数あります。見た内容は、その一部についてのものです。',
 	open: {
 		offered_right_after: 'そのクエストが条件かどうかは未確認です。',

@@ -3,7 +3,7 @@
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import type { SeenInGame } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { seenOf } from '../seen.ts';
+	import { hasChecked, seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 
@@ -29,9 +29,12 @@
 		<p>
 			{m.trade}: {#each tradeLines as { claim, words }, i (i)}{i > 0 ? ' / ' : ''}{words} {#if !tradeLines[i + 1] || !sameSureness(claim, tradeLines[i + 1]!.claim)}<ClaimState {claim} {page} />{/if}{/each}
 		</p>
-		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), m.tradeOpen].join(page.m.systems.space)}</p>
 	{/if}
 	<SeenAnswers facts={seenTrade} {page} />
+	{#if trade.length > 0}
+		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), m.tradeOpen].join(page.m.systems.space)}</p>
+		{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
+	{/if}
 	{#each cooperation as { claim }, i (i)}
 		<p>{m.cooperation}: {claim.value ? m.cooperationMark[claim.value] : ''} <ClaimState {claim} {page} /></p>
 	{/each}

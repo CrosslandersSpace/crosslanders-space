@@ -4,6 +4,8 @@ import type { SeenFact, SeenInGame, SeenWhat } from './contracts/seen.ts';
 export const seenOf = ({ seenInGame }: SeenInGame, what: readonly SeenWhat[], at: number[] | null = null): SeenFact[] =>
 	(seenInGame ?? []).filter((f) => what.includes(f.what) && (at === null || at.join() === f.place?.join()));
 
+export const hasChecked = (facts: SeenFact[]) => facts.some((f) => f.answers.some((a) => a.state === 'confirmed_observation'));
+
 /** The part of a page about an item that each question belongs to. Without that part, its answers have one of their own. */
 const SYSTEM_OF = {
 	on_floor: ['placement'],

@@ -100,6 +100,19 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { seen } = await open(`/${locale}/${path}`, having(id, facts));
 		expect(seen.map((s) => s.what).sort()).toEqual(facts.map((f) => f.what).sort());
 	});
+	it('a general note about what is open leaves out what was checked, and only then', async () => {
+		const note = MESSAGES[locale].recorded.tradeOpen;
+		const [gift] = sampleSeen['1']!.filter((f) => f.what === 'can_be_gifted');
+		const [sold] = sampleSeen['1']!.filter((f) => f.what === 'can_be_sold');
+		const said = async (facts: SeenFact[]) => (await open(`/${locale}/items/1`, having('1', facts))).text;
+		expect(await said([gift!])).toMatch(new RegExp(`${note} ?${m.exception}`));
+		for (const facts of [[], [sold!]]) {
+			const text = await said(facts);
+			expect(text).toContain(note);
+			expect(text).not.toContain(m.exception);
+		}
+		expect((await open(`/${locale}/items/2`)).text.split(m.exception)).toHaveLength(4);
+	});
 	it('words that somebody read have no language that nobody gave', async () => {
 		const { body } = await open(`/${locale}/items/1`);
 		const said = elements(body, 'span').filter((e) => textOf(e).includes('Sample words of a screen'));

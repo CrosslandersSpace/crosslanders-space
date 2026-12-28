@@ -5,7 +5,7 @@
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
 	import type { SeenInGame } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { seenAt } from '../seen.ts';
+	import { hasChecked, seenAt } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
@@ -46,8 +46,9 @@
 		offering: ['G09', 'offerings']
 	};
 	const footprint = $derived(systems.footprint);
+	const seenOfSystem = (system: (typeof ITEM_SYSTEMS)[number]) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === system);
 	/** What no single entry of a part has a place for. */
-	const seenIn = (system: (typeof ITEM_SYSTEMS)[number]) => (seen.seenInGame ?? []).filter((f) => !f.place && seenAt(f.what, systems) === system);
+	const seenIn = (system: (typeof ITEM_SYSTEMS)[number]) => seenOfSystem(system).filter((f) => !f.place);
 	const seenSize = (i: number) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === 'footprint' && f.place?.[0] === i);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
 	const parts = $derived(systemParts(systems));
@@ -219,4 +220,5 @@
 	{/if}
 	<SeenAnswers facts={seenIn(system)} {page} />
 	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}
+	{#if hasChecked(seenOfSystem(system))}<p class="note">{page.m.seen.exception}</p>{/if}
 {/each}
