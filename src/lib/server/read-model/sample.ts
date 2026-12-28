@@ -344,7 +344,7 @@ const records: WebProjection = {
 				}
 			]
 		},
-		{ type: 'shop', merchant: { state: 'unresolved' }, currencies: [], stock: [] }
+		{ type: 'shop', merchant: { state: 'unresolved' }, name: { state: 'resolved', label: 2 }, currencies: [], stock: [] }
 	],
 	texts: [
 		...text('item', '1', 'name', 'Sample Reed', 'サンプルの葦'),

@@ -580,6 +580,7 @@ const rewardTables = object({
 
 const shops = object({
 	name: key,
+	name_ref: optional(nullable(object({ dataset: oneOf(['shops']), id: key, field: oneOf(['name']) }))),
 	character_id: nullable(id),
 	item_id: nullable(id),
 	currencies: list(object({ item: nullable(key), item_id: nullable(id) })),

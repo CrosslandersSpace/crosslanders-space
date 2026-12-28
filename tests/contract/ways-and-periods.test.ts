@@ -90,6 +90,25 @@ describe('a price', () => {
 	});
 });
 
+describe('the title of the menu of a shop', () => {
+	const title = (d: Record<string, any[]>, id: string) => Object.assign(d.shops![0], { name_ref: { dataset: 'shops', id, field: 'name' } });
+	it('is a word of the shop, and its internal name stays out', async () => {
+		const f = fixture();
+		title(f.datasets as Record<string, any[]>, 'int_shop');
+		f.datasets['localization/en']!.push({ dataset: 'shops', id: 'int_shop', field: 'name', key: 'IntShopKey', text: 'Reed stall' });
+		const { report, projection } = await withPackage(f, (root) => importPackage(root));
+		expect(report.issues.filter((i) => i.level !== 'warning')).toEqual([]);
+		const { name } = projection!.shops[0]!;
+		expect(name).toMatchObject({ state: 'resolved' });
+		expect(projection!.labels.filter((l) => 'label' in name! && l.label === name.label).map((l) => l.text)).toContain('Reed stall');
+		expect(JSON.stringify(projection)).not.toMatch(/int_shop|IntShopKey/);
+	});
+	it('without a text is no name', async () => {
+		const { shops } = await read((d) => title(d, 'int_silent'));
+		expect(shops[0]!.name).toEqual({ state: 'no_text' });
+	});
+});
+
 describe('how often something comes', () => {
 	const said = (period: string, meaning: string, about: string) => ({ period, meaning, about, basis: 'text_of_the_game', key: 'IntKey', ref: { dataset: 'quests', id: 1, field: 'name' } });
 	it('is kept where a text says so, with what it is about', async () => {

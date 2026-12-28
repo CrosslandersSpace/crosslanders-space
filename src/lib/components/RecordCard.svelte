@@ -6,6 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import CollectionCard from './CollectionCard.svelte';
 	import Digits from './Digits.svelte';
+	import GameText from './GameText.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -27,7 +28,8 @@
 		<RecipeOptions recipe={record} level={3} {page} />
 	{:else if record.type === 'shop'}
 		<!-- A bare "not confirmed" would be a heading that says nothing. -->
-		<h2 id={shopAnchor(record.position)}>{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} /></h2>
+		<h2 id={shopAnchor(record.position)}>{#if record.name?.state === 'resolved'}<GameText word={page.labelOf(record.name)} {page} />{:else}{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} />{/if}</h2>
+		{#if record.name?.state === 'resolved'}<p>{m.item.merchant}: <TargetLink target={record.merchant} {page} /></p>{/if}
 		{#if places.length > 1}
 			<p>{#each places.slice(1) as place (place)}<span id={shopAnchor(place)}></span>{/each}{m.filter.sameOffers(places.length)}</p>
 		{/if}

@@ -460,6 +460,8 @@ export type WebCollection = {
 export type WebShop = {
 	type: 'shop';
 	merchant: Target;
+	/** The title of its menu. Absent: the export names none. Several shops can have the same. */
+	name?: LabelRef;
 	currencies: Target[];
 	/** `countedInClient`: as in `Acquisition`. */
 	stock: { target: Target; option: number; quantity: Quantity; countedInClient?: number; costs: Slot[] }[];

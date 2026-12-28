@@ -182,8 +182,8 @@ const PHRASES: Record<string, RegExp> = {
 const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
 	dataset === 'speakers' && field === 'text'
 		? `speakers|${id}`
-		: dataset === 'features' && field === 'name'
-			? `features|${id}`
+		: (dataset === 'features' || dataset === 'shops') && field === 'name'
+			? `${dataset}|${id}`
 		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
 			? `state|${key}`
 			: key !== null && Object.hasOwn(PHRASES, dataset) && PHRASES[dataset]!.test(field)
@@ -946,6 +946,7 @@ export function project(
 	const shops: WebShop[] = source.shops.map((s) => ({
 		type: 'shop',
 		merchant: byId(s.character_id ?? s.item_id, true, 'shops[]', 'character', 'item'),
+		...(s.name_ref && { name: wordRef(`shops|${s.name_ref.id}`) }),
 		currencies: s.currencies.map((c) => byId(c.item_id, c.item !== null, 'shops[].currencies[]', 'item')),
 		stock: s.stock.map((o) => ({
 			target: byId(o.item_id, o.item !== null, 'shops[].stock[]', 'item'),
