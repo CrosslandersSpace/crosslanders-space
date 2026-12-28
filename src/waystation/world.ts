@@ -146,8 +146,10 @@ async function open({ canvas, picture, frame, signs, file, onSlow }: {
 		aim(time);
 		scene.draw();
 		if (drawn < READY && ++drawn === READY) {
-			scene.finished();
-			ready();
+			// More pictures on top would only make the first ones later.
+			cancelAnimationFrame(asked);
+			void scene.finished().then(() => (ready(), run()));
+			return;
 		}
 		waited = waited * 0.9 + passed * 0.1;
 		if (++count < 30 || waited < SLOW) return;
