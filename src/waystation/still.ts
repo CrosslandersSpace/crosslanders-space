@@ -1,28 +1,34 @@
-import { FIELD, SHAPE, standFor, type Point, VIEWS } from '../lib/waystation/views.ts';
+import type { PlanId } from '../lib/waystation/garden.ts';
+import { FIELD, HOST, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { buildScene } from './scene.ts';
-import { fetchPack, HOST } from './world.ts';
+import { fetchPack } from './world.ts';
 
+const kept: { plan?: PlanId; scene?: Awaited<ReturnType<typeof buildScene>> } = {};
 /** Only for tools/waystation: gives out the picture of each view. It is no part of the site. */
 Object.assign(window, {
-	/** `detail` is null for the scene as it is at first. */
-	still: async (file: string, detail: string | null, name: keyof typeof VIEWS, width: number, quality: number, from?: Point, to?: Point) => {
-		const kept = window as unknown as { scene?: Awaited<ReturnType<typeof buildScene>> };
-		if (!kept.scene) {
-			kept.scene = await buildScene(document.querySelector('canvas')!, await fetchPack(file));
+	/** `detail` is null for the scene as it is at first. `pitch`: degrees from which the first view is looked at, for trying. */
+	still: async (file: string, detail: string | null, plan: PlanId, name: ViewName, width: number, quality: number, pitch?: number) => {
+		if (kept.plan !== plan) {
+			kept.scene?.close();
+			document.querySelector('canvas')!.replaceWith(document.createElement('canvas'));
+			kept.scene = await buildScene(document.querySelector('canvas')!, await fetchPack(file), plan);
+			kept.plan = plan;
 			if (detail) await kept.scene.complete(await fetchPack(detail));
 		}
-		const { scene } = kept;
-		const height = Math.round(width / SHAPE);
+		const scene = kept.scene!;
+		const shape = SHAPE[plan];
+		const height = Math.round(width / shape);
 		// Drawn twice as large, for clean edges.
 		scene.size(width, height, 2);
-		const [stand, at] = [from ?? standFor(VIEWS[name]), to ?? VIEWS[name].at];
+		const view = viewOf(plan, name);
+		const stand = standFor(pitch ? { ...view, from: [0, Math.tan((pitch * Math.PI) / 180), 1] } : view, shape);
 		scene.camera.fov = FIELD;
-		scene.camera.aspect = SHAPE;
+		scene.camera.aspect = shape;
 		scene.camera.position.set(...stand);
-		scene.camera.lookAt(...at);
+		scene.camera.lookAt(...view.at);
 		scene.camera.clearViewOffset();
 		scene.camera.updateMatrixWorld();
-		scene.clear(name === 'home' ? null : stand, at);
+		scene.clear(name === 'home' ? null : stand, view.at);
 		scene.drift(0);
 		scene.meet(name === 'home' ? null : HOST[name], true);
 		const things = scene.draw();

@@ -1,17 +1,18 @@
 import {
-	AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
-	Float32BufferAttribute, FloatType, Fog, FrontSide, Group, HalfFloatType, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
-	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
-	Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget
+	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
+	Float32BufferAttribute, Fog, FrontSide, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
+	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
+	Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { Flame } from '../lib/contracts/assets.ts';
 import type { Pack } from '../lib/waystation/pack.ts';
-import { SET_IDS, type SetId } from '../lib/waystation/sets.ts';
-import { FIELD, type Point, standFor, VIEWS } from '../lib/waystation/views.ts';
+import { heightIn, HOST, inGarden, LAID, pathsIn, type Placed, type PlanId, PLANS, type Resident, standing } from '../lib/waystation/garden.ts';
+import type { PlaceId } from '../lib/waystation/places.ts';
+import { FIELD, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { flameMaterial } from '../viewer/flames.ts';
-import { ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
+import { AGAIN, ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
 
 /** Numbers that look random and are the same each time, so that the pictures and the scene agree. */
 let seed = 7;
@@ -33,25 +34,6 @@ const noise = (x: number, z: number) => {
 	return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 };
 
-/* A plaza in a clearing of a grove. Metres; the front is +Z, the middle of the plaza is at 0, 0. */
-/** The paved round. */
-const ROUND = 8.6;
-/** Metres to the edge of what is paved, negative on it. The same as `way` in the shader. */
-const toWay = (x: number, z: number) => {
-	const across = Math.abs(x) > 6 ? Math.abs(z - (1.4 + 0.9 * Math.sin(x * 0.28))) - 0.95 : 9;
-	const front = z > 5 ? Math.abs(x - 0.8 * Math.sin(z * 0.5)) - 1.2 : 9;
-	const back = z < 0 && z > -13 ? Math.abs(x) - 1.7 : 9;
-	return Math.min(across, front, back, Math.hypot(x, z) - ROUND);
-};
-/** Even where the places are; hills all around behind them. */
-const height = (x: number, z: number) => {
-	const hills = smooth(21, 54, Math.hypot(x * 0.8, Math.min(z, 0))) * (3.4 + 4.6 * noise(x * 0.055 + 4, z * 0.05));
-	return hills + 0.2 * (noise(x * 0.4, z * 0.4) - 0.4) * smooth(0, 1.8, toWay(x, z));
-};
-/** Where grass would stand in things. */
-const isFree = (x: number, z: number) =>
-	Math.hypot(x - GARDEN.x, (z - GARDEN.z) * 0.95) > 3.6 && Math.hypot(x - DESK.x, z - DESK.z) > 1.9 && !(Math.abs(x) < 8 && z < -10) && Math.hypot(x - BOARD.x, z - BOARD.z) > 1.6;
-
 /** Light and shade with a clear edge between them, as the game draws them. */
 const tones = (() => {
 	const steps = 128;
@@ -67,108 +49,32 @@ const tones = (() => {
 })();
 const paint = (more: MeshToonMaterialParameters = {}) => new MeshToonMaterial({ gradientMap: tones, ...more });
 
-type At = { x: number; z: number; turn?: number; scale?: number; /** Metres above the ground. */ up?: number; /** Metres above the sea of clouds, whatever the ground. */ y?: number };
-type Placed = At & { model: string };
-const at = (model: string, x: number, z: number, turn = 0, more: Omit<At, 'x' | 'z' | 'turn'> = {}): Placed => ({ model, x, z, turn, ...more });
-
-/** It keeps the storm away. */
-const FIRE = { x: 0, z: 0, scale: 0.74 };
-const DESK = { x: 11, z: 5 };
-const BOARD = { x: 12.6, z: -2, turn: -42 };
-/** Something at the board, as if it stood at 0 and looked to the front. */
-const atBoard = (model: string, right: number, ahead: number, more: Partial<At> = {}): Placed => {
-	const a = (BOARD.turn * Math.PI) / 180;
-	return at(model, BOARD.x + right * Math.cos(a) + ahead * Math.sin(a), BOARD.z - right * Math.sin(a) + ahead * Math.cos(a), BOARD.turn + (more.turn ?? 0), { ...more });
-};
-const TREE = 'tree-nut-big';
-const OTHER = 'tree-fruit-big';
-const BUSH = '3061';
-const FLOWERS = '1479';
-const PLACED: Placed[] = [
-	// Seats around the fire, open to the front.
-	at('fire-bench', -5, 0.3, 90), at('fire-bench', 5, 0.3, -90), at('fire-stool', 3.4, -3.6, -140), at('fire-stool', -3.6, -3.4, 140),
-	// The Shrineworks at the back, the large ones and two on the way there.
-	at('beacon-guild', 0, -18, 0, { scale: 0.76 }), at('stone-lantern', -5, -8.6, 25, { scale: 1.1 }), at('stone-lantern', 4.4, -8.9, -30, { scale: 1.25 }),
-	// What stands at the places.
-	at('1466', 5.3, 5.6, -12),
-	at('1198', -10.1, -8.2, 40), at('1198', -11.8, -6.8, 40),
-	at('1239', 9.6, -6.6, -35), at('553', 9.6, -6.6, -45, { up: 0.5 }),
-	atBoard('1462', 0, 0, { scale: 0.85 }), atBoard('bulletin-board', 1.8, 0.35, { scale: 0.85, up: 1.5 }), atBoard('easel', -2.3, 1.5, { scale: 1.3, turn: 20 }),
-	at('1188', DESK.x, DESK.z, -28), at('1231', DESK.x, DESK.z, -28, { up: 1 }), at('1413', DESK.x - 0.7, DESK.z - 0.1, -28, { up: 1 }),
-	// The stop of the train.
-	at('station-cover-iron', 16.4, -9.4, 0, { scale: 0.85 }), at('sign', 12.2, -8.8, -10),
-	// The grove, the near trees first.
-	at(TREE, -17.6, -4.6, 20, { scale: 0.9 }), at(OTHER, -15.6, -11.6, 90), at(TREE, -10, -14.6, 200, { scale: 0.95 }), at(OTHER, 18.6, -1.6, 30, { scale: 0.9 }),
-	at(TREE, -23, -10, 70, { scale: 1.1 }), at(OTHER, -17.5, -19, 150, { scale: 1.1 }), at(TREE, -9, -24, 300, { scale: 1.15 }), at(OTHER, 0.5, -28, 10, { scale: 1.2 }), at(TREE, 10, -22, 60, { scale: 1.1 }), at(OTHER, 17, -20, 210, { scale: 1.1 }), at(TREE, 24, -19, 10, { scale: 1.1 }),
-	at(TREE, -28, -19, 40, { scale: 1.2 }), at(OTHER, 29, -13, 110, { scale: 1.1 }), at(TREE, -17, -31, 130, { scale: 1.3 }), at(TREE, 17, -33, 170, { scale: 1.3 }), at(OTHER, -29, -31, 80, { scale: 1.3 }), at(OTHER, 31, -29, 200, { scale: 1.3 }),
-	at(BUSH, -13.6, -5.2), at(BUSH, -8, -11.2, 60), at(BUSH, 8.2, -10.6, 130), at(BUSH, 15.2, 1.6, 200), at(BUSH, -15.6, 5.4, 90), at(BUSH, 14.6, 7.6, 20),
-	at(FLOWERS, -6.4, -8.6), at(FLOWERS, 6.6, -9.4, 50), at(FLOWERS, 8.4, 8.2, 20), at(FLOWERS, -4.6, 8.8), at(FLOWERS, 14.2, -5.6), at(FLOWERS, -13, 6.6)
-];
-
 /** The train of the game has two cars. The first leads, its front is at -X; the second hangs this far behind it. It floats above the ground. */
-const TRAIN = [at('trolley', 0, 0, 0, { y: 0 }), at('trolley-2', 9.737, 0, 0, { y: 0 })];
-/** Where its first car stands. */
-const STOP = { x: 14.4, y: 0.5, z: -13.8 };
-/** Sets of furniture in the garden, one at a time. Each stands around the middle of its rug. */
-const GARDEN = { x: -13, z: 1.6 };
-const inGarden = (model: string, x: number, z: number, turn = 0, up = 0): Placed => at(model, GARDEN.x + x, GARDEN.z + z, turn, { up });
-const SETS = {
-	wild: [
-		inGarden('1494', 0, 0, 0, 0.05), inGarden('1485', -1.2, -1.7), inGarden('1486', 1.2, -1.7), inGarden('1482', 1.2, -1.7, 0, 0.5),
-		inGarden('1488', -1.6, -2.4), inGarden('1488', 0.4, -2.4), inGarden('1488', 2.4, -2.4), inGarden('1481', -0.8, 0.5, 20, 0.06), inGarden('1495', 0.9, 0.3, 0, 0.06)
-	],
-	witch: [
-		inGarden('1508', 0, 0, 0, 0.05), inGarden('1500', 0, 0.1, 0, 0.06), inGarden('1512', -1.7, -1.3, 20), inGarden('1507', -1.7, -1.3, 0, 1),
-		inGarden('1498', 1.7, -1.3, -20), inGarden('1502', 1.5, 1, -30), inGarden('1514', -1.4, 1.2)
-	],
-	cafe: [
-		inGarden('1407', 0, 0, 0, 0.05), inGarden('1411', 0, 0, 0, 0.06), inGarden('1413', -0.25, 0, 30, 1.05), inGarden('1418', 0.35, 0.25, 0, 1.05), inGarden('1419', -1.5, 0.3),
-		inGarden('1419', 1.5, 0.4), inGarden('1410', -1.9, -1.4, 10), inGarden('1412', 1.9, -1.4), inGarden('1417', 1.9, -1.4, 0, 1)
-	],
-	swamp: [
-		inGarden('1371', 0, 0.3, 0, 0.05), inGarden('1372', 0, -1.5), inGarden('1377', 0.2, 0.4, 0, 0.1), inGarden('1375', 0.2, 0.4, 0, 1.1), inGarden('1373', 2.1, -1.3),
-		inGarden('1374', -2.4, -0.4, 60), inGarden('1378', -1.4, 0.9, 50)
-	]
-} satisfies Record<SetId, Placed[]>;
-/** Who lives here, and the mirror beside one of them. They turn to whoever comes. */
-export const RESIDENTS = {
-	mirror: at('1', -9.5, 6.3, 48, { scale: 1.1 }),
-	eudora: at('eudora', -2, -8, 14, { scale: 1.25 }),
-	nibbit: at('nibbit', 3.4, 6, -16, { scale: 1.25 }),
-	housebear: at('housebear', -10.4, 3.2, 40, { scale: 1.25 }),
-	djbear: at('djbear', 7.9, -5.6, -38, { scale: 1.2 }),
-	painterbear: at('painterbear', 10.4, -0.9, -30, { scale: 1.25 }),
-	candlewic: at('candlewic', -9.3, -5.6, 44, { scale: 1.1 }),
-	marj: at('marj', 9.4, 3.9, -40, { scale: 1.1 }),
-	clothingbear: at('clothingbear', -7.8, 6.7, 30, { scale: 1.25 }),
-	'fluffalo-spring': at('fluffalo-spring', -5.8, -3, 62),
-	'spirit-small': at('spirit-small', 4.4, 2.6, -70, { scale: 0.8 })
+const TRAIN: Placed[] = [{ model: 'trolley', x: 0, z: 0 }, { model: 'trolley-2', x: 9.737, z: 0 }];
+const NAMES: Resident[] = ['eudora', 'nibbit', 'housebear', 'djbear', 'painterbear', 'candlewic', 'marj', 'clothingbear'];
+const homeOf = (plan: PlanId, name: Resident): Placed => {
+	const id = (Object.keys(HOST) as PlaceId[]).find((place) => HOST[place] === name)!;
+	return { model: name, ...inGarden(plan, id, LAID[id].host) };
 };
-export type Resident = keyof typeof RESIDENTS;
 /** The movement of somebody who is spoken to. The other ones begin with `act-`. */
 export const GREETING = 'extra';
-/** The set that is in the garden at first. The others come when somebody asks for them. */
-const FIRST_SET: SetId = SET_IDS[0]!;
-/**
- * How many metres before the camera each model is, in its own axes: in the first view, and in the nearest of all views.
- * And the models that each other set of furniture adds. For the maker of the packs.
- */
-export function modelsOfViews(): { near: Map<string, { home: number; nearest: number }>; sets: Partial<Record<SetId, string[]>> } {
+/** How many metres before the camera each model is, in its own axes: in the first view, and in the nearest of all views. For the maker of the packs. */
+export function modelsOfViews(): Map<string, { home: number; nearest: number }> {
 	const near = new Map<string, { home: number; nearest: number }>();
-	const eyes = Object.values(VIEWS).map((view) => standFor(view));
-	const see = ({ model, scale = 1, x, z }: Placed) => {
-		const far = ([a, b, c]: Point) => Math.max(1, Math.hypot(x - a, b, z - c) - sizeOf(model)) / scale;
-		const old = near.get(model) ?? { home: Infinity, nearest: Infinity };
-		near.set(model, { home: Math.min(old.home, far(standFor(VIEWS.home))), nearest: Math.min(old.nearest, ...eyes.map(far)) });
-	};
-	for (const placed of [at('bonfire', FIRE.x, FIRE.z, 0, { scale: FIRE.scale }), ...PLACED, ...SETS[FIRST_SET], ...Object.values(RESIDENTS)]) see(placed);
-	for (const car of TRAIN) see({ ...car, x: car.x + STOP.x, z: STOP.z });
-	for (const [kind, x, , z, size] of CLOUDS) see(at(`cloud-card-${kind}`, x, z, 0, { scale: size }));
-	const sets = Object.fromEntries(SET_IDS.filter((id) => id !== FIRST_SET).map((id) => [id, [...new Set(SETS[id].map((p) => p.model))].filter((name) => !near.has(name))]));
-	return { near, sets };
+	for (const plan of ['wide', 'high'] as const) {
+		const stands = (['home', ...Object.keys(HOST)] as ViewName[]).map((name) => standFor(viewOf(plan, name), SHAPE[plan]));
+		const see = ({ model, scale = 1, x, z }: Placed) => {
+			const far = ([a, b, c]: Point) => Math.max(1, Math.hypot(x - a, b, z - c) - sizeOf(model) * scale) / scale;
+			const old = near.get(model) ?? { home: Infinity, nearest: Infinity };
+			near.set(model, { home: Math.min(old.home, far(stands[0]!)), nearest: Math.min(old.nearest, ...stands.map(far)) });
+		};
+		const { train, fire } = PLANS[plan];
+		for (const placed of [{ model: 'bonfire', x: 0, z: 0, scale: fire.scale }, ...standing(plan), ...NAMES.map((name) => homeOf(plan, name)), ...TRAIN.map((car) => ({ ...car, ...train })), ...CLOUDS.map(([kind]) => ({ model: `cloud-card-${kind}`, x: 0, z: -40 }))]) see(placed);
+	}
+	return near;
 }
 /** Metres from the middle of a thing to its edge, roughly. */
-const sizeOf = (model: string) => ({ 'beacon-guild': 7, bonfire: 2.2, 'fire-bench': 1.6, trolley: 5, 'trolley-2': 5, 'station-cover-iron': 2.5, [TREE]: 1.2, [OTHER]: 1.2 })[model] ?? 0.8;
+const sizeOf = (model: string) => ({ 'beacon-guild': 7, bonfire: 2.2, 'fire-bench': 1.6, trolley: 5, 'trolley-2': 5, 'station-cover-iron': 2.5, 3100: 2.8, 2984: 2, 1332: 2.8, 1341: 2.8, 1462: 2, 556: 1.8, 'tree-nut-big': 1.2, 'tree-fruit-big': 1.2 })[model] ?? 0.8;
 
 /** A material of a model, as it is drawn here. */
 const painted = (own: MeshStandardMaterial) =>
@@ -190,9 +96,12 @@ const meshesOf = (root: Object3D) => {
 	return meshes;
 };
 
+/** The layer of what moves. All else is drawn once, as long as the camera stands still. */
+const MOVING = 1;
 /** Seconds between two things that somebody does unasked. What is shorter than `SHORT` is done more than once. */
 const PAUSE: [least: number, most: number] = [3, 9];
 const SHORT = 1.4;
+const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 /** So far a head turns away from the body, in radians, and a body turns in a second. */
 const NECK = 0.95;
 const SPIN = 3.2;
@@ -236,8 +145,11 @@ function look({ bone, face, weight }: Head, body: Object3D, to: Vector3): void {
  * The Waystation as it is seen from afar; `complete` adds what is seen from near. A model that is missing leaves its place
  * empty. Throws without WebGL, and where the processor would have to draw. In steps, so that the page answers meanwhile.
  */
-export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
+export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: PlanId) {
 	seed = 7;
+	const { fire: hearth, train: stop } = PLANS[plan];
+	const ground = groundOf(plan);
+	const { height } = ground;
 	const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = PCFShadowMap;
@@ -261,6 +173,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 	sun.shadow.mapSize.set(most, most);
 	Object.assign(sun.shadow, { bias: -0.0004, normalBias: 0.05, radius: 1.2 });
 	scene.add(shade, sun, sun.target);
+	for (const light of [shade, sun]) light.layers.enable(MOVING);
 
 	scene.add(
 		new Mesh(
@@ -274,9 +187,9 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 			})
 		)
 	);
-	scene.add(makeGround(), makeBushes());
+	scene.add(makeGround(plan, ground));
 	await breathe();
-	scene.add(...makePlants());
+	scene.add(...makePlants(plan, ground));
 	await breathe();
 
 	const loader = new GLTFLoader();
@@ -301,9 +214,9 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		}
 		return group;
 	}
-	const place = async ({ model, x, z, turn = 0, scale = 1, up = 0, y }: Placed, into: Object3D = scene): Promise<Group> => {
+	const place = async ({ model, x, z, turn = 0, scale = 1, up = 0, ...more }: Placed & { y?: number }, into: Object3D = scene): Promise<Group> => {
 		const spot = new Group();
-		spot.position.set(x, (y ?? height(x, z)) + up, z);
+		spot.position.set(x, (more.y ?? height(x, z)) + up, z);
 		spot.rotation.y = (turn * Math.PI) / 180;
 		spot.scale.setScalar(scale);
 		into.add(spot);
@@ -313,30 +226,53 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		return spot;
 	};
 	const residents = {} as Record<Resident, Group>;
-	const sets: Partial<Record<SetId, Group[]>> = {};
 	/** What can stand between the camera and somebody. */
-	const things: { thing: Object3D; wide: number }[] = [];
+	const things: { x: number; z: number; wide: number; show(isSeen: boolean): void }[] = [];
 	const train = new Group();
-	train.position.set(STOP.x, STOP.y, STOP.z);
+	train.position.set(stop.x, stop.up, stop.z);
+	train.rotation.y = (stop.turn * Math.PI) / 180;
+	train.scale.setScalar(stop.scale);
 	const clouds = new Group();
 	const fire = new Group();
-	fire.position.set(FIRE.x, height(FIRE.x, FIRE.z), FIRE.z);
-	fire.scale.setScalar(FIRE.scale);
+	fire.position.set(0, height(0, 0), 0);
+	fire.scale.setScalar(hearth.scale);
 	scene.add(train, clouds, fire);
-	things.push({ thing: fire, wide: sizeOf('bonfire') });
+	things.push({ x: 0, z: 0, wide: sizeOf('bonfire') * hearth.scale, show: (isSeen) => void (fire.visible = isSeen) });
 	const burning = await makeFire(models);
 	if (burning) fire.add(burning.things);
 	await Promise.all([
-		place(at('bonfire', 0, 0, 0, { y: 0 }), fire),
-		...PLACED.map(async (p) => things.push({ thing: await place(p), wide: sizeOf(p.model) })),
+		place({ model: 'bonfire', x: 0, z: 0, y: 0 }, fire),
+		...[...Map.groupBy(standing(plan), (p) => p.model)].map(async ([model, all]) => {
+			const group = await load(model);
+			if (!group) return;
+			group.updateMatrixWorld(true);
+			const where = all.map(({ x, z, turn = 0, scale = 1, up = 0 }) => new Matrix4().compose(new Vector3(x, height(x, z) + up, z), new Quaternion().setFromEuler(new Euler(0, (turn * Math.PI) / 180, 0)), new Vector3(scale, scale, scale)));
+			// Of what stands there more than once each part is drawn once for all of them.
+			const parts = meshesOf(group).map((mesh) => {
+				const one = new InstancedMesh(mesh.geometry, mesh.material, all.length);
+				one.castShadow = one.receiveShadow = true;
+				scene.add(one);
+				return { one, own: mesh.matrixWorld };
+			});
+			for (const [i, { x, z, scale = 1 }] of all.entries()) {
+				const show = (isSeen: boolean) => {
+					for (const { one, own } of parts) {
+						one.setMatrixAt(i, isSeen ? new Matrix4().multiplyMatrices(where[i]!, own) : NOWHERE);
+						one.instanceMatrix.needsUpdate = true;
+					}
+				};
+				show(true);
+				things.push({ x, z, wide: sizeOf(model) * scale, show });
+			}
+		}),
 		...TRAIN.map(async (p) => {
 			// It moves, and shadows are drawn once.
-			for (const mesh of meshesOf(await place(p, train))) mesh.castShadow = false;
+			for (const mesh of meshesOf(await place({ ...p, y: 0 }, train))) mesh.castShadow = false;
 		}),
-		Promise.all(SETS[FIRST_SET].map((p) => place(p))).then((all) => (sets[FIRST_SET] = all)),
-		...(Object.keys(RESIDENTS) as Resident[]).map(async (name) => {
-			residents[name] = await place(RESIDENTS[name]);
-			things.push({ thing: residents[name], wide: 0.9 });
+		...NAMES.map(async (name) => {
+			residents[name] = await place(homeOf(plan, name));
+			const { x, z } = residents[name].position;
+			things.push({ x, z, wide: 0.9, show: (isSeen) => void (residents[name].visible = isSeen) });
 		}),
 		...CLOUDS.map(async ([kind, x, y, z, size]) => {
 			const cloud = (await load(`cloud-card-${kind}`))?.clone();
@@ -347,22 +283,24 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 			}
 			cloud.scale.setScalar(size);
 			cloud.position.set(x, y, z);
+			cloud.rotation.x = -0.6;
 			clouds.add(cloud);
 		}),
-		...PHOTOS.map(async ([right, y, turn], i) => {
+		...LAID.photos.photos!.map(async ([right, up, ahead], i) => {
 			const file = models.get(`photo-${i + 1}`);
 			const card = new Group();
-			const paper = new Mesh(new BoxGeometry(1.34, 1.02, 0.03), paint({ color: '#fffdf6' }));
+			const paper = new Mesh(new BoxGeometry(1.1, 0.84, 0.03), paint({ color: '#fffdf6' }));
 			paper.castShadow = true;
 			card.add(paper);
 			if (file) {
-				const picture = new Mesh(new PlaneGeometry(1.2, 0.8), new MeshBasicMaterial({ map: await pictureOf(file) }));
-				picture.position.set(0, 0.05, 0.02);
+				const picture = new Mesh(new PlaneGeometry(1, 0.67), new MeshBasicMaterial({ map: await pictureOf(file) }));
+				picture.position.set(0, 0.03, 0.02);
 				card.add(picture);
 			}
-			const { x, z } = atBoard('', right, 0.4);
-			card.position.set(x, height(BOARD.x, BOARD.z) + y, z);
-			card.rotation.set(0, (BOARD.turn * Math.PI) / 180, turn, 'YXZ');
+			const to = inGarden(plan, 'photos', { x: right, z: ahead, up });
+			card.position.set(to.x, height(to.x, to.z) + to.up, to.z);
+			card.rotation.set(-0.12, (to.turn * Math.PI) / 180, 0, 'YXZ');
+			card.scale.setScalar(to.scale);
 			scene.add(card);
 		})
 	]);
@@ -375,11 +313,11 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 	type Moves = { mixer: AnimationMixer; rest: AnimationAction; greeting: AnimationAction | null; acts: AnimationAction[]; now: AnimationAction | null; next: number };
 	/** `glance`: what is looked at for a while, unasked. */
 	type Alive = { name: Resident; body: Object3D; home: number; i: number; head: Head | null; moves?: Moves; glance: { to: Vector3 | null; until: number } };
-	const alive = (Object.keys(RESIDENTS) as Resident[]).flatMap((name, i): Alive[] => {
+	const alive = NAMES.flatMap((name, i): Alive[] => {
 		const body = residents[name].children[0];
-		if (!body || name === 'mirror') return [];
+		if (!body) return [];
 		const one: Alive = { name, body, home: residents[name].rotation.y, i, head: headOf(body), glance: { to: null, until: 2 + i * 1.3 } };
-		const idle = loadedClips.get(RESIDENTS[name].model)?.find((c) => c.name === 'idle');
+		const idle = loadedClips.get(name)?.find((c) => c.name === 'idle');
 		if (!idle) return [one];
 		const mixer = new AnimationMixer(body);
 		const rest = mixer.clipAction(idle).play();
@@ -399,7 +337,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		action.reset().play().crossFadeFrom(moves.rest, 0.3, false);
 	};
 	/** Whoever stands near, or the fire. */
-	const targets = () => [new Vector3(FIRE.x, 1.4, FIRE.z), ...alive.map(({ name }) => residents[name].position.clone().setY(1.5))];
+	const targets = () => [new Vector3(0, 1.4, 0), ...alive.map(({ name }) => residents[name].position.clone().setY(1.5))];
 	const toCamera = (name: Resident) => Math.atan2(camera.position.x - residents[name].position.x, camera.position.z - residents[name].position.z);
 	/** `passed` in seconds. The host turns to the camera, the others look at each other now and then. */
 	const gaze = (passed: number, now: number) => {
@@ -423,8 +361,23 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		}
 	};
 
+	for (const root of [train, clouds, ...Object.values(residents), ...(burning ? [burning.things] : [])]) root.traverse((o) => o.layers.set(MOVING));
+	burning?.light.layers.enableAll();
+
 	/** All is drawn into this first: the lines are found in the distances. */
-	const drawn = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(4, 4, FloatType) });
+	const colours = { type: UnsignedInt101111Type, format: RGBFormat } as const;
+	const drawn = new WebGLRenderTarget(4, 4, { ...colours, samples: 4, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
+	/** What stands still, as it was drawn last, with its distances. */
+	const kept = new WebGLRenderTarget(4, 4, { ...colours, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
+	const again = (from: WebGLRenderTarget) => new FullScreenQuad(new ShaderMaterial({ depthFunc: AlwaysDepth, uniforms: { picture: { value: from.texture }, depth: { value: from.depthTexture } }, vertexShader: COPY, fragmentShader: AGAIN }));
+	const [keep, bring] = [again(drawn), again(kept)];
+	/** From where `kept` was drawn, and whether something has changed there since. */
+	const keptFrom = { stand: new Matrix4(), lens: new Matrix4(), isStale: true };
+	let isShadeStale = true;
+	const stale = (shadows: boolean) => {
+		keptFrom.isStale = true;
+		isShadeStale ||= shadows;
+	};
 	const lines = new ShaderMaterial({
 		depthTest: false,
 		depthWrite: false,
@@ -442,6 +395,8 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 			const x = Math.max(1, Math.round(width * ratio));
 			const y = Math.max(1, Math.round(height * ratio));
 			drawn.setSize(x, y);
+			kept.setSize(x, y);
+			stale(false);
 			burning?.size(y);
 			// A line is as thick on every screen.
 			const thick = Math.max(1, y / 900);
@@ -449,7 +404,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		},
 		/** `time` in milliseconds: who lives here, the fire, the train and the clouds. After the camera has its place. */
 		drift(time: number): void {
-			train.position.y = STOP.y + 0.16 * Math.sin(time / 1500);
+			train.position.y = stop.up + 0.16 * Math.sin(time / 1500);
 			train.rotation.z = 0.006 * Math.sin(time / 2100 + 1);
 			clouds.position.x = Math.sin(time / 60_000) * 14;
 			burning?.burn(time / 1000, camera, fire.position);
@@ -486,18 +441,20 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		},
 		/** Takes away what stands between the camera at `eye` and the place that it looks at. Without `eye` all is there. */
 		clear(eye: Point | null, to: Point): void {
-			for (const { thing, wide } of things) {
-				thing.visible = true;
-				if (!eye) continue;
+			for (const { x, z, wide, show } of things) {
+				if (!eye) {
+					show(true);
+					continue;
+				}
 				const [ax, az] = [to[0] - eye[0], to[2] - eye[2]];
 				const long = Math.hypot(ax, az);
-				const [bx, bz] = [thing.position.x - eye[0], thing.position.z - eye[2]];
+				const [bx, bz] = [x - eye[0], z - eye[2]];
 				const along = (ax * bx + az * bz) / long;
 				const beside = Math.abs(ax * bz - az * bx) / long;
 				// The nearer to the camera, the less of the picture is left beside it.
-				thing.visible = along < -wide || along > long - 1.4 || beside > wide + 0.25 + 0.42 * Math.max(0, along);
+				show(along < -wide || along > long - 1.4 || beside > wide + 0.25 + 0.42 * Math.max(0, along));
 			}
-			renderer.shadowMap.needsUpdate = true;
+			stale(true);
 		},
 		/**
 		 * Brings what is seen from near: each shape finer, in the place of the one for the first view, and all that the
@@ -521,7 +478,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 						old.dispose();
 					}
 				for (const { name: who, moves } of alive) {
-					if (!moves || RESIDENTS[who].model !== name) continue;
+					if (!moves || who !== name) continue;
 					for (const clip of animations) {
 						if (clip.name === 'idle') continue;
 						const action = moves.mixer.clipAction(clip).setLoop(LoopRepeat, Math.max(1, Math.round(SHORT / clip.duration)));
@@ -532,21 +489,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 					if (moves.acts.length === 0 && moves.greeting) moves.acts.push(moves.greeting);
 				}
 			}
-			renderer.shadowMap.needsUpdate = true;
-		},
-		/** Puts this set into the garden, with the models of its own pack. False without them, or when it is no longer wanted. */
-		async furnish(id: SetId, pack: Pack | null, isWanted: () => boolean = () => true): Promise<boolean> {
-			if (pack && !packs.includes(pack)) packs.push(pack);
-			if (!sets[id]) {
-				if (!pack) return false;
-				const all = await Promise.all(SETS[id].map((p) => place(p)));
-				for (const thing of all) thing.visible = false;
-				sets[id] = all;
-			}
-			if (!isWanted() || isClosed) return false;
-			for (const [one, all] of Object.entries(sets)) for (const thing of all) thing.visible = one === id;
-			renderer.shadowMap.needsUpdate = true;
-			return true;
+			stale(true);
 		},
 		/**
 		 * All programs for the graphics card, begun at once and waited for together: one after another they take seconds.
@@ -583,9 +526,36 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 		},
 		/** Returns how many things were drawn. */
 		draw(): number {
+			const isMoving = !keptFrom.stand.equals(camera.matrixWorld) || !keptFrom.lens.equals(camera.projectionMatrix);
+			let calls = 0;
+			const render = (...layers: number[]) => {
+				camera.layers.disableAll();
+				for (const layer of layers) camera.layers.enable(layer);
+				renderer.render(scene, camera);
+				calls += renderer.info.render.calls;
+			};
 			renderer.setRenderTarget(drawn);
-			renderer.render(scene, camera);
-			const { calls } = renderer.info.render;
+			// Shadows are only drawn of what the camera may see.
+			if (isMoving || isShadeStale) {
+				renderer.shadowMap.needsUpdate ||= isShadeStale;
+				isShadeStale = false;
+				render(0, MOVING);
+				keptFrom.isStale = true;
+				keptFrom.stand.copy(camera.matrixWorld);
+				keptFrom.lens.copy(camera.projectionMatrix);
+			} else {
+				if (keptFrom.isStale) {
+					render(0);
+					renderer.setRenderTarget(kept);
+					keep.render(renderer);
+					renderer.setRenderTarget(drawn);
+					keptFrom.isStale = false;
+				} else bring.render(renderer);
+				// The rest is drawn over it, as near and far as it is.
+				renderer.autoClear = false;
+				render(MOVING);
+				renderer.autoClear = true;
+			}
 			renderer.setRenderTarget(null);
 			sheet.render(renderer);
 			return calls;
@@ -596,7 +566,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 				(geometry as BufferGeometry).dispose();
 				for (const one of [material].flat()) one.dispose();
 			}
-			drawn.dispose();
+			for (const one of [drawn, kept, keep, bring]) one.dispose();
 			sheet.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();
@@ -605,14 +575,13 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack) {
 }
 export type WaystationScene = Awaited<ReturnType<typeof buildScene>>;
 
-/** The game's own clouds, flat as there: kind, place of the lower edge, size. Only over the hills. */
+/** The game's own clouds, flat as there: kind, place of the lower edge, size. They lie behind the edge of the garden, below it. */
 const CLOUDS: [kind: number, x: number, y: number, z: number, size: number][] = [
-	[1, -92, -4, -225, 24],
-	[1, 82, -6, -235, 20],
-	[3, 14, 22, -240, 11]
+	[1, -24, -26, -52, 7],
+	[3, 2, -25, -56, 8],
+	[1, 27, -27, -50, 6],
+	[4, -8, -24, -60, 7]
 ];
-/** On the board: metres to the right of its middle, height, turn. */
-const PHOTOS: [right: number, y: number, turn: number][] = [[-0.95, 3.05, 0.05], [0.45, 3.15, -0.04], [-0.4, 1.75, -0.03]];
 
 async function pictureOf(file: Uint8Array<ArrayBuffer>, colours = true): Promise<Texture> {
 	const map = new Texture(await createImageBitmap(new Blob([file], { type: 'image/webp' }), { imageOrientation: 'flipY', ...(!colours && { colorSpaceConversion: 'none' }) }));
@@ -636,71 +605,103 @@ async function makeFire(models: Pack) {
 	const glow = new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, size: { value: 1 } }, vertexShader: SPARKS_RISE, fragmentShader: SPARKS_GLOW });
 	const sparks = new Points(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: count * 3 }, part)), 3)), glow);
 	sparks.frustumCulled = false;
-	const light = new PointLight('#ff9a3c', 1, 8, 1);
+	const light = new PointLight('#ff9a3c', 9, 8, 1);
 	light.position.set(0, 2.2, 0);
 	things.add(sparks, light);
 	return {
 		things,
+		light,
 		size: (high: number) => void (glow.uniforms.size!.value = high),
 		burn(time: number, { position }: PerspectiveCamera, at: Vector3): void {
 			for (const flame of flames) flame.rotation.y = Math.atan2(position.x - at.x, position.z - at.z);
 			material.uniforms.moved!.value = (time * how.speed) % 1;
 			glow.uniforms.time!.value = time;
-			light.intensity = 9 + 1.2 * Math.sin(time * 9) + Math.sin(time * 23);
 		}
 	};
 }
 
-function makeGround(): Mesh {
-	const [wide, deep] = [130, 90];
+type Ground = ReturnType<typeof groundOf>;
+/** What the ground is at each point: how high, and how far it is to what is paved and to a flower bed. */
+function groundOf(plan: PlanId) {
+	const height = heightIn(plan);
+	const paths = pathsIn(plan);
+	const { round } = PLANS[plan].fire;
+	const beds = (Object.keys(LAID) as PlaceId[]).flatMap((id) => LAID[id].beds.map(([x, z, wide, deep, ...colours]) => {
+		const { x: a, z: b, turn } = inGarden(plan, id, { x, z });
+		const { size } = PLANS[plan].places[id];
+		return { x: a, z: b, c: Math.cos((turn * Math.PI) / 180), s: Math.sin((turn * Math.PI) / 180), wide: wide * size, deep: deep * size, colours };
+	}));
+	/** Metres to the edge of what is paved, negative on it. */
+	const toWay = (x: number, z: number) => {
+		let least = Math.hypot(x, z) - round;
+		for (const path of paths)
+			for (let i = 1; i < path.length; i++) {
+				const [[ax, az], [bx, bz]] = [path[i - 1]!, path[i]!];
+				const [dx, dz] = [bx - ax, bz - az];
+				const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+				least = Math.min(least, Math.hypot(x - ax - dx * t, z - az - dz * t) - 0.78);
+			}
+		return least;
+	};
+	/** Metres to the edge of the nearest bed, roughly. */
+	const toBed = (x: number, z: number) => Math.min(...beds.map((b) => {
+		const [p, q] = [(x - b.x) * b.c - (z - b.z) * b.s, (x - b.x) * b.s + (z - b.z) * b.c];
+		return (Math.hypot(p / b.wide, q / b.deep) - 1) * Math.min(b.wide, b.deep);
+	}));
+	/** On the floor of a place, where no grass grows. */
+	const isFloor = (x: number, z: number) => (Object.keys(LAID) as PlaceId[]).some((id) => {
+		const { x: a, z: b, turn, size } = PLANS[plan].places[id];
+		const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+		const [p, q] = [((x - a) * c - (z - b) * s) / size, ((x - a) * s + (z - b) * c) / size];
+		return id === 'world' ? Math.hypot(p, q + 3.4) < 5 : Math.abs(p) < 4.1 && q > -2.9 && q < 1.7;
+	});
+	const [wide, front] = plan === 'wide' ? [27, 17] : [16, 26];
+	const back = PLANS[plan].edge - 3;
+	return { height, toWay, toBed, isFloor, beds, round, box: { left: -wide, wide: 2 * wide, back, deep: front - back } };
+}
+
+function makeGround(plan: PlanId, { height, toWay, toBed, round, box }: Ground): Mesh {
+	const [wide, deep] = [Math.round(box.wide / 0.5), Math.round(box.deep / 0.5)];
 	const positions: number[] = [];
-	for (let i = 0; i <= deep; i++) {
-		// Fine where the places are, coarse on the hills.
-		const z = 18 - 84 * (i / deep) ** 1.7;
+	for (let i = 0; i <= deep; i++)
 		for (let j = 0; j <= wide; j++) {
-			const x = ((2 * j) / wide - 1) * (24 + (18 - z) * 0.62);
+			const [x, z] = [box.left + (box.wide * j) / wide, box.back + (box.deep * i) / deep];
 			positions.push(x, height(x, z), z);
 		}
-	}
 	const faces: number[] = [];
 	for (let i = 0; i < deep; i++)
 		for (let j = 0; j < wide; j++) {
 			const a = i * (wide + 1) + j;
 			const b = a + wide + 1;
-			faces.push(a, a + 1, b, a + 1, b + 1, b);
+			faces.push(a, b, a + 1, a + 1, b, b + 1);
 		}
 	const geometry = new BufferGeometry();
 	geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
 	geometry.setIndex(faces);
 	geometry.computeVertexNormals();
+	// The distances, once for all points: the shader only looks them up.
+	const [across, down] = [Math.round(box.wide * 5), Math.round(box.deep * 5)];
+	const away = new Uint8Array(across * down * 4);
+	for (let i = 0; i < down; i++)
+		for (let j = 0; j < across; j++) {
+			const [x, z] = [box.left + (box.wide * (j + 0.5)) / across, box.back + (box.deep * (i + 0.5)) / down];
+			for (const [k, far] of [toWay(x, z), toBed(x, z)].entries()) away[(i * across + j) * 4 + k] = Math.min(255, Math.max(0, Math.round(128 + far * 60)));
+		}
+	const distances = new DataTexture(away, across, down);
+	distances.minFilter = distances.magFilter = LinearFilter;
+	distances.needsUpdate = true;
 	const material = paint({ side: DoubleSide });
 	material.onBeforeCompile = (shader) => {
+		Object.assign(shader.uniforms, { distances: { value: distances }, box: { value: new Vector4(box.left, box.back, box.wide, box.deep) }, edge: { value: round } });
 		shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 at;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat = position;');
 		shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${GROUND_TOOLS}`).replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_COLOUR}`);
 	};
-	const ground = new Mesh(geometry, material);
-	ground.receiveShadow = true;
-	return ground;
+	const mesh = new Mesh(geometry, material);
+	mesh.receiveShadow = true;
+	return mesh;
 }
 
-/** Round bushes on the hills, so that the grove goes on behind the trees. */
-function makeBushes(): InstancedMesh {
-	const spots = Array.from({ length: 170 }, () => {
-		const a = within(-0.25, Math.PI + 0.25);
-		const r = within(19, 50) ** 1;
-		return [Math.cos(a) * r * 1.15, -Math.sin(a) * r - 4] as const;
-	});
-	const bushes = new InstancedMesh(new IcosahedronGeometry(1, 2), paint(), spots.length);
-	const colours = ['#8fb35c', '#7fa653', '#a5bf66', '#b08bd0', '#7fa653', '#93b862'].map((c) => new Color(c));
-	for (const [i, [x, z]] of spots.entries()) {
-		const size = within(1, 2.1) * (1 + Math.hypot(x, z) / 60);
-		bushes.setMatrixAt(i, new Matrix4().compose(new Vector3(x, height(x, z) + size * 0.1, z), new Quaternion(), new Vector3(size * 1.25, size * 0.85, size)));
-		bushes.setColorAt(i, colours[i % colours.length]!);
-	}
-	return bushes;
-}
-
-function makePlants(): InstancedMesh[] {
+function makePlants(plan: PlanId, { height, toWay, toBed, isFloor, beds, box }: Ground): InstancedMesh[] {
 	const points: number[] = [];
 	for (let k = 0; k < 5; k++) {
 		const a = k * 1.26;
@@ -711,31 +712,31 @@ function makePlants(): InstancedMesh[] {
 	const tuft = new BufferGeometry();
 	tuft.setAttribute('position', new Float32BufferAttribute(points, 3));
 	tuft.setAttribute('normal', new BufferAttribute(new Float32Array(points.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-	const spots = (tries: number, most: number, wide: number, wanted: (x: number, z: number) => boolean) => {
-		const found: [number, number][] = [];
-		for (let i = 0; i < tries && found.length < most; i++) {
-			const a = within(0, Math.PI * 2);
-			const r = Math.sqrt(part()) * wide;
-			const [x, z] = [Math.cos(a) * r * 24, Math.sin(a) * r * 19 - 4];
-			if (isFree(x, z) && wanted(x, z)) found.push([x, z]);
-		}
-		return found;
-	};
-	const strew = (shape: BufferGeometry, material: Material, places: [number, number][], colours: string[], set: (x: number, z: number) => Matrix4) => {
-		const all = new InstancedMesh(shape, material, places.length);
-		for (const [i, [x, z]] of places.entries()) {
+	type Spot = { x: number; z: number; colour: string };
+	const strew = (shape: BufferGeometry, material: Material, spots: Spot[], set: (x: number, z: number) => Matrix4) => {
+		const all = new InstancedMesh(shape, material, spots.length);
+		for (const [i, { x, z, colour }] of spots.entries()) {
 			all.setMatrixAt(i, set(x, z));
-			all.setColorAt(i, new Color(colours[i % colours.length]!));
+			all.setColorAt(i, new Color(colour));
 		}
+		all.receiveShadow = true;
 		return all;
 	};
-	const turned = new Quaternion();
-	const grass = strew(tuft, paint({ side: DoubleSide }), spots(6000, 1100, 1, (x, z) => toWay(x, z) > 0.25 && noise(x * 0.6, z * 0.6) > 0.5), ['#7fb145', '#9cc655', '#7fb145', '#c3d768'], (x, z) =>
-		new Matrix4().compose(new Vector3(x, height(x, z) - 0.02, z), turned.setFromEuler(new Euler(0, within(0, 6), 0)), new Vector3(1, within(0.6, 1.25), 1).multiplyScalar(within(0.75, 1.15)))
+	const { edge } = PLANS[plan];
+	const wild = (tries: number, colours: string[], wanted: (x: number, z: number) => boolean): Spot[] =>
+		Array.from({ length: tries }, (_, i) => ({ x: box.left + part() * box.wide, z: edge + 1 + part() * (box.deep - 4), colour: colours[i % colours.length]! })).filter(({ x, z }) => !isFloor(x, z) && toWay(x, z) > 0.3 && toBed(x, z) > 0.1 && wanted(x, z));
+	const planted = beds.flatMap(({ x, z, c, s, wide, deep, colours }) =>
+		Array.from({ length: Math.round(wide * deep * 42) }, (_, i): Spot => {
+			const [a, r] = [part() * 6.283, Math.sqrt(part()) * 0.92];
+			const [p, q] = [Math.cos(a) * r * wide, Math.sin(a) * r * deep];
+			return { x: x + p * c + q * s, z: z + q * c - p * s, colour: colours[Math.floor(noise(p * 1.4 + 9, q * 2) * 1.6 * colours.length + i * 0.001) % colours.length]! };
+		})
 	);
-	grass.receiveShadow = true;
-	const flowers = strew(new IcosahedronGeometry(0.075, 1), paint(), spots(1500, 420, 0.95, (x, z) => toWay(x, z) > 0.4 && noise(x * 0.33 + 30, z * 0.33) > 0.54), ['#ffffff', '#ffd94f', '#ff9ec2', '#ffffff', '#c7a7ff'], (x, z) =>
-		new Matrix4().compose(new Vector3(x, height(x, z) + within(0.2, 0.34), z), new Quaternion(), new Vector3(1, 0.7, 1).multiplyScalar(within(0.8, 1.4)))
+	const turned = new Quaternion();
+	const blade = (x: number, z: number) => new Matrix4().compose(new Vector3(x, height(x, z) - 0.02, z), turned.setFromEuler(new Euler(0, within(0, 6), 0)), new Vector3(1, within(0.6, 1.25), 1).multiplyScalar(within(0.75, 1.15)));
+	const grass = strew(tuft, paint({ side: DoubleSide }), [...wild(2600, ['#7fb145', '#9cc655', '#7fb145', '#c3d768'], (x, z) => noise(x * 0.6, z * 0.6) > 0.52), ...planted.map((spot) => ({ ...spot, colour: '#5f9a3c' }))], blade);
+	const flowers = strew(new IcosahedronGeometry(0.1, 1), paint(), [...wild(700, ['#ffffff', '#ffd94f', '#ffffff'], (x, z) => noise(x * 0.33 + 30, z * 0.33) > 0.6), ...planted], (x, z) =>
+		new Matrix4().compose(new Vector3(x, height(x, z) + within(0.24, 0.4), z), new Quaternion(), new Vector3(1, 0.7, 1).multiplyScalar(within(0.8, 1.4)))
 	);
 	return [grass, flowers];
 }

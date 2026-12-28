@@ -35,18 +35,12 @@ const en = {
 	chooseLanguage: 'Choose a language',
 	home: 'Home',
 	waystation: {
-		hello: 'Where your journey opens wider.',
-		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
 		places: 'Places of the Waystation',
-		quick: 'All places in a row',
 		menu: 'All pages',
 		menuShort: 'Menu',
-		back: 'Back to the island',
+		back: 'Back to the plaza',
 		own: 'Written for this site from the texts of the game',
-		others: 'Other questions',
-		sets: 'Sets of furniture',
-		setBefore: 'Previous set',
-		setNext: 'Next set'
+		others: 'Other questions'
 	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
@@ -448,18 +442,12 @@ const ja: Messages = {
 	chooseLanguage: '言語を選ぶ',
 	home: 'ホーム',
 	waystation: {
-		hello: 'あなたの旅が、もっと広がる場所。',
-		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
 		places: 'ウェイステーションの行き先',
-		quick: '行き先の一覧',
 		menu: 'すべてのページ',
 		menuShort: 'メニュー',
-		back: '島にもどる',
+		back: '広場にもどる',
 		own: 'ゲームの文章をもとにした、このサイトの解説',
-		others: 'ほかの質問',
-		sets: '家具のセット',
-		setBefore: '前のセット',
-		setNext: '次のセット'
+		others: 'ほかの質問'
 	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',

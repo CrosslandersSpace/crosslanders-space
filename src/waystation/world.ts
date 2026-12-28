@@ -1,22 +1,7 @@
 import { unpack } from '../lib/waystation/pack.ts';
-import type { PlaceId } from '../lib/waystation/places.ts';
-import type { SetId } from '../lib/waystation/sets.ts';
-import { onWindow, SHAPE, standFor, VIEWS, type Point } from '../lib/waystation/views.ts';
-import { kept } from '../viewer/files.ts';
-import { buildScene, type Resident, type WaystationScene } from './scene.ts';
-
-export type ViewName = PlaceId | 'home';
-/** Who speaks there. */
-export const HOST: Record<PlaceId, Resident> = {
-	world: 'eudora',
-	start: 'nibbit',
-	items: 'candlewic',
-	furniture: 'housebear',
-	fashion: 'clothingbear',
-	photos: 'painterbear',
-	questions: 'marj',
-	songs: 'djbear'
-};
+import type { PlanId } from '../lib/waystation/garden.ts';
+import { HOST, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
+import { buildScene } from './scene.ts';
 
 const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const FRAME = 1000 / 30;
@@ -31,8 +16,6 @@ export type World = {
 	fly(to: ViewName, milliseconds: number): void;
 	/** Loads what is seen from near, and what the residents do then. */
 	complete(file: string): Promise<void>;
-	/** Puts this set of furniture into the garden, and loads it when it is asked for the first time. Of several wishes the last one counts. False: another one came, or it did not. */
-	furnish(set: SetId, file: string | null): Promise<boolean>;
 	close(): void;
 };
 
@@ -50,16 +33,15 @@ const READY = 3;
  * Draws over the still, in the same frame: `picture` is the box of the whole picture, `frame` the window onto it, which
  * the reader can move sideways. `onSlow`: this device draws too slowly even with fewer points.
  */
-async function open({ canvas, picture, frame, file, onSlow }: {
+async function open({ canvas, picture, frame, file, plan, onSlow }: {
 	canvas: HTMLCanvasElement;
 	picture: HTMLElement;
 	frame: HTMLElement;
 	file: string;
+	plan: PlanId;
 	onSlow: () => void;
 }): Promise<World> {
-	const packs = new Map<string, ReturnType<typeof fetchPack>>();
-	let wanted = 0;
-	const scene = await buildScene(canvas, await fetchPack(file));
+	const scene = await buildScene(canvas, await fetchPack(file), plan);
 
 	let ratio = Math.min(devicePixelRatio || 1, 2);
 	/** Where the camera stands, what it looks at, and where the window lies on the whole picture. */
@@ -80,14 +62,13 @@ async function open({ canvas, picture, frame, file, onSlow }: {
 		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, ratio);
 	};
 	const standOf = (name: ViewName): Stand => {
-		const framing = VIEWS[name];
+		const framing = viewOf(plan, name);
 		if (name === 'home') {
 			const [seen, whole] = [frame.getBoundingClientRect(), picture.getBoundingClientRect()];
-			return { stand: standFor(framing), at: framing.at, left: seen.left - whole.left, top: seen.top - whole.top };
+			return { stand: standFor(framing, SHAPE[plan]), at: framing.at, left: seen.left - whole.left, top: seen.top - whole.top };
 		}
 		const seen = { wide: box.seenWide / box.wide, high: box.seenHigh / box.high };
-		const near = onWindow(framing, box.seenHigh > box.seenWide);
-		return { stand: standFor(near, seen), at: near.at, left: (box.wide - box.seenWide) / 2, top: (box.high - box.seenHigh) / 2 };
+		return { stand: standFor(framing, SHAPE[plan], seen), at: framing.at, left: (box.wide - box.seenWide) / 2, top: (box.high - box.seenHigh) / 2 };
 	};
 	const aim = (time: number) => {
 		const to = standOf(view);
@@ -99,7 +80,7 @@ async function open({ canvas, picture, frame, file, onSlow }: {
 		const { camera } = scene;
 		camera.position.set(...now.stand);
 		camera.lookAt(...now.at);
-		camera.aspect = SHAPE;
+		camera.aspect = SHAPE[plan];
 		camera.setViewOffset(box.wide, box.high, now.left, now.top, box.seenWide, box.seenHigh);
 		camera.updateMatrixWorld();
 	};
@@ -164,16 +145,7 @@ async function open({ canvas, picture, frame, file, onSlow }: {
 			scene.meet(to === 'home' ? null : HOST[to]);
 		},
 		complete: async (path) => scene.complete(await fetchPack(path, 'low')),
-		async furnish(set, path) {
-			const mine = ++wanted;
-			try {
-				return await scene.furnish(set, path ? await kept(packs, path, () => fetchPack(path)) : null, () => mine === wanted);
-			} catch {
-				return false;
-			}
-		},
 		close() {
-			wanted++;
 			cancelAnimationFrame(asked);
 			document.removeEventListener('visibilitychange', run);
 			sized.disconnect();

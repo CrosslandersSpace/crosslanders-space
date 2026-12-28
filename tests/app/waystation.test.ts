@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { resolveView, VIEWS as PAGES } from '../../src/lib/contracts/views.ts';
+import { PLANS } from '../../src/lib/waystation/garden.ts';
 import { pack, unpack } from '../../src/lib/waystation/pack.ts';
 import { PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
 import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
-import { placeInPicture, SIGNS, VIEWS } from '../../src/lib/waystation/views.ts';
+import { placeInPicture, signOf, viewOf } from '../../src/lib/waystation/views.ts';
 
 const page = readFileSync(new URL('../../src/routes/[locale]/+page.svelte', import.meta.url), 'utf8');
 
@@ -13,7 +14,7 @@ describe('the island', () => {
 		for (const { path } of PLACES) expect(resolveView(path.split('?')[0]!)?.view, path).toBeTruthy();
 		expect(new Set(PLACES.map((p) => p.id)).size).toBe(PLACES.length);
 		expect(new Set(PLACES.map((p) => p.path)).size).toBe(PLACES.length);
-		expect(Object.keys(VIEWS).sort()).toEqual(['home', ...PLACES.map((p) => p.id)].sort());
+		for (const { places } of Object.values(PLANS)) expect(Object.keys(places).sort()).toEqual(PLACES.map((p) => p.id).sort());
 	});
 	it('calls the world and the first steps the same at the entrance and on their page', () => {
 		for (const id of ['world', 'start'] as const) {
@@ -35,15 +36,16 @@ describe('the island', () => {
 		}
 	});
 	it('stands behind every page', () => {
-		for (const { id } of PAGES) expect(VIEWS).toHaveProperty(placeBehind(id, false));
+		for (const { id } of PAGES) expect(viewOf('wide', placeBehind(id, false)).high).toBeGreaterThan(0);
 		expect(placeBehind(null, false)).toBe('home');
 		expect(placeBehind(resolveView('items')!.view.id, true)).toBe('songs');
 		expect(placeBehind(resolveView('items')!.view.id, false)).toBe('items');
 	});
-	it('has each sign where its place is in the picture', () => {
+	it.each([['wide', /./], ['high', /@media \(max-aspect-ratio: 1\/1\) \{/]] as const)('has each sign where its place is in the picture: %s', (plan, begins) => {
+		const rules = page.slice(page.search(/<style>/)).slice(page.slice(page.search(/<style>/)).search(begins));
 		for (const { id } of PLACES) {
-			const { left, top } = placeInPicture(SIGNS[id]);
-			const written = new RegExp(`\\t\\.${id} \\{\\s*left: ([\\d.]+)%;\\s*top: ([\\d.]+)%;`).exec(page);
+			const { left, top } = placeInPicture(signOf(plan, id), plan);
+			const written = new RegExp(`\\t\\.${id} \\{\\s*left: ([\\d.]+)%;\\s*top: ([\\d.]+)%;`).exec(rules);
 			expect(written, id).not.toBeNull();
 			expect(Number(written![1]), id).toBeCloseTo(left, 1);
 			expect(Number(written![2]), id).toBeCloseTo(top, 1);

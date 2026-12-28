@@ -1,70 +1,68 @@
+import { heightIn, HOST, inGarden, LAID, type PlanId, PLANS } from './garden.ts';
 import type { PlaceId } from './places.ts';
 
 export type Point = readonly [x: number, y: number, z: number];
 /** `at`: what is looked at. `from`: from which side. `wide`, `high`: the metres that have to fit. */
-export type Framing = { at: Point; from: Point; wide: number; high: number; /** On a high window: what is looked at there instead. */ narrow?: Point };
-/** Degrees from the lower to the upper edge of the whole picture. */
-export const FIELD = 30;
-/** The whole picture is as wide as this, times its height. */
-export const SHAPE = 16 / 9;
+export type Framing = { at: Point; from: Point; wide: number; high: number };
+export type ViewName = PlaceId | 'home';
+/** Degrees from the lower to the upper edge of the whole picture. Narrow, so that what is at the back stays large. */
+export const FIELD = 22;
+/** The whole picture is as wide as this, times its height. A window of another shape cuts it. */
+export const SHAPE: Record<PlanId, number> = { wide: 1.95, high: 0.53 };
 /** Of the height of the window from its upper edge: where the eyes are of whoever speaks. The words lie below. */
-export const EYES = { wide: 0.3, narrow: { talk: 0.26, menu: 0.22 } } as const;
-/**
- * Near to somebody. `eyes`: their height; `side`: the camera stands so far to the right of the one who looks to the
- * front, for one metre before; `high`: metres from the lower to the upper edge. Somebody at a place with panels at both
- * sides stands a little to the left, and the middle is free for a thing.
- */
-function near([x, eyes, z]: Point, side: number, high: number, kind: 'talk' | 'menu'): Framing {
-	const from: Point = [side, 0.1, 1];
-	const [rx, , rz] = unit(cross([-from[0], 0, -from[2]], [0, 1, 0]));
-	const shift = kind === 'menu' ? 0.12 * high * SHAPE : 0;
-	const at = (share: number, aside: number): Point => [x + rx * aside, eyes - (0.5 - share) * high, z + rz * aside];
-	return { at: at(EYES.wide, shift), from, wide: high, high, narrow: at(EYES.narrow[kind], 0) };
-}
-export const VIEWS: Record<PlaceId | 'home', Framing> = {
-	home: { at: [0, 3.3, -3], from: [0, 0.2, 1], wide: 33, high: 14.5 },
-	world: near([-2, 1.9, -8], 0.12, 4.6, 'talk'),
-	start: near([3.4, 1.5, 6], -0.25, 4, 'talk'),
-	items: near([-9.3, 2, -5.6], 0.75, 4.8, 'menu'),
-	furniture: near([-10.4, 1.5, 3.2], 0.5, 5, 'menu'),
-	fashion: near([-7.8, 1.7, 6.7], 0.4, 4.4, 'menu'),
-	photos: near([10.4, 1.7, -0.9], -0.6, 4.6, 'talk'),
-	questions: near([9.4, 1.8, 3.9], -0.6, 4.4, 'talk'),
-	songs: near([7.9, 1.7, -5.6], -0.6, 4.6, 'menu')
-};
-/** The same place on a window that is higher than wide. */
-export const onWindow = (view: Framing, isHigh: boolean): Framing => (isHigh && view.narrow ? { ...view, at: view.narrow, wide: view.high * 0.45 } : view);
-/** Where the name of each place hangs. */
-export const SIGNS: Record<PlaceId, Point> = {
-	world: [-2, 3.7, -8],
-	start: [3.9, 2.9, 6],
-	items: [-10.6, 4.2, -7],
-	furniture: [-12.6, 3, 1.6],
-	fashion: [-8.4, 3, 6.7],
-	photos: [12, 5, -1.6],
-	questions: [10.4, 3.1, 4.4],
-	songs: [8.8, 3.2, -6]
-};
+export const EYES = { wide: 0.3, high: { talk: 0.26, menu: 0.22 } } as const;
+/** Places with panels at both sides. At the other ones the words lie below. */
+const MENU: readonly PlaceId[] = ['items', 'furniture', 'fashion', 'songs'];
 
 const slope = Math.tan((FIELD * Math.PI) / 360);
+const HOME: Record<PlanId, Framing> = {
+	wide: { at: [0, 1.1, -0.6], from: [0, 0.8, 1], wide: 35.5, high: 18.2 },
+	high: { at: [0, 0.9, -1.8], from: [0, 0.9, 1], wide: 16, high: 30 }
+};
+/** Metres from the lower to the upper edge near somebody. */
+const NEAR = 4.6;
+/** Near to the resident of a place, a little from the side. With two panels the resident stands left of the middle, which is free for a thing. */
+function near(plan: PlanId, id: PlaceId): Framing {
+	const { host, eyes } = LAID[id];
+	const spot = inGarden(plan, id, host);
+	const isMenu = MENU.includes(id);
+	const high = NEAR * PLANS[plan].places[id].size;
+	const turn = ((PLANS[plan].places[id].turn + (isMenu ? 14 : 4)) * Math.PI) / 180;
+	const from: Point = [Math.sin(turn), 0.16, Math.cos(turn)];
+	const share = plan === 'high' ? EYES.high[isMenu ? 'menu' : 'talk'] : EYES.wide;
+	const aside = plan === 'wide' && isMenu ? 0.12 * high * SHAPE.wide : 0;
+	const y = heightIn(plan)(spot.x, spot.z) + eyes * PLANS[plan].places[id].size;
+	return { at: [spot.x + Math.cos(turn) * aside, y - (0.5 - share) * high, spot.z - Math.sin(turn) * aside], from, wide: plan === 'high' ? high * SHAPE.high : high, high };
+}
+export const viewOf = (plan: PlanId, name: ViewName): Framing => (name === 'home' ? HOME[plan] : near(plan, name));
+/** Where the name of a place hangs. */
+export function signOf(plan: PlanId, id: PlaceId): Point {
+	const [x, up, z] = LAID[id].sign;
+	const to = inGarden(plan, id, { x, z, up });
+	const { x: a, z: b } = PLANS[plan].places[id];
+	return [to.x, heightIn(plan)(a, b) + to.up, to.z];
+}
+export { HOST };
+
 /**
  * Where the camera stands so that a view fits. `seen`: the part of the whole picture that the window shows, 1 for all of it.
  */
-export function standFor({ at, from, wide, high }: Framing, seen: { wide: number; high: number } = { wide: 1, high: 1 }): Point {
-	const away = Math.max(high / 2 / slope / seen.high, wide / 2 / slope / SHAPE / seen.wide);
+export function standFor({ at, from, wide, high }: Framing, shape: number, seen: { wide: number; high: number } = { wide: 1, high: 1 }): Point {
+	const away = Math.max(high / 2 / slope / seen.high, wide / 2 / slope / shape / seen.wide);
 	const long = Math.hypot(...from);
 	return [at[0] + (from[0] / long) * away, at[1] + (from[1] / long) * away, at[2] + (from[2] / long) * away];
 }
 
-/** In percent of the whole picture from its left and upper edge. */
-export function placeInPicture(point: Point, view: Framing = VIEWS.home): { left: number; top: number } {
-	const eye = standFor(view);
+/** In percent of the whole first picture from its left and upper edge. */
+export function placeInPicture(point: Point, plan: PlanId): { left: number; top: number } {
+	const view = HOME[plan];
+	const eye = standFor(view, SHAPE[plan]);
 	const ahead = unit(minus(view.at, eye));
 	const right = unit(cross(ahead, [0, 1, 0]));
 	const up = cross(right, ahead);
 	const to = minus(point, eye);
 	const far = dot(to, ahead) * slope;
-	return { left: 50 + (50 * dot(to, right)) / far / SHAPE, top: 50 - (50 * dot(to, up)) / far };
+	return { left: 50 + (50 * dot(to, right)) / far / SHAPE[plan], top: 50 - (50 * dot(to, up)) / far };
 }
 function minus(a: Point, b: Point): Point {
 	return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

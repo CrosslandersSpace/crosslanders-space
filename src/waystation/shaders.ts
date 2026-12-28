@@ -36,12 +36,11 @@ float cloudy(vec2 p) {
 	f = f * f * (3. - 2. * f);
 	return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
 }
-float way(vec2 p) {
-	float across = abs(p.x) > 6. ? abs(p.y - (1.4 + .9 * sin(p.x * .28))) - .95 : 9.;
-	float front = p.y > 5. ? abs(p.x - .8 * sin(p.y * .5)) - 1.2 : 9.;
-	float back = p.y < 0. && p.y > -13. ? abs(p.x) - 1.7 : 9.;
-	return min(min(across, front), min(back, length(p) - 8.6));
-}`;
+uniform sampler2D distances;
+uniform vec4 box;
+uniform float edge;
+/** Metres to what is paved, and to a flower bed. */
+vec2 away(vec2 p) { return (texture2D(distances, (p - box.xy) / box.zw).rg * 255. - 128.) / 60.; }`;
 /** Flat patches with clear edges: two greens beside the first, a dark hem, rings of slabs with moss between them, and earth with single slabs on the paths. */
 export const GROUND_COLOUR = `{
 	vec2 p = at.xz;
@@ -52,9 +51,10 @@ export const GROUND_COLOUR = `{
 	grass = mix(grass, vec3(.400, .550, .128), smoothstep(.60 - w * .4, .60 + w * .4, a));
 	grass = mix(grass, vec3(.215, .386, .088), smoothstep(.64 - w * .4, .64 + w * .4, b));
 	float r = length(p) + .1 * (cloudy(p * 1.1 + 5.) - .5);
-	float d = way(p) + .5 * (cloudy(p * 1.7) - .5) + .16 * (cloudy(p * 5.) - .5);
+	vec2 far = away(p);
+	float d = far.x + .5 * (cloudy(p * 1.7) - .5) + .16 * (cloudy(p * 5.) - .5);
 	vec3 floored;
-	if (r < 8.9) {
+	if (r < edge + .3) {
 		float ring = floor(r / 1.3);
 		float many = max(5., floor(6.28318 * (ring + .5) * 1.3 / 1.75));
 		float around = fract(atan(p.y, p.x) / 6.28318 + dice(vec2(ring, 2.))) * many;
@@ -75,6 +75,8 @@ export const GROUND_COLOUR = `{
 		if (dice(id) > .4) floored = mix(floored, vec3(.68, .66, .55) * (.95 + .1 * dice(id + 3.)), smoothstep(w * .7, -w * .7, slab));
 	}
 	vec3 colour = mix(grass, vec3(.175, .32, .075), smoothstep(.17 + w * .6, .17 - w * .6, d));
+	float bed = far.y + .12 * (cloudy(p * 3.) - .5);
+	colour = mix(colour, mix(vec3(.46, .44, .38), vec3(.16, .10, .06), smoothstep(-.06 + w * .5, -.06 - w * .5, bed)), smoothstep(.07 + w * .5, .07 - w * .5, bed));
 	diffuseColor.rgb = mix(colour, floored, smoothstep(.09 + w * .6, .09 - w * .6, d));
 }`;
 
@@ -82,6 +84,13 @@ export const COPY = `varying vec2 place;
 void main() {
 	place = uv;
 	gl_Position = vec4(position.xy, 0., 1.);
+}`;
+/** The same picture with the same distances. */
+export const AGAIN = `uniform sampler2D picture, depth;
+varying vec2 place;
+void main() {
+	gl_FragColor = vec4(texture2D(picture, place).rgb, 1.);
+	gl_FragDepth = texture2D(depth, place).r;
 }`;
 /** Thin lines where a surface ends or folds. One divided by the distance is straight on every flat face, so only edges have a second difference. */
 export const LINES = `uniform sampler2D picture, depth;

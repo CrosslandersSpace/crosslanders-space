@@ -122,7 +122,6 @@ async function make() {
 		lines.push({ about: { type: 'avatar', id: part }, use: 'model', ...(await keep(bytes, 'model/gltf-binary')), ...measures, dye: [], skin: 0, skeleton: poses[0]!.file, covers: [part], differs: [] });
 	}
 	// A set of furniture that is not made either: its places stay empty.
-	lines.push({ about: { type: 'waystation', id: 'witch' }, use: 'set', ...(await packed(new Map())) });
 	return { index: indexOf(lines, (ref) => labelsOfDye(sample.entities, ref)).index, files };
 }
 let made: ReturnType<typeof make> | undefined;
