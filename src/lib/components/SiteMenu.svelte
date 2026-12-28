@@ -1,0 +1,25 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Locale } from '../contracts/locales.ts';
+	import { AXES, VIEWS } from '../contracts/views.ts';
+	import type { Messages } from '../messages.ts';
+
+	/** All pages in one place, whatever stands on the island. It opens without a script. */
+	let { locale, language, m, here }: { locale: Locale; language: 'en' | 'ja'; m: Messages; here: string } = $props();
+</script>
+
+<details class="menu">
+	<summary>{m.waystation.menu}</summary>
+	<div>
+		{#each AXES as axis (axis)}
+			<nav aria-labelledby="menu-{axis}">
+				<p id="menu-{axis}">{m.axes[axis]}</p>
+				<ul>
+					{#each VIEWS.filter((v) => v.axis === axis && v.entityId !== 'required') as view (view.id)}
+						<li><a href={resolve('/[locale]/[...path]', { locale, path: view.path })} aria-current={here === view.path ? 'page' : undefined}>{view.title[language]}</a></li>
+					{/each}
+				</ul>
+			</nav>
+		{/each}
+	</div>
+</details>

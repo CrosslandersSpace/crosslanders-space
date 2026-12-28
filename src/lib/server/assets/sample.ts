@@ -1,6 +1,7 @@
 import { indexOf, placeOfFile, type AnyLine, type Media } from '../../contracts/assets.ts';
 import { labelsOfDye } from '../../models/labels.ts';
 import { model, pose, strip, type Block } from '../../models/make.ts';
+import { pack } from '../../waystation/pack.ts';
 import type { Instrument, Score } from '../../contracts/songs.ts';
 import { sample } from '../read-model/sample.ts';
 import { SAMPLE_SOUNDS } from './sample-sounds.ts';
@@ -101,6 +102,9 @@ async function make() {
 		{ about: { type: 'item', id: '1' }, use: 'instrument', ...(await keep(written(PIPE), 'application/json')), beat: false, first: ['melody', 'bass'], sounds: [] },
 		{ about: { type: 'item', id: '2' }, use: 'instrument', ...(await keep(written(STROKES), 'application/json')), beat: true, first: ['rhythm'], sounds: [{ file: sounds.file, bytes: sounds.bytes }] }
 	);
+	// The island without any thing on it.
+	const empty = await new Response(new Blob([new Uint8Array(pack(new Map()))]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+	lines.push({ about: { type: 'waystation', id: 'home' }, use: 'scenery', ...(await keep(new Uint8Array(empty), 'application/gzip')) });
 	const bend = { rest: 0, stand: 3, walk: 14 };
 	const poses = await Promise.all(
 		Object.entries(bend).map(async ([id, turn]) => ({ about: { type: 'avatar', id }, use: 'pose', ...(await keep(pose(JOINTS.map((up) => ({ up, turn }))), 'model/gltf-binary')) }) as const)

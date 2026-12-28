@@ -24,6 +24,7 @@ const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((
 /** What a page looks like at the moment: everything that a reader could not see, tell apart or hit. */
 const LOOK = `((least) => {
 	const bad = [];
+	// The island is wider than a phone, and a finger moves it. Its places are below it once more, and those have to fit.
 	const say = (what, e) => bad.push(what + ': ' + (e.outerHTML ?? '').slice(0, 110));
 	const wide = document.documentElement.clientWidth;
 	if (document.documentElement.scrollWidth > wide) bad.push('the page scrolls sideways: ' + document.documentElement.scrollWidth);
@@ -34,7 +35,7 @@ const LOOK = `((least) => {
 	let seen = 0;
 	for (let text; (text = texts.nextNode()); ) {
 		const e = text.parentElement;
-		if (!text.data.trim() || !e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, .raw')) continue;
+		if (!text.data.trim() || !e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, .raw, [data-part="frame"]')) continue;
 		seen++;
 		const drawing = e.closest('svg');
 		const style = getComputedStyle(e);
@@ -55,7 +56,7 @@ const LOOK = `((least) => {
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
 	for (const e of document.querySelectorAll('body *')) {
-		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.matches('.drawing, .skip, .raw, input, select')) continue;
+		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
 	}
 	return bad;
@@ -79,13 +80,13 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
 	/** The script has started: the records and the boards, each if the page has them, show what needs it. */
 	const started = `(() => { const there = ['[data-records]', '[data-boards]'].filter((area) => document.querySelector(area)); return there.length > 0 && there.every((area) => document.querySelector(area + ' [data-when="on"]:not([hidden])')); })()`;
-	const settled = () => tab.until(`!document.querySelector('script[type=module]') || ${started}`);
+	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
 		await settled();
 	};
 
-	it.each(ADDRESSES)('%s can be read and used on the smallest phone, in light and dark, with large letters, and with everything open', async (address) => {
+	it.each(ADDRESSES)('%s can be read and used on the smallest phone, whatever colours the device is set to, with large letters, and with everything open', async (address) => {
 		await screen(320);
 		await media(['prefers-color-scheme', 'light']);
 		await open(address);

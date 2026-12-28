@@ -30,10 +30,13 @@
 	action="{resolve('/[locale]/search', { locale })}#found"
 	method="get"
 >
-	<label for="site-search">{compact ? m.search.site : m.search.text}</label>
+	<!-- In the header its words are in the field already; `aria-label` says them where the label is not shown. -->
+	<label for="site-search" hidden={compact}>{compact ? m.search.site : m.search.text}</label>
 	<input
 		id="site-search"
 		type="search"
+		aria-label={compact ? m.search.site : undefined}
+		placeholder={compact ? m.search.site : undefined}
 		name="q"
 		value={conditions.text}
 		maxlength={MAX_TEXT}

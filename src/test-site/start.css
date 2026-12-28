@@ -1,6 +1,8 @@
 :root {
-	color-scheme: light dark;
-	font-family: system-ui, sans-serif;
+	color-scheme: light;
+	font-family: 'Hiragino Maru Gothic ProN', ui-rounded, 'Zen Maru Gothic', 'BIZ UDPGothic', system-ui, sans-serif;
+	color: #26364a;
+	background: linear-gradient(#7accf8, #d9f4fb) fixed;
 	line-height: 1.6;
 }
 body {

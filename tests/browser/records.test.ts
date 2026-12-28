@@ -758,7 +758,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
 	}, PATIENCE);
 
-	it('can be read in light and in dark', async () => {
+	it('can be read, and look the same on a device set to dark', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/1');
 		const colours = async (value: string) => {
@@ -774,7 +774,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		};
 		const [light, dark] = [await colours('light'), await colours('dark')];
 		expect([light.low, dark.low]).toEqual([[], []]);
-		expect(light.page).not.toBe(dark.page);
+		expect(light.page).toBe(dark.page);
 	}, PATIENCE);
 
 	it('are not possible without JavaScript or without storage, and the page says why and works', async () => {
