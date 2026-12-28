@@ -4,12 +4,12 @@ import type { Box } from '../lib/models/footprint.ts';
 const COLOUR = 0x17598f;
 
 /** Thin lines among the things: clear where they are in front, and faint through what hides them. They have no light and no shadow. */
-export function openMarks() {
+export function openMarks(colour = COLOUR) {
 	const scene = new Scene();
 	const bar = new BoxGeometry(1, 1, 1);
 	const materials = [
-		new MeshBasicMaterial({ color: COLOUR, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }),
-		new MeshBasicMaterial({ color: COLOUR, transparent: true, opacity: 0.9, depthWrite: false })
+		new MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }),
+		new MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.9, depthWrite: false })
 	];
 	let lines: Box[] = [];
 	let meshes: InstancedMesh[] = [];

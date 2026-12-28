@@ -1,4 +1,5 @@
 import type { SongPart } from './contracts/songs.ts';
+import { statesEn, statesJa } from './messages-states.ts';
 
 /** Songs and their player. The words of the player are all in the page; the script only shows them. */
 export const songsEn = {
@@ -42,12 +43,32 @@ export const songsEn = {
 	prefers: 'Parts of a song that this instrument plays',
 	prefersNote: 'It takes the first of these that the song has.',
 	/** The list. */
-	list: 'Songs to play',
-	find: 'All songs: listen, price and length',
-	listNote: 'From the game files. The order is by name and is none of the game.',
-	count: (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`,
-	canHear: 'can be heard here',
-	noneHere: 'There are no songs in this data.'
+	list: 'Listen to songs',
+	find: 'Listen to songs, with prices',
+	lead: 'Press a song to hear it before you buy it.',
+	search: 'Name of a song',
+	found: (n: string) => `Songs: ${n}`,
+	nothing: 'No song has this in its name.',
+	playSong: 'Play: {song}',
+	pauseSong: 'Pause: {song}',
+	player: 'Player',
+	fine: 'Speed, parts and instruments',
+	lengthWord: 'Length:',
+	silentShort: 'not here yet',
+	sold: 'For sale',
+	notSold: 'Got in other ways',
+	orElse: 'Or',
+	priceUnknown: 'price not confirmed',
+	listOff: 'Listening here needs JavaScript. Everything else works without it.',
+	sure: 'How sure is this?',
+	sellerMissing: 'Where no seller stands, the game data does not say who sells the song.',
+	listNote: 'All is from the game files, not seen in the game. The order is by name and is none of the game.',
+	noneHere: 'There are no songs in this data.',
+	/** At the place on the island. */
+	wayUnknown: `how to get it: ${statesEn.notStated}`,
+	priceThere: 'price: see its page',
+	shelfLoading: 'Getting the songs…',
+	shelfFailed: 'The songs could not be loaded. The page of all songs may still work.'
 };
 export type SongMessages = typeof songsEn;
 export const songsJa: SongMessages = {
@@ -86,10 +107,29 @@ export const songsJa: SongMessages = {
 	more: '入手方法の詳細',
 	prefers: 'この楽器が演奏する曲のパート',
 	prefersNote: 'この順で、曲にある最初のパートを演奏します。',
-	list: '演奏できる曲',
-	find: '曲の一覧: 試聴・価格・長さ',
-	listNote: 'ゲームファイルの内容です。名前順に並べたもので、ゲーム内の順序ではありません。',
-	count: (n) => `${n}曲`,
-	canHear: 'ここで試聴できます',
-	noneHere: 'このデータには曲がありません。'
+	list: '曲の試聴',
+	find: '曲の試聴と価格',
+	lead: '買う前に、曲を押して聴いてみましょう。',
+	search: '曲の名前',
+	found: (n) => `${n}曲`,
+	nothing: 'この言葉を名前に含む曲はありません。',
+	playSong: '再生: {song}',
+	pauseSong: '一時停止: {song}',
+	player: 'プレイヤー',
+	fine: '速さ・パート・楽器',
+	lengthWord: '長さ:',
+	silentShort: '試聴はまだできません',
+	sold: '買える曲',
+	notSold: 'ほかの方法で手に入る曲',
+	orElse: 'ほかに',
+	priceUnknown: '価格は未確認です',
+	listOff: '試聴にはJavaScriptが必要です。ほかの内容は、なくても見られます。',
+	sure: 'この情報の確かさ',
+	sellerMissing: '売り手の表示がない曲は、だれが売っているかがゲームデータに記載されていません。',
+	listNote: 'ゲームファイルの内容で、ゲーム内で確かめたものではありません。名前順に並べたもので、ゲーム内の順序ではありません。',
+	noneHere: 'このデータには曲がありません。',
+	wayUnknown: `入手方法: ${statesJa.notStated}`,
+	priceThere: '価格は曲のページに',
+	shelfLoading: '曲を並べています…',
+	shelfFailed: '曲を読み込めませんでした。下のリンクから全曲のページを開けます。'
 };

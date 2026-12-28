@@ -2,8 +2,11 @@
 	import { resolve } from '$app/paths';
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
+	import ItemShelf from '../../lib/components/ItemShelf.svelte';
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
+	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
+	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { StillFile } from '../../lib/server/assets/waystation.ts';
 	import { PLACES } from '../../lib/waystation/places.ts';
@@ -86,12 +89,16 @@
 						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
 					</div>
 				{/if}
+				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
+				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
+				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
 					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
 					{#if folk}<li><a href="#{id}-who" data-ask>{folk.ask[l]}</a></li>{/if}
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
 				</ul>
+				{/if}
 				{#if folk}
 					<ul class="asks folk">
 						{#each FOLK as { who: one }, i (i)}<li><a href="#{id}-who-{i + 1}" data-ask>{one[l]}</a></li>{/each}
@@ -170,6 +177,10 @@
 	.place:is(:target, :has(:target)) {
 		display: block;
 	}
+	/* The footer says what the lines of the header say, and an open place needs the room. The mark of the test site is none of them. */
+	:global(.shell:has(.place:is(:target, :has(:target))) > header > p) {
+		display: none;
+	}
 	.near {
 		position: absolute;
 		inset: 0;
@@ -203,7 +214,21 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
+	/* A full shelf takes what the window leaves, and scrolls in itself. The script knows how high the header is, which this only guesses. */
+	.speech:has(> :global([data-shelf]:not([hidden]))) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		max-height: calc(100svh - var(--above) - var(--place-top) - 2.25rem);
+	}
+	.speech:has(:global([data-part='bar']:not([hidden]))) > .hi {
+		display: none;
+	}
 	.speech > * {
+		flex: none;
+	}
+	/* The shelves are components of their own, so this has to reach them too: a press would go through them to the scene. */
+	.speech > :global(*) {
 		pointer-events: auto;
 	}
 	.says {

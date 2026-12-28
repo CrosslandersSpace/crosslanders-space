@@ -7,9 +7,11 @@
 	import ArticleBlock from './ArticleBlock.svelte';
 	import ArticleState from './ArticleState.svelte';
 	import ShownIn from './ShownIn.svelte';
+	import Residents from './Residents.svelte';
+	import StoryChapters from './StoryChapters.svelte';
 	import WordText from './WordText.svelte';
 
-	/** The world and the story: all articles with their summaries, or one of them as far as the reader wants to go. */
+	/** The world and the story: all articles with their summaries and who lives there, one article as far as the reader wants to go, or one story. */
 	let { content, dialogues, here, language, page }: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
 	const m = $derived(page.m.articles);
 	const article = $derived(content.article);
@@ -23,8 +25,9 @@
 	/** Where the facts about a topic are. */
 	const FACTS: Partial<Record<WorldTopic, 'G05' | 'G11'>> = { people: 'G05', places: 'G11' };
 	const topics = $derived(
-		content.article === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
+		content.article === null && content.story === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
 	);
+	const facts = $derived(topics.flatMap((t) => t.facts ?? []));
 	/** What has no article yet is only named, once and together. */
 	const written = $derived(topics.filter((t) => t.articles.length > 0));
 	const open = $derived(topics.filter((t) => t.articles.length === 0));
@@ -32,24 +35,22 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 {#if content.sample}<p class="note">{m.sample}</p>{/if}
-<p class="note">{m.worldNote}</p>
-{#if article === null || content.article === null}
-	{#each written as { topic, articles, facts } (topic)}
-		<h2>{m.topic[topic]}</h2>
-		{#if facts}<p class="links"><a href="/{page.locale}/{facts.path}">{facts.title[language]}</a></p>{/if}
+{#if content.article === null && content.story === null}
+	{#each written as { topic, articles } (topic)}
 		{#each articles as article (article.id)}
-			<h3 lang={article.lang}><a href="{here}?article={article.id}">{article.title}</a></h3>
+			<h2 lang={article.lang}><a href="{here}?article={article.id}">{article.title}</a></h2>
 			<ArticleBlock block={article.summary} lang={article.lang} {page} />
 		{/each}
 	{/each}
-	{#if open.length > 0}
-		<p class="unknown">{written.length > 0 ? m.noneAbout(open.map((t) => m.topic[t.topic]).join(page.m.search.between)) : m.none}</p>
-		<!-- What the data has about them is there all the same. -->
-		<ul class="links">
-			{#each open as { topic, facts } (topic)}{#if facts}<li><a href="/{page.locale}/{facts.path}">{facts.title[language]}</a></li>{/if}{/each}
-		</ul>
-	{/if}
-{:else}
+	<Residents stories={content.stories} {here} {page} />
+	<h2 id="facts">{page.m.stories.facts}</h2>
+	<ul class="links">{#each facts as { path, title } (path)}<li><a href="/{page.locale}/{path}">{title[language]}</a></li>{/each}</ul>
+	{#if written.length > 0}<p class="note">{m.worldNote}</p>{/if}
+	{#if open.length > 0}<p class="note">{written.length > 0 ? m.noneAbout(open.map((t) => m.topic[t.topic]).join(page.m.search.between)) : m.none}</p>{/if}
+{:else if content.article === null}
+	<StoryChapters story={content.story!} {here} {page} />
+{:else if article}
+	<p class="note">{m.worldNote}</p>
 	<h2 id={article.id} lang={article.lang}>{article.title}</h2>
 	<ArticleState {article} {page} />
 	<ArticleBlock block={article.summary} lang={article.lang} {page} />

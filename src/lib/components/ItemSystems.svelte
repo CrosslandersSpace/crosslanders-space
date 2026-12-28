@@ -10,6 +10,7 @@
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
 	import DyeFacts from './DyeFacts.svelte';
+	import Fold from './Fold.svelte';
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
 	import PlacementFacts from './PlacementFacts.svelte';
@@ -113,14 +114,7 @@
 	{#if music}<p>{m.motionMusic}</p>{/if}
 {/snippet}
 
-{#each parts as { system, titles } (system)}
-	{#if !listed}
-		<h2 id="part-{system}">{titles.map((t) => m.titles[t]).join(page.m.search.between)}</h2>
-		{#if LISTS[system]}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-			<p class="links"><a href="/{page.locale}/{viewById(LISTS[system][0]).path}?list={LISTS[system][1]}">{page.m.filter.toList(m.sections[LISTS[system][1]])}</a></p>
-		{/if}
-	{/if}
+{#snippet facts(system: (typeof ITEM_SYSTEMS)[number])}
 	{#if system === 'building'}
 		{#each systems.building! as b, i (i)}
 			{@render which(systems.building!, i)}
@@ -224,4 +218,16 @@
 	<SeenAnswers facts={seenIn(system)} {page} />
 	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}
 	{#if hasChecked(seenOfSystem(system))}<p class="note">{page.m.seen.exception}</p>{/if}
+{/snippet}
+
+{#each parts as { system, titles } (system)}
+	{#if listed}{@render facts(system)}{:else}
+		<Fold id="part-{system}" title={titles.map((t) => m.titles[t]).join(page.m.search.between)}>
+			{#if LISTS[system]}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+				<p class="links"><a href="/{page.locale}/{viewById(LISTS[system][0]).path}?list={LISTS[system][1]}">{page.m.filter.toList(m.sections[LISTS[system][1]])}</a></p>
+			{/if}
+			{@render facts(system)}
+		</Fold>
+	{/if}
 {/each}

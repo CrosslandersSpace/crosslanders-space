@@ -96,6 +96,9 @@ function objectionTo(block: Block, { factOf, targetOf, differenceOf }: Records):
 	return facts.every((d) => d!.changed.length === 0) ? null : 'changed';
 }
 
+/** Things of the game that an article names beside its blocks. */
+export const targetsOf = async (source: PageSource, refs: EntityRef[]) => (await recordsOf(source, [], refs)).targetOf;
+
 /** `sections`: the ones for this page. What is not among them is not even looked up. null: the article is only announced. */
 export async function showArticles(
 	source: PageSource,

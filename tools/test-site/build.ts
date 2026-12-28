@@ -1,7 +1,7 @@
 /** Makes the files of the public test site. Nothing is sent anywhere. */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, writeFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'vite';
@@ -118,7 +118,7 @@ async function frame(out: string, kind: 'start' | 'paused'): Promise<void> {
 
 async function sizes(out: string): Promise<{ files: number; bytes: number; largest: number }> {
 	const all = await readdir(join(out, 'files'), { recursive: true, withFileTypes: true });
-	const lengths = await Promise.all(all.filter((f) => f.isFile()).map(async (f) => (await readFile(join(f.parentPath, f.name))).length));
+	const lengths = await Promise.all(all.filter((f) => f.isFile()).map(async (f) => (await stat(join(f.parentPath, f.name))).size));
 	const found = { files: lengths.length, bytes: lengths.reduce((a, b) => a + b, 0), largest: Math.max(...lengths) };
 	if (found.files > MOST.files || found.largest > MOST.bytes) throw new Refused(`too much for the free plan: ${JSON.stringify(found)}`);
 	return found;

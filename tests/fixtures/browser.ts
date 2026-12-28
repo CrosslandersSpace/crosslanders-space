@@ -23,7 +23,7 @@ export type Tab = {
 	run<T>(expression: string): Promise<T>;
 	until(expression: string): Promise<void>;
 	send(method: string, params?: Record<string, unknown>): Promise<Answer>;
-	key(key: 'Tab' | 'Enter' | ' ' | 'ArrowDown' | 'ArrowRight'): Promise<void>;
+	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight'): Promise<void>;
 	/** Everything the page asked for, since the tab was opened. */
 	sent: Sent[];
 	/** What the browser complained about, such as a script that the policy forbids. */
@@ -48,7 +48,7 @@ async function within<T>(task: Promise<T>, what: string): Promise<T> {
 	}
 }
 
-const CODES = { Tab: 9, Enter: 13, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
+const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
 
 export async function openBrowser(): Promise<Browser> {
 	const path = PLACES.find((p) => p && existsSync(p));

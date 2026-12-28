@@ -9,7 +9,7 @@
 </script>
 
 <details class="menu">
-	<summary>{m.waystation.menu}</summary>
+	<summary><span class="long">{m.waystation.menu}</span><span class="short">{m.waystation.menuShort}</span></summary>
 	<div>
 		<!-- Where a place fills a small window, the header has no room for the field itself. -->
 		<a class="find" href={resolve('/[locale]/search', { locale })}>{m.search.site}</a>

@@ -97,6 +97,8 @@ async function make() {
 	];
 	// It has a switch, and light where its shade is.
 	lines.push({ about: { type: 'item', id: '2' }, use: 'light', model: (lines[0] as { file: string }).file, switch: true, fade: 0.2, glow: [{ material: 1, slot: 15, on: 5, off: 0.3 }], lights: [{ at: [0, 1.3, 0], colour: [1, 0.86, 0.54], strength: 1, radius: 2.5, exponent: 1 }] });
+	// An invented portrait: a few colours in a row.
+	lines.push({ about: { type: 'character', id: '3' }, use: 'picture', ...(await keep(strip(shades(230, 150, 120)), 'image/png')), width: 16, height: 1 });
 	const written = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 	const sounds = await keep(Uint8Array.from(atob(SAMPLE_SOUNDS), (c) => c.charCodeAt(0)), 'audio/mp4');
 	lines.push(

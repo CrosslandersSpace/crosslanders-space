@@ -23,6 +23,18 @@ export const look = async (tab: Tab): Promise<Picture> => {
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** With a real mouse, so what lies over the element takes the press. The drawing starts again; `then` says when it is done. */
+export const click = async (tab: Tab, element: string, then = `'still' in ${CANVAS}.dataset`) => {
+	const [x, y] = await tab.run<[number, number]>(`((e) => {
+		e.scrollIntoView({ block: 'center', behavior: 'instant' });
+		delete ${CANVAS}?.dataset.still;
+		const { x, y, width, height } = e.getBoundingClientRect();
+		return [x + width / 2, y + height / 2];
+	})(${element})`);
+	for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+	await tab.until(then);
+};
+
 /** The camera of the viewer at the start, calculated here again. */
 export const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number) => {
 	const camera = new PerspectiveCamera(30, width / height);

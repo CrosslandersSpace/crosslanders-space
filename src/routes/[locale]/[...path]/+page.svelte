@@ -6,12 +6,13 @@
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
+	import GoalRecord from '../../../lib/components/GoalRecord.svelte';
 	import Guide from '../../../lib/components/Guide.svelte';
 	import World from '../../../lib/components/World.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
+	import ItemTop from '../../../lib/components/ItemTop.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
-	import ModelView from '../../../lib/components/ModelView.svelte';
 	import FashionPlace from '../../../lib/components/FashionPlace.svelte';
 	import OutfitView from '../../../lib/components/OutfitView.svelte';
 	import SongList from '../../../lib/components/SongList.svelte';
@@ -20,6 +21,7 @@
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
+	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
@@ -43,6 +45,7 @@
 	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
+	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
@@ -102,9 +105,9 @@
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
 			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
+			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
-			(content.kind === 'songs' ? `: ${m.songs.list}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && !content.tooLong && questQuery(content.conditions) !== '' ? ` (${m.search.count(content.total)})` : '') +
@@ -113,7 +116,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
@@ -123,10 +126,12 @@
 	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
 {/snippet}
 {#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
+<!-- An item has it beside its picture. -->
+{#snippet heading()}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/snippet}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/if}
+	{#if !data.fashion && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if data.view.id === 'I04V'}
@@ -147,22 +152,26 @@
 		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
+		{:else if content.kind === 'entity' && isGoal(content.entity)}
+			<GoalRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
+			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} small={data.small} model={data.model} {page} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
-			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} systems={content.entity.type === 'item' ? content.entity.systems : undefined} {page} />{/if}
 			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
-			<ItemSearch {content} {here} {page} />
+			<ItemSearch {content} pictures={data.pictures} {here} {page} />
 			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'songs'}
-			<SongList {content} hearable={data.allHearable} {here} {page} />
+			<SongList {content} hearable={data.allHearable} sample={data.assetsSample} {here} {page} />
 		{:else if content.kind === 'guide'}
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}
 			<World {content} dialogues={data.dialogues} {here} language={text.language} {page} />
+		{:else if content.kind === 'questions'}
+			<Questions {content} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />

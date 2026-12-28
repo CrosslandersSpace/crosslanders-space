@@ -69,7 +69,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 - `searchKey` makes equal what people type in another way, for the comparison only: width, compatibility forms, case, accents of Latin letters, hiragana and katakana, forms of quotes and hyphens, the middle dot, and spaces between characters of scripts without spaces. The words shown stay as in the game. Voiced and small kana, the long-vowel mark and variants of ideographs stay different, because they tell words apart. The keys are stored with a release: one that was loaded before `PROJECTION_VERSION` 28 has the old ones, so load it again.
 - If nothing is found, up to five names that are written nearly like the text are suggested (`near.ts`): with one error from three letters on, with two from seven on, for texts of up to 40; only those with the fewest errors, in the language of the reader if there are any, else in English, else in another one. Here small kana count as large ones and long-vowel marks for nothing. They are called suggestions, are not counted, and lead to a search for the name without other conditions. Only the side on which a thing is placed is kept: with it, names of things on that side are suggested and no others. This asks the store once more, and only then.
 - The list of the quests and the filters of the guide lists suggest names too (`NearNames.svelte` for all of them), but only names that find something in this list by the same way: `fits` of a `NearQuery` says which of the things with such names do. What only meets a condition stays apart here as well. A list that has no such name still leads to the common search with the text as it was typed.
-- The common search covers what has a page of its own and can have a name: items, quests, people, recipes, landmarks and tournaments. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
+- The common search covers what has a page of its own and can have a name: items, quests, people, recipes, landmarks, tournaments, shared goals and bounties. A recipe is found by the name of its product. Tutorials and announcements have no name and are not found.
 - `store-search.ts` answers the same interface from `game.search_entry` with the rights of a visitor. The items page and the common search use it when a store is configured, over the same connection and in the same release as the rest of the page. It compares by plain text functions, never by patterns, and reads all names of the release for each question: under row security PostgreSQL uses no trigram index for this role, so none is made. The index `search_entry_by_entity` has the names in the order of the entities, so that a letter that most names have needs no sorting.
 - Every answer names its release, and links to later pages carry it. If the release has changed in between, the list starts again at its first page and says so.
 - Order (`PLACES`): a whole name; then a beginning of a name or of a word in it; then any other part. Within each of these the name that the reader sees comes before an English one, and that before one of another language. In a script without spaces every part counts as a word. Then the ID, so the order is complete. A result that is there for a name in another language says that name and its language, also above a list that is narrowed by name.
@@ -131,6 +131,7 @@ Readers can read the conversations of a quest again at `/dialogue/<quest>`, link
 - Where the story goes on is said by an article, as theirs and as no condition. Nothing else about the order of quests can be said in a block.
 - `confirmed` of a text or a connection says whether the editors have a source for it. If not, the page says that it is not confirmed.
 - The beginner guide (`/guide/start`) has its places in a decided order. What a reader chooses is in the address and is not saved.
+- The questions on `/community/questions` that this site answers itself are articles too: the title asks, the summary answers, and `sources` names at least one record where a reader can look it up. Words of players are never articles. Their part of the page says that it is not open, and has nothing to press.
 - An article about the world and the story (`/guide/world`) can have steps, in an order and a number of its own. A section of a step is on the page only if the reader has chosen that step or a later one. What is not chosen is not looked up, so it is in no part of the answer; the articles are in no search. The title and the summary of an article, its sections without a step and the names of its steps are seen by everybody, and their editors have to keep them free of spoilers. IDs are seen too.
 - The pages make no chapter and no order of the story out of the data.
 - `npm run articles:review -- <package directory> [articles.json | folder]` lists the parts of articles that an export changes, with the reason and which of `rests` it is, from 1: a fact that is another one (`changed`) or whose record is gone (`gone`), a text of the game that is another one (`text_changed`) or is missing or withheld (`text_gone`), a thing without its name (`name_gone`), and new information that hides nothing (`new_information`). Below each part it names the fields. It reads the export only, not what an operator withdrew from a loaded release; the pages know that themselves. It prints IDs and codes only, writes nothing and changes no article.
@@ -223,7 +224,7 @@ The facts that exports got last (`src/lib/contracts/recorded.ts`, `tools/importe
 - A condition for buying, the time until a resource is there again, the beginning and the end of a festival, the condition for discovering a place, and the state that holds now have no value in any export. A value there would be news and holds the package. The page gives the reason why there is none.
 - "Tradable", "not tradable" and "cooperative source" are names of tags. The page calls them that, and shows both if the settings of an item differ. `giftMenu` says whether the client offers the item in its menu for gifts; then only selling and what the server allows stay open. Without it, all of it does.
 - The length of a festival comes from texts, and the page names the kind of text. Nothing is calculated from it.
-- What a tournament or a tutorial says about an activity is shown as the place on its page where it stands. The reader of the import refuses a text of another record.
+- What a tournament, a tutorial or an announcement says about an activity is shown as the place on its page where it stands. An announcement can also have the text of a sign that belongs to it by its name; then the words of the sign stand there, as a candidate. The reader of the import refuses a text of any other record.
 - The states of a guild have to be those of the texts of the same record; otherwise the package is rejected.
 - The box in the settings of a landmark is never called the area of discovery, and its sides have no direction. A text about discovering in general leads to the tutorial that has it.
 - That an objective is named as a check of a membership is a candidate of the quest, and no condition.
@@ -327,6 +328,25 @@ Entities of their own, in the files named `guidance`. They are definitions in th
 - The description of a level is a text of the game: what it says about unlocking becomes no condition. If all levels of a progression have the same one, it is said once. A gift hint is no preference, and no item is linked to it.
 - A name with a gap is an ordinary name, in the lists and in the search: the gap is shown as words of this site in the language of the name (`src/lib/contracts/name-gap.ts`), without what the files call it. Of a name with forms for a number (`plural`) the form for one is taken, or `other` (`tools/importer/names.ts`). A name that cannot be read is a missing name, not a withheld one.
 - A text part `message` counts the messages of all steps of its tutorial.
+
+## Goals, bounties, controls, settings, signs and phrases
+
+In the files named `listed`, from schema 70 on (`PROJECTION_VERSION` 37). An older export is complete without them, and its pages have no such lists.
+
+| Type | View | Said on the page |
+| --- | --- | --- |
+| shared_goal, bounty | G10, with a page of their own | What counts is a candidate, quantities are raw. The settings have numbers and mark none as the target, so none is named |
+| control | G13 `?list=controls` | Keys at first, by device. Platform, part of the game, and whether a key is held are not stated |
+| setting | G13 `?list=settings` | Options by the page of the menu. What is chosen at first is not stated |
+| sign | G11 `?list=signs` | Its texts. Where it stands was not read |
+| chat_expression | G12 `?list=chat_expressions` | Its texts. Which one is said, and to which emote it belongs, is open |
+
+- `?list=events` of G10 has the announcements that say something about an event. They keep their pages in G15.
+- A key has a word of a closed list (`NAMED_KEYS`). One without a word is left out, with the warning `unknown_key`. Options that are written into the settings themselves are the same in every language: they are labels in every language of the export, so nothing is marked as a replacement.
+- Texts beside names, titles and descriptions (options, signs, phrases, words about a gift, names of a place) are labels with the key `phrase|…`.
+- The words that the game shows with an item (`shown_terms`) are classes of the kind `shown_term`, so the search and its filters have them. An item without one says nothing.
+- A relation that can tell what happens in a story (`spoiler`) is folded behind a sentence that says so. If the game files call a character a person and a spirit, the page has both, with what each rests on (a text or only a tag), and takes no side.
+- `inferredFromGame` is what somebody saw of another record that works by the same mechanism. It is said as an inference, and what is open about the record stays open.
 
 ## Rules of the store
 

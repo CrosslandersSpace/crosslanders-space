@@ -233,7 +233,7 @@ const WORDS = `jsonb_build_object(
 const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
 	join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id`;
 
-const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
+const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')}, 'kind', e.payload -> 'kind',
 	'categories', (
 		select ${array(`c.value -> 'label'`, 'c.n')}
 		from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)
@@ -650,7 +650,10 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			)),
 		songs: async () =>
 			(outlines().songs ??= await list<SongRecord>(
-				`jsonb_build_object('ref', ${refOf('e')}, 'song', e.payload -> 'song', 'acquisition', e.payload -> 'acquisition')`,
+				`jsonb_build_object('ref', ${refOf('e')}, 'song', e.payload -> 'song', 'acquisition', e.payload -> 'acquisition', 'names', coalesce((
+					select jsonb_agg(distinct n.name) from game.search_entry n
+					where n.release_id = e.release_id and n.entity_type = e.entity_type and n.entity_id = e.entity_id
+				), '[]'))`,
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item' and jsonb_typeof(e.payload -> 'song') = 'object'`
 			)),

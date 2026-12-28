@@ -1,4 +1,5 @@
 import { plainKey } from '../../contracts/search-key.ts';
+import { ACTIVITY_PARTS } from '../../contracts/recorded.ts';
 import type { EntityRef, LabelRef, Slot, Target, WebEntity, WebProjection, WebQuest } from '../../contracts/web.ts';
 import { GROUPS, NO_TEXT, type Deal, type EmoteKind, type FilteredList, type Group, type Mark } from '../../filters.ts';
 
@@ -161,6 +162,10 @@ export function rawRows(list: FilteredList, { entities, shops }: Pick<WebProject
 			];
 		if (list === 'tutorials' && e.type === 'tutorial')
 			return words('input', (e.texts.value ?? []).flatMap((s) => s.messages.flatMap((t) => t.inputs)));
+		if (list === 'events' && e.type === 'announcement' && e.activity) {
+			const { activity } = e;
+			return words('event_part', ACTIVITY_PARTS.filter((part) => activity[part]?.value != null));
+		}
 		if ((list === 'tournaments' && e.type === 'tournament') || (list === 'landmarks' && e.type === 'landmark')) return [];
 		return null;
 	};

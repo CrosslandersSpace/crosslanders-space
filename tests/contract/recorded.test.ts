@@ -189,7 +189,8 @@ describe('the facts', () => {
 		expect(get(projection, '84').activity).toEqual({
 			participation: { state: 'not_observed', value: null, reasons: [] },
 			rules: { state: 'candidate', value: { basis: null, texts: [{ message: 1 }, { state: 'unavailable' }], pause: [], numbers: null }, reasons: [] },
-			rewards: { state: 'not_observed', value: null, reasons: [] }
+			rewards: { state: 'not_observed', value: null, reasons: [] },
+			scopeOpen: true
 		});
 	});
 	it('lead from a landmark to the tutorial with a general text, and count its names', async () => {
@@ -201,7 +202,12 @@ describe('the facts', () => {
 		});
 	});
 	it('keep what the name of an objective says as a candidate', async () => {
-		expect(get((await load()).projection, '31').memberGate).toEqual({ state: 'candidate', value: 'cozy_club_member', reasons: ['name_of_objective_only'] });
+		expect(get((await load()).projection, '31').memberGate).toEqual({ state: 'candidate', value: 'cozy_club_named', reasons: ['name_of_objective_only'] });
+		const needed = () => load((d) => Object.assign(d.datasets.quests![0]!.member_gate, { state: 'confirmed_source', basis: 'client_program', reasons: [] }));
+		expect(get((await needed()).projection, '31').memberGate).toEqual({ state: 'confirmed_source', value: 'cozy_club_needed', reasons: [] });
+		// Only the program of the game confirms it.
+		const { report } = await load((d) => (d.datasets.quests![0]!.member_gate.state = 'confirmed_source'));
+		expect(report.issues.map((i) => i.code)).toContain('candidate_stated_as_confirmed');
 	});
 });
 

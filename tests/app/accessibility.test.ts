@@ -93,9 +93,16 @@ const LISTS: Record<Section, string> = {
 	offerings: 'guide/guild',
 	emotes: 'guide/social',
 	mounts: 'guide/explore',
+	events: 'guide/activities',
+	shared_goals: 'guide/activities',
+	bounties: 'guide/activities',
 	tournaments: 'guide/activities',
 	landmarks: 'guide/explore',
+	signs: 'guide/explore',
+	chat_expressions: 'guide/social',
 	tutorials: 'guide/help',
+	controls: 'guide/help',
+	settings: 'guide/help',
 	announcements: 'guide/news'
 };
 const ADDRESSES = [
@@ -120,6 +127,7 @@ const ADDRESSES = [
 			'/guide/living?list=buildings&by=material&q=a',
 			'/guide/guild?list=offerings&kind=recipient_kind:npc',
 			'/guide/activities?list=tournaments&by=reward&q=a',
+			'/guide/activities?list=events&kind=event_part:rules',
 			'/guide/explore?q=a',
 			'/guide/social?kind=method:level_unlock',
 			'/guide/help?kind=input:touch&q=a',
@@ -131,6 +139,8 @@ const ADDRESSES = [
 			'/guide/quests?giver=999',
 			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
 			'/guide/world?article=sample-tale',
+			'/guide/world?story=main',
+			'/guide/world?story=3',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
 			'/guide/quests?map=groups',
 			'/guide/quests?map=83',
@@ -362,8 +372,8 @@ it('pages load no script but those for the island, for the records of the reader
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete.
-		const own = /(RecordScript|ModelView|SongPlayer|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened.
+		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|\[locale\][\\/]\+page)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

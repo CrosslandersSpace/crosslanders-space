@@ -4,10 +4,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Lamp } from '../../src/lib/contracts/assets.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -55,13 +56,13 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		}
 		await tab.open(`${site.origin}/en/items/2`);
 		await tab.until(`${part('open')} && !${part('open')}.hidden`);
-		await tab.run(`${part('open')}.click()`);
-		await tab.until(`'shown' in ${CANVAS}.dataset`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
 		return tab;
 	};
 	/** After a change the drawing starts again. Its fade has ended, too. */
 	const press = async (tab: Tab, name: string) => {
-		await tab.run(`(delete ${CANVAS}.dataset.still, ${part(name)}.click(), new Promise((done) => setTimeout(done, 400)))`);
+		await click(tab, part(name), 'true');
+		await tab.run('new Promise((done) => setTimeout(done, 400))');
 		await tab.until(`'still' in ${CANVAS}.dataset`);
 	};
 	const brightness = (picture: Picture) => picture.points.reduce((sum, n, i) => (i % 4 === 3 ? sum : sum + n), 0) / (picture.width * picture.height * 3);
@@ -129,5 +130,29 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		for (let i = 0; i < 6; i++) seen.add(flames(await look(moving)));
 		expect(seen.size).toBeGreaterThan(1);
 		await moving.close();
+	});
+
+	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+		await tab.open(`${site.origin}/en?item=2#items`);
+		await tab.until(`${PLACE}?.checkVisibility()`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.size ?? b.dataset.part)`);
+		expect(await seen()).toEqual(['near', 'same', 'dark']);
+		expect(await tab.run(`${part('size')}.textContent`)).toContain(MESSAGES.en.models.cells(3, 0, 2));
+		await click(tab, `${PLACE}.querySelector('[data-size=same]')`);
+		await press(tab, 'dark');
+		expect(await seen()).toEqual(['near', 'same', 'dark', 'lamp']);
+		const on = await look(tab);
+		await press(tab, 'lamp');
+		expect(brightness(await look(tab))).toBeLessThan(brightness(on));
+		// The next card is of a thing without a model.
+		await tab.run(`(history.replaceState(null, '', '?item=1#items'), dispatchEvent(new PopStateEvent('popstate')))`);
+		await tab.until(`!${PLACE}.checkVisibility()`);
+		expect(await tab.run(`${part('stage')}.hidden`)).toBe(true);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 });

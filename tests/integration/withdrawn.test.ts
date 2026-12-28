@@ -241,10 +241,14 @@ describe('the next releases', () => {
 		const landmark = sample.entities.find((e) => e.type === 'landmark')!;
 		const path = entityPath(landmark, 'en')!;
 		expect((await ask(path)).html).toContain(messagesFor('en').messages.notShown.title);
+		const entities = marked.entities.filter((e) => e !== landmark).map((e) => JSON.parse(JSON.stringify(e), (_, v: { ref?: { type: string; id: string } } | null) =>
+				v?.ref?.type === 'landmark' && v.ref.id === landmark.id ? { state: 'unavailable' } : v) as typeof e);
+		// An import has no words that no record uses.
+		const used = new Set([...JSON.stringify([entities, marked.shops]).matchAll(/"label":(\d+)/g)].map((l) => Number(l[1])));
 		const without = {
 			...marked,
-			entities: marked.entities.filter((e) => e !== landmark).map((e) => JSON.parse(JSON.stringify(e), (_, v: { ref?: { type: string; id: string } } | null) =>
-				v?.ref?.type === 'landmark' && v.ref.id === landmark.id ? { state: 'unavailable' } : v) as typeof e),
+			entities,
+			labels: marked.labels.filter((l) => used.has(l.label)),
 			texts: marked.texts.filter((t) => t.ref.type !== 'landmark' || t.ref.id !== landmark.id)
 		};
 		await publish(without);

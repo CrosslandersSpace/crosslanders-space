@@ -77,16 +77,18 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			place.dispatchEvent(new CustomEvent('model-look'));
 		};
 		const enter = () => {
-			const dark = darkButton?.ariaPressed === 'true';
+			// Only a thing with a light has the button, also where the thing before had one.
+			const kind = darkButton?.dataset.lamp;
+			const dark = Boolean(kind) && darkButton?.ariaPressed === 'true';
 			canvas.toggleAttribute('data-dark', dark);
-			if (lampButton) lampButton.hidden = !dark;
+			if (lampButton) lampButton.hidden = !dark || kind !== 'switch';
 			const note = place.querySelector<HTMLElement>('[data-part="dark-note"]');
 			if (note) note.hidden = !dark;
-			stage.enter({ dark, on: !lampButton || lampButton.ariaPressed === 'true', calm });
+			stage.enter({ dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
 		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
-			const same = sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
+			const same = Boolean(shown.beside) && sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
 			const note = place.querySelector<HTMLElement>('[data-part="same-note"]');
 			if (note) note.hidden = !same;
 			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });

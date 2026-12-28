@@ -1,8 +1,8 @@
 import { SURFACES, type Surface } from './contracts/systems.ts';
-import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, type AcquisitionMethod, type EntityType } from './contracts/web.ts';
+import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, ITEM_KINDS, USES, type AcquisitionMethod, type EntityType, type ItemKind, type ItemUse } from './contracts/web.ts';
 
 /** What the common search finds: everything with a page of its own and a name that somebody may look for. */
-export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe', 'landmark', 'tournament'] as const satisfies EntityType[];
+export const SEARCH_TYPES = ['item', 'quest', 'character', 'recipe', 'landmark', 'tournament', 'shared_goal', 'bounty'] as const satisfies EntityType[];
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 /** What a reader searches for. It is all in the address, so a result can be shared and reopened. */
@@ -11,6 +11,10 @@ export type Conditions = {
 	/** `<kind>:<name>`, at most one of each kind. They all have to apply. */
 	categories: string[];
 	method: AcquisitionMethod | null;
+	/** What it is. */
+	kind?: ItemKind;
+	/** What it is good for: some record states this use of it, or a condition that it meets. */
+	use?: ItemUse['use'];
 	/** The side on which the game client places it. Not one that was only inferred. */
 	side?: Surface;
 	/** Only what takes a dye by the settings that the release has. */
@@ -38,6 +42,12 @@ export const readSongsPlace = (params: URLSearchParams) => {
 	const songs = params.get('songs');
 	return songs === null ? undefined : songs === 'all' || null;
 };
+
+/** In the place of a name: only items of which the release says nothing of this kind. No name of a category has this sign. */
+const NOT_STATED = '~none';
+export const notStated = (kind: string) => `${kind}:${NOT_STATED}`;
+/** The kind of which nothing may be said; null: the key names a category. */
+export const notStatedKind = (key: string) => (key.endsWith(`:${NOT_STATED}`) ? key.slice(0, -NOT_STATED.length - 1) : null);
 
 const kindOf = (category: string) => category.slice(0, category.indexOf(':'));
 
@@ -87,6 +97,10 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	);
 	const wanted = params.get('method') || null;
 	const method = ACQUISITION_METHODS.find((known) => known === wanted) ?? null;
+	const sort = params.get('kind') || undefined;
+	const kind = ITEM_KINDS.find((known) => known === sort);
+	const asked = params.get('use') || undefined;
+	const use = USES.find((known) => known === asked);
 	const on = params.get('side') || undefined;
 	const side = SURFACES.find((known) => known === on);
 	const dye = params.get('dye') || undefined;
@@ -95,19 +109,23 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 		...readText(params),
 		categories: oneOfEachKind(categories),
 		method,
+		...(kind && { kind }),
+		...(use && { use }),
 		...(side && { side }),
 		...(dye === 'stated' && { dyed: true as const }),
 		...(order === 'name' && { order }),
-		ignored: categories.length < named.length || method !== wanted || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
+		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method, side, dyed, order }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, kind, use, side, dyed, order }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
+	if (kind) params.set('kind', kind);
 	for (const category of categories) params.append('category', category);
 	if (method) params.set('method', method);
+	if (use) params.set('use', use);
 	if (side) params.set('side', side);
 	if (dyed) params.set('dye', 'stated');
 	if (order) params.set('order', order);

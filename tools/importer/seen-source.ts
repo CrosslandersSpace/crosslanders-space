@@ -85,4 +85,19 @@ export const seenInGame = <const W extends SeenWhat>(...questions: W[]) => {
 		})
 	);
 };
+/** What was seen of another record that works by the same mechanism. No export has had one so far. */
+export const inferredFromGame = optional(
+	list(
+		exactly({
+			attribute: key,
+			what: key,
+			value: ((v) => v) as Decoder<unknown>,
+			meaning: nullable(key),
+			seen_of_id: nullable(id),
+			basis: oneOf(['same_mechanism']),
+			state: oneOf(['inferred'])
+		})
+	)
+);
+export type InferredSource = NonNullable<Decoded<typeof inferredFromGame>>;
 export type SeenSource = Decoded<ReturnType<typeof fields<SeenWhat>>>;

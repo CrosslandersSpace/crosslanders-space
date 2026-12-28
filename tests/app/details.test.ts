@@ -2,14 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { groupStateTexts } from '../../src/lib/state-texts.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { afterHeading, elements, textOf, type Element } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const LOCALES = ['en', 'ja'] as const;
 /** What follows a heading, up to the next one of the same or a higher rank. */
 const below = (body: Element, title: string) => {
 	const heading = elements(body, 'h2', 'h3').find((h) => textOf(h).startsWith(title))!;
-	const after = heading.parent!.children.slice(heading.parent!.children.indexOf(heading) + 1).filter((c): c is Element => 'name' in c);
+	const after = afterHeading(heading);
 	const end = after.findIndex((e) => /^h[1-3]$/.test(e.name) && e.name <= heading.name);
 	return after.slice(0, end < 0 ? undefined : end);
 };

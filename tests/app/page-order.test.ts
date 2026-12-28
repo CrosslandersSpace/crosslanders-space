@@ -29,9 +29,16 @@ describe('the order of a page', () => {
 	it('every way on the page leads to a heading of it', async () => {
 		for (const path of ['items/1', 'guide/people/3']) {
 			const { body } = await open(path);
-			const nav = elements(body, 'nav').find((n) => n.attributes['aria-label'] === m.item.parts)!;
-			const ids = elements(body, 'h2').map((h) => h.attributes.id);
-			for (const a of elements(nav, 'a')) expect(ids, path).toContain(a.attributes.href!.slice(1));
+			const ways = elements(body, 'a').flatMap((a) => (a.attributes.href?.startsWith('#') ? [a.attributes.href.slice(1)] : []));
+			const ids = elements(body).flatMap((e) => e.attributes.id ?? []);
+			expect(ways.length, path).toBeGreaterThan(1);
+			for (const way of ways) expect(ids, path).toContain(way);
+		}
+		const nav = elements((await open('guide/people/3')).body, 'nav').find((n) => n.attributes['aria-label'] === m.item.parts)!;
+		const headings = elements((await open('guide/people/3')).body, 'h2').map((h) => h.attributes.id);
+		expect(elements(nav, 'a').length).toBeGreaterThan(1);
+		for (const a of elements(nav, 'a')) {
+			expect(headings).toContain(a.attributes.href!.slice(1));
 		}
 	});
 });

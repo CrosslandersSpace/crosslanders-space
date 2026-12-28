@@ -46,8 +46,7 @@ export const openingsIn = (entities: WebEntity[]): OpeningRecords => ({
 });
 
 /** Everything that is unlocked, from the feature to what opens it. In the order of the export; the page sorts by name. */
-export async function readOpenings(source: PageSource, locale: Locale): Promise<OpeningsContent> {
-	const { levels, quests, things } = await source.openings();
+export function openedBy({ levels, quests, things }: OpeningRecords): Omit<OpeningsContent, 'kind' | 'texts'> {
 	const features = new Map<string, OpenedFeature>();
 	const items = new Map<string, OpeningsContent['items'][number]>();
 	const add = (unlock: Unlock, way: Way) => {
@@ -82,6 +81,9 @@ export async function readOpenings(source: PageSource, locale: Locale): Promise<
 				else if (by.length === 0) open.set(`${ref.type}|${ref.id}`, { ref });
 			}
 		}
-	const content = { features: [...features.values()], items: [...items.values()], gated, open: [...open.values()] };
+	return { features: [...features.values()], items: [...items.values()], gated, open: [...open.values()] };
+}
+export async function readOpenings(source: PageSource, locale: Locale): Promise<OpeningsContent> {
+	const content = openedBy(await source.openings());
 	return { kind: 'openings', ...content, texts: await textsOf(source, content, [], locale) };
 }

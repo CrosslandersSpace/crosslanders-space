@@ -108,3 +108,22 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }) })
 	};
 }
+
+/** For a thing beside its price or in a list: only pictures made for it, because a large one costs more than it shows. */
+export async function readSmallPictures(assets: AssetSource, ids: string[]): Promise<Record<string, Picture>> {
+	const found = await readPictures(assets, ids, 128);
+	return Object.fromEntries(Object.entries(found).filter(([, { width }]) => width <= 256));
+}
+
+export type Picture = { path: string; width: number; height: number };
+/** One picture for each of these items that has some: the smallest that is at least so wide, or else the widest. */
+export async function readPictures(assets: AssetSource, ids: string[], width: number): Promise<Record<string, Picture>> {
+	const { pictures } = await assets.index();
+	return Object.fromEntries(
+		ids.flatMap((id) => {
+			const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
+			const one = own.find((p) => p.width >= width) ?? own.at(-1);
+			return one ? [[id, { path: assetPath(one), width: one.width, height: one.height }] as const] : [];
+		})
+	);
+}

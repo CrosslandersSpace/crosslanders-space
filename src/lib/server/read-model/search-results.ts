@@ -2,6 +2,7 @@ import type { Locale } from '../../contracts/locales.ts';
 import {
 	ACQUISITION_METHODS,
 	type AcquisitionMethod,
+	type ItemKind,
 	type LabelRef,
 	type Target,
 	type WebQuest
@@ -16,7 +17,8 @@ import type { PageSource, ResultFacts } from './source.ts';
 
 /** One line of a result, with what tells it apart from others of the same name. */
 export type SearchResult = NameHit & {
-	/** Of an item. */
+	/** Of an item, if the release says it. */
+	kind: ItemKind | null;
 	categories: LabelRef[];
 	/** Of an item that shares its name. */
 	methods: AcquisitionMethod[] | null;
@@ -43,9 +45,10 @@ const RESULTS_PER_PAGE = 50;
 
 function resultOf(hit: NameHit, facts: ResultFacts | undefined): SearchResult {
 	if (!facts) throw new Error('found something that is not in the release');
-	const { categories, methods, quest } = facts;
+	const { kind, categories, methods, quest } = facts;
 	return {
 		...hit,
+		kind,
 		categories,
 		methods: hit.twin && hit.ref.type === 'item' ? ACQUISITION_METHODS.filter((m) => methods.includes(m)) : null,
 		quest: quest && { questKind: quest.questKind, giver: hit.twin ? quest.giver : null }

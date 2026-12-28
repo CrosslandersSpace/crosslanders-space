@@ -18,6 +18,7 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]/pieces') return 'pieces';
 	if (route === '/[locale]/models/[id]') return 'model';
 	if (route === '/[locale]/songs/[id]') return 'song';
+	if (route === '/[locale]/shelf/[place]') return 'shelf';
 	return resolveView(params.path ?? '')?.view.id ?? 'unknown';
 }
 
@@ -38,15 +39,16 @@ const CONDITIONS = ['q', 'category', 'method', 'side', 'dye', 'order', 'type'];
  * search in it, and the conditions of the lists, which ignore a value they do not know.
  */
 const CHOICES: Partial<Record<ViewId, string[]>> = {
-	G01: ['place'],
+	G01: ['place', 'after'],
 	G02: [],
 	// The step says how much of the story is told.
-	G14: ['article', 'step'],
-	I01V: []
+	G14: ['article', 'step', 'story'],
+	I01V: [],
+	C01: []
 };
 
 /** The views that show articles. A page of another one that reads any is not kept, unless they are part of the build. */
-const WITH_ARTICLES: ViewId[] = ['G01', 'G14'];
+const WITH_ARTICLES: ViewId[] = ['G01', 'G14', 'C01'];
 
 /**
  * null: this page has nothing to do with kept ones. So it is for every address with something that is not

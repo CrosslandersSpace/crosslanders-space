@@ -9,7 +9,7 @@ import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../
 import { model, strip } from '../../src/lib/models/make.ts';
 import { type Shown, START } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -31,7 +31,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await site?.close();
 	}, PATIENCE);
 
-	/** The page of the sample's lamp, with a red block in its place. The button for the cells is put in, as the sample does not say where they lie. */
+	/** The page of the sample's lamp, with a red block in its place. The button for the cells is shown, as the sample does not say where they lie. */
 	const visit = async ({ box, held = null, cells = null, width = 900 }: { box?: Box; held?: Surface | null; cells?: Cells | null; width?: number } = {}) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -47,7 +47,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 						const answer = await real(asked, ...more);
 						return path === '/en/models/2' ? new Response(JSON.stringify({ ...(await answer.json()), ...${JSON.stringify(change)} })) : answer;
 					};
-					${cells ? `document.addEventListener('DOMContentLoaded', () => { const b = document.createElement('button'); b.type = 'button'; b.dataset.part = 'cells'; b.ariaPressed = 'true'; b.textContent = ${JSON.stringify(m.showCells)}; ${size('near')}.parentElement.append(b); });` : ''}
+					${cells ? `document.addEventListener('DOMContentLoaded', () => { ${part('cells')}.hidden = false; });` : ''}
 				})()`
 			});
 		}
@@ -56,13 +56,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		return tab;
 	};
 	const open = async (tab: Tab) => {
-		await tab.run(`${part('open')}.click()`);
-		await tab.until(`'shown' in ${CANVAS}.dataset`);
-	};
-	/** After a change the drawing starts again, and then stands still. */
-	const press = async (tab: Tab, what: string) => {
-		await tab.run(`(delete ${CANVAS}.dataset.still, ${what}.click())`);
-		await tab.until(`'still' in ${CANVAS}.dataset`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
 	};
 	/** How high the red thing stands in the picture. */
 	const heightOfRed = (picture: Picture) => {
@@ -80,17 +74,17 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const files = () => tab.sent.filter((r) => /\.glb$/.test(r.url)).length;
 		const before = files();
 		expect(before).toBe(1);
-		await press(tab, size('same'));
+		await click(tab, size('same'));
 		expect(files()).toBeGreaterThan(before + 2);
 		expect(await tab.run(`[${size('same')}.ariaPressed, ${size('near')}.ariaPressed, ${part('same-note')}.hidden]`)).toEqual(['true', 'false', false]);
 		// It is seen which one is pressed.
 		expect(await tab.run(`[${size('same')}, ${size('near')}].map((b) => getComputedStyle(b).boxShadow === 'none')`)).toEqual([false, true]);
 		// Turning, zooming and going back work as always.
 		const start = await tab.run(`${PLACE}.dataset.look`);
-		await tab.run(`${PLACE}.querySelector('[data-step=nearer]').click()`);
-		await tab.run(`${PLACE}.querySelector('[data-step=left]').click()`);
+		await click(tab, `${PLACE}.querySelector('[data-step=nearer]')`);
+		await click(tab, `${PLACE}.querySelector('[data-step=left]')`);
 		expect(await tab.run(`${PLACE}.dataset.look`)).not.toBe(start);
-		await tab.run(`${PLACE}.querySelector('[data-step=reset]').click()`);
+		await click(tab, `${PLACE}.querySelector('[data-step=reset]')`);
 		expect(await tab.run(`${PLACE}.dataset.look`)).toBe(start);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
@@ -102,7 +96,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 			const tab = await visit({ box: panel(tall) });
 			await open(tab);
 			near.push(heightOfRed(await look(tab)));
-			await press(tab, size('same'));
+			await click(tab, size('same'));
 			const picture = await look(tab);
 			// The middle lies halfway to the figure. That moves both alike.
 			const [x, z] = besideAt(panel(tall), START.turn);
@@ -120,7 +114,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const tab = await visit({ box, held, cells });
 		await open(tab);
 		const picture = await look(tab);
-		await press(tab, part('cells'));
+		await click(tab, part('cells'));
 		expect(await tab.run(`${part('cells')}.ariaPressed`)).toBe('false');
 		const lines = linesOf(held, cells);
 		const ends = [0, 1, 2].map((i) => lines.flat().map((p) => p[i]!));
@@ -152,7 +146,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		// Without the box the thing alone fills the picture.
 		const off = heightOfRed(await look(tab));
 		expect(off).toBeGreaterThan(2 * on);
-		await tab.run(`${part('close')}.click()`);
+		await click(tab, part('close'), `${part('stage')}.hidden`);
 		await open(tab);
 		expect(await tab.run(`${part('cells')}.ariaPressed`)).toBe('false');
 		expect(heightOfRed(await look(tab))).toBe(off);
@@ -166,14 +160,14 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(words).toContain(m.cells(3, 0, 2));
 		expect(words).toContain(m.noGrid);
 		expect(words).toContain(MESSAGES.en.systems.state.candidate);
-		expect(await tab.run(`${part('cells')}`)).toBeNull();
+		expect(await tab.run(`${part('cells')}.checkVisibility()`)).toBe(false);
 		await tab.close();
 	});
 
 	it('fits on 320 px with everything open', { timeout: PATIENCE }, async () => {
 		const tab = await visit({ box: panel(1), held: 'ground', cells: { width: 2, depth: 1, height: 2 }, width: 320 });
 		await open(tab);
-		await press(tab, size('same'));
+		await click(tab, size('same'));
 		await tab.run(`document.querySelectorAll('details').forEach((d) => (d.open = d.closest('header') === null))`);
 		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('button')].filter((b) => b.checkVisibility() && b.getBoundingClientRect().height < 43.5).map((b) => b.textContent)`)).toEqual([]);

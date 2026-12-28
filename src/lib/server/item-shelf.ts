@@ -1,0 +1,99 @@
+import type { Locale } from '../contracts/locales.ts';
+import type { ItemCard, ItemLeaf, ItemOnShelf, ItemRow, ShelfWord } from '../contracts/shelves.ts';
+import type { ItemKind, Slot, Target } from '../contracts/web.ts';
+import { viewById } from '../contracts/views.ts';
+import { groupDigits, quantityText, slotText } from '../display.ts';
+import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
+import { itemFacts, pieceText, type Fact, type Piece } from '../item-facts.ts';
+import { iconOf } from '../item-icon.ts';
+import { PROGRAM } from '../messages-models.ts';
+import { viewsOf } from '../models/views.ts';
+import { messagesFor } from '../messages.ts';
+import { pageContext, type PageContext } from '../page-context.ts';
+import type { Place, ReadConditions } from '../search-address.ts';
+import { readModelFacts, readPictures, readSmallPictures } from './assets/shown.ts';
+import type { AssetSource } from './assets/source.ts';
+import { itemQuery } from './read-model/item-page.ts';
+import { readPage, textsOf } from './read-model/read.ts';
+import { readResults } from './read-model/search-results.ts';
+import type { PageSource } from './read-model/source.ts';
+import { said, wordOfTarget } from './shelves.ts';
+
+/** Enough to scroll through, and few enough for a slow line. */
+const LEAF = 60;
+/** In pixels, as wide as they are drawn on a screen with fine dots. */
+const [TILE, CARD] = [160, 400];
+
+type Known = { id: string; kind: ItemKind | null | undefined; classes: Parameters<typeof iconOf>[1] };
+const onShelf = ({ id, kind, classes }: Known, pictures: Awaited<ReturnType<typeof readPictures>>, page: PageContext): ItemOnShelf => {
+	const ref = { type: 'item' as const, id };
+	const picture = pictures[id]?.path;
+	return { id, name: said(page.wordOf(ref), page.m), page: page.pathOf(ref)!, kind: iconOf(kind, classes), ...(picture && { picture }) };
+};
+
+/** The same search as on the page of the items, so the order is the same too. null: there is no such leaf. */
+export async function readItemLeaf(source: PageSource, assets: AssetSource, conditions: ReadConditions, place: Place, locale: Locale): Promise<ItemLeaf | null> {
+	const { known, query } = await itemQuery(source, conditions);
+	const found = await readResults(source, query, locale, place, LEAF);
+	if (!found) return null;
+	const { results, total, paging, release } = found;
+	const page = pageContext(locale, messagesFor(locale).messages, await textsOf(source, results.map(({ ref }) => ({ ref })), [], locale));
+	const pictures = await readPictures(assets, results.map((r) => r.ref.id), TILE);
+	const kindsOf = Map.groupBy(known, (c) => c.label);
+	const items = results.map(({ ref, kind, categories }) => onShelf({ id: ref.id, kind, classes: categories.flatMap((l) => ('label' in l ? (kindsOf.get(l.label) ?? []) : []).map((c) => c.kind)) }, pictures, page));
+	return { items, from: (paging.page - 1) * LEAF + 1, total, ...paging, release };
+}
+
+const digits = (text: string, { locale }: PageContext) => groupDigits(text, locale).map((p) => p.grouped ?? p.text).join('');
+type Small = Awaited<ReturnType<typeof readSmallPictures>>;
+const thingWord = (target: Target, page: PageContext, small: Small): ShelfWord => {
+	const picture = target.state === 'resolved' && target.ref.type === 'item' ? small[target.ref.id]?.path : undefined;
+	return { ...wordOfTarget(target, page), ...(picture && { picture }) };
+};
+const slotWords = (slot: Slot, page: PageContext, small: Small): ShelfWord[] => [slot.kind === 'target' ? thingWord(slot.target, page, small) : { text: slotText(slot, page.m) }, { text: ` ${digits(quantityText(slot.quantity, page.m), page)}` }];
+const between = (all: ShelfWord[][], sign: string) => all.flatMap((words, i) => (i > 0 ? [{ text: sign }, ...words] : words));
+
+/** One piece in words. Things have the language of their name. */
+function wordsOf(piece: Piece, { mark }: Fact, page: PageContext, small: Small): ShelfWord[] {
+	const { m } = page;
+	if (piece.kind === 'offer') {
+		const { via, level, quantity, costs } = piece.offer;
+		return between(
+			[
+				...(via.state === 'resolved' || !isKnown(piece.offer) ? [[via.state === 'resolved' ? wordOfTarget(via, page) : { text: m.gap[via.state] }]] : []),
+				...(level === null ? [] : [[{ text: `${m.level} ${level}` }]]),
+				...((quantity.state === 'given' ? quantity.value !== 1 : !mark) ? [[{ text: digits(quantityText(quantity, m), page) }]] : []),
+				...(costs?.length ? [between(costs.map((c) => slotWords(c, page, small)), ' + ')] : [])
+			],
+			m.search.between
+		);
+	}
+	if (piece.kind === 'slot') return slotWords(piece.slot, page, small);
+	if (piece.kind === 'thing' && piece.target.state === 'resolved')
+		return [...(piece.preference ? [{ text: `${m.preference[piece.preference]}: ` }] : []), thingWord(piece.target, page, small), ...(piece.quantity ? [{ text: ` ${digits(quantityText(piece.quantity, m), page)}` }] : [])];
+	return [{ text: digits(pieceText(piece, page), page) }];
+}
+const rowOf = (fact: Fact, page: PageContext, small: Small): ItemRow => ({
+	title: briefTitle(fact.key, page.m),
+	lines: shownOf(fact).filter((p) => p.kind !== 'open' || !fact.mark).map((p) => wordsOf(p, fact, page, small)),
+	...(fact.mark && { mark: page.m.systems.mark[fact.mark.state] })
+});
+
+/** What the page of the item has at its top: how to get it and what it is for. null: no such item is shown. */
+export async function readItemCard(source: PageSource, assets: AssetSource, id: string, locale: Locale): Promise<ItemCard | null> {
+	const content = await readPage(source, viewById('I02V'), id, locale);
+	if (content?.kind !== 'entity' || content.entity.type !== 'item') return null;
+	const item = content.entity;
+	const page = pageContext(locale, messagesFor(locale).messages, content.texts);
+	const facts = itemFacts(item, page);
+	const shown = [...facts.first, ...facts.second].filter((f) => f.short.length > 0);
+	const small = await readSmallPictures(assets, content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])));
+	const model = await readModelFacts(assets, id);
+	const { models: t } = page.m;
+	const gaps = model?.differs.filter((d) => d !== 'surface_marks') ?? [];
+	return {
+		...onShelf({ id, kind: item.kind, classes: item.classification.map((c) => c.kind) }, await readPictures(assets, [id], CARD), page),
+		rows: [...shown.filter(isWay), ...shown.filter(isUse)].map((f) => rowOf(f, page, small)),
+		...(model && { model: { open: t.open(model.bytes, PROGRAM), views: viewsOf(model, item.systems, page.m), note: [model.sample ? t.invented : t.note, ...(gaps.length > 0 ? [t.gaps(gaps.map((d) => t.differs[d]))] : [])].join(page.m.systems.space) } })
+	};
+}
