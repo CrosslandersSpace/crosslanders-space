@@ -13,7 +13,7 @@ export function limitedAs({ route, params, url }: Asked): Limited | null {
 	const has = (...names: string[]) => names.some((name) => url.searchParams.getAll(name).some((value) => value !== ''));
 	if (route === '/[locale]/search') return has('q', 'type') ? 'searches' : null;
 	const items = route === '/[locale]/[...path]' && resolveView(params.path ?? '')?.view.id === 'I01V';
-	return items && has('q', 'category', 'method') ? 'searches' : null;
+	return items && has('q', 'category', 'method', 'side') ? 'searches' : null;
 }
 
 /** One home or phone usually has 64 bits of an IPv6 address to itself, and can take a new one for each call. */

@@ -28,7 +28,7 @@
 	);
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || content.tooLong
 	);
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
@@ -72,11 +72,20 @@
 				<option value={method} selected={method === conditions.method}>{m.method[method]}</option>
 			{/each}
 		</select>
+		{#if content.sides.length > 0}
+			<label for="search-side">{m.search.side}</label>
+			<select id="search-side" name="side">
+				<option value="">{m.search.noChoice}</option>
+				{#each content.sides as side (side)}
+					<option value={side} selected={side === conditions.side}>{m.systems.surface[side]}</option>
+				{/each}
+			</select>
+		{/if}
 		<button type="submit">{m.search.submit}</button>
 	</form>
 {/key}
 
-{#if chosen.length > 0 || conditions.method}
+{#if chosen.length > 0 || conditions.method || conditions.side}
 	<h2>{m.search.chosen}</h2>
 	<ul class="links">
 		{#each chosen as c (c.key)}
@@ -93,11 +102,18 @@
 				>
 			</li>
 		{/if}
+		{#if conditions.side}
+			<li>
+				<a href={without({ side: undefined })}
+					>{m.search.remove}: {m.search.side} – {m.systems.surface[conditions.side]}</a
+				>
+			</li>
+		{/if}
 	</ul>
 {/if}
 
 {#snippet results()}
-	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} nearHref={(text) => here + searchQuery({ text, categories: [], method: null })} {page} />
+	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release)} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) })} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}

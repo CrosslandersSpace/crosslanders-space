@@ -1,3 +1,4 @@
+import { SURFACES, type Surface } from '../../src/lib/contracts/systems.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
@@ -11,8 +12,11 @@ import {
 } from '../../src/lib/contracts/web.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
+import { readItems } from '../../src/lib/server/read-model/item-page.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { openPostgresSource } from '../../src/lib/server/read-model/postgres.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
+import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
@@ -94,7 +98,17 @@ function invented(seed: number, size: number): WebProjection {
 					costs: null
 				})),
 				sell: [],
-				uses: []
+				uses: [],
+				...(Number(id) % 3 > 0 && {
+					systems: {
+						placement: {
+							state: 'candidate' as const,
+							reasons: [],
+							// Of an item with the number 6n + 1 the side is only inferred.
+							value: [{ tags: [], surface: SURFACES[Number(id) % 4]!, surfaceState: Number(id) % 6 === 1 ? ('inferred' as const) : ('read_in_client' as const), surfaceByTag: [], settings: 1 }]
+						}
+					}
+				})
 			});
 		else if (type === 'quest')
 			entities.push({
@@ -208,9 +222,48 @@ describe('the search in the store', () => {
 		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
 			for (const method of [null, 'buy', 'craft'] as const)
 				await same({ ...ALL, types: ['item'], categories: wanted, method, text: next(2) ? '' : 'a', locale: 'ja' });
+		// Not every side is there, and one that is not finds nothing.
+		const sides = await store.sides();
+		expect(sides).toEqual(await memory.sides());
+		expect(sides.length).toBeGreaterThan(0);
+		expect(sides).not.toContain('corner');
+		const before = found;
+		for (const side of SURFACES)
+			for (const text of ['', 'l'])
+				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) for (const locale of ['en', 'ja'] as const) await same({ ...ALL, side, text, categories: category, method, locale });
+		expect(found).toBeGreaterThan(before);
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });
+	}, 120_000);
+
+	it('suggests for a side only names of things on that side', async () => {
+		const projection = invented(7, 160);
+		await publish(await load(projection, 'a'));
+		const memory = createMemorySource(projection);
+		const store = await openPostgresSource(async () => visitor(db));
+		const near = async (source: PageSource, text: string, locale: Locale, side?: Surface) => {
+			const content = (await readItems(source, { text, categories: [], method: null, ...(side && { side }), tooLong: false, ignored: false }, locale, { page: 1, release: null }))!;
+			expect(content).toMatchObject({ total: 0, results: [], ignored: false });
+			return content.near;
+		};
+		const sides = await store.search.sides();
+		let suggested = 0;
+		let leftOut = 0;
+		for (const text of ['lampligt', 'strazse', 'lánpara', 'lapmada', 'ランブ', 'żółyt'])
+			for (const locale of ['en', 'ja', 'de'] as const) {
+				const anywhere = await near(store, text, locale);
+				for (const side of sides) {
+					const names = await near(store, text, locale, side);
+					expect(names, `${text} ${locale} ${side}`).toEqual(await near(memory, text, locale, side));
+					for (const { text: name } of names)
+						expect((await store.search.find({ ...ALL, types: ['item'], text: name, side, locale })).total, `${name} ${side}`).toBeGreaterThan(0);
+					suggested += names.length;
+					leftOut += anywhere.filter((a) => !names.some((n) => n.text === a.text)).length;
+				}
+			}
+		expect(suggested).toBeGreaterThan(0);
+		expect(leftOut).toBeGreaterThan(0);
 	}, 120_000);
 
 	it('has pages without repeats or gaps', async () => {

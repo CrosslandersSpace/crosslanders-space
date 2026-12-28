@@ -106,14 +106,19 @@ export type Claim<T> = { reasons: ClaimReason[] } & (
 	| { state: (typeof EMPTY_CLAIM_STATES)[number]; value: null }
 );
 
-export const SURFACES = ['wall', 'ceiling'] as const;
+/** The side on which a thing is held. `air`: by nothing. */
+export const SURFACES = ['ground', 'wall', 'ceiling', 'air', 'corner'] as const;
 export type Surface = (typeof SURFACES)[number];
-export const SURFACE_STATES = ['inferred', 'not_told_apart', 'unknown', 'disputed', 'not_read'] as const;
+export const SURFACE_STATES = ['read_in_client', 'inferred', 'not_told_apart', 'unknown', 'disputed', 'not_read'] as const;
 export type Placement = {
 	/** Tags of the things and places it can be put on. */
 	tags: LabelRef[];
 	surface: Surface | null;
-	/** `not_told_apart`: on the floor or on furniture. `disputed`: `surfaceByTag` is one of two sides. */
+	/**
+	 * `read_in_client`: where the program of the game puts it, which is no rule of the server. It leaves open whether
+	 * a thing for the ground may stand on furniture. `surfaceByTag` is then what a tag says, and changes nothing.
+	 * `not_told_apart`: on the floor or on furniture. `disputed`: `surfaceByTag` is one of two sides.
+	 */
 	surfaceState: (typeof SURFACE_STATES)[number];
 	surfaceByTag: Surface[];
 	/** For how many settings of the item this holds. */

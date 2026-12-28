@@ -9,6 +9,7 @@ import {
 	type WebItem,
 	type WebProjection
 } from '../../contracts/web.ts';
+import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import { candidatesIn, nearest, nearRule, type NearName, type NearQuery } from './near.ts';
 import { namelessKeys } from './outline.ts';
 import { SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
@@ -57,6 +58,8 @@ export interface NameSearch {
 	near(query: NearQuery): Promise<NearName[]>;
 	/** Of the items. */
 	categories(): Promise<Category[]>;
+	/** On which the game client places some item. None: nobody read that for this release. */
+	sides(): Promise<Surface[]>;
 }
 
 /** How well a name fits: it is the text, begins with it, has it at the beginning of a word, or somewhere. */
@@ -78,6 +81,7 @@ type Entry = {
 	keys: string;
 	categories: Set<string>;
 	methods: Set<AcquisitionMethod>;
+	sides: Set<Surface>;
 	/** Its name, or the one of what a recipe makes, is not for readers. */
 	withheld: boolean;
 };
@@ -136,6 +140,10 @@ export function categoriesOf(used: Iterable<UsedCategory>, labels: LabelRow[]) {
 	return { categories, keys };
 }
 
+/** The sides that were read in the client. */
+const sidesOf = (e: WebEntity) =>
+	(e.type === 'item' ? (e.systems?.placement?.value ?? []) : []).flatMap((p) => (p.surfaceState === 'read_in_client' && p.surface ? p.surface : []));
+
 /** Reads all names once. Only what the projection has as a name can be found, so no withheld text. */
 export function createNameSearch(
 	projection: Pick<WebProjection, 'entities' | 'texts' | 'labels'>,
@@ -176,7 +184,8 @@ export function createNameSearch(
 				)
 			),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
-			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method))
+			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
+			sides: new Set(sidesOf(e))
 		});
 	}
 	entries.sort((a, b) => Number(a.ref.id) - Number(b.ref.id));
@@ -203,13 +212,14 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, locale, offset, limit, bare = false }: NameQuery) => {
+	const find = ({ text, types, categories: wanted, method, side, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
 		for (const entry of entries) {
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
+			if (side && !entry.sides.has(side)) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;
 			const seen = visible.get(entry);
 			if (!seen) {
@@ -255,6 +265,7 @@ export function createNameSearch(
 		release,
 		find: async (query) => find(query),
 		near,
-		categories: async () => categories
+		categories: async () => categories,
+		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s)))
 	};
 }

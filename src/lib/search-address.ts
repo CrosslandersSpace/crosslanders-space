@@ -1,3 +1,4 @@
+import { SURFACES, type Surface } from './contracts/systems.ts';
 import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, type AcquisitionMethod, type EntityType } from './contracts/web.ts';
 
 /** What the common search finds: everything with a page of its own and a name that somebody may look for. */
@@ -10,6 +11,8 @@ export type Conditions = {
 	/** `<kind>:<name>`, at most one of each kind. They all have to apply. */
 	categories: string[];
 	method: AcquisitionMethod | null;
+	/** The side on which the game client places it. Not one that was only inferred. */
+	side?: Surface;
 };
 export type ReadConditions = Conditions & {
 	/** Too long to search for. `text` has only its beginning, to be shown in the field. */
@@ -72,20 +75,24 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	);
 	const wanted = params.get('method') || null;
 	const method = ACQUISITION_METHODS.find((known) => known === wanted) ?? null;
+	const on = params.get('side') || undefined;
+	const side = SURFACES.find((known) => known === on);
 	return {
 		...readText(params),
 		categories: oneOfEachKind(categories),
 		method,
-		ignored: categories.length < named.length || method !== wanted
+		...(side && { side }),
+		ignored: categories.length < named.length || method !== wanted || side !== on
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, side }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	for (const category of categories) params.append('category', category);
 	if (method) params.set('method', method);
+	if (side) params.set('side', side);
 	return withPlace(params, page, release);
 }
 

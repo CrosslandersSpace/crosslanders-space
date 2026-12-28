@@ -6,7 +6,8 @@ import {
 	type Target,
 	type WebQuest
 } from '../../contracts/web.ts';
-import type { Place, ReadConditions } from '../../search-address.ts';
+import { MAX_RESULTS, type Place, type ReadConditions } from '../../search-address.ts';
+import type { Surface } from '../../contracts/systems.ts';
 import { entityKey } from './lists.ts';
 import type { PageTexts, Paging } from './read.ts';
 import type { NearName } from './near.ts';
@@ -30,7 +31,7 @@ export type SearchResult = NameHit & {
 export type ResultPage = Pick<ReadConditions, 'tooLong' | 'ignored'> & {
 	total: number;
 	results: SearchResult[];
-	/** If nothing was found: names that are written nearly like the text, without the other conditions. */
+	/** If nothing was found: names that are written nearly like the text. Only the side holds for them too, not the other conditions. */
 	near: NearName[];
 	paging: Paging;
 	release: string;
@@ -51,6 +52,12 @@ function resultOf(hit: NameHit, facts: ResultFacts | undefined): SearchResult {
 	};
 }
 
+/** Of the things with a suggested name those on this side: the search for the name keeps it. */
+const onSide = (source: PageSource, side: Surface, locale: Locale) => async () => {
+	const { hits } = await source.search.find({ text: '', types: ['item'], categories: [], method: null, side, locale, offset: 0, limit: MAX_RESULTS, bare: true });
+	return new Set(hits.map((h) => h.ref.id));
+};
+
 /** `query` null: nothing is searched for. Returns null when there is no such page of results. */
 export async function readResults(
 	source: PageSource,
@@ -68,7 +75,7 @@ export async function readResults(
 		: { total: 0, hits: [] };
 	const pages = Math.max(1, Math.ceil(total / size));
 	if (page > pages) return null;
-	const near = query && query.text !== '' && total === 0 ? await source.search.near({ text: query.text, types: query.types, locale }) : [];
+	const near = query && query.text !== '' && total === 0 ? await source.search.near({ text: query.text, types: query.types, locale, ...(query.side && { fits: onSide(source, query.side, locale) }) }) : [];
 	const facts = new Map((await source.resultFacts(hits.map((h) => h.ref))).map((f) => [entityKey(f.ref), f]));
 	return {
 		release,

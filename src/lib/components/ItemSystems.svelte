@@ -71,6 +71,8 @@
 	const noteOf = (system: (typeof ITEM_SYSTEMS)[number]) => {
 		if ((system === 'placement' || system === 'footprint') && !systems[system]?.value) return null;
 		if (system === 'dye') return systems.dye!.some((d) => d.dyeing.value) ? m.notes.dye : null;
+		// Its own facts say all that is open then.
+		if (system === 'placement' && systems.placement?.value?.some((p) => p.surfaceState === 'read_in_client')) return '';
 		if (system !== 'offering') return m.notes[system];
 		return systems.offering!.some(
 			(o) => o.recipients.value?.kinds.includes('beacon') || o.cost?.value || o.contribution?.value?.rewards

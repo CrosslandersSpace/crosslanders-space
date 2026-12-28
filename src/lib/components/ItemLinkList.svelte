@@ -91,5 +91,6 @@
 		</details>
 	{/if}
 	{#if own.some((r) => r.link.published !== undefined)}<p class="note">{m.oneKindNote}</p>{/if}
+	{#if kind === 'song_for'}<p class="note">{m.songNote}</p>{/if}
 {/each}
 {#if rows.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}

@@ -38,7 +38,7 @@ export function projectSystems(
 	guildRoles: WebGuildRole[];
 } {
 	const { claim, neverConfirmed, given, nameState, costs, entries } = claimReader(resolver);
-	const { target, label, typeOf } = resolver;
+	const { target, label, typeOf, problems } = resolver;
 	const recorded = recordedReader(resolver);
 
 	/** A unit is what a screen of the client shows: it comes with an amount and with the reason that says so. */
@@ -50,13 +50,19 @@ export function projectSystems(
 	type SourceOf<K extends keyof ItemSystemsSource> = NonNullable<ItemSystemsSource[K]>;
 	const placement = (p: Omit<SourceOf<'placement'>, 'stands_on_in_set_pieces'>, where: string): Claim<Placement[]> =>
 		claim(p, [p.conditions, p.surface_basis, p.limits_state], where, () =>
-			given(p.conditions, where).map((c) => ({
-				tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where, t.target_ref)),
-				surface: c.surface,
-				surfaceState: c.surface_state,
-				surfaceByTag: c.surface_by_tag.filter((s) => s !== null),
-				settings: c.config_items
-			}))
+			given(p.conditions, where).map((c) => {
+				// What was read in the program has a side, and nothing else says so.
+				const read = c.surface_state === 'read_in_client';
+				if (read !== (p.surface_basis === 'client_program') || (read && c.surface === null)) throw new Rejected('value_contradicts_its_state', where);
+				if (!read && c.surface !== null && c.surface !== 'wall' && c.surface !== 'ceiling') problems.hold('unknown_value', where);
+				return {
+					tags: c.placeable_tag_refs.map((t) => label(t.reference_state, t.tag, where, t.target_ref)),
+					surface: c.surface,
+					surfaceState: c.surface_state,
+					surfaceByTag: c.surface_by_tag.filter((s) => s !== null),
+					settings: c.config_items
+				};
+			})
 		);
 	const footprint = (f: SourceOf<'footprint'>, where: string): Claim<Footprint> => {
 		if (f.axis_basis !== 'checked_in_game') neverConfirmed(f, where);

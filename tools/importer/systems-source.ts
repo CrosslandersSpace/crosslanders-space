@@ -62,14 +62,14 @@ const placementShape = {
 				placeable_tag_refs: list(object(tag)),
 				surface: nullable(oneOf(SURFACES)),
 				surface_state: oneOf(SURFACE_STATES),
-				surface_by_tag: list(nullable(oneOf(SURFACES))),
+				surface_by_tag: list(nullable(oneOf(['wall', 'ceiling']))),
 				/** A code without a confirmed meaning. */
 				surface_code: nullable(int),
 				config_items: count
 			})
 		)
 	),
-	surface_basis: nullable(oneOf(['inferred_from_originals'])),
+	surface_basis: nullable(oneOf(['client_program', 'inferred_from_originals'])),
 	limits_state: nullable(oneOf(['unknown']))
 };
 const placement = claimed(placementShape);
