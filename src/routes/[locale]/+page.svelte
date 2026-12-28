@@ -64,7 +64,8 @@
 		height: calc(100svh - var(--above));
 		min-height: 34rem;
 		overflow: hidden;
-		background: linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
+		/* The first colour is the one around the white words, for where the rest is not drawn. */
+		background: #0e4f86 linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
 	}
 	/* On a narrow screen the island is wider than the window, and a finger moves it. */
 	.frame {
@@ -242,21 +243,23 @@
 			padding-inline: 1rem;
 		}
 		.quick {
-			display: flex;
-			gap: 0.5rem;
-			margin: 0 -1rem;
-			padding: 0.25rem 1rem;
-			overflow-x: auto;
-			scrollbar-width: none;
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+			gap: 0.35rem;
+			margin-top: 0.5rem;
 		}
 		.quick a {
-			display: flex;
-			align-items: center;
-			gap: 0.35rem;
-			min-height: 2.75rem;
-			padding: 0.3rem 0.9rem;
-			border-radius: 1.4rem;
-			white-space: nowrap;
+			display: grid;
+			justify-items: center;
+			align-content: center;
+			gap: 0.1rem;
+			height: 100%;
+			min-height: 3.4rem;
+			padding: 0.25rem;
+			border-radius: 0.9rem;
+			text-align: center;
+			font-size: 0.75rem;
+			line-height: 1.2;
 			font-weight: 700;
 			text-decoration: none;
 			color: var(--ink);

@@ -27,7 +27,12 @@ describe('the headers of every page', () => {
 			expect(rules(id), id).toEqual(
 				['I02V', 'I04V'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : ['I01V', 'I03V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
 			);
-		for (const other of ['start', 'home', 'search', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
+		for (const other of ['start', 'search', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
+	});
+
+	it('let the front page fetch its scene, from this site only', () => {
+		const rules = headersOf(false, new Headers(), null, 'home').get('content-security-policy')!.split('; ');
+		expect(rules.filter((r) => /^(script|connect|img)-/.test(r)).sort()).toEqual(["connect-src 'self' blob:", "img-src 'self' data: blob:", "script-src 'self'"]);
 	});
 
 	it('replace what a page has set itself', () => {

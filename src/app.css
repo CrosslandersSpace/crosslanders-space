@@ -27,6 +27,8 @@
 	/* What the header takes of a page that begins under it, and the test mark above all. */
 	--place-top: 4.5rem;
 	--above: 0px;
+	/* A page that grows does not become narrower. */
+	scrollbar-gutter: stable;
 	/* Round letters where the device has them. */
 	font-family: 'Hiragino Maru Gothic ProN', ui-rounded, 'Zen Maru Gothic', 'BIZ UDPGothic', system-ui, sans-serif;
 	line-height: 1.6;
@@ -147,6 +149,7 @@ footer {
 	color: var(--quiet);
 }
 .shell > header {
+	position: relative;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -182,18 +185,15 @@ footer {
 	font-size: 1.15rem;
 	font-weight: 800;
 }
-.shell > header details {
-	position: relative;
-}
 .shell > header summary {
 	line-height: 1.75rem;
 	padding-block: 0.5rem;
 }
-/* What a button of the header opens lies over the page. */
+/* What a button of the header opens lies over the page, below the whole header: below its button it could begin outside the window. */
 .shell > header details > :is(ul, div) {
 	position: absolute;
-	inset-inline-end: 0;
-	top: calc(100% + 0.5rem);
+	inset-inline-end: clamp(0.75rem, 2vw, 1.5rem);
+	top: 100%;
 	z-index: 10;
 	max-height: 75vh;
 	overflow-y: auto;
@@ -266,14 +266,16 @@ footer {
 	.shell > header > form {
 		flex-basis: 100%;
 	}
-	.shell > header details {
-		position: static;
-	}
-	.shell > header {
-		position: relative;
-	}
-	.shell > header details > :is(ul, div) {
+	.shell > header details > :is(ul, div),
+	.shell > header .menu > div {
 		inset-inline: 0.75rem;
+		width: auto;
+	}
+	.shell > header .menu > div {
+		grid-template-columns: 1fr;
+	}
+	.shell > header .menu nav:first-child {
+		grid-area: auto;
 	}
 }
 /* From the island to a place, and from page to page. */
@@ -462,18 +464,6 @@ mark {
 	background: var(--paper);
 	box-shadow: 0 0.2rem 0 var(--shadow);
 }
-.compact:focus-within {
-	outline: 3px solid var(--link);
-	outline-offset: 2px;
-}
-/* Its words are in the field as well. */
-.compact label {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-}
 .compact :is(input, button) {
 	margin: 0;
 	border: 0;
@@ -483,7 +473,6 @@ mark {
 }
 .compact input {
 	padding-inline: 1rem;
-	outline: 0;
 }
 .compact input::placeholder {
 	color: var(--ink-quiet);
