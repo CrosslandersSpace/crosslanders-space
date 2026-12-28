@@ -34,11 +34,12 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	const white = `data:image/png;base64,${Buffer.from(strip([[255, 255, 255]])).toString('base64')}`;
 	const FLAME = { shape: white, noise: halves, bands: [{ to: 0.4, rgba: [233, 206, 103, 255] as [number, number, number, number] }, { to: 1, rgba: [239, 75, 44, 0] as [number, number, number, number] }], top: [1, 1, 1] as [number, number, number], bottom: [1, 1, 1] as [number, number, number], noise_scale: 0.5, erode: 1, speed: 0.5, size: [0.3, 0.3] as [number, number] };
 
-	/** The sample's lamp, or a small block with another one. */
-	const visit = async (lamp?: Lamp, calm = true) => {
+	/** The sample's lamp, or a small block with another one. `step`: milliseconds that the clock of the page goes on each time it is read, so that a machine without a graphics card is as fast or as slow as any. */
+	const visit = async (lamp?: Lamp, calm = true, step?: number) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }] });
+		if (step) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let time = 0; performance.now = () => (time += ${step}); }` });
 		if (lamp) {
 			const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }], [strip([[120, 120, 120]])]);
 			const change: Partial<Shown> = { flames: { candle: FLAME }, models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp }] };
@@ -125,12 +126,22 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect(calm.complaints).toEqual([]);
 		await calm.close();
 
-		const moving = await visit(lamp, false);
+		// Between the beginning of a picture and its end the clock is read twice: 38 ms, which is fast enough.
+		const moving = await visit(lamp, false, 19);
 		await press(moving, 'dark');
 		const seen = new Set<number>();
 		for (let i = 0; i < 6; i++) seen.add(flames(await look(moving)));
 		expect(seen.size).toBeGreaterThan(1);
 		await moving.close();
+
+		// Drawing takes long: they burn on, but stand still, so that the page stays usable.
+		const slow = await visit(lamp, false, 50);
+		await press(slow, 'dark');
+		await slow.run('new Promise((done) => setTimeout(done, 5000))');
+		const [then, after] = [await look(slow), await look(slow)];
+		expect(flames(then)).toBeGreaterThan(500);
+		expect(Buffer.compare(then.points, after.points)).toBe(0);
+		await slow.close();
 	});
 
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
