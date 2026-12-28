@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
+	import ItemShelf from '../../lib/components/ItemShelf.svelte';
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
 	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
@@ -90,12 +91,14 @@
 				{/if}
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
 				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
+				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
 					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
 					{#if folk}<li><a href="#{id}-who" data-ask>{folk.ask[l]}</a></li>{/if}
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
 				</ul>
+				{/if}
 				{#if folk}
 					<ul class="asks folk">
 						{#each FOLK as { who: one }, i (i)}<li><a href="#{id}-who-{i + 1}" data-ask>{one[l]}</a></li>{/each}

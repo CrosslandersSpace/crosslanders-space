@@ -13,7 +13,7 @@ import {
 	type WebEntity,
 	type WebProjection
 } from '../../src/lib/contracts/web.ts';
-import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
+import { notStated, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -281,6 +281,16 @@ describe('the search in the store', () => {
 		for (const locale of LOCALES)
 			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
 				await same({ ...ALL, types: ['item'], text, locale, ...conditions });
+	}, 120_000);
+
+	it('finds what a kind of category is not stated for as the index in memory', async () => {
+		const { seen, same, categories } = await compared();
+		const none = [...new Set(categories.map((c) => c.kind))].map(notStated);
+		expect(none.length).toBeGreaterThan(1);
+		for (const text of ['', 'l'])
+			for (const wanted of [...none.map((n) => [n]), none.slice(0, 2), [none[0]!, categories[0]!.key], [none[0]!, categories.at(-1)!.key]])
+				for (const kind of [undefined, 'furniture'] as const) await same({ ...ALL, types: ['item'], categories: wanted, text, locale: 'ja', ...(kind && { kind }) });
+		expect(seen.found).toBeGreaterThan(0);
 	}, 120_000);
 
 	it('finds things of every type as the index in memory', async () => {
