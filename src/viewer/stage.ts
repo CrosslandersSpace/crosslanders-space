@@ -1,17 +1,17 @@
-import { Bone, Box3, type Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, Group, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
-import { type Colouring, filesOf } from '../lib/models/outfit.ts';
+import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type Person, START } from '../lib/models/scene.ts';
+import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { MOVING, openLight, RESTING } from './light.ts';
 import { openMarks } from './marks.ts';
 
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null };
 
-type Loaded = { group: Group; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
@@ -25,8 +25,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD, 1, 0.01, 200);
-	const loaded = new Map<string, Promise<Loaded>>();
-	const strips = new Map<string, Promise<Texture>>();
+	const files = openFiles();
 	const poses = new Map<string, Promise<Group>>();
 	const bodies = new Map<string, Promise<Body>>();
 	const light = openLight(renderer, scene);
@@ -43,14 +42,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	let arrangement: Arrangement = { held: null, cells: null, beside: null };
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
-	const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => Promise<T>) => {
-		if (!map.has(key)) {
-			const made = make();
-			map.set(key, made);
-			made.catch(() => map.delete(key));
-		}
-		return map.get(key)!;
-	};
 	const pose = (path: string) => kept(poses, path, async () => (await new GLTFLoader().loadAsync(path)).scene);
 	/** The joints of the file at rest, as all clothing expects them. */
 	const body = (path: string) =>
@@ -70,36 +61,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			root.updateMatrixWorld(true);
 			return { root, skeleton: new Skeleton(bones) };
 		});
-	const load = (path: string, skeleton: Skeleton | null) =>
-		kept(loaded, path, async () => {
-			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
-			const materials: Loaded['materials'] = new Map();
-			const worn = new Group();
-			file.updateMatrixWorld(true);
-			file.traverse((part) => {
-				if (!(part instanceof Mesh)) return;
-				const material = part.material as MeshStandardMaterial;
-				const number = parser.associations.get(material)?.materials;
-				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
-				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
-				const moved = new SkinnedMesh(part.geometry, material);
-				moved.bind(skeleton, part.matrixWorld);
-				moved.frustumCulled = false;
-				// The layers of a face lie on each other.
-				moved.renderOrder = number ?? 0;
-				worn.add(moved);
-			});
-			return { group: skeleton ? worn : file, materials };
-		});
-	const picture = ({ path, pattern }: Colouring) =>
-		kept(strips, path, async () => {
-			const texture = await new TextureLoader().loadAsync(path);
-			Object.assign(texture, { flipY: false, colorSpace: SRGBColorSpace });
-			if (pattern) return Object.assign(texture, { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
-			// Single colours side by side: nothing between them may be mixed.
-			return Object.assign(texture, { magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-		});
-
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
 		if (!now || width === 0 || height === 0) return;
@@ -179,8 +140,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const all = await Promise.all(
 				filesOf(look, find, person).map(async ({ file, colours: pictures }) => {
 					const [thing, colours] = await Promise.all([
-						load(file.path, who?.skeleton ?? null),
-						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await picture(one) : null, pattern: one?.pattern })))
+						files.load(file.path, who?.skeleton ?? null),
+						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await files.picture(one) : null, pattern: one?.pattern })))
 					]);
 					return { file, thing, colours };
 				})
@@ -188,7 +149,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const { held, cells, beside } = arrangement;
 			const guest = beside && (await body(beside.rest));
 			const [stood, clothes] = guest
-				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => load(file.path, guest.skeleton)))])
+				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => files.load(file.path, guest.skeleton)))])
 				: [null, []];
 			if (mine !== asked) return;
 			for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
@@ -201,13 +162,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 				else skin?.material.color.copy(skin.colour);
 				for (const { material, map, pattern } of colours) {
 					const found = thing.materials.get(material);
-					if (!found) continue;
-					if (map && found.own) {
-						map.channel = found.own.channel;
-						if (!pattern) Object.assign(map, { wrapS: found.own.wrapS, wrapT: found.own.wrapT });
-					}
-					found.material.map = map ?? found.own;
-					found.material.needsUpdate = true;
+					if (found) dress(found, map, pattern === true);
 				}
 				scene.add(thing.group);
 				if (who) continue;
@@ -243,16 +198,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			cancelAnimationFrame(frame);
 			light.close();
 			marks.close();
-			for (const one of await Promise.allSettled(loaded.values()))
-				if (one.status === 'fulfilled') {
-					one.value.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
-					for (const { material, own } of one.value.materials.values()) {
-						own?.dispose();
-						material.dispose();
-					}
-				}
+			await files.close();
 			for (const one of await Promise.allSettled(bodies.values())) if (one.status === 'fulfilled') one.value.skeleton.dispose();
-			for (const one of await Promise.allSettled(strips.values())) if (one.status === 'fulfilled') one.value.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();
 		}
