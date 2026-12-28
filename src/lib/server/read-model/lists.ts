@@ -269,13 +269,14 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 	if (!known) return null;
 	const own = linkedQuest(rest);
 	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, speakers, guideSteps, calendarGuidance, rewards, withheld } = rest;
-	const { recipeUnlocks, acceptCandidate, repeatWords, refreshWords, memberGate, specialActivity, seenInGame } = rest;
+	const { recipeUnlocks, opens, acceptCandidate, repeatWords, refreshWords, memberGate, specialActivity, seenInGame } = rest;
 	return {
 		...{ type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, rewards },
 		objectives: goals,
 		// Absent stays absent: the release does not say it.
 		...(speakers !== undefined && { speakers }),
 		...(recipeUnlocks !== undefined && { recipeUnlocks }),
+		...(opens !== undefined && { opens }),
 		...(acceptCandidate !== undefined && { acceptCandidate }),
 		...(repeatWords !== undefined && { repeatWords }),
 		...(refreshWords !== undefined && { refreshWords }),

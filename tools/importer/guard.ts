@@ -4,6 +4,7 @@ import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import * as links from '../../src/lib/contracts/item-links.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
+import * as openings from '../../src/lib/contracts/openings.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as seen from '../../src/lib/contracts/seen.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
@@ -50,6 +51,10 @@ const WORDS = new Set<string>([
 	...links.USE_LINK_KINDS,
 	links.OWN_COLOUR,
 	...links.DYED,
+	...openings.OPENED_KINDS,
+	...openings.FEATURE_USES,
+	...openings.LISTED_AS,
+	...openings.GATED,
 	...lore.NATURES,
 	...lore.LORE_RELATIONS,
 	...systems.SURFACES,

@@ -4,6 +4,7 @@ import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import type { LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
+import type { OpeningRecords } from './openings.ts';
 import type { OutlineRow } from './outline.ts';
 import type { CollectionOutline, QuestOutline } from './source.ts';
 import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, PLACES, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
@@ -22,7 +23,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
 export type CategoryCache = {
 	current?: { release: string; mark: string; categories: Category[]; sides: Surface[]; dyes: boolean; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
-	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[] };
+	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[]; openings?: OpeningRecords };
 };
 
 /*

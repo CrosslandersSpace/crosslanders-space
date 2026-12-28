@@ -7,6 +7,7 @@ import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
+import { openingsEn, openingsJa } from './messages-openings.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
@@ -64,6 +65,7 @@ const en = {
 	people: peopleEn,
 	rights: rightsEn,
 	itemLinks: itemLinksEn,
+	openings: openingsEn,
 	lore: loreEn,
 	details: detailsEn,
 	recorded: recordedEn,
@@ -434,6 +436,7 @@ const ja: Messages = {
 	people: peopleJa,
 	rights: rightsJa,
 	itemLinks: itemLinksJa,
+	openings: openingsJa,
 	lore: loreJa,
 	details: detailsJa,
 	recorded: recordedJa,

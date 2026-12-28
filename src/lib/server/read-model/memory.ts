@@ -14,6 +14,7 @@ import type {
 } from '../../contracts/web.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
 import type { FilteredList } from '../../filters.ts';
+import { openingsIn, type OpeningRecords } from './openings.ts';
 import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
@@ -102,6 +103,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		});
 	};
 	const outlines = new Map<FilteredList, OutlineRow[]>();
+	let openings: OpeningRecords | undefined;
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -272,6 +274,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 		held: async (relation, ids) => heldIn(relation, ids, published),
 		shopOutline: async () => published.shops.map((shop, position) => ({ position, named: isNamedShop(shop), currencies: shop.currencies, stock: shop.stock })),
 		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
+		openings: async () => (openings ??= openingsIn(published.entities)),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])
 	};
 }

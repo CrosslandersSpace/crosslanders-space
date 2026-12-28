@@ -27,6 +27,7 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import { projectGuidance } from './guidance.ts';
 import { itemLinksReader } from './item-links.ts';
+import { openingsReader } from './openings.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
@@ -149,6 +150,8 @@ export function textProblem(text: string, internal = INTERNAL_TEXTS): string | n
 const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
 	dataset === 'speakers' && field === 'text'
 		? `speakers|${id}`
+		: dataset === 'features' && field === 'name'
+			? `features|${id}`
 		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
 			? `state|${key}`
 			: null;
@@ -477,6 +480,12 @@ export function project(
 	const links = itemLinksReader(resolver);
 	const knownOfLinks = { sources: fieldOf(source.items, 'sources'), uses: fieldOf(source.items, 'uses') };
 	const knowsStations = fieldOf(source.recipes, 'stations');
+	// Which one it is stays known without a name: the same feature can stand at a level, in a quest and at a thing.
+	const openings = openingsReader(resolver, (key) => {
+		const name = wordRef(`features|${key}`);
+		return name.state === 'resolved' ? name : { state: 'no_text', label: numberOf(`features|${key}`) };
+	});
+	const knowsGates = { item: fieldOf(source.items, 'opened_by'), character: fieldOf(source.characters, 'opened_by') };
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
@@ -557,6 +566,7 @@ export function project(
 			...(own && { systems: own }),
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item.id, item, knownOfLinks),
+			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
 			...seen(
 				[
 					item.seen_in_game,
@@ -614,7 +624,8 @@ export function project(
 						(p.character_ref !== undefined || character.progressions.includes(p.name))
 				)
 				.map((p) => progressionTarget(p.name, 'progressions[].character_ref')),
-			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) })
+			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) }),
+			...later('openedBy', knowsGates.character, character.opened_by, openings.gates)
 		});
 	}
 
@@ -735,6 +746,7 @@ export function project(
 					})),
 			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
 			...details.quest(quest),
+			...(quest.unlocks !== undefined && { opens: quest.unlocks && openings.quest(quest.unlocks) }),
 			...later('memberGate', hasMemberGate, quest.member_gate, recorded.memberGate),
 			...later('specialActivity', hasEvent, quest.event, (own) => recorded.specialActivity(own, (id) => festivalIds.has(id))),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
@@ -797,9 +809,10 @@ export function project(
 				level: l.level,
 				points: quantity(l.points),
 				rewards: l.reward_table === null ? null : rewards(l.reward_table, 'progressions[].levels[]'),
-				unlocks: (l.unlock_refs ?? []).map((u) =>
-					stated(u.reference_state, u.item_id, 'progressions[].levels[].unlock_refs[]', 'item')
-				),
+				unlocks: (l.unlock_refs ?? []).map((u) => {
+					const where = 'progressions[].levels[].unlock_refs[]';
+					return openings.unlock(stated(u.reference_state, u.item_id, where, 'item'), u.feature, where);
+				}),
 				quests: (l.quest_refs ?? []).map((q) =>
 					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
 				)
@@ -929,7 +942,7 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers';
+			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers' || t.dataset === 'features';
 			const plain = plainText(t.text, locale);
 			// In a text of an item too, what the game fills in is shown as a gap: it is a word for many, without a template of its own.
 			const one = isName ? nameOfOne(plain) : ofItems ? plain : null;

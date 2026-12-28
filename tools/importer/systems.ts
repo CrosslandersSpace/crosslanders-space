@@ -139,10 +139,10 @@ export function projectSystems(
 			// The names of files alone prove nothing about the look. What was read from them does, for itself.
 			if (look && !look.definition) neverConfirmed(look, `${where}[].appearance`);
 			const at = `${where}[].acquisition`;
-			// Only names join such a level to the list of rewards: it is a reward, and never a sure one.
-			const inferred = (gain?.ways ?? []).filter((w) => w.relation === 'level_text_states_the_reward');
+			// A text states the reward of the level; it is sure where the condition of the gesture names the same level. The condition alone never is.
+			const inferred = (gain?.ways ?? []).filter((w) => w.relation === 'level_text_states_the_reward' || w.relation === 'gate_asks_for_the_level');
 			if (gain && inferred.length > 0) {
-				neverConfirmed(gain, at);
+				if (gain.reasons.includes('level_inferred_from_its_text_and_the_table_name') || inferred.some((w) => w.relation === 'gate_asks_for_the_level')) neverConfirmed(gain, at);
 				if (inferred.some((w) => w.target_kind !== 'progression' || w.level === null)) throw new Rejected('value_contradicts_its_state', at);
 			}
 			return {
@@ -157,6 +157,8 @@ export function projectSystems(
 								method:
 									w.relation === 'level_text_states_the_reward'
 										? ('reward_table' as const)
+										: w.relation === 'gate_asks_for_the_level'
+										? ('level_unlock' as const)
 										: (w.relation.slice('acquire_'.length) as AcquisitionMethod),
 								viaKind: w.target_kind === 'none' ? ('not_given' as const) : w.target_kind,
 								via: target(w.reference_state, w.target_id, at, ...(VIA_TYPE[w.target_kind] ?? [])),

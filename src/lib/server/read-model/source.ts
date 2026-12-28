@@ -21,6 +21,7 @@ import type {
 	WithheldTexts
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
+import type { OpeningRecords } from './openings.ts';
 import type { Held, Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
@@ -179,6 +180,8 @@ export interface PageSource {
 	shopOutline(): Promise<ShopOutline[]>;
 	/** Which collections stand in which. In the order of the export. */
 	collectionOutline(): Promise<CollectionOutline[]>;
+	/** What is unlocked by what, of all records. The same object for all requests of a release: never change it. */
+	openings(): Promise<OpeningRecords>;
 	shops(positions: number[]): Promise<WebShop[]>;
 }
 
