@@ -1,53 +1,59 @@
-/* Readability only. The visual design is a separate, later step. */
 :root {
-	/* Also the parts that the browser draws, such as lists of choices and scroll bars. */
-	color-scheme: light dark;
-	--text: #1d2330;
-	--quiet: #4c5567;
-	--link: #0b4fa3;
-	--line: #c9cfda;
-	--page: #ffffff;
+	/* It is day on the island, and paper is bright by day, whatever the device is set to. */
+	color-scheme: light;
+	--text: #26364a;
+	--quiet: #4d5c6d;
+	--link: #17598f;
+	--line: #dccfb4;
+	--page: #fffaf0;
+	/* Signs, buttons and labels that hang in the scene. */
+	--ink: #26364a;
+	--ink-quiet: #4d5c6d;
+	--paper: #fffaf0;
+	--go: #c4461f;
+	--chosen: #ffd874;
+	--on-dark: #ffffff;
+	--sky: #a9d9f0;
+	/* Below what lies on something: a hard edge, as things are drawn in the game. */
+	--shadow: #26364a33;
+	/* Behind a few words that lie in the scene. */
+	--veil: #fffaf0d9;
 	/* The edge of a field or a button. */
 	--control: #767676;
-	--button: #efefef;
-	/* Behind a model, the same light ground in both. */
+	--button: #f6e9cd;
+	/* Behind a model. */
 	--stage: #dfe3ea;
 	--mark: #ffe08a;
-	font-family: system-ui, sans-serif;
+	/* What the header takes of a page that begins under it, and the test mark above all. */
+	--place-top: 4.5rem;
+	--above: 0px;
+	/* Round letters where the device has them. */
+	font-family: 'Hiragino Maru Gothic ProN', ui-rounded, 'Zen Maru Gothic', 'BIZ UDPGothic', system-ui, sans-serif;
 	line-height: 1.6;
 	color: var(--text);
-	background: var(--page);
-}
-@media (prefers-color-scheme: dark) {
-	:root {
-		--text: #e4e8f0;
-		--quiet: #aeb7c8;
-		--link: #8fbcff;
-		--line: #3d4658;
-		--page: #151922;
-		--control: #8a93a6;
-		--button: #2a3140;
-		--stage: #dfe3ea;
-		--mark: #44370c;
-	}
+	background: var(--sky);
 }
 * {
 	box-sizing: border-box;
 }
 body {
-	max-width: 60rem;
-	margin: 0 auto;
-	padding: 1rem;
+	margin: 0;
 	/* Long names and compound words wrap instead of widening the page. */
 	overflow-wrap: anywhere;
 }
 /* Only on the public test site. */
+:root:has(.test-mark) {
+	--above: 1.8rem;
+}
 .test-mark {
-	margin-bottom: 1rem;
-	padding: 0.5rem 0.75rem;
-	border: 2px solid var(--link);
-	border-radius: 0.5rem;
-	font-size: 0.875rem;
+	padding: 0.3rem 1rem;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--on-dark);
+	background: var(--ink);
+}
+.test-mark a {
+	color: inherit;
 }
 .test-mark p {
 	margin: 0;
@@ -110,15 +116,174 @@ textarea:focus-visible,
 main:focus {
 	outline: none;
 }
-header {
-	border-bottom: 1px solid var(--line);
+/* A sheet of paper lies before the place. The front page has none: there the place itself is the page. */
+main,
+footer {
+	width: min(66rem, 100% - 1.5rem);
+	margin-inline: auto;
+	background: var(--page);
+	border-radius: 1.75rem;
+	box-shadow: 0 0.3rem 0 var(--shadow);
+}
+main {
+	padding: clamp(1rem, 3vw, 2.25rem);
+	padding-block-start: clamp(0.5rem, 2vw, 1.25rem);
+}
+.shell > main:has([data-room]) > * {
+	margin: 0;
+}
+/* A place that fills the window itself says so with `data-room`: no paper, no width and no space around it. */
+.shell > main:has([data-room]),
+.island > main {
+	width: 100%;
+	padding: 0;
+	border-radius: 0;
+	box-shadow: none;
 }
 footer {
-	border-top: 1px solid var(--line);
-	margin-top: 2rem;
-	padding-top: 0.5rem;
+	margin-block: 1.25rem;
+	padding: 0.5rem clamp(1rem, 3vw, 2.25rem) 0.75rem;
 	font-size: 0.875rem;
 	color: var(--quiet);
+}
+.shell > header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.6rem clamp(0.75rem, 2vw, 1.5rem);
+}
+.shell > header > p {
+	flex-basis: 100%;
+	order: 1;
+	margin: 0;
+	padding-inline: 0.75rem;
+	border-radius: 0.75rem;
+	font-size: 0.8125rem;
+	color: var(--ink);
+	background: var(--veil);
+}
+.shell > header :is(.site, summary, header > a),
+.shell > header > a {
+	min-height: 2.75rem;
+	padding: 0.35rem 1rem;
+	border-radius: 1.4rem;
+	font-weight: 700;
+	text-decoration: none;
+	color: var(--ink);
+	background: var(--paper);
+	box-shadow: 0 0.2rem 0 var(--shadow);
+}
+.shell > header :is(a, summary):hover {
+	background: var(--chosen);
+}
+.shell > header > .site {
+	margin-inline-end: auto;
+	font-size: 1.15rem;
+	font-weight: 800;
+}
+.shell > header details {
+	position: relative;
+}
+.shell > header summary {
+	line-height: 1.75rem;
+	padding-block: 0.5rem;
+}
+/* What a button of the header opens lies over the page. */
+.shell > header details > :is(ul, div) {
+	position: absolute;
+	inset-inline-end: 0;
+	top: calc(100% + 0.5rem);
+	z-index: 10;
+	max-height: 75vh;
+	overflow-y: auto;
+	padding: 1rem 1.25rem;
+	color: var(--text);
+	background: var(--page);
+	border-radius: 1.25rem;
+	box-shadow: 0 0.3rem 0 var(--shadow), 0 0 0 1px var(--line);
+}
+.shell > header details > ul {
+	width: 13rem;
+	grid-template-columns: 1fr;
+}
+.shell > header details > ul a,
+.shell > header .menu nav a {
+	color: var(--link);
+	text-decoration: none;
+	border-radius: 0.75rem;
+	padding-inline: 0.5rem;
+	width: 100%;
+}
+.shell > header .menu > div {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+	gap: 0 1.25rem;
+	width: min(46rem, 100vw - 1.5rem);
+}
+.shell > header .menu nav:first-child {
+	grid-row: 1 / span 3;
+	grid-column: 1 / span 2;
+}
+.shell > header .menu :is(p, ul) {
+	margin: 0;
+	font-size: 1rem;
+}
+.shell > header .menu p {
+	padding-inline: 0.5rem;
+	color: var(--quiet);
+	font-size: 0.875rem;
+}
+.shell > header .menu ul {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+/* The header of the front page lies in the sky. */
+.shell:has([data-room]) > header,
+.shell.island > header {
+	position: absolute;
+	z-index: 2;
+	inset-inline: 0;
+	pointer-events: none;
+}
+.shell > header > * {
+	pointer-events: auto;
+}
+.island {
+	position: relative;
+}
+@media (max-width: 52rem) {
+	:root {
+		--place-top: 7.4rem;
+	}
+	:root:has(.test-mark) {
+		--above: 4.2rem;
+	}
+	.shell > header :is(.site, summary),
+	.shell > header > a {
+		padding-inline: 0.8rem;
+		font-size: 0.9rem;
+	}
+	.shell > header > form {
+		flex-basis: 100%;
+	}
+	.shell > header details {
+		position: static;
+	}
+	.shell > header {
+		position: relative;
+	}
+	.shell > header details > :is(ul, div) {
+		inset-inline: 0.75rem;
+	}
+}
+/* From the island to a place, and from page to page. */
+@media (prefers-reduced-motion: no-preference) {
+	@view-transition {
+		navigation: auto;
+	}
+	::view-transition-group(root) {
+		animation-duration: 0.18s;
+	}
 }
 footer dl {
 	display: flex;
@@ -290,14 +455,46 @@ mark {
 /* In the header: the field and its button on one line. */
 .compact {
 	grid-template-columns: 1fr auto;
-	margin-block: 0.5rem;
+	gap: 0;
+	max-width: none;
+	padding: 0.25rem;
+	border-radius: 1.6rem;
+	background: var(--paper);
+	box-shadow: 0 0.2rem 0 var(--shadow);
 }
+.compact:focus-within {
+	outline: 3px solid var(--link);
+	outline-offset: 2px;
+}
+/* Its words are in the field as well. */
 .compact label {
-	grid-column: 1 / -1;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.compact :is(input, button) {
+	margin: 0;
+	border: 0;
+	border-radius: 1.4rem;
+	color: var(--ink);
+	background: none;
+}
+.compact input {
+	padding-inline: 1rem;
+	outline: 0;
+}
+.compact input::placeholder {
+	color: var(--ink-quiet);
+	opacity: 1;
 }
 .compact button {
 	width: auto;
-	padding-inline: 1rem;
+	padding-inline: 1.1rem;
+	font-weight: 700;
+	color: var(--on-dark);
+	background: var(--go);
 }
 .search p {
 	margin: 0 0 0.5rem;

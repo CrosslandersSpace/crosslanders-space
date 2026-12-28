@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import Backdrop from '../../lib/components/Backdrop.svelte';
 	import Footer from '../../lib/components/Footer.svelte';
+	import SiteMenu from '../../lib/components/SiteMenu.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { viewById } from '../../lib/contracts/views.ts';
@@ -22,14 +24,16 @@
 	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>
 
-<div lang={text.language}>
+<div class={['shell', { island: page.status === 200 && page.route.id === '/[locale]' }]} lang={text.language}>
+	{#if page.status !== 200 || page.route.id !== '/[locale]'}<Backdrop stills={data.stills} />{/if}
 	<a class="skip" href="#content">{m.skip}</a>
 	<header>
-		<a href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
+		<a class="site" href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
 		<a href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
 		{#if !TEST_SITE}<p>{m.unofficial}</p>{/if}
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
+		<SiteMenu locale={data.locale} language={text.language} {m} here={path} />
 		<nav aria-label={m.language}>
 		<details>
 			<summary>{m.language}: <span lang={data.locale}>{LOCALE_NAMES[data.locale]}</span></summary>

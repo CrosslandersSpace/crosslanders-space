@@ -34,6 +34,7 @@
 	<input
 		id="site-search"
 		type="search"
+		placeholder={compact ? m.search.site : undefined}
 		name="q"
 		value={conditions.text}
 		maxlength={MAX_TEXT}
