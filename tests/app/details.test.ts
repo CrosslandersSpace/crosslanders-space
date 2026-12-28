@@ -48,11 +48,15 @@ describe.each(LOCALES)('in %s', (locale) => {
 			[m.details.refresh, m.details.refreshOpen, 'period_label_only_refresh_time_unknown']
 		] as const) {
 			const row = rows.find((r) => r.startsWith(`${title}:`) || r.startsWith(` ${title}:`))!;
-			for (const said of [open, m.systems.state.candidate, m.systems.reason[reason]]) expect(row).toContain(said);
+			for (const said of [open, m.about.perhaps]) expect(row).toContain(said);
+			// Why, once at the end, below what it is about.
+			const end = textOf(elements(body, 'details').find((d) => 'data-about' in d.attributes)!).replace(/\s+/g, ' ');
+			for (const said of [title, m.systems.state.candidate, m.systems.reason[reason]]) expect(end).toContain(said);
 		}
 		const recipes = words(below(body, m.details.recipes));
 		expect(recipes).toContain(m.details.recipeUnknown);
-		expect(recipes).toContain(m.systems.reason.recipe_reward_label_without_recipe_reference);
+		expect(recipes).toContain(m.about.perhaps);
+		expect(textOf(elements(body, 'details').find((d) => 'data-about' in d.attributes)!)).toContain(m.systems.reason.recipe_reward_label_without_recipe_reference);
 	});
 	it('a dye leads to the items that have it at first, and an item to the quests with its recipe, as candidates', async () => {
 		const dye = below((await openPage(`/${locale}/items/1`)).body, m.backlinks.default_dye);

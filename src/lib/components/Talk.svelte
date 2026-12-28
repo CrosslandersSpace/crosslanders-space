@@ -16,6 +16,7 @@
 	 */
 	let {
 		who,
+		whoIn,
 		pieces,
 		heading = null,
 		face = null,
@@ -24,16 +25,16 @@
 		about,
 		below,
 		children
-	}: { who: string; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; doubts?: string[]; page: PageContext; about?: Snippet; below?: Snippet; children?: Snippet } = $props();
+	}: { who: string; /** The language of that name, if it is a word of the game. */ whoIn?: Locale | undefined; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; doubts?: string[]; page: PageContext; about?: Snippet; below?: Snippet; children?: Snippet } = $props();
 	const m = $derived(page.m.talk);
 	const quoted = (piece: Piece | undefined) => piece !== undefined && !piece.block && piece.quote === true;
-	const putAll = () => [page.m.talk.own, ...doubts, ...(pieces.some((p) => !p.block && !p.hint && p.sure === false) ? [page.m.articles.unconfirmed] : []), ...pieces.flatMap(({ hint }) => (hint ? [...(hint.complete ? [] : [page.m.incompleteHint]), ...(hint.parts.some((p) => 'text' in p && p.inferred) ? [page.m.inferredHint] : [])] : []))].forEach((words) => putAside(words, []));
+	const putAll = () => [page.m.talk.own, ...doubts, ...(pieces.some((p) => !p.block && !p.hint && p.sure === false) ? [page.m.articles.unconfirmed] : []), ...pieces.flatMap((piece) => (piece.hint ? [...(piece.hint.complete ? [] : [piece.filled ? page.m.systems.template : page.m.incompleteHint]), ...(piece.hint.parts.some((p) => 'text' in p && p.inferred) ? [page.m.inferredHint] : [])] : []))].forEach((words) => putAside(words, []));
 	putAll();
 </script>
 
 <div class="talk">
 	<div class="bubble">
-		<p class="who">{who}</p>
+		<p class="who" lang={whoIn}>{who}</p>
 		<div class="says" data-says>
 			{#if face}<img src={face.path} width={face.width} height={face.height} alt="" />{/if}
 			{#if heading}<h2 lang={heading.lang}>{heading.words}</h2>{/if}
@@ -44,13 +45,13 @@
 						{#if piece.block}<ArticleBlock block={piece.block} lang={piece.lang} {page} />
 						{:else}
 							{#if piece.quote && !quoted(pieces[i - 1])}<small>{m.quote}</small>{/if}
-							{#if piece.hint}<p>{#each piece.hint.parts as part, j (j)}{#if 'text' in part}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span>{:else}<span class="unknown">[{page.m.gap[part.gap]}]</span>{/if}{/each}</p>
+							{#if piece.hint}<p>{#each piece.hint.parts as part, j (j)}{#if 'text' in part}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span>{:else}<span class="unknown">[{piece.filled ? page.m.systems.gap : page.m.gap[part.gap]}]</span>{/if}{/each}</p>
 							{:else}<p>{#each piece.parts as part, j (j)}{#if typeof part === 'string'}<span lang={piece.lang}>{part}</span>{:else}<TargetLink target={part.target} {page} />{/if}{/each}{#if piece.sure === false}<i class="maybe">{m.maybe}</i>{/if}</p>{/if}
 						{/if}
 					</svelte:element>
 				{/each}
 			</div>
-			<AboutPage {page}>{@render about?.()}</AboutPage>
+			{#if !below}<AboutPage {page} children={about} />{/if}
 		</div>
 		<!-- The script shows it, if there is more than one piece. -->
 		<div class="turn" data-turn hidden>
@@ -59,7 +60,8 @@
 			<button type="button" data-turn-by="1">{m.next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
 		</div>
 	</div>
-	{#if below}<div class="below">{@render below()}</div>{/if}
+	<!-- The fold is the last, so that it has what the parts above it put aside. -->
+	{#if below}<div class="below">{@render below()}<AboutPage {page} children={about} /></div>{/if}
 	{@render children?.()}
 </div>
 

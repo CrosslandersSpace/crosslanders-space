@@ -89,12 +89,14 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const stop = content.kind === 'guide' && (content.at.show === 'next' || content.at.after !== null) ? stops[stopAfter(stops, content.at.after)]?.step : null;
 	const needed = stop ? neededFor(stop).flatMap((n) => (n.target.state === 'resolved' && n.target.ref.type === 'item' ? [n.target.ref.id] : [])) : [];
 	const small = await readSmallPictures(assets, [...named, ...needed]);
-	const portraits = stop ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const giver = content.kind === 'entity' && content.entity.type === 'quest' && content.entity.giver.state === 'resolved' ? content.entity.giver.ref.id : null;
+	const portraits = stop || giver ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const giverFace = (giver && portraits.get(giver)) || null;
 	const faces = Object.fromEntries(stop ? peopleOf(stop).flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])) : []);
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, pictures, beside, listPictures, small, faces, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, beside, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

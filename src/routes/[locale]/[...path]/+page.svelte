@@ -20,6 +20,7 @@
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
+	import QuestScreen from '../../../lib/components/QuestScreen.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
@@ -36,7 +37,7 @@
 	import Themes from '../../../lib/components/Themes.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { joinShops } from '../../../lib/display.ts';
-	import { backTo, readBack } from '../../../lib/back.ts';
+	import { backTo, readBack, wayBack } from '../../../lib/back.ts';
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
@@ -102,6 +103,7 @@
 		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity } }
 		: null
 	);
+	const quest = $derived(content.kind === 'entity' && content.entity.type === 'quest' ? { ...content, entity: content.entity } : null);
 	const here = $derived(
 		resolve('/[locale]/[...path]', { locale: data.locale, path: address.params.path! })
 	);
@@ -138,7 +140,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
+	{#if !data.fashion && !items && !quest && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -156,6 +158,24 @@
 			{keep}
 			{page}
 		/>
+	{:else if quest}
+		<QuestScreen
+			entity={quest.entity}
+			dialogues={data.dialogues}
+			face={data.giverFace}
+			title={title}
+			back={wayBack(from, data.view, page)}
+			doubts={[
+				...(data.release ? [] : [m.sampleData]),
+				...(quest.texts.notShown.texts ? [m.notShown.texts] : []),
+				...((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(quest.entity, false, page), ...levelTexts(quest.progressions)]) ? [m.systems.template] : [])
+			]}
+			{here}
+			{keep}
+			{page}
+		>
+			{#snippet mine()}{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}{/snippet}
+		</QuestScreen>
 	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->

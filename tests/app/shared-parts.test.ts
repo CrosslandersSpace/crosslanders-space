@@ -1,9 +1,11 @@
+import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Digits from '../../src/lib/components/Digits.svelte';
 import EntityDetail from '../../src/lib/components/EntityDetail.svelte';
 import GuidanceList from '../../src/lib/components/GuidanceList.svelte';
 import ProgressionList from '../../src/lib/components/ProgressionList.svelte';
+import QuestScreen from '../../src/lib/components/QuestScreen.svelte';
 import Slots from '../../src/lib/components/Slots.svelte';
 import { progressionAnchor } from '../../src/lib/contracts/links.ts';
 import { referencesOf } from '../../src/lib/contracts/references.ts';
@@ -134,7 +136,7 @@ describe('the page of a quest', () => {
 	];
 	const all = hints.map((_, position) => ({ ...objective, position }));
 	const words = (entity: QuestPage) =>
-		textOf(show(EntityDetail, { entity, given: null, dialogues: [], here: '/en/guide/quests/1', page: { ...page, hintOf: (_: unknown, o: Objective) => hints[o.position]! } }));
+		textOf(show(QuestScreen, { entity, dialogues: [], title: 'Quest', back: { href: '/en/guide/quests', words: 'Quests' }, mine: createRawSnippet(() => ({ render: () => '<span></span>' })), here: '/en/guide/quests/1', page: { ...page, hintOf: (_: unknown, o: Objective) => hints[o.position]! } }));
 
 	it('marks every inferred and every incomplete hint, and explains the marks once', () => {
 		const text = words(quest(all));
@@ -155,10 +157,10 @@ describe('the page of a quest', () => {
 	});
 	it('says in one sentence what has no confirmed information, and what a reward listed twice is', () => {
 		const none = words(quest([]));
-		expect(none).toContain(m.nothingAbout(m.description));
+		expect(none).toContain(m.talk.quest.nothing);
 		expect(none).toContain(m.questMap.noneInFiles([m.objectives, m.completion, m.rewards].join(', ')));
 		const text = words(quest(all, [[entry('1'), entry('1')]]));
-		expect(text).toContain(m.nothingAbout(m.description));
+		expect(text).toContain(m.talk.quest.nothing);
 		expect(text).toContain(m.questMap.noneInFiles(m.completion));
 		expect(times(text, m.listedTwice)).toBe(1);
 	});

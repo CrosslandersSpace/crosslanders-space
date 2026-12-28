@@ -98,7 +98,8 @@
 			return {
 				heading: name ? { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) } : null,
 				pieces: [
-					...[...stop.before.map(hintOf), stop.wait?.line ? hintOf(stop.wait.line) : null, line, description].flatMap((hint) => (hint ? sayHint(hint, page.locale) : [])),
+					...[...stop.before.map(hintOf), stop.wait?.line ? hintOf(stop.wait.line) : null, line].flatMap((hint) => (hint ? sayHint(hint, page.locale) : [])),
+					...(description ? sayHint(description, page.locale, true) : []),
 					...(stop.step?.told ?? []).flatMap(({ lang, blocks }) => ofBlocks(blocks, lang))
 				],
 				choices: [

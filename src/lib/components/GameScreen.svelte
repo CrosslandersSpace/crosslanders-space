@@ -10,15 +10,16 @@
 	let {
 		form,
 		title,
+		titleIn,
 		back = null,
 		chosen = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
 <div class={['screen', form, { chosen }]} data-screen={form} data-room data-covered={form === 'menu' ? '' : undefined}>
-	{#if title}<h1 class="raw">{title}</h1>{/if}
+	{#if title}<h1 class="raw" lang={titleIn}>{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
 	{@render children()}

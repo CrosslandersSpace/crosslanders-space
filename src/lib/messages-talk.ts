@@ -37,6 +37,17 @@ export const talkEn = {
 		found: (n: number) => (n === 1 ? 'I know one answer about that.' : `I know ${n} answers about that.`),
 		nothing: 'I know no answer about that yet. Other words may help, or a topic.'
 	},
+	quest: {
+		/** Who speaks if the game names nobody. */
+		nobody: 'Quest',
+		nothing: 'The game has no words of its own about this quest. Here is what there is to do.',
+		unknown: 'What the game says about this quest is not known yet.',
+		about: (name: string) => `Who is ${name}?`,
+		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' },
+		noTodo: 'What there is to do is not known.',
+		noGet: 'No reward is known.',
+		noLinks: 'No connection with other quests is known.'
+	},
 	start: {
 		next: 'What do I do next?',
 		done: 'Done! What next?',
@@ -94,6 +105,16 @@ export const talkJa: typeof talkEn = {
 		find: 'さがす',
 		found: (n) => `それなら、答えが${n}つありますよ。`,
 		nothing: 'その答えは、まだありません。別の言葉か、話題からさがしてみてください。'
+	},
+	quest: {
+		nobody: 'クエスト',
+		nothing: 'このクエストには、ゲーム内の説明文がありません。やることは下にまとめました。',
+		unknown: 'このクエストの説明文は、まだわかっていません。',
+		about: (name) => `${name}について`,
+		tabs: { todo: 'やること', get: 'もらえるもの', links: '前後のクエスト' },
+		noTodo: 'やることはわかっていません。',
+		noGet: 'もらえるものは見つかっていません。',
+		noLinks: 'ほかのクエストとのつながりは見つかっていません。'
 	},
 	start: {
 		next: '次は何をする？',
