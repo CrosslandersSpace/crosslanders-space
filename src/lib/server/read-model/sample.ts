@@ -10,6 +10,7 @@ import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleS
 import { sampleDialogues, sampleDialogueTexts } from './sample-dialogues.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
 import { sampleOpeningLabels, withOpenings } from './sample-openings.ts';
+import { withSongs } from './sample-songs.ts';
 import { sampleItemTexts, withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
@@ -355,4 +356,4 @@ const records: WebProjection = {
 	dialogues: sampleDialogues,
 	dialogueTexts: sampleDialogueTexts
 };
-export const sample: WebProjection = { ...records, entities: withOpenings(withFacts(records.entities)) };
+export const sample: WebProjection = { ...records, entities: withSongs(withOpenings(withFacts(records.entities))) };

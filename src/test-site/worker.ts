@@ -83,8 +83,10 @@ worker.addEventListener('fetch', (event) => {
 	const { origin, pathname } = new URL(request.url);
 	if (origin !== worker.location.origin || (request.method !== 'GET' && request.method !== 'HEAD')) return;
 	if (kept.has(pathname)) return event.respondWith(fileAt(pathname));
+	// Pictures, models and sounds: not kept here, only asked for again. A player that wants a part of a sound asks by itself.
+	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(ask(pathname));
 	// The way out when this worker is broken must not lead through it.
-	if (pathname === '/sw.js' || pathname.startsWith('/_test/') || pathname.startsWith('/_app/')) return;
+	if (pathname === '/sw.js' || pathname.startsWith('/_test/') || pathname.startsWith('/assets/') || pathname.startsWith('/_app/')) return;
 	event.respondWith(page(request));
 });
 

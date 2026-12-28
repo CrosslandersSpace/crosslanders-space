@@ -1,0 +1,40 @@
+<script lang="ts">
+	import starter from '../../client/look.ts?worker&url';
+	import viewer from '../../viewer/view.ts?worker&url';
+	import { PROGRAM, viewerWords } from '../messages-models.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { ModelFacts } from '../server/assets/shown.ts';
+	import ModelStage from './ModelStage.svelte';
+
+	/** The place of the 3D view. Nothing of it is loaded before the reader asks. */
+	let { id, facts, page }: { id: string; facts: ModelFacts; page: PageContext } = $props();
+	const t = $derived(page.m.models);
+	/** Nearly all have it, and the note says it for them. */
+	const gaps = $derived(facts.differs.filter((d) => d !== 'surface_marks'));
+</script>
+
+<svelte:head><script type="module" src={starter}></script></svelte:head>
+<section
+	class="card model"
+	aria-labelledby="model-title"
+	data-model="/{page.locale}/models/{id}"
+	data-viewer={viewer}
+	data-picture={t.picture('{name}')}
+	{...viewerWords(t)}
+>
+	<h2 id="model-title">{t.title}</h2>
+	<p data-part="off">{t.off}</p>
+	<button type="button" data-part="open" hidden>{t.open(facts.bytes, PROGRAM)}</button>
+	<p data-part="status" role="status"></p>
+	<ModelStage {page}>
+		<div data-part="forms" hidden></div>
+		<fieldset data-part="dyes" hidden>
+			<legend>{t.dyes}</legend>
+			<div data-part="places"></div>
+			<p class="note">{t.dyeNote}</p>
+			<p class="note" data-part="accent" hidden>{t.accent}</p>
+		</fieldset>
+	</ModelStage>
+	<p class="note">{facts.sample ? t.invented : t.note}</p>
+	{#if gaps.length > 0}<p class="note">{t.gaps(gaps.map((d) => t.differs[d]))}</p>{/if}
+</section>

@@ -12,15 +12,16 @@ const POLICY = {
 };
 
 /**
- * Pages where the reader can note something or has boards. Their script is a file of this site. Three of them
- * may also ask for something, and only this site: the page of all records for the list of all names, that of the boards
+ * Pages where the reader can note something or has boards. Their script is a file of this site. Four of them
+ * may also ask for something, and only this site: that of an item for its model, the page of all records for the list of all names, that of the boards
  * for the same and for what is known about all items, and the search of the items for all of its results.
  */
 const OWN_RECORDS: Record<string, Record<string, string>> = {
 	I01V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	I02V: { 'script-src': "'self'" },
+	// Models and their colours, which the viewer unpacks into addresses of the page itself. Also on I04V.
+	I02V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	I04V: { 'script-src': "'self'", 'connect-src': "'self'" },
+	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	G07: { 'script-src': "'self'" }
 };
 

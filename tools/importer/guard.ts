@@ -6,6 +6,7 @@ import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contra
 import * as links from '../../src/lib/contracts/item-links.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
 import * as openings from '../../src/lib/contracts/openings.ts';
+import { SONG_PARTS } from '../../src/lib/contracts/songs.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as seen from '../../src/lib/contracts/seen.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
@@ -56,6 +57,7 @@ const WORDS = new Set<string>([
 	...openings.FEATURE_USES,
 	...openings.LISTED_AS,
 	...openings.GATED,
+	...SONG_PARTS,
 	...lore.NATURES,
 	...lore.LORE_RELATIONS,
 	...systems.SURFACES,

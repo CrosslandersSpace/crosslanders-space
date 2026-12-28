@@ -71,7 +71,7 @@ describe('the beginner guide', () => {
 		const w = MESSAGES[locale].articles.ways;
 		const nav = elements(body, 'nav').find((n) => n.attributes['aria-labelledby'] === 'ways')!;
 		const links = elements(nav, 'a').map((a) => a.attributes.href!);
-		expect(links).toHaveLength(8);
+		expect(links).toHaveLength(9);
 		expect(links.filter((h) => h.endsWith('/quests?opens=all'))).toHaveLength(1);
 		// What it says about the order is no claim about the game.
 		expect(textOf(body)).toContain(w.note);

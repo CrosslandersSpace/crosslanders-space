@@ -8,6 +8,7 @@ import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { publishedOf } from '../../src/lib/contracts/articles.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
@@ -87,7 +88,7 @@ describe('the files of a release', () => {
 		const files = opened(projection as WebProjection);
 		for (const locale of LOCALES)
 			for (const address of addresses(projection as WebProjection, locale)) {
-				const [a, b] = [await openPage(address, files.reader(locale), files.articles), await openPage(address, direct, files.articles)];
+				const [a, b] = [await openPage(address, files.reader(locale), files.articles, sampleAssets), await openPage(address, direct, files.articles, sampleAssets)];
 				expect([a.status, a.title, markup(a.body)], address).toEqual([b.status, b.title, markup(b.body)]);
 			}
 	});
@@ -111,6 +112,12 @@ describe('the files of a release', () => {
 		const inOrder = (all: unknown) => plain(all).sort((x, y) => (x.id < y.id ? -1 : 1));
 		expect(inOrder(found)).toEqual(inOrder(published));
 		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]*"text":/);
+	});
+
+	it('have the index of the models too', async () => {
+		const index = await sampleAssets.index();
+		const files = filesOf(sample, [], index);
+		expect(await openFiles(async (name) => files.get(name)!).assets.index()).toEqual(index);
 	});
 
 	it('are asked for once, those of other languages only with a page in them, and again after a failure', async () => {

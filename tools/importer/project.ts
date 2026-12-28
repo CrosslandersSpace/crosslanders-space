@@ -30,6 +30,7 @@ import { projectDialogues } from './dialogue.ts';
 import { projectGuidance } from './guidance.ts';
 import { itemLinksReader } from './item-links.ts';
 import { openingsReader } from './openings.ts';
+import { songsReader } from './songs.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
@@ -492,6 +493,8 @@ export function project(
 		return name.state === 'resolved' ? name : { state: 'no_text', label: numberOf(`features|${key}`) };
 	});
 	const knowsGates = { item: fieldOf(source.items, 'opened_by'), character: fieldOf(source.characters, 'opened_by') };
+	const songs = songsReader(resolver);
+	const knowsSongs = { song: fieldOf(source.items, 'song'), instrument: fieldOf(source.items, 'instrument') };
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
@@ -573,6 +576,8 @@ export function project(
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item.id, item, knownOfLinks),
 			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
+			...later('song', knowsSongs.song, item.song, songs.song),
+			...later('instrument', knowsSongs.instrument, item.instrument, songs.instrument),
 			...seen(
 				[
 					item.seen_in_game,
