@@ -2,6 +2,7 @@ import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
 import { asked, itemBag } from './item-bag.ts';
 import { articleRows, stepCard } from './path-shelf.ts';
 import { songList } from './song-list.ts';
+import { roomForMark } from './test-mark.ts';
 
 /**
  * The places of the island where one can hear a song, read an answer, look at an item or see the next quest at once. What stands on a shelf is asked for
@@ -122,6 +123,7 @@ function connect<P extends keyof Shelves>(place: P): void {
 	for (const e of [document.body, document.querySelector('.shell > header')!]) watch.observe(e, { box: 'border-box' });
 	void look();
 }
+roomForMark();
 connect('songs');
 connect('questions');
 connect('items');

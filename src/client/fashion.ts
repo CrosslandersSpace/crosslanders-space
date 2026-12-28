@@ -12,6 +12,7 @@ import { byName } from './choices.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, say, shownIn } from './page.ts';
 import { loadPieces } from './pieces.ts';
+import { roomForMark } from './test-mark.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
 import { openViewer } from './viewer.ts';
 
@@ -400,6 +401,7 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 		draw();
 		drawThings();
 		if (isEasy()) show(false);
+		roomForMark();
 		// Only for the colors and the ways.
 		void loadPieces().then((found) => {
 			pieces = found;
