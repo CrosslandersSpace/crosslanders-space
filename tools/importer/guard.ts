@@ -53,6 +53,8 @@ const WORDS = new Set<string>([
 	...lore.LORE_RELATIONS,
 	...systems.SURFACES,
 	...systems.SURFACE_STATES,
+	...systems.TOOL_STEPS,
+	...web.REQUIRED_BASES,
 	...systems.AXIS_BASES,
 	...systems.SEEN_ON,
 	...systems.SEEN_AS,

@@ -44,7 +44,11 @@ export const seenEn = {
 		level_points: 'Points of level {level}',
 		between_players: 'These are levels of a friendship between players',
 		unlocked: '{of} is unlocked at level {level}',
-		awarded_quantity: 'Quantity that a player gets'
+		awarded_quantity: 'Quantity that a player gets',
+		other_song_counts: 'Somebody who plays another song counts',
+		proposals_per_day: 'Proposals per day',
+		stashes_per_day: 'Stashes per day',
+		storage_deletes_per_day: 'Items deleted from storage per day'
 	} satisfies Record<SeenWhat, string> as Record<SeenWhat, string>,
 	/** In the place of a link to a thing that is open. */
 	something: 'something (which one is not confirmed)',
@@ -111,7 +115,11 @@ export const seenJa: typeof seenEn = {
 		level_points: 'レベル{level}のポイント',
 		between_players: 'プレイヤー同士のフレンドのレベルである',
 		unlocked: 'レベル{level}で{of}が解放される',
-		awarded_quantity: 'プレイヤーが受け取る数'
+		awarded_quantity: 'プレイヤーが受け取る数',
+		other_song_counts: '別の曲を演奏している人も数えられる',
+		proposals_per_day: '1日の提案の数',
+		stashes_per_day: '1日の保管の数',
+		storage_deletes_per_day: '1日の保管庫からの削除の数'
 	},
 	something: 'ある対象(どれかは未確認)',
 	yes: 'はい',

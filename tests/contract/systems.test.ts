@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
+import { createNameSearch } from '../../src/lib/server/read-model/search.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, withStates, type Fixture } from '../fixtures/package.ts';
@@ -63,6 +64,27 @@ describe('game systems', () => {
 			placement: { state: 'not_applicable', value: null, reasons: ['surface_material'] },
 			footprint: { state: 'not_applicable', value: null, reasons: ['surface_material'] }
 		});
+	});
+
+	it('keep a side without a tag, which the search finds, and what the client does not place', async () => {
+		const { projection, systemsOf, codes } = await load((f) => {
+			const { placement } = at(f, 'items', 1);
+			Object.assign(placement, { reasons: ['placement_rules_not_extracted', 'only_on_item_without_placeable_tag'], surface_basis: 'client_program' });
+			placement.conditions = [{ placeable_tag_refs: [], surface: 'ground', surface_state: 'read_in_client', surface_by_tag: [], surface_code: null, config_items: 18 }];
+			const other = f.datasets.items!.find((i) => i.id === 15)!.placement as { reasons: string[] };
+			other.reasons = ['not_placeable_in_client'];
+		});
+		expect(codes).toEqual(['manifest_not_compared_with_an_approved_hash']);
+		expect(systemsOf('12')!.placement).toEqual({
+			state: 'candidate',
+			value: [{ tags: [], surface: 'ground', surfaceState: 'read_in_client', surfaceByTag: [], settings: 18 }],
+			reasons: ['only_on_item_without_placeable_tag']
+		});
+		expect(systemsOf('15')!.placement).toEqual({ state: 'not_applicable', value: null, reasons: ['not_placeable_in_client'] });
+		const search = createNameSearch(projection!);
+		expect(await search.sides()).toEqual(['ground']);
+		const { hits } = await search.find({ text: '', types: ['item'], categories: [], method: null, side: 'ground', locale: 'en', offset: 0, limit: 50 });
+		expect(hits.map((h) => h.ref.id)).toEqual(['12']);
 	});
 
 	it('keep both sides of a conflict', async () => {
@@ -196,6 +218,22 @@ describe('game systems', () => {
 		]);
 	});
 
+	it('keep what the program does with a lower step of the tool', async () => {
+		const setting = (f: Fixture, steps: object[] | null, reasons: string[] = []) =>
+			Object.assign(at(f, 'harvest_sources', 0).variants[0].tool_setting, { steps, reasons });
+		const step = (meaning: string | null, item_id: number | null = 12) => ({ item_id, reference_state: item_id === null ? 'unavailable' : 'resolved', meaning });
+		const { systemsOf } = await load((f) => setting(f, [step('required'), step('better_with'), step(null, null)], ['tool_step_lists_no_lower_step']));
+		expect(systemsOf('11')!.harvestSource![0]).toEqual({
+			settings: 1,
+			tool: { state: 'confirmed_source', value: item('12'), reasons: ['tool_step_lists_no_lower_step'] },
+			steps: [{ step: item('12'), meaning: 'required' }, { step: item('12'), meaning: 'better_with' }, { step: { state: 'unavailable' }, meaning: null }]
+		});
+		expect((await load((f) => setting(f, null))).systemsOf('11')!.harvestSource![0]).not.toHaveProperty('steps');
+		// Whether it stops somebody is said twice, and must be the same.
+		for (const change of [(f: Fixture) => setting(f, [step(null)]), (f: Fixture) => setting(f, [step('required')], ['tool_step_lists_no_lower_step'])])
+			expect((await load(change)).report.issues[0]).toMatchObject({ level: 'rejected', code: 'value_contradicts_its_state' });
+	});
+
 	it('keep the three numbers of an offering apart', async () => {
 		expect((await load()).systemsOf('12')!.offering).toMatchObject([
 			{
@@ -227,6 +265,34 @@ describe('texts of game systems', () => {
 		expect(own(projection!.templates)).toEqual([
 			{ ref: role, part: null, field: 'description', locale: 'en', segments: ['A ', null, ' tends ', null, ' beds.'] }
 		]);
+	});
+
+	it('of a role name what fills their gaps, and the numbers stand beside them', async () => {
+		const limits = (change: (role: any, states: any) => void = () => {}) => (f: Fixture) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+			const own = at(f, 'guild_roles', 0);
+			own.role.daily_limits = { NumDailyProposals: 7, NumDailyStashes: 4, NumDailyStorageDeletes: 0 };
+			own.states.daily_limits = 'read_in_client';
+			for (const t of f.datasets['localization/en']!) if (t.dataset === 'guild_roles' && t.field === 'description') t.text = '<I>{RoleName}</>: {NumDailyStashes} of {NumDailyProposals}, {IntOther}';
+			change(own.role, own.states);
+		};
+		const read = async (change?: Parameters<typeof limits>[0]) => {
+			const { report, projection, codes } = await load(limits(change));
+			const role = projection?.entities.find((e) => e.type === 'guild_role');
+			return { report, codes, limits: role?.type === 'guild_role' ? role.limits : undefined, projection };
+		};
+		const both = await read();
+		expect(both.limits).toEqual({ proposals: 7, stashes: 4, storageDeletes: 0 });
+		expect(both.projection!.templates.find((t) => t.ref.type === 'guild_role' && t.locale === 'en')!.segments).toEqual([0, ': ', 2, ' of ', 1, ', ', null]);
+		// What nobody can fill stays a gap on the page, as before.
+		expect(both.codes).toEqual(['manifest_not_compared_with_an_approved_hash']);
+		expect(JSON.stringify(both.projection)).not.toMatch(/NumDaily|RoleName|IntOther/);
+		expect((await read((role, states) => ((role.daily_limits = null), (states.daily_limits = 'not_read')))).limits).toBeNull();
+		for (const [change, code] of [
+			[(role) => (role.daily_limits = null), 'value_contradicts_its_state'],
+			[(_, states) => (states.daily_limits = 'not_read'), 'value_contradicts_its_state'],
+			[(role) => (role.daily_limits.NumDailyStashes = -1), 'invalid_field']
+		] as [Parameters<typeof limits>[0], string][])
+			expect((await read(change)).report.issues[0]).toMatchObject({ level: 'rejected', code });
 	});
 
 	it('use the name of a festival once, and never two names for one progression', async () => {

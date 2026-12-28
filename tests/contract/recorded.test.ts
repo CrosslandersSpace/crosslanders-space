@@ -6,7 +6,7 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { fixture, withPackage, type Fixture } from '../fixtures/package.ts';
-import { beforeRecorded, limit, seen, trade, withRecorded } from '../fixtures/recorded.ts';
+import { beforeRecorded, limit, offered, seen, trade, withRecorded } from '../fixtures/recorded.ts';
 
 async function load(change: (f: Fixture) => void = () => {}, prepare = withRecorded) {
 	const f = fixture();
@@ -51,6 +51,39 @@ describe('the facts', () => {
 		const { report, projection } = await load((f) => (f.datasets.items![1]!.max_stack_meaning = [own]));
 		expect(report.status).toBe('accepted');
 		expect(get(projection, '12')).toMatchObject({ maxStack: { state: 'given', value: 99 }, checkedLimit: [{ state: 'conflict', ...expected }] });
+	});
+	const read = (over = {}) => limit({ state: 'confirmed_source', observed: [], ...over });
+	it('keep what the program says about the number, which nobody saw', async () => {
+		const { report, projection } = await load((f) => (f.datasets.items![1]!.max_stack_meaning = [read()]));
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '12').checkedLimit).toEqual([{ state: 'confirmed_source', reasons: [], meaning: 'holding_limit', seen: [] }]);
+		// The program and what was seen in one way can differ.
+		const { report: other, projection: differs } = await load(
+			(f) => (f.datasets.items![1]!.max_stack_meaning = [limit({ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, observed: [seen(99, 'one_stack')] })])
+		);
+		expect(other.status).toBe('accepted');
+		expect(get(differs, '12').checkedLimit).toMatchObject([{ state: 'conflict', meaning: null, seen: [{ meaning: 'one_stack' }] }]);
+	});
+	it('keep what the menu for gifts offers beside the tag', async () => {
+		const { report, projection } = await load((f) => (f.datasets.items![0]!.trade_marks = [offered('tradable', true), offered('not_tradable', false), { ...trade('tradable'), gift_menu: null }]));
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '11').tradeMarks).toEqual([
+			{ settings: 1, claim: { state: 'confirmed_source', value: ['tradable'], reasons: [] }, giftMenu: true },
+			{ settings: 1, claim: { state: 'confirmed_source', value: ['not_tradable'], reasons: [] }, giftMenu: false },
+			{ settings: 1, claim: { state: 'candidate', value: ['tradable'], reasons: ['name_of_tag_only'] } }
+		]);
+	});
+	it('tell the number that the program takes from one of the files', async () => {
+		const own = (n: number, value: object) => (f: Fixture) => Object.assign((f.datasets.quests![0] as unknown as { objectives: object[] }).objectives[n]!, { required_number: value });
+		const { report, projection } = await load((f) => {
+			own(1, { value: 1, basis: 'client_default' })(f);
+			own(2, { value: 30, basis: 'config' })(f);
+		});
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '31').objectives.map((o: object) => ('required' in o ? o.required : null))).toEqual([null, { value: 1, basis: 'client' }, { value: 30, basis: 'files' }]);
+		// The first one has a number in the files.
+		for (const change of [own(0, { value: 1, basis: 'client_default' }), own(1, { value: 0, basis: 'config' })])
+			expect((await load(change)).report.issues[0]).toMatchObject({ level: 'rejected', code: 'value_contradicts_its_state' });
 	});
 	it('say if what was seen is about some of the settings only', async () => {
 		// The number of the item is then the largest one, and need not be that of the setting that was seen.
@@ -216,6 +249,10 @@ describe('a package is held', () => {
 		['a checked limit that was seen as something else', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ meaning: 'one_stack' })])],
 		['a conflict without a difference', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'conflict', reasons: ['observed_value_differs'] })])],
 		['a conflict without a reason', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'conflict', observed: [seen(40)] })])],
+		['a limit of the program that somebody saw', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'confirmed_source' })])],
+		['a limit of the program without its meaning', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ state: 'confirmed_source', observed: [], meaning: null })])],
+		['a gift that its tag forbids', 'value_contradicts_its_state', (d) => (d.items![0]!.trade_marks = [offered('not_tradable', true)])],
+		['a gift that is not sure', 'value_contradicts_its_state', (d) => (d.items![0]!.trade_marks = [{ ...trade('tradable'), gift_menu: true }])],
 		['a checked limit that nobody saw', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [limit({ observed: [] })])],
 		['no word about a limit in its field', 'value_contradicts_its_state', (d) => (d.items![1]!.max_stack_meaning = [])],
 		['a day that is none', 'invalid_field', (d) => (d.items![1]!.max_stack_meaning[0].observed[0].reported_on = '2026-02-30')],

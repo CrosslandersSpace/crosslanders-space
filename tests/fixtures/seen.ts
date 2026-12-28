@@ -50,8 +50,12 @@ export const ANSWERS: Record<string, Record<number, Row[]>> = {
 			answer('I04.01', 'offered_right_after', true, about(32)),
 			answer('I04.02', 'offered', true, { ...about(21), level: 2 }),
 			answer('I28.01', 'shown_in_game', true),
-			answer('I28.01', 'usable_as_member', false)
+			answer('I28.01', 'usable_as_member', false),
+			answer('I02.03', 'other_song_counts', false)
 		]
+	},
+	guild_roles: {
+		71: [answer('I16.01', 'proposals_per_day', 6), answer('I16.01', 'stashes_per_day', 3), answer('I16.01', 'storage_deletes_per_day', 0)]
 	},
 	recipes: { 41: [answer('I10.04', 'shown_at_station', false, about(12))] },
 	collections: { 61: [answer('I11.03', 'reward_quantity', 8, { index: [1] })] },

@@ -199,9 +199,9 @@ const records: WebProjection = {
 					things: [],
 					numbers: [{ slot: 'quality', subject: null, quantity: amount(250), unit: 'unknown' }]
 				},
-				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [] },
+				{ ...noTarget, position: 2, kind: 'serenade', hintArgs: null, things: [], numbers: [], required: { value: 1, basis: 'client' } },
 				{
-					...noTarget, position: 3, kind: 'dye', hintArgs: null, numbers: [],
+					...noTarget, position: 3, kind: 'dye', hintArgs: null, numbers: [], required: { value: 3, basis: 'files' },
 					things: [
 						{ slot: 'dye', subject: null, relation: 'any', label: { state: 'resolved', label: 2 } },
 						{ slot: 'station', subject: null, relation: 'is', target: { state: 'unavailable' } }
@@ -335,8 +335,8 @@ const records: WebProjection = {
 		...hint('4', 0, ['Gather ', 0, '.'], [0, 'を集める。']),
 		...hint('4', 1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
 		...hint('5', 1, ['Bring a reed of ', 0, '.'], [0, 'の葦を届ける。']),
-		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: ['Tends ', null, ' beds.'] },
-		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] },
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: [0, ' proposes ', 1, ' things and tends ', null, ' beds.'] },
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [0, 'は', 1, '件を提案し、', null, 'つの花壇を世話する。'] },
 		...sampleGuidanceTemplates
 	],
 	labels: [

@@ -16,6 +16,7 @@
 	import SeenAnswers from './SeenAnswers.svelte';
 	import SeenInSets from './SeenInSets.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ToolSteps from './ToolSteps.svelte';
 
 	/**
 	 * The page says above it that all of this was read from the game files.
@@ -206,6 +207,7 @@
 				{#if h.tool.value}<TargetLink target={h.tool.value} {page} />{/if}
 				<ClaimState claim={h.tool} {page} />
 			</p>
+			<ToolSteps steps={h.steps ?? []} {page} />
 		{/each}
 	{:else if system === 'offering'}
 		{#each systems.offering! as o, i (i)}

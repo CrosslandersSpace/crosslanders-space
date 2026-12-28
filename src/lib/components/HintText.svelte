@@ -11,7 +11,7 @@
 		page
 	}: {
 		quest: EntityRef;
-		objective: Pick<Objective, 'position' | 'hintArgs' | 'target' | 'targetTags' | 'quantity'>;
+		objective: Pick<Objective, 'position' | 'hintArgs' | 'target' | 'targetTags' | 'quantity' | 'required'>;
 		page: PageContext;
 	} = $props();
 	const hint = $derived(page.hintOf(quest, objective));
@@ -31,7 +31,7 @@
 				>{/if}{/each}
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		<ShownIn languages={hint.parts.map((p) => ('text' in p ? p.fallback : null))} {page} />
-		{#if aim}{quantityText(objective.quantity, page.m)}{/if}
+		{#if aim && (!objective.required || objective.quantity.state === 'given')}{quantityText(objective.quantity, page.m)}{/if}
 		<!-- In words, not only by the underline, so that everyone gets it. ObjectiveNotes explains them. -->
 		{#if inferred}<span class="unknown">({page.m.inferredMark})</span>{/if}
 		{#if !hint.complete}<span class="unknown">({page.m.incompleteMark})</span>{/if}

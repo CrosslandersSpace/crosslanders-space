@@ -8,6 +8,7 @@ import type {
 	LabelRef,
 	LabelRow,
 	NamedItem,
+	Objective,
 	ObjectiveThing,
 	KindRow,
 	Preference,
@@ -51,6 +52,7 @@ import { projectDetails } from './details.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
 import { seenReader } from './seen.ts';
 import { projectSystems } from './systems.ts';
+import { ROLE_GAPS } from '../../src/lib/contracts/systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
 const KEY_PROBLEM = {
@@ -78,6 +80,14 @@ function statedQuantity(
 	if ((state === 'given') !== (value !== null))
 		throw new Rejected('quantity_contradicts_its_state', where);
 	return quantity(value);
+}
+
+/** The number of the program stands only where the game files state none. */
+function requiredNumber({ required_number: own, quantity, value_numbers }: Source['quests'][number]['objectives'][number]): Pick<Objective, 'required'> {
+	if (!own) return {};
+	const stated = quantity !== null || value_numbers?.some((n) => n.slot === 'quantity' && n.subject === null && n.state === 'given');
+	if (own.value === 0 || (own.basis === 'client_default' && stated)) throw new Rejected('value_contradicts_its_state', 'quests[].objectives[].required_number');
+	return { required: { value: own.value, basis: own.basis === 'config' ? 'files' : 'client' } };
 }
 
 /** Splits a text at its named gaps: even positions are words, odd positions are names. */
@@ -488,7 +498,12 @@ export function project(
 	const hasEvent = fieldOf(source.quests, 'event');
 	const festivalIds = new Set(source.festivals.map((f) => f.progression_id));
 
-	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
+	const DAILY = { proposals_per_day: 'proposals', stashes_per_day: 'stashes', storage_deletes_per_day: 'storageDeletes' } as const;
+	const roles = systems.guildRoles.map((role, i) => ({
+		...role,
+		...seen([source.guild_roles[i]!.seen_in_game, { where: 'guild_roles[]', own: ({ what }) => role.limits?.[DAILY[what as keyof typeof DAILY]] ?? null }])
+	}));
+	const entities: WebEntity[] = [...roles, ...guidance.entities];
 
 	for (const item of source.items) {
 		const own = systems.item(item.id, item);
@@ -698,7 +713,8 @@ export function project(
 					quest.completion_requires?.filter((r) => r.stage === o.stage).map((r) => byId(r.quest_id, r.quest != null, 'quests[].completion_requires[]', 'quest')) ?? null
 				),
 				level: o.level,
-				quantity: quantity(o.quantity)
+				quantity: quantity(o.quantity),
+				...requiredNumber(o)
 			})),
 			completionRequires:
 				quest.completion_requires?.map((r) => ({
@@ -990,11 +1006,12 @@ export function project(
 				continue;
 			}
 			if (isTemplate) {
-				const names = hintNames.get(t.id);
+				const hint = hintNames.get(t.id);
+				const names: readonly string[] | undefined = t.dataset === 'guild_roles' ? ROLE_GAPS : hint;
 				const segments = gaps.flatMap((s, i): (string | number | null)[] => {
 					if (i % 2 === 0) return s === '' ? [] : [s];
 					const position = names?.indexOf(s) ?? -1;
-					if (names && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
+					if (hint && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
 					return [position < 0 ? null : position];
 				});
 				for (const target of targets) templates.push({ ...target, field, locale, segments });

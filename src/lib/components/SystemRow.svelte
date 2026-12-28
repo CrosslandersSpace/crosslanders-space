@@ -10,6 +10,7 @@
 	import Labels from './Labels.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ToolSteps from './ToolSteps.svelte';
 
 	/**
 	 * One entry of a long list: its name and what sets it apart from the others, in few lines. What is
@@ -61,6 +62,7 @@
 				{#if h.tool.value}<TargetLink target={h.tool.value} {page} />{/if}
 				<ClaimState claim={h.tool} {said} {page} />
 			</p>
+			<ToolSteps steps={h.steps ?? []} {page} />
 		{/each}
 		{#if systems.emote || systems.mount}<ItemSystemsFacts systems={systems.emote ? { emote: systems.emote } : { mount: systems.mount }} listed {said} {page} />{/if}
 		{#each offering as o, i (i)}

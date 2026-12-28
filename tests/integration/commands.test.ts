@@ -1,6 +1,6 @@
 /** The commands of tools/importer/cli.ts against a store, each in a process of its own. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Difference } from '../../tools/importer/compare.ts';
+import { compare, contentOfRelease, differenceOfReleases, isEqual, type Difference } from '../../tools/importer/compare.ts';
 import type { Release } from '../../tools/importer/releases.ts';
 import type { Pointer } from '../../tools/importer/store.ts';
 import { command, done, killedAt, KEY } from '../fixtures/commands.ts';
@@ -153,6 +153,37 @@ describe('a release', () => {
 		expect(await done(operator, 'rollback', ...back)).not.toHaveProperty('difference');
 		expect(await name()).not.toEqual(['Another pebble']);
 		expect((await list()).channels).toEqual({ public: { release: '1', generation: '3' }, preview: { release: '2', generation: '2' } });
+	}, 120_000);
+
+	it('differs from another by a single text, template or label, also if the database digests the texts', async () => {
+		await load(release('a'));
+		await load(release('b'));
+		const inOne = async <T>(change: string | null, task: () => Promise<T>) => {
+			await db.exec('begin');
+			try {
+				if (change) expect((await db.query<{ id: string }>(change)).rows, change).toHaveLength(1);
+				return await task();
+			} finally {
+				await db.exec('rollback');
+			}
+		};
+		const both = async () => {
+			const fast = await differenceOfReleases(db, '1', '2');
+			expect(fast).toEqual(compare(await contentOfRelease(db, '1'), await contentOfRelease(db, '2')));
+			return fast;
+		};
+		const one = (table: string, where = '') => `ctid = (select ctid from game.${table} where release_id = 2 ${where} limit 1)`;
+		expect(isEqual(await inOne(null, both))).toBe(true);
+		for (const change of [
+			`update game.localized_text set text = text || '!' where ${one('localized_text', "and part_kind is null and locale = 'ja'")} returning entity_id as id`,
+			`update game.localized_text set part_kind = 'objective', part_position = 90 where ${one('localized_text', 'and part_kind is null')} returning entity_id as id`,
+			`insert into game.text_template (release_id, entity_type, entity_id, field, locale, segments)
+				select release_id, entity_type, entity_id, field, locale, '["Gathers ", null]' from game.localized_text where ${one('localized_text', 'and part_kind is null')} returning entity_id as id`,
+			`delete from game.localized_text where ${one('localized_text')} returning entity_id as id`,
+			`update game.label set text = text || '!' where ${one('label')} returning label::text as id`
+		])
+			expect(isEqual(await inOne(change, both)), change).toBe(false);
+		expect(await inOne(null, () => differenceOfReleases(db, null, '2'))).toMatchObject({ item: { before: 0, changed: [], removed: [] } });
 	}, 120_000);
 
 	it('loses one record or text, and gets it back, only with the record as the key', async () => {

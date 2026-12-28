@@ -3,6 +3,7 @@ import { collectionPath, entityPath, placePath } from './contracts/links.ts';
 import { INPUTS, messageField } from './contracts/guidance.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
+	HintArg,
 	EntityRef,
 	LabelGap,
 	LabelRef,
@@ -38,7 +39,7 @@ export type PageContext = {
 	/** null: the export gives no hint that can be shown. */
 	hintOf: (quest: EntityRef, objective: Pick<Objective, 'position' | 'hintArgs'>) => Hint | null;
 	/** A text of an entity with gaps that nobody can fill here. It is never plain text. */
-	templateOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => Hint | null;
+	templateOf: (ref: EntityRef, field: TextField, part?: TextRow['part'], args?: HintArg[] | null) => Hint | null;
 };
 
 export function pageContext(
@@ -92,6 +93,13 @@ export function pageContext(
 		if (l.state === 'no_text') return { text: m.namelessLabel, fallback: null, ours: true, nameless: true };
 		return labels.find((row) => row.label === l.label) ?? { gap: 'no_text' };
 	};
+	const wordOfArg = (arg: Extract<HintArg, { state: 'resolved' }>): Word | null => {
+		// Only the number: nothing says what its unit is, or that it has none.
+		if ('value' in arg) return { text: String(arg.value), fallback: null };
+		if ('ref' in arg) return textOf(arg.ref, 'name');
+		const label = labelOf({ state: 'resolved', label: arg.label });
+		return 'text' in label ? label : null;
+	};
 	const hintOf: PageContext['hintOf'] = (quest, { position, hintArgs }) => {
 		const finished = textOf(quest, 'hint', { kind: 'objective', position });
 		const template = templates.find(
@@ -101,18 +109,12 @@ export function pageContext(
 		if (finished && (!template || comesFirst(finished, template, locale)))
 			return { complete: true, parts: [{ text: finished.text, fallback: finished.fallback, inferred: false }] };
 		if (!template) return null;
-		return fillTemplate(template.segments, hintArgs, template.fallback, (arg) => {
-			// Only the number: nothing says what its unit is, or that it has none.
-			if ('value' in arg) return { text: String(arg.value), fallback: null };
-			if ('ref' in arg) return textOf(arg.ref, 'name');
-			const label = labelOf({ state: 'resolved', label: arg.label });
-			return 'text' in label ? label : null;
-		});
+		return fillTemplate(template.segments, hintArgs, template.fallback, wordOfArg);
 	};
-	const templateOf: PageContext['templateOf'] = (ref, field, part = null) => {
+	const templateOf: PageContext['templateOf'] = (ref, field, part = null, args = null) => {
 		const wanted = keyOf(ref, field, part);
 		const found = templates.find((t) => keyOf(t.ref, t.field, t.part) === wanted);
-		return found ? fillTemplate(found.segments, null, found.fallback, () => null) : null;
+		return found ? fillTemplate(found.segments, args, found.fallback, wordOfArg) : null;
 	};
 	return {
 		locale,

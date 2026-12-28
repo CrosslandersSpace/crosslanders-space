@@ -1,6 +1,6 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
 import { LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, MEMBER_GATES, PERIOD_SOURCES, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
-import { count, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
+import { count, flag, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, itemRef, referenceState } from './claim-source.ts';
 import { Rejected } from './problems.ts';
 
@@ -30,7 +30,7 @@ export const day: Decoder<{ year: number; month: number; day: number }> = (v, at
 	if (date.getUTCMonth() !== month! - 1 || date.getUTCDate() !== day) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);
 	return { year: year!, month: month!, day };
 };
-/** What `max_stack` of the item was seen to be in the running game. */
+/** What `max_stack` of the item is: seen in the running game, or read from the program of the client. */
 const checkedLimit = list(
 	exactly({
 		state: oneOf(LIMIT_STATES),
@@ -46,7 +46,8 @@ const checkedLimit = list(
 export const itemFacts = {
 	max_stack_meaning: optional(checkedLimit),
 	purchase_condition: variants({ condition: nothing }),
-	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))) }),
+	/** `gift_menu`: null if the program was not read. Absent in older exports. */
+	trade_marks: variants({ marks: nullable(list(oneOf(TRADE_MARKS))), gift_menu: optional(nullable(flag)) }),
 	cooperation: variants({ mark: nullable(oneOf(COOPERATION_MARKS)), effect_state: nullable(oneOf(['not_given'])) }),
 	/** Fields of the config item, with the key of the text. The words themselves are texts of the glossary. */
 	how_to_use: optional(nullable(list(claimed({ config_items: count, text_key: nullable(key), reference_state: oneOf(['resolved', 'unavailable']) })))),

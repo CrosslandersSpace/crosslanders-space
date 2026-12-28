@@ -42,7 +42,11 @@ export const QUESTIONS: Record<SeenWhat, Question> = {
 	level_points: { attribute: 'I24.01', answer: count, level: true },
 	between_players: { attribute: 'I24.01', answer: flag },
 	unlocked: { attribute: 'I24.01', answer: flag, of: true, level: true },
-	awarded_quantity: { attribute: 'I25.04', answer: count, entry: 2 }
+	awarded_quantity: { attribute: 'I25.04', answer: count, entry: 2 },
+	other_song_counts: { attribute: 'I02.03', answer: flag },
+	proposals_per_day: { attribute: 'I16.01', answer: count },
+	stashes_per_day: { attribute: 'I16.01', answer: count },
+	storage_deletes_per_day: { attribute: 'I16.01', answer: count }
 };
 
 const fields = <W extends SeenWhat>(questions: readonly W[]) =>

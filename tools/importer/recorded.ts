@@ -72,11 +72,18 @@ export function recordedReader(resolver: Resolver) {
 			// The number of an item with several settings is the largest of theirs, so it may be that of another one.
 			const partly = all.length > 1 || config_items !== config_names.length;
 			const differs = reasons.includes('observed_value_differs');
+			if (state === 'confirmed_source') {
+				// Of an item without a number there is nothing to say.
+				if (observed.length > 0 || reasons.length > 0 || config_items === 0 || meaning === null || max_stack === null)
+					throw new Rejected('value_contradicts_its_state', where);
+				return { state, reasons, meaning, seen: [], ...(partly && { partly }) };
+			}
 			if (
 				observed.length === 0 ||
 				config_items === 0 ||
 				(state === 'conflict') !== reasons.length > 0 ||
-				meaning !== (meanings.size === 1 ? observed[0]!.meaning : null) ||
+				// Seen in one way, it can still differ from what the program says.
+				(meaning === null ? meanings.size === 1 && state !== 'conflict' : meanings.size > 1 || meaning !== observed[0]!.meaning) ||
 				(meaning === null) !== reasons.includes('observed_meaning_differs') ||
 				(values.size > 1 && !differs) ||
 				(!partly && differs !== observed.some((o) => o.value !== max_stack))
@@ -92,10 +99,13 @@ export function recordedReader(resolver: Resolver) {
 			distinct(all.map((c) => never(c, [c.condition], 'items[].purchase_condition[]')))
 		),
 		...later('tradeMarks', known.trade_marks, raw.trade_marks, (all) =>
-			all.map((c): Variant<('tradable' | 'not_tradable')[]> => {
+			all.map((c) => {
 				const where = 'items[].trade_marks[]';
-				neverConfirmed(c, where);
-				return { settings: c.config_items, claim: claim(c, [c.marks], where, () => given(c.marks, where)) };
+				const giftMenu = c.gift_menu ?? null;
+				// Sure is only what the program does, and it goes by this tag.
+				if (giftMenu === null) neverConfirmed(c, where);
+				else if (c.state !== 'confirmed_source' || giftMenu !== (c.marks ?? []).includes('tradable')) throw new Rejected('value_contradicts_its_state', where);
+				return { settings: c.config_items, claim: claim(c, [c.marks], where, () => given(c.marks, where)), ...(giftMenu !== null && { giftMenu }) };
 			})
 		),
 		...later('cooperation', known.cooperation, raw.cooperation, (all) =>

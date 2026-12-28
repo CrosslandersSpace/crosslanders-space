@@ -40,6 +40,7 @@ export const systemsEn = {
 	reason: {
 		surface_material: 'It is a material for floors, walls, ceilings or roofs.',
 		no_placeable_tag: 'The game files do not say what it can be put on.',
+		not_placeable_in_client: 'The game client does not let players place it.',
 		surface_tag_and_code_disagree: 'Two settings name different surfaces.',
 		surface_code_not_understood: 'One setting has not been interpreted.',
 		only_on_item_without_placeable_tag: 'The game files do not say what it can be put on.',
@@ -81,6 +82,9 @@ export const systemsEn = {
 		festival_by_icon_dates_not_in_config: 'Which festival it is was inferred from an icon that both have. Its dates are not in the game files.',
 		use_only_stated_in_a_text: 'Only this text states a use. The settings of the item name none.',
 		use_text_not_read: 'What this text says about a use was not read.',
+		tool_step_lists_no_lower_step: 'The game client refuses nobody whose tool is at a lower step. Whether the named step is meant to be needed is not confirmed.',
+		needed_tool_is_in_the_object_class: 'The game client takes the tool that is needed from the object itself, which was not read.',
+		station_recipe_list_not_in_client_config: 'Which recipes a station shows comes from a list that is not in the game files.',
 		condition_types_not_understood: 'There are conditions, but what they mean has not been interpreted.',
 		no_condition: 'No condition is stated.',
 		no_movement_value_per_mount_in_files: 'The game files state no movement value for individual mounts.',
@@ -191,7 +195,7 @@ export const systemsEn = {
 	},
 	surfaceLabel: 'Surface',
 	surfaceState: {
-		read_in_client: 'as the game client places it',
+		read_in_client: statesEn.program,
 		inferred: 'inferred from the game files',
 		not_told_apart: 'on the floor or on furniture; the game files do not tell which',
 		unknown: statesEn.unknown,
@@ -199,9 +203,13 @@ export const systemsEn = {
 		not_read: 'not read yet'
 	},
 	/** Once for what was read in the program. */
-	clientSurface: 'The surface was read from the program of the game client. What the server allows is not confirmed.',
-	placementOpen: (ground: boolean) =>
-		`${ground ? 'Whether it can also stand on other furniture, which places its tags allow,' : 'Which places its tags allow'} and whether there are limits, such as a number per place, is not confirmed.`,
+	clientSurface: `The surface was ${statesEn.program}. What the server allows is not confirmed.`,
+	/** `tagged`: it has tags for places. */
+	placementOpen: (ground: boolean, tagged: boolean) => {
+		const open = [...(ground ? ['whether it can also stand on other furniture'] : []), ...(tagged ? ['which places its tags allow'] : []), 'whether there are limits, such as a number per place'];
+		const words = open.length > 1 ? `${open.slice(0, -1).join(', ')} and ${open.at(-1)}` : open[0]!;
+		return `${words[0]!.toUpperCase()}${words.slice(1)}${open.length > 1 ? ' are' : ' is'} not confirmed.`;
+	},
 	disputed: (surface: string) => `One setting says "${surface}", another one does not agree.`,
 	cells: (depth: number, width: number, height: number) => `Depth ${depth}, width ${width}, height ${height} (cells)`,
 	/** Before the counts of what was seen in scenes that the game itself has furnished. */
@@ -230,6 +238,10 @@ export const systemsEn = {
 	season: 'Season (classification)',
 	rarity: 'Rarity',
 	tool: 'Tool',
+	/** Before the step of the tool, with what the program does with a lower one. */
+	toolStep: { required: 'Needed at least', better_with: 'Better with at least', named: 'Step that is named' },
+	/** Behind it: how that is known. */
+	program: `(${statesEn.program})`,
 	recipientKinds: {
 		beacon: 'for a beacon',
 		npc: 'for characters',
@@ -264,6 +276,12 @@ export const systemsEn = {
 	festivalNote: 'When a festival takes place is not in the game files.',
 	rolePermissions: 'Permissions',
 	rolePermissionsNote: 'What the role is allowed to do was not read.',
+	roleLimits: 'Limits per day',
+	roleLimit: { proposals: 'Proposals', stashes: 'Stashes', storageDeletes: 'Items deleted from storage' },
+	roleLimitsNote: `The limits per day were ${statesEn.program}. Whether the server keeps to them is not confirmed.`,
+	roleLimitsNotRead: 'The limits per day were not read for this version of the game.',
+	/** Behind a text of the game in which this site filled the gaps. */
+	filledMark: 'underlined: filled in by this site',
 	gap: 'filled in by the game',
 	template: 'Square brackets: the game fills in a value here. Which one is not confirmed.'
 };
@@ -303,6 +321,7 @@ export const systemsJa: SystemsMessages = {
 	reason: {
 		surface_material: '床・壁・天井・屋根の素材です。',
 		no_placeable_tag: '置ける場所の設定がありません。',
+		not_placeable_in_client: 'ゲームクライアントでは、設置できないものとして扱われます。',
 		surface_tag_and_code_disagree: '2つの設定が別々の面を示しています。',
 		surface_code_not_understood: '解釈できていない設定があります。',
 		only_on_item_without_placeable_tag: '置ける場所の設定がありません。',
@@ -344,6 +363,9 @@ export const systemsJa: SystemsMessages = {
 		festival_by_icon_dates_not_in_config: 'どの祭典かは、同じアイコンが使われていることからの推定です。日程はゲームデータにありません。',
 		use_only_stated_in_a_text: '用途の根拠はこの文章だけです。アイテムの設定には用途の記載がありません。',
 		use_text_not_read: 'この文章が示す用途は、まだ読み取っていません。',
+		tool_step_lists_no_lower_step: 'ゲームクライアントは、これより下の道具でも採取を拒否しません。この道具が必要とされているのかは未確認です。',
+		needed_tool_is_in_the_object_class: 'ゲームクライアントは、必要な道具を採取元そのものから読みます。その内容はまだ読み取っていません。',
+		station_recipe_list_not_in_client_config: '制作場所に表示されるレシピの一覧は、ゲームデータにありません。',
 		condition_types_not_understood: '条件はありますが、その意味は解釈できていません。',
 		no_condition: '条件の記載がありません。',
 		no_movement_value_per_mount_in_files: '乗り物ごとの移動の値は、ゲームデータに記載がありません。',
@@ -441,15 +463,15 @@ export const systemsJa: SystemsMessages = {
 	surface: { ground: '床や地面', wall: '壁', ceiling: '天井', air: '支えのない空中', corner: '角' },
 	surfaceLabel: '設置面',
 	surfaceState: {
-		read_in_client: 'ゲームクライアントでの置かれ方',
+		read_in_client: statesJa.program,
 		inferred: 'ゲームデータからの推定',
 		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
 		unknown: statesJa.unknown,
 		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
 	},
-	clientSurface: '設置面は、ゲームクライアントのプログラムから読み取ったものです。サーバーが何を許可するかは未確認です。',
-	placementOpen: (ground) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}タグがどの場所を許可するか、設置数などの制限があるかは未確認です。`,
+	clientSurface: `設置面は、${statesJa.program}ったものです。サーバーが何を許可するかは未確認です。`,
+	placementOpen: (ground, tagged) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}${tagged ? 'タグがどの場所を許可するか、' : ''}設置数などの制限があるかは未確認です。`,
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
 	seenOnTitle: 'ゲームに用意された場面(セットピース)で、すぐ下にあったもの',
@@ -475,6 +497,8 @@ export const systemsJa: SystemsMessages = {
 	season: '季節(分類)',
 	rarity: 'レア度',
 	tool: '道具',
+	toolStep: { required: '最低限必要な道具', better_with: 'これ以上が望ましい道具', named: '設定に名前がある道具' },
+	program: `(${statesJa.program})`,
 	recipientKinds: {
 		beacon: 'ビーコン向け',
 		npc: '人物向け',
@@ -507,6 +531,11 @@ export const systemsJa: SystemsMessages = {
 	festivalNote: '開催時期はゲームデータにありません。',
 	rolePermissions: '権限',
 	rolePermissionsNote: '役職ごとにできることは読み取っていません。',
+	roleLimits: '1日の上限',
+	roleLimit: { proposals: '提案', stashes: '保管', storageDeletes: '保管庫からの削除' },
+	roleLimitsNote: `1日の上限は、${statesJa.program}った値です。サーバーがこの値で制限しているかは未確認です。`,
+	roleLimitsNotRead: 'このバージョンの1日の上限は、まだ読み取っていません。',
+	filledMark: '下線部はこのサイトが補った値',
 	gap: 'ゲームが補う値',
 	template: '角括弧の部分には、ゲームが値を補います。その値は未確認です。'
 };

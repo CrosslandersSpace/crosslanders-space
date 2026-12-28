@@ -9,20 +9,22 @@ import type { LabelRef, Target } from './web.ts';
 /** `settings`: for how many settings of the item this holds. Settings of one item can differ, and none is the main one. */
 export type Variant<T> = { settings: number; claim: Claim<T> };
 
-/** Names of tags. What can be traded, and how, is not known. */
+/** Names of tags. */
 export const TRADE_MARKS = ['tradable', 'not_tradable'] as const;
 export const COOPERATION_MARKS = ['cooperative_source'] as const;
-/** What a number that belongs to an item was seen to be in the running game. */
+/** What a number that belongs to an item is: seen in the running game, or read from the program of the client. */
 export const LIMIT_MEANINGS = ['holding_limit', 'one_stack'] as const;
-export const LIMIT_STATES = ['confirmed_observation', 'conflict'] as const;
+/** `confirmed_source`: the program says it, and nobody saw it. It is about all bags of a player, and not about the server. */
+export const LIMIT_STATES = ['confirmed_source', 'confirmed_observation', 'conflict'] as const;
 export const LIMIT_REASONS = ['observed_value_differs', 'observed_meaning_differs'] as const;
 /** `reported`: the day of the report. When it was seen is not known. */
 export type SeenLimit = { meaning: (typeof LIMIT_MEANINGS)[number]; value: number; reported: { year: number; month: number; day: number } };
 export type CheckedLimit = {
 	state: (typeof LIMIT_STATES)[number];
 	reasons: (typeof LIMIT_REASONS)[number][];
-	/** null: what was seen does not agree on it. */
+	/** null: what was seen does not agree on it, or not with the program. */
 	meaning: SeenLimit['meaning'] | null;
+	/** Empty if the program alone says it. */
 	seen: SeenLimit[];
 	/** It is about some of the settings of the item only. Of the others nothing is known. */
 	partly?: true;
@@ -32,7 +34,11 @@ export type ItemFacts = {
 	checkedLimit?: CheckedLimit[];
 	/** Whether buying has a condition. No export has a value. */
 	purchaseCondition?: Claim<never>[] | null;
-	tradeMarks?: Variant<(typeof TRADE_MARKS)[number][]>[] | null;
+	/**
+	 * `giftMenu`: whether the program of the client offers it in its menu for gifts. Absent: not read, and then nothing
+	 * says what can be traded. It says nothing about selling it, and nothing about limits of the server.
+	 */
+	tradeMarks?: (Variant<(typeof TRADE_MARKS)[number][]> & { giftMenu?: boolean })[] | null;
 	/** What the mark does is not known. */
 	cooperation?: Variant<(typeof COOPERATION_MARKS)[number]>[] | null;
 	/** Only of a resource: when it is there again. No export has a value. */

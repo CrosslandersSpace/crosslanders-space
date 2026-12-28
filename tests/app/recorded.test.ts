@@ -1,5 +1,6 @@
 /** The facts that exports got last, on their pages. */
 import { describe, expect, it } from 'vitest';
+import type { Quantity } from '../../src/lib/contracts/web.ts';
 import type { CheckedLimit, SeenLimit } from '../../src/lib/contracts/recorded.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { placesInLists } from '../../src/lib/state-texts.ts';
@@ -17,7 +18,7 @@ const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(
 const older = changed((copy) => {
 	for (const e of copy.entities as unknown as (Record<string, unknown> & { festival?: Record<string, unknown> })[]) {
 		for (const field of ['checkedLimit', 'howToUse', 'inspectTexts', 'purchaseCondition', 'tradeMarks', 'cooperation', 'respawn', 'memberGate', 'specialActivity', 'beaconStates', 'friendLevels', 'found', 'nameCount', 'activity']) delete e[field];
-		if (e.type === 'guild_role') delete e.items;
+		if (e.type === 'guild_role') for (const field of ['items', 'limits']) delete e[field];
 		delete e.festival?.period;
 	}
 });
@@ -34,6 +35,55 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(r.tradeOpen);
 		expect(line(lines, r.cooperation)).toContain(reason.effect_not_confirmed);
 		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
+	});
+	it('says what the menu for gifts offers, and that selling is open', async () => {
+		const page = (giftMenu: boolean) =>
+			main(
+				`/${locale}/items/2`,
+				changed((copy) => {
+					const value: ('tradable' | 'not_tradable')[] = [giftMenu ? 'tradable' : 'not_tradable'];
+					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+				})
+			);
+		expect(line((await page(false)).lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.not_tradable} – ${r.giftMenu.notOffered}`);
+		const { lines, text } = await page(true);
+		expect(line(lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.tradable} – ${r.giftMenu.offered}`);
+		expect(text).toContain(r.saleOpen);
+		expect(text).not.toContain(r.tradeOpen);
+		// Of the settings of the other item the program was not read.
+		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.saleOpen);
+	});
+	it('tells the steps of a tool by what the game client does with a lower one', async () => {
+		const { toolStep, program } = m.systems;
+		for (const path of ['items/1', 'guide/crafting?list=harvest']) {
+			const { lines, text } = await main(`/${locale}/${path}`);
+			expect(line(lines, toolStep.required), path).toMatch(/\S/);
+			for (const title of [toolStep.required, toolStep.better_with]) expect(line(lines, title), path).toContain(program);
+			expect(line(lines, toolStep.named), path).not.toContain(program);
+			expect(text, path).toContain(reason.tool_step_lists_no_lower_step);
+		}
+	});
+	it('says of the number of an objective whether the game files state it', async () => {
+		const { text } = await main(`/${locale}/guide/quests/5`);
+		expect(text).toContain(m.countsTo(1, false));
+		expect(text).toContain(m.countsTo(3, true));
+		expect(m.countsTo(1, false)).not.toBe(m.countsTo(1, true));
+	});
+	it('says once that the game files state no number for what a photo shows', async () => {
+		const page = async (quantity: Quantity) => {
+			const reader = changed((copy) => {
+				for (const e of copy.entities)
+					if (e.type === 'quest' && e.id === '5')
+						e.objectives = [{ ...e.objectives[0]!, numbers: [{ slot: 'quantity', subject: 0, quantity, unit: 'not_applicable' }], required: { value: 1, basis: 'client' } }];
+			});
+			return (await main(`/${locale}/guide/quests/5`, reader)).lines;
+		};
+		const number = `${m.valueSlot.quantity}:`;
+		const open = await page({ state: 'not_given' });
+		expect(open).toContain(m.countsTo(1, false));
+		expect(open.filter((l) => l.startsWith(number))).toEqual([]);
+		// A number of the files stays.
+		expect((await page({ state: 'given', value: 2 })).filter((l) => l.startsWith(number))).toHaveLength(1);
 	});
 	it('an item has the words of the game about using it and looking at it, each once', async () => {
 		const { text, lines } = await main(`/${locale}/items/1`);
@@ -62,6 +112,18 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			for (const words of [t.limitOpen, t.limitPartly, ...Object.values(t.limitDiffers)]) expect(text).not.toContain(words);
 			// The other meaning is a sentence of its own.
 			expect(await say([{ state: 'confirmed_observation', reasons: [], meaning: 'one_stack', seen: [seen('one_stack', 50)] }])).toContain(t.limitSeen(seen('one_stack', 50), true, day(5)));
+		});
+		it('is one sentence where the program says what it is, and is not called checked', async () => {
+			const read = (over = {}): CheckedLimit[] => [{ state: 'confirmed_source', reasons: [], meaning: 'holding_limit', seen: [], ...over }];
+			const text = await say(read());
+			expect(text).toContain(t.limitRead.holding_limit(50));
+			expect(t.limitRead.holding_limit(50)).toContain(locale === 'en' ? 'read from the game client' : 'ゲームクライアントから読み取り');
+			for (const words of [files, t.limitOpen, t.limitPartly]) expect(text).not.toContain(words);
+			expect(await say(read({ meaning: 'one_stack' }))).toContain(t.limitRead.one_stack(50));
+			expect(await say(read({ partly: true }))).toContain(`${files} ${t.limitRead.holding_limit(50)}${m.systems.space}${t.limitPartly}`);
+			const differs = await say([{ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, seen: [seen('one_stack', 50)] }]);
+			expect(differs).toContain(t.limitDiffers.client);
+			expect(differs).not.toContain(t.limitDiffers.observed_meaning_differs);
 		});
 		it('is open without the field', async () => {
 			expect(await say()).toContain(`${files}${m.systems.space}${t.limitOpen}`);
@@ -109,6 +171,30 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const roles = await main(`/${locale}/guide/guild?list=roles`);
 		expect(roles.hrefs.some((h) => h?.startsWith(`/${locale}/items/1?`))).toBe(true);
 		expect(roles.text).toContain(reason.numbers_not_understood);
+	});
+	it('a role has its limits, and its text is filled with them and with its own name', async () => {
+		const { systems } = m;
+		const path = `/${locale}/guide/guild?list=roles`;
+		const roles = await main(path);
+		for (const [limit, n] of [['proposals', 6], ['stashes', 3], ['storageDeletes', 0]] as const) expect(roles.lines).toContain(`${systems.roleLimit[limit]}: ${n}`);
+		expect(roles.text.split(systems.roleLimitsNote)).toHaveLength(2);
+		const filled = async (reader?: Reader) => {
+			const text = elements((await openPage(path, reader)).body, 'p').find((p) => p.attributes.class?.split(' ').includes('template'))!;
+			return { words: elements(text, 'span').filter((s) => s.attributes.class?.split(' ').includes('inferred')).map(textOf), text: textOf(text) };
+		};
+		const name = { en: 'Sample Gardener', ja: 'サンプルの庭師' }[locale];
+		expect(await filled()).toMatchObject({ words: [name, '6'] });
+		// In words too, and what nobody can fill stays a gap.
+		expect((await filled()).text).toContain(systems.filledMark);
+		expect((await filled()).text).toContain(systems.gap);
+		// Not read for this version: the name is still its own, and no number is made up.
+		const unread = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'guild_role') e.limits = null;
+		});
+		expect((await filled(unread)).words).toEqual([name]);
+		const { text } = await main(path, unread);
+		expect(text).toContain(systems.roleLimitsNotRead);
+		expect(text).not.toContain(systems.roleLimitsNote);
 	});
 	it('an item leads to the roles that name it', async () => {
 		const { text, hrefs } = await main(`/${locale}/items/1`);
@@ -187,7 +273,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const activities = await says('guide/activities', r.period, r.friendship);
 		expect(activities.split(m.questMap.notInRelease('').slice(0, 12))).toHaveLength(2);
 		await says('guide/guild', r.beaconStates);
-		await says('guide/guild?list=roles', r.roleItems);
+		await says('guide/guild?list=roles', r.roleItems, m.systems.roleLimits);
 		await says('guide/activities/17', r.activity);
 		await says('guide/help/18', r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);

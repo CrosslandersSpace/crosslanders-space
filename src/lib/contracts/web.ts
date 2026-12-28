@@ -14,7 +14,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from '.
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 31;
+export const PROJECTION_VERSION = 33;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -318,7 +318,13 @@ export type Objective = {
 	/** Level of a progression target. */
 	level: number | null;
 	quantity: Quantity;
+	/**
+	 * What the quest log counts to, read from the program of the client. `client`: the game files state no number, and
+	 * the program takes this one. Never show it like a number of the game files. Absent: nothing says it.
+	 */
+	required?: { value: number; basis: (typeof REQUIRED_BASES)[number] };
 };
+export const REQUIRED_BASES = ['files', 'client'] as const;
 
 export type WebQuest = {
 	type: 'quest';
@@ -479,7 +485,7 @@ export type TextStateRow = Omit<TextRow, 'text'> & {
 
 /**
  * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
- * position in `hintArgs`; null is a gap the export says nothing about.
+ * position in `hintArgs`, or in `ROLE_GAPS` for a guild role; null is a gap the export says nothing about.
  */
 export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number | null)[] };
 

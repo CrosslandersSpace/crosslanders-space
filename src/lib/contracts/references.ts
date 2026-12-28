@@ -121,7 +121,7 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 				claimed(dyeing, (v) => v.parts.map((p) => p.first), (t, state) => add('default_dye', t, ['item'], { state }));
 			}
 			for (const h of e.systems?.harvestSource ?? [])
-				claimed(h.tool, (tool) => [tool], (t, state) => add('harvest', t, ['item'], { state }));
+				claimed(h.tool, (tool) => [tool, ...(h.steps ?? []).map((s) => s.step)], (t, state) => add('harvest', t, ['item'], { state }));
 			for (const slot of e.sell.flat()) if (slot.kind === 'target' && !slot.conditional) add('sale', slot.target, ['item']);
 		} else if (e.type === 'recipe') {
 			for (const [target, condition] of named(e.options.flatMap((o) => o.costs))) add('recipe', target, ['item'], { condition });

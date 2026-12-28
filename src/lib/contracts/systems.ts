@@ -2,6 +2,7 @@
  * What the website may know about systems of the game: buildings, placement, festivals, gathering,
  * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
+import type { SeenInGame } from './seen.ts';
 import type { Dye } from './details.ts';
 import type { FestivalPeriod, RoleItems } from './recorded.ts';
 import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
@@ -20,6 +21,7 @@ export type AmountUnit = (typeof AMOUNT_UNITS)[number];
 export const CLAIM_REASONS = [
 	'surface_material',
 	'no_placeable_tag',
+	'not_placeable_in_client',
 	'surface_tag_and_code_disagree',
 	'surface_code_not_understood',
 	'only_on_item_without_placeable_tag',
@@ -96,7 +98,10 @@ export const CLAIM_REASONS = [
 	'festival_quest_by_client_which_and_dates_not_in_config',
 	'festival_by_icon_dates_not_in_config',
 	'use_only_stated_in_a_text',
-	'use_text_not_read'
+	'use_text_not_read',
+	'tool_step_lists_no_lower_step',
+	'needed_tool_is_in_the_object_class',
+	'station_recipe_list_not_in_client_config'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 
@@ -196,8 +201,15 @@ export type Resource = {
 	rarity: Claim<LabelRef[]> | null;
 }[];
 
-/** `tool`: a setting of the thing that is harvested. Which resources it gives is not known. */
-export type HarvestSource = { settings: number; tool: Claim<Target> }[];
+/** What the program of the client does with a lower step of the tool: it refuses, or it only gives a hint. */
+export const TOOL_STEPS = ['required', 'better_with'] as const;
+/** `meaning` null: the step is named, and the program refuses nobody. */
+export type ToolStep = { step: Target; meaning: (typeof TOOL_STEPS)[number] | null };
+/**
+ * `tool`: a setting of the thing that is harvested. Which resources it gives is not known.
+ * `steps`: as sure as `tool`. Absent: none is named, or the program was not read.
+ */
+export type HarvestSource = { settings: number; tool: Claim<Target>; steps?: ToolStep[] }[];
 
 export const RECIPIENT_KINDS = ['beacon', 'npc', 'npc_onboarding', 'player', 'spirit'] as const;
 export const STATED_RECIPIENTS = ['friend', 'player'] as const;
@@ -260,10 +272,17 @@ export type Festival = {
 };
 
 /** Which texts of a role the game files name. The texts themselves are in the text rows. */
+/** The names of the gaps in the texts of a role, in the order of `roleArgs`. */
+export const ROLE_GAPS = ['RoleName', 'NumDailyProposals', 'NumDailyStashes', 'NumDailyStorageDeletes'] as const;
+export const ROLE_LIMITS = ['proposals', 'stashes', 'storageDeletes'] as const;
+/** Per day, as the program of the game client shows them. Nothing says that the server keeps to them. */
+export type RoleLimits = Record<(typeof ROLE_LIMITS)[number], number>;
 export type WebGuildRole = {
 	type: 'guild_role';
 	id: string;
 	role: Claim<{ name: boolean; description: boolean; permissions: boolean }>;
+	/** null: not read for this version of the game. Absent: the export has no such field. */
+	limits?: RoleLimits | null;
 	/** Items that its settings name. null: none. Absent: the export has no such field. */
 	items?: RoleItems | null;
-};
+} & SeenInGame;

@@ -317,7 +317,7 @@ const quests = object({
 	...questCandidates,
 	member_gate: memberGate,
 	event: questEvent,
-	seen_in_game: seenInGame('target_number', 'shown_number', 'learned_recipe', 'offered_right_after', 'offered', 'shown_in_game', 'usable_as_member'),
+	seen_in_game: seenInGame('other_song_counts', 'target_number', 'shown_number', 'learned_recipe', 'offered_right_after', 'offered', 'shown_in_game', 'usable_as_member'),
 	connections: questConnections,
 	states: optional(
 		object({
@@ -346,6 +346,8 @@ const quests = object({
 			stage: count,
 			order: count,
 			quantity: nullable(count),
+			/** Absent: no such statement, or an older export. */
+			required_number: optional(nullable(object({ value: count, basis: oneOf(['config', 'client_default']) }))),
 			character: nullable(key),
 			character_id: nullable(id),
 			target_item: nullable(key),

@@ -33,7 +33,16 @@ export const sampleSystems: Record<'1' | '2', ItemSystems> = {
 		],
 		harvestSource: [
 			{ settings: 1, tool: { state: 'confirmed_source', value: to('item', '2'), reasons: ['tool_step_meaning_unverified'] } },
-			{ settings: 1, tool: { state: 'not_observed', value: null, reasons: [] } }
+			{ settings: 1, tool: { state: 'not_observed', value: null, reasons: [] } },
+			{
+				settings: 1,
+				tool: { state: 'confirmed_source', value: to('item', '2'), reasons: ['tool_step_lists_no_lower_step'] },
+				steps: [
+					{ step: to('item', '1'), meaning: 'required' },
+					{ step: to('item', '1'), meaning: 'better_with' },
+					{ step: { state: 'unavailable' }, meaning: null }
+				]
+			}
 		],
 		emote: [
 			{
@@ -145,5 +154,6 @@ export const sampleFestival: Festival = {
 export const sampleRole: WebGuildRole = {
 	type: 'guild_role',
 	id: '13',
-	role: { state: 'confirmed_source', value: { name: true, description: true, permissions: false }, reasons: [] }
+	role: { state: 'confirmed_source', value: { name: true, description: true, permissions: false }, reasons: [] },
+	limits: { proposals: 6, stashes: 3, storageDeletes: 0 }
 };

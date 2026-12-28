@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { legendOf, sameSureness, saysNoWay, type Sureness } from '../claims.ts';
-	import { hasGaps } from '../gaps.ts';
+	import { hasGaps, roleArgs } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
 	import GuidanceList from './GuidanceList.svelte';
@@ -80,7 +80,9 @@
 			const shown = content.roles.flatMap((r) => [[r, 'description'] as const, ...(r.role.value?.permissions ? [[r, 'permissions'] as const] : [])]);
 			return [
 				m.rolePermissionsNote,
-				hasGaps(page, shown.map(([r, field]) => [r, field])) ? m.template : '',
+				hasGaps(page, shown.map(([r, field]) => [r, field, null, roleArgs(r)])) ? m.template : '',
+				content.roles.some((r) => r.limits) ? m.roleLimitsNote : '',
+				content.roles.some((r) => r.limits === undefined) ? page.m.questMap.notInRelease(m.roleLimits) : '',
 				content.roles.some((r) => r.items === undefined) ? page.m.questMap.notInRelease(page.m.recorded.roleItems) : ''
 			];
 		}
@@ -89,7 +91,7 @@
 			const read = placed.filter((p) => p.surfaceState === 'read_in_client');
 			return [
 				placed.some((p) => p.surfaceState === 'not_read') ? m.surfaceNotRead : '',
-				...(read.length > 0 ? [m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'))] : [])
+				...(read.length > 0 ? [m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground'), read.some((p) => p.tags.length > 0))] : [])
 			];
 		}
 		return [];

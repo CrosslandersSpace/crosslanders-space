@@ -15,7 +15,11 @@ export const recordedEn = {
 	marksSeen: 'Trading and playing together',
 	trade: 'Trading',
 	tradeMark: { tradable: '“tradable”', not_tradable: '“not tradable”' },
+	/** Of an item for which nothing says what the program does with the tag. */
 	tradeOpen: 'What can be traded, and how, is not confirmed.',
+	giftMenu: { offered: `the menu for gifts offers it (${statesEn.program})`, notOffered: `the menu for gifts does not offer it (${statesEn.program})` },
+	/** Where that is said: what stays open. */
+	saleOpen: 'Whether it can be sold, and what the server allows, is not confirmed.',
 	tradeDiffers: 'The settings of this item in the game files differ.',
 	cooperation: 'Playing together',
 	cooperationMark: { cooperative_source: '“cooperative source”' },
@@ -74,6 +78,8 @@ export const recordedJa: typeof recordedEn = {
 	trade: '取引',
 	tradeMark: { tradable: '「取引できる」', not_tradable: '「取引できない」' },
 	tradeOpen: '何をどのように取引できるかは未確認です。',
+	giftMenu: { offered: `ギフトの選択画面に表示されます(${statesJa.program})`, notOffered: `ギフトの選択画面に表示されません(${statesJa.program})` },
+	saleOpen: '売却できるかどうかと、サーバーが何を許可するかは未確認です。',
 	tradeDiffers: 'このアイテムの設定は、ゲームデータの中で一致していません。',
 	cooperation: '協力',
 	cooperationMark: { cooperative_source: '「協力用の採取元」' },

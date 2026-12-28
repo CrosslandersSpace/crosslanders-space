@@ -13,9 +13,15 @@ export const itemEn = {
 	/** `days`: when it was reported, which is not when it was seen. */
 	limitSeen: ({ meaning, value }: Seen, checked: boolean, days: string) =>
 		`${checked ? capital(statesEn.checked) : 'Seen in the game'}: ${meaning === 'holding_limit' ? `a player can hold ${value} at most` : `one stack has ${value} at most`} (reported on ${days}).`,
+	/** The program says it, and nobody saw it. */
+	limitRead: {
+		holding_limit: (n: number) => `A player can hold ${n} at most, in all bags together (${statesEn.program}).`,
+		one_stack: (n: number) => `One stack has ${n} at most (${statesEn.program}).`
+	},
 	limitDiffers: {
 		observed_value_differs: `${capital(statesEn.conflict)}: the game files and what was seen in the game do not give the same number. Which one holds is not confirmed.`,
-		observed_meaning_differs: `${capital(statesEn.conflict)}: what was seen in the game does not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`
+		observed_meaning_differs: `${capital(statesEn.conflict)}: what was seen in the game does not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`,
+		client: `${capital(statesEn.conflict)}: what was seen in the game and what was ${statesEn.program} do not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`
 	},
 	limitPartly: 'The game files have several settings for this item, and this is about some of them only. For the others it is not confirmed.',
 	/** What one purchase, craft or reward gives. */
@@ -56,9 +62,14 @@ export const itemJa: typeof itemEn = {
 	limitOpen: '1スタックの上限なのか、所持できる数の上限なのかは未確認です。',
 	limitSeen: ({ meaning, value }, checked, days) =>
 		`${checked ? statesJa.checked : 'ゲーム内で見た内容'}: ${meaning === 'holding_limit' ? '所持できる数の上限' : '1スタックの上限'}は${value}個(報告日: ${days})。`,
+	limitRead: {
+		holding_limit: (n) => `所持できる数の上限は、すべてのバッグを合わせて${n}個です(${statesJa.program})。`,
+		one_stack: (n) => `1スタックの上限は${n}個です(${statesJa.program})。`
+	},
 	limitDiffers: {
 		observed_value_differs: `${statesJa.conflict}: ゲームデータの数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
-		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
+		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`,
+		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、${statesJa.program}った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
 	},
 	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
