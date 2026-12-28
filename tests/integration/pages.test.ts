@@ -50,6 +50,7 @@ import { importPackage, type ImportReport } from '../../tools/importer/import.ts
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, listen, openDatabase, remembering, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
+import { withDialogues } from '../fixtures/dialogues.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { reading } from '../fixtures/reading.ts';
@@ -103,7 +104,7 @@ async function imported(change: (f: Fixture) => void = withStates): Promise<WebP
 }
 /** With the systems, the values of objectives, and an errand that has them too. */
 const complete = (f: Fixture) => {
-	withGuidance(f);
+	withDialogues(f, withGuidance);
 	withQuestGuidance(f);
 	const { schema_version } = f.manifest;
 	withValues(f);

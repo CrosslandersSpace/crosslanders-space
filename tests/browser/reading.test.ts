@@ -16,6 +16,7 @@ const PATHS = [
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights'],
 	...['/guide/people/999999', '/nowhere']
 ];
 const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];

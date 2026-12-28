@@ -45,7 +45,8 @@ export function layOut({ start, blocks }: { start: number | null; blocks: NonNul
 	const loose: Step[][] = [];
 	const stepsOf = (lines: { line: DialogueLine; id: string }[], depth: number): Step[] =>
 		lines.flatMap(({ line, id }): Step[] => {
-			const own: Step[] = line.text === null && line.speaker === null && !line.effect ? [] : [{ kind: 'line', said: line, id }];
+			// A line of the script without a text only leads on.
+			const own: Step[] = line.text === null && !line.effect ? [] : [{ kind: 'line', said: line, id }];
 			if (line.after === 'choice')
 				return [
 					...own,

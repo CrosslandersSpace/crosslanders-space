@@ -1,7 +1,9 @@
 /** An invented release of the size of a whole game, and what a load of any projection takes. */
+import type { DialogueTextRow, WebDialogue } from '../../src/lib/contracts/dialogue.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import type { EntityRef, Target, TextRow, WebEntity, WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { sampleDialogues } from '../../src/lib/server/read-model/sample-dialogues.ts';
 import type { ImportReport } from '../../tools/importer/import.ts';
 
 let count = 0;
@@ -25,6 +27,8 @@ const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n },
 const ITEMS = 4000;
 const QUESTS = 1500;
 const RECIPES = 1000;
+/** So many quests have a dialogue. */
+const TOLD = 1400;
 /** A few items have a name that readers do not get. */
 const isWithheld = (i: number) => i < ITEMS && i % 200 === 7;
 const PEOPLE = 300;
@@ -114,7 +118,7 @@ export function whole(gameVersion: string): WebProjection {
 		labels: many(5, (i) => ({ label: 1 + i, locale: 'en' as const, text: `Rarity ${1 + i}` })),
 		kinds: [],
 		textStates: [],
-		dialogues: [],
-		dialogueTexts: []
+		dialogues: many(TOLD, (i): WebDialogue => ({ ...sampleDialogues[0]!, quest: String(10_000 + i), speakers: [to('character', SPEAKER), { player: true }, none].map((s) => ('player' in s ? s : { ...s, label: null })) as WebDialogue['speakers'] })),
+		dialogueTexts: many(TOLD, (i) => LOCALES.map((locale): DialogueTextRow => ({ quest: String(10_000 + i), locale, texts: many(14, (n) => (n === 13 ? null : `Invented line ${n} ${locale}`)) }))).flat()
 	};
 }

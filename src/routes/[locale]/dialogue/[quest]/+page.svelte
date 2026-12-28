@@ -43,7 +43,7 @@
 	const searched = $derived(text !== '' && !data.sought.tooLong);
 	const found = $derived(searched ? findTexts(said, text) : new Set<number>());
 	const conversations = $derived(
-		content.dialogue.conversations.map((talk, c) => {
+		content.dialogue.conversations.toSorted((a, b) => (a.stage ?? Infinity) - (b.stage ?? Infinity) || a.objective - b.objective).map((talk, c) => {
 			const versions = talk.versions.map(({ start, blocks }, v) => {
 				const at = `line-${c + 1}-${v + 1}`;
 				const layout = blocks && layOut({ start, blocks });
@@ -119,7 +119,7 @@
 	{#each conversations as talk, c (c)}
 		<h2>{talk.stage}{talk.objective ? ` – ${m.objectiveKind[talk.objective.kind]}` : ''}</h2>
 		{#if talk.objective}<HintText quest={content.quest} objective={{ ...talk.objective, target: { state: 'not_given' }, targetTags: null, quantity: { state: 'not_given' } }} {page} />{/if}
-		{#if !talk.ordered}<p class="note">{d.notOrdered}</p>{/if}
+		{#if !talk.ordered}<p class="note">{talk.stage === null ? d.whenOpen : d.notOrdered}</p>{/if}
 		{#if talk.versions.length > 1}<p class="note">{d.severalVersions(talk.versions.length)}</p>{/if}
 		<details open={data.all || talk.matches.length > 0}>
 			<summary>{d.open}: {talk.stage} (<Digits text={d.lines(talk.lines)} {page} />)</summary>

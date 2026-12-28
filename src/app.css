@@ -25,7 +25,7 @@
 		--page: #151922;
 		--control: #8a93a6;
 		--button: #2a3140;
-		--mark: #5c4a10;
+		--mark: #44370c;
 	}
 }
 * {
@@ -236,11 +236,11 @@ td {
 	border-inline-start: 3px solid var(--link);
 	padding-inline-start: 0.75rem;
 }
-.talk .said > strong {
+.talk .turn > strong {
 	display: block;
 	font-size: 0.875rem;
 }
-.talk .said:target {
+.talk .turn:target {
 	outline: 3px solid var(--link);
 	outline-offset: 4px;
 }

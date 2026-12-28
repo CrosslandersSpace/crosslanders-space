@@ -108,6 +108,17 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters, patterns and the ends of the lines tell the kinds apart, never a colour alone.
 - No export states where the story goes on. Only invented quests have this kind; the articles of the editors say it, see below.
 
+### The dialogue of a quest
+
+Readers can read the conversations of a quest again at `/dialogue/<quest>`, linked from the quest, from who speaks in it and from the articles that name the quest.
+
+- **Import.** `dialogues` has the course of the conversations and `dialogue_texts/<language>` the texts. An export has both or neither. The keys, the names of objectives and the names of gaps stay in the importer (`tools/importer/dialogue.ts`): the site gets numbers that hold within one quest and release. What only the game can fill in or draw is a piece with a word of a closed list (`PIECES`), never a guess. Styles are left out, and the page says so.
+- **Store.** `game.dialogue` has one row for each quest, `game.dialogue_text` one for each quest and language. Only this page reads them: nearly always the dialogue and two languages, the others only for lines that both of these lack. Each line falls back for itself and says its language; if all are in one other language, that is said once.
+- **What is not proven is said where it matters:** at the conversation (its place among the objectives of its stage, which variant a player gets), at its beginning, at a part that nothing is known to lead to, and at the line behind which it goes on somewhere. `src/lib/dialogue.ts` lays out the parts. It puts behind a line only what this line alone leads to; numbers of parts only serve to find them.
+- **Spoilers.** Every conversation is folded until the reader opens it. No line is in a title, a description, a list, the search of the site or the data of another page. The search within the dialogue counts and links matches without quoting them. `data-nosnippet` asks search engines for the same.
+- **Original and ours.** Only original words stand behind the coloured edge (`.said`). Who speaks, answers, notes and ways on stand outside of it, and marks in it have square brackets.
+- **Withdrawing.** The field `dialogue` of a quest withdraws the whole dialogue and leaves the quest; withdrawing the quest withdraws both. A withdrawn name of a person takes the word that the dialogue has for this person with it.
+
 ## Articles
 
 - An article belongs to the website, not to a release (`contracts/articles.ts`). Its structure, with an ID for every section and block, is the same in all languages; the words of each language stand beside it and have a revision and an approval of their own.

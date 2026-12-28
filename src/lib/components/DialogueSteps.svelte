@@ -29,21 +29,22 @@
 
 {#snippet line(own: DialogueLine | DialogueOption, who: ReturnType<typeof whoSays>)}
 	<strong class={{ unknown: !who }} lang={who?.lang}>{who?.text ?? m.speakerUnknown}</strong>
-	<DialogueWords shown={own.text === null ? null : (said[own.text] ?? null)} found={own.text !== null && found.has(own.text)} {together} {page} />
-	{#if own.effect}<span class="note line">{m.effect}</span>{/if}
+	<!-- Only the words of the game stand behind the edge. -->
+	<div class={{ said: own.text !== null && said[own.text] }}><DialogueWords shown={own.text === null ? null : (said[own.text] ?? null)} found={own.text !== null && found.has(own.text)} {together} {page} /></div>
+	{#if own.effect}<p class="note">{m.effect}</p>{/if}
 {/snippet}
 
 <ol class="talk">
 	{#each steps as step, i (i)}
 		{#if step.kind === 'line'}
-			<li class="said" id="{at}-{step.id}">{@render line(step.said, whoSays(step.said))}</li>
+			<li class="turn" id="{at}-{step.id}">{@render line(step.said, whoSays(step.said))}</li>
 		{:else if step.kind === 'choice'}
 			<li>
 				<p class="part">{m.answers}</p>
 				<ul>
 					{#each step.options as option (option.id)}
 						<li>
-							<div class="said" id="{at}-{option.id}">{@render line(option.said, whoSays(option.said))}</div>
+							<div class="turn" id="{at}-{option.id}">{@render line(option.said, whoSays(option.said))}</div>
 							<Self steps={option.next} {at} {said} {names} {found} {together} {page} />
 						</li>
 					{/each}

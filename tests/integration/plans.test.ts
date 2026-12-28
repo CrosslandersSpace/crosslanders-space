@@ -7,6 +7,7 @@ import { connectTo } from '../../src/lib/server/connect.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readFound } from '../../src/lib/server/found.ts';
+import { readDialogue } from '../../src/lib/server/read-model/dialogue.ts';
 import { readPage } from '../../src/lib/server/read-model/read.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
@@ -72,7 +73,7 @@ describe('a large release', () => {
 			return {
 				close: connection.close,
 				query: async <Row>(sql: string, parameters?: unknown[]) => {
-					if (/\bgame\.(entity|search_entry|localized_text|reference)\b/.test(sql)) {
+					if (/\bgame\.(entity|search_entry|localized_text|reference|dialogue|dialogue_text)\b/.test(sql)) {
 						const { rows } = await connection.query<{ 'QUERY PLAN': [{ Plan: Plan }] }>(`explain (format json) ${sql}`, parameters);
 						found.push(...nodes(rows[0]!['QUERY PLAN'][0].Plan));
 					}
@@ -87,7 +88,7 @@ describe('a large release', () => {
 		}
 		return found;
 	}
-	const LARGE = ['entity', 'search_entry', 'localized_text', 'reference'];
+	const LARGE = ['entity', 'search_entry', 'localized_text', 'reference', 'dialogue', 'dialogue_text'];
 	const wholeTables = (found: Plan[]) =>
 		found.filter((n) => n['Node Type'].includes('Seq Scan') && LARGE.includes(n['Relation Name']!)).map((n) => n['Relation Name']);
 	/** For the log of a failure: nobody can ask the server afterwards. */
@@ -123,6 +124,15 @@ describe('a large release', () => {
 		});
 		expect(wholeTables(found), outline(found)).toEqual([]);
 		expect(indexes(found)).toContain('reference_target');
+	}, 60_000);
+
+	it('reads the dialogue of one quest through an index, also where no language has a line', async () => {
+		const found = await plans(async (source) => {
+			expect(await readDialogue(source, '10700', 'de')).toMatchObject({ quest: { id: '10700' }, said: { length: 14, 0: { text: 'Invented line 0 de', fallback: null }, 13: null } });
+			expect(await source.withDialogue(['10700', '11499'])).toEqual(['10700']);
+		});
+		expect(wholeTables(found), outline(found)).toEqual([]);
+		expect(indexes(found)).toContain('dialogue_text_pkey');
 	}, 60_000);
 
 	it('finds the quests in which a person speaks through an index, on every page of the list', async () => {

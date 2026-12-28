@@ -42,6 +42,13 @@ describe('the dialogue of a quest', () => {
 		expect(text).toContain('him/her/them');
 		expect(text).toContain(`[${d.playerName}]`);
 	});
+	it('has only words of the game behind the edge, and marks what is none', async () => {
+		const { main } = await open();
+		const said = elements(main, 'div').filter((e) => e.attributes.class?.split(' ').includes('said'));
+		expect(said.length).toBeGreaterThan(10);
+		const { dialogue: d } = m;
+		for (const ours of [d.player, d.speakerUnknown, d.effect, d.noText, d.answers]) for (const one of said) expect(flat(textOf(one))).not.toContain(ours);
+	});
 	it('opens all at once on request, and nothing else', async () => {
 		const { main } = await open('?open=all');
 		for (const talk of elements(main, 'details')) expect(talk.attributes).toHaveProperty('open');
