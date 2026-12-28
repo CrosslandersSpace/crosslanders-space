@@ -15,6 +15,7 @@ import { sampleReader, type Reader } from '../../src/lib/server/read-model/reade
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { compact, whole, type Compact } from '../../src/lib/test-site/compact.ts';
 import { filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
+import { patiently, PAUSES, Refused, unlessRefused } from '../../src/test-site/again.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { internalWords, leaksIn } from '../../tools/test-site/leaks.ts';
 import { deploy, goBack, passedIn, type Cloud, type Passed } from '../../tools/test-site/passed.ts';
@@ -32,6 +33,35 @@ const opened = (projection: WebProjection, asked: FileName[] = []) => {
 
 /** The parts of a page know the one they are in, which would go round in circles. */
 const markup = (body: object) => JSON.stringify(body, (key, value) => (key === 'parent' ? undefined : value));
+
+describe('asking again', () => {
+	const none = PAUSES.map(() => 0);
+	const failing = (times: number, error: Error) => {
+		let asked = 0;
+		return { task: async () => (asked++ < times ? Promise.reject(error) : 'came'), asked: () => asked };
+	};
+
+	it('goes on for about 20 seconds when no answer comes', async () => {
+		expect(PAUSES.reduce((a, b) => a + b)).toBe(20_000);
+		let dropped = 0;
+		expect(await patiently(failing(PAUSES.length, new TypeError()).task, () => dropped++, none)).toBe('came');
+		expect(dropped).toBe(PAUSES.length);
+		await expect(patiently(failing(Infinity, new TypeError('cut')).task, undefined, none)).rejects.toThrow('cut');
+	});
+	it('takes a wrong answer as an answer', async () => {
+		const { task, asked } = failing(1, new Error('not there'));
+		await expect(patiently(task, undefined, none)).rejects.toThrow('not there');
+		expect(asked()).toBe(1);
+	});
+	it('says that the browser refuses only when the script itself comes', async () => {
+		const fine = async () => {};
+		expect(await unlessRefused(failing(2, new TypeError()).task, fine)).toBe('came');
+		await expect(unlessRefused(failing(Infinity, new TypeError()).task, fine)).rejects.toThrow(Refused);
+		await expect(unlessRefused(failing(1, new DOMException('no', 'SecurityError')).task, fine)).rejects.toThrow(Refused);
+		// Nothing comes at all: that is the connection.
+		await expect(unlessRefused(failing(Infinity, new TypeError()).task, () => Promise.reject(new TypeError('cut')))).rejects.toThrow('cut');
+	});
+});
 
 describe('the compact form', () => {
 	it.each([[null], ['a'], [[]], [{}], [{ a: [1, 1, '1', null, true, { a: [1] }], b: { a: [1] }, c: [[], {}, ''] }], [[{ a: 1, b: 2 }, { b: 2, a: 1 }, { a: 1 }]]])('gives back %j', (value) => {

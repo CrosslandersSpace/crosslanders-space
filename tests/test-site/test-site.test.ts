@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
+import { checkSite } from '../../tools/test-site/check.ts';
 import { buildPaused, buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -27,6 +28,7 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 	let site: { origin: string; server: Server };
 	let browser: Browser;
 	let id: string;
+	let cut: (path?: string) => boolean;
 	const at = (name: string) => join(root, name);
 	const put = (name: string) => void (folder = at(name));
 
@@ -48,10 +50,14 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		const worker = await readFile(at('broken/files/sw.js'), 'utf8');
 		await writeFile(at('broken/files/sw.js'), worker.replaceAll(/\/_test\/data\/(texts-[\w-]+)\./g, '/_test/data/$1.gone.'));
 		put('old');
-		site = await serve(() => join(folder, 'files'));
+		cut = () => false;
+		site = await serve(() => join(folder, 'files'), 0, (path) => cut(path));
 		browser = await openBrowser();
 	}, 300_000);
-	beforeEach(() => put('old'));
+	beforeEach(() => {
+		put('old');
+		cut = () => false;
+	});
 	afterAll(async () => {
 		await browser?.close();
 		site?.server.closeAllConnections();
@@ -66,8 +72,8 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 	};
 	const heading = `document.querySelector('h1')?.textContent.trim()`;
 	/** The same as `until` for something that is a promise. */
-	const becomes = async (tab: Tab, promise: string) => {
-		for (let tries = 0; tries < 200; tries++) {
+	const becomes = async (tab: Tab, promise: string, most = 200) => {
+		for (let tries = 0; tries < most; tries++) {
 			if (await tab.run<boolean>(promise)) return;
 			await sleep(100);
 		}
@@ -158,6 +164,83 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await visit('/de/items', refusing);
 		await refusing.until(`${says} === ${JSON.stringify(TEST_WORDS.de.unsupported)}`);
 		await refusing.close();
+	});
+
+	it('says the same when the browser fails to register it although the script comes', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `ServiceWorkerContainer.prototype.register = () => Promise.reject(new TypeError('no'));` });
+		await visit('/ja/items', tab);
+		await tab.until(`${says} === ${JSON.stringify(TEST_WORDS.ja.unsupported)}`);
+		expect(await tab.run(`document.querySelector('[data-part=way-out]').hidden`)).toBe(true);
+		await tab.close();
+	});
+
+	it('starts where every second connection is cut', { timeout: PATIENCE }, async () => {
+		let connections = 0;
+		let cuts = 0;
+		site.server.closeAllConnections();
+		cut = (path) => path === undefined && connections++ % 2 === 1 && ++cuts > 0;
+		const tab = await visit(`/en/items/${id}`);
+		for (let tries = 0; tries < 10 && (await tab.run('location.protocol')) === 'chrome-error:'; tries++) await visit(`/en/items/${id}`, tab);
+		await becomes(tab, `Boolean(${MARK})`, 500);
+		expect(await tab.run(heading)).toBe(NAMES.old);
+		expect(cuts).toBeGreaterThan(0);
+		await tab.close();
+	});
+
+	it('is looked at with a count of what was dropped, which is nothing wrong', { timeout: 2 * PATIENCE }, async () => {
+		expect(await checkSite(site.origin, undefined, folder)).toEqual({ wrong: [], dropped: 0 });
+		let requests = 0;
+		cut = (path) => path !== undefined && requests++ % 5 === 2;
+		const { wrong, dropped } = await checkSite(site.origin, undefined, folder);
+		expect(wrong).toEqual([]);
+		expect(dropped).toBeGreaterThan(0);
+	});
+
+	it('says that it keeps trying, and goes on with what it has at the next visit and with the button', { timeout: 2 * PATIENCE }, async () => {
+		const ours = (path?: string) => path !== undefined && /^\/_(app|test\/data)\//.test(path);
+		const stored = `caches.keys().then(async (all) => (await Promise.all(all.map(async (name) => (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname)))).flat())`;
+		let left = 2;
+		let asked: string[] = [];
+		cut = (path) => {
+			if (!ours(path)) return false;
+			asked.push(path!);
+			return left-- <= 0;
+		};
+		const tab = await visit('/en/items');
+		await tab.until(`${says} === ${JSON.stringify(TEST_WORDS.en.trying)}`);
+		await becomes(tab, `${says} === ${JSON.stringify(TEST_WORDS.en.broken)}`, 500);
+		const first = await tab.run<string[]>(stored);
+		expect(first).toHaveLength(2);
+
+		[left, asked] = [1, []];
+		await visit('/en/items', tab);
+		await tab.until(`${says} === ${JSON.stringify(TEST_WORDS.en.trying)}`);
+		await becomes(tab, `${says} === ${JSON.stringify(TEST_WORDS.en.broken)}`, 500);
+		const second = await tab.run<string[]>(stored);
+		expect(second).toHaveLength(3);
+		expect(asked.filter((path) => first.includes(path))).toEqual([]);
+
+		[left, asked] = [Infinity, []];
+		await tab.run(`document.querySelector('[data-part=again]').click()`);
+		await tab.until(MARK);
+		expect(asked.length).toBeGreaterThan(0);
+		expect(asked.filter((path) => second.includes(path))).toEqual([]);
+		await tab.close();
+	});
+
+	it('asks only once for a file that is not there', { timeout: PATIENCE }, async () => {
+		put('broken');
+		const asked: string[] = [];
+		cut = (path) => {
+			if (path) asked.push(path);
+			return false;
+		};
+		const tab = await visit('/en/items');
+		await tab.until(`${says} === ${JSON.stringify(TEST_WORDS.en.broken)}`);
+		// Once for each time that the page was loaded again.
+		expect(asked.filter((path) => path.includes('.gone.')).length).toBeLessThanOrEqual(4);
+		await tab.close();
 	});
 
 	it('says without scripts that it needs them', { timeout: PATIENCE }, async () => {
