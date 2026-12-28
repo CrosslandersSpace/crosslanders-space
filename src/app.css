@@ -189,6 +189,9 @@ footer {
 	line-height: 1.75rem;
 	padding-block: 0.5rem;
 }
+.shell > header .short {
+	display: none;
+}
 /* What a button of the header opens lies over the page, below the whole header: below its button it could begin outside the window. */
 .shell > header details > :is(ul, div) {
 	position: absolute;
@@ -298,12 +301,6 @@ footer {
 		display: none;
 	}
 }
-/* The navigation around it says to a screen reader what the button is for. */
-@media (max-width: 24rem) {
-	.shell:has([data-room]) > header summary .word {
-		display: none;
-	}
-}
 @media (max-width: 52rem) {
 	:root {
 		--place-top: 7.4rem;
@@ -329,6 +326,39 @@ footer {
 	}
 	.shell > header .menu nav:first-of-type {
 		grid-area: auto;
+	}
+	/* In a place the header is one line. The navigation around it says to a screen reader what the button is for. */
+	:root:has([data-room]) {
+		--place-top: 4.2rem;
+	}
+	.shell:has([data-room]) > header {
+		flex-wrap: nowrap;
+	}
+	.shell:has([data-room]) > header :is(.word, .long) {
+		display: none;
+	}
+	.shell:has([data-room]) > header .short {
+		display: inline;
+	}
+	.shell:has([data-room]) > header summary {
+		list-style: none;
+		white-space: nowrap;
+	}
+	.shell:has([data-room]) > header > .site {
+		overflow: hidden;
+		min-width: 0;
+		line-height: 2rem;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+}
+@media (max-width: 24rem) {
+	.shell:has([data-room]) > header {
+		gap: 0.3rem;
+	}
+	.shell:has([data-room]) > header :is(.site, summary) {
+		padding-inline: 0.6rem;
+		font-size: 0.8125rem;
 	}
 }
 /* From the island to a place, and from page to page. */
