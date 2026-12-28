@@ -3,6 +3,7 @@
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness, systemParts } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
+	import { SONGS } from '../search-address.ts';
 	import { dialoguePath } from '../contracts/links.ts';
 	import type { ItemLinks } from '../contracts/item-links.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
@@ -297,6 +298,7 @@
 	<PageParts
 		parts={[
 			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
+			['part-prefers', m.songs.prefers, !!entity.instrument?.value],
 			['part-ways', m.acquisition, hasWays],
 			['part-uses', m.uses, hasUses],
 			['part-sell', m.sell, entity.sell.length > 0],
@@ -308,6 +310,13 @@
 	<!-- It holds for all that follows, so it stands above it. -->
 	{#if systemParts(entity.systems ?? {}).length > 0}<p class="note">{m.systems.basis}</p>{/if}
 	{#if entity.openedBy?.length}<OpenedBy claims={entity.openedBy} {page} />{/if}
+	{#if entity.instrument?.value}
+		<h2 id="part-prefers">{m.songs.prefers}</h2>
+		<ol>{#each entity.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol>
+		<p class="note">{m.songs.prefersNote}</p>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+		<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.find}</a></p>
+	{/if}
 	{#if hasWays}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}

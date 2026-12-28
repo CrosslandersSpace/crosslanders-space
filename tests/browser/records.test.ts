@@ -758,7 +758,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
 	}, PATIENCE);
 
-	it('can be read in light and in dark', async () => {
+	it('can be read, and look the same on a device set to dark', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/1');
 		const colours = async (value: string) => {
@@ -774,7 +774,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		};
 		const [light, dark] = [await colours('light'), await colours('dark')];
 		expect([light.low, dark.low]).toEqual([[], []]);
-		expect(light.page).not.toBe(dark.page);
+		expect(light.page).toBe(dark.page);
 	}, PATIENCE);
 
 	it('are not possible without JavaScript or without storage, and the page says why and works', async () => {
@@ -801,11 +801,12 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		const page = () => tab.run<string>(`fetch(location.href).then((a) => a.text()).catch(() => '')`);
 		await click(tab, '#record-owned-yes');
 		await says(tab, r.saved);
-		// The page itself may ask for nothing: only the one with the backup can.
-		expect(await page()).toBe('');
+		// The page may ask this site for a model or a song, and nobody else for anything.
+		expect(await tab.run(`fetch('http://127.0.0.1:1/').then(() => 'asked', () => 'refused')`)).toBe('refused');
 		expect(tab.complaints.splice(0).join()).toMatch(/connect-src/);
 		const [one, two] = await Promise.all([1, 2].map(() => fetch(`${origin}/en/items/1`).then((a) => a.text())));
 		expect(one).toBe(two);
+		expect(await page()).toBe(one);
 		expect(one).toMatch(/<input[^>]* id="record-owned-yes"/);
 		expect(one).not.toMatch(/<input[^>]* checked/);
 	}, PATIENCE);

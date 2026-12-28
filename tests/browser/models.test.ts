@@ -1,0 +1,237 @@
+/**
+ * The 3D view in a real browser, with the invented model of the sample data (`npm run build`).
+ * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { readdir, readFile } from 'node:fs/promises';
+import { brotliCompressSync } from 'node:zlib';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
+import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
+import { modelsEn as m } from '../../src/lib/messages-models.ts';
+import { lit, toneOf } from '../../src/viewer/light.ts';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+const part = (name: string) => `document.querySelector('[data-model] [data-part="${name}"]')`;
+const CANVAS = `document.querySelector('[data-model] canvas')`;
+/** Files in base64 that come instead of those of the site. */
+const answering = (answers: Record<string, string>) =>
+	`(() => { const real = fetch, answers = ${JSON.stringify(answers)}; window.fetch = (asked, ...more) => { const found = answers[new URL(asked.url ?? asked, location).pathname]; return found ? Promise.resolve(new Response(Uint8Array.from(atob(found), (c) => c.charCodeAt(0)))) : real(asked, ...more); }; })()`;
+
+describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	const visit = async (path = '/en/items/2', prepare?: (tab: Tab) => Promise<unknown>) => {
+		const tab = await browser.tab({ apart: true });
+		await prepare?.(tab);
+		await tab.open(site.origin + path);
+		return tab;
+	};
+	const show = async (tab: Tab) => {
+		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		await tab.run(`${part('open')}.click()`);
+		await tab.until(`'shown' in ${CANVAS}.dataset`);
+	};
+	/** The picture as it stands on the screen. */
+	const seen = async (tab: Tab) => {
+		const clip = await tab.run<{ x: number; y: number; width: number; height: number }>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height }))(${CANVAS}.getBoundingClientRect()))`);
+		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
+	};
+
+	it('loads nothing of itself before the reader asks, and says how much it is', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
+		const said = await tab.run<string>(`${part('open')}.textContent`);
+		const [viewer] = (await readdir('.cloudflare/output/v1/workers/default/assets/_app/immutable/workers')).filter((f) => f.startsWith('view-'));
+		const program = brotliCompressSync(await readFile(`.cloudflare/output/v1/workers/default/assets/_app/immutable/workers/${viewer}`)).length;
+		const kilobytes = Number(/(\d+) KB/.exec(said)![1]) * 1000;
+		expect(Math.abs(kilobytes - program) / program).toBeLessThan(0.15);
+		await tab.close();
+	});
+
+	it('draws, turns, comes closer and goes back, with buttons and keys', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		expect(await tab.run(`${CANVAS}.getAttribute('aria-label')`)).toMatch(/^3D model: ./);
+		const first = await seen(tab);
+		await tab.run(`document.querySelector('[data-step=right]').click()`);
+		const turned = await seen(tab);
+		expect(turned).not.toBe(first);
+		await tab.run(`document.querySelector('[data-step=reset]').click()`);
+		await tab.run(`document.activeElement.blur()`);
+		expect(await seen(tab)).toBe(first);
+		await tab.run(`${CANVAS}.focus()`);
+		const focused = await seen(tab);
+		await tab.key('ArrowRight');
+		expect(await seen(tab)).not.toBe(focused);
+		await tab.run(`document.querySelector('[data-step=reset]').click()`);
+		expect(await seen(tab)).toBe(focused);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('takes a dye and its own colours again', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		const choose = (place: string, value: string) =>
+			tab.run(`((s) => { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="${place}"]'))`);
+		const becomes = async (fine: (now: string) => boolean) => {
+			for (let tries = 0; tries < 50; tries++) if (fine(await seen(tab))) return true;
+			return false;
+		};
+		const own = await seen(tab);
+		await choose('item', '1');
+		expect(await becomes((now) => now !== own)).toBe(true);
+		await choose('item', '');
+		expect(await becomes((now) => now === own)).toBe(true);
+		expect(tab.sent.filter((r) => /\/assets\/.*png$/.test(r.url))).toHaveLength(1);
+		await tab.close();
+	});
+
+	it('fits on the smallest phone, with parts that a finger can hit', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+		const small = `[...document.querySelectorAll('[data-model] :is(button, select)')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).length`;
+		expect(await tab.run(small)).toBe(0);
+		await tab.close();
+	});
+
+	it('can be closed and opened again', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2');
+		await show(tab);
+		const first = await seen(tab);
+		await tab.run(`${part('close')}.click()`);
+		expect(await tab.run(`[${part('stage')}.hidden, document.activeElement === ${part('open')}]`)).toEqual([true, true]);
+		await show(tab);
+		expect(await seen(tab)).toBe(first);
+		await tab.close();
+	});
+
+	it('shows what is worn on a figure that takes poses and colours of skin', { timeout: PATIENCE }, async () => {
+		// An invented figure: a trunk on joint 0, an arm to the side on joint 1.
+		const block = (least: Block['least'], most: Block['most'], joint: number): Block => ({ least, most, material: 0, colour: 0, joint });
+		const files: Record<string, Uint8Array> = {
+			'/invented/coat': model([block([-0.2, 0.8, -0.1], [0.2, 1.5, 0.1], 0), block([0.2, 1.3, -0.05], [0.7, 1.4, 0.05], 1)], [strip([[70, 130, 220]])], 1).bytes,
+			'/invented/head': model([block([-0.12, 1.5, -0.12], [0.12, 1.8, 0.12], 1)], [strip([[240, 230, 220]])], 1).bytes,
+			'/invented/rest': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/stand': pose([{ up: 0 }, { up: 1.3 }]),
+			'/invented/walk': pose([{ up: 0 }, { up: 1.3, turn: 60 }])
+		};
+		const file = (path: string, skin: number | null): ModelFile => ({ path, bytes: 1, places: [], skin, pattern: [] });
+		const rest = { box: [[0, 0, 0], [1, 1, 1]] as Shown['models'][number]['box'], differs: [], withHat: null, form: { stage: null, rarity: null } };
+		const shown: Shown = {
+			id: '2',
+			name: 'Coat',
+			models: [{ ...file('/invented/coat', null), ...rest, covers: ['torso'] }],
+			dyes: {},
+			person: {
+				rest: '/invented/rest',
+				poses: ['stand', 'walk'].map((id) => ({ id, path: `/invented/${id}` })),
+				skins: [{ id: 'skin-1', rgb: [0.1, 0.03, 0.02] }],
+				fills: [{ ...file('/invented/head', 0), ...rest, covers: ['head'] }]
+			}
+		};
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		expect(await tab.run(`${part('person')}.hidden`)).toBe(false);
+		const choose = async (what: string, value: string, fine: (now: string) => boolean) => {
+			await tab.run(`((s) => { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="${what}"]'))`);
+			for (let tries = 0; tries < 50; tries++) {
+				const now = await seen(tab);
+				if (fine(now)) return now;
+			}
+			throw new Error(`${what} ${value} did not change the picture`);
+		};
+		const standing = await seen(tab);
+		const walking = await choose('pose', 'walk', (now) => now !== standing);
+		await choose('skin', 'skin-1', (now) => now !== walking);
+		await choose('skin', '', (now) => now === walking);
+		await choose('pose', 'stand', (now) => now === standing);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('has the light of the pictures of the items', { timeout: PATIENCE }, async () => {
+		const colour = [77, 97, 145] as const;
+		const { bytes, box } = model([{ least: [-0.5, 0, -0.5], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[...colour]])]);
+		const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		const drawn = await tab.run<string[]>(`(async () => {
+			const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab)}'), (c) => c.charCodeAt(0))]));
+			const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+			place.drawImage(picture, 0, 0);
+			const { data } = place.getImageData(0, 0, picture.width, picture.height);
+			const many = {};
+			for (let i = 0; i < data.length; i += 4) { const c = data.slice(i, i + 3).join(); many[c] = (many[c] ?? 0) + 1; }
+			return Object.keys(many).filter((c) => many[c] > 200);
+		})()`);
+		const [turn, lift] = [START.turn, START.lift].map((a) => (a * Math.PI) / 180) as [number, number];
+		// The faces that are seen from the start: front, right and top, as the camera has them.
+		const seenAs = ([x, y, z]: [number, number, number]) => {
+			const across = x * Math.sin(turn) + z * Math.cos(turn);
+			return [x * Math.cos(turn) - z * Math.sin(turn), y * Math.cos(lift) - across * Math.sin(lift), y * Math.sin(lift) + across * Math.cos(lift)] as const;
+		};
+		for (const face of [[0, 0, 1], [Math.sign(turn), 0, 0], [0, 1, 0]] as [number, number, number][]) {
+			const wanted = colour.map((c) => lit(c / 255, toneOf(seenAs(face))) * 255);
+			const near = drawn.some((c) => c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2));
+			expect([face, wanted.map(Math.round), near ? 'drawn' : drawn]).toEqual([face, wanted.map(Math.round), 'drawn']);
+		}
+		await tab.close();
+	});
+
+	it('offers the forms of a plant by name', { timeout: PATIENCE }, async () => {
+		const forms = [{ stage: 'grown', rarity: 'rare' }, { stage: 'sprout', rarity: null }, { stage: null, rarity: null }] as const;
+		const made = forms.map((_, i) => model([{ least: [-0.2, 0, -0.2], most: [0.2, 1 - i * 0.3, 0.2], material: 0, colour: 0 }], [strip([[90, 150, 80]])]));
+		const shown: Shown = {
+			id: '2', name: 'Plant', dyes: {}, person: null,
+			models: forms.map((form, i) => ({ path: `/invented/plant-${i}`, bytes: 1, places: [], skin: null, pattern: [], box: made[i]!.box, differs: [], withHat: null, covers: [], form }))
+		};
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(made.map(({ bytes }, i) => [`/invented/plant-${i}`, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		expect(await tab.run(`[...document.querySelectorAll('[data-place=form] option')].map((o) => o.textContent)`)).toEqual(['Grown · Rare', 'Sprout', 'Form 3']);
+		const first = await seen(tab);
+		await tab.run(`((s) => { s.value = '1'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place=form]'))`);
+		for (let tries = 0; tries < 50 && (await seen(tab)) === first; tries++);
+		expect(await seen(tab)).not.toBe(first);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('says so without WebGL, without scripts, and when the model does not come', { timeout: PATIENCE }, async () => {
+		const none = await visit('/en/items/2', (tab) => tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext = () => null;' }));
+		await none.until(`${part('open')} && !${part('open')}.hidden`);
+		await none.run(`${part('open')}.click()`);
+		await none.until(`${part('status')}.textContent === ${JSON.stringify(m.noWebgl)}`);
+		await none.close();
+
+		const lost = await visit('/en/items/2', (tab) => tab.send('Network.setBlockedURLs', { urls: ['*/assets/*'] }));
+		await lost.until(`${part('open')} && !${part('open')}.hidden`);
+		await lost.run(`${part('open')}.click()`);
+		await lost.until(`${part('status')}.textContent === ${JSON.stringify(m.failed)}`);
+		expect(await lost.run(`[${part('open')}.hidden, ${part('open')}.disabled]`)).toEqual([false, false]);
+		await lost.close();
+
+		const page = await (await fetch(`${site.origin}/en/items/2`)).text();
+		expect(page).toContain(m.off);
+	});
+
+	it('is not on the page of a thing without a model', { timeout: PATIENCE }, async () => {
+		expect(await (await fetch(`${site.origin}/en/items/1`)).text()).not.toContain('data-model');
+	});
+});

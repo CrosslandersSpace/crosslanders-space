@@ -1,9 +1,11 @@
+import { NO_ASSETS, type AssetIndex } from '../contracts/assets.ts';
 import { conceal } from '../contracts/conceal.ts';
 import type { Published, Article } from '../contracts/articles.ts';
 import { chooseTexts, type ShownDialogueText, type WebDialogue } from '../contracts/dialogue.ts';
 import { LOCALES, type Locale } from '../contracts/locales.ts';
 import type { EntityRef, LabelRow, TemplateRow, TextRow, KindRow, WebEntity, WebProjection, WebRelease, WebShop } from '../contracts/web.ts';
 import { WAYS, type FilteredList } from '../filters.ts';
+import type { AssetSource } from '../server/assets/source.ts';
 import type { ArticleSource } from '../server/editorial/source.ts';
 import { inLocale, textKey } from '../server/read-model/lists.ts';
 import { createMemorySource } from '../server/read-model/memory.ts';
@@ -27,7 +29,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = 'records' | 'names' | 'articles' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = 'records' | 'names' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 const isName = (t: TextRow) => t.field === 'name' && t.part === null;
 /** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
@@ -40,7 +42,7 @@ const forReaders = (articles: Published<Article>[]) =>
 const withoutTexts = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
 	block.kind === 'text' ? { ...block, rests: block.rests.filter((r) => !('text' in r)) } : block;
 
-export function filesOf(projection: WebProjection, articles: Published<Article>[]): Map<FileName, Compact> {
+export function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS): Map<FileName, Compact> {
 	const { release } = projection;
 	const { entities, shops, dialogues } = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
 	// A text is only of something that is there.
@@ -59,7 +61,8 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	const files = new Map<FileName, Compact>([
 		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
 		['names', compact({ names: [...names.values()], labels: projection.labels.filter((l) => inLists.has(l.label)) } satisfies Names)],
-		['articles', compact(forReaders(articles))]
+		['articles', compact(forReaders(articles))],
+		['assets', compact(assets)]
 	]);
 	const rest = texts.filter((t) => !isName(t));
 	const groups = Map.groupBy(dialogues, (d) => groupOf(d.quest));
@@ -81,7 +84,7 @@ const unavailable = (cause: unknown): never => {
 	throw new SourceUnavailable('failed', cause);
 };
 
-export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource };
+export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource; assets: AssetSource };
 
 /** `load` gets a file. One that did not come is asked for again with the next page. */
 export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles {
@@ -121,6 +124,8 @@ export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles
 			},
 			close: async () => {}
 		}),
+		// The files themselves are given out beside the site.
+		assets: { sample: false, index: () => file<AssetIndex>('assets'), file: async () => null },
 		articles: {
 			sample: false,
 			inBuild: true,

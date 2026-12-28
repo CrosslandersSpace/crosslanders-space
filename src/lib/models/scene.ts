@@ -1,0 +1,65 @@
+import type { Difference, DyePlace, Form, Point } from '../contracts/assets.ts';
+
+/** `skin`: number of the material that has the colour of the skin. `pattern`: of those that take the pattern of the dye. */
+export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[] };
+/** `covers`: parts of the body, for what a person wears. */
+export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null; form: Form };
+/** What clothing is shown on. */
+export type Person = {
+	/** The pose that all clothing is made in. It is not offered. */
+	rest: string;
+	poses: { id: string; path: string }[];
+	skins: { id: string; rgb: Point }[];
+	/** For the parts where nothing is worn, the better ones first. */
+	fills: Model[];
+};
+export type Dyed = { path: string; pattern: string | null; accent: boolean };
+/** All that a person can wear, for the page of the outfits. The same for every reader. */
+export type Wardrobe = { person: Person; models: Record<string, Model>; dyes: Record<string, Dyed> };
+/** What the site tells the viewer about one thing. */
+export type Shown = {
+	id: string;
+	name: string;
+	models: Model[];
+	/** Every dye that a place can take, once. */
+	dyes: Record<string, Dyed & { name: string }>;
+	/** null: it is not worn. */
+	person: Person | null;
+};
+
+/**
+ * What is seen, as one small value: several things, each with its dyes, from one side. A thing alone is the case
+ * with one entry. `turn` and `lift` in degrees, `near`: 1 shows all of it.
+ */
+export type Look = { things: { id: string; model: number; dyes: Partial<Record<DyePlace, string>> }[]; turn: number; lift: number; near: number; person?: { pose: string; skin: string | null } };
+/** Three quarters from the front, a little from above. */
+export const START = { turn: 30, lift: 18, near: 1 };
+/** A person: from the height of the eyes. */
+export const START_PERSON = { turn: 20, lift: 4, near: 1.08 };
+export const LIFT = { least: -20, most: 85 };
+export const NEAR = { least: 0.5, most: 6 };
+const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));
+
+export const turned = (look: Look, { turn = 0, lift = 0, near = 1 }: { turn?: number; lift?: number; near?: number }): Look => ({
+	...look,
+	turn: (((look.turn + turn) % 360) + 360) % 360,
+	lift: between(look.lift + lift, LIFT),
+	near: between(look.near * near, NEAR)
+});
+
+/** For an address: `2.0:item.1:accent.1~30,18,1`, and of a person `~stand.skin-1`. Only what this site gives out itself is read back. */
+export const writeLook = ({ things, turn, lift, near, person }: Look): string =>
+	`${things.map((t) => [`${t.id}.${t.model}`, ...Object.entries(t.dyes).map(([place, dye]) => `${place}.${dye}`)].join(':')).join('_')}~${[turn, lift, near].map((n) => Math.round(n * 100) / 100).join(',')}${person ? `~${person.pose}${person.skin ? `.${person.skin}` : ''}` : ''}`;
+export function readLook(text: string): Look | null {
+	const [, things, view, pose, skin] = /^([\w.:-]*)~(-?[\d.]+,-?[\d.]+,[\d.]+)(?:~([a-z0-9_-]{1,40})(?:\.([a-z0-9_-]{1,40}))?)?$/.exec(text) ?? [];
+	if (things === undefined || !view) return null;
+	const [turn, lift, near] = view.split(',').map(Number) as [number, number, number];
+	const read = (things === '' ? [] : things.split('_')).map((thing) => {
+		const [first, ...dyes] = thing.split(':');
+		const [, id, model] = /^(\d+)\.(\d+)$/.exec(first!) ?? [];
+		const places = dyes.map((d) => /^(item|accent|part-\d+)\.(\d+)$/.exec(d));
+		return id && model && places.every((p) => p) ? { id, model: Number(model), dyes: Object.fromEntries(places.map((p) => [p![1], p![2]])) as Look['things'][number]['dyes'] } : null;
+	});
+	if ([turn, lift, near].some((n) => !Number.isFinite(n)) || read.some((t) => !t)) return null;
+	return turned({ things: read as Look['things'], turn, lift, near, ...(pose && { person: { pose, skin: skin ?? null } }) }, {});
+}

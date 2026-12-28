@@ -4,7 +4,9 @@ import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
-import { readConditions, readPlace } from '../../../lib/search-address.ts';
+import { readConditions, readPlace, readSongsPlace } from '../../../lib/search-address.ts';
+import { hasFigure, readModelFacts } from '../../../lib/server/assets/shown.ts';
+import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readFinished, readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
@@ -13,11 +15,12 @@ import { readItems } from '../../../lib/server/read-model/item-page.ts';
 import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/read.ts';
+import { readSongs } from '../../../lib/server/read-model/songs.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url, locals: { data, articles } }) => {
+export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
 	const found = resolveView(params.path);
 	const place = readPlace(url.searchParams);
 	const { locale } = params;
@@ -27,6 +30,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (map === null || (map && place.page !== 1)) error(404);
 	const opens = view.id === 'G02' ? readOpeningsPlace(url.searchParams) : undefined;
 	if (opens === null || (opens && (map || place.page !== 1))) error(404);
+	const songs = view.id === 'I01V' ? readSongsPlace(url.searchParams) : undefined;
+	if (songs === null || (songs && place.page !== 1)) error(404);
 	const guide = view.id === 'G01' ? readGuidePlace(url.searchParams) : undefined;
 	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
 	const after = view.id === 'G01' ? readFinished(url.searchParams) : null;
@@ -37,7 +42,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
-				? { content: await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				? { content: songs ? await readSongs(source, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
 				: view.id === 'G14'
@@ -64,6 +69,10 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	// 404 also says that a server does not want to tell whether there is something; the page says more.
 	if (notShown) error(404, { message: 'not shown', notShown });
 	if (!content) error(404);
+	const model = view.id === 'I02V' && entityId !== null ? await readModelFacts(assets, entityId) : null;
+	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
+	const figure = view.id === 'I04V' && (await hasFigure(assets));
+	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, figure, hearable, allHearable, release, outage: null };
 };

@@ -1,0 +1,275 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
+import type { Dye } from '../../src/lib/contracts/details.ts';
+import { dyesFor } from '../../src/lib/models/dyes.ts';
+import { LIFT, NEAR, readLook, START, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { filesOf, wear } from '../../src/lib/models/outfit.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
+import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { model, strip } from '../../src/lib/models/make.ts';
+import { lit } from '../../src/viewer/light.ts';
+import { readAssets } from '../../tools/assets/read.ts';
+import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
+
+const FILE = 'ab'.repeat(32);
+const line = { about: { type: 'item', id: '2' }, use: 'model', file: FILE, media: 'model/gltf-binary', bytes: 9, triangles: 3, box: [[0, 0, 0], [1, 1, 1]], dye: [{ place: 'part-3', material: 0 }], skeleton: null, differs: ['glow'] };
+
+describe('the line of a file', () => {
+	it('is accepted as agreed', () => {
+		expect(problemOfLine(line)).toBeNull();
+		expect(problemOfLine({ about: line.about, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1 })).toBeNull();
+		expect(problemOfLine({ about: line.about, use: 'audio', file: FILE, media: 'audio/mpeg', bytes: 9, seconds: 61.5 })).toBeNull();
+	});
+	it('of a person is known too: poses, colours of skin, and what is worn', () => {
+		const pose = { about: { type: 'avatar', id: 'stand' }, use: 'pose', file: FILE, media: 'model/gltf-binary', bytes: 9 };
+		const skin = { about: { type: 'avatar', id: 'skin-1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] };
+		expect([pose, skin, { ...line, slot: 'hat', covers: ['hair'], covers_state: 'inferred', skin: null }].map(problemOfLine)).toEqual([null, null, null]);
+		expect([{ ...pose, media: 'image/png' }, { ...skin, rgb: [2, 0, 0] }, { ...skin, about: line.about }, { ...line, covers: 'hair' }].map(problemOfLine)).toEqual(['media', 'rgb', 'about', 'covers']);
+		const { index } = indexOf([pose, skin] as never, () => null);
+		expect([index.poses, index.skins]).toEqual([[{ id: 'stand', file: FILE, bytes: 9 }], [{ id: 'skin-1', rgb: [0.5, 0.4, 0.3] }]]);
+	});
+	it.each<[string, object]>([
+		['use', { use: 'font' }],
+		['media', { media: 'text/html' }],
+		['file', { file: '../secret' }],
+		['bytes', { bytes: 26 * 1024 * 1024 }],
+		['about', { about: { type: 'item', id: 2 } }],
+		['triangles', { triangles: 0 }],
+		['box', { box: [[2, 0, 0], [1, 1, 1]] }],
+		['dye', { dye: [{ place: 'hat', material: 0 }] }],
+		['skeleton', { skeleton: 4 }],
+		['state', { state: 'unfinished' }],
+		['stage', { stage: 'withered' }],
+		['rarity', { rarity: 'gold' }],
+		['variant', { variant: 0 }],
+		['pattern', { pattern: ['x'] }],
+		['with_hat', { with_hat: { file: 'x' } }],
+		['differs', { differs: ['something'] }]
+	])('is refused for its %s', (what, change) => expect(problemOfLine({ ...line, ...change })).toBe(what));
+
+	it('puts the thing itself before its other forms', () => {
+		const { index } = indexOf([{ ...line, variant: 3 }, { ...line, variant: 2 }, line] as AssetLine[], () => []);
+		expect(index.models['item|2']!.map((m) => m.variant)).toEqual([undefined, 2, 3]);
+	});
+	it('leaves out what is not there for readers', () => {
+		const { index, leftOut } = indexOf([line as AssetLine], () => null);
+		expect([index, leftOut]).toEqual([NO_ASSETS, 1]);
+	});
+});
+
+describe('the address of a file', () => {
+	it('is its content, and is read back', () => {
+		const path = assetPath({ file: FILE, media: 'model/gltf-binary' });
+		expect(path).toBe(`/assets/ab/${FILE}.glb`);
+		expect(readPlace('ab', `${FILE}.glb`)).toEqual({ file: FILE, media: 'model/gltf-binary' });
+	});
+	it.each([['cd', `${FILE}.glb`], ['ab', `${FILE}.html`], ['ab', 'assets.jsonl'], ['a', `${FILE}.glb`], ['ab', `${FILE}.GLB`]])('is nothing else: %s/%s', (folder, name) => expect(readPlace(folder, name)).toBeNull());
+});
+
+describe('giving out a file', () => {
+	const ask = async (headers: Record<string, string> = {}, change = (name: string) => name) => {
+		const { path } = (await sampleReader.read((source) => readShown(source, sampleAssets, '2', 'en')))!.models[0]!;
+		const [, , folder, name] = path.split('/');
+		return giveFile(sampleAssets, { folder: folder!, name: change(name!) }, new Request(`http://localhost${path}`, { headers }));
+	};
+	it('keeps it for ever, for this site only', async () => {
+		const answer = await ask();
+		expect([answer.status, answer.headers.get('content-type')]).toEqual([200, 'model/gltf-binary']);
+		expect(answer.headers.get('cache-control')).toContain('immutable');
+		expect(answer.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+		expect(answer.headers.get('content-disposition')).toBeNull();
+		expect(new TextDecoder().decode((await answer.arrayBuffer()).slice(0, 4))).toBe('glTF');
+	});
+	it('gives a part, as a player of sound asks for it', async () => {
+		const whole = await (await ask()).arrayBuffer();
+		const answer = await ask({ range: 'bytes=4-7' });
+		expect([answer.status, answer.headers.get('content-range')]).toEqual([206, `bytes 4-7/${whole.byteLength}`]);
+		expect(await answer.arrayBuffer()).toEqual(whole.slice(4, 8));
+		expect((await ask({ range: `bytes=${whole.byteLength}-` })).status).toBe(416);
+	});
+	it('gives nothing to another site, to a window of its own, or for another name', async () => {
+		for (const answer of [await ask({ 'sec-fetch-site': 'cross-site' }), await ask({ 'sec-fetch-site': 'same-origin', 'sec-fetch-dest': 'document' }), await ask({}, (name) => name.replace(/.\./, 'x.'))]) {
+			expect([answer.status, answer.headers.get('cache-control')]).toEqual([404, 'no-store']);
+			expect(await answer.text()).toBe('');
+		}
+	});
+	it.each([['bytes=0-', { from: 0, to: 9 }], ['bytes=-3', { from: 7, to: 9 }], ['bytes=2-99', { from: 2, to: 9 }], ['bytes=5-2', 'none'], ['bytes=0-1,3-4', null], [null, null], ['bytes=-', null]])('reads the range %s', (header, expected) => expect(readRange(header, 10)).toEqual(expected));
+});
+
+describe('the dyes for a place', () => {
+	const tag = (role: 'all' | 'any' | 'no', label: number) => ({ role, state: 'resolved', label }) as const;
+	const setting = (value: object): Dye => ({ settings: 1, dyeing: { state: 'confirmed_source', value: { accepts: [], accent: [], parts: [], dye: null, ...value }, reasons: [] }, first: null }) as Dye;
+	const dyes = [{ id: '10', file: FILE, labels: [1] }, { id: '11', file: FILE, labels: [1, 2] }, { id: '12', file: FILE, labels: [3] }];
+	it('meet all, any and none of the tags', () => {
+		const fit = (...tags: ReturnType<typeof tag>[]) => dyesFor('item', [setting({ accepts: [{ things: [], tags }] })], dyes);
+		expect(fit(tag('all', 1), tag('all', 2))).toEqual(['11']);
+		expect(fit(tag('any', 2), tag('any', 3))).toEqual(['11', '12']);
+		expect(fit(tag('all', 1), tag('no', 2))).toEqual(['10']);
+		expect(fit()).toEqual([]);
+	});
+	it('are those of that place only, and those named', () => {
+		const settings = [setting({ accent: [{ things: [{ state: 'resolved', ref: { type: 'item', id: '12' } }], tags: [] }], parts: [{ part: 3, accepts: [{ things: [], tags: [tag('all', 2)] }], first: null }] })];
+		expect([dyesFor('item', settings, dyes), dyesFor('accent', settings, dyes), dyesFor('part-3', settings, dyes), dyesFor('part-4', settings, dyes)]).toEqual([[], ['12'], ['11'], []]);
+	});
+	it('are none if a setting says nothing', () => {
+		expect(dyesFor('item', [{ settings: 1, dyeing: { state: 'not_observed', value: null, reasons: [] }, first: null }], dyes)).toEqual([]);
+	});
+});
+
+describe('what the viewer gets', () => {
+	it('is the model of the sample with its dyes and their names', async () => {
+		const shown = (await sampleReader.read((source) => readShown(source, sampleAssets, '2', 'ja')))!;
+		expect(shown.models).toHaveLength(1);
+		expect(shown.models[0]!.places.map((p) => [p.place, p.dyes])).toEqual([['item', ['1']], ['accent', ['1']]]);
+		expect(shown.dyes['1']!.name).not.toMatch(/^#/);
+	});
+	it('is nothing without a model, or without files', async () => {
+		expect(await sampleReader.read((source) => readShown(source, sampleAssets, '1', 'ja'))).toBeNull();
+		expect(await sampleReader.read((source) => readShown(source, noAssets, '2', 'ja'))).toBeNull();
+	});
+});
+
+describe('the view as one value', () => {
+	const look: Look = { things: [{ id: '2', model: 0, dyes: { item: '1', 'part-3': '7' } }, { id: '9', model: 1, dyes: {} }], ...START };
+	it('goes into an address and back', () => {
+		expect(writeLook(look)).toBe('2.0:item.1:part-3.7_9.1~30,18,1');
+		expect(readLook(writeLook(look))).toEqual(look);
+		const person: Look = { ...look, person: { pose: 'stand', skin: 'skin-7' } };
+		expect(readLook(writeLook({ ...person, things: [] }))).toEqual({ ...person, things: [] });
+		expect(writeLook(person)).toBe(`${writeLook(look)}~stand.skin-7`);
+		expect([readLook(writeLook(person)), readLook(`${writeLook(look)}~stand`)?.person]).toEqual([person, { pose: 'stand', skin: null }]);
+	});
+	it.each(['', '2.0', '2.0~a,b,c', '2.0:hat.1~1,2,3', 'x.0~1,2,3', '2.0~1.2.3,4,5'])('refuses %j', (text) => expect(readLook(text)).toBeNull());
+	it('stays within its limits', () => {
+		expect(turned(look, { turn: -40, lift: 500, near: 100 })).toMatchObject({ turn: 350, lift: LIFT.most, near: NEAR.most });
+	});
+});
+
+describe('something that is worn', () => {
+	const REST = 'cd'.repeat(32);
+	const HAT_HAIR = 'ef'.repeat(32);
+	const worn = (type: string, id: string, covers: string[], more: object = {}) => ({ ...line, about: { type, id }, file: id.padStart(64, '0'), bytes: 100, dye: [], skeleton: REST, covers, ...more });
+	const pose = (id: string, file = FILE) => ({ about: { type: 'avatar', id }, use: 'pose', file, media: 'model/gltf-binary', bytes: 10 });
+	const lines = [
+		pose('rest', REST),
+		pose('walk', 'ba'.repeat(32)),
+		pose('stand'),
+		{ about: { type: 'avatar', id: 'skin-1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] },
+		worn('item', '2', ['torso', 'legs'], { skin: 1 }),
+		worn('item', '71', ['torso'], { default: true }),
+		worn('item', '72', ['feet'], { default: true }),
+		worn('avatar', '73', ['head'], { slot: 'head' }),
+		worn('avatar', '74', ['legs'])
+	];
+	const source = (all: object[]): AssetSource => ({ sample: true, index: async () => indexOf(all as never, () => []).index, file: async () => null });
+	const shownOf = (all: object[]) => sampleReader.read((s) => readShown(s, source(all), '2', 'en'));
+	const seen = async (all: object[], look: Partial<Look> = {}) => {
+		const shown = (await shownOf(all))!;
+		return filesOf({ things: [{ id: '2', model: 0, dyes: {} }], ...START, person: { pose: 'stand', skin: null }, ...look }, () => shown, shown.person).map((f) => f.file.path.replace(/^.*\/0*|\.glb$/g, ''));
+	};
+	it('is shown on a figure, standing first', async () => {
+		const { person } = (await shownOf(lines))!;
+		expect(person!.poses.map((p) => p.id)).toEqual(['stand', 'walk']);
+		expect(person!.rest).toContain(REST);
+		expect(person!.skins).toEqual([{ id: 'skin-1', rgb: [0.5, 0.4, 0.3] }]);
+	});
+	it('comes with something for the parts that it leaves, and never twice for one', async () => {
+		expect(await seen(lines)).toEqual(['2', '73', '72']);
+		expect(await seen(lines.map((l) => (l.about.id === '2' ? { ...l, covers: ['hat'] } : l)))).toEqual(['2', '73', '71', '74', '72']);
+	});
+	it('says how much all of it is', async () => {
+		expect(await readModelFacts(source(lines), '2')).toMatchObject({ bytes: 320 });
+		expect(await readModelFacts(source(lines.slice(3)), '2')).toMatchObject({ bytes: 100 });
+	});
+	it('stands alone if it is made for another skeleton', async () => {
+		const other = lines.map((l) => (l.about.id === '2' ? { ...l, skeleton: FILE } : l));
+		expect((await shownOf(other))!.person).toBeNull();
+		expect(await seen(other)).toEqual(['2']);
+	});
+	it('has other hair under a hat', async () => {
+		const shown = (await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, covers: ['hair'], with_hat: { file: HAT_HAIR, bytes: 5, triangles: 3, dye: [], skin: null } } : l))))!;
+		const hat = { ...shown, id: '5', models: [{ ...shown.models[0]!, path: 'hat', covers: ['hat'], withHat: null }] };
+		const look = (...ids: string[]) => filesOf({ things: ids.map((id) => ({ id, model: 0, dyes: {} })), ...START, person: { pose: 'stand', skin: null } }, (id) => (id === '5' ? hat : shown), shown.person)[0]!.file.path;
+		expect([look('2'), look('2', '5')]).toEqual([shown.models[0]!.path, `/assets/ef/${HAT_HAIR}.glb`]);
+	});
+	it('gives way to what was put on before it for the same part, and only to what is worn', () => {
+		expect(wear([['torso'], ['torso', 'legs'], ['legs'], null, ['hat'], ['hat']])).toEqual([0, 0, 2, null, 4, 4]);
+		expect(wear([['torso', 'legs'], ['torso'], ['legs']])).toEqual([0, 0, 0]);
+	});
+	it('is in the wardrobe with all else that is made for the figure, with all dyes', async () => {
+		const wardrobe = (await readWardrobe(source([...lines, { ...line, about: { type: 'item', id: '80' } }])))!;
+		expect(Object.keys(wardrobe.models)).toEqual(['2', '71', '72']);
+		expect(wardrobe.person.fills.length).toBe(4);
+		expect(await readWardrobe(noAssets)).toBeNull();
+	});
+	it('says which stage and rarity each form of it is', async () => {
+		const plant = lines.find((l) => l.about.id === '2')!;
+		const shown = await shownOf([...lines.filter((l) => l !== plant), { ...plant, variant: 2, stage: 'sprout' } as AssetLine, { ...plant, stage: 'grown', rarity: 'common' } as AssetLine]);
+		expect(shown!.models.map((m) => m.form)).toEqual([{ stage: 'grown', rarity: 'common' }, { stage: 'sprout', rarity: null }]);
+	});
+	it('takes the pattern and the strip of one dye', async () => {
+		const dye = { path: 'strip', pattern: 'pattern', name: '', accent: false };
+		const model = { ...(await shownOf(lines))!.models[0]!, places: [{ place: 'item' as const, material: 0, dyes: ['7'] }], pattern: [1] };
+		const colours = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [model], dyes: { '7': dye } }), null)[0]!.colours];
+		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
+		expect(colours({})).toEqual([[0, null], [1, null]]);
+	});
+});
+
+describe('the folder of the makers', () => {
+	const made = model([{ least: [0, 0, 0], most: [1, 1, 1], material: 0, colour: 0 }], [strip([[1, 2, 3]])], 1);
+	const lineOf = (bytes: Uint8Array, id = '2') => ({ ...line, about: { type: 'item', id }, file: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, triangles: made.triangles, box: made.box, dye: [] });
+	async function read(lines: object[], files: Map<string, Uint8Array>) {
+		const root = await mkdtemp(join(tmpdir(), 'space-assets-'));
+		try {
+			await writeFile(join(root, 'assets.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n'));
+			for (const [name, bytes] of files) {
+				await mkdir(join(root, 'files', name.slice(0, 2)), { recursive: true });
+				await writeFile(join(root, 'files', name.slice(0, 2), `${name}.glb`), bytes);
+			}
+			return await readAssets([root], sample);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	}
+	it('is taken with each file once, without what readers cannot see', async () => {
+		const one = lineOf(made.bytes);
+		const found = await read([one, { ...one, about: { type: 'item', id: '1' } }, lineOf(made.bytes, '987654')], new Map([[one.file, made.bytes]]));
+		expect([found.problems, found.files.length, found.leftOut, Object.keys(found.index.models)]).toEqual([[], 1, 1, ['item|2', 'item|1']]);
+		expect(found.words[0]).toContain('"meshes"');
+	});
+	it('is refused if a file is missing, another one, or of another kind', async () => {
+		const one = lineOf(made.bytes);
+		const other = made.bytes.slice();
+		other[other.length - 1]! ^= 1;
+		const text = new TextEncoder().encode('<script>');
+		const problem = async (l: typeof one, files: [string, Uint8Array][]) => (await read([l], new Map(files))).problems.map((p) => p.split(': ')[1]);
+		expect(await problem(one, [])).toEqual(['missing']);
+		expect(await problem(one, [[one.file, other]])).toEqual(['content']);
+		expect(await problem({ ...one, bytes: 5 }, [[one.file, made.bytes]])).toEqual(['size']);
+		expect(await problem(lineOf(text), [[lineOf(text).file, text]])).toEqual(['kind']);
+		expect((await read([{ ...one, use: 'x' }], new Map())).problems).toEqual(['line 1: use']);
+	});
+});
+
+describe('the light of the 3D view', () => {
+	it.each([
+		[[77, 97, 145], [111, 147, 219]],
+		[[54, 87, 117], [81, 135, 183]],
+		[[100, 121, 103], [141, 177, 159]],
+		[[167, 170, 163], [216, 225, 225]]
+	])('shows the dye %j about as bright as the game draws it, %j', (dye, drawn) => {
+		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255, 1) - drawn[i]! / 255)).toBeLessThan(0.045);
+	});
+	it('gets brighter without a step and never reaches full white', () => {
+		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100, 1));
+		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.02);
+		expect(all.at(-1)).toBeLessThan(1);
+	});
+});

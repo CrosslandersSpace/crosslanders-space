@@ -94,6 +94,9 @@ const SILENT = new Set([
 	'season_tag_only_availability_not_stated',
 	'several_footprints',
 	'surface_not_checked_in_game',
+	// The page says that it is not known.
+	'score_not_read',
+	'instrument_not_read',
 	// The page counts those that have no ID.
 	'other_without_character_binding',
 	// Of connections, which the pages show from the records themselves.

@@ -6,10 +6,12 @@ import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
+import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
 import { firstStepsEn, firstStepsJa } from './messages-first-steps.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
+import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
@@ -28,6 +30,13 @@ const en = {
 	language: 'Language',
 	chooseLanguage: 'Choose a language',
 	home: 'Home',
+	waystation: {
+		hello: 'Where your journey opens wider.',
+		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
+		places: 'Places of the Waystation',
+		quick: 'All places in a row',
+		menu: 'All pages'
+	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
 	axes: { guide: 'Guide', items: 'Item catalog', gallery: 'Gallery', community: 'Community' },
@@ -72,11 +81,13 @@ const en = {
 	listed: listedEn,
 	openings: openingsEn,
 	firstSteps: firstStepsEn,
+	songs: songsEn,
 	lore: loreEn,
 	details: detailsEn,
 	recorded: recordedEn,
 	records: recordsEn,
 	boards: boardsEn,
+	models: modelsEn,
 	questMap: questsEn,
 	articles: articlesEn,
 	description: 'Description',
@@ -413,6 +424,13 @@ const ja: Messages = {
 	language: '言語',
 	chooseLanguage: '言語を選ぶ',
 	home: 'ホーム',
+	waystation: {
+		hello: 'あなたの旅が、もっと広がる場所。',
+		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
+		places: 'ウェイステーションの行き先',
+		quick: '行き先の一覧',
+		menu: 'すべてのページ'
+	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
 	axes: { guide: 'ガイド', items: 'アイテム図鑑', gallery: 'ギャラリー', community: 'コミュニティ' },
@@ -453,11 +471,13 @@ const ja: Messages = {
 	listed: listedJa,
 	openings: openingsJa,
 	firstSteps: firstStepsJa,
+	songs: songsJa,
 	lore: loreJa,
 	details: detailsJa,
 	recorded: recordedJa,
 	records: recordsJa,
 	boards: boardsJa,
+	models: modelsJa,
 	questMap: questsJa,
 	articles: articlesJa,
 	description: '説明',

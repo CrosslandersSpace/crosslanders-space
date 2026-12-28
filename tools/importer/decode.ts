@@ -28,6 +28,9 @@ export const id: Decoder<number> = (v, at, ctx) => {
 	return n > 0 ? n : wrong(at, ctx);
 };
 
+/** Any finite one, for what is measured. */
+export const number: Decoder<number> = (v, at, ctx) => (typeof v === 'number' && Number.isFinite(v) ? v : wrong(at, ctx));
+
 export const flag: Decoder<boolean> = (v, at, ctx) => (typeof v === 'boolean' ? v : wrong(at, ctx));
 
 export const ignored: Decoder<unknown> = (v) => v;

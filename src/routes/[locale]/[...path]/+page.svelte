@@ -12,6 +12,10 @@
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
+	import ModelView from '../../../lib/components/ModelView.svelte';
+	import OutfitView from '../../../lib/components/OutfitView.svelte';
+	import SongList from '../../../lib/components/SongList.svelte';
+	import SongPlayer from '../../../lib/components/SongPlayer.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -37,7 +41,7 @@
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
-	import { searchQuery } from '../../../lib/search-address.ts';
+	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
@@ -68,6 +72,7 @@
 		if (content.kind === 'quests') return questQuery(content.conditions, n);
 		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		if (content.kind === 'openings') return OPENINGS;
+		if (content.kind === 'songs') return SONGS;
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
 	/** What the reader can note something about here. */
@@ -100,6 +105,7 @@
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
+			(content.kind === 'songs' ? `: ${m.songs.list}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && !content.tooLong && questQuery(content.conditions) !== '' ? ` (${m.search.count(content.total)})` : '') +
@@ -125,6 +131,7 @@
 	{#if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<MoodBoard {page} />
+		{#if data.figure}<OutfitView sample={!data.release} {page} />{/if}
 		<RecordBackup boards {page} />
 		<Themes groups={data.themes} {page} />
 		<RelatedPages view={data.view} {page} />
@@ -142,11 +149,15 @@
 		{:else if content.kind === 'entity'}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
+			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} {page} />{/if}
+			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
 			<ItemSearch {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
+		{:else if content.kind === 'songs'}
+			<SongList {content} hearable={data.allHearable} {here} {page} />
 		{:else if content.kind === 'guide'}
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}

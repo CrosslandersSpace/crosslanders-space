@@ -38,7 +38,7 @@ const KEPT = process.env.TEST_SITE === 'kept';
 const WAITING = 20;
 const LANGUAGES = ['ja', 'en'] as const;
 /** Of every answer that is not a file. */
-const POLICY = "default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const POLICY = "default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const HEADERS = {
 	'content-security-policy': POLICY,
 	'x-content-type-options': 'nosniff',
@@ -52,11 +52,14 @@ let callers = 0;
 const fetch = (address: string | URL, { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {}) =>
 	globalThis.fetch(address, { ...init, headers: { 'cf-connecting-ip': `10.0.${++callers >> 8}.${callers & 255}`, ...headers } });
 
-/** The pages where a reader can note something also have a script of this site, and three may ask for something: for the names, for what is known about all items, and for all results of a search. */
+/** The pages where a reader can note something also have a script of this site, and five may ask for something: for the scene of the front page, for the model and the sounds of an item, for the names, for what is known about all items, and for all results of a search. */
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
-	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07'].includes(view)) return POLICY;
-	return `${POLICY}; script-src 'self'${['I01V', 'I03V', 'I04V'].includes(view) ? "; connect-src 'self'" : ''}`;
+	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
+	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07'].includes(view))) return POLICY;
+	// Models and their colours are unpacked into addresses of the page itself.
+	if (home || view === 'I02V' || view === 'I04V') return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */

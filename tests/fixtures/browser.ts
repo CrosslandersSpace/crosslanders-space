@@ -66,6 +66,8 @@ export async function openBrowser(): Promise<Browser> {
 		'--disable-background-timer-throttling',
 		'--disable-backgrounding-occluded-windows',
 		'--disable-renderer-backgrounding',
+		// A runner has no graphics card: then the processor draws.
+		'--enable-unsafe-swiftshader',
 		'--window-size=320,800',
 		'about:blank'
 	]);

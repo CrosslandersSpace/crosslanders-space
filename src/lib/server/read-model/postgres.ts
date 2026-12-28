@@ -21,6 +21,7 @@ import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import type { OpeningRecords } from './openings.ts';
+import type { SongRecord } from './songs.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
@@ -646,6 +647,12 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`jsonb_build_object('id', e.entity_id, 'kind', e.payload -> 'kind', 'categories', e.payload -> 'categories', 'groups', e.payload -> 'groups')`,
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'collection'`
+			)),
+		songs: async () =>
+			(outlines().songs ??= await list<SongRecord>(
+				`jsonb_build_object('ref', ${refOf('e')}, 'song', e.payload -> 'song', 'acquisition', e.payload -> 'acquisition')`,
+				'e.position',
+				`from game.entity e where e.release_id = $1 and e.entity_type = 'item' and jsonb_typeof(e.payload -> 'song') = 'object'`
 			)),
 		openings: async () => (outlines().openings ??= (await ask<OpeningRecords>(OPENINGS))!),
 		shops: (positions) =>
