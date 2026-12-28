@@ -13,6 +13,10 @@ export type Conditions = {
 	method: AcquisitionMethod | null;
 	/** The side on which the game client places it. Not one that was only inferred. */
 	side?: Surface;
+	/** Only what takes a dye by the settings that the release has. */
+	dyed?: true;
+	/** Missing: the best match first, and without a text by number. */
+	order?: 'name';
 };
 export type ReadConditions = Conditions & {
 	/** Too long to search for. `text` has only its beginning, to be shown in the field. */
@@ -77,22 +81,28 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	const method = ACQUISITION_METHODS.find((known) => known === wanted) ?? null;
 	const on = params.get('side') || undefined;
 	const side = SURFACES.find((known) => known === on);
+	const dye = params.get('dye') || undefined;
+	const order = params.get('order') || undefined;
 	return {
 		...readText(params),
 		categories: oneOfEachKind(categories),
 		method,
 		...(side && { side }),
-		ignored: categories.length < named.length || method !== wanted || side !== on
+		...(dye === 'stated' && { dyed: true as const }),
+		...(order === 'name' && { order }),
+		ignored: categories.length < named.length || method !== wanted || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method, side }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, side, dyed, order }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	for (const category of categories) params.append('category', category);
 	if (method) params.set('method', method);
 	if (side) params.set('side', side);
+	if (dyed) params.set('dye', 'stated');
+	if (order) params.set('order', order);
 	return withPlace(params, page, release);
 }
 

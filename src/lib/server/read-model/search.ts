@@ -43,7 +43,7 @@ export type UsedCategory = Omit<Category, 'key'> & { id: string };
 export type Found = { total: number; hits: NameHit[] };
 /**
  * The search as the pages see it. A database can take the place of the index in memory: it has to
- * keep the order (`placeOf`, then ID). What has no name in any language comes after the names, if there
+ * keep the order (`placeOf`, then ID; or the key of the name that the reader sees, by code points, then ID). What has no name in any language comes after the names, if there
  * is no text or if the text is its number. A name that is not for readers finds nothing, and neither does its number.
  */
 export interface NameSearch {
@@ -60,6 +60,8 @@ export interface NameSearch {
 	categories(): Promise<Category[]>;
 	/** On which the game client places some item. None: nobody read that for this release. */
 	sides(): Promise<Surface[]>;
+	/** Whether the release has settings by which some item takes a dye. */
+	dyes(): Promise<boolean>;
 }
 
 /** How well a name fits: it is the text, begins with it, has it at the beginning of a word, or somewhere. */
@@ -82,6 +84,7 @@ type Entry = {
 	categories: Set<string>;
 	methods: Set<AcquisitionMethod>;
 	sides: Set<Surface>;
+	dyed: boolean;
 	/** Its name, or the one of what a recipe makes, is not for readers. */
 	withheld: boolean;
 };
@@ -144,6 +147,19 @@ export function categoriesOf(used: Iterable<UsedCategory>, labels: LabelRow[]) {
 const sidesOf = (e: WebEntity) =>
 	(e.type === 'item' ? (e.systems?.placement?.value ?? []) : []).flatMap((p) => (p.surfaceState === 'read_in_client' && p.surface ? p.surface : []));
 
+/** Some setting has a place for a dye. What only is a dye takes none. */
+const takesDye = (e: WebEntity) =>
+	e.type === 'item' &&
+	(e.systems?.dye ?? []).some(({ dyeing: { value } }) => value && (value.accepts.length > 0 || value.accent.length > 0 || value.parts.some((p) => p.accepts.length > 0)));
+
+/** By code points, as the store does it. `<` compares halves of characters. */
+function byCodePoints(a: string, b: string): number {
+	const [left, right] = [[...a], [...b]];
+	const at = left.findIndex((c, i) => c !== right[i]);
+	if (at < 0) return left.length - right.length;
+	return at >= right.length ? 1 : left[at]!.codePointAt(0)! - right[at]!.codePointAt(0)!;
+}
+
 /** Reads all names once. Only what the projection has as a name can be found, so no withheld text. */
 export function createNameSearch(
 	projection: Pick<WebProjection, 'entities' | 'texts' | 'labels'>,
@@ -185,7 +201,8 @@ export function createNameSearch(
 			),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
 			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
-			sides: new Set(sidesOf(e))
+			sides: new Set(sidesOf(e)),
+			dyed: takesDye(e)
 		});
 	}
 	entries.sort((a, b) => Number(a.ref.id) - Number(b.ref.id));
@@ -212,7 +229,7 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, side, locale, offset, limit, bare = false }: NameQuery) => {
+	const find = ({ text, types, categories: wanted, method, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
@@ -220,6 +237,7 @@ export function createNameSearch(
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
 			if (side && !entry.sides.has(side)) continue;
+			if (dyed && !entry.dyed) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;
 			const seen = visible.get(entry);
 			if (!seen) {
@@ -237,7 +255,17 @@ export function createNameSearch(
 				ranked[place]!.push({ entry, name: best!.locale === seen.locale ? null : best });
 			}
 		}
-		const all = ranked.flat();
+		const nameless = ranked[BY_NUMBER]!;
+		const all =
+			order === 'name'
+				? [
+						...ranked
+							.slice(0, BY_NUMBER)
+							.flat()
+							.sort((a, b) => byCodePoints(visible.get(a.entry)!.key, visible.get(b.entry)!.key) || Number(a.entry.ref.id) - Number(b.entry.ref.id)),
+						...nameless
+					]
+				: ranked.flat();
 		return {
 			total: all.length,
 			hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
@@ -266,6 +294,7 @@ export function createNameSearch(
 		find: async (query) => find(query),
 		near,
 		categories: async () => categories,
-		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s)))
+		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s))),
+		dyes: async () => entries.some((e) => e.dyed)
 	};
 }

@@ -28,8 +28,10 @@
 	);
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || conditions.dyed !== undefined || content.tooLong
 	);
+	/** Their characters say nothing about how a name is read. */
+	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 
@@ -81,11 +83,24 @@
 				{/each}
 			</select>
 		{/if}
+		{#if content.dyes}
+			<label for="search-dye">{m.search.dye}</label>
+			<select id="search-dye" name="dye">
+				<option value="">{m.search.noChoice}</option>
+				<option value="stated" selected={conditions.dyed}>{m.search.dyeStated}</option>
+			</select>
+		{/if}
+		<label for="search-order">{m.search.order}</label>
+		<select id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
+			<option value="">{m.search.orders.usual}</option>
+			<option value="name" selected={conditions.order === 'name'}>{m.search.orders.name}</option>
+		</select>
+		{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
 		<button type="submit">{m.search.submit}</button>
 	</form>
 {/key}
 
-{#if chosen.length > 0 || conditions.method || conditions.side}
+{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed}
 	<h2>{m.search.chosen}</h2>
 	<ul class="links">
 		{#each chosen as c (c.key)}
@@ -108,6 +123,9 @@
 					>{m.search.remove}: {m.search.side} – {m.systems.surface[conditions.side]}</a
 				>
 			</li>
+		{/if}
+		{#if conditions.dyed}
+			<li><a href={without({ dyed: undefined })}>{m.search.remove}: {m.search.dye} – {m.search.dyeStated}</a></li>
 		{/if}
 	</ul>
 {/if}
