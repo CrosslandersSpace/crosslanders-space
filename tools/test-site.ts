@@ -36,8 +36,9 @@ const show = (out: string) => console.log(out.replace(/\b[0-9a-f]{32}\b/g, '(acc
 class NoLogin extends Error {}
 
 async function look(origin: string): Promise<boolean> {
-	const wrong = await checkSite(origin, (words) => console.log(`  ${words}`));
+	const { wrong, dropped } = await checkSite(origin, (words) => console.log(`  ${words}`));
 	for (const words of wrong) console.log(`  WRONG ${words}`);
+	console.log(dropped === 0 ? '  No request was dropped.' : `  DROPPED: ${dropped} times no answer came, and the same was asked for again.`);
 	return wrong.length === 0;
 }
 async function lookHere(): Promise<boolean> {
@@ -109,10 +110,18 @@ async function run(): Promise<number> {
 	if (!(await make(directory!, values))) return console.error('Nothing was sent.'), 1;
 	const arrived = async (address: string) => {
 		// It takes a moment until every place has the new files.
-		for (const wait of [5, 15, 30]) {
+		const waits = [5, 15, 30];
+		for (const [i, wait] of waits.entries()) {
 			await sleep(wait * 1000);
 			console.log(`On the internet: ${address}`);
-			if (await look(address).catch(() => false)) return true;
+			const fine = await look(address).catch((error: unknown) => {
+				console.log(`  WRONG the look came to no end: ${error instanceof Error ? error.message : String(error)}`);
+				return false;
+			});
+			if (fine) {
+				console.log(i === 0 ? 'It passed at the first try.' : `It passed ONLY AT TRY ${i + 1} of ${waits.length}: what was wrong before is said above.`);
+				return true;
+			}
 		}
 		return false;
 	};

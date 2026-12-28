@@ -1,6 +1,7 @@
 import site from 'site-server';
 import type { Compact } from '../lib/test-site/compact.ts';
 import { openFiles, type FileName } from '../lib/test-site/files.ts';
+import { patiently } from './again.ts';
 import { OURS } from './ours.ts';
 import { env } from './workers.ts';
 
@@ -17,7 +18,7 @@ type Fetched = Extended & { request: Request; respondWith(answer: Promise<Respon
 /** Only what is used here: the types of a page and of a worker cannot be loaded together. */
 const worker = self as unknown as {
 	skipWaiting(): Promise<void>;
-	clients: { claim(): Promise<void> };
+	clients: { claim(): Promise<void>; matchAll(wanted: { includeUncontrolled: boolean }): Promise<{ postMessage(what: unknown): void }[]> };
 	location: Location;
 	addEventListener(type: 'install' | 'activate', listener: (event: Extended) => void): void;
 	addEventListener(type: 'fetch', listener: (event: Fetched) => void): void;
@@ -26,12 +27,27 @@ const worker = self as unknown as {
 const HERE = OURS + __VERSION__.id;
 const kept = new Set([...__VERSION__.files, ...Object.values(__VERSION__.data)]);
 
+/** For the page that starts the site: it says that it is still trying. */
+async function dropped(): Promise<void> {
+	for (const page of await worker.clients.matchAll({ includeUncontrolled: true })) page.postMessage('dropped');
+}
+const ask = (address: string) =>
+	patiently(
+		async () => {
+			const found = await fetch(address);
+			// To its end: the connection can also be cut in the middle.
+			await found.clone().arrayBuffer();
+			return found;
+		},
+		() => void dropped()
+	);
+
 /** From the place of this version, else from the network. */
 async function fileAt(address: string): Promise<Response> {
 	const place = await caches.open(HERE).catch(() => null);
 	const known = await place?.match(address);
 	if (known) return known;
-	const found = await fetch(address);
+	const found = await ask(address);
 	// Any unknown address gets the page that starts the site, with status 200.
 	if (!found.ok || found.headers.get('content-type')?.startsWith('text/html')) throw new Error('not there');
 	await place?.put(address, found.clone()).catch(() => {});
@@ -42,7 +58,13 @@ env.SPACE_FILES = openFiles(async (name) => (await (await fileAt(__VERSION__.dat
 
 worker.addEventListener('install', (event) => {
 	// With all that a page needs whatever its language. A version that is not complete never takes over.
-	event.waitUntil(Promise.all([...__VERSION__.files, __VERSION__.data.records, __VERSION__.data.names].map(fileAt)).then(() => worker.skipWaiting()));
+	const all = async () => {
+		// Each to its end also when one fails: what is stored by then stays, and the next try asks only for the rest.
+		const ends = await Promise.allSettled([...__VERSION__.files, __VERSION__.data.records, __VERSION__.data.names].map(fileAt));
+		for (const end of ends) if (end.status === 'rejected') throw end.reason;
+		await worker.skipWaiting();
+	};
+	event.waitUntil(all());
 });
 worker.addEventListener('activate', (event) => {
 	const old = async () => {
@@ -70,5 +92,5 @@ async function page(request: Request): Promise<Response> {
 		// The same as an answer that says so.
 	}
 	// The page that starts the site. It looks for a newer version, and says so if that does not help either.
-	return fetch('/');
+	return ask('/');
 }

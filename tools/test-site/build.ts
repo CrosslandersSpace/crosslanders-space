@@ -26,12 +26,15 @@ const MOST = { files: 20_000, bytes: 25 * 1024 * 1024 };
 
 export class Refused extends Error {}
 
-const HEADERS = `/*
+/** In the page itself, so that it can say what is wrong as soon as it is there: nothing else has to come. */
+type Own = { script: string; style: string };
+const digest = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+const headers = (own: Own) => `/*
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' ${digest(own.script)}; style-src 'self' ${digest(own.style)}; img-src data:; connect-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
 /_app/immutable/*
   Cache-Control: public, max-age=31536000, immutable
 /_test/data/*
@@ -41,7 +44,7 @@ const HEADERS = `/*
   Cross-Origin-Resource-Policy: same-origin
 `;
 
-const page = (kind: 'start' | 'broken' | 'paused') => `<!doctype html>
+const page = (kind: 'start' | 'broken' | 'paused', own: Own) => `<!doctype html>
 <html lang="en" data-kind="${kind}">
 	<head>
 		<meta charset="utf-8" />
@@ -49,9 +52,9 @@ const page = (kind: 'start' | 'broken' | 'paused') => `<!doctype html>
 		<meta name="robots" content="noindex, nofollow" />
 		<title>Crosslanders’ Space – Test</title>
 		<link rel="icon" href="data:," />
-		<link rel="stylesheet" href="/_test/start.css" />
+		<style>${own.style}</style>
 		<script type="application/json" id="words">${JSON.stringify(TEST_WORDS).replaceAll('<', '\\u003c')}</script>
-		<script type="module" src="/_test/start.js"></script>
+		<script type="module">${own.script}</script>
 	</head>
 	<body>
 		<h1>Crosslanders’ Space</h1>
@@ -91,11 +94,16 @@ async function script(out: string, entry: string, to: string, more: { define?: R
 async function frame(out: string, kind: 'start' | 'paused'): Promise<void> {
 	await rm(out, { recursive: true, force: true });
 	await mkdir(join(out, 'files/_test/data'), { recursive: true });
-	await writeFile(join(out, 'files/index.html'), page(kind));
-	await writeFile(join(out, 'files/_test/broken.html'), page('broken'));
-	await writeFile(join(out, 'files/_headers'), HEADERS);
-	await cp(join(ROOT, 'src/test-site/start.css'), join(out, 'files/_test/start.css'));
+	const made = join(out, 'files/_test/start.js');
 	await script(out, 'src/test-site/start.ts', '_test/start.js');
+	const own = {
+		script: (await readFile(made, 'utf8')).replaceAll('\r', '').replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--'),
+		style: (await readFile(join(ROOT, 'src/test-site/start.css'), 'utf8')).replaceAll('\r', '')
+	};
+	await rm(made);
+	await writeFile(join(out, 'files/index.html'), page(kind, own));
+	await writeFile(join(out, 'files/_test/broken.html'), page('broken', own));
+	await writeFile(join(out, 'files/_headers'), headers(own));
 	// No code of its own, no database, no address but the one that every Worker gets.
 	const config = {
 		name: NAME,
