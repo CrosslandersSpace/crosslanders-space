@@ -5,6 +5,8 @@ import { pack, unpack } from '../../src/lib/waystation/pack.ts';
 import { PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
 import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
 import { placeInPicture, SIGNS, VIEWS } from '../../src/lib/waystation/views.ts';
+import { elements, textOf } from '../fixtures/html.ts';
+import { openPage } from '../fixtures/pages.ts';
 
 const page = readFileSync(new URL('../../src/routes/[locale]/+page.svelte', import.meta.url), 'utf8');
 
@@ -15,10 +17,10 @@ describe('the island', () => {
 		expect(new Set(PLACES.map((p) => p.path)).size).toBe(PLACES.length);
 		expect(Object.keys(VIEWS).sort()).toEqual(['home', ...PLACES.map((p) => p.id)].sort());
 	});
-	it('calls the world and the first steps the same at the entrance and on their page', () => {
-		for (const id of ['world', 'start'] as const) {
-			const { path, title } = PLACES.find((p) => p.id === id)!;
-			expect(resolveView(path)!.view.title).toEqual(title);
+	it.each(['ja', 'en'] as const)('calls each place the same at the entrance and on its page (%s)', async (locale) => {
+		for (const { path, title } of PLACES) {
+			const { body } = await openPage(`/${locale}/${path}`);
+			expect(elements(body, 'h1').map(textOf), path).toEqual([title[locale]]);
 		}
 	});
 	it('has somebody at each place who leads on to its page, in both languages', () => {

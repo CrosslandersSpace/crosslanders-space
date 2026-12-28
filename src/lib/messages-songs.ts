@@ -44,7 +44,6 @@ export const songsEn = {
 	prefersNote: 'It takes the first of these that the song has.',
 	/** The list. */
 	list: 'Listen to songs',
-	find: 'Listen to songs, with prices',
 	lead: 'Press a song to hear it before you buy it.',
 	search: 'Name of a song',
 	found: (n: string) => `Songs: ${n}`,
@@ -108,7 +107,6 @@ export const songsJa: SongMessages = {
 	prefers: 'この楽器が演奏する曲のパート',
 	prefersNote: 'この順で、曲にある最初のパートを演奏します。',
 	list: '曲の試聴',
-	find: '曲の試聴と価格',
 	lead: '買う前に、曲を押して聴いてみましょう。',
 	search: '曲の名前',
 	found: (n) => `${n}曲`,

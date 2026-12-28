@@ -45,7 +45,7 @@ describe('the ways over several pages', () => {
 	});
 	it('F02: from the search to an item, to who likes it, to what a level gives and to the quest, and back again', async () => {
 		const pages = await walk('/en/items?q=lamp', own, ['/en/items/103', '/en/guide/people/301', '/en/items/104']);
-		expect(backOf(pages[1]!.main, 'Items')).toContain('/en/items?q=lamp');
+		expect(backOf(pages[1]!.main, 'Item catalog')).toContain('/en/items?q=lamp');
 		const [person] = await walk('/en/guide/people/301', own, ['/en/guide/quests/501']);
 		// What is not known about the points is still there at the end of the way.
 		expect(textOf(person!.main)).toContain(`Points: ${MESSAGES.en.gap.unknown}`);

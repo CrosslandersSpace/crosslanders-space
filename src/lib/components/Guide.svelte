@@ -31,7 +31,7 @@
 	const inputs = $derived(page.m.guidance.input);
 	const narrowed = $derived([
 		{ href: quests + OPENINGS, words: page.m.openings.find },
-		{ href: `/${page.locale}/${viewById('I01V').path}${SONGS}`, words: page.m.songs.find },
+		{ href: `/${page.locale}/${viewById('I01V').path}${SONGS}`, words: page.m.songs.list },
 		{ href: quests + questQuery({ ...ALL_QUESTS, kind: 'campaign' }), words: m.ways.main },
 		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'completion' }), words: m.ways.completion },
 		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'recipe' }), words: `${m.ways.recipe} (${page.m.systems.mark.candidate})` },
