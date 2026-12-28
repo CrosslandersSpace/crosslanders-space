@@ -131,6 +131,7 @@ const ADDRESSES = [
 			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
+			'/rights',
 			'/search',
 			'/search?q=a',
 			'/search?q=lantren',

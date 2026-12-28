@@ -19,4 +19,4 @@
 		{/each}
 	</ul>
 </main>
-<Footer m={MESSAGES.en} release={data.release} outage={data.outage} />
+<Footer m={MESSAGES.en} locale="en" release={data.release} outage={data.outage} />

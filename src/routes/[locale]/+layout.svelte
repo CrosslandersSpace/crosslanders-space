@@ -41,6 +41,8 @@
 						<a
 							href={(searching
 								? resolve('/[locale]/search', { locale })
+								: page.route.id === '/[locale]/rights'
+									? resolve('/[locale]/rights', { locale })
 								: path
 									? resolve('/[locale]/[...path]', { locale, path })
 									: resolve('/[locale]', { locale })) + page.url.search}
@@ -56,5 +58,5 @@
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
-	<Footer {m} release={page.data.release} outage={page.data.outage} unread={page.data.unread} />
+	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} />
 </div>

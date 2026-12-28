@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { Locale } from '../contracts/locales.ts';
 	import type { WebRelease } from '../contracts/web.ts';
 	import type { Messages } from '../messages.ts';
 	import type { Outage } from '../server/read-model/source.ts';
 
 	/** Order and wording follow the notices of the product specification. */
-	let { m, release, outage, unread = false }: { m: Messages; release: WebRelease | null; outage: Outage | null; unread?: boolean } = $props();
+	let { m, locale, release, outage, unread = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean } = $props();
 	const f = $derived(m.footer);
 </script>
 
@@ -20,7 +22,7 @@
 		<summary>{f.about}</summary>
 		<p>{f.aboutText}</p>
 	</details>
-	<!-- The specification also has a contact address here. It is left out until it is approved for publication. -->
+	<p class="links"><a href={resolve('/[locale]/rights', { locale })}>{m.rights.title}</a></p>
 	<!-- The specification has these two lines in English only. -->
 	{#each f.rights as line (line)}<p lang="en">{line}</p>{/each}
 </footer>

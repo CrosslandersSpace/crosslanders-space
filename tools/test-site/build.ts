@@ -9,6 +9,7 @@ import { problemsOf, publishedOf, type Article } from '../../src/lib/contracts/a
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
 import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
+import { CONTACT } from '../../src/lib/messages-rights.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
 import { internalWords, leaksIn } from './leaks.ts';
@@ -56,6 +57,7 @@ const page = (kind: 'start' | 'broken' | 'paused') => `<!doctype html>
 		<noscript>${Object.entries(TEST_WORDS)
 			.map(([locale, m]) => `<p lang="${locale}">${m.noScript}</p>`)
 			.join('')}</noscript>
+		<p><a href="mailto:${CONTACT}">${CONTACT}</a></p>
 		<div data-part="way-out" hidden><button type="button" data-part="again">${TEST_WORDS.en.again}</button><p data-part="again-note"></p></div>
 	</body>
 </html>

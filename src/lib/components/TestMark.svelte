@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Locale } from '../contracts/locales.ts';
+	import { RIGHTS_NAME, rightsPath } from '../messages-rights.ts';
 	import { TEST_WORDS } from '../test-site/words.ts';
 
 	let { locale }: { locale: Locale } = $props();
@@ -7,4 +8,4 @@
 </script>
 
 <!-- Before everything else, also for who only hears the page. -->
-<aside class="test-mark" lang={locale} aria-label={words.mark}><p><strong>{words.mark}</strong> {words.note}</p></aside>
+<aside class="test-mark" lang={locale} aria-label={words.mark}><p><strong>{words.mark}</strong> {words.note} <a href={rightsPath(locale)}>{RIGHTS_NAME[locale]}</a></p></aside>
