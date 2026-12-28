@@ -28,9 +28,7 @@
 		content.article === null && content.story === null ? content.topics.map((t) => ({ ...t, facts: FACTS[t.topic] ? viewById(FACTS[t.topic]!) : null })) : []
 	);
 	const facts = $derived(topics.flatMap((t) => t.facts ?? []));
-	/** What has no article yet is only named, once and together. */
 	const written = $derived(topics.filter((t) => t.articles.length > 0));
-	const open = $derived(topics.filter((t) => t.articles.length === 0));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
@@ -46,7 +44,6 @@
 	<h2 id="facts">{page.m.stories.facts}</h2>
 	<ul class="links">{#each facts as { path, title } (path)}<li><a href="/{page.locale}/{path}">{title[language]}</a></li>{/each}</ul>
 	{#if written.length > 0}<p class="note">{m.worldNote}</p>{/if}
-	{#if open.length > 0}<p class="note">{written.length > 0 ? m.noneAbout(open.map((t) => m.topic[t.topic]).join(page.m.search.between)) : m.none}</p>{/if}
 {:else if content.article === null}
 	<StoryChapters story={content.story!} {here} {page} />
 {:else if article}

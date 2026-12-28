@@ -17,6 +17,17 @@ describe('the page about rights', () => {
 			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/rights`, m.rights.title]]);
 		}
 	});
+	it('says in Japanese on a Japanese page whose site it is, and in English where the words are not translated', async () => {
+		const footer = async (locale: string) => textOf(elements((await openPage(`/${locale}/items`)).body, 'footer')[0]!);
+		for (const line of [...MESSAGES.ja.footer.rights, MESSAGES.ja.footer.about]) {
+			expect(line).toMatch(/[ぁ-ん]/);
+			expect(await footer('ja')).toContain(line);
+		}
+		for (const line of MESSAGES.en.footer.rights) {
+			expect(await footer('ja')).not.toContain(line);
+			expect(await footer('de')).toContain(line);
+		}
+	});
 	it('is reached without a language as well', async () => {
 		for (const at of ['/', '/xx']) expect(elements((await openPage(at)).body, 'a').map((a) => a.attributes.href), at).toContain('/en/rights');
 	});

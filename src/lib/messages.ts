@@ -796,10 +796,10 @@ const ja: Messages = {
 		lastUpdated: '最終更新日時',
 		gameVersion: '対応ゲームバージョン',
 		updates: '更新履歴',
-		about: 'About',
+		about: 'このサイトについて',
 		brief: '非公式のファンサイトです',
 		unknown: statesJa.unknown,
-		rights: en.footer.rights,
+		rights: ['Spry Foxとは提携していません。', 'すべての権利は、それぞれの権利者に帰属します。'],
 		aboutText:
 			'クロスランダーズスペースは非公式のファンサービスであり、Spry Foxと提携・協賛・公認の関係にはありません。Spirit Crossingの名称・キャラクター・ゲーム内アイテム画像・アートワーク等の権利はSpry Fox、その他の各権利者に帰属します。画像はゲーム内アイテムの識別を目的として表示します。権利表示は画像使用の許諾を意味しません。',
 		// PLACEHOLDER: see the English text.

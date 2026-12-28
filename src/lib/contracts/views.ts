@@ -12,7 +12,7 @@ type Definition = {
 };
 
 export const VIEWS = [
-	{ id: 'G01', axis: 'guide', path: 'guide/start', entityId: 'none', title: { ja: '初心者ガイド', en: 'Getting started' } },
+	{ id: 'G01', axis: 'guide', path: 'guide/start', entityId: 'none', title: { ja: 'はじめてガイド', en: 'First steps' } },
 	{ id: 'G02', axis: 'guide', path: 'guide/quests', entityId: 'none', title: { ja: 'クエスト一覧', en: 'Quests' } },
 	{ id: 'G03', axis: 'guide', path: 'guide/quests', entityId: 'required', title: { ja: 'クエスト詳細', en: 'Quest' } },
 	{ id: 'G04', axis: 'guide', path: 'guide/tasks', entityId: 'optional', title: { ja: 'お使い・懸賞', en: 'Errands and bounties' } },
@@ -25,7 +25,7 @@ export const VIEWS = [
 	{ id: 'G11', axis: 'guide', path: 'guide/explore', entityId: 'optional', title: { ja: '探索・移動', en: 'Exploring and travel' } },
 	{ id: 'G12', axis: 'guide', path: 'guide/social', entityId: 'none', title: { ja: '交流・エモート', en: 'Social and emotes' } },
 	{ id: 'G13', axis: 'guide', path: 'guide/help', entityId: 'optional', title: { ja: '遊び方・設定', en: 'Controls and settings' } },
-	{ id: 'G14', axis: 'guide', path: 'guide/world', entityId: 'none', title: { ja: '世界観・物語', en: 'World and story' } },
+	{ id: 'G14', axis: 'guide', path: 'guide/world', entityId: 'none', title: { ja: '世界と物語', en: 'World and stories' } },
 	{ id: 'G15', axis: 'guide', path: 'guide/news', entityId: 'optional', title: { ja: '告知・更新', en: 'News and updates' } },
 	{ id: 'I01V', axis: 'items', path: 'items', entityId: 'none', title: { ja: 'アイテム検索', en: 'Items' } },
 	{ id: 'I02V', axis: 'items', path: 'items', entityId: 'required', title: { ja: 'アイテム詳細', en: 'Item' } },
