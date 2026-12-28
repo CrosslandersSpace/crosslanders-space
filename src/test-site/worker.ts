@@ -64,8 +64,11 @@ worker.addEventListener('fetch', (event) => {
 
 async function page(request: Request): Promise<Response> {
 	try {
-		return await site.fetch(new Request(request.url, { method: request.method, headers: request.headers }), env);
+		const answer = await site.fetch(new Request(request.url, { method: request.method, headers: request.headers }), env);
+		if (answer.status < 500) return answer;
 	} catch {
-		return Response.redirect('/_test/broken', 302);
+		// The same as an answer that says so.
 	}
+	// The page that starts the site. It looks for a newer version, and says so if that does not help either.
+	return fetch('/');
 }

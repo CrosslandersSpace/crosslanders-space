@@ -17,6 +17,7 @@
 		"import:check": "node tools/importer/cli.ts check --json",
 		"release": "node tools/importer/cli.ts",
 		"rehearse": "node tools/rehearse.ts",
+		"test-site": "node tools/test-site.ts",
 		"articles:list": "node tools/editorial/list.ts",
 		"articles:review": "node tools/editorial/review.ts"
 	},

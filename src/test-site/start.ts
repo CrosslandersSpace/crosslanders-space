@@ -34,7 +34,7 @@ const say = (text: string, wayOut = false) => {
 	part('way-out').hidden = !wayOut;
 };
 
-/** After that many times of loading the page again, something else is wrong. */
+/** After that many times of loading the page again in a minute, something else is wrong. */
 const ENOUGH = 3;
 const COUNT = 'space-test-starts';
 
@@ -48,18 +48,25 @@ async function start(): Promise<void> {
 		// A private window can have service workers and refuse them.
 		return error instanceof DOMException && ['SecurityError', 'NotSupportedError', 'InvalidStateError'].includes(error.name) ? say(m.unsupported) : say(m.broken, true);
 	}
+	// Also when there is a worker already: this page is then its answer to something that it could not do, and a newer one can.
+	if (registered.active) await registered.update();
 	const coming = registered.installing ?? registered.waiting;
-	if (!registered.active && coming) {
-		const lost = new Promise<boolean>((resolve) => coming.addEventListener('statechange', () => coming.state === 'redundant' && resolve(true)));
-		if (await Promise.race([lost, navigator.serviceWorker.ready.then(() => false)])) return say(m.broken, true);
+	if (coming) {
+		const end = await new Promise<ServiceWorkerState>((resolve) => {
+			const look = () => (coming.state === 'activated' || coming.state === 'redundant') && resolve(coming.state);
+			coming.addEventListener('statechange', look);
+			look();
+		});
+		if (end === 'redundant' && !registered.active) return say(m.broken, true);
 	}
 	await navigator.serviceWorker.ready;
-	const starts = Number(sessionStorage.getItem(COUNT) ?? 0) + 1;
-	if (starts > ENOUGH) {
+	const now = Date.now();
+	const starts = (JSON.parse(sessionStorage.getItem(COUNT) ?? '[]') as number[]).filter((at) => now - at < 60_000);
+	if (starts.length >= ENOUGH) {
 		sessionStorage.removeItem(COUNT);
 		return say(m.broken, true);
 	}
-	sessionStorage.setItem(COUNT, String(starts));
+	sessionStorage.setItem(COUNT, JSON.stringify([...starts, now]));
 	location.reload();
 }
 

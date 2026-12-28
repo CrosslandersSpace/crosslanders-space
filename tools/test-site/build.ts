@@ -64,14 +64,14 @@ const page = (kind: 'start' | 'broken' | 'paused') => `<!doctype html>
 `;
 
 /** One script in one file. */
-async function script(entry: string, to: string, more: { define?: Record<string, string>; alias?: Record<string, string> } = {}): Promise<void> {
-	const folder = join(OUT, 'files', to, '..');
+async function script(out: string, entry: string, to: string, more: { define?: Record<string, string>; alias?: Record<string, string> } = {}): Promise<void> {
+	const folder = join(out, 'files', to, '..');
 	await bundle({
 		root: ROOT,
 		configFile: false,
-		envFile: false,
+		envDir: false,
 		publicDir: false,
-		logLevel: 'warn',
+		logLevel: 'error',
 		define: { 'process.env.NODE_ENV': '"production"', ...more.define },
 		resolve: { alias: more.alias ?? {} },
 		build: {
@@ -79,19 +79,19 @@ async function script(entry: string, to: string, more: { define?: Record<string,
 			emptyOutDir: false,
 			copyPublicDir: false,
 			target: 'es2022',
-			rollupOptions: { input: join(ROOT, entry), output: { format: 'iife', inlineDynamicImports: true, entryFileNames: to.split('/').at(-1)! } }
+			rollupOptions: { input: join(ROOT, entry), output: { format: 'iife', entryFileNames: to.split('/').at(-1)! } }
 		}
 	});
 }
 
-async function frame(kind: 'start' | 'paused'): Promise<void> {
-	await rm(OUT, { recursive: true, force: true });
-	await mkdir(join(OUT, 'files/_test/data'), { recursive: true });
-	await writeFile(join(OUT, 'files/index.html'), page(kind));
-	await writeFile(join(OUT, 'files/_test/broken.html'), page('broken'));
-	await writeFile(join(OUT, 'files/_headers'), HEADERS);
-	await cp(join(ROOT, 'src/test-site/start.css'), join(OUT, 'files/_test/start.css'));
-	await script('src/test-site/start.ts', '_test/start.js');
+async function frame(out: string, kind: 'start' | 'paused'): Promise<void> {
+	await rm(out, { recursive: true, force: true });
+	await mkdir(join(out, 'files/_test/data'), { recursive: true });
+	await writeFile(join(out, 'files/index.html'), page(kind));
+	await writeFile(join(out, 'files/_test/broken.html'), page('broken'));
+	await writeFile(join(out, 'files/_headers'), HEADERS);
+	await cp(join(ROOT, 'src/test-site/start.css'), join(out, 'files/_test/start.css'));
+	await script(out, 'src/test-site/start.ts', '_test/start.js');
 	// No code of its own, no database, no address but the one that every Worker gets.
 	const config = {
 		name: NAME,
@@ -101,11 +101,11 @@ async function frame(kind: 'start' | 'paused'): Promise<void> {
 		preview_urls: false,
 		observability: { enabled: false }
 	};
-	await writeFile(CONFIG, JSON.stringify(config, null, '\t'));
+	await writeFile(join(out, 'wrangler.json'), JSON.stringify(config, null, '\t'));
 }
 
-async function sizes(): Promise<{ files: number; bytes: number; largest: number }> {
-	const all = await readdir(join(OUT, 'files'), { recursive: true, withFileTypes: true });
+async function sizes(out: string): Promise<{ files: number; bytes: number; largest: number }> {
+	const all = await readdir(join(out, 'files'), { recursive: true, withFileTypes: true });
 	const lengths = await Promise.all(all.filter((f) => f.isFile()).map(async (f) => (await readFile(join(f.parentPath, f.name))).length));
 	const found = { files: lengths.length, bytes: lengths.reduce((a, b) => a + b, 0), largest: Math.max(...lengths) };
 	if (found.files > MOST.files || found.largest > MOST.bytes) throw new Refused(`too much for the free plan: ${JSON.stringify(found)}`);
@@ -113,13 +113,22 @@ async function sizes(): Promise<{ files: number; bytes: number; largest: number 
 }
 
 /** The site that says that it is paused, and a worker that takes the one of the readers away. */
-export async function buildPaused() {
-	await frame('paused');
-	await script('src/test-site/off.ts', 'sw.js');
-	return sizes();
+export async function buildPaused(out = OUT) {
+	await frame(out, 'paused');
+	await script(out, 'src/test-site/off.ts', 'sw.js');
+	return sizes(out);
 }
 
-export async function buildSite({ directory, articles: file, say = () => {} }: { directory: string; articles?: string | undefined; say?: (words: string) => void }) {
+type Wanted = {
+	/** The product export, or the invented one of the tests. */
+	directory: string;
+	articles?: string | undefined;
+	out?: string;
+	/** With the code that was built last. */
+	built?: boolean;
+	say?: (words: string) => void;
+};
+export async function buildSite({ directory, articles: file, out = OUT, built = false, say = () => {} }: Wanted) {
 	const { projection, texts, report } = await importPackage(directory);
 	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
 
@@ -135,36 +144,39 @@ export async function buildSite({ directory, articles: file, say = () => {} }: {
 	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
 	say(`${files.size} files of the release, no internal name in them`);
 
-	const built = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'test-site'], { cwd: ROOT, encoding: 'utf8' });
-	if (built.status !== 0) throw new Error(built.stderr);
-	await frame('start');
+	if (!built) {
+		const { status, stderr } = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'test-site'], {
+			cwd: ROOT,
+			encoding: 'utf8',
+			env: { ...process.env, VITEST: undefined }
+		});
+		if (status !== 0) throw new Error(stderr);
+	}
+	await frame(out, 'start');
 	const server = join(ROOT, '.cloudflare/output/v1/workers/default');
-	await cp(join(server, 'assets/_app'), join(OUT, 'files/_app'), { recursive: true });
+	await cp(join(server, 'assets/_app'), join(out, 'files/_app'), { recursive: true });
 
 	const data: Partial<Record<FileName, string>> = {};
 	for (const [name, content] of files) {
 		const text = JSON.stringify(content);
 		data[name] = `/_test/data/${name}.${createHash('sha256').update(text).digest('hex').slice(0, 16)}.json`;
-		await writeFile(join(OUT, 'files', data[name]), text);
+		await writeFile(join(out, 'files', data[name]), text);
 	}
-	const app = join(OUT, 'files/_app');
+	const app = join(out, 'files/_app');
 	const own = (await readdir(app, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => '/_app/' + relative(app, join(f.parentPath, f.name)).replaceAll('\\', '/'));
 	const version = { data, files: own.sort() };
-	const nothing = join(ROOT, 'src/test-site/nothing.ts');
 	const worker = (id: string) =>
-		script('src/test-site/worker.ts', 'sw.js', {
+		script(out, 'src/test-site/worker.ts', 'sw.js', {
 			define: { __VERSION__: JSON.stringify({ id, ...version }) },
 			alias: {
 				'site-server': join(server, 'bundle/index.js'),
 				'cloudflare:workers': join(ROOT, 'src/test-site/workers.ts'),
-				// Nothing of it is reached without a database.
-				pg: nothing,
-				'node:async_hooks': nothing
+				'node:async_hooks': join(ROOT, 'src/test-site/nothing.ts')
 			}
 		});
 	// The mark of the version is made of everything in it.
 	await worker('-');
-	const id = createHash('sha256').update(await readFile(join(OUT, 'files/sw.js'))).digest('hex').slice(0, 16);
+	const id = createHash('sha256').update(await readFile(join(out, 'files/sw.js'))).digest('hex').slice(0, 16);
 	await worker(id);
-	return { id, release: projection.release, ...(await sizes()) };
+	return { id, release: projection.release, ...(await sizes(out)) };
 }
