@@ -34,7 +34,7 @@ const village = (articles: Article[], locale = 'en', reader = sampleReader) =>
 describe('the beginner guide', () => {
 	it('has its places in the decided order, and names those without an article once', async () => {
 		const { body } = await openPage('/en/guide/start');
-		const list = elements(body, 'ol')[0]!;
+		const list = elements(body, 'ol').find((l) => l.attributes['aria-labelledby'] === 'places')!;
 		const links = elements(list, 'a').map((a) => a.attributes.href).filter((h) => h?.includes('place='));
 		const written = GUIDE_PLACES.filter((p) => links.includes(`/en/guide/start?place=${p}`));
 		expect(written.length).toBeGreaterThan(0);

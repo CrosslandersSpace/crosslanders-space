@@ -39,7 +39,7 @@ const CONDITIONS = ['q', 'category', 'method', 'side', 'dye', 'order', 'type'];
  * search in it, and the conditions of the lists, which ignore a value they do not know.
  */
 const CHOICES: Partial<Record<ViewId, string[]>> = {
-	G01: ['place'],
+	G01: ['place', 'after'],
 	G02: [],
 	// The step says how much of the story is told.
 	G14: ['article', 'step'],

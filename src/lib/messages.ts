@@ -10,6 +10,7 @@ import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
+import { firstStepsEn, firstStepsJa } from './messages-first-steps.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
@@ -88,6 +89,7 @@ const en = {
 	itemLinks: itemLinksEn,
 	listed: listedEn,
 	openings: openingsEn,
+	firstSteps: firstStepsEn,
 	songs: songsEn,
 	questions: questionsEn,
 	lore: loreEn,
@@ -489,6 +491,7 @@ const ja: Messages = {
 	itemLinks: itemLinksJa,
 	listed: listedJa,
 	openings: openingsJa,
+	firstSteps: firstStepsJa,
 	songs: songsJa,
 	questions: questionsJa,
 	lore: loreJa,
