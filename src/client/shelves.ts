@@ -112,7 +112,11 @@ function connect<P extends keyof Shelves>(place: P): void {
 		}
 	};
 	addEventListener('hashchange', () => void look());
-	addEventListener('resize', () => shelf.parentElement!.checkVisibility() && makeRoom(shelf));
+	const again = () => shelf.parentElement!.checkVisibility() && makeRoom(shelf);
+	addEventListener('resize', again);
+	// The letters come later than the page, and then a line above can become two.
+	const watch = new ResizeObserver(again);
+	for (const e of [document.body, document.querySelector('.shell > header')!]) watch.observe(e);
 	void look();
 }
 connect('songs');
