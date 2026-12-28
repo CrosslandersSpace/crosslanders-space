@@ -120,7 +120,8 @@ export function withheldKeys(texts: Map<Locale, SourceText[]>) {
 	return { internalKeys, unfinishedKeys };
 }
 export const hasUnfinishedMarker = (text: string) =>
-	text.includes('[TEMP]') ||
+	/\[TEMP\]/i.test(text) ||
+	/^\s*(?:TEMP\s+-\s|\[DELETE\]\s*$)/.test(text) ||
 	/^\s*TEMP(?: FOR [0-9][0-9.]*)?\s*$/.test(text) ||
 	/(?<![\p{L}\p{N}])TEMP PLACEHOLDER(?![\p{L}\p{N}])/u.test(text);
 
