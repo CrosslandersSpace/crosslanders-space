@@ -11,6 +11,7 @@ import { peopleEn, peopleJa } from './messages-people.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
 import { capital, statesEn, statesJa } from './messages-states.ts';
+import { seenEn, seenJa } from './messages-seen.ts';
 import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
@@ -57,6 +58,7 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	seen: seenEn,
 	people: peopleEn,
 	itemLinks: itemLinksEn,
 	lore: loreEn,
@@ -416,6 +418,7 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	seen: seenJa,
 	people: peopleJa,
 	itemLinks: itemLinksJa,
 	lore: loreJa,

@@ -2,9 +2,11 @@
 	import type { Sureness } from '../claims.ts';
 	import type { WebTournament } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Labels from './Labels.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -76,7 +78,9 @@
 			{#if place.rewards === null}
 				<p class="unknown">{m.rewardsNotFound}</p>
 			{:else}
-				<Slots slots={place.rewards} raw {page} />
+				<Slots slots={place.rewards} raw {page}>
+					{#snippet after(entry)}<SeenAnswers facts={seenOf(record, ['awarded_quantity'], [i, entry])} {page} />{/snippet}
+				</Slots>
 			{/if}
 		{/each}
 	{/if}

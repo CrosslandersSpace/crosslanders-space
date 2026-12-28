@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { seenOf } from '../seen.ts';
 	import ActivityFacts from './ActivityFacts.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
 	import TutorialTexts from './TutorialTexts.svelte';
@@ -14,6 +16,8 @@
 	const r = $derived(page.m.recorded);
 	const between = $derived(page.m.search.between);
 	const messages = $derived(record.type === 'tutorial' ? (record.texts.value ?? []).reduce((n, s) => n + s.messages.length, 0) : 0);
+	const discovered = $derived(record.type === 'landmark' ? seenOf(record, ['discovered_by']) : []);
+	const there = $derived(record.type === 'landmark' ? seenOf(record, ['is_there']) : []);
 	/** The list that this record is from: a page about one name should not be the end of the way. */
 	const list = $derived(
 		page.pathOf(record)?.replace(/\/[^/]+$/, record.type === 'tournament' ? '?list=tournaments' : '')
@@ -33,8 +37,8 @@
 {/if}
 {#if record.type === 'landmark'}
 	{#if record.nameCount && record.nameCount > 1}<p>{r.names(record.nameCount)}</p>{/if}
+	{#if record.found || discovered.length > 0}<h2>{r.found}</h2>{/if}
 	{#if record.found}
-		<h2>{r.found}</h2>
 		<ClaimState block claim={record.found} {page} />
 		{#if record.found.value}
 			{#if record.found.value.guidance.length > 0}
@@ -42,8 +46,13 @@
 			{/if}
 			{#if record.found.value.box}<p>{r.box(record.found.value.box.join(' × '))} <span class="note">{r.boxOpen}</span></p>{/if}
 		{/if}
-		<h2>{m.open}</h2>
 	{/if}
+	<SeenAnswers facts={discovered} {page} />
+	{#if there.length > 0}
+		<h2>{r.facilitiesSeen}</h2>
+		<SeenAnswers facts={there} {page} />
+	{/if}
+	{#if record.found || discovered.length + there.length > 0}<h2>{m.open}</h2>{/if}
 	<p class="unknown">{m.notRead((record.found ? [m.location, m.facilities] : [m.location, m.discovery, m.facilities]).join(between))}</p>
 {:else if record.type === 'tournament'}
 	<p class="note">{m.tournaments}</p>

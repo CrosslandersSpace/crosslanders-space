@@ -47,6 +47,7 @@ import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
 import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
+import { seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
 import { itemSystems, systemDatasets, SYSTEMS_SCHEMA } from './systems-source.ts';
 
@@ -149,7 +150,23 @@ const items = object({
 		})
 	),
 	...itemSystems,
-	...itemLinks
+	...itemLinks,
+	seen_in_game: seenInGame(
+		'works_as_text_says',
+		'on_floor',
+		'on_wall',
+		'on_ceiling',
+		'on_table',
+		'at_waystation',
+		'footprint_width',
+		'footprint_depth',
+		'same_speed_as',
+		'stated_source',
+		'one_player_can_harvest',
+		'more_with_two_players',
+		'can_be_gifted',
+		'can_be_sold'
+	)
 });
 
 const giftItems = list(object({ item: key, item_id: nullable(id) }));
@@ -300,6 +317,7 @@ const quests = object({
 	...questCandidates,
 	member_gate: memberGate,
 	event: questEvent,
+	seen_in_game: seenInGame('target_number', 'shown_number', 'learned_recipe', 'offered_right_after', 'offered', 'shown_in_game', 'usable_as_member'),
 	connections: questConnections,
 	states: optional(
 		object({
@@ -399,7 +417,8 @@ const recipes = object({
 	output_quantity: optional(nullable(count)),
 	output_quantity_state: optional(quantityState),
 	options: list(object({ option: count, station: nullable(key), costs: list(cost) })),
-	...recipeStations
+	...recipeStations,
+	seen_in_game: seenInGame('shown_at_station')
 });
 
 /** null: none is stated. A new kind does not stop an import, like a new kind of quest. */
@@ -422,6 +441,7 @@ const progressions = object({
 	holder_refs: namedRefs,
 	status_messages: statusMessages,
 	...progressionFacts,
+	seen_in_game: seenInGame('level_points', 'between_players', 'unlocked'),
 	kind: optional(progressionKind),
 	kind_state: optional(oneOf(['given', 'not_given', 'conflicting'])),
 	/** Names of config fields: read to check the statement, never shown. */
@@ -491,7 +511,8 @@ const collections = object({
 			})
 		)
 	),
-	states: object({ categories_basis: oneOf(['game']), grant_condition: oneOf(['not_given']) })
+	states: object({ categories_basis: oneOf(['game']), grant_condition: oneOf(['not_given']) }),
+	seen_in_game: seenInGame('reward_quantity')
 });
 
 const rewardTables = object({

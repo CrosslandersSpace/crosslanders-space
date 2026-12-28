@@ -87,7 +87,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(headings).toContain(l.stations);
 		expect(lines).toContain([state.candidate, reason.station_only_from_menu_category].join(m.systems.space));
 		expect(hrefs).toContain(link);
-		const none = changed((copy) => (recipe(copy).stations = null));
+		const none = changed((copy) => Object.assign(recipe(copy), { stations: null, seenInGame: undefined }));
 		expect((await main(`/${locale}/guide/crafting/7`, none)).headings).not.toContain(l.stations);
 	});
 });

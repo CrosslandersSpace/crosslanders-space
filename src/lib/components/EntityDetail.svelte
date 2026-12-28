@@ -9,6 +9,7 @@
 	import { aimUnknown, countSame, joinRows, listMarks, listsTwice, onlyValues, quantityText, type JoinedRow } from '../display.ts';
 	import { aimInHint, languageOf, type Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { isOfSystem, seenAt, seenOf } from '../seen.ts';
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
 	import Aim from './Aim.svelte';
 	import Backlinks from './Backlinks.svelte';
@@ -36,6 +37,7 @@
 	import QuestSpeakers from './QuestSpeakers.svelte';
 	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -141,9 +143,9 @@
 				[m.acquisition, !hasWays],
 				[m.uses, !hasUses && !entity.howToUse?.some((c) => c.value)],
 				[m.sell, entity.sell.length === 0],
-				[m.recorded.trade, entity.tradeMarks === null]
+				[m.recorded.trade, entity.tradeMarks === null && seenOf(entity, ['can_be_gifted', 'can_be_sold']).length === 0]
 			);
-		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given') && !entity.stations?.some((c) => c.value)]);
+		else if (entity.type === 'recipe') parts.push([m.station, entity.options.every((o) => o.station.state === 'not_given') && !entity.stations?.some((c) => c.value) && seenOf(entity, ['shown_at_station']).length === 0]);
 		else if (entity.type === 'character')
 			parts.push([m.givenQuests, given?.total === 0 && given.withheld === 0], [m.gifts, !giftHint && !entity.giftAccept && (entity.gifts ?? []).length === 0], [m.details.giftXp, entity.giftXp === null], [m.people.speaksIn, entity.speakersRead === true && !entity.backlinks.some((b) => b.kind === 'speaker')]);
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
@@ -193,6 +195,8 @@
 						])
 					: ''
 	);
+	/** About a part that the game files say nothing of, so that the page does not have it. */
+	const seenElsewhere = $derived(entity.type === 'item' ? (entity.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, entity.systems)) : []);
 	const classes = $derived(
 		entity.type === 'item'
 			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
@@ -370,8 +374,12 @@
 		{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
 	{/each}
 	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->
-	{#if entity.systems}<ItemSystems systems={entity.systems} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
+	{#if entity.systems}<ItemSystems systems={entity.systems} seen={entity} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 	<ItemMarks item={entity} {page} />
+	{#if seenElsewhere.length > 0}
+		<h2>{m.seen.title}</h2>
+		<SeenAnswers facts={seenElsewhere} {page} />
+	{/if}
 {:else if entity.type === 'quest'}
 	<ul>
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
@@ -381,6 +389,7 @@
 			{m.acceptance}:
 			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
 			{#if entity.acceptCandidate}<ClaimState claim={entity.acceptCandidate} {page} />{/if}
+			<SeenAnswers facts={seenOf(entity, ['offered', 'offered_right_after'])} {page} />
 		</li>
 		<li>
 			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
@@ -392,6 +401,7 @@
 				<ClaimState claim={entity.memberGate} {page} />
 			</li>
 		{/if}
+		{#if seenOf(entity, ['shown_in_game', 'usable_as_member']).length > 0}<li><SeenAnswers facts={seenOf(entity, ['shown_in_game', 'usable_as_member'])} {page} /></li>{/if}
 		{#if entity.specialActivity?.value}
 			<li>
 				{m.recorded.special}: {m.recorded.specialSaid}
@@ -417,6 +427,7 @@
 			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
 			{#if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
 			<ObjectiveValues objective={o} {page} />
+			<SeenAnswers facts={seenOf(entity, ['target_number', 'shown_number'], [o.position])} {page} />
 			{#if o.matches && o.matches.total > 0}
 				<h4 id={o.matches.key}>{m.matches} <Digits text={`(${o.matches.total})`} {page} /></h4>
 				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
@@ -437,6 +448,7 @@
 				<li>
 					<TargetLink target={item} {page} />
 					{#if recipe.state === 'resolved'}– <TargetLink target={recipe} {page} />{:else}(<span class="unknown">{m.details.recipeUnknown}</span>){/if}
+					<SeenAnswers facts={seenOf(entity, ['learned_recipe'], [i])} {page} />
 				</li>
 			{/each}
 		</ul>

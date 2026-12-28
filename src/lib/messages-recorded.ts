@@ -11,6 +11,8 @@ export const recordedEn = {
 	purchase: 'Condition for buying it',
 	/** Heading for the tags of an item. */
 	marks: 'Tags about trading and playing together',
+	/** The same without a tag. */
+	marksSeen: 'Trading and playing together',
 	trade: 'Trading',
 	tradeMark: { tradable: '“tradable”', not_tradable: '“not tradable”' },
 	tradeOpen: 'What can be traded, and how, is not confirmed.',
@@ -47,6 +49,7 @@ export const recordedEn = {
 	foundGuidance: 'About discovering places in general',
 	box: (sides: string) => `Box in its settings: ${sides} (cells)`,
 	boxOpen: 'What the box is for, and which number is which direction, is not confirmed. It need not be the area in which the place is discovered.',
+	facilitiesSeen: 'Who and what is there',
 	names: (n: number) => `The game files name ${n} texts for the name of this place. Which place has which name is not stated.`,
 	landmarks: 'Location and facilities of these places were not read yet. The page of each place says what is known about discovering it.',
 	member: 'Membership',
@@ -67,6 +70,7 @@ export const recordedJa: typeof recordedEn = {
 	inspectOpen: 'どの文章がいつ表示されるか、すべて表示されるかは未確認です。',
 	purchase: '購入の条件',
 	marks: '取引と協力についてのタグ',
+	marksSeen: '取引と協力',
 	trade: '取引',
 	tradeMark: { tradable: '「取引できる」', not_tradable: '「取引できない」' },
 	tradeOpen: '何をどのように取引できるかは未確認です。',
@@ -99,6 +103,7 @@ export const recordedJa: typeof recordedEn = {
 	foundGuidance: '場所の発見全般についての案内',
 	box: (sides) => `設定にある箱の大きさ: ${sides}(マス)`,
 	boxOpen: '箱の用途と、どの数値がどの向きかは未確認です。発見できる範囲とは限りません。',
+	facilitiesSeen: 'この場所にある(いる)もの',
 	names: (n) => `ゲームデータには、この場所の名称として${n}件の文章が指定されています。どの場所がどの名称かは記載がありません。`,
 	landmarks: 'これらの場所の位置と施設は、まだ読み取っていません。発見の方法について分かっていることは、各ページに記載しています。',
 	member: '会員',

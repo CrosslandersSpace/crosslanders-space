@@ -1,6 +1,7 @@
 import type { ActivityPart } from '../../contracts/recorded.ts';
 import { NAME_GAP } from '../../contracts/name-gap.ts';
 import type { EntityRef, LabelRow, WebEntity } from '../../contracts/web.ts';
+import { sampleSeen } from './sample-seen.ts';
 
 /** Invented, like everything in `sample.ts`: the facts that exports got last, on the records that they are about. */
 const to = (type: EntityRef['type'], id: string) => ({ state: 'resolved', ref: { type, id } });
@@ -119,4 +120,4 @@ const FIELDS: Partial<Record<WebEntity['type'], string[]>> = {
 	tutorial: ['activity']
 };
 export const withFacts = (entities: WebEntity[]): WebEntity[] =>
-	entities.map((e) => ({ ...e, ...Object.fromEntries((FIELDS[e.type] ?? []).map((f) => [f, null])), ...FACTS[e.id] }) as WebEntity);
+	entities.map((e) => ({ ...e, ...Object.fromEntries((FIELDS[e.type] ?? []).map((f) => [f, null])), ...FACTS[e.id], ...(sampleSeen[e.id] && { seenInGame: sampleSeen[e.id] }) }) as WebEntity);

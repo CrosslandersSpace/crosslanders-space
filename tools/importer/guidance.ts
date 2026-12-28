@@ -5,11 +5,13 @@ import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
+import type { seenReader } from './seen.ts';
 import type { FactText } from '../../src/lib/contracts/recorded.ts';
 
 export function projectGuidance(
 	source: GuidanceRecords,
-	resolver: Resolver
+	resolver: Resolver,
+	seen: ReturnType<typeof seenReader>
 ): {
 	entities: GuidanceEntity[];
 	/** Where a text of a tutorial belongs; undefined: no message of this tutorial has such a text. */
@@ -26,7 +28,7 @@ export function projectGuidance(
 	const tutorialsByText = Map.groupBy(source.tutorials.flatMap((t) => keysOf(t).flat().map((key) => ({ key, id: t.id }))), (t) => t.key);
 	const knownOfLandmarks = { discovery: fieldOf(source.landmarks, 'discovery'), place: fieldOf(source.landmarks, 'place') };
 	const landmarks = source.landmarks.map(
-		({ id, name, states, discovery, place }): GuidanceEntity => ({
+		({ id, name, states, discovery, place, seen_in_game: own }): GuidanceEntity => ({
 			type: 'landmark',
 			id: String(id),
 			nameState: nameState(name, 'landmarks[].name'),
@@ -35,7 +37,8 @@ export function projectGuidance(
 			facilities: states.facilities,
 			...recorded.landmark({ discovery, place }, knownOfLandmarks, name.name_key, (key) =>
 				(tutorialsByText.get(key) ?? []).map((t) => target('resolved', t.id, 'landmarks[].discovery', 'tutorial'))
-			)
+			),
+			...seen([own, { where: 'landmarks[]' }])
 		})
 	);
 
@@ -86,7 +89,11 @@ export function projectGuidance(
 			playerRequirements: states.player_requirements,
 			...later('activity', hasActivity.tournaments, t.activity, (own) =>
 				recorded.activity(own, new Map<string, FactText>(t.description_key === null ? [] : [[t.description_key, { field: 'description' }]]), at('activity'))
-			)
+			),
+			...seen([
+				t.seen_in_game,
+				{ where: 'tournaments[]', own: ({ index: [place, entry] }) => rewards.places?.[place!]?.entries?.[entry!]?.entry_quantity }
+			])
 		};
 	});
 
