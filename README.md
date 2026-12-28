@@ -76,7 +76,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 
 ## Rules of the pages
 
-The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses.
+The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages and holds the rules that a test can hold. Add every new kind of page to its list of addresses. `tests/browser/reading.test.ts` looks at the built pages in a browser: contrast as it is drawn, nothing cut off or wider than the screen at 320 px, with letters of twice the size and with wide spacing, the size of targets, the way of the keyboard, and that nothing moves when the script starts. A new kind of page belongs in its list too. What a screen reader says, and how Safari behaves, no test here can show.
 
 - Pages are finished HTML and work without a script (`src/routes/+layout.ts`): forms, links and `details` do the work. The only script is that of the reader's own records, see below.
 - One state has one wording. The words for what is not confirmed, not stated, not interpreted, inferred, a candidate, a conflict or not applicable stand in `src/lib/messages-states.ts`, and the other interface texts take them from there. “Not stated” is only for game files that were read: a field that this version of the export does not have is “not confirmed”. `wording.test.ts` looks for second wordings, and for a text that is sure in one language and not in the other.
@@ -86,6 +86,9 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - Large numbers go through `Digits`: they are shown in groups, and a screen reader gets the number of the data. IDs never do.
 - One `h1`, no level left out, and no heading inside a list entry: the title of a part of an entry is a `p` with the class `part`. A heading says something in words, not only a number.
 - Each `nav` and `form` of a page has its own name. An address with `#…` leads to an ID that is there. The order of the page is the order of the focus; nothing has a positive `tabindex`.
+- A form that searches or narrows, and the steps of its results, lead to `#found`, which is where the results begin. Otherwise a reader would be before the form again, with nothing on the screen of a phone that has changed.
+- Two entries of a list with one name have their number beside it. A `summary` or link that comes up several times with the same words says in `raw` what it is of.
+- What the script shows at its start (`data-when="on"`) has its room before that, so that nothing moves. What it needs many times on a page stands there once in a `template`: a browser looks through every field of a page when it is loaded, also those that are folded away, and lays the page out again for each folded part.
 - What is chosen or open now has `aria-current`. What went wrong or changed is said in words, in the page and not only by a colour or a line.
 - A link that stands alone gets the class `links`, or is in a list that has it: its target is at least 44 px high. So is that of a `summary`.
 - Lists without markers use `list-style-type: ''`, not `none`, with which Safari no longer calls them lists.
