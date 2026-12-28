@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
-	import { SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
+	import { OWN_COLOUR, SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
 	import type { Claim, ClaimReason } from '../contracts/systems.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -35,7 +35,7 @@
 		)
 	);
 	const groups = $derived(
-		[...SOURCE_KINDS, ...USE_LINK_KINDS].flatMap((kind) => {
+		[...SOURCE_KINDS, OWN_COLOUR, ...USE_LINK_KINDS].flatMap((kind) => {
 			const all = rows.filter((r) => r.link.kind === kind);
 			if (all.length === 0) return [];
 			// Settings of one item can say the same thing twice.
@@ -80,10 +80,10 @@
 {/snippet}
 
 {#each groups as { kind, own, states, settings } (kind)}
-	<h3>{m.kind[kind]} <Digits text={`(${own.length})`} {page} /></h3>
+	<h3>{#if kind === OWN_COLOUR}{m.kind[kind]}{:else}{m.kind[kind]} <Digits text={`(${own.length})`} {page} />{/if}</h3>
 	{#if settings > 1}<p class="note">{m.severalSettings}</p>{/if}
 	{#if states.length === 1}<ClaimState block claim={states[0]!} {page} />{/if}
-	{@render list(own.slice(0, LIMIT), states.length > 1)}
+	{#if kind === OWN_COLOUR}<p>{m.ownColourNote}</p>{:else}{@render list(own.slice(0, LIMIT), states.length > 1)}{/if}
 	{#if own.length > LIMIT}
 		<details>
 			<summary>{page.m.more(own.length - LIMIT)}</summary>

@@ -1,5 +1,5 @@
 /** Sources and uses of items and stations of recipes: from source records to web records. Every field is written out here. */
-import { ONLY_CANDIDATES, type ItemLink, type ItemLinks, type RecipeStations } from '../../src/lib/contracts/item-links.ts';
+import { ONLY_CANDIDATES, OWN_COLOUR, type ItemLink, type ItemLinks, type RecipeStations } from '../../src/lib/contracts/item-links.ts';
 import type { Claim } from '../../src/lib/contracts/systems.ts';
 import type { EntityType } from '../../src/lib/contracts/web.ts';
 import { claimReader, type Resolver } from './claims.ts';
@@ -18,7 +18,7 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 	const distinct = <T>(claims: Claim<T>[]) =>
 		claims.filter((c, i) => claims.findIndex((o) => JSON.stringify(o) === JSON.stringify(c)) === i);
 
-	const link = (w: WaySource, where: string): ItemLink => {
+	const link = (w: WaySource, own: number, where: string): ItemLink => {
 		const wrong = () => new Rejected('link_names_nothing_or_two_things', where);
 		const isShop = w.kind === 'shop_section';
 		const tags = (w.tag_refs ?? []).map((t) => ({ role: t.role, ...label(t.reference_state, t.tag, where, t.target_ref) }));
@@ -32,6 +32,8 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 		// One thing, or a number of entries, or a condition with a choice, tags or both.
 		if (Number(named) + Number(w.config_item_count !== undefined || tags.length > 0 || choice.length > 0) !== 1) throw wrong();
 		for (const n of [w.quantity, w.config_item_count, w.times]) if (n === 0) throw new Rejected('link_counts_nothing', where);
+		// A thing and what it unlocks can share an ID. A link to the page that one is on would say nothing.
+		if (w.kind === 'unlocks' && w.item_id === own && target(w.reference_state!, own, where, 'item').state === 'resolved') return { kind: OWN_COLOUR };
 		return {
 			kind: w.kind,
 			...(named && { target: target(w.reference_state!, id, where, ...allowed) }),
@@ -48,22 +50,22 @@ export function itemLinksReader({ problems, ...rest }: Resolver) {
 	/** A way whose meaning is not proven, or that only a condition selects, needs a person to look at it when it is confirmed. */
 	const isOpen = (w: WaySource) =>
 		ONLY_CANDIDATES.includes(w.kind) || (w.match === 'tags' && (w.kind === 'acquire_recycle' || w.kind === 'acquire_collect'));
-	const links = (all: ClaimSource[], where: string) =>
+	const links = (all: ClaimSource[], own: number, where: string) =>
 		distinct(
 			all.map((c) => {
 				if (c.ways?.some(isOpen)) neverConfirmed(c, where);
 				return claim(c, [c.ways], where, () => {
 					const ways = given(c.ways, where);
 					if (ways.length === 0) throw new Rejected('value_contradicts_its_state', where);
-					return ways.map((w) => link(w, where));
+					return ways.map((w) => link(w, own, where));
 				});
 			})
 		);
 
 	return {
-		item: (raw: ItemLinksSource, known: Record<keyof ItemLinksSource, boolean>): ItemLinks => ({
-			...later('moreSources', known.sources, raw.sources, (all) => links(all, 'items[].sources[]')),
-			...later('moreUses', known.uses, raw.uses, (all) => links(all, 'items[].uses[]'))
+		item: (own: number, raw: ItemLinksSource, known: Record<keyof ItemLinksSource, boolean>): ItemLinks => ({
+			...later('moreSources', known.sources, raw.sources, (all) => links(all, own, 'items[].sources[]')),
+			...later('moreUses', known.uses, raw.uses, (all) => links(all, own, 'items[].uses[]'))
 		}),
 		recipe: (raw: RecipeStationsSource, known: boolean): RecipeStations =>
 			later('stations', known, raw.stations, (all) =>

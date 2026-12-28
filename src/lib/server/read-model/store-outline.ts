@@ -1,4 +1,4 @@
-import { NO_TEXT, type FilteredList } from '../../filters.ts';
+import { NO_TEXT, type Deal, type FilteredList } from '../../filters.ts';
 import type { Relation } from './outline.ts';
 
 /*
@@ -33,6 +33,14 @@ const unmarked = (type: string) => ({
 	from: `from game.entity e where e.release_id = $1 and e.entity_type = '${type}'`,
 	order: 'e.position'
 });
+
+/** What a thing is in trade, and where its record says so. */
+const DEALT: [Deal, string][] = [
+	['buy', `jsonb_path_exists(e.payload, '$.acquisition[*] ? (@.method == "buy")')`],
+	['sell', `e.payload -> 'sell' <> '[]'`],
+	['exchange', `jsonb_path_exists(e.payload, '$.uses[*] ? (@.use == "buy" && @.match != "tags")')`],
+	['exchange_condition', `jsonb_path_exists(e.payload, '$.uses[*] ? (@.use == "buy" && @.match == "tags")')`]
+];
 
 /** What to select, from where, in which order. */
 export const OUTLINES: Record<FilteredList, { row: string; from: string; order: string }> = {
@@ -97,6 +105,14 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 			)
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.systems ? 'harvestSource'`,
+		order: 'e.position'
+	},
+	goods: {
+		row: row('e.entity_id', [
+			...DEALT.map(([deal, where]) => `select ${word('deal', `'${deal}'`)} as mark where ${where}`),
+			`select distinct ${word('method', `a.value -> 'method'`)} from jsonb_array_elements(e.payload -> 'acquisition') a (value)`
+		]),
+		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'item' and (${DEALT.map(([, where]) => where).join(' or ')})`,
 		order: 'e.position'
 	},
 	sales: {

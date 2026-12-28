@@ -82,6 +82,8 @@ const SILENT = new Set([
 	'period_not_in_config',
 	'permission_codes_not_read',
 	'placement_rules_not_extracted',
+	// The page says it beside every support.
+	'place_tag_not_refused_in_client',
 	'prerequisites_not_read',
 	'raw_entry_quantity_not_awarded_quantity',
 	'raw_number_not_read',
