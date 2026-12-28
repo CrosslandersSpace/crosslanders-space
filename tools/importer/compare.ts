@@ -34,6 +34,8 @@ function sorted(value: unknown, labels: Map<number, string>): unknown {
 		.map(([name, v]) => [name, name === 'label' && typeof v === 'number' ? (labels.get(v) ?? null) : sorted(v, labels)]);
 }
 
+type Digested = { type: string; id: string; digest: string };
+
 /** Labels have to come before the records that use them. */
 class Builder {
 	readonly #labels = new Map<number, string[]>();
@@ -73,6 +75,10 @@ class Builder {
 		const words = 'text' in rest ? rest.text : rest.segments;
 		this.#add(ref.type, ref.id, ['text', part?.kind ?? null, part?.position ?? null, field, locale, words]);
 	}
+	/** All texts of a record, or all its templates, as the database digests them. */
+	digested({ type, id, digest: own }: Digested) {
+		this.#add(type, id, own);
+	}
 	kind({ questKind, locale, text }: KindRow) {
 		this.#add('quest_kind', questKind, [locale, text]);
 	}
@@ -105,8 +111,27 @@ const PART = `jsonb_build_object('type', entity_type, 'id', entity_id) as ref,
 	case when part_kind is not null then jsonb_build_object('kind', part_kind, 'position', part_position) end as part,
 	field, locale`;
 
+/** One row for each record. `words` is the column that a text has and a template has not, or the other way round. */
+const digestsOf = (table: string, words: string) =>
+	`select entity_type as type, entity_id as id, encode(sha256(convert_to(string_agg(
+		jsonb_build_array('${words}', part_kind, part_position, field, locale, ${words})::text, ',' order by part_kind, part_position, field, locale
+	), 'UTF8')), 'base64') as digest
+	from ${table} where release_id = $1 group by entity_type, entity_id`;
+
 /** Needs one transaction, in which nobody can withdraw the release. */
-export async function contentOfRelease(db: Database, release: string): Promise<Content> {
+export const contentOfRelease = (db: Database, release: string): Promise<Content> => readContent(db, release, false);
+
+/**
+ * What changes from one release to another of the same store. The texts, by far the most rows, stay in the
+ * database, which digests them: no digest of a package is made that way, so these contents never leave here.
+ * Needs one transaction, like `contentOfRelease`.
+ */
+export async function differenceOfReleases(db: Database, before: string | null, after: string): Promise<Record<string, Difference>> {
+	const own = await readContent(db, after, true);
+	return compare(before === null ? new Map() : before === after ? own : await readContent(db, before, true), own);
+}
+
+async function readContent(db: Database, release: string, textsStay: boolean): Promise<Content> {
 	const builder = new Builder();
 	const each = async <Row>(sql: string, use: (row: Row) => void) => {
 		await db.query(`declare content no scroll cursor for ${sql}`, [release]);
@@ -123,8 +148,13 @@ export async function contentOfRelease(db: Database, release: string): Promise<C
 		'select payload from game.shop where release_id = $1 order by position',
 		(r) => builder.shop(r.payload)
 	);
-	await each<TextRow>(`select ${PART}, text from game.localized_text where release_id = $1`, (r) => builder.text(r));
-	await each<TemplateRow>(`select ${PART}, segments from game.text_template where release_id = $1`, (r) => builder.text(r));
+	if (textsStay) {
+		await each<Digested>(digestsOf('game.localized_text', 'text'), (r) => builder.digested(r));
+		await each<Digested>(digestsOf('game.text_template', 'segments'), (r) => builder.digested(r));
+	} else {
+		await each<TextRow>(`select ${PART}, text from game.localized_text where release_id = $1`, (r) => builder.text(r));
+		await each<TemplateRow>(`select ${PART}, segments from game.text_template where release_id = $1`, (r) => builder.text(r));
+	}
 	await each<KindRow>('select quest_kind as "questKind", locale, text from game.quest_kind where release_id = $1', (r) =>
 		builder.kind(r)
 	);

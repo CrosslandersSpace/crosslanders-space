@@ -4,7 +4,7 @@
  * Exit code: 0 done, 1 rejected or refused, 2 held for a decision, 64 wrong use.
  */
 import { parseArgs } from 'node:util';
-import { compare, contentOfProjection, contentOfRelease, isEqual, type Content, type Difference } from './compare.ts';
+import { compare, contentOfProjection, contentOfRelease, differenceOfReleases, isEqual, type Difference } from './compare.ts';
 import { openStore, readAddress, type StaffRole, type Store } from './connection.ts';
 import { explain, WITHHELD } from './explain.ts';
 import { findBase } from './delta.ts';
@@ -189,9 +189,6 @@ function describeRelease(r: Release): string[] {
 	];
 }
 
-const contentOf = (db: Database, release: string | null): Promise<Content> =>
-	release === null ? Promise.resolve(new Map()) : contentOfRelease(db, release);
-
 function readable(release: Release): void {
 	if (release.state !== 'ready') throw new StoreError(release.state === 'withdrawn' ? 'release_withdrawn' : 'release_not_ready');
 }
@@ -321,15 +318,14 @@ async function compareRelease(number: string): Promise<Result> {
 			readable(release);
 			const against = isNumber(other) ? other : (await readPointer(db, other as Channel)).release;
 			if (against !== null) readable(await findRelease(db, against));
-			const own = await contentOf(db, number);
-			const difference = compare(against === number ? own : await contentOf(db, against), own);
+			const difference = await differenceOfReleases(db, against, number);
 			const lines = [
 				...describeRelease(release),
 				`From ${against === null ? `nothing: ${other} is empty` : `release ${against}`} to release ${number}:`,
 				...describeDifference(difference, options.ids ?? false)
 			];
 			if (!imported) return { lines, data: { release, against, difference } };
-			const fromPackage = compare(contentOfProjection(imported.projection!), own);
+			const fromPackage = compare(contentOfProjection(imported.projection!), await contentOfRelease(db, number));
 			const same = imported.report.fingerprint === release.fingerprint;
 			const equal = isEqual(fromPackage);
 			return {
@@ -410,7 +406,7 @@ function show(number: string, rollback: boolean): Promise<Result> {
 			// Going back is for when something is wrong. What it changes was shown before the key was typed, and reading both releases again takes long.
 			if (rollback && options.key !== undefined)
 				return { lines: [...lines, `It is going back to release ${number}. Without --key the command shows what this changes.`], data: { channel, pointer }, refused };
-			const difference = compare(await contentOf(db, pointer.release), await contentOf(db, number));
+			const difference = await differenceOfReleases(db, pointer.release, number);
 			lines.push(
 				`It would show release ${number} instead${channel === 'public' ? ', at once and to every visitor of a site with this store' : ''}:`,
 				...describeDifference(difference, options.ids ?? false)
