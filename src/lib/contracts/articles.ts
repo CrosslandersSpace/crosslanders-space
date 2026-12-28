@@ -14,6 +14,10 @@ export type GuidePlace = (typeof GUIDE_PLACES)[number];
 export const WORLD_TOPICS = ['overview', 'people', 'places', 'spirits', 'themes'] as const;
 export type WorldTopic = (typeof WORLD_TOPICS)[number];
 
+/** What a question is about, in the order of the page. */
+export const QUESTION_TOPICS = ['moving', 'storm', 'gathering', 'things', 'people', 'together', 'station', 'screen'] as const;
+export type QuestionTopic = (typeof QUESTION_TOPICS)[number];
+
 /** What an article can show of a record. The value always comes from the release that the page is made from. */
 export const FACT_FIELDS = {
 	'quest.giver': 'quest',
@@ -94,7 +98,14 @@ export type WorldArticle = Content & {
 	/** IDs in order. A reader who chooses one gets the ones before it too. How many there are is up to the article. */
 	steps: string[];
 };
-export type Article = GuideArticle | WorldArticle;
+/** A question that this site answers itself: the title asks, the summary answers, and sections say more. No words of a player are ever in it. */
+export type QuestionArticle = Content & {
+	view: 'C01';
+	topic: QuestionTopic;
+	/** Where a reader can look the answer up in the game's own data. At least one. */
+	sources: EntityRef[];
+};
+export type Article = GuideArticle | WorldArticle | QuestionArticle;
 
 export const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const ENTITY_ID = /^[1-9][0-9]{0,15}$/;
@@ -108,8 +119,15 @@ export function problemsOf(article: Article): string[] {
 	const ids = [article.id, ...article.sections.map((s) => s.id), ...blocks.map((b) => b.id), ...(article.view === 'G14' ? article.steps : [])];
 	if (ids.some((id) => !ID.test(id))) problems.add('invalid_id');
 	if (new Set(ids).size < ids.length) problems.add('id_used_twice');
-	if (article.view === 'G01' ? !GUIDE_PLACES.includes(article.place) : article.view !== 'G14' || !WORLD_TOPICS.includes(article.topic))
-		problems.add('unknown_place');
+	const placed =
+		article.view === 'G01' ? GUIDE_PLACES.includes(article.place)
+		: article.view === 'G14' ? WORLD_TOPICS.includes(article.topic)
+		: article.view === 'C01' && QUESTION_TOPICS.includes(article.topic);
+	if (!placed) problems.add('unknown_place');
+	if (article.view === 'C01') {
+		if (!article.sources?.length) problems.add('no_source');
+		else if (!article.sources.every(isRef)) problems.add('invalid_source');
+	}
 	const steps = article.view === 'G14' ? article.steps : [];
 	const used = article.sections.flatMap((s) => (s.step === undefined ? [] : [s.step]));
 	// Never shown, or shown to everybody: both would be found too late.

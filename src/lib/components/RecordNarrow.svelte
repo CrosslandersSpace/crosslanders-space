@@ -26,7 +26,8 @@
 	data-tags={page.m.search.categories}
 >
 	<form class="search records" data-part="narrow" data-when="on" aria-labelledby="narrow-form" aria-describedby="narrow-note" autocomplete="off" hidden>
-		<h2 id="narrow-form">{t.title}</h2>
+		<details class="narrow">
+		<summary><h2 id="narrow-form">{t.title}</h2></summary>
 		{#each AXES as axis (axis)}
 			<label for="narrow-{axis}">{r.axes[axis]}</label>
 			<select id="narrow-{axis}" data-axis={axis}>
@@ -36,6 +37,7 @@
 			</select>
 		{/each}
 		<p class="note" id="narrow-note">{t.note}</p>
+		</details>
 	</form>
 	<p data-part="narrow-status" role="status"></p>
 	<RecordMany {page} />
@@ -46,3 +48,11 @@
 	</div>
 	<div data-part="every">{@render children()}</div>
 </div>
+
+<style>
+	/* The sign of the fold and its title on one line. */
+	summary h2 {
+		display: inline;
+		font-size: 1rem;
+	}
+</style>

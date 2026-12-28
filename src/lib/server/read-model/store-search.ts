@@ -1,14 +1,14 @@
 import { LOCALES } from '../../contracts/locales.ts';
 import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
-import type { LabelRow } from '../../contracts/web.ts';
+import type { ItemKind, LabelRow } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
 import type { OutlineRow } from './outline.ts';
 import type { CollectionOutline, QuestOutline } from './source.ts';
-import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, PLACES, type NameHit, type NameSearch, type UsedCategory, type Category } from './search.ts';
+import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, countKinds, PLACES, type NameHit, type NameSearch, type KindCount, type UsedCategory, type Category } from './search.ts';
 
 /**
  * Asks one statement that returns one row, with the rights of a visitor. The row names its release;
@@ -22,7 +22,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
  * is withdrawn of it, because a record that was given back or taken away changes them.
  */
 export type CategoryCache = {
-	current?: { release: string; mark: string; categories: Category[]; sides: Surface[]; dyes: boolean; options: Map<string, { kind: string; label: number }[]> };
+	current?: { release: string; mark: string; categories: Category[]; kinds: KindCount[]; sides: Surface[]; dyes: boolean; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
 	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[]; openings?: OpeningRecords; songs?: SongRecord[] };
 };
@@ -52,6 +52,20 @@ used as materialized (
 	group by 1, 2, 3
 )
 select (select id::text from published) as release,
+	-- Items with the same categories are counted together.
+	(
+		select coalesce(jsonb_agg(jsonb_build_object('kind', k.kind, 'labels', k.labels, 'count', k.n)), '[]')
+		from (
+			select s.kind, s.labels, count(*) as n from (
+				select e.payload ->> 'kind' as kind, (
+					select coalesce(jsonb_agg(distinct (c.value ->> 'kind') || '|' || (c.value #>> '{label,label}')), '[]')
+					from jsonb_array_elements(e.payload -> 'classification') c (value) where c.value #> '{label,label}' is not null
+				) as labels
+				from game.entity e
+				where e.${OF_RELEASE} and e.entity_type = 'item' and e.payload ? 'kind' and not e.name_withheld and (select id::text from published) is distinct from $1::text
+			) s group by 1, 2
+		) k
+	) as kinds,
 	(select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label, 'nameless', nameless, 'id', id) order by first), '[]') from used) as used,
 	(
 		select coalesce(jsonb_agg(jsonb_build_object('label', l.label, 'locale', l.locale, 'text', l.text)), '[]')
@@ -81,13 +95,14 @@ const BEGINS_WORD = `(strpos(search_key, ' ' || ${spaced('$1::text')}) > 0
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
 /** There is a condition that only an item can meet. */
-const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean)';
+const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean or $12::text is not null or $13::text is not null)';
 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
  * $10: the side on which the client places it; null: any. $11: only what takes a dye.
+ * $12: a use of an item; null: any. $13: what kind of item it is; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
 type Order = { page: string; hits: string };
@@ -151,6 +166,8 @@ allowed as materialized (
 		and ($9::text is null or e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text)))
 		and ($10::text is null or e.payload #> '{systems,placement,value}' @> jsonb_build_array(jsonb_build_object('surface', $10::text, 'surfaceState', 'read_in_client')))
 		and (not $11::boolean or ${TAKES_DYE})
+		and ($12::text is null or e.payload -> 'uses' @> jsonb_build_array(jsonb_build_object('use', $12::text)))
+		and ($13::text is null or e.payload ->> 'kind' = $13::text)
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
 			where not exists (
@@ -271,10 +288,11 @@ select (select id::text from published) as release,
 export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}, mark = release): NameSearch {
 	const read = async () => {
 		const known = cache.current?.mark === mark ? cache.current : null;
-		const { used, labels, sides, dyes } = await ask<{
+		const { used, labels, kinds, sides, dyes } = await ask<{
 			release: string | null;
 			used: UsedCategory[];
 			labels: LabelRow[];
+			kinds: { kind: ItemKind; labels: string[]; count: number }[];
 			sides: Surface[];
 			dyes: boolean;
 		}>(CATEGORIES, [known && release]);
@@ -284,7 +302,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			used.filter(({ kind, label }) => keys.has(`${kind}|${label}`)),
 			({ kind, label }) => keys.get(`${kind}|${label}`)!
 		);
-		return (cache.current = { release, mark, categories, sides: SURFACES.filter((s) => sides.includes(s)), dyes, options });
+		return (cache.current = { release, mark, categories, kinds: countKinds(kinds, keys), sides: SURFACES.filter((s) => sides.includes(s)), dyes, options });
 	};
 	/** Asked once by one search: all its answers are from one release. */
 	let loaded: ReturnType<typeof read> | undefined;
@@ -292,9 +310,10 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 	return {
 		release,
 		categories: async () => (await load()).categories,
+		kinds: async () => (await load()).kinds,
 		sides: async () => (await load()).sides,
 		dyes: async () => (await load()).dyes,
-		async find({ text, types, categories, method, side, dyed, order, locale, offset, limit, bare }) {
+		async find({ text, types, categories, method, kind, use, side, dyed, order, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -313,7 +332,9 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				wanted && JSON.stringify(wanted),
 				method,
 				side ?? null,
-				dyed ?? false
+				dyed ?? false,
+				use ?? null,
+				kind ?? null
 			]);
 			return { total, hits };
 		},

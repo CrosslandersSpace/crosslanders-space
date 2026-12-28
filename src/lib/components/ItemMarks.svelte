@@ -5,6 +5,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { hasChecked, seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
+	import Fold from './Fold.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 
 	/** Tags of an item about trading or playing together. A name is no proof: what the program does with a tag stands beside it. */
@@ -29,19 +30,20 @@
 </script>
 
 {#if trade.length > 0 || cooperation.length > 0 || seenTrade.length > 0 || seenTogether.length > 0}
-	<h2>{trade.length > 0 || cooperation.length > 0 ? m.marks : m.marksSeen}</h2>
-	{#if trade.length > 0}
-		<p>
-			{m.trade}: {#each tradeLines as { claim, words }, i (i)}{i > 0 ? ' / ' : ''}{words} {#if !tradeLines[i + 1] || !sameSureness(claim, tradeLines[i + 1]!.claim)}<ClaimState {claim} {page} />{/if}{/each}
-		</p>
-	{/if}
-	<SeenAnswers facts={seenTrade} {page} />
-	{#if trade.length > 0}
-		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), giftsRead ? (item.sellMenu ? m.saleServerOpen : m.saleOpen) : m.tradeOpen].join(page.m.systems.space)}</p>
-		{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
-	{/if}
-	{#each cooperation as { claim }, i (i)}
-		<p>{m.cooperation}: {claim.value ? m.cooperationMark[claim.value] : ''} <ClaimState {claim} {page} /></p>
-	{/each}
-	<SeenAnswers facts={seenTogether} {page} />
+	<Fold title={trade.length > 0 || cooperation.length > 0 ? m.marks : m.marksSeen}>
+		{#if trade.length > 0}
+			<p>
+				{m.trade}: {#each tradeLines as { claim, words }, i (i)}{i > 0 ? ' / ' : ''}{words} {#if !tradeLines[i + 1] || !sameSureness(claim, tradeLines[i + 1]!.claim)}<ClaimState {claim} {page} />{/if}{/each}
+			</p>
+		{/if}
+		<SeenAnswers facts={seenTrade} {page} />
+		{#if trade.length > 0}
+			<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), giftsRead ? (item.sellMenu ? m.saleServerOpen : m.saleOpen) : m.tradeOpen].join(page.m.systems.space)}</p>
+			{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
+		{/if}
+		{#each cooperation as { claim }, i (i)}
+			<p>{m.cooperation}: {claim.value ? m.cooperationMark[claim.value] : ''} <ClaimState {claim} {page} /></p>
+		{/each}
+		<SeenAnswers facts={seenTogether} {page} />
+	</Fold>
 {/if}

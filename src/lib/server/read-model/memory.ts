@@ -121,6 +121,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const item = e.type === 'item' ? e : null;
 				return {
 					ref: { type, id },
+					kind: item?.kind ?? null,
 					categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
 					methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
 					quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
@@ -278,7 +279,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		shopOutline: async () => published.shops.map((shop, position) => ({ position, named: isNamedShop(shop), currencies: shop.currencies, stock: shop.stock })),
 		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
 		openings: async () => (openings ??= openingsIn(published.entities)),
-		songs: async () => (songs ??= songsIn(published.entities)),
+		songs: async () => (songs ??= songsIn(published.entities, projection.texts)),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? []),
 		withDialogue: async (ids) => ids.filter((id) => published.dialogues.some((d) => d.quest === id)),
 		dialogue: async (id, locale) => {

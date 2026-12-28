@@ -18,25 +18,27 @@
 	const records = viewById('I03V');
 	const path = $derived(page.params.path ?? '');
 	const searching = $derived(page.route.id === '/[locale]/search');
+	/** The front page: the place itself fills the window. */
+	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
 	/** The home page and the search page have the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || (!searching && page.route.id !== '/[locale]'));
 	/** What was looked for is not typed again after an error. */
 	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>
 
-<div class={['shell', { island: page.status === 200 && page.route.id === '/[locale]' }]} lang={text.language}>
-	{#if page.status !== 200 || page.route.id !== '/[locale]'}<Backdrop stills={data.stills} />{/if}
+<div class={['shell', { island }]} lang={text.language}>
+	{#if !island}<Backdrop stills={data.stills} />{/if}
 	<a class="skip" href="#content">{m.skip}</a>
 	<header>
 		<a class="site" href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
-		<a href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
+		<a class="records-link" href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
 		{#if !TEST_SITE}<p>{m.unofficial}</p>{/if}
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
 		<SiteMenu locale={data.locale} language={text.language} {m} here={path} />
 		<nav aria-label={m.language}>
 		<details>
-			<summary>{m.language}: <span lang={data.locale}>{LOCALE_NAMES[data.locale]}</span></summary>
+			<summary><span class="word">{m.language}: </span><span class="long" lang={data.locale}>{LOCALE_NAMES[data.locale]}</span><span class="short">{data.locale.toUpperCase()}</span></summary>
 			<ul>
 				{#each LOCALES as locale (locale)}
 					<li>
@@ -64,5 +66,5 @@
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
-	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} />
+	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} untranslated={text.fallback} folded={island} />
 </div>

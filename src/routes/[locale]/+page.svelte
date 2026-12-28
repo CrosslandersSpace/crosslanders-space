@@ -5,11 +5,16 @@
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
+	import type { StillFile } from '../../lib/server/assets/waystation.ts';
 	import { PLACES } from '../../lib/waystation/places.ts';
+	import { SET_NAMES } from '../../lib/waystation/sets.ts';
+	import { FOLK, TALK } from '../../lib/waystation/talk.ts';
 	import type { PageProps } from './$types';
 
 	/**
 	 * The island. A picture with links that is complete as it comes; the script lays the living scene over the picture.
+	 * A sign opens its place on the page itself, by its address: the island comes nearer and a resident speaks. Without a
+	 * script a picture of the place comes instead. From there it goes on to the full pages, which the menu has too.
 	 * Where the signs hang is in percent of the picture, from `placeInPicture`: tests/app/waystation.test.ts compares them.
 	 */
 	let { data }: PageProps = $props();
@@ -17,6 +22,9 @@
 	const m = $derived(text.messages);
 	const still = $derived(data.stills.at(-1));
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
+	const l = $derived(text.language);
+	const places = $derived(PLACES.map(({ id, title }) => ({ id, title, near: data.near[id], ...TALK[id] })));
+	const srcset = (stills: StillFile[]) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
 <svelte:head>
@@ -24,17 +32,17 @@
 	<script type="module" src={starter}></script>
 </svelte:head>
 
-<div class="waystation" data-waystation data-scenery={data.scenery} data-script={world}>
+<div class="waystation" id="island" data-waystation data-scenery={data.scenery} data-script={world}>
 	<!-- Behind the picture, which fades away when the scene is there. -->
 	<canvas aria-hidden="true"></canvas>
 	<div class="frame" data-part="frame">
 		<div class="picture" data-part="picture">
-			{#if still}<img src={still.path} srcset={data.stills.map((s) => `${s.path} ${s.width}w`).join(', ')} sizes="max(100vw, 178vh)" width={still.width} height={still.height} alt="" fetchpriority="high" />{/if}
+			{#if still}<img src={still.path} srcset={srcset(data.stills)} sizes="max(100vw, 178vh)" width={still.width} height={still.height} alt="" fetchpriority="high" />{/if}
 			<nav aria-label={m.waystation.places}>
 				<ul>
-					{#each PLACES as { id, path, title, line } (id)}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `to` resolves the language -->
-						<li class="sign {id}"><a href={to(path)} data-place={id}><PlaceIcon {id} /><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
+					{#each PLACES as { id, title, line } (id)}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
+						<li class="sign {id}" data-sign={id}><a href="#{id}"><PlaceIcon {id} /><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
 					{/each}
 				</ul>
 			</nav>
@@ -49,13 +57,51 @@
 		<SiteSearch locale={data.locale} {m} compact />
 		<nav class="quick" aria-label={m.waystation.quick}>
 			<ul>
-				{#each PLACES as { id, path, title } (id)}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `to` resolves the language -->
-					<li><a href={to(path)}><PlaceIcon {id} />{title[text.language]}</a></li>
+				{#each PLACES as { id, title } (id)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
+					<li><a href="#{id}"><PlaceIcon {id} />{title[text.language]}</a></li>
 				{/each}
 			</ul>
 		</nav>
 	</div>
+	{#each places as { id, title, who, hi, asks = [], folk, doors, near } (id)}
+		<section {id} class="place" tabindex="-1" aria-labelledby="{id}-title">
+			{#if near.length > 0}<img class="near" src={near.at(-1)!.path} srcset={srcset(near)} sizes="max(100vw, 178vh)" width={near.at(-1)!.width} height={near.at(-1)!.height} alt="" loading="lazy" />{/if}
+			<h2 id="{id}-title" class="raw">{title[l]}</h2>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
+			<a class="back" href="#island" aria-label={m.waystation.back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 12 10 18 4 20 6 14 12 20 18 18 20 12 14 6 20 4 18 10 12 4 6z" /></svg></a>
+			<div class="speech">
+				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
+				{#each asks as { answer }, i (i)}
+					<div class="says" id="{id}-{i + 1}" tabindex="-1"><b>{who[l]}</b><p>{answer[l]}</p><small>{m.waystation.own}</small></div>
+				{/each}
+				{#if folk}
+					<div class="says" id="{id}-who" tabindex="-1"><b>{who[l]}</b><p>{folk.answer[l]}</p></div>
+					{#each FOLK as { who: one, about }, i (i)}
+						<div class="says" id="{id}-who-{i + 1}" tabindex="-1"><b>{one[l]}</b><p>{about[l]}</p><small>{m.waystation.own}</small></div>
+					{/each}
+				{/if}
+				{#if id === 'furniture'}
+					<div class="swap" data-part="swap" data-language={l} role="group" aria-label={m.waystation.sets} hidden>
+						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
+					</div>
+				{/if}
+				<ul class="asks">
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
+					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
+					{#if folk}<li><a href="#{id}-who" data-ask>{folk.ask[l]}</a></li>{/if}
+					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
+				</ul>
+				{#if folk}
+					<ul class="asks folk">
+						{#each FOLK as { who: one }, i (i)}<li><a href="#{id}-who-{i + 1}" data-ask>{one[l]}</a></li>{/each}
+						<li><a class="door" href="#{id}">{m.waystation.others}</a></li>
+					</ul>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/if}
+			</div>
+		</section>
+	{/each}
 </div>
 
 <style>
@@ -64,7 +110,8 @@
 		height: calc(100svh - var(--above));
 		min-height: 34rem;
 		overflow: hidden;
-		background: linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
+		/* The first colour is the one around the white words, for where the rest is not drawn. */
+		background: #0e4f86 linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
 	}
 	/* On a narrow screen the island is wider than the window, and a finger moves it. */
 	.frame {
@@ -106,8 +153,167 @@
 		position: absolute;
 		translate: -50% -100%;
 	}
-	.waystation:global([data-near]) :is(.sign, .hello, .ask) {
+	/* One place is open: nothing else speaks, and nothing else can be reached with the keyboard. */
+	.waystation:has(.place:target, .place :target) > :is(.hello, .ask),
+	.waystation:has(.place:target, .place :target) .sign {
+		visibility: hidden;
 		opacity: 0;
+	}
+	.place {
+		position: absolute;
+		inset: 0;
+		display: none;
+		pointer-events: none;
+		outline: none;
+		scroll-margin-top: 100vh;
+	}
+	.place:is(:target, :has(:target)) {
+		display: block;
+	}
+	.near {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.waystation:global([data-alive]) .near {
+		display: none;
+	}
+	.back {
+		position: absolute;
+		inset-inline-end: clamp(0.75rem, 2vw, 1.5rem);
+		top: var(--place-top);
+		display: grid;
+		place-items: center;
+		width: 3.25rem;
+		height: 3.25rem;
+		border-radius: 50%;
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+		pointer-events: auto;
+	}
+	.speech {
+		position: absolute;
+		left: 50%;
+		bottom: 1.5rem;
+		translate: -50%;
+		display: grid;
+		justify-items: center;
+		gap: 0.85rem;
+		width: min(50rem, 100% - 1.5rem);
+	}
+	.speech > * {
+		pointer-events: auto;
+	}
+	.says {
+		width: 100%;
+		padding: 1.2rem 1.6rem 1.3rem;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+		outline: none;
+		scroll-margin-top: 100vh;
+	}
+	.says b {
+		display: table;
+		margin: -2.2rem 0 0.4rem -0.3rem;
+		padding: 0.15rem 1rem;
+		border-radius: 1.2rem;
+		font-size: 0.95rem;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.says p {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 700;
+		line-height: 1.55;
+		word-break: auto-phrase;
+		text-wrap: pretty;
+	}
+	.says small {
+		display: block;
+		margin-top: 0.3rem;
+	}
+	/* The greeting stays until something is asked, and one answer is there at a time. */
+	.says:not(.hi, :target),
+	.speech:has(.says:target) > .hi,
+	.folk {
+		display: none;
+	}
+	.asks:not(.folk),
+	.speech:has([id*='-who']:target) > .folk {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	.speech:has([id*='-who']:target) > .asks:not(.folk) {
+		display: none;
+	}
+	.asks li {
+		margin: 0;
+	}
+	.asks a {
+		display: grid;
+		place-items: center;
+		min-height: 2.75rem;
+		padding: 0.4rem 1.1rem;
+		border-radius: 1.5rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+	}
+	.asks a:hover,
+	.swap button:hover,
+	.back:hover {
+		background: var(--chosen);
+	}
+	.asks a:global([aria-current]) {
+		color: var(--on-dark);
+		background: var(--ink);
+	}
+	.asks .door {
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.asks .door:hover {
+		color: var(--ink);
+	}
+	.swap {
+		display: flex;
+		align-items: center;
+		padding: 0.35rem;
+		border-radius: 2.2rem;
+		background: var(--paper);
+		box-shadow: 0 0.25rem 0 var(--shadow);
+	}
+	.swap[hidden] {
+		display: none;
+	}
+	.swap b {
+		min-width: 15rem;
+		word-break: auto-phrase;
+		padding-inline: 0.75rem;
+		text-align: center;
+	}
+	.swap button {
+		flex: none;
+		width: 3rem;
+		height: 3rem;
+		border: 0;
+		border-radius: 50%;
+		font-size: 1.6rem;
+		line-height: 1;
+		color: var(--ink);
+		background: var(--chosen);
 	}
 	.sign a {
 		display: grid;
@@ -215,6 +421,33 @@
 		display: none;
 	}
 	@media (max-width: 52rem) {
+		.speech {
+			bottom: 0.75rem;
+			gap: 0.6rem;
+		}
+		.says {
+			max-height: 34svh;
+			overflow-y: auto;
+			padding: 0.8rem 1.1rem 0.9rem;
+		}
+		.says b {
+			margin: 0 0 0.3rem -0.3rem;
+		}
+		.says p {
+			font-size: 1.05rem;
+		}
+		.asks {
+			max-height: 33svh;
+			overflow-y: auto;
+			padding-block-end: 0.2rem;
+		}
+		.asks a {
+			padding: 0.3rem 0.8rem;
+			font-size: 0.88rem;
+		}
+		.swap b {
+			min-width: 10rem;
+		}
 		.hello {
 			padding-inline: 1rem;
 			text-align: start;
@@ -242,21 +475,25 @@
 			padding-inline: 1rem;
 		}
 		.quick {
-			display: flex;
-			gap: 0.5rem;
-			margin: 0 -1rem;
-			padding: 0.25rem 1rem;
-			overflow-x: auto;
-			scrollbar-width: none;
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+			gap: 0.35rem;
+			margin-top: 0.5rem;
 		}
 		.quick a {
-			display: flex;
-			align-items: center;
-			gap: 0.35rem;
-			min-height: 2.75rem;
-			padding: 0.3rem 0.9rem;
-			border-radius: 1.4rem;
-			white-space: nowrap;
+			display: grid;
+			justify-items: center;
+			align-content: center;
+			gap: 0.1rem;
+			height: 100%;
+			min-height: 3.4rem;
+			padding: 0.25rem;
+			border-radius: 0.9rem;
+			text-align: center;
+			font-size: 0.75rem;
+			line-height: 1.2;
+			/* Not in the middle of a word, where the browser knows the words. */
+			word-break: auto-phrase;
 			font-weight: 700;
 			text-decoration: none;
 			color: var(--ink);
@@ -267,31 +504,32 @@
 			width: 1.3rem;
 		}
 	}
-	/* Without the living scene the picture itself comes nearer. */
 	@media (prefers-reduced-motion: no-preference) {
-		.picture {
-			transition: scale 0.32s ease-in;
-		}
-		.sign {
-			transition: opacity 0.2s;
-		}
 		.sign a {
 			transition: translate 0.15s;
 		}
 		.waystation:global([data-alive]) img {
 			transition: opacity 0.6s;
 		}
-		.waystation:global([data-near]:not([data-alive])) .picture {
-			scale: 2.2;
+		/* The words come while the island is still on its way. */
+		.speech,
+		.back {
+			animation: come 0.35s 0.25s backwards;
 		}
-		.waystation:global([data-near='world']) .picture { transform-origin: 44% 72%; }
-		.waystation:global([data-near='start']) .picture { transform-origin: 64% 74%; }
-		.waystation:global([data-near='items']) .picture { transform-origin: 39% 56%; }
-		.waystation:global([data-near='furniture']) .picture { transform-origin: 9% 72%; }
-		.waystation:global([data-near='fashion']) .picture { transform-origin: 78% 72%; }
-		.waystation:global([data-near='photos']) .picture { transform-origin: 68% 56%; }
-		.waystation:global([data-near='questions']) .picture { transform-origin: 93% 68%; }
-		.waystation:global([data-near='songs']) .picture { transform-origin: 52% 64%; }
+		.near {
+			animation: nearer 0.5s ease-out;
+		}
+		@keyframes come {
+			from {
+				opacity: 0;
+			}
+		}
+		@keyframes nearer {
+			from {
+				opacity: 0;
+				scale: 0.8;
+			}
+		}
 	}
 	@media print {
 		.frame {

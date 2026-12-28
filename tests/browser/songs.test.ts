@@ -106,17 +106,92 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 		expect(page).toContain(m.off);
 	});
 
+	describe('in the list', () => {
+		const LIST = '/en/items?songs=all';
+		const hear = `document.querySelector('[data-hear]')`;
+		const all = async (tab: Tab, path = LIST) => {
+			await tab.open(site.origin + path);
+			await tab.until(`${hear} && !${hear}.hidden`);
+		};
+		it('one press plays a song, another stops it, and nothing is loaded before', { timeout: PATIENCE }, async () => {
+			const tab = await browser.tab({ apart: true });
+			await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'const Own = AudioContext; window.made = []; window.AudioContext = class extends Own { constructor(...a) { super(...a); made.push(this); } };' });
+			await all(tab);
+			expect(tab.sent.filter((r) => /\d\/assets\/|\/songs\/|play-/.test(r.url))).toEqual([]);
+			expect(await tab.run('made.length')).toBe(0);
+			await tab.run(`${hear}.focus()`);
+			await tab.key('Enter');
+			await tab.until(`Number(${part('seek')}?.value) > 0.3`);
+			const said = `[${hear}.dataset.playing, ${hear}.getAttribute('aria-label') === ${JSON.stringify(m.pauseSong)}.replace('{song}', ${hear}.dataset.name), document.activeElement === ${hear}]`;
+			expect(await tab.run(said)).toEqual(['true', true, true]);
+			await tab.key('Enter');
+			await tab.until(`${hear}.dataset.playing === 'false'`);
+			expect(await tab.run('made.length')).toBe(1);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it('another song takes the place of the one that plays, also while that is on its way', { timeout: PATIENCE }, async () => {
+			const tab = await browser.tab({ apart: true });
+			// The sample has one song: a second row for it.
+			await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `const Own = AudioContext; window.made = []; window.AudioContext = class extends Own { constructor(...a) { super(...a); made.push(this); } };
+				document.addEventListener('readystatechange', () => { const row = document.querySelector('[data-keys]'); if (document.readyState === 'interactive') row.after(row.cloneNode(true)); });` });
+			await all(tab);
+			const state = `[...document.querySelectorAll('[data-hear]')].map((b) => b.dataset.playing)`;
+			await tab.run(`document.querySelectorAll('[data-hear]').forEach((b) => b.click())`);
+			await tab.until(`${state}[1] === 'true'`);
+			await tab.until(`made.map((c) => c.state).join() === 'closed,running'`);
+			expect(await tab.run(state)).toEqual(['false', 'true']);
+			await tab.run(`${hear}.click()`);
+			await tab.until(`${state}.join() === 'true,false' && made.map((c) => c.state).join() === 'closed,closed,running'`);
+			expect(await tab.run(`document.querySelectorAll('[data-song]').length`)).toBe(1);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it('says so when a song does not come, and a new press tries again', { timeout: PATIENCE }, async () => {
+			const tab = await browser.tab({ apart: true });
+			await tab.send('Network.setBlockedURLs', { urls: ['*/songs/*'] });
+			await all(tab);
+			await tab.run(`${hear}.click()`);
+			await tab.until(`${part('status')}?.textContent === ${JSON.stringify(m.failed)}`);
+			await tab.send('Network.setBlockedURLs', { urls: [] });
+			await tab.run(`${hear}.click()`);
+			await tab.until(`${hear}.dataset.playing === 'true'`);
+			await tab.close();
+		});
+		it('is narrowed while somebody types, and the address keeps it', { timeout: PATIENCE }, async () => {
+			const tab = await browser.tab({ apart: true });
+			await all(tab);
+			await choose(tab, '[data-songs] [name=q]', 'zzz');
+			const seen = `[...document.querySelectorAll('[data-keys]')].filter((r) => r.checkVisibility()).length`;
+			expect(await tab.run(`[${seen}, document.querySelector('[data-part=found]').textContent, location.search]`)).toEqual([0, m.nothing, '?songs=all&q=zzz']);
+			await choose(tab, '[data-songs] [name=q]', '');
+			expect(await tab.run(`[${seen}, location.search]`)).toEqual([1, '?songs=all']);
+			await tab.close();
+		});
+		it.each([320, 390])('fits on a phone of %i px with everything open, with parts that a finger can hit', { timeout: PATIENCE }, async (width) => {
+			const tab = await browser.tab({ apart: true });
+			await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+			await all(tab, '/ja/items?songs=all');
+			await tab.run(`${hear}.click()`);
+			await tab.until(`${hear}.dataset.playing === 'true'`);
+			await tab.run(`document.querySelectorAll('main details').forEach((d) => (d.open = true))`);
+			expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+			const small = `[...document.querySelectorAll('[data-songs] :is(button, select, summary, input[type=range], input[type=search], .row label)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML)`;
+			expect(await tab.run(small)).toEqual([]);
+			await tab.close();
+		});
+	});
+
 	it('turns notes into sound at their time and pitch, without a sum that is too loud', { timeout: PATIENCE }, async () => {
 		const tab = await browser.tab({ apart: true });
 		// A page of the site does not let a script like this one in.
 		await tab.open('data:text/html,');
 		// The module needs nothing from others but types.
 		const code = stripTypeScriptTypes(await readFile('src/lib/songs/engine.ts', 'utf8'));
-		// The second part has 14 equal notes at once: no song of the game has more, over all of its parts.
 		// The note ends at 1.5 s. Its level goes down for `release` and follows for 6 times `ease`: silence from 1.9 s.
-		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peak: number; left: number }>(`(async () => {
+		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peaks: number[]; bent: number; left: number }>(`(async () => {
 			const { Band, songOf } = await (async (source) => { const address = URL.createObjectURL(new Blob([source], { type: 'text/javascript' })); return import(address); })(${JSON.stringify(code)});
-			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, { part: 'bass', notes: Array.from({ length: 14 }, () => [0, 300, 45]).flat() }] };
+			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, ...[40, 14, 2, 1].map((n) => ({ part: 'bass', notes: Array.from({ length: n }, () => [0, 300, 45]).flat() }))] };
 			const settings = { version: 1, kind: 'waves', range: [36, 84], filters: [], waves: [{ times: 1, gain: 1, shape: [[1, 0]] }], attack: 0.01, decay: 0.1, hold: 0.6, release: 0.1, fall: 1, ease: 0.05, gain: 1 };
 			const draw = async (which) => {
 				const ctx = new OfflineAudioContext(1, 4 * 48000, 48000);
@@ -131,13 +206,18 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			let rises = 0;
 			for (let i = 0.7 * 48000; i < 1.2 * 48000; i++) if (data[i - 1] < 0 && data[i] >= 0) rises++;
 			const most = (from, to) => data.subarray(from * 48000, to * 48000).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
-			return { first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.95, 4), left, peak: (await draw(1)).data.reduce((a, x) => Math.max(a, Math.abs(x)), 0) };
+			const [forty, fourteen, two, one] = [await draw(1), await draw(2), await draw(3), await draw(4)].map((d) => d.data);
+			const bent = two.reduce((a, x, i) => Math.max(a, Math.abs(x - 2 * one[i])), 0);
+			return { bent, first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.95, 4), left, peaks: [forty, fourteen].map((d) => d.reduce((a, x) => Math.max(a, Math.abs(x)), 0)) };
 		})()`);
 		expect(Math.abs(heard.first - 0.5)).toBeLessThan(0.02);
 		expect(Math.abs(heard.pitch - 440)).toBeLessThanOrEqual(2);
 		expect(heard.low).toBeGreaterThan(0.05);
 		expect([heard.after, heard.left]).toEqual([0, 0]);
-		expect(heard.peak).toBeLessThan(1);
+		// 40 equal notes at once, and 14: no song of the game has more, over all of its parts.
+		for (const peak of heard.peaks) expect(peak).toBeLessThan(1);
+		// Below the limit two notes are twice one note.
+		expect(heard.bent).toBeLessThan(1e-5);
 		await tab.close();
 	});
 });

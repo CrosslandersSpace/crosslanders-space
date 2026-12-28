@@ -128,6 +128,19 @@ export const sampleArticles: Article[] = [
 				}
 			})
 		]
+	},
+	{
+		id: 'sample-question',
+		view: 'C01',
+		topic: 'people',
+		revision: 2,
+		sources: [quest('81'), quest('999')],
+		summary: { id: 'sample-question-answer', kind: 'text', confirmed: true, rests: [] },
+		sections: [],
+		words: [
+			words('ja', { title: '架空の質問ですか?', titles: {}, texts: { 'sample-question-answer': ['はい、質問と答えの見本です。', { term: quest('81') }, 'を見てください。'] } }),
+			words('en', { title: 'Is this an invented question?', titles: {}, texts: { 'sample-question-answer': ['Yes, a sample of a question with its answer. See ', { term: quest('81') }, '.'] } })
+		]
 	}
 ];
 export const sampleArticleSource = createArticleSource(sampleArticles, true);

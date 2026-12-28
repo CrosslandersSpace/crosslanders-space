@@ -2,11 +2,12 @@ import { messagesOf } from '../lib/messages-records.ts';
 import { boardMessagesOf } from '../lib/messages-boards.ts';
 import { connectBoardBackup } from './board-backup.ts';
 import { connectBoardPanel } from './board-panel.ts';
-import { openOwnBoards, problemOf as boardProblemOf } from './boards.ts';
+import { openOwnBoards, problemOf as boardProblemOf, type Boards } from './boards.ts';
 import { connectBackup } from './backup.ts';
 import { connectList } from './list.ts';
 import { connectNarrow } from './narrow.ts';
 import { connectOpen, connectOpenOfCollection } from './open.ts';
+import { connectFashion } from './fashion.ts';
 import { connectOutfit } from './outfit.ts';
 import { connectOverview } from './overview.ts';
 import { openOwn, problemOf, type Own } from './page.ts';
@@ -55,7 +56,7 @@ async function connectBoards(places: HTMLElement[], own: Own | null) {
 		if (place.dataset.boards === 'backup') connectBoardBackup(place, boards);
 		showParts(place);
 	}
-	return studio;
+	return { studio, boards };
 }
 const [records, boards] = [placesOf('records'), placesOf('boards')];
 // Each works without the other: they have a database of their own.
@@ -70,6 +71,7 @@ void connectRecords(records)
 		return null;
 	})
 	// An outfit from an address can be seen without a place for boards.
-	.then((studio) => {
-		for (const place of document.querySelectorAll<HTMLElement>('[data-outfit]')) connectOutfit(place, studio);
+	.then((own: { studio: Studio | null; boards: Boards } | null) => {
+		for (const place of document.querySelectorAll<HTMLElement>('[data-outfit]')) connectOutfit(place, own?.studio ?? null);
+		for (const place of document.querySelectorAll<HTMLElement>('[data-fashion]')) connectFashion(place, own?.boards ?? null);
 	});

@@ -543,6 +543,7 @@ describe('a list over a change of release', () => {
 		release,
 		sides: async () => [],
 		dyes: async () => false,
+		kinds: async () => [],
 		find: async ({ offset }) => {
 			asked.push(offset);
 			return { total, hits: [{ ref: { type: 'item', id: offset === 0 ? '1' : '2' }, match: null, twin: false }] };

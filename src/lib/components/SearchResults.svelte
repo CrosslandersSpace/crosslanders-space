@@ -2,10 +2,13 @@
 	import type { PageContext } from '../page-context.ts';
 	import { categoryWords, sameNameWords } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
+	import type { Picture } from '../server/assets/shown.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
+	import type { ItemKind } from '../contracts/web.ts';
+	import ItemIcon from './ItemIcon.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -16,6 +19,8 @@
 		conditional,
 		types = false,
 		own = false,
+		pictures,
+		icons = {},
 		clear,
 		hrefOf,
 		nearHref,
@@ -26,6 +31,10 @@
 		types?: boolean;
 		/** The reader can note something about each of them. The script finds its place by the ID. */
 		own?: boolean;
+		/** Then each is a tile, with the picture that there is of it. */
+		pictures?: Record<string, Picture>;
+		/** Where there is none: what kind of thing it is. */
+		icons?: Record<string, ItemKind>;
 		clear: string;
 		hrefOf: (page: number) => string;
 		/** The search for a name that is suggested. */
@@ -53,9 +62,11 @@
 	<NearNames names={content.near} hrefOf={nearHref} {page} />
 	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
 {:else}
-	<ul class="results">
+	<ul class="results" data-look={pictures && 'tiles'}>
 		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
 			<li>
+				<!-- The name stands below it. -->
+				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
 				<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
@@ -80,3 +91,48 @@
 {/if}
 {#if conditional}<p class="links"><a href={clear}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} {hrefOf} {m} />
+
+<!-- For all: a class of this file alone would tell these lists from those that the script makes. -->
+<style>
+	:global {
+		[data-look='tiles'] {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+			gap: 1.5rem 1rem;
+		}
+		[data-look='tiles'] > li {
+			position: relative;
+			border: 0;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			text-align: center;
+		}
+		[data-look='tiles'] :is(img, .kind-icon) {
+			width: 100%;
+			height: auto;
+			aspect-ratio: 1;
+			object-fit: contain;
+		}
+		[data-look='tiles'] .kind-icon {
+			padding: 25%;
+		}
+		[data-look='tiles'] > li > a {
+			font-weight: 700;
+			justify-content: center;
+		}
+		/* The picture leads there too. */
+		[data-look='tiles'] > li:has(img, .kind-icon) > a::before {
+			content: '';
+			position: absolute;
+			inset: 0 0 auto;
+			aspect-ratio: 1;
+		}
+		[data-look='tiles'] .tags {
+			justify-content: center;
+			column-gap: 0.6rem;
+			line-height: 1.4;
+		}
+	}
+</style>

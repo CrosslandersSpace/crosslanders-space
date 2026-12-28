@@ -24,6 +24,7 @@ const WORDS = new Set<string>([
 	...web.USES,
 	...web.PREFERENCES,
 	...web.CLASSIFICATION_KINDS,
+	...web.ITEM_KINDS,
 	...web.COLLECTION_KINDS,
 	...web.LABEL_GAPS,
 	...web.TAG_ROLES,

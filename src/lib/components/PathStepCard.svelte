@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Hint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { neededFor, peopleOf } from '../path-needs.ts';
+	import { namedBy, neededFor, peopleOf } from '../path-needs.ts';
 	import type { GuideLine, PathStep } from '../server/editorial/first-steps.ts';
 	import Aim from './Aim.svelte';
 	import ArticleBlock from './ArticleBlock.svelte';
@@ -28,7 +28,8 @@
 		return text ? { complete: true, parts: [{ text: text.text, fallback: text.fallback, inferred: false }] } : page.templateOf(step.ref, 'description');
 	});
 	const short = $derived((line && page.hintOf(line.quest, line.goal)) ?? description);
-	const needs = $derived(neededFor(step));
+	/** A condition that has no name helps nobody. The words of the game below still say what to do. */
+	const needs = $derived(neededFor(step).filter((n) => n.target.state === 'resolved' || (n.targetTags ?? []).some((t) => namedBy(page, t) !== null)));
 	const people = $derived(peopleOf(step));
 	const wordsOf = (hint: Hint | null) => JSON.stringify(hint?.parts);
 	/** The game repeats a line where only the mark on its map moves on. */
@@ -38,8 +39,9 @@
 			.filter(({ hint }, i, all) => hint !== null && (i === 0 || wordsOf(hint) !== wordsOf(all[i - 1]!.hint)))
 	);
 	const waitsAt = (position: number) => step.days.some((d) => d.part?.kind === 'objective' && d.part.position === position);
+	/** What has no name says nothing here. The page of the quest has it. */
 	const opens = $derived(
-		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? unlock.feature.name.state === 'resolved' : unlock.state === 'resolved'))
+		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? namedBy(page, unlock.feature.name) !== null : unlock.state === 'resolved'))
 	);
 </script>
 
@@ -57,8 +59,7 @@
 		<ul>{#each needs as goal (goal.position)}<li><Aim objective={{ ...goal, things: null, numbers: null }} {page} /></li>{/each}</ul>
 	{/if}
 	{#if people.length > 0}
-		<p class="part">{m.people}</p>
-		<ul>{#each people as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+		<p><strong>{m.people}:</strong> {#each people as target, i (i)}{#if i > 0}{page.m.search.between}{/if}<TargetLink {target} {page} />{/each}</p>
 	{/if}
 	{#if todo.length > 0}
 		<p class="part">{m.todo}</p>
@@ -74,9 +75,23 @@
 			{#each opens as { unlock }, i (i)}<li>{#if unlock.feature}<FeatureName name={unlock.feature.name} {page} />{:else}<TargetLink target={unlock} {page} />{/if}</li>{/each}
 		</ul>
 	{/if}
+	{#if number !== null}<p><a class="onward" href="{here}?after={step.ref.id}#next">{m.finished}</a></p>{/if}
 	<ul class="links">
-		{#if number !== null}<li><a href="{here}?after={step.ref.id}#next">{m.finished}</a></li>{/if}
 		{#if questPath}<li><a href={questPath}>{m.quest}</a></li>{/if}
 		{#each step.told as { place } (place)}<li><a href="{here}?place={place}">{m.article(page.m.articles.places[place])}</a></li>{/each}
 	</ul>
 </details>
+
+<style>
+	.onward {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding: 0.25rem 1.25rem;
+		border: 1px solid var(--control);
+		border-radius: 1.6rem;
+		background: var(--button);
+		font-weight: 700;
+		text-decoration: none;
+	}
+</style>

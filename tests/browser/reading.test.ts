@@ -10,13 +10,13 @@ import { openPreview } from '../fixtures/preview.ts';
 const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
-	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2'],
+	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
 	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/world', '/guide/world?article=sample-tale&step=sample-tale-two'],
 	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/community/questions'],
 	...['/guide/people/999999', '/nowhere']
 ];
 const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
@@ -24,6 +24,7 @@ const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((
 /** What a page looks like at the moment: everything that a reader could not see, tell apart or hit. */
 const LOOK = `((least) => {
 	const bad = [];
+	// The island is wider than a phone, and a finger moves it. Its places are below it once more, and those have to fit.
 	const say = (what, e) => bad.push(what + ': ' + (e.outerHTML ?? '').slice(0, 110));
 	const wide = document.documentElement.clientWidth;
 	if (document.documentElement.scrollWidth > wide) bad.push('the page scrolls sideways: ' + document.documentElement.scrollWidth);
@@ -34,7 +35,7 @@ const LOOK = `((least) => {
 	let seen = 0;
 	for (let text; (text = texts.nextNode()); ) {
 		const e = text.parentElement;
-		if (!text.data.trim() || !e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, .raw')) continue;
+		if (!text.data.trim() || !e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, .raw, [data-part="frame"]')) continue;
 		seen++;
 		const drawing = e.closest('svg');
 		const style = getComputedStyle(e);
@@ -55,7 +56,7 @@ const LOOK = `((least) => {
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
 	for (const e of document.querySelectorAll('body *')) {
-		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.matches('.drawing, .skip, .raw, input, select')) continue;
+		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
 	}
 	return bad;
@@ -77,9 +78,9 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const screen = (width: number, height = 800) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	const media = (...features: [string, string][]) => tab.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
-	/** The script has started: the records and the boards, each if the page has them, show what needs it. */
-	const started = `(() => { const there = ['[data-records]', '[data-boards]'].filter((area) => document.querySelector(area)); return there.length > 0 && there.every((area) => document.querySelector(area + ' [data-when="on"]:not([hidden])')); })()`;
-	const settled = () => tab.until(`!document.querySelector('script[type=module]') || ${started}`);
+	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it. */
+	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length > 0 && there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
+	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
 		await settled();
@@ -107,6 +108,53 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await screen(1280);
 		await look('desktop');
 		expect(Object.entries(found).filter(([, bad]) => bad.length > 0)).toEqual([]);
+	}, PATIENCE);
+
+	it.each(['/ja', '/en', '/de'])('%s is in the window of a computer as a whole, and its places open in it and close again', async (address) => {
+		await media(['prefers-color-scheme', 'light']);
+		await screen(1280, 620);
+		await open(address);
+		const go = (link: string) => tab.run(`document.querySelector('${link}').click()`);
+		const shown = () => tab.run<string[]>(`[...document.querySelectorAll('.place')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
+		const said = () => tab.run<string[]>(`[...document.querySelectorAll('.says')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
+		const found: Record<string, unknown> = {};
+		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
+		const look = async (name: string) => {
+			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
+		};
+		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
+		expect(places).toHaveLength(8);
+		for (const [width, height] of [[1920, 960], [1366, 620], [1280, 620], [320, 640]] as const) {
+			await screen(width, height);
+			await look(`${width}: whole`);
+			if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width}`).toEqual([0, 0]);
+			for (const id of places) {
+				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
+				await tab.until(`location.hash === '#${id}'`);
+				expect(await shown()).toEqual([id]);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				await look(`${width}: ${id}`);
+				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
+				for (const ask of asks) {
+					await go(`#${id} [data-ask][href="${ask}"]`);
+					await tab.until(`location.hash === '${ask}'`);
+					expect([await shown(), await said()]).toEqual([[id], [ask.slice(1)]]);
+					await look(`${width}: ${ask}`);
+				}
+				if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width} ${id}`).toEqual([0, 0]);
+				await go(`#${id} .back`);
+				await tab.until(`location.hash === '#island'`);
+				expect(await shown()).toEqual([]);
+			}
+		}
+		await go('.quick a[href="#world"]');
+		await tab.until(`location.hash === '#world'`);
+		await tab.run('history.back()');
+		await tab.until(`location.hash === '#island'`);
+		expect(await shown()).toEqual([]);
+		expect(found).toEqual({});
 	}, PATIENCE);
 
 	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/guide/quests?map=83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(

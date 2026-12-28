@@ -4,11 +4,12 @@ import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
-import { readConditions, readPlace, readSongsPlace } from '../../../lib/search-address.ts';
-import { hasFigure, readModelFacts } from '../../../lib/server/assets/shown.ts';
+import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
+import { hasFigure, readModelFacts, readPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readFinished, readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
+import { readQuestions } from '../../../lib/server/editorial/questions.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
@@ -42,11 +43,13 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
-				? { content: songs ? await readSongs(source, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
 				: view.id === 'G14'
 					? { content: place.page === 1 ? await readWorld(articles, source, assets, readWorldPlace(url.searchParams), locale) : null, sections: [] }
+				: view.id === 'C01'
+					? { content: place.page === 1 ? await readQuestions(articles, source, locale) : null, sections: [] }
 				: view.id === 'G02'
 					? {
 							content: opens
@@ -70,9 +73,12 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (notShown) error(404, { message: 'not shown', notShown });
 	if (!content) error(404);
 	const model = view.id === 'I02V' && entityId !== null ? await readModelFacts(assets, entityId) : null;
+	/** Large on the page of an item, and in the list as large as a phone shows it. */
+	const pictures = view.id === 'I02V' && entityId !== null ? await readPictures(assets, [entityId], 1024) : content.kind === 'search' ? await readPictures(assets, content.results.map((r) => r.ref.id), 400) : {};
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
+	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, figure, hearable, allHearable, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

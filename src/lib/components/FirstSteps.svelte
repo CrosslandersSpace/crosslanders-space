@@ -3,10 +3,10 @@
 	import type { PageContext } from '../page-context.ts';
 	import { ALL_QUESTS, OPENINGS, questQuery } from '../quest-address.ts';
 	import type { FirstSteps, PathEntry } from '../server/editorial/first-steps.ts';
+	import { namedBy } from '../path-needs.ts';
 	import FeatureName from './FeatureName.svelte';
 	import HintText from './HintText.svelte';
-	import Openers from './Openers.svelte';
-	import PathStepCard from './PathStepCard.svelte';
+		import PathStepCard from './PathStepCard.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** The way through the first quests, from the one that is next. `here`: the address of the guide. */
@@ -27,6 +27,26 @@
 			})
 			.filter((p) => p.rows.length > 0);
 	});
+	/** What the game names and somebody can go for. All the rest is on the page of the openings. */
+	const features = $derived(path.features.filter(({ feature }) => namedBy(page, feature.name) !== null));
+	/** Of one quest all together, in the order of the path. The game gives one name to several. */
+	const byQuest = $derived.by(() => {
+		const order = entries.map((e) => e.step?.ref.id);
+		const placeOf = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+		const all = features.flatMap(({ feature, by }) =>
+			by.flatMap(({ opener, state }) => (!('level' in opener) && opener.target.state === 'resolved' ? [{ feature, state, ref: opener.target.ref }] : []))
+		);
+		return [...Map.groupBy(all, (o) => o.ref.id).values()]
+			.map((some) => ({ ref: some[0]!.ref, state: some[0]!.state, opens: [...new Map(some.map(({ feature }) => [namedBy(page, feature.name), feature])).values()] }))
+			.sort((a, b) => placeOf(a.ref.id) - placeOf(b.ref.id));
+	});
+	/** Of one track of levels all together, from the lowest. */
+	const byLevel = $derived([
+		...Map.groupBy(
+			features.flatMap(({ feature, by }) => by.flatMap(({ opener }) => ('level' in opener && opener.target.state === 'resolved' ? [{ feature, level: opener.level, ref: opener.target.ref }] : []))),
+			(o) => o.ref.id
+		).values()
+	].map((all) => all.sort((a, b) => a.level - b.level)));
 	const nameOf = ({ step }: PathEntry) => (step && page.nameOf(step.ref)) ?? page.m.unknown;
 	const named = (id: string) => ({ state: 'resolved' as const, ref: { type: 'quest' as const, id } });
 </script>
@@ -66,28 +86,41 @@
 {/each}
 <p class="note">{m.finishedNote}</p>
 
-{#if path.features.length > 0}
+{#if features.length > 0}
 	<h2 id="open">{m.features}</h2>
 	<p class="note">{m.featuresNote}</p>
-	<ul>
-		{#each path.features as { feature, by }, i (i)}
-			<li>
-				{#if feature.name.state === 'resolved' || !feature.use}<strong><FeatureName name={feature.name} {page} /></strong>{/if}
-				{#if feature.use}{page.m.openings.use[feature.use]}{/if}
-				<Openers {by} {page} />
-			</li>
-		{/each}
-	</ul>
+	{#if byQuest.length > 0}
+		<ul>
+			{#each byQuest as { ref, state, opens } (ref.id)}
+				<li>
+					<TargetLink target={{ state: 'resolved', ref }} {page} />{#if state !== 'confirmed_source'}{` (${page.m.systems.mark[state]})`}{/if}:
+					{#each opens as feature, i (i)}{#if i > 0}{page.m.search.between}{/if}<strong><FeatureName name={feature.name} {page} /></strong>{#if feature.use}{` (${page.m.openings.use[feature.use]})`}{/if}{/each}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#each byLevel as track (track[0]!.ref.id)}
+		<p>{m.byLevel} <TargetLink target={{ state: 'resolved', ref: track[0]!.ref }} {page} /></p>
+		<ul>
+			{#each track as { feature, level }, i (i)}
+				<li>{page.m.level} {level}: <strong><FeatureName name={feature.name} {page} /></strong>{#if feature.use}{` (${page.m.openings.use[feature.use]})`}{/if}</li>
+			{/each}
+		</ul>
+	{/each}
 	<p class="links"><a href="{quests}{OPENINGS}">{m.allFeatures}</a></p>
 {/if}
 {#if path.beside.length > 0}
-	<h2 id="beside">{m.beside}</h2>
-	<p class="note">{m.besideNote}</p>
-	<ul class="results">{#each path.beside as step (step.ref.id)}<li><PathStepCard {step} {here} {page} /></li>{/each}</ul>
+	<details>
+		<summary>{m.beside(path.beside.length)}</summary>
+		<p class="note">{m.besideNote}</p>
+		<ul class="results">{#each path.beside as step (step.ref.id)}<li><PathStepCard {step} {here} {page} /></li>{/each}</ul>
+	</details>
 {/if}
 {#if path.waiting.length > 0}
-	<h2 id="waiting">{m.waiting}</h2>
-	<ul class="results">{#each path.waiting as step (step.ref.id)}<li><PathStepCard {step} {here} {page} /></li>{/each}</ul>
+	<details>
+		<summary>{m.waiting(path.waiting.length)}</summary>
+		<ul class="results">{#each path.waiting as step (step.ref.id)}<li><PathStepCard {step} {here} {page} /></li>{/each}</ul>
+	</details>
 {/if}
 <h2 id="sure">{m.sure}</h2>
 <ul>
@@ -96,5 +129,5 @@
 		<TargetLink target={named(path.guide.id)} {page} />{#if path.list}{page.m.search.between}<TargetLink target={named(path.list.id)} {page} />{/if}
 	</li>
 	<li>{m.sureAccept}</li>
-	{#if path.features.length > 0}<li>{m.sureOpens}</li>{/if}
+	{#if byQuest.length > 0}<li>{m.sureOpens}</li>{/if}
 </ul>
