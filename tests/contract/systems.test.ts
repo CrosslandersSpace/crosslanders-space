@@ -428,6 +428,33 @@ describe('a package', () => {
 		expect(systemsOf('12')!.footprint).toMatchObject({ state: 'confirmed_source', value: { axisBasis: 'read_in_client' } });
 	});
 
+	const whole = (f: Fixture, turns: string[] | undefined, more: object = {}) => {
+		const { footprint } = at(f, 'items', 1);
+		Object.assign(footprint, { state: 'confirmed_source', axis_basis: 'read_in_client', shape: 'box', shape_state: 'read_in_client', rotation_state: 'read_in_client', reasons: [] }, more);
+		footprint.footprints[0].turns = turns;
+	};
+	it('may have the shape and the turns that were read in the client', async () => {
+		const { report, systemsOf } = await load((f) => whole(f, ['by_wall', 'quarter_turns']));
+		expect(report.status).toBe('accepted');
+		expect(systemsOf('12')!.footprint!.value).toEqual({
+			axisBasis: 'read_in_client',
+			shape: 'box',
+			sizes: [{ depth: 0, width: 3, height: 2, settings: 1, turns: ['quarter_turns', 'by_wall'] }]
+		});
+	});
+	it.each<[string, (f: Fixture) => void]>([
+		['no turns', (f) => whole(f, [])],
+		['a turn twice', (f) => whole(f, ['by_wall', 'by_wall'])],
+		['turns that are missing', (f) => whole(f, undefined)],
+		['a shape that was not read', (f) => whole(f, ['by_wall'], { shape_state: 'unknown' })],
+		['turns that were not read', (f) => whole(f, ['by_wall'], { rotation_state: 'unknown' })],
+		['no shape', (f) => whole(f, ['by_wall'], { shape: null })]
+	])('refuse a footprint with %s', async (_, change) => {
+		const { report } = await load(change);
+		expect(report.status).toBe('rejected');
+		expect(report.issues.map((i) => i.code)).toContain('value_contradicts_its_state');
+	});
+
 	it('with a new reason is accepted, and the reason is not passed on', async () => {
 		const { report, systemsOf, codes } = await load((f) => at(f, 'items', 1).placement.reasons.push('int_new'));
 		expect(report.status).toBe('accepted');

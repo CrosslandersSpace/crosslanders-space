@@ -216,8 +216,21 @@ describe('on the page', () => {
 		const { text } = await words('ItemSystems', { systems: read, page });
 		expect(text).toContain(own.cells(2, 3, 1));
 		expect(text).toContain(own.axesRead);
-		expect(text).toContain(own.notes.footprint);
-		for (const other of [own.axesInferred, own.state.confirmed_observation]) expect(text).not.toContain(other);
+		expect(text).toContain([own.notes.footprint, own.footprintOpen].join(own.space));
+		for (const other of [own.footprintRead, own.axesInferred, own.state.confirmed_observation]) expect(text).not.toContain(other);
+	});
+
+	it.each(['en', 'ja'] as const)('shape and turning are said where they were read, for each size, in %s', async (locale) => {
+		const own = MESSAGES[locale].systems;
+		const size = { depth: 2, width: 3, height: 1, settings: 1 };
+		const sizes = [{ ...size, turns: ['quarter_turns' as const] }, { ...size, depth: 1, turns: ['by_wall' as const] }];
+		const read: ItemSystems = { footprint: { state: 'confirmed_source', value: { axisBasis: 'read_in_client', shape: 'box', sizes }, reasons: [] } };
+		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }, locale);
+		const { text } = await words('ItemSystems', { systems: read, page });
+		expect(text).toContain(`${own.cells(2, 3, 1)} – ${own.turns.quarter_turns}`);
+		expect(text).toContain(`${own.cells(1, 3, 1)} – ${own.turns.by_wall}`);
+		expect(text).toContain([own.notes.footprint, own.footprintRead].join(own.space));
+		expect(text).not.toContain(own.footprintOpen);
 	});
 
 	it.each(['en', 'ja'] as const)('what can hold a thing is said with its basis, and stays a candidate, in %s', async (locale) => {

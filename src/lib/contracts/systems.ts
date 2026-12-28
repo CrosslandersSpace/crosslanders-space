@@ -149,13 +149,19 @@ export type Support = {
 
 /**
  * `read_in_client`: the program of the game takes the numbers for cells along the thing's own forward, right and up
- * direction. Nobody checked it in the running game, and it says nothing about shape and rotation.
+ * direction. Nobody checked it in the running game.
  */
 export const AXIS_BASES = ['inferred_from_originals', 'read_in_client', 'checked_in_game'] as const;
+/** `box`: every cell of the three numbers is taken, whatever the model looks like. */
+export const FOOTPRINT_SHAPES = ['box'] as const;
+/** `quarter_turns`: depth and width change places with each one. `by_wall`: it faces away from its wall and is not turned. */
+export const FOOTPRINT_TURNS = ['quarter_turns', 'by_wall'] as const;
 /** Cells of the placement grid, not the size of the model. 0 is a value. */
 export type Footprint = {
 	axisBasis: (typeof AXIS_BASES)[number];
-	sizes: { depth: number; width: number; height: number; settings: number }[];
+	/** Read in the client, and then every size has its `turns`. Absent: neither was read, and both are open. */
+	shape?: (typeof FOOTPRINT_SHAPES)[number];
+	sizes: { depth: number; width: number; height: number; settings: number; turns?: (typeof FOOTPRINT_TURNS)[number][] }[];
 };
 
 /** What was right below an item in the set pieces of the game. `no_item`: nothing there that is an item, so not only the floor. */

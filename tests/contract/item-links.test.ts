@@ -62,6 +62,15 @@ describe('an item', () => {
 		for (const field of ['moreSources', 'moreUses']) expect(get(older, '11')).not.toHaveProperty(field);
 		expect(recipeOf(older)).not.toHaveProperty('stations');
 	});
+	it('gives its own color where the thing that it unlocks has the same ID, and leads to no page then', async () => {
+		const own = ways('confirmed_source', [{ kind: 'unlocks', ...named(11) }, { kind: 'unlocks', ...named(12) }]);
+		const { report, projection } = await load((d) => (d.items![0]!.uses = [own]));
+		expect(report.status).toBe('accepted');
+		expect(get(projection, '11').moreUses).toEqual([
+			{ state: 'confirmed_source', value: [{ kind: 'own_colour' }, { kind: 'unlocks', target: to('item', '12') }], reasons: [] }
+		]);
+		expect(referencesOf(projection!.entities).filter((r) => r.kind === 'unlock').map((r) => [r.from.id, r.to.id])).toEqual([['11', '12']]);
+	});
 	it('leads from what is unlocked to the item that unlocks it, once and with its state', async () => {
 		const links = async (...uses: ReturnType<typeof ways>[]) =>
 			referencesOf((await load((d) => (d.items![0]!.uses = uses))).projection!.entities)

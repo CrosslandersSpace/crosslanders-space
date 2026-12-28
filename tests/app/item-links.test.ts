@@ -60,6 +60,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(headings).toContain(`${l.kind.unlocks} (13)`);
 		expect(text).toContain(m.more(3));
 	});
+	it('an item that unlocks its own color says so, without a link or a number', async () => {
+		const own = changed((copy) => {
+			item(copy).moreUses = [{ state: 'confirmed_source', value: [{ kind: 'own_colour' }], reasons: [] }];
+		});
+		const { headings, text } = await main(link, own);
+		expect(headings).toContain(l.kind.own_colour);
+		expect(text).toContain(l.ownColourNote);
+		expect(headings.join()).not.toContain(l.kind.unlocks);
+	});
 	it('a thing that has to be unlocked names the item that does it', async () => {
 		const unlocked = changed((copy) => {
 			item(copy).moreUses = [{ state: 'confirmed_source', value: [{ kind: 'unlocks', target: to('2') }], reasons: [] }];

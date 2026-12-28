@@ -1,6 +1,7 @@
 /** Game systems: from source records to web records. Like `project.ts`, it writes out every field. */
 import type { Dye, DyeCondition } from '../../src/lib/contracts/details.ts';
 import {
+	FOOTPRINT_TURNS,
 	HOLDING_SIDES,
 	SEEN_AS,
 	SEEN_ON,
@@ -89,14 +90,21 @@ export function projectSystems(
 		);
 	const footprint = (f: SourceOf<'footprint'>, where: string): Claim<Footprint> => {
 		if (f.axis_basis !== 'checked_in_game' && f.axis_basis !== 'read_in_client') neverConfirmed(f, where);
-		const fields = [f.unit, f.cells_basis, f.axis_basis, f.footprints, f.shape_state, f.rotation_state];
+		const fields = [f.unit, f.cells_basis, f.axis_basis, f.footprints, f.shape ?? null, f.shape_state, f.rotation_state];
+		// Both were read, and then each size has its turns, or neither was.
+		const read = f.shape_state === 'read_in_client';
+		const whole = (turns: string[] | undefined) => (read ? !!turns?.length && new Set(turns).size === turns.length : turns === undefined);
+		if (read !== (f.rotation_state === 'read_in_client') || read !== (f.shape != null) || !(f.footprints ?? []).every((s) => whole(s.turns)))
+			throw new Rejected('value_contradicts_its_state', where);
 		return claim(f, fields, where, () => ({
 			axisBasis: given(f.axis_basis, where),
-			sizes: given(f.footprints, where).map(({ depth, width, height, config_items }) => ({
+			...(f.shape && { shape: f.shape }),
+			sizes: given(f.footprints, where).map(({ depth, width, height, config_items, turns }) => ({
 				depth,
 				width,
 				height,
-				settings: config_items
+				settings: config_items,
+				...(turns && { turns: FOOTPRINT_TURNS.filter((t) => turns.includes(t)) })
 			}))
 		}));
 	};

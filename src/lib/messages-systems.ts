@@ -170,7 +170,7 @@ export const systemsEn = {
 	notes: {
 		building: 'Whether it can be built now is not confirmed.',
 		placement: 'Other limits, such as a number per place, are not confirmed.',
-		footprint: 'Counted in cells of the placement grid. This is not the size of the model. Shape and rotation are not confirmed.',
+		footprint: 'Counted in cells of the placement grid. This is not the size of the model.',
 		mount: 'What it looks like is not confirmed.',
 		emote: 'What it looks like is not confirmed.',
 		house: 'What a player has to do before is not confirmed.',
@@ -235,6 +235,10 @@ export const systemsEn = {
 	seenOn: { furniture: 'furniture', rug: 'a rug', building_part: 'a part of a building', other_item: 'another item', no_item: 'nothing that is an item' },
 	seenAsTitle: 'In the set pieces of the game (scenes that it has furnished itself)',
 	seenAs: { as_given: 'as given', quarter_turn: 'turned a quarter', same_either_way: 'the same either way', differs: 'of another size' },
+	/** With the size, so that each has its own. */
+	turns: { quarter_turns: 'can be turned in quarter steps, and with each one depth and width change places', by_wall: 'faces away from its wall and is not turned' },
+	footprintOpen: 'Shape and rotation are not confirmed.',
+	footprintRead: `It takes every cell of these numbers, whatever the model looks like. This and the turning were ${statesEn.program}, and not checked in the game. Whether a menu or a place keeps some items from being turned is not confirmed.`,
 	axesInferred: 'Which number is the depth, the width or the height was inferred.',
 	axesRead: `Which number is the depth (forward), the width (to the right) and the height was ${statesEn.program}. It was not checked in the game.`,
 	acquisition: 'How to get it',
@@ -465,7 +469,7 @@ export const systemsJa: SystemsMessages = {
 	notes: {
 		building: '現在建てられるかどうかは未確認です。',
 		placement: '設置数の上限など、ほかの制限は未確認です。',
-		footprint: '設置用のマス目で数えた値で、モデルの大きさではありません。形と回転は未確認です。',
+		footprint: '設置用のマス目で数えた値で、モデルの大きさではありません。',
 		mount: '見た目は未確認です。',
 		emote: '見た目は未確認です。',
 		house: '事前に必要な条件は未確認です。',
@@ -515,6 +519,9 @@ export const systemsJa: SystemsMessages = {
 	seenOn: { furniture: '家具', rug: '敷物', building_part: '建物の一部', other_item: 'ほかのアイテム', no_item: 'アイテムではないもの' },
 	seenAsTitle: 'ゲームに用意された場面(セットピース)での置かれ方',
 	seenAs: { as_given: 'そのままの向き', quarter_turn: '90度回した向き', same_either_way: 'どちらの向きでも同じ', differs: '異なる大きさ' },
+	turns: { quarter_turns: '90度ずつ回転でき、1回ごとに奥行と幅が入れ替わる', by_wall: '壁と反対の方を向き、回転しない' },
+	footprintOpen: '形と回転は未確認です。',
+	footprintRead: `モデルの見た目にかかわらず、数値の範囲にあるすべてのマスを使います。この内容と回転は、ゲームクライアントから読み取ったもので、ゲーム内では確かめていません。メニューや場所によって回転できないアイテムがあるかは未確認です。`,
 	axesInferred: 'どの数値が奥行・幅・高さにあたるかは推定です。',
 	axesRead: `どの数値が奥行(前方向)・幅(右方向)・高さにあたるかは、ゲームクライアントから読み取ったものです。ゲーム内では確かめていません。`,
 	acquisition: '入手方法',

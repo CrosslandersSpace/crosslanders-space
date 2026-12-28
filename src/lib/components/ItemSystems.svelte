@@ -82,6 +82,7 @@
 		if (system === 'dye') return systems.dye!.some((d) => d.dyeing.value) ? m.notes.dye : null;
 		// Its own facts say all that is open then.
 		if (system === 'placement' && systems.placement?.value?.some((p) => p.surfaceState === 'read_in_client')) return '';
+		if (system === 'footprint') return [m.notes.footprint, footprint?.value?.shape ? m.footprintRead : m.footprintOpen].join(m.space);
 		if (system !== 'offering') return m.notes[system];
 		return systems.offering!.some(
 			(o) => o.recipients.value?.kinds.includes('beacon') || o.cost?.value || o.contribution?.value?.rewards
@@ -139,7 +140,7 @@
 		{#if systems.seenOn}<SeenInSets title={m.seenOnTitle} seen={systems.seenOn} words={m.seenOn} {page} />{/if}
 	{:else if system === 'footprint'}
 		{#if footprint?.value}
-			{#each footprint.value.sizes as s, i (i)}<p>{m.cells(s.depth, s.width, s.height)}</p><SeenAnswers facts={seenSize(i)} {page} />{/each}
+			{#each footprint.value.sizes as s, i (i)}<p>{[m.cells(s.depth, s.width, s.height), ...(s.turns ?? []).map((t) => m.turns[t])].join(' – ')}</p><SeenAnswers facts={seenSize(i)} {page} />{/each}
 			{#if footprint.value.sizes.length > 1}<p class="note">{m.severalValues}</p>{/if}
 		{/if}
 		<p>

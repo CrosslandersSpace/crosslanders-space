@@ -556,7 +556,7 @@ export function project(
 			}),
 			...(own && { systems: own }),
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
-			...links.item(item, knownOfLinks),
+			...links.item(item.id, item, knownOfLinks),
 			...seen(
 				[
 					item.seen_in_game,

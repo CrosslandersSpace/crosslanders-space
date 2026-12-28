@@ -3,6 +3,8 @@ import {
 	AMOUNT_UNITS,
 	ASSET_KINDS,
 	AXIS_BASES,
+	FOOTPRINT_SHAPES,
+	FOOTPRINT_TURNS,
 	HOLDING_SIDES,
 	SUPPORT_MEASURES,
 	EMPTY_CLAIM_STATES,
@@ -163,10 +165,11 @@ export const itemSystems = {
 			cells_basis: nullable(oneOf(['read_from_original'])),
 			axis_basis: nullable(oneOf(AXIS_BASES)),
 			footprints: nullable(
-				list(object({ depth: count, width: count, height: count, config_items: count }))
+				list(object({ depth: count, width: count, height: count, config_items: count, turns: optional(list(oneOf(FOOTPRINT_TURNS))) }))
 			),
-			shape_state: nullable(oneOf(['unknown'])),
-			rotation_state: nullable(oneOf(['unknown'])),
+			shape: optional(nullable(oneOf(FOOTPRINT_SHAPES))),
+			shape_state: nullable(oneOf(['unknown', 'read_in_client'])),
+			rotation_state: nullable(oneOf(['unknown', 'read_in_client'])),
 			/** The last two say whether the number of a turn agrees with the box: a check of the reading, not for readers. */
 			boxes_in_set_pieces: seen([...SEEN_AS, 'turn_agrees', 'turn_contradicts'])
 		})
