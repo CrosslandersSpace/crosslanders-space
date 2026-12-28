@@ -357,6 +357,16 @@ describe('the page of items', () => {
 		const found = (query: string) => readItems(source, readConditions(new URLSearchParams(query)), 'en', { page: 1, release: null });
 		expect(await found('side=ceiling')).toMatchObject({ sides: ['ceiling'], total: 1, ignored: false, conditions: { side: 'ceiling' }, results: [{ ref: { id: '2' } }] });
 		expect(await found('side=wall')).toMatchObject({ total: 2, ignored: true });
+		// A name written wrongly: only that of a thing on this side, and the link keeps the side.
+		const nameOf = (id: string) => placed.texts.find((t) => t.ref.type === 'item' && t.ref.id === id && t.field === 'name' && t.locale === 'en')!.text;
+		const other = placed.entities.find((e) => e.type === 'item' && e.id !== '2')!.id;
+		const [here, elsewhere] = [nameOf('2'), nameOf(other)];
+		const wrong = (name: string) => `q=${encodeURIComponent(`${name.slice(0, -1)}~`)}`;
+		expect(await found(wrong(elsewhere))).toMatchObject({ total: 0, near: [{ text: elsewhere }] });
+		expect(await found(`${wrong(elsewhere)}&side=ceiling`)).toMatchObject({ total: 0, near: [] });
+		expect(await found(`${wrong(here)}&side=ceiling&method=buy`)).toMatchObject({ total: 0, near: [{ text: here }] });
+		const misspelled = await openPage(`/en/items?${wrong(here)}&side=ceiling&method=buy`, { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(source), close: async () => {} } as Reader);
+		expect(elements(misspelled.body, 'a').map((l) => l.attributes.href)).toContain(`/en/items${searchQuery({ text: here, categories: [], method: null, side: 'ceiling' })}#found`);
 		for (const locale of ['en', 'ja'] as const) {
 			const m = MESSAGES[locale];
 			const reader = { read: <T>(ask: (s: PageSource) => Promise<T>) => ask(source), close: async () => {} };

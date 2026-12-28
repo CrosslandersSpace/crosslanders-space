@@ -20,6 +20,8 @@ export type NameQuery = Conditions & {
 	locale: Locale;
 	offset: number;
 	limit: number;
+	/** Only which things are found, with `match` null and `twin` false: much less to look up for a long list of them. */
+	bare?: boolean;
 };
 export type NameHit = {
 	ref: EntityRef & { type: SearchType };
@@ -210,7 +212,7 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, side, locale, offset, limit }: NameQuery) => {
+	const find = ({ text, types, categories: wanted, method, side, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
@@ -240,12 +242,12 @@ export function createNameSearch(
 			total: all.length,
 			hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
 				ref: entry.ref,
-				match: name && { locale: name.locale, text: name.text },
-				twin: visible.get(entry)?.twin ?? false
+				match: bare ? null : name && { locale: name.locale, text: name.text },
+				twin: !bare && (visible.get(entry)?.twin ?? false)
 			}))
 		};
 	};
-	const near = ({ text, types, locale }: NearQuery): NearName[] => {
+	const near = async ({ text, types, ...where }: NearQuery): Promise<NearName[]> => {
 		const rule = nearRule(searchKey(text));
 		if (!rule) return [];
 		// Each thing once, although a recipe has the name of what it makes.
@@ -257,12 +259,12 @@ export function createNameSearch(
 			if (own) things.set(keyOf(ref), own);
 		}
 		const all = [...things].flatMap(([key, own]) => [...own.values()].map((n) => ({ ...n, id: key.slice(key.indexOf('|') + 1) })));
-		return nearest(candidatesIn(all, rule), rule, locale);
+		return nearest(candidatesIn(all, rule), rule, where);
 	};
 	return {
 		release,
 		find: async (query) => find(query),
-		near: async (query) => near(query),
+		near,
 		categories: async () => categories,
 		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s)))
 	};

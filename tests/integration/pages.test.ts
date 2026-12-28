@@ -21,7 +21,7 @@ import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { BETWEEN_WORDS } from '../../src/lib/server/read-model/search.ts';
-import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
+import { RELATIONS, type Held } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
@@ -275,7 +275,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					: [
 							...OBJECTIVE_KINDS.map((goal) => ({ goal })),
 							...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
-							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz'].map((text) => ({ text, way }))),
+							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz', 'raed', 'olad'].map((text) => ({ text, way }))),
 							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }
 						])
 			];
@@ -447,7 +447,7 @@ describe('the filters of the lists', () => {
 				for (const key of marks) seen.set(key.slice(0, key.indexOf(':')), 1);
 				const filters = [
 					...marks.slice(0, 40).map((k) => `kind=${encodeURIComponent(k)}`),
-					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz'].map((q) => `by=${by}&q=${q}`)),
+					...ways.flatMap((by) => ['sample', 'clay', 'reed', 'olda', 'slow', 'n', 'e', '2', 'zzz', 'smaple', 'caly', 'raed', 'hta'].map((q) => `by=${by}&q=${q}`)),
 					...marks.slice(0, 3).map((k) => `kind=${encodeURIComponent(k)}&q=e`),
 					'kind=role:nobody',
 					`q=${'x'.repeat(101)}`
@@ -468,7 +468,11 @@ describe('the filters of the lists', () => {
 			const gone = withdrawn.flatMap((s) => (s.field ? [] : [s.ref.id]));
 			const ids = projection.entities.filter((e) => (e.type === 'item' || e.type === 'character') && !gone.includes(e.id)).map((e) => e.id);
 			const inOrder = (rows: { id: string }[]) => [...rows].sort((a, b) => Number(a.id) - Number(b.id));
-			for (const relation of RELATIONS) expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
+			for (const relation of RELATIONS) {
+				expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
+				const byBoth = (rows: Held[]) => rows.toSorted((a, b) => Number(a.id) - Number(b.id) || Number(a.thing) - Number(b.thing));
+				expect(byBoth(await stored.held(relation, ids)), relation).toEqual(byBoth(await expected.held(relation, ids)));
+			}
 		});
 		await reader.close();
 		return seen;

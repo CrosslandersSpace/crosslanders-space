@@ -23,6 +23,24 @@ describe('G08 homes and building', () => {
 		expect(await found('q=clay&by=material_condition')).toEqual(['Reed hut']);
 		expect(await found('kind=decor_category:seats')).toEqual(['Reed hut']);
 	});
+	it('suggests only names that find something in this list in the same way, and leaves out the marks', async () => {
+		const near = async (query: string) => {
+			const page = await openMain(`/en/guide/living?list=buildings&${query}`);
+			const list = elements(page, 'ul').find((u) => u.attributes['aria-labelledby'] === 'near');
+			if (list) expect(words(page)).toContain(m.search.nearNote);
+			return list ? elements(list, 'a').map((a) => [textOf(a), a.attributes.href]) : [];
+		};
+		const here = '/en/guide/living?list=buildings';
+		expect(await near('q=reed+hta&kind=decor_category:seats')).toEqual([['Reed hut', `${here}&q=Reed+hut&by=name#found`]]);
+		// A person of another list, and a material by the way in which nothing is built with it.
+		expect(await near('q=raed&by=material')).not.toEqual([]);
+		for (const [text] of await near('q=raed&by=material')) expect(await near(`q=${text}&by=material`)).toEqual([]);
+		expect(await near('q=olad')).toEqual([]);
+		expect(await near('q=caly&by=material')).toEqual([]);
+		expect((await near('q=caly&by=material_condition')).length).toBeGreaterThan(0);
+		// Written right, and only not found with this mark.
+		expect(await near('q=hut&kind=decor_category:tables')).toEqual([]);
+	});
 	it('I02V-T: the page of a material leads to what is built with it, and says when it only meets a condition', async () => {
 		for (const locale of ['en', 'ja'] as const) {
 			const { backlinks, buildingConditions } = MESSAGES[locale];

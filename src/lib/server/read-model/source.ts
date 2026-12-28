@@ -21,7 +21,7 @@ import type {
 	WithheldTexts
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
-import type { Holder, OutlineRow, Relation } from './outline.ts';
+import type { Held, Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
 import type { Category, NameSearch } from './search.ts';
@@ -159,6 +159,8 @@ export interface PageSource {
 	outline(list: FilteredList): Promise<OutlineRow[]>;
 	/** The records that name one of these things, or whose condition one of them meets. In any order. */
 	holders(relation: Relation, ids: string[]): Promise<Holder[]>;
+	/** The same for each of the things. `named`: by this record this thing. */
+	held(relation: Relation, ids: string[]): Promise<Held[]>;
 	/** In the order of the export, as everything that has a `position`. */
 	shopOutline(): Promise<ShopOutline[]>;
 	/** Which collections stand in which. In the order of the export. */

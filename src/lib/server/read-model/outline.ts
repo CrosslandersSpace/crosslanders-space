@@ -32,6 +32,7 @@ export const RELATIONS = [
 export type Relation = (typeof RELATIONS)[number];
 /** `named`: the record names one of the things itself. Else one of them only meets a condition of it. */
 export type Holder = { id: string; named: boolean };
+export type Held = Holder & { thing: string };
 
 /** One order for all sources: that of the groups, then of the keys. */
 export const byGroup = (a: Mark, b: Mark) =>
@@ -179,7 +180,7 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 	if (relation === 'building_material')
 		return e.type === 'item' ? (e.systems?.building ?? []).flatMap((b) => inSlots((b.materials?.value ?? []).flat())) : [];
 	if (relation === 'offering_recipient')
-		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).map((t): Named[number] => [t, true])) : [];
+		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).flatMap((t): Named => ('ref' in t && t.ref.type === 'character' ? [[t, true]] : []))) : [];
 	if (relation === 'tournament_reward')
 		return e.type === 'tournament' ? inSlots((e.rewards.value ?? []).flatMap((p) => p.rewards ?? [])) : [];
 	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
@@ -188,8 +189,8 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 		.flatMap((g): Named => [...g.direct.map((t): Named[number] => [t, true]), ...g.candidates.map((t): Named[number] => [t, false])]);
 }
 
-/** Which records name one of these things, from the projection. */
-export function holdersIn(relation: Relation, wanted: string[], { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): Holder[] {
+/** Which records name one of these things, once for each of them, from the projection. */
+export function heldIn(relation: Relation, wanted: string[], { entities, shops }: Pick<WebProjection, 'entities' | 'shops'>): Held[] {
 	const ids = new Set(wanted);
 	const rows: [string, Named][] = relation.startsWith('shop_')
 		? shops.map((s, i) => [
@@ -202,7 +203,10 @@ export function holdersIn(relation: Relation, wanted: string[], { entities, shop
 			])
 		: entities.map((e) => [e.id, namedBy(relation, e)]);
 	return rows.flatMap(([id, named]) => {
-		const hits = named.filter(([t]) => 'ref' in t && ids.has(t.ref.id));
-		return hits.length > 0 ? [{ id, named: hits.some(([, direct]) => direct) }] : [];
+		const hits = new Map<string, boolean>();
+		for (const [t, direct] of named) if ('ref' in t && ids.has(t.ref.id)) hits.set(t.ref.id, direct || (hits.get(t.ref.id) ?? false));
+		return [...hits].map(([thing, direct]) => ({ thing, id, named: direct }));
 	});
 }
+export const holdersIn = (...of: Parameters<typeof heldIn>): Holder[] =>
+	[...Map.groupBy(heldIn(...of), (h) => h.id)].map(([id, all]) => ({ id, named: all.some((h) => h.named) }));

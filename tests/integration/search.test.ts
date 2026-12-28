@@ -1,4 +1,4 @@
-import { SURFACES } from '../../src/lib/contracts/systems.ts';
+import { SURFACES, type Surface } from '../../src/lib/contracts/systems.ts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
@@ -12,8 +12,11 @@ import {
 } from '../../src/lib/contracts/web.ts';
 import { SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
+import { readItems } from '../../src/lib/server/read-model/item-page.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { openPostgresSource } from '../../src/lib/server/read-model/postgres.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
+import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
@@ -202,6 +205,8 @@ describe('the search in the store', () => {
 			const expected = await memory.find(query);
 			found += expected.hits.length;
 			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
+			const bare = { total: expected.total, hits: expected.hits.map(({ ref }) => ({ ref, match: null, twin: false })) };
+			if (query.locale === 'ja') for (const search of [memory, store]) expect(await search.find({ ...query, bare: true }), JSON.stringify(query)).toEqual(bare);
 			const near = await memory.near(query);
 			suggested += near.length;
 			expect(await store.near(query), JSON.stringify(query)).toEqual(near);
@@ -225,11 +230,40 @@ describe('the search in the store', () => {
 		const before = found;
 		for (const side of SURFACES)
 			for (const text of ['', 'l'])
-				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) await same({ ...ALL, side, text, categories: category, method });
+				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) for (const locale of ['en', 'ja'] as const) await same({ ...ALL, side, text, categories: category, method, locale });
 		expect(found).toBeGreaterThan(before);
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });
+	}, 120_000);
+
+	it('suggests for a side only names of things on that side', async () => {
+		const projection = invented(7, 160);
+		await publish(await load(projection, 'a'));
+		const memory = createMemorySource(projection);
+		const store = await openPostgresSource(async () => visitor(db));
+		const near = async (source: PageSource, text: string, locale: Locale, side?: Surface) => {
+			const content = (await readItems(source, { text, categories: [], method: null, ...(side && { side }), tooLong: false, ignored: false }, locale, { page: 1, release: null }))!;
+			expect(content).toMatchObject({ total: 0, results: [], ignored: false });
+			return content.near;
+		};
+		const sides = await store.search.sides();
+		let suggested = 0;
+		let leftOut = 0;
+		for (const text of ['lampligt', 'strazse', 'lánpara', 'lapmada', 'ランブ', 'żółyt'])
+			for (const locale of ['en', 'ja', 'de'] as const) {
+				const anywhere = await near(store, text, locale);
+				for (const side of sides) {
+					const names = await near(store, text, locale, side);
+					expect(names, `${text} ${locale} ${side}`).toEqual(await near(memory, text, locale, side));
+					for (const { text: name } of names)
+						expect((await store.search.find({ ...ALL, types: ['item'], text: name, side, locale })).total, `${name} ${side}`).toBeGreaterThan(0);
+					suggested += names.length;
+					leftOut += anywhere.filter((a) => !names.some((n) => n.text === a.text)).length;
+				}
+			}
+		expect(suggested).toBeGreaterThan(0);
+		expect(leftOut).toBeGreaterThan(0);
 	}, 120_000);
 
 	it('has pages without repeats or gaps', async () => {

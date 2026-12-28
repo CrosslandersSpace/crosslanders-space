@@ -144,7 +144,13 @@ describe('a release', () => {
 		expect(await name()).toEqual(['Another pebble']);
 		const back = ['1', '--channel', 'public', '--generation', '2', '--key', KEY];
 		expect((await command(operator, ['publish', ...back])).out).toContain('release_was_replaced');
-		await done(operator, 'rollback', ...back);
+		// Shown before the key is typed; with the key it goes back without comparing again.
+		const shown = await command(operator, ['rollback', ...back.slice(0, 3)]);
+		expect(shown.code, shown.err).toBe(0);
+		expect(shown.out).toContain('It would show release 1 instead');
+		expect(shown.out).toContain('Nothing was changed.');
+		expect((await list()).channels.public).toEqual({ release: '2', generation: '2' });
+		expect(await done(operator, 'rollback', ...back)).not.toHaveProperty('difference');
 		expect(await name()).not.toEqual(['Another pebble']);
 		expect((await list()).channels).toEqual({ public: { release: '1', generation: '3' }, preview: { release: '2', generation: '2' } });
 	}, 120_000);

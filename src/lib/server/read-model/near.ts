@@ -7,10 +7,17 @@ import type { SearchType } from '../../search-address.ts';
  * the rule in words of the program, `near` in `store-search.ts` the same in SQL); `nearest` then compares letters.
  */
 
-export type NearQuery = { text: string; types: readonly SearchType[]; locale: Locale };
+export type NearQuery = {
+	text: string;
+	types: readonly SearchType[];
+	locale: Locale;
+	/** Which of these things are where the reader looks, like in a list. Without it every name will do. A recipe is asked for by its product. */
+	fits?: (ids: string[]) => Promise<Set<string>>;
+};
 /** A name as it is written, and its language. */
 export type NearName = { locale: Locale; text: string };
-export type Candidate = NearName & { key: string };
+/** `id`: of the thing that has the name. */
+export type Candidate = NearName & { key: string; id: string };
 
 /** How many names are compared letter by letter, and how many are suggested. */
 export const CANDIDATES = 400;
@@ -38,8 +45,8 @@ export function nearRule(key: string) {
 export type NearRule = NonNullable<ReturnType<typeof nearRule>>;
 
 /** `names` can have the same name several times. The order is that of the statement of the store. */
-export function candidatesIn(names: Iterable<Candidate & { id: string }>, { letters, parts, least }: NearRule): Candidate[] {
-	const found: (Candidate & { id: string; shared: number; longer: number })[] = [];
+export function candidatesIn(names: Iterable<Candidate>, { letters, parts, least }: NearRule): Candidate[] {
+	const found: (Candidate & { shared: number; longer: number })[] = [];
 	for (const name of names) {
 		const key = loose(name.key);
 		const shared = parts.reduce((n, { text, weight }) => n + (key.includes(text) ? weight : 0), 0);
@@ -69,24 +76,25 @@ function errorsIn(text: string[], name: string[]): number {
 }
 
 /** Only those with the fewest errors, and of these the ones in the language of the reader, else in English, else in any. */
-export function nearest(candidates: Candidate[], { key, letters, errors }: NearRule, locale: Locale): NearName[] {
+export async function nearest(candidates: Candidate[], { key, letters, errors }: NearRule, { locale, fits }: Pick<NearQuery, 'locale' | 'fits'>): Promise<NearName[]> {
 	// The text is right: something else, like a condition, is why nothing was found.
 	if (candidates.some((c) => c.key.includes(key))) return [];
 	const place = (l: Locale) => (l === locale ? 0 : l === 'en' ? 1 : 2);
-	const near = new Map<string, Candidate & { errors: number }>();
-	let fewest = errors;
+	const near = new Map<string, NearName & { rank: number; ids: string[] }>();
 	for (const c of candidates.toSorted((a, b) => place(a.locale) - place(b.locale))) {
-		if (near.has(c.text)) continue;
+		const known = near.get(c.text);
+		if (known) {
+			known.ids.push(c.id);
+			continue;
+		}
 		const wrong = errorsIn(letters, [...loose(c.key)]);
-		if (wrong > fewest) continue;
-		fewest = wrong;
-		near.set(c.text, { ...c, errors: wrong });
+		if (wrong <= errors) near.set(c.text, { locale: c.locale, text: c.text, rank: 3 * wrong + place(c.locale), ids: [c.id] });
 	}
-	const best = [...near.values()].filter((c) => c.errors === fewest);
-	const language = Math.min(...best.map((c) => place(c.locale)));
-	return best
-		.filter((c) => place(c.locale) === language)
-		.sort((a, b) => [...a.text].length - [...b.text].length)
+	const names = [...near.values()].sort((a, b) => a.rank - b.rank || [...a.text].length - [...b.text].length);
+	const fitting = fits && names.length > 0 ? await fits(names.flatMap((n) => n.ids)) : null;
+	const left = fitting ? names.filter((n) => n.ids.some((id) => fitting.has(id))) : names;
+	return left
+		.filter((n) => n.rank === left[0]!.rank)
 		.slice(0, SUGGESTED)
 		.map(({ locale, text }) => ({ locale, text }));
 }

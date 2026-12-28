@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { categoryWords, sameNameWords } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
@@ -7,6 +6,7 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
+	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -50,17 +50,7 @@
 	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
 {:else if content.total === 0}
 	<p>{m.search.nothing}</p>
-	{#if content.near.length > 0}
-		<h3 id="near">{m.search.near}</h3>
-		<p>{m.search.nearNote}</p>
-		<ul class="links" aria-labelledby="near">
-			{#each content.near as { text, locale } (text)}
-				<li>
-					<a href={nearHref(text)}><span lang={locale}>{text}</span></a> {#if locale !== page.locale}(<span lang={locale}>{LOCALE_NAMES[locale]}</span>){/if}
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<NearNames names={content.near} hrefOf={nearHref} {page} />
 	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
 {:else}
 	<ul class="results">

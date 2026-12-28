@@ -79,7 +79,7 @@ const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text 
  * $10: the side on which the client places it; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
-const FIND = `
+const find = (hits: string) => `
 with ${PUBLISHED},
 candidate as (
 	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, n.locale = $4::text as shown,
@@ -172,7 +172,8 @@ page as (
 )
 select (select id::text from published) as release,
 	(select count(*)::integer from hit) as total,
-	(
+	${hits} as hits`;
+const FIND = find(`(
 		select coalesce(jsonb_agg(jsonb_build_object(
 			'ref', jsonb_build_object('type', p.type, 'id', p.id),
 			-- In the language of the reader stands the name that is shown.
@@ -194,7 +195,13 @@ select (select id::text from published) as release,
 			select n.search_key, n.name from game.search_entry n
 			where n.${OF_RELEASE} and n.locale = $4::text and n.entity_type = p.name_type and n.entity_id = p.name_id
 		) s on true
-	) as hits`;
+	)`);
+/** Without a look at the names of each of them. */
+const FIND_BARE = find(`(
+		select coalesce(jsonb_agg(jsonb_build_object('ref', jsonb_build_object('type', p.type, 'id', p.id), 'match', null, 'twin', false)
+			order by p.place, p.id::numeric, p.type), '[]')
+		from page p
+	)`);
 
 /*
  * candidatesIn of near.ts. $1: how much a name must share with the text. $2: types. $3: how many letters the text has.
@@ -228,7 +235,7 @@ candidate as (
 )
 select (select id::text from published) as release,
 	(
-		select coalesce(jsonb_agg(jsonb_build_object('locale', n.locale, 'text', n.name, 'key', n.search_key)
+		select coalesce(jsonb_agg(jsonb_build_object('id', c.entity_id::text, 'locale', n.locale, 'text', n.name, 'key', n.search_key)
 			order by c.shared desc, c.longer, c.entity_id::text::numeric, array_position($4::text[], c.locale::text)), '[]')
 		from candidate c
 		join game.search_entry n on n.${OF_RELEASE} and n.locale = c.locale and n.entity_type = c.entity_type and n.entity_id = c.entity_id
@@ -259,7 +266,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		release,
 		categories: async () => (await load()).categories,
 		sides: async () => (await load()).sides,
-		async find({ text, types, categories, method, side, locale, offset, limit }) {
+		async find({ text, types, categories, method, side, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -267,7 +274,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
 			const key = searchKey(text);
-			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(FIND, [
+			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(bare ? FIND_BARE : FIND, [
 				key,
 				isUnspaced(key),
 				[...types],
@@ -281,7 +288,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			]);
 			return { total, hits };
 		},
-		async near({ text, types, locale }) {
+		async near({ text, types, ...where }) {
 			const rule = nearRule(searchKey(text));
 			if (!rule) return [];
 			const { names } = await ask<{ release: string | null; names: Candidate[] }>(near(rule.parts.map((p) => p.weight)), [
@@ -291,7 +298,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				[...LOCALES],
 				...rule.parts.map((p) => p.text)
 			]);
-			return nearest(names, rule, locale);
+			return nearest(names, rule, where);
 		}
 	};
 }
