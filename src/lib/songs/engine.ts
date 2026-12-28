@@ -114,6 +114,22 @@ export function levelAt(line: [at: number, level: number][], at: number): number
 
 type Voice = { part: PlayedPart; sources: AudioScheduledSourceNode[]; tail: GainNode };
 const LEVEL = 0.45;
+/** Of the sum of all parts. */
+const MASTER = 0.5;
+/** Where the limit begins to work, and what it never gives out more than. */
+const [BEGINS, MOST] = [0.9, 0.99];
+/** Larger sums give out the same as this one. */
+const WIDEST = 4;
+/** Out of a sum of up to `WIDEST`: the same up to `BEGINS`, then ever less more, without a corner. */
+export function limit(): Float32Array<ArrayBuffer> {
+	// So many that `BEGINS` is close to a point, and between points the line is straight.
+	const half = WIDEST * 320;
+	return Float32Array.from({ length: 2 * half + 1 }, (_, i) => {
+		const sum = ((i - half) / half) * WIDEST;
+		const size = Math.abs(sum);
+		return size <= BEGINS ? sum : Math.sign(sum) * (BEGINS + (MOST - BEGINS) * Math.tanh((size - BEGINS) / (MOST - BEGINS)));
+	});
+}
 
 /** Turns notes into sound. It knows nothing of time beyond the note it is given, so it can also be drawn into a buffer. */
 export class Band {
@@ -130,13 +146,10 @@ export class Band {
 		this.ctx = ctx;
 		this.song = song;
 		this.#out = ctx.createGain();
-		this.#out.gain.value = 0.5;
-		// Only against a sum that no speaker can play. The balance of the parts stays as it is.
-		const stop = ctx.createDynamicsCompressor();
-		stop.threshold.value = -1.5;
-		stop.knee.value = 0;
-		stop.ratio.value = 20;
-		stop.attack.value = 0.002;
+		this.#out.gain.value = MASTER / WIDEST;
+		// Against a sum that no speaker can play. Every other sum goes through as it is.
+		const stop = ctx.createWaveShaper();
+		stop.curve = limit();
 		this.volume = ctx.createGain();
 		this.#out.connect(stop).connect(this.volume).connect(ctx.destination);
 	}

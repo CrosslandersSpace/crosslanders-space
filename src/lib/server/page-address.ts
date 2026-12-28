@@ -42,11 +42,12 @@ const CHOICES: Partial<Record<ViewId, string[]>> = {
 	G02: [],
 	// The step says how much of the story is told.
 	G14: ['article', 'step'],
-	I01V: []
+	I01V: [],
+	C01: []
 };
 
 /** The views that show articles. A page of another one that reads any is not kept, unless they are part of the build. */
-const WITH_ARTICLES: ViewId[] = ['G01', 'G14'];
+const WITH_ARTICLES: ViewId[] = ['G01', 'G14', 'C01'];
 
 /**
  * null: this page has nothing to do with kept ones. So it is for every address with something that is not

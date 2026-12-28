@@ -650,7 +650,10 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			)),
 		songs: async () =>
 			(outlines().songs ??= await list<SongRecord>(
-				`jsonb_build_object('ref', ${refOf('e')}, 'song', e.payload -> 'song', 'acquisition', e.payload -> 'acquisition')`,
+				`jsonb_build_object('ref', ${refOf('e')}, 'song', e.payload -> 'song', 'acquisition', e.payload -> 'acquisition', 'names', coalesce((
+					select jsonb_agg(distinct n.name) from game.search_entry n
+					where n.release_id = e.release_id and n.entity_type = e.entity_type and n.entity_id = e.entity_id
+				), '[]'))`,
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item' and jsonb_typeof(e.payload -> 'song') = 'object'`
 			)),
