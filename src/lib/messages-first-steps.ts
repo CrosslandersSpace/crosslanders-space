@@ -36,7 +36,7 @@ export const firstStepsEn = {
 	sureOrder: 'The order is the one that the game’s guidance suggests. The beginning comes from another list, which has some of the quests in another order:',
 	sureNoOrder: 'The order is the one that the game’s guidance suggests:',
 	sureAccept: 'When a quest can be accepted is not confirmed. You may be offered them in another order.',
-	sureOpens: 'What opens around a quest is a candidate: the quest lists it, but nothing shows that the quest gives it.'
+	sureOpens: 'What opens around a quest is not certain: the quest lists it, but nothing shows that the quest gives it.'
 };
 export const firstStepsJa: typeof firstStepsEn = {
 	title: '次にすること',
@@ -72,5 +72,5 @@ export const firstStepsJa: typeof firstStepsEn = {
 	sureOrder: '並びは、ゲームの案内がすすめる順です。はじめの部分は別の一覧によります。その一覧とは順が違うクエストもあります:',
 	sureNoOrder: '並びは、ゲームの案内がすすめる順です:',
 	sureAccept: 'クエストをいつ受けられるかは未確認です。ゲームでは、別の順で受けることもありえます。',
-	sureOpens: 'クエストのころに開くものは推定です。クエストに名前がありますが、そのクエストで開くという記載はありません。'
+	sureOpens: 'クエストのころに開くものは、確かではありません。クエストに名前がありますが、そのクエストで開くという記載はありません。'
 };
