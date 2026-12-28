@@ -197,9 +197,9 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		else expect(response.headers.has('etag'), path).toBe(false);
 		// What the policy forbids would be missing on the page.
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
-		expect(scripts.length, path).toBe(/data-(records|boards|waystation)=/.test(html) ? 1 : 0);
+		expect(scripts.length, path).toBe(/data-waystation=/.test(html) ? 2 : /data-(records|boards)=/.test(html) ? 1 : 0);
 		for (const script of scripts) expect(script, path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
-		expect(html.replace(scripts[0] ?? '', ''), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
+		expect(scripts.reduce((rest, script) => rest.replace(script, ''), html), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
 		const all = html + JSON.stringify([...response.headers].filter(([name]) => name !== 'keep-alive'));
 		expect(all, path).not.toMatch(/int_|\bInt[A-Z]|unlock_secret|TEMP/);
