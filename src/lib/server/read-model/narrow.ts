@@ -57,7 +57,9 @@ const OTHER: Partial<Record<FilteredList, Partial<Record<Way, Relation>>>> = {
 	tournaments: { reward: 'tournament_reward', reward_condition: 'tournament_reward' }
 };
 const by = (list: FilteredList, way: Way) => ({ ...BY[way], relation: OTHER[list]?.[way] ?? BY[way].relation });
-const NAMES_OF: Record<Exclude<FilteredList, 'tutorials'>, SearchType> = {
+/** Lists that are narrowed by marks alone. */
+type Nameless = 'tutorials' | 'events';
+const NAMES_OF: Record<Exclude<FilteredList, Nameless>, SearchType> = {
 	recipes: 'recipe',
 	people: 'character',
 	errands: 'quest',
@@ -80,7 +82,7 @@ const FOREIGN = 20;
 const isNameless = (k: Mark) => ('name' in k && k.name.state === 'no_text') || ('word' in k && k.word === NO_TEXT);
 
 /** What the text finds: a set of IDs in the order to be shown. */
-async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
+async function findText(source: PageSource, list: Exclude<FilteredList, Nameless>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
 	const { type, relation, named } = by(list, way);
 	const types = [relation ? type : NAMES_OF[list]];
 	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS, bare: relation !== null });
@@ -116,7 +118,7 @@ export async function narrow(
 	const text = way ? read.text : '';
 	const tooLong = way !== null && read.tooLong;
 	const active = text !== '' || chosen.length > 0;
-	const found = text === '' || tooLong || way === null || list === 'tutorials' ? null : await findText(source, list, way, text, locale, all);
+	const found = text === '' || tooLong || way === null || list === 'tutorials' || list === 'events' ? null : await findText(source, list, way, text, locale, all);
 
 	const byId = new Map(all.map((r) => [r.id, r]));
 	const inOrder = tooLong ? [] : found ? found.ids.flatMap((id) => byId.get(id) ?? []) : all;

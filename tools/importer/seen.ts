@@ -1,12 +1,15 @@
 /** What was seen in the running game: from the answers of the export to those of the pages. Every field is written out here. */
-import type { SeenAnswer, SeenFact, SeenInGame, SeenValue } from '../../src/lib/contracts/seen.ts';
+import type { InferredFact, SeenAnswer, SeenFact, SeenInGame, SeenValue } from '../../src/lib/contracts/seen.ts';
 import type { EntityType, LabelRef } from '../../src/lib/contracts/web.ts';
 import type { Resolver } from './claims.ts';
 import { Rejected } from './problems.ts';
-import { QUESTIONS, type SeenSource } from './seen-source.ts';
+import { LIMIT_MEANINGS } from '../../src/lib/contracts/recorded.ts';
+import { QUESTIONS, type InferredSource, type SeenSource } from './seen-source.ts';
 
 /** The datasets whose records can have answers. */
 export const SEEN_DATASETS = ['items', 'quests', 'recipes', 'collections', 'resources', 'landmarks', 'progressions', 'tournaments', 'offerings', 'guild_roles'] as const;
+
+const SEEN_TYPES: EntityType[] = ['item', 'quest', 'recipe', 'collection', 'landmark', 'progression', 'tournament', 'guild_role'];
 
 /** What each question can name beside its own record. */
 const THINGS: Partial<Record<SeenSource['what'], EntityType[]>> = {
@@ -45,7 +48,7 @@ const PARTS = new Set<SeenSource['what']>([
 ]);
 
 /** `forReaders`: whether words may be shown as they are. */
-export function seenReader({ target, problems }: Resolver, forReaders: (words: string) => boolean) {
+export function seenReader({ target, typeOf, problems }: Resolver, forReaders: (words: string) => boolean) {
 	const read = (entries: SeenSource[], { where: record, own, settings, text }: Context): SeenFact[] => {
 		const where = `${record}.seen_in_game[]`;
 		const wrong = () => new Rejected('value_contradicts_its_state', where);
@@ -124,5 +127,20 @@ export function seenReader({ target, problems }: Resolver, forReaders: (words: s
 		const all = lists.flatMap(([entries, context]) => (entries ? read(entries, context) : []));
 		return all.length > 0 ? { seenInGame: all } : {};
 	};
-	return seen;
+	/** Only answers that stand by themselves: nothing says which part, level or thing of this record another one would be about. */
+	const inferred = (entries: InferredSource | undefined, where: string): Pick<SeenInGame, 'inferredFromGame'> => {
+		const facts = (entries ?? []).flatMap(({ what: asked, value, meaning, seen_of_id: of }): InferredFact[] => {
+			const limit = LIMIT_MEANINGS.find((known) => known === meaning);
+			const question = Object.hasOwn(QUESTIONS, asked) ? QUESTIONS[asked as SeenSource['what']] : null;
+			const alone = question && !question.entry && !question.of && !question.level && !question.text;
+			const what = asked === 'value' && limit ? limit : alone && meaning === null ? (asked as SeenSource['what']) : null;
+			if (what === null || (typeof value !== 'boolean' && typeof value !== 'number') || (limit && typeof value !== 'number')) {
+				problems.warn('inference_not_shown', `${where}.inferred_from_game[]`);
+				return [];
+			}
+			return [{ what, value, seenOf: of === null || typeOf(of) === undefined ? null : target('resolved', of, where, ...SEEN_TYPES) }];
+		});
+		return facts.length > 0 ? { inferredFromGame: facts } : {};
+	};
+	return Object.assign(seen, { inferred });
 }

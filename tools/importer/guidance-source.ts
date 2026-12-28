@@ -4,8 +4,8 @@ import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, thing } from './claim-source.ts';
-import { landmarkFacts, tournamentActivity, tutorialActivity } from './recorded-source.ts';
-import { seenInGame } from './seen-source.ts';
+import { announcementActivity, landmarkFacts, scenario, tournamentActivity, tutorialActivity } from './recorded-source.ts';
+import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { entry } from './systems-source.ts';
 
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
@@ -28,6 +28,7 @@ export const guidanceDatasets = {
 		name,
 		templates,
 		...landmarkFacts,
+		inferred_from_game: inferredFromGame,
 		seen_in_game: seenInGame('discovered_by', 'is_there'),
 		states: object({ location: notRead, discovery: notRead, facilities: notRead })
 	}),
@@ -58,6 +59,7 @@ export const guidanceDatasets = {
 			)
 		}),
 		activity: tournamentActivity,
+		inferred_from_game: inferredFromGame,
 		seen_in_game: seenInGame('awarded_quantity'),
 		same_title: list(object({ tournament_id: id, differs_in: list(oneOf(DIFFERENCES)) })),
 		templates,
@@ -101,6 +103,8 @@ export const guidanceDatasets = {
 		regions: optional(claimed({ values: nothingYet })),
 		period: optional(claimed({ start: nothingYet, end: nothingYet })),
 		source: optional(claimed({ source_kind: nullable(oneOf(['client_definition'])) })),
+		activity: announcementActivity,
+		scenario,
 		templates,
 		states: object({
 			origin: oneOf(['client_definition']),

@@ -91,6 +91,10 @@ export type WebAnnouncement = {
 	region: 'not_given' | 'not_read';
 	period: 'not_given' | 'not_read';
 	currentlyShown: 'not_given';
+	/** What it says about an event. null: the export does not count it as one. Absent: it has no such field. */
+	activity?: Activity | null;
+	/** `true`: settings of an activity are likely its own, going by their names. */
+	scenario?: Claim<true> | null;
 };
 
 export type GuidanceEntity = WebLandmark | WebTournament | WebTutorial | WebAnnouncement;

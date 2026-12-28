@@ -70,6 +70,7 @@ export const filterEn = {
 		quest_kind: 'Kind of quest',
 		goal: 'Kind of objective',
 		input: 'Text for this way to play',
+		event_part: 'What its text says something about',
 		emote_kind: 'Stated in the game files'
 	},
 	roles: { gifts: 'Preferences for gifts', levels: 'Friendship levels', quests: 'Gives quests', shop: 'Is a merchant' },
@@ -143,6 +144,7 @@ export const filterJa: typeof filterEn = {
 		quest_kind: 'クエストの種類',
 		goal: '目標の種類',
 		input: '操作方法ごとの文面',
+		event_part: '文章に記載のある内容',
 		emote_kind: 'ゲームデータにある設定'
 	},
 	roles: { gifts: 'ギフトの好み', levels: '友情レベル', quests: 'クエストを依頼する', shop: '商人' },

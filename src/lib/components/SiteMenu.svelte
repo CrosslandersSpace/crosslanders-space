@@ -11,6 +11,8 @@
 <details class="menu">
 	<summary>{m.waystation.menu}</summary>
 	<div>
+		<!-- Where a place fills a small window, the header has no room for the field itself. -->
+		<a class="find" href={resolve('/[locale]/search', { locale })}>{m.search.site}</a>
 		{#each AXES as axis (axis)}
 			<nav aria-labelledby="menu-{axis}">
 				<p id="menu-{axis}">{m.axes[axis]}</p>

@@ -24,10 +24,11 @@ describe('the views', () => {
 			const { content, sections } = await read(id, list);
 			return [content?.kind === 'section' ? content.section : content?.kind, sections.map((s) => [s.key, s.count])];
 		};
-		expect(await shown('G10')).toEqual(['records', [[null, null], ['tournaments', 2]]]);
-		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', [[null, null], ['tournaments', 2]]]);
-		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['mounts', 1]]]);
-		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1]]]);
+		const activities = [[null, null], ['events', 1], ['shared_goals', 2], ['bounties', 1], ['tournaments', 2]];
+		expect(await shown('G10')).toEqual(['records', activities]);
+		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', activities]);
+		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['signs', 2], ['mounts', 1]]]);
+		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1], ['controls', 2], ['settings', 2]]]);
 		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
 		expect((await read('G11', 'tournaments')).content).toBeNull();
 		expect((await read('G13', null, 2)).content).toBeNull();
@@ -35,6 +36,8 @@ describe('the views', () => {
 	it('have a page for each record, under the address of its own view only', async () => {
 		for (const [type, id, path] of [
 			['tournament', '16', 'guide/activities'],
+			['shared_goal', '61', 'guide/activities'],
+			['bounty', '63', 'guide/activities'],
 			['landmark', '15', 'guide/explore'],
 			['tutorial', '18', 'guide/help'],
 			['announcement', '19', 'guide/news']

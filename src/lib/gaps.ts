@@ -42,7 +42,7 @@ export function textsShown(record: GuidanceEntity | (Pick<WebEntity, 'id'> & { t
 			[record, 'description'],
 			...(listed ? [] : [...(page.wordOf(record)?.ours ? [[record, 'title'] as Which] : []), [record, 'button'] as Which])
 		];
-	if (record.type === 'tournament') return listed ? [] : [[record, 'description']];
+	if (record.type === 'tournament' || record.type === 'shared_goal' || record.type === 'bounty') return listed ? [] : [[record, 'description']];
 	if (record.type === 'tutorial')
 		return (record.texts.value ?? []).flatMap(({ messages }) =>
 			messages.flatMap(({ position, inputs }) =>

@@ -103,7 +103,18 @@ export const CLAIM_REASONS = [
 	'no_dye_names_the_unlock_item',
 	'tool_step_lists_no_lower_step',
 	'needed_tool_is_in_the_object_class',
+	'object_activity_is_sent_by_the_server',
 	'station_recipe_list_not_in_client_config',
+	'target_number_not_marked',
+	'shown_target_is_sent_by_the_server',
+	'time_of_overall_limit_not_known',
+	'client_shows_the_entry_quantity',
+	'sign_linked_by_name',
+	'announcement_linked_by_name',
+	'no_name_for_players',
+	'person_and_spirit_both_stated',
+	'no_default_key',
+	'option_without_text_key',
 	'quest_lists_the_unlock_not_said_to_give_it',
 	'opener_not_in_client_config'
 ] as const;

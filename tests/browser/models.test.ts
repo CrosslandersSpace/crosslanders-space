@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
 import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
-import { lit, toneOf } from '../../src/viewer/light.ts';
+import { lit, SHADE } from '../../src/viewer/light.ts';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
@@ -44,6 +45,8 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 	/** The picture as it stands on the screen. */
 	const seen = async (tab: Tab) => {
 		const clip = await tab.run<{ x: number; y: number; width: number; height: number }>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height }))(${CANVAS}.getBoundingClientRect()))`);
+		// The finer drawing comes when nothing has moved for a moment.
+		await tab.until(`'still' in ${CANVAS}.dataset`);
 		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
 	};
@@ -164,34 +167,56 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
-	it('has the light of the pictures of the items', { timeout: PATIENCE }, async () => {
+	it('has the two tones that were measured in the drawings of the game, and shadows', { timeout: PATIENCE }, async () => {
 		const colour = [77, 97, 145] as const;
-		const { bytes, box } = model([{ least: [-0.5, 0, -0.5], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[...colour]])]);
-		const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
-		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
-		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
-		await show(tab);
-		const drawn = await tab.run<string[]>(`(async () => {
-			const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab)}'), (c) => c.charCodeAt(0))]));
-			const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
-			place.drawImage(picture, 0, 0);
-			const { data } = place.getImageData(0, 0, picture.width, picture.height);
-			const many = {};
-			for (let i = 0; i < data.length; i += 4) { const c = data.slice(i, i + 3).join(); many[c] = (many[c] ?? 0) + 1; }
-			return Object.keys(many).filter((c) => many[c] > 200);
-		})()`);
-		const [turn, lift] = [START.turn, START.lift].map((a) => (a * Math.PI) / 180) as [number, number];
-		// The faces that are seen from the start: front, right and top, as the camera has them.
-		const seenAs = ([x, y, z]: [number, number, number]) => {
-			const across = x * Math.sin(turn) + z * Math.cos(turn);
-			return [x * Math.cos(turn) - z * Math.sin(turn), y * Math.cos(lift) - across * Math.sin(lift), y * Math.sin(lift) + across * Math.cos(lift)] as const;
+		const block = (least: Block['least'], most: Block['most']): Block => ({ least, most, material: 0, colour: 0 });
+		/** The colours that are drawn in more than some points of the picture. */
+		const drawn = async (blocks: Block[]) => {
+			const { bytes, box } = model(blocks, [strip([[...colour]])]);
+			const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			await show(tab);
+			const { size, ...many } = await tab.run<{ [colour: string]: number } & { size: [number, number] }>(`(async () => {
+				const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab)}'), (c) => c.charCodeAt(0))]));
+				const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+				place.drawImage(picture, 0, 0);
+				const { data } = place.getImageData(0, 0, picture.width, picture.height);
+				const many = {};
+				for (let i = 0; i < data.length; i += 4) { const c = data.slice(i, i + 3).join(); many[c] = (many[c] ?? 0) + 1; }
+				return { ...many, size: [picture.width, picture.height] };
+			})()`);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			const like = (wanted: number[]) => Object.entries(many).reduce((sum, [c, points]) => sum + (c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2) ? points : 0), 0);
+			const sunny = colour.map((c) => lit(c / 255) * 255);
+			return { size, sunny: like(sunny), shady: like(sunny.map((c, i) => c * SHADE[i]!)) };
 		};
-		for (const face of [[0, 0, 1], [Math.sign(turn), 0, 0], [0, 1, 0]] as [number, number, number][]) {
-			const wanted = colour.map((c) => lit(c / 255, toneOf(seenAs(face))) * 255);
-			const near = drawn.some((c) => c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2));
-			expect([face, wanted.map(Math.round), near ? 'drawn' : drawn]).toEqual([face, wanted.map(Math.round), 'drawn']);
+		// From the start its front and its top are in the sun, and its right side is not.
+		const cube = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5])]);
+		// Each face has its whole area in its one tone, but for the lines, which take at most 1.6 points along each edge.
+		const camera = new PerspectiveCamera(30, cube.size[0] / cube.size[1]);
+		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+		const away = Math.sqrt(0.75) / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
+		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away);
+		camera.lookAt(0, 0, 0);
+		camera.updateMatrixWorld();
+		const face = (...corners: [number, number, number][]) => {
+			const on = corners.map((c) => new Vector3(...c).multiplyScalar(0.5).project(camera)).map(({ x, y }) => [(x * cube.size[0]) / 2, (y * cube.size[1]) / 2] as const);
+			const next = (i: number) => on[(i + 1) % on.length]!;
+			return { area: Math.abs(on.reduce((sum, [x, y], i) => sum + x * next(i)[1] - next(i)[0] * y, 0)) / 2, edge: on.reduce((sum, [x, y], i) => sum + Math.hypot(next(i)[0] - x, next(i)[1] - y), 0) };
+		};
+		const front = face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]);
+		const top = face([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]);
+		const right = face([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]);
+		for (const [points, area, edge] of [[cube.sunny, front.area + top.area, front.edge + top.edge], [cube.shady, right.area, right.edge]] as const) {
+			expect(points).toBeLessThan(area);
+			expect(points).toBeGreaterThan(area - 1.6 * edge);
 		}
-		await tab.close();
+		// The same block with a roof over it: the shadow of the roof takes a part of the sun away.
+		const roofed = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), block([-0.8, 1.4, -0.8], [0.8, 1.45, 0.8])]);
+		expect(roofed.sunny).toBeGreaterThan(0);
+		expect(roofed.sunny).toBeLessThan(cube.sunny * 0.8);
 	});
 
 	it('offers the forms of a plant by name', { timeout: PATIENCE }, async () => {
@@ -209,6 +234,18 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.run(`((s) => { s.value = '1'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place=form]'))`);
 		for (let tries = 0; tries < 50 && (await seen(tab)) === first; tries++);
 		expect(await seen(tab)).not.toBe(first);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('has one choice for all materials that take the same dye', { timeout: PATIENCE }, async () => {
+		const { bytes, box } = model([{ least: [-0.5, 0, 0], most: [0, 1, 0.5], material: 0, colour: 0 }, { least: [0, 0, 0], most: [0.5, 1, 0.5], material: 1, colour: 0 }], [strip([[90, 150, 80]]), strip([[90, 150, 80]])]);
+		const places = [0, 1].map((material) => ({ place: 'item' as const, material, dyes: ['7'] }));
+		const shown: Shown = { id: '2', name: 'Blocks', models: [{ path: '/invented/blocks', bytes: 1, places, skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 7: { name: 'Blue', path: '/invented/blue', pattern: null, accent: false } }, person: null };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/blocks': Buffer.from(bytes).toString('base64'), '/invented/blue': Buffer.from(strip([[60, 90, 170]])).toString('base64') };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		expect(await tab.run(`[...document.querySelectorAll('[data-part=places] select')].map((s) => s.dataset.place)`)).toEqual(['item']);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
