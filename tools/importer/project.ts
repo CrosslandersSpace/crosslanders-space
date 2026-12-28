@@ -25,9 +25,12 @@ import type {
 	WebProjection,
 	WebShop
 } from '../../src/lib/contracts/web.ts';
+import type { DialogueTextSource } from './dialogue-source.ts';
+import { projectDialogues } from './dialogue.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
 import { itemLinksReader } from './item-links.ts';
+import { openingsReader } from './openings.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
 import { hasFormat, nameOfOne, showGaps, wordsOf } from './names.ts';
@@ -118,7 +121,8 @@ export function withheldKeys(texts: Map<Locale, SourceText[]>) {
 	return { internalKeys, unfinishedKeys };
 }
 export const hasUnfinishedMarker = (text: string) =>
-	text.includes('[TEMP]') ||
+	/\[TEMP\]/i.test(text) ||
+	/^\s*(?:TEMP\s+-\s|\[DELETE\]\s*$)/.test(text) ||
 	/^\s*TEMP(?: FOR [0-9][0-9.]*)?\s*$/.test(text) ||
 	/(?<![\p{L}\p{N}])TEMP PLACEHOLDER(?![\p{L}\p{N}])/u.test(text);
 
@@ -160,6 +164,8 @@ const PHRASES: Record<string, RegExp> = {
 const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
 	dataset === 'speakers' && field === 'text'
 		? `speakers|${id}`
+		: dataset === 'features' && field === 'name'
+			? `features|${id}`
 		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
 			? `state|${key}`
 			: key !== null && Object.hasOwn(PHRASES, dataset) && PHRASES[dataset]!.test(field)
@@ -175,7 +181,8 @@ type TextTarget = { ref: EntityRef; part: TextRow['part'] };
 export function project(
 	source: Source,
 	texts: Map<Locale, SourceText[]>,
-	problems: Problems
+	problems: Problems,
+	dialogueTexts: Map<Locale, DialogueTextSource[]> = new Map()
 ): {
 	projection: Omit<WebProjection, 'release'>;
 	/** Localization keys that are unfinished in all languages. */
@@ -254,6 +261,8 @@ export function project(
 	};
 
 	const refs = namedReader(byIdState, problems, (speaker) => wordRef(`speakers|${speaker}`));
+
+	const dialogue = projectDialogues(source.quests, refs.speaker, (speaker) => wordRef(`speakers|${speaker}`));
 
 	const linked = ({
 		reference_state: state,
@@ -505,6 +514,12 @@ export function project(
 	const links = itemLinksReader(resolver);
 	const knownOfLinks = { sources: fieldOf(source.items, 'sources'), uses: fieldOf(source.items, 'uses') };
 	const knowsStations = fieldOf(source.recipes, 'stations');
+	// Which one it is stays known without a name: the same feature can stand at a level, in a quest and at a thing.
+	const openings = openingsReader(resolver, (key) => {
+		const name = wordRef(`features|${key}`);
+		return name.state === 'resolved' ? name : { state: 'no_text', label: numberOf(`features|${key}`) };
+	});
+	const knowsGates = { item: fieldOf(source.items, 'opened_by'), character: fieldOf(source.characters, 'opened_by') };
 	const details = projectDetails(resolver, (key) => wordRef(`state|${key}`));
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
@@ -593,6 +608,7 @@ export function project(
 			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item.id, item, knownOfLinks),
 			...seen.inferred(item.inferred_from_game, 'items[]'),
+			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
 			...seen(
 				[
 					item.seen_in_game,
@@ -650,7 +666,8 @@ export function project(
 						(p.character_ref !== undefined || character.progressions.includes(p.name))
 				)
 				.map((p) => progressionTarget(p.name, 'progressions[].character_ref')),
-			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) })
+			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) }),
+			...later('openedBy', knowsGates.character, character.opened_by, openings.gates)
 		});
 	}
 
@@ -771,6 +788,7 @@ export function project(
 					})),
 			...(quest.speaker_refs && { speakers: refs.speakers(quest.speaker_refs) ?? [] }),
 			...details.quest(quest),
+			...(quest.unlocks !== undefined && { opens: quest.unlocks && openings.quest(quest.unlocks) }),
 			...later('memberGate', hasMemberGate, quest.member_gate, recorded.memberGate),
 			...later('specialActivity', hasEvent, quest.event, (own) => recorded.specialActivity(own, (id) => festivalIds.has(id))),
 			...(quest.guide_steps !== undefined && { guideSteps: guideSteps(quest) ?? null }),
@@ -835,9 +853,10 @@ export function project(
 				level: l.level,
 				points: quantity(l.points),
 				rewards: l.reward_table === null ? null : rewards(l.reward_table, 'progressions[].levels[]'),
-				unlocks: (l.unlock_refs ?? []).map((u) =>
-					stated(u.reference_state, u.item_id, 'progressions[].levels[].unlock_refs[]', 'item')
-				),
+				unlocks: (l.unlock_refs ?? []).map((u) => {
+					const where = 'progressions[].levels[].unlock_refs[]';
+					return openings.unlock(stated(u.reference_state, u.item_id, where, 'item'), u.feature, where);
+				}),
 				quests: (l.quest_refs ?? []).map((q) =>
 					stated(q.reference_state, q.quest_id, 'progressions[].levels[].quest_refs[]', 'quest')
 				)
@@ -889,6 +908,13 @@ export function project(
 			costs: o.costs.map((c) => slot(c, 'shops[].stock[].costs[]'))
 		}))
 	}));
+
+	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
+	const withheldTexts: Record<string, number> = {};
+	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
+
+	// Before the texts: the words for the speakers are labels.
+	const told = dialogue(source.dialogues, dialogueTexts, { internalKeys, unfinishedKeys }, withhold, problems);
 
 	// Texts: internal keys are replaced by the public owner, or the text is withheld.
 	const owners = new Map<string, TextTarget[]>();
@@ -945,8 +971,6 @@ export function project(
 	);
 	for (const e of entities) if (e.type === 'quest' && calendars.has(e.id)) e.calendarGuidance = calendars.get(e.id)!;
 
-	const { internalKeys, unfinishedKeys } = withheldKeys(texts);
-
 	const textStates: TextStateRow[] = [];
 	const labels: LabelRow[] = [...literals].flatMap(([label, text]) => [...texts.keys()].map((locale) => ({ label, locale, text })));
 	const labelled = new Set<string>();
@@ -957,8 +981,6 @@ export function project(
 	/** Things with a name that is unfinished or internal in at least one language. That we cannot read one is no such reason. */
 	const namesWithheld = new Set<string>();
 	const withheldFields: (TextTarget & { field: TextField })[] = [];
-	const withheldTexts: Record<string, number> = {};
-	const withhold = (reason: string) => (withheldTexts[reason] = (withheldTexts[reason] ?? 0) + 1);
 	/** Names of progressions so far, by ID and language; null: withheld. */
 	const named = new Map<string, string | null>();
 	for (const [locale, list] of texts)
@@ -972,7 +994,7 @@ export function project(
 				withhold('glossary_has_no_public_id');
 				continue;
 			}
-			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers';
+			const isName = t.field === 'name' || questKind !== null || (t.dataset === 'progression_levels' && t.field === 'title') || t.dataset === 'speakers' || t.dataset === 'features';
 			const plain = plainText(t.text, locale);
 			// In a text of an item too, what the game fills in is shown as a gap: it is a word for many, without a template of its own.
 			const isPhrase = looseText(t)?.startsWith('phrase|') ?? false;
@@ -1086,13 +1108,14 @@ export function project(
 		for (const l of p.levels) if (l.reward_table !== null) unused.delete(l.reward_table);
 
 	return {
-		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates },
+		projection: { entities, shops, texts: rows, templates, labels, kinds, textStates, dialogues: told.dialogues, dialogueTexts: told.texts },
 		unfinishedKeys: unfinishedKeys.size,
 		internalKeys: internalKeys.size,
 		withheldTexts,
 		withheldRecords: {
 			glossary: source.glossary.length,
 			progressions: progressionsWithoutId,
+			dialogues_without_a_text: told.withoutText,
 			reward_tables_without_a_public_owner: unused.size
 		}
 	};

@@ -10,7 +10,7 @@ import { Rejected, type Problems } from './problems.ts';
 const TYPES = ['character', 'item', 'quest'] as const;
 const DATASET = { character: 'characters', item: 'items', quest: 'quests' } as const;
 
-const fields = {
+export const namedRefFields = {
 	/** null: nothing is known about it. */
 	type: nullable(oneOf(TYPES)),
 	/** `not_recorded` is not among them: it holds the package. */
@@ -19,7 +19,7 @@ const fields = {
 	/** Which one it is, if no language has a name for it. */
 	target_ref: optional(object({ dataset: key, id }))
 };
-const namedRef = object(fields);
+const namedRef = object(namedRefFields);
 export type NamedRef = ReturnType<typeof namedRef>;
 
 /** null in the place of a list: the export was made without reading it, which is not the same as an empty list. */
@@ -36,12 +36,12 @@ export const giverRef = optional(nullable(namedRef));
 export const namedRefs = optional(read(list(namedRef)));
 /** `labels`: the texts of the game that name the speaker in the dialogue, each with whether it is the name of the record. */
 const speakerRef = object({
-	...fields,
+	...namedRefFields,
 	labels: optional(list(object({ ref: object({ dataset: oneOf(['speakers']), id: key, field: oneOf(['text']) }), same_key_as_name: flag })))
 });
 type SpeakerRef = ReturnType<typeof speakerRef>;
 export const speakerRefs = optional(read(list(speakerRef)));
-export const targetRefs = optional(read(list(object({ ...fields, slot: oneOf(['character', 'target']), relation: oneOf(['is', 'one_of']) }))));
+export const targetRefs = optional(read(list(object({ ...namedRefFields, slot: oneOf(['character', 'target']), relation: oneOf(['is', 'one_of']) }))));
 type TargetRefs = ReturnType<typeof targetRefs>;
 
 type ById = (state: 'resolved' | 'unavailable' | 'unresolved', id: number | null, named: boolean, where: string, ...allowed: EntityType[]) => Target;
@@ -86,6 +86,8 @@ export function namedReader(byId: ById, problems: Problems, wordOf: (speaker: st
 			if (needed && later.state === 'resolved' && later.ref.type === 'quest' && !needed.some((n) => same(n, later))) problems.hold('references_disagree', where);
 			return later;
 		},
+		/** Whom a line of a dialogue is by. */
+		speaker: (ref: NamedRef): Target => target(ref, 'dialogues[].speakers[]', 'character', 'item'),
 		/** Each once; one that is not known stays an entry of its own. */
 		speakers: (refs: SpeakerRef[] | undefined) => {
 			const where = 'quests[].speaker_refs[]';

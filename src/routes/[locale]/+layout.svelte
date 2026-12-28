@@ -6,6 +6,7 @@
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { viewById } from '../../lib/contracts/views.ts';
 	import { messagesFor } from '../../lib/messages.ts';
+	import { TEST_SITE } from '../../lib/test-site/mode.ts';
 	import { readText } from '../../lib/search-address.ts';
 	import type { LayoutProps } from './$types';
 
@@ -27,7 +28,7 @@
 		<a href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
 		<a href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
-		<p>{m.unofficial}</p>
+		{#if !TEST_SITE}<p>{m.unofficial}</p>{/if}
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
 		<nav aria-label={m.language}>
 		<details>
@@ -42,6 +43,8 @@
 								? resolve('/[locale]/search', { locale })
 								: page.route.id === '/[locale]/rights'
 									? resolve('/[locale]/rights', { locale })
+								: page.route.id === '/[locale]/dialogue/[quest]'
+									? resolve('/[locale]/dialogue/[quest]', { locale, quest: page.params.quest! })
 								: path
 									? resolve('/[locale]/[...path]', { locale, path })
 									: resolve('/[locale]', { locale })) + page.url.search}

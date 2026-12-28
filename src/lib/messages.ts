@@ -8,8 +8,10 @@ import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
+import { openingsEn, openingsJa } from './messages-openings.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
+import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { questsEn, questsJa } from './messages-quests.ts';
@@ -64,8 +66,10 @@ const en = {
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
+	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	listed: listedEn,
+	openings: openingsEn,
 	lore: loreEn,
 	details: detailsEn,
 	recorded: recordedEn,
@@ -442,8 +446,10 @@ const ja: Messages = {
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
+	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	listed: listedJa,
+	openings: openingsJa,
 	lore: loreJa,
 	details: detailsJa,
 	recorded: recordedJa,

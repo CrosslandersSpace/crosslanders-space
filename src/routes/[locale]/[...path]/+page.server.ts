@@ -3,12 +3,14 @@ import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
-import { readMapPlace, readQuestConditions } from '../../../lib/quest-address.ts';
+import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace } from '../../../lib/search-address.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
+import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
+import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/read.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
@@ -23,11 +25,13 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const { view, entityId } = found;
 	const map = view.id === 'G02' ? readMapPlace(url.searchParams) : undefined;
 	if (map === null || (map && place.page !== 1)) error(404);
+	const opens = view.id === 'G02' ? readOpeningsPlace(url.searchParams) : undefined;
+	if (opens === null || (opens && (map || place.page !== 1))) error(404);
 	const guide = view.id === 'G01' ? readGuidePlace(url.searchParams) : undefined;
 	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
-	const { release, owner, content, sections, themes, notShown } = await readContent(data, async (source) => {
+	const { release, owner, content, sections, themes, dialogues, notShown } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
-		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], notShown: false };
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false };
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
@@ -38,7 +42,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 					? { content: place.page === 1 ? await readWorld(articles, source, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'G02'
 					? {
-							content: map
+							content: opens
+								? await readOpenings(source, locale)
+								: map
 								? await readQuestMap(source, map, locale)
 								: await readQuests(source, readQuestConditions(url.searchParams), locale, place.page),
 							sections: []
@@ -49,7 +55,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const asked = entityId ?? map?.quest ?? null;
 		const notShown = !content && asked !== null && (await isNotShown(source, view.id, asked));
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
-		return { release: source.release, owner, content, sections, themes, notShown };
+		return { release: source.release, owner, content, sections, themes, dialogues: await dialoguesFor(source, content), notShown };
 	});
 	if (entityId !== null && owner !== view.id)
 		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
@@ -57,5 +63,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (notShown) error(404, { message: 'not shown', notShown });
 	if (!content) error(404);
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, release, outage: null };
+	return { view, content, sections, themes, dialogues, release, outage: null };
 };

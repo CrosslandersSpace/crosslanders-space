@@ -50,6 +50,10 @@ jobs:
       - run: npm test -- tests/browser --bail=1
         env:
           TEST_BROWSER: 1
+      # The public test site, with invented data. It builds the site in its own way, in place of the build above.
+      - run: npm test -- tests/test-site --bail=1
+        env:
+          TEST_BROWSER: 1
 
   # The same tests of the store as above, but on a server, and those that need parallel connections.
   store:

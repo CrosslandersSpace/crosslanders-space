@@ -3,7 +3,7 @@
 	import { viewById } from '../contracts/views.ts';
 	import { filterQuery, NO_FILTER } from '../filters.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { ALL_QUESTS, mapQuery, questQuery } from '../quest-address.ts';
+	import { ALL_QUESTS, mapQuery, OPENINGS, questQuery } from '../quest-address.ts';
 	import type { GuideContent } from '../server/editorial/guide.ts';
 	import ArticleBlock from './ArticleBlock.svelte';
 	import ArticleState from './ArticleState.svelte';
@@ -29,6 +29,7 @@
 	const quests = $derived(`/${page.locale}/${viewById('G02').path}`);
 	const inputs = $derived(page.m.guidance.input);
 	const narrowed = $derived([
+		{ href: quests + OPENINGS, words: page.m.openings.find },
 		{ href: quests + questQuery({ ...ALL_QUESTS, kind: 'campaign' }), words: m.ways.main },
 		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'completion' }), words: m.ways.completion },
 		{ href: quests + questQuery({ ...ALL_QUESTS, unlock: 'recipe' }), words: `${m.ways.recipe} (${page.m.systems.mark.candidate})` },

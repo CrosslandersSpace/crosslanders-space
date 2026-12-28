@@ -5,17 +5,19 @@
  * players exists only in `TextRow.text`. The importer enforces both rules before it returns.
  */
 import type { CharacterLore } from './lore.ts';
+import type { DialogueTextRow, WebDialogue } from './dialogue.ts';
 import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts';
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { ListedEntity } from './listed.ts';
+import type { Openings, QuestOpenings, Unlock } from './openings.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 37;
+export const PROJECTION_VERSION = 39;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -189,7 +191,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks & SeenInGame;
+} & ItemFacts & ItemLinks & Openings & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;
@@ -218,7 +220,7 @@ export type WebCharacter = {
 	speakersRead?: true;
 	/** null: the export has no value. Absent: it has no such field. */
 	giftXp?: GiftXp | null;
-} & CharacterLore;
+} & CharacterLore & Openings;
 
 export const OBJECTIVE_KINDS = [
 	'harvest',
@@ -370,7 +372,7 @@ export type WebQuest = {
 	specialActivity?: SpecialActivity | null;
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
-} & QuestCandidates & SeenInGame;
+} & QuestCandidates & QuestOpenings & SeenInGame;
 
 export type WebRecipe = {
 	type: 'recipe';
@@ -385,7 +387,7 @@ export type ProgressionLevel = {
 	/** Points of this level, not a running total. The unit is unknown. */
 	points: Quantity;
 	rewards: Slot[] | null;
-	unlocks: Target[];
+	unlocks: Unlock[];
 	quests: Target[];
 	/** Its name or title exists and cannot be shown in any language. */
 	withheld?: TextField[];
@@ -464,7 +466,9 @@ export const TEXT_FIELDS = [
 	'message_default',
 	'message_gamepad',
 	'message_keyboard',
-	'message_touch'
+	'message_touch',
+	/** Of a quest: its whole dialogue. It is no text of the records, but it is withdrawn like one. */
+	'dialogue'
 ] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
 export const TEXT_PARTS = ['objective', 'level', 'message'] as const;
@@ -523,4 +527,7 @@ export type WebProjection = {
 	kinds: KindRow[];
 	/** No row here has a row in `texts` or `templates`. */
 	textStates: TextStateRow[];
+	/** Conversations of quests. Only the page of the dialogue of one quest reads them. */
+	dialogues: WebDialogue[];
+	dialogueTexts: DialogueTextRow[];
 };

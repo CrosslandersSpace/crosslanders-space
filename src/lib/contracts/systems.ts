@@ -91,6 +91,7 @@ export const CLAIM_REASONS = [
 	'final_ranking_not_read',
 	'amount_as_shown_award_not_observed',
 	'level_inferred_from_its_text_and_the_table_name',
+	'level_only_from_the_gate_of_the_emote',
 	'no_level_states_the_reward_of_the_table',
 	'recipient_only_stated_in_a_text',
 	'stated_level_differs_from_setting',
@@ -110,7 +111,9 @@ export const CLAIM_REASONS = [
 	'no_name_for_players',
 	'person_and_spirit_both_stated',
 	'no_default_key',
-	'option_without_text_key'
+	'option_without_text_key',
+	'quest_lists_the_unlock_not_said_to_give_it',
+	'opener_not_in_client_config'
 ] as const;
 export type ClaimReason = (typeof CLAIM_REASONS)[number];
 

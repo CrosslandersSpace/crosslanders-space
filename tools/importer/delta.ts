@@ -42,23 +42,27 @@ export type Applied = {
 	removed: Set<string>;
 };
 
-const TEXTS = 'localization/';
-const tracked = (dataset: string) => (dataset.startsWith(TEXTS) ? 'localization' : dataset);
+/** Datasets with one file for each language. The list of changes names all their files together. */
+const BY_LANGUAGE = ['localization', 'dialogue_texts'];
+const tracked = (dataset: string) => BY_LANGUAGE.find((name) => dataset.startsWith(`${name}/`)) ?? dataset;
+const isKnown = (name: string) => BY_LANGUAGE.includes(name) || Object.hasOwn(DATASETS, name);
 
 /** By dataset and the ID in the list of changes. */
 type State = Map<string, Map<string, Uint8Array>>;
 
 function idOf(dataset: string, value: unknown, where: string): string {
 	if (typeof value !== 'object' || value === null) throw new Rejected('invalid_field', where);
-	if (!dataset.startsWith(TEXTS)) return recordKey(dataset as DatasetName, value as never);
 	const { dataset: of, id, field } = value as Record<string, unknown>;
+	if (tracked(dataset) === 'dialogue_texts') return String(id);
+	if (tracked(dataset) !== 'localization') return recordKey(dataset as DatasetName, value as never);
 	return `${String(of)}:${String(id)}:${String(field)}`;
 }
 
 function stateOf(files: Files, limits: Limits, problems: Problems): State {
 	const state: State = new Map();
 	for (const [dataset, data] of files.data) {
-		if (!dataset.startsWith(TEXTS) && !Object.hasOwn(DATASETS, dataset)) {
+		// A file with the name of the whole is none of a language.
+		if (!isKnown(tracked(dataset)) || BY_LANGUAGE.includes(dataset)) {
 			problems.hold('unknown_dataset', dataset);
 			continue;
 		}
@@ -94,10 +98,7 @@ function applyTo(state: State, delta: Files, limits: Limits, problems: Problems,
 	const step: DeltaStep = { from, to, added: 0, changed: 0, removed: 0, returned: 0, passed: 0 };
 	const brought = stateOf(delta, limits, problems);
 	if (problems.held) return step;
-	const broughtIn = (dataset: string, id: string) =>
-		dataset === 'localization'
-			? [...brought].some(([name, own]) => name.startsWith(TEXTS) && own.has(id))
-			: (brought.get(dataset)?.has(id) ?? false);
+	const broughtIn = (dataset: string, id: string) => [...brought].some(([name, own]) => tracked(name) === dataset && own.has(id));
 
 	const listed = new Map<string, Set<string>>();
 	let rows = 0;
@@ -105,7 +106,7 @@ function applyTo(state: State, delta: Files, limits: Limits, problems: Problems,
 		const where = `changes (line ${line})`;
 		const { dataset, id, change, revision } = changeShape(value, 'changes', { problems, line });
 		rows++;
-		if (dataset !== 'localization' && !Object.hasOwn(DATASETS, dataset)) {
+		if (!isKnown(dataset)) {
 			problems.hold('unknown_dataset', 'changes');
 			continue;
 		}
@@ -115,7 +116,7 @@ function applyTo(state: State, delta: Files, limits: Limits, problems: Problems,
 		if (own.has(id)) throw new Rejected('duplicate_record', where);
 		own.add(id);
 
-		const places = dataset === 'localization' ? [...state].filter(([name]) => name.startsWith(TEXTS)) : [...state].filter(([name]) => name === dataset);
+		const places = [...state].filter(([name]) => tracked(name) === dataset);
 		const known = places.some(([, records]) => records.has(id));
 		if (change === 'retired') {
 			if (broughtIn(dataset, id)) throw new Rejected('delta_removes_what_it_brings', where);

@@ -30,9 +30,11 @@ import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
+import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { readFound } from '../../src/lib/server/found.ts';
+import { dialoguesFor, readDialogue } from '../../src/lib/server/read-model/dialogue.ts';
 import { readNames } from '../../src/lib/server/names.ts';
 import { readPieces } from '../../src/lib/server/pieces.ts';
 import { readThemes } from '../../src/lib/server/read-model/themes.ts';
@@ -49,6 +51,7 @@ import { importPackage, type ImportReport } from '../../tools/importer/import.ts
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, asOwner, emptyDatabase, listen, openDatabase, remembering, visitor, type TestDatabase } from '../fixtures/database.ts';
 import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
+import { withDialogues } from '../fixtures/dialogues.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { reading } from '../fixtures/reading.ts';
@@ -102,7 +105,7 @@ async function imported(change: (f: Fixture) => void = withStates): Promise<WebP
 }
 /** With the systems, the values of objectives, and an errand that has them too. */
 const complete = (f: Fixture) => {
-	withListed(f);
+	withDialogues(f, withListed);
 	withQuestGuidance(f);
 	const { schema_version } = f.manifest;
 	withValues(f);
@@ -294,6 +297,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
 					expect(map === null).toBe(quest === '999999' || withdrawn.some((s) => !s.field && s.ref.type === 'quest' && s.ref.id === quest));
 				}
+			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
+			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);
 			// Things of every type can be named in an article.
 			const named = [...ENTITY_TYPES.flatMap((type) => projection.entities.find((e) => e.type === type) ?? []).map(({ type, id }) => ({ type, id })), { type: 'item', id: '999999' } as const];
 			const article = structuredClone(sampleArticles[0]!);
@@ -303,6 +308,18 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: 'sample-tale', step }, locale));
+			for (const quest of [...projection.dialogues.map((d) => d.quest), '999999']) {
+				const read = await both(`dialogue ${quest} ${locale}`, (s) => readDialogue(s, quest, locale));
+				const of = (field: string | null) => withdrawn.some((w) => w.field === field && w.ref.type === 'quest' && w.ref.id === quest);
+				if (quest === '999999') expect(read).toBeNull();
+				else if (of(null) || of('dialogue')) expect(read).toBe('not_shown');
+				else expect(read).toMatchObject({ quest: { type: 'quest', id: quest } });
+				expect(JSON.stringify(read)).not.toContain('unavailable');
+				pages++;
+			}
+			const people = projection.entities.flatMap((e) => (e.type === 'character' ? [e.id] : [])).slice(0, 5);
+			for (const [view, all] of [['G03', quests.slice(0, 12)], ['G04', quests.slice(0, 12)], ['G05', people]] as const)
+				for (const id of all) await both(`leads to a dialogue ${view} ${id} ${locale}`, async (s) => dialoguesFor(s, await readPage(s, viewById(view), id, locale, 1, null)));
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type && !withdrawn.some((w) => w.field === null && w.ref.type === type && w.ref.id === e.id) ? e.id : [])).sort());
@@ -427,6 +444,8 @@ describe('what is withdrawn is in no page', () => {
 		await publish(projection);
 		const records = namedOnes(projection);
 		const texts = someTexts(projection, records);
+		const told = projection.dialogues.find((d) => !records.some((r) => r.ref.type === 'quest' && r.ref.id === d.quest));
+		if (told) texts.push(textOf('quest', told.quest, 'dialogue', null));
 		expect(records.length).toBeGreaterThan(5);
 		expect(texts.length).toBeGreaterThan(3);
 		await withdrawAll(db, texts);

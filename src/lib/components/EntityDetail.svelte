@@ -3,6 +3,7 @@
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import { sameSureness, systemParts } from '../claims.ts';
 	import { viewById } from '../contracts/views.ts';
+	import { dialoguePath } from '../contracts/links.ts';
 	import type { ItemLinks } from '../contracts/item-links.ts';
 	import type { EntityRef, Quantity, Target } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
@@ -32,6 +33,7 @@
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
 	import NamingRows from './NamingRows.svelte';
+	import OpenedBy from './OpenedBy.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import PageParts from './PageParts.svelte';
 	import RecordText from './RecordText.svelte';
@@ -44,6 +46,7 @@
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import UnlockName from './UnlockName.svelte';
 
 	/**
 	 * `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`.
@@ -56,6 +59,7 @@
 		keep = '',
 		levels,
 		levelLinks = [],
+		dialogues,
 		page
 	}: {
 		entity: PageEntity;
@@ -64,6 +68,8 @@
 		keep?: string;
 		levels?: Snippet;
 		levelLinks?: (readonly [id: string, title: string, there: boolean])[];
+		/** Of the quests here those whose dialogue can be read. */
+		dialogues: string[];
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -177,6 +183,7 @@
 					[m.questMap.days, entity.calendarGuidance === undefined],
 					[m.people.speakers, entity.speakers === undefined],
 					[m.details.recipes, entity.recipeUnlocks === undefined],
+					[m.openings.quest, entity.opens === undefined],
 					[m.recorded.member, entity.memberGate === undefined],
 					[m.recorded.special, entity.specialActivity === undefined]
 				])
@@ -289,6 +296,7 @@
 	<ItemLimit item={entity} {page} />
 	<PageParts
 		parts={[
+			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
 			['part-ways', m.acquisition, hasWays],
 			['part-uses', m.uses, hasUses],
 			['part-sell', m.sell, entity.sell.length > 0],
@@ -299,6 +307,7 @@
 	/>
 	<!-- It holds for all that follows, so it stands above it. -->
 	{#if systemParts(entity.systems ?? {}).length > 0}<p class="note">{m.systems.basis}</p>{/if}
+	{#if entity.openedBy?.length}<OpenedBy claims={entity.openedBy} {page} />{/if}
 	{#if hasWays}<h2 id="part-ways">{m.acquisition}</h2>{/if}
 	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
 	{#each ways as { group, rows } (group.key)}
@@ -439,11 +448,29 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
+	{#if dialogues.includes(entity.id)}
+		<h2>{m.dialogue.title}</h2>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by dialoguePath -->
+		<p class="links"><a href={dialoguePath(entity.id, page.locale)}>{m.dialogue.read}</a></p>
+		<p class="note">{m.dialogue.readNote}</p>
+	{/if}
 	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<QuestConnections quest={entity} {pages} {heading} {page} />
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
+	{#if entity.opens?.value}
+		<h2>{m.openings.quest}</h2>
+		<ClaimState block claim={entity.opens} {page} />
+		<ul>
+			{#each entity.opens.value as { as, stage, unlock }, i (i)}
+				<li>
+					<UnlockName {unlock} {page} />
+					{#if as === 'reward'}<p class="note">{m.openings.reward}</p>{:else if stage !== null}<p class="note"><Digits text={`${m.openings.step} ${stage + 1}`} {page} /></p>{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if entity.recipeUnlocks}
 		<h2>{m.details.recipes}</h2>
 		<ClaimState block claim={entity.recipeUnlocks} {page} />
@@ -467,6 +494,7 @@
 	<PageParts
 		parts={[
 			[given?.key ?? '', m.givenQuests, given !== null && given.total + given.withheld > 0],
+			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
 			['part-gifts', m.gifts, hasGifts],
 			['part-gift-words', m.listed.giftReactions, !!entity.giftReactions],
 			['part-gift-xp', m.details.giftXp, !!entity.giftXp],
@@ -486,6 +514,7 @@
 		{#if given.withheld > 0}<p class="note">{m.notListed(given.withheld)}</p>{/if}
 		{@render pages(given, m.givenQuests)}
 	{/if}
+	{#if entity.openedBy?.length}<OpenedBy claims={entity.openedBy} {page} />{/if}
 	{#if hasGifts}<h2 id="part-gifts">{m.gifts}</h2>{/if}
 	{#if giftHint}
 		<h3>{m.giftHint}</h3>
@@ -522,7 +551,7 @@
 {#if entity.type === 'item' || entity.type === 'quest' || entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
-	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {page} />
+	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
 {/if}
 {#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
 {#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}

@@ -43,10 +43,12 @@ import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { listedDatasets, LISTED_SCHEMA } from './listed-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
 import { itemLinks, recipeStations } from './item-links-source.ts';
+import { levelFeature, openedBy, questUnlocks } from './openings-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
 import { guideStep } from './quest-links.ts';
 import { claimed } from './claim-source.ts';
+import { dialogues } from './dialogue-source.ts';
 import { memberGate, progressionFacts, questEvent } from './recorded-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { Rejected } from './problems.ts';
@@ -156,6 +158,7 @@ const items = object({
 	...itemSystems,
 	...itemLinks,
 	inferred_from_game: inferredFromGame,
+	...openedBy,
 	seen_in_game: seenInGame(
 		'works_as_text_says',
 		'on_floor',
@@ -199,6 +202,7 @@ const characters = object({
 		})
 	),
 	gift_xp: giftXp,
+	...openedBy,
 	...characterLore
 });
 
@@ -320,6 +324,7 @@ const quests = object({
 	giver_ref: giverRef,
 	speaker_refs: speakerRefs,
 	...questCandidates,
+	...questUnlocks,
 	member_gate: memberGate,
 	event: questEvent,
 	inferred_from_game: inferredFromGame,
@@ -482,7 +487,7 @@ const progressions = object({
 			title_key: ignored,
 			desc_key: ignored,
 			unlock_refs: optional(
-				list(object({ item: nullable(key), item_id: nullable(id), reference_state: referenceState }))
+				list(object({ item: nullable(key), item_id: nullable(id), reference_state: referenceState, feature: levelFeature }))
 			),
 			quest_refs: optional(
 				list(object({ quest_id: nullable(id), quest: ignored, reference_state: referenceState }))
@@ -591,7 +596,8 @@ export const DATASETS = {
 	glossary,
 	...systemDatasets,
 	...guidanceDatasets,
-	...listedDatasets
+	...listedDatasets,
+	dialogues
 };
 export type DatasetName = keyof typeof DATASETS;
 
@@ -612,7 +618,9 @@ export const ADDED_WITH_SCHEMA: Partial<Record<DatasetName, number>> = {
 	controls: LISTED_SCHEMA,
 	settings: LISTED_SCHEMA,
 	signs: LISTED_SCHEMA,
-	chat_expressions: LISTED_SCHEMA
+	chat_expressions: LISTED_SCHEMA,
+	/** No schema of its own: it can be missing in a package of any. */
+	dialogues: Infinity
 };
 /**
  * The newest schema whose export was checked against these definitions. Since 58 the export has one new

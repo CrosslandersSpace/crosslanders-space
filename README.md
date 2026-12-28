@@ -59,7 +59,7 @@ A text that is missing, blank or the same as the English one says nothing about 
 - A record without a name in any language is called "Name not confirmed" with its number, is linked, and is in its lists after the named ones. No internal name takes the place of the name.
 - A name that exists but is unfinished or internal in every language is another case: such a thing is in no list of names, not found, not even by its number, and not linked. The release has only `nameWithheld` for it, neither the name nor the reason; a list says how many things are not in it.
 - A label without a name in any language is shown with its number and can be chosen like any other. Its number is good for one release, so the lowest ID that has the label stands in the address (`series:~123`).
-- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again. Before 18 it knows neither who speaks in a quest nor who the settings for gifts name. Before 19 it has none of the facts under "Dyes, gifts, states and candidates". Before 20 it has no links from a dye to the items that have it at first, and none from an item to the quests with its recipe as a reward. Before 29 it has none from an item to the quests that it is used in or that may hand it out. Before 34 it has none from a thing to the item that unlocks it.
+- `game.search_entry` has the names as this order gives them. A release that was loaded before `PROJECTION_VERSION` 17 knows only English and Japanese there: load it again. Before 18 it knows neither who speaks in a quest nor who the settings for gifts name. Before 19 it has none of the facts under "Dyes, gifts, states and candidates". Before 20 it has no links from a dye to the items that have it at first, and none from an item to the quests with its recipe as a reward. Before 29 it has none from an item to the quests that it is used in or that may hand it out. Before 34 it has none from a thing to the item that unlocks it. Before 36 it knows nothing of what a level or a quest unlocks beyond published items. Before 37 it has no dialogues.
 
 ## Search
 
@@ -107,6 +107,17 @@ The aim is WCAG 2.2 AA. `tests/app/accessibility.test.ts` renders whole pages an
 - The map (`/guide/quests?map=<quest>`) shows one connected group as a drawing and as a list that says the same. `quest-graph.ts` puts a quest into the column that the longest chain of arrows leads to; quests of one column have no order, and quests that lead back to each other share one. Quests without a connection stay in the list of the quests.
 - `quest-drawing.ts` works out the drawing on the server, as numbers of an SVG: no script, and no styles that the headers would refuse. Letters, patterns and the ends of the lines tell the kinds apart, never a colour alone.
 - No export states where the story goes on. Only invented quests have this kind; the articles of the editors say it, see below.
+
+### The dialogue of a quest
+
+Readers can read the conversations of a quest again at `/dialogue/<quest>`, linked from the quest, from who speaks in it and from the articles that name the quest.
+
+- **Import.** `dialogues` has the course of the conversations and `dialogue_texts/<language>` the texts. An export has both or neither. The keys, the names of objectives and the names of gaps stay in the importer (`tools/importer/dialogue.ts`): the site gets numbers that hold within one quest and release. What only the game can fill in or draw is a piece with a word of a closed list (`PIECES`), never a guess. Styles are left out, and the page says so.
+- **Store.** `game.dialogue` has one row for each quest, `game.dialogue_text` one for each quest and language. Only this page reads them: nearly always the dialogue and two languages, the others only for lines that both of these lack. Each line falls back for itself and says its language; if all are in one other language, that is said once.
+- **What is not proven is said where it matters:** at the conversation (its place among the objectives of its stage, which variant a player gets), at its beginning, at a part that nothing is known to lead to, and at the line behind which it goes on somewhere. `src/lib/dialogue.ts` lays out the parts. It puts behind a line only what this line alone leads to, and behind a choice what all of its answers lead to and nothing else; numbers of parts only serve to find them. A dialogue of which no line can be shown in any language has no page and no link.
+- **Spoilers.** Every conversation is folded until the reader opens it. No line is in a title, a description, a list, the search of the site or the data of another page. The search within the dialogue counts and links matches without quoting them. `data-nosnippet` asks search engines for the same.
+- **Original and ours.** Only original words stand behind the coloured edge (`.said`). Who speaks, answers, notes and ways on stand outside of it, and marks in it have square brackets.
+- **Withdrawing.** The field `dialogue` of a quest withdraws the whole dialogue and leaves the quest; withdrawing the quest withdraws both. A withdrawn name of a person takes the word that the dialogue has for this person with it.
 
 ## Articles
 
@@ -257,9 +268,11 @@ Long lists of the guide have a form (`ListFilter.svelte`): a text, what the text
 - An option says how many entries it would leave. A mark that this release does not have is left out, and the page says so.
 - The marks of a list are asked for once in a release and kept (`CategoryCache`).
 - A link from a list with conditions carries them as `from`; the page behind it leads back to the list as it was. `src/lib/back.ts` accepts only lists of this site. A quest passes it on to the quests it links to.
-- The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `goal`, `unlock`, `q`, `by`, `map`, `only`) and lead back in the same way.
+- The list and the map of the quests have an address of their own (`quest-address.ts`: `kind`, `giver`, `linked`, `goal`, `unlock`, `q`, `by`, `map`, `only`, `opens`) and lead back in the same way.
 - The list of the quests finds what an objective names itself (`by=goal`) apart from what only meets a condition of one (`by=goal_condition`), and leads from one to the other. The levels of a person are found by the name of the person. The kind of an objective (`goal`) and the name can belong to two objectives of a quest, which the page says.
 - What a quest unlocks (`unlock`) is never a reward that the files name: `recipe` is a reward that stands for a recipe, a candidate; `completion` means that another quest names it for its completion, which is no condition to accept that one. `by=unlock` finds the item that such a recipe makes.
+- `?opens=all` leads from what is unlocked to what unlocks it (`read-model/openings.ts`, `openings.ts` in the contracts and the importer). A feature has no public ID: it is known by the number of its label, also if the game has no name for it, and its key stays in the package. A level states what it unlocks. A quest only lists it, so that is a candidate; an export that states it as confirmed is held. Where nothing says what opens a thing, the page says that and nothing else.
+- A gesture whose condition names the same level as the text of that level has it as sure. A level that only the condition names is what the game asks for (`level_unlock`), and never sure.
 - The tests named `G07-T: ...` and so on hold the acceptance sentences of the screen specification, on the invented world of `tests/fixtures/guide.ts`.
 
 ## The reader's own records
@@ -476,9 +489,32 @@ Where each acceptance check of the architecture stands: [docs/v0-acceptance.md](
 
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
+## The public test site
+
+A test version for everybody, with real data, that is updated often. It is not the first release of the service: it has a name of its own (`crosslanders-space-test`), says on every page and in every language that it is a test version, and asks search engines not to list it.
+
+**How it runs.** Only files are given out: no Worker code, no database, no secret. The server of the site, built from the same code, is packed into a service worker (`src/test-site/worker.ts`) and answers every address in the reader's browser. The first visit gets a small page that starts it. The release is in files that hold what pages may show and nothing else (`src/lib/test-site/files.ts`): whoever wants can read them in full. A page from these files is the same as one from the full release, which `tests/app/test-site.test.ts` compares in all languages. The dialogues are in files of their own, by language and group of quests, and only the page of a dialogue asks for one. Speed there is that of the reader's device and says nothing about the real server.
+
+```sh
+npm run test-site -- build <export> [--articles <file>]   # files in dist/test-site, looked at in a browser here
+npm run test-site -- show                                 # give them out on this machine only
+npm run test-site -- deploy <export> [--articles <file>]  # build, look, send, look again
+npm run test-site -- rollback                             # the last one that passed before this one
+npm run test-site -- pause                                # a page that says so; the workers of the readers go away
+```
+
+- **It refuses** a package that the import refuses, an article with a statement that is another one in this release, a file in which an internal name of the export is left, and more or larger files than the free plan takes.
+- **After sending** it looks at the site on the internet at the width of a phone and of a computer: that every file is the one of this build, status, mark, language, heading, width, and complaints of the browser. If something is wrong after three tries, it goes back to the last version that passed this look, also after several bad ones in a row; as long as none has passed, the site is paused. Which ones passed is in `dist/test-site-passed.json`, only on the PC that deploys.
+- **Versions.** The worker has the list of its files, and their names have the digest of their content, so code and data of two versions never mix. A new worker takes over only when it has everything. The old files are then thrown away. What the reader has noted is in another place and is never touched.
+- **When something breaks.** A page that the worker cannot make becomes the starting page, which looks for a newer version. After three tries in a minute it says so and offers to load everything again. `/_test/broken` does the same at any time.
+- **Without service workers or scripts** there is one sentence that says so. Not tried: Safari, iOS and Firefox, and a real private window; the tests use Chrome or Edge, and refuse the service worker the way that a private window does.
+- **The login** is the one of wrangler. The person who has the account gives it in a terminal of their own; the tool neither reads nor prints it.
+
+The mode is `test-site` (`vite build --mode test-site`). Without it nothing of all this is in a build.
+
 ## Before a deployment
 
-Nothing is deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
+The service itself is not deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
 
 - **The store.** A declared secret is a required one: Cloudflare refuses a deployment without it. The usual build therefore declares none and works without a store. A build in the mode `store` declares it, so such a site cannot go out without its store and show the sample instead.
 - **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself writes only the records of failed requests, see “Failures”.

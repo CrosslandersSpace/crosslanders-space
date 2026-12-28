@@ -155,6 +155,13 @@ describe('a package is held', () => {
 		expect(report.status).toBe('held');
 		expect(report.issues.map((i) => i.code)).toContain(code);
 	});
+	it('but not for the words about how much a home can take that no record names, which are left out', async () => {
+		const add = (field: string) => (f: Fixture) => void f.datasets['localization/en']!.push({ dataset: 'progressions', id: 'int_progression', field, key: 'IntNew', text: 'Enough of these' });
+		const { report, projection } = await load(add('building_limit_2_none_remaining'));
+		expect(report.status).toBe('accepted');
+		expect(JSON.stringify(projection)).not.toContain('Enough of these');
+		expect((await load(add('building_limit_2_other'))).report.status).toBe('held');
+	});
 	it('and rejected for a value that its state does not have', async () => {
 		const { report } = await load((f) => (f.datasets.items![2]!.dye[0].settings.accepts = []));
 		expect(report.status).toBe('rejected');

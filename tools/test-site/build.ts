@@ -1,0 +1,190 @@
+/** Makes the files of the public test site. Nothing is sent anywhere. */
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build as bundle } from 'vite';
+import { problemsOf, publishedOf, type Article } from '../../src/lib/contracts/articles.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
+import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
+import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
+import { CONTACT } from '../../src/lib/messages-rights.ts';
+import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
+import { importPackage } from '../importer/import.ts';
+import { internalWords, leaksIn } from './leaks.ts';
+
+export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+/** Ignored by Git: it has the data of the game. */
+export const OUT = join(ROOT, 'dist/test-site');
+export const CONFIG = join(OUT, 'wrangler.json');
+/** The only Worker that these tools know. */
+export const NAME = 'crosslanders-space-test';
+/** Of the free plan of Cloudflare: https://developers.cloudflare.com/workers/platform/limits/ (read on 2026-12-28). */
+const MOST = { files: 20_000, bytes: 25 * 1024 * 1024 };
+
+export class Refused extends Error {}
+
+/** In the page itself, so that it can say what is wrong as soon as it is there: nothing else has to come. */
+type Own = { script: string; style: string };
+const digest = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+const headers = (own: Own) => `/*
+  X-Robots-Tag: noindex, nofollow
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: default-src 'none'; script-src 'self' ${digest(own.script)}; style-src 'self' ${digest(own.style)}; img-src data:; connect-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+/_test/data/*
+  Cache-Control: public, max-age=31536000, immutable
+`;
+
+const page = (kind: 'start' | 'broken' | 'paused', own: Own) => `<!doctype html>
+<html lang="en" data-kind="${kind}">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex, nofollow" />
+		<title>Crosslanders’ Space – Test</title>
+		<link rel="icon" href="data:," />
+		<style>${own.style}</style>
+		<script type="application/json" id="words">${JSON.stringify(TEST_WORDS).replaceAll('<', '\\u003c')}</script>
+		<script type="module">${own.script}</script>
+	</head>
+	<body>
+		<h1>Crosslanders’ Space</h1>
+		<p><strong data-part="mark">${TEST_WORDS.en.mark}</strong></p>
+		<p data-part="note">${TEST_WORDS.en.note}</p>
+		<p role="status" data-part="says"></p>
+		<noscript>${Object.entries(TEST_WORDS)
+			.map(([locale, m]) => `<p lang="${locale}">${m.noScript}</p>`)
+			.join('')}</noscript>
+		<p><a href="mailto:${CONTACT}">${CONTACT}</a></p>
+		<div data-part="way-out" hidden><button type="button" data-part="again">${TEST_WORDS.en.again}</button><p data-part="again-note"></p></div>
+	</body>
+</html>
+`;
+
+/** One script in one file. */
+async function script(out: string, entry: string, to: string, more: { define?: Record<string, string>; alias?: Record<string, string> } = {}): Promise<void> {
+	const folder = join(out, 'files', to, '..');
+	await bundle({
+		root: ROOT,
+		configFile: false,
+		envDir: false,
+		publicDir: false,
+		logLevel: 'error',
+		define: { 'process.env.NODE_ENV': '"production"', ...more.define },
+		resolve: { alias: more.alias ?? {} },
+		build: {
+			outDir: folder,
+			emptyOutDir: false,
+			copyPublicDir: false,
+			target: 'es2022',
+			rollupOptions: { input: join(ROOT, entry), output: { format: 'iife', entryFileNames: to.split('/').at(-1)! } }
+		}
+	});
+}
+
+async function frame(out: string, kind: 'start' | 'paused'): Promise<void> {
+	await rm(out, { recursive: true, force: true });
+	await mkdir(join(out, 'files/_test/data'), { recursive: true });
+	const made = join(out, 'files/_test/start.js');
+	await script(out, 'src/test-site/start.ts', '_test/start.js');
+	const own = {
+		script: (await readFile(made, 'utf8')).replaceAll('\r', '').replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--'),
+		style: (await readFile(join(ROOT, 'src/test-site/start.css'), 'utf8')).replaceAll('\r', '')
+	};
+	await rm(made);
+	await writeFile(join(out, 'files/index.html'), page(kind, own));
+	await writeFile(join(out, 'files/_test/broken.html'), page('broken', own));
+	await writeFile(join(out, 'files/_headers'), headers(own));
+	// No code of its own, no database, no address but the one that every Worker gets.
+	const config = {
+		name: NAME,
+		compatibility_date: '2026-12-17',
+		assets: { directory: './files', not_found_handling: 'single-page-application' },
+		workers_dev: true,
+		preview_urls: false,
+		observability: { enabled: false }
+	};
+	await writeFile(join(out, 'wrangler.json'), JSON.stringify(config, null, '\t'));
+}
+
+async function sizes(out: string): Promise<{ files: number; bytes: number; largest: number }> {
+	const all = await readdir(join(out, 'files'), { recursive: true, withFileTypes: true });
+	const lengths = await Promise.all(all.filter((f) => f.isFile()).map(async (f) => (await readFile(join(f.parentPath, f.name))).length));
+	const found = { files: lengths.length, bytes: lengths.reduce((a, b) => a + b, 0), largest: Math.max(...lengths) };
+	if (found.files > MOST.files || found.largest > MOST.bytes) throw new Refused(`too much for the free plan: ${JSON.stringify(found)}`);
+	return found;
+}
+
+/** The site that says that it is paused, and a worker that takes the one of the readers away. */
+export async function buildPaused(out = OUT) {
+	await frame(out, 'paused');
+	await script(out, 'src/test-site/off.ts', 'sw.js');
+	return sizes(out);
+}
+
+type Wanted = {
+	/** The product export, or the invented one of the tests. */
+	directory: string;
+	articles?: string | undefined;
+	out?: string;
+	/** With the code that was built last. */
+	built?: boolean;
+	say?: (words: string) => void;
+};
+export async function buildSite({ directory, articles: file, out = OUT, built = false, say = () => {} }: Wanted) {
+	const { projection, texts, report } = await importPackage(directory);
+	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
+
+	// Ordinary articles need no approval. The condition is that nothing in them is another thing in this release.
+	const articles = file === undefined ? [] : (JSON.parse(await readFile(file, 'utf8')) as Article[]);
+	const mistakes = articles.filter((a) => problemsOf(a).length > 0).map((a) => a.id);
+	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
+	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
+	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
+	const files = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []));
+
+	const found = await leaksIn(files, await internalWords(directory, projection), join(ROOT, 'src'));
+	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
+	say(`${files.size} files of the release, no internal name in them`);
+
+	if (!built) {
+		const { status, stderr } = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'test-site'], {
+			cwd: ROOT,
+			encoding: 'utf8',
+			env: { ...process.env, VITEST: undefined }
+		});
+		if (status !== 0) throw new Error(stderr);
+	}
+	await frame(out, 'start');
+	const server = join(ROOT, '.cloudflare/output/v1/workers/default');
+	await cp(join(server, 'assets/_app'), join(out, 'files/_app'), { recursive: true });
+
+	const data: Partial<Record<FileName, string>> = {};
+	for (const [name, content] of files) {
+		const text = JSON.stringify(content);
+		data[name] = `/_test/data/${name}.${createHash('sha256').update(text).digest('hex').slice(0, 16)}.json`;
+		await writeFile(join(out, 'files', data[name]), text);
+	}
+	const app = join(out, 'files/_app');
+	const own = (await readdir(app, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => '/_app/' + relative(app, join(f.parentPath, f.name)).replaceAll('\\', '/'));
+	const version = { data, files: own.sort() };
+	const worker = (id: string) =>
+		script(out, 'src/test-site/worker.ts', 'sw.js', {
+			define: { __VERSION__: JSON.stringify({ id, ...version }) },
+			alias: {
+				'site-server': join(server, 'bundle/index.js'),
+				'cloudflare:workers': join(ROOT, 'src/test-site/workers.ts'),
+				'node:async_hooks': join(ROOT, 'src/test-site/nothing.ts')
+			}
+		});
+	// The mark of the version is made of everything in it.
+	await worker('-');
+	const id = createHash('sha256').update(await readFile(join(out, 'files/sw.js'))).digest('hex').slice(0, 16);
+	await worker(id);
+	return { id, release: projection.release, ...(await sizes(out)) };
+}

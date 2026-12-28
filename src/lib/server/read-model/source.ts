@@ -1,5 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { SearchType } from '../../search-address.ts';
+import type { ShownDialogueText, WebDialogue } from '../../contracts/dialogue.ts';
 import type { QuestLink } from '../../contracts/quest-relations.ts';
 import type { GuidanceType } from '../../contracts/guidance.ts';
 import type { ListedType } from '../../contracts/listed.ts';
@@ -22,6 +23,7 @@ import type {
 	WithheldTexts
 } from '../../contracts/web.ts';
 import type { FilteredList } from '../../filters.ts';
+import type { OpeningRecords } from './openings.ts';
 import type { Held, Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
@@ -180,7 +182,13 @@ export interface PageSource {
 	shopOutline(): Promise<ShopOutline[]>;
 	/** Which collections stand in which. In the order of the export. */
 	collectionOutline(): Promise<CollectionOutline[]>;
+	/** What is unlocked by what, of all records. The same object for all requests of a release: never change it. */
+	openings(): Promise<OpeningRecords>;
 	shops(positions: number[]): Promise<WebShop[]>;
+	/** Those of these quests with a dialogue that can be read. */
+	withDialogue(quests: string[]): Promise<string[]>;
+	/** Of one quest, with every text in the first language that has it. `not_shown`: an operator has withdrawn it. null: there is none. */
+	dialogue(quest: string, locale: Locale): Promise<{ dialogue: WebDialogue; texts: (ShownDialogueText | null)[] } | 'not_shown' | null>;
 }
 
 /** Why there is nothing to show. Never shown as an empty list, and never replaced by the sample. */

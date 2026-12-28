@@ -19,6 +19,7 @@
 	import Slots from './Slots.svelte';
 	import StateTexts from './StateTexts.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import UnlockName from './UnlockName.svelte';
 	import WordText from './WordText.svelte';
 
 	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. */
@@ -116,14 +117,18 @@
 				{#if rewardsOf(progression, l)}
 					<Slots slots={rewardsOf(progression, l) ?? []} raw {page} />
 				{/if}
-				{#each [{ title: m.unlocks, targets: l.unlocks }, { title: m.questMap.atLevel, targets: l.quests }] as group (group.title)}
-					{#if group.targets.length > 0}
-						<p>{group.title}:</p>
-						<ul class="links">
-							{#each group.targets as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
-						</ul>
-					{/if}
-				{/each}
+				{#if l.unlocks.length > 0}
+					<p>{m.unlocks}:</p>
+					<ul class={l.unlocks.some((u) => u.feature) ? undefined : 'links'}>
+						{#each l.unlocks as unlock, i (i)}<li><UnlockName {unlock} {page} /></li>{/each}
+					</ul>
+				{/if}
+				{#if l.quests.length > 0}
+					<p>{m.questMap.atLevel}:</p>
+					<ul class="links">
+						{#each l.quests as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}
+					</ul>
+				{/if}
 				<SeenAnswers facts={seenOf(progression, ['level_points', 'unlocked']).filter((f) => f.level === l.level)} {page} />
 			</li>
 		{/each}

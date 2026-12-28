@@ -1,15 +1,24 @@
 <script lang="ts">
 	import type { WorldTopic } from '../contracts/articles.ts';
+	import { dialoguePath } from '../contracts/links.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { WorldContent } from '../server/editorial/world.ts';
 	import ArticleBlock from './ArticleBlock.svelte';
 	import ArticleState from './ArticleState.svelte';
+	import ShownIn from './ShownIn.svelte';
+	import WordText from './WordText.svelte';
 
 	/** The world and the story: all articles with their summaries, or one of them as far as the reader wants to go. */
-	let { content, here, language, page }: { content: WorldContent; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	let { content, dialogues, here, language, page }: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; language: 'ja' | 'en'; page: PageContext } = $props();
 	const m = $derived(page.m.articles);
 	const article = $derived(content.article);
+	const told = $derived(
+		dialogues.flatMap((id) => {
+			const word = page.wordOf({ type: 'quest', id });
+			return word ? [{ id, word }] : [];
+		})
+	);
 	const own = $derived(`${here}?article=${article?.id}`);
 	/** Where the facts about a topic are. */
 	const FACTS: Partial<Record<WorldTopic, 'G05' | 'G11'>> = { people: 'G05', places: 'G11' };
@@ -61,5 +70,14 @@
 		<h3 id={section.id} lang={article.lang}>{section.title}</h3>
 		{#each section.blocks as block (block.id)}<ArticleBlock {block} lang={article.lang} {page} />{/each}
 	{/each}
+	{#if told.length > 0}
+		<h3>{page.m.dialogue.inArticle}</h3>
+		<p class="note">{page.m.dialogue.spoiler}</p>
+		<ul class="links">
+			{#each told as { id, word } (id)}
+				<li><a href={dialoguePath(id, page.locale)}>{page.m.dialogue.title}: <WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} /></li>
+			{/each}
+		</ul>
+	{/if}
 	<p class="links"><a href={here}>{m.allArticles}</a></p>
 {/if}

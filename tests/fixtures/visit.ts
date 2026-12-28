@@ -47,6 +47,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 		: path === '' ? '/[locale]'
 		: path === 'search' ? '/[locale]/search'
 		: path === 'rights' ? '/[locale]/rights'
+		: /^dialogue\/[^/]+$/.test(path) ? '/[locale]/dialogue/[quest]'
 		: path in ENDPOINTS ? `/[locale]/${path}`
 		: isLocale(locale) || path ? '/[locale]/[...path]'
 		: null;
@@ -71,7 +72,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 	};
 	try {
 		const { response, tag } = await answer(
-			{ request: new Request(url, options.request), url, params: { locale, path }, route, data: options.data ?? false },
+			{ request: new Request(url, options.request), url, params: { locale, path, ...(path.startsWith('dialogue/') && { quest: path.slice(9) }) }, route, data: options.data ?? false },
 			make,
 			{
 				reader,

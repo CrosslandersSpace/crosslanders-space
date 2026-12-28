@@ -192,7 +192,7 @@ it('tells an empty text, a missing one and one that is the same as in English ap
 	expect(await named('Reedy Signpost')).toEqual({ empty: 0, text: 'Reedy Signpost', fallback: null });
 });
 
-it.each(['Temple', 'A temporary lamp', 'High temperature', 'Temp for hire', 'TEMP FOR HIRE', 'TEMPLE FOR ALL', 'TEMP PLACEHOLDERS', 'TEMPERATURE', 'CONTEMP FOR X', 'Tempo'])(
+it.each(['Temple', 'A temporary lamp', 'High temperature', 'Temp for hire', 'TEMP FOR HIRE', 'TEMPLE FOR ALL', 'TEMP PLACEHOLDERS', 'TEMPERATURE', 'CONTEMP FOR X', 'Tempo', 'Temp - or not', 'TEMP-LIKE', '[Delete] the lamp'])(
 	'the ordinary words "%s" are shown in every language',
 	async (text) => {
 		expect(hasUnfinishedMarker(text)).toBe(false);
@@ -202,7 +202,7 @@ it.each(['Temple', 'A temporary lamp', 'High temperature', 'Temp for hire', 'TEM
 	}
 );
 
-it.each(['[TEMP] x', 'TEMP', ' TEMP ', 'TEMP FOR 0.1.2', 'x TEMP PLACEHOLDER'])('"%s" is marked', (text) =>
+it.each(['[TEMP] x', 'TEMP', ' TEMP ', 'TEMP FOR 0.1.2', 'x TEMP PLACEHOLDER', '[Temp] A_Lamp_Quest Start', 'TEMP - to be written', '[DELETE]'])('"%s" is marked', (text) =>
 	expect(hasUnfinishedMarker(text)).toBe(true)
 );
 

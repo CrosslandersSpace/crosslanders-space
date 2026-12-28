@@ -1,3 +1,4 @@
+import { LINE_ENDS, PIECES, type DialogueText } from '../../src/lib/contracts/dialogue.ts';
 import * as details from '../../src/lib/contracts/details.ts';
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
@@ -5,6 +6,7 @@ import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contra
 import * as listed from '../../src/lib/contracts/listed.ts';
 import * as links from '../../src/lib/contracts/item-links.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
+import * as openings from '../../src/lib/contracts/openings.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as seen from '../../src/lib/contracts/seen.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
@@ -51,6 +53,10 @@ const WORDS = new Set<string>([
 	...links.USE_LINK_KINDS,
 	links.OWN_COLOUR,
 	...links.DYED,
+	...openings.OPENED_KINDS,
+	...openings.FEATURE_USES,
+	...openings.LISTED_AS,
+	...openings.GATED,
 	...lore.NATURES,
 	...lore.BOTH_SIDES,
 	...listed.GOAL_DIFFERENCES,
@@ -94,6 +100,8 @@ const WORDS = new Set<string>([
 	...guidance.DIFFERENCES,
 	...guidance.INPUTS,
 	...guidance.GUIDANCE_STATES,
+	...LINE_ENDS,
+	...PIECES,
 	'shop',
 	'inferred',
 	'resolved',
@@ -127,6 +135,16 @@ function row(rest: unknown, locale: unknown, words: unknown[], where: string) {
 		throw new Rejected('invalid_text_row', where);
 }
 
+/** `is` of a piece is a word of the list; everything else in it is words for readers. */
+const wordsOfDialogue = (text: DialogueText | null, where: string): string[] => {
+	if (text === null || typeof text === 'string') return text === null ? [] : [text];
+	return text.flatMap((piece) => {
+		if (typeof piece === 'string') return [piece];
+		check(piece.is, where);
+		return 'forms' in piece ? piece.forms : [];
+	});
+};
+
 /**
  * Last check before anything leaves the importer: outside the texts for readers only IDs and words of the
  * contract are possible, whatever a change in the projection does.
@@ -137,6 +155,9 @@ export function assertPublic(projection: web.WebProjection): void {
 		throw new Rejected('internal_text_in_projection', 'release');
 	check(projection.entities, 'entities');
 	check(projection.shops, 'shops');
+	check(projection.dialogues, 'dialogues');
+	for (const { texts, locale, ...rest } of projection.dialogueTexts)
+		row(rest, locale, texts.flatMap((t) => wordsOfDialogue(t, 'dialogueTexts')), 'dialogueTexts');
 	const keyOf = ({ ref, part, field, locale }: Omit<web.TextRow, 'text'>) =>
 		JSON.stringify([ref.type, ref.id, part?.kind, part?.position, field, locale]);
 	const hidden = new Set(projection.textStates.map(keyOf));

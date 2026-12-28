@@ -71,6 +71,14 @@ export function questQuery({ kind, giver, linked, goal, unlock, text, way }: Que
 	return query && `?${query}`;
 }
 
+/** The list from what is unlocked to what unlocks it. */
+export const OPENINGS = '?opens=all';
+/** undefined: the address does not ask for it. null: there cannot be such a list. */
+export const readOpeningsPlace = (params: URLSearchParams) => {
+	const opens = params.get('opens');
+	return opens === null ? undefined : opens === 'all' || null;
+};
+
 /** The start of the map: the choice of a group. */
 export const ALL_GROUPS = 'groups';
 /** `quest` null: no group is chosen. */

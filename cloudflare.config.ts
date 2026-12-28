@@ -20,7 +20,8 @@ const COUNTED = Object.fromEntries(
 const KEPT = { SPACE_PAGES: { type: 'kv' } };
 export default ({ mode }: { mode: string | undefined }) => ({
 	worker: {
-		name: 'crosslanders-space',
+		// The public test site is another one, so that neither can take the place of the other. See the README.
+		name: mode === 'test-site' ? 'crosslanders-space-test' : 'crosslanders-space',
 		compatibilityDate: '2026-12-17',
 		...(mode === 'store' && { env: { ...STORE, ...COUNTED } }),
 		...(mode === 'store-kept' && { env: { ...STORE, ...COUNTED, ...KEPT } }),

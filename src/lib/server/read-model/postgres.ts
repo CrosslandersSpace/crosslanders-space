@@ -1,4 +1,5 @@
-import { languagesFor } from '../../contracts/locales.ts';
+import { chooseTexts, type DialogueTextRow, type WebDialogue } from '../../contracts/dialogue.ts';
+import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
 import type { ReferenceKind } from '../../contracts/references.ts';
 import { GAME_VERSION, type EntityRef, type WebProgression, type WebRelease } from '../../contracts/web.ts';
@@ -19,6 +20,7 @@ import {
 import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
+import type { OpeningRecords } from './openings.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
@@ -291,6 +293,30 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			) k
 			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
 		) g
+	)
+)`;
+
+const OPENINGS = `jsonb_build_object(
+	'levels', (
+		select ${array(`jsonb_build_object('id', e.entity_id, 'level', l.value -> 'level', 'unlocks', l.value -> 'unlocks')`, 'e.position, l.n')}
+		from game.entity e cross join lateral jsonb_array_elements(e.payload -> 'levels') with ordinality l (value, n)
+		where e.release_id = $1 and e.entity_type = 'progression' and jsonb_array_length(l.value -> 'unlocks') > 0
+	),
+	'quests', (
+		select ${array(`jsonb_build_object('id', e.entity_id, 'state', e.payload #> '{opens,state}', 'opens', e.payload #> '{opens,value}')`, 'e.position')}
+		from game.entity e
+		where e.release_id = $1 and e.entity_type = 'quest' and jsonb_typeof(e.payload #> '{opens,value}') = 'array'
+	),
+	'things', (
+		select ${array(
+			`jsonb_build_object('ref', ${refOf('e')}, 'gates', (
+				select ${array(`jsonb_build_object('state', g.value -> 'state', 'gate', g.value -> 'value')`, 'g.n')}
+				from jsonb_array_elements(e.payload -> 'openedBy') with ordinality g (value, n) where jsonb_typeof(g.value -> 'value') = 'object'
+			))`,
+			'e.position'
+		)}
+		from game.entity e
+		where e.release_id = $1 and e.entity_type in ('item', 'character') and jsonb_typeof(e.payload -> 'openedBy') = 'array' and e.payload -> 'openedBy' <> '[]'
 	)
 )`;
 
@@ -621,6 +647,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'collection'`
 			)),
+		openings: async () => (outlines().openings ??= (await ask<OpeningRecords>(OPENINGS))!),
 		shops: (positions) =>
 			list(
 				's.payload',
@@ -628,6 +655,26 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				`from unnest($2::integer[]) with ordinality w (position, n)
 				join game.shop s on s.release_id = $1 and s.position = w.position`,
 				[positions]
-			)
+			),
+		withDialogue: async (ids) =>
+			ids.length === 0
+				? []
+				: list('w.id', 'w.n', 'from unnest($2::text[]) with ordinality w (id, n) join game.dialogue d on d.release_id = $1 and d.quest_id = w.id', [ids]),
+		dialogue: async (quest, locale) => {
+			const textsIn = (languages: Locale[]) =>
+				list<DialogueTextRow>(
+					`jsonb_build_object('quest', t.quest_id, 'locale', t.locale, 'texts', t.texts)`,
+					't.locale',
+					'from game.dialogue_text t where t.release_id = $1 and t.quest_id = $2 and t.locale = any ($3::text[])',
+					[quest, languages]
+				);
+			const dialogue = await ask<WebDialogue>('d.payload', 'from game.dialogue d where d.release_id = $1 and d.quest_id = $2', [quest]);
+			if (!dialogue) return hides && (await ask<boolean>('game.is_dialogue_not_shown($2)', '', [quest])) ? 'not_shown' : null;
+			// Nearly always the first two languages have everything. The others are ten times as much.
+			const [first, second, ...others] = languagesFor(locale) as [Locale, Locale, ...Locale[]];
+			const near = await textsIn([first, second]);
+			const texts = chooseTexts(near, dialogue.texts, locale);
+			return { dialogue, texts: texts.includes(null) ? chooseTexts([...near, ...(await textsIn(others))], dialogue.texts, locale) : texts };
+		}
 	};
 }

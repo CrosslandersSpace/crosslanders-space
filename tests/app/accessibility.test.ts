@@ -50,13 +50,14 @@ describe('styles', () => {
 		expect(css).toContain('color-scheme: light dark;');
 		// Colours have a name, and only the names are used.
 		expect(css.replace(/--[a-z]+: #[0-9a-f]{6};/g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl|color:(?! var\()/);
-		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--page)', 'background: var(--button)']);
+		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--mark)', 'background: var(--page)', 'background: var(--button)']);
 	});
 	it.each([['light', light!], ['dark', dark!]])('keep text and controls readable in the %s scheme', (_, part) => {
 		const colours = coloursOf(part);
 		const on = (name: string, ground: string) => contrast(colours.get(name)!, colours.get(ground)!);
 		for (const name of ['text', 'quiet', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(4.5);
-		expect(on('text', 'button')).toBeGreaterThanOrEqual(4.5);
+		for (const ground of ['button', 'mark']) expect(on('text', ground), ground).toBeGreaterThanOrEqual(4.5);
+		expect(on('quiet', 'mark')).toBeGreaterThanOrEqual(4.5);
 		// The edge of a field, and the outline of what has the focus.
 		for (const name of ['control', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(3);
 	});
@@ -143,6 +144,12 @@ const ADDRESSES = [
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/rights',
+			'/dialogue/4',
+			'/dialogue/4?open=all',
+			'/dialogue/4?q=invented',
+			`/dialogue/4?q=${'x'.repeat(101)}`,
+			'/dialogue/5',
+			'/dialogue/81',
 			'/search',
 			'/search?q=a',
 			'/search?q=lantren',
@@ -170,7 +177,7 @@ const LONG = [
 ];
 /** With texts in some languages only, and names in none. */
 const PATCHY = [
-	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?map=83', 'guide/crafting'],
+	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?map=83', 'guide/quests?opens=all', 'guide/crafting'],
 	...['guide/crafting?list=resources', 'guide/tasks/4', 'guide/festivals', 'guide/economy', 'search?q=1']
 ].map((path) => `patchy /de/${path}`);
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];

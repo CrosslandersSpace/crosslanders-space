@@ -4,6 +4,7 @@ import type { Holding } from '../../tools/importer/releases.ts';
 import { removeRelease } from '../../tools/importer/store.ts';
 import { command, done, killedAt } from '../fixtures/commands.ts';
 import { as, asOwner, emptyDatabase, listen, loginFor, NATIVE, openDatabase, type TestDatabase } from '../fixtures/database.ts';
+import { withDialogues } from '../fixtures/dialogues.ts';
 import { fixture, withPackage, withStates } from '../fixtures/package.ts';
 import { openPooler, type Pooler } from '../fixtures/pooler.ts';
 
@@ -35,7 +36,7 @@ afterAll(async () => {
 const key = (letter: string) => letter.repeat(64);
 function release(letter: string) {
 	const f = fixture();
-	withStates(f);
+	withDialogues(f, withStates);
 	f.manifest.release_key = key(letter);
 	return f;
 }
