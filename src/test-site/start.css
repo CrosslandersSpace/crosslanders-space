@@ -1,0 +1,16 @@
+:root {
+	color-scheme: light dark;
+	font-family: system-ui, sans-serif;
+	line-height: 1.6;
+}
+body {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 1rem;
+	overflow-wrap: anywhere;
+}
+button {
+	min-height: 2.75rem;
+	padding: 0.5rem 1.25rem;
+	font: inherit;
+}

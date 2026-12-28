@@ -1,0 +1,136 @@
+/**
+ * The 3D view in a real browser, with the invented model of the sample data (`npm run build`).
+ * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { readdir, readFile } from 'node:fs/promises';
+import { brotliCompressSync } from 'node:zlib';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { modelsEn as m } from '../../src/lib/messages-models.ts';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+const part = (name: string) => `document.querySelector('[data-model] [data-part="${name}"]')`;
+const CANVAS = `document.querySelector('[data-model] canvas')`;
+describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	const visit = async (path = '/en/items/2', prepare?: (tab: Tab) => Promise<unknown>) => {
+		const tab = await browser.tab({ apart: true });
+		await prepare?.(tab);
+		await tab.open(site.origin + path);
+		return tab;
+	};
+	const show = async (tab: Tab) => {
+		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		await tab.run(`${part('open')}.click()`);
+		await tab.until(`'shown' in ${CANVAS}.dataset`);
+	};
+	/** The picture as it stands on the screen. */
+	const seen = async (tab: Tab) => {
+		const clip = await tab.run<{ x: number; y: number; width: number; height: number }>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height }))(${CANVAS}.getBoundingClientRect()))`);
+		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
+	};
+
+	it('loads nothing of itself before the reader asks, and says how much it is', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
+		const said = await tab.run<string>(`${part('open')}.textContent`);
+		const [viewer] = (await readdir('.cloudflare/output/v1/workers/default/assets/_app/immutable/workers')).filter((f) => f.startsWith('view-'));
+		const program = brotliCompressSync(await readFile(`.cloudflare/output/v1/workers/default/assets/_app/immutable/workers/${viewer}`)).length;
+		const kilobytes = Number(/(\d+) KB/.exec(said)![1]) * 1000;
+		expect(Math.abs(kilobytes - program) / program).toBeLessThan(0.15);
+		await tab.close();
+	});
+
+	it('draws, turns, comes closer and goes back, with buttons and keys', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		expect(await tab.run(`${CANVAS}.getAttribute('aria-label')`)).toMatch(/^3D model: ./);
+		const first = await seen(tab);
+		await tab.run(`document.querySelector('[data-step=right]').click()`);
+		const turned = await seen(tab);
+		expect(turned).not.toBe(first);
+		await tab.run(`document.querySelector('[data-step=reset]').click()`);
+		await tab.run(`document.activeElement.blur()`);
+		expect(await seen(tab)).toBe(first);
+		await tab.run(`${CANVAS}.focus()`);
+		const focused = await seen(tab);
+		await tab.key('ArrowRight');
+		expect(await seen(tab)).not.toBe(focused);
+		await tab.run(`document.querySelector('[data-step=reset]').click()`);
+		expect(await seen(tab)).toBe(focused);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('takes a dye and its own colours again', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		const choose = (place: string, value: string) =>
+			tab.run(`((s) => { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="${place}"]'))`);
+		const becomes = async (fine: (now: string) => boolean) => {
+			for (let tries = 0; tries < 50; tries++) if (fine(await seen(tab))) return true;
+			return false;
+		};
+		const own = await seen(tab);
+		await choose('item', '1');
+		expect(await becomes((now) => now !== own)).toBe(true);
+		await choose('item', '');
+		expect(await becomes((now) => now === own)).toBe(true);
+		expect(tab.sent.filter((r) => /\/assets\/.*png$/.test(r.url))).toHaveLength(1);
+		await tab.close();
+	});
+
+	it('fits on the smallest phone, with parts that a finger can hit', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+		const small = `[...document.querySelectorAll('[data-model] :is(button, select)')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).length`;
+		expect(await tab.run(small)).toBe(0);
+		await tab.close();
+	});
+
+	it('can be closed and opened again', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2');
+		await show(tab);
+		const first = await seen(tab);
+		await tab.run(`${part('close')}.click()`);
+		expect(await tab.run(`[${part('stage')}.hidden, document.activeElement === ${part('open')}]`)).toEqual([true, true]);
+		await show(tab);
+		expect(await seen(tab)).toBe(first);
+		await tab.close();
+	});
+
+	it('says so without WebGL, without scripts, and when the model does not come', { timeout: PATIENCE }, async () => {
+		const none = await visit('/en/items/2', (tab) => tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext = () => null;' }));
+		await none.until(`${part('open')} && !${part('open')}.hidden`);
+		await none.run(`${part('open')}.click()`);
+		await none.until(`${part('status')}.textContent === ${JSON.stringify(m.noWebgl)}`);
+		await none.close();
+
+		const lost = await visit('/en/items/2', (tab) => tab.send('Network.setBlockedURLs', { urls: ['*/assets/*'] }));
+		await lost.until(`${part('open')} && !${part('open')}.hidden`);
+		await lost.run(`${part('open')}.click()`);
+		await lost.until(`${part('status')}.textContent === ${JSON.stringify(m.failed)}`);
+		expect(await lost.run(`[${part('open')}.hidden, ${part('open')}.disabled]`)).toEqual([false, false]);
+		await lost.close();
+
+		const page = await (await fetch(`${site.origin}/en/items/2`)).text();
+		expect(page).toContain(m.off);
+	});
+
+	it('is not on the page of a thing without a model', { timeout: PATIENCE }, async () => {
+		expect(await (await fetch(`${site.origin}/en/items/1`)).text()).not.toContain('data-model');
+	});
+});

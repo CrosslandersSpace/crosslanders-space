@@ -3,6 +3,8 @@ import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
 import type { WebItem, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { noAssets, type AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { noArticles, type ArticleSource } from '../../src/lib/server/editorial/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -68,14 +70,15 @@ export type Rendered = { title: string; body: Element; data: Record<string, unkn
 export async function openPage(
 	address: string,
 	data: Reader = sampleReader,
-	articles: ArticleSource = data === sampleReader ? sampleArticleSource : noArticles
+	articles: ArticleSource = data === sampleReader ? sampleArticleSource : noArticles,
+	assets: AssetSource = data === sampleReader ? sampleAssets : noAssets
 ): Promise<Rendered> {
 	const url = new URL(address, 'http://localhost');
 	const [, locale = '', ...rest] = url.pathname.split('/');
 	const path = rest.join('/');
 	const params = { locale, path };
 	const load = async (loader: unknown) =>
-		(await (loader as (event: unknown) => unknown)({ params, url, locals: { data, articles } })) as Record<string, unknown>;
+		(await (loader as (event: unknown) => unknown)({ params, url, locals: { data, articles, assets } })) as Record<string, unknown>;
 	const show = (component: unknown, props: Record<string, unknown>) => render(component as Component, { props });
 	const finish = (output: { head: string; body: string }): Rendered => ({
 		title: /<title>(.*?)<\/title>/s.exec(output.head)?.[1] ?? '',

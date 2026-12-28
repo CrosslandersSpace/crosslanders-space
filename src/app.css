@@ -36,6 +36,17 @@ body {
 	/* Long names and compound words wrap instead of widening the page. */
 	overflow-wrap: anywhere;
 }
+/* Only on the public test site. */
+.test-mark {
+	margin-bottom: 1rem;
+	padding: 0.5rem 0.75rem;
+	border: 2px solid var(--link);
+	border-radius: 0.5rem;
+	font-size: 0.875rem;
+}
+.test-mark p {
+	margin: 0;
+}
 h1,
 h2,
 h3,
@@ -471,4 +482,36 @@ article li {
 	font-size: 0.875rem;
 	text-align: center;
 	color: var(--quiet);
+}
+/* The 3D view. The picture has its place before it is drawn, so that nothing jumps. */
+.model canvas {
+	display: block;
+	width: 100%;
+	height: min(26rem, 70vh);
+	border: 1px solid var(--line);
+	border-radius: 0.5rem;
+	background: #dfe3ea;
+	cursor: grab;
+	/* One finger up and down moves the page, sideways the model. */
+	touch-action: pan-y;
+}
+.model canvas:focus-visible {
+	outline: 3px solid var(--link);
+	outline-offset: 2px;
+}
+.model .steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0.5rem 0;
+}
+.model fieldset label {
+	display: block;
+	margin: 0.4rem 0;
+}
+.model :is(button, select) {
+	max-width: 100%;
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+	font: inherit;
 }

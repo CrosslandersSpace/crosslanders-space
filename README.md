@@ -459,9 +459,42 @@ Where each acceptance check of the architecture stands: [docs/v0-acceptance.md](
 
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
+## Pictures, models and sounds
+
+Made elsewhere from the game, never kept in this repository. The makers give out a folder with `assets.jsonl`, one line a file, and `files/`; `src/lib/contracts/assets.ts` says what a line has, `tools/assets/read.ts` checks every line and file.
+
+- **Names.** A file is named by its content: `/assets/ab/<sha256>.glb`. It never changes and is kept by browsers for ever. There is no list of the files, no button to save one, and nothing for other sites or for a window of its own. Who looks at the traffic of the own browser can still keep a file; nothing on the web prevents that.
+- **Where from.** An `AssetSource` has the index and the files. The sample has one invented lamp, made in code (`src/lib/models/make.ts`). A site with a store has none yet: the place there is not decided. The test site gives the files out itself.
+- **The 3D view** (`src/viewer`) is on the page of an item that has a model. The page has only a button with the size. The program, with [three.js](https://threejs.org) (MIT, pinned), and the model come when somebody asks. Nothing moves by itself, so there is nothing to reduce for who wants less motion. Without scripts or WebGL there is a sentence, and the rest of the page is as always.
+- **Dyes.** A dye is a strip of colours that takes the place of the one in the material. Offered are the dyes that meet the tags in the game files; nobody has tried them in the game.
+- **What is seen is one value** (`Look` in `src/lib/models/scene.ts`): things, their dyes, and the side. It has room for several things at once and can be written into an address. Trying on clothes will use it; skeletons and poses are not there yet.
+
+## The public test site
+
+A test version for everybody, with real data, that is updated often. It is not the first release of the service: it has a name of its own (`crosslanders-space-test`), says on every page and in every language that it is a test version, and asks search engines not to list it.
+
+**How it runs.** Only files are given out: no Worker code, no database, no secret. The server of the site, built from the same code, is packed into a service worker (`src/test-site/worker.ts`) and answers every address in the reader's browser. The first visit gets a small page that starts it. The release is in files that hold what pages may show and nothing else (`src/lib/test-site/files.ts`): whoever wants can read them in full. A page from these files is the same as one from the full release, which `tests/app/test-site.test.ts` compares in all languages. Speed there is that of the reader's device and says nothing about the real server.
+
+```sh
+npm run test-site -- build <export> [--articles <file>]   # files in dist/test-site, looked at in a browser here
+npm run test-site -- show                                 # give them out on this machine only
+npm run test-site -- deploy <export> [--articles <file>]  # build, look, send, look again
+npm run test-site -- rollback                             # the last one that passed before this one
+npm run test-site -- pause                                # a page that says so; the workers of the readers go away
+```
+
+- **It refuses** a package that the import refuses, an article with a statement that is another one in this release, a file in which an internal name of the export is left, and more or larger files than the free plan takes.
+- **After sending** it looks at the site on the internet at the width of a phone and of a computer: that every file is the one of this build, status, mark, language, heading, width, and complaints of the browser. If something is wrong after three tries, it goes back to the last version that passed this look, also after several bad ones in a row; as long as none has passed, the site is paused. Which ones passed is in `dist/test-site-passed.json`, only on the PC that deploys.
+- **Versions.** The worker has the list of its files, and their names have the digest of their content, so code and data of two versions never mix. A new worker takes over only when it has everything. The old files are then thrown away. What the reader has noted is in another place and is never touched.
+- **When something breaks.** A page that the worker cannot make becomes the starting page, which looks for a newer version. After three tries in a minute it says so and offers to load everything again. `/_test/broken` does the same at any time.
+- **Without service workers or scripts** there is one sentence that says so. Not tried: Safari, iOS and Firefox, and a real private window; the tests use Chrome or Edge, and refuse the service worker the way that a private window does.
+- **The login** is the one of wrangler. The person who has the account gives it in a terminal of their own; the tool neither reads nor prints it.
+
+The mode is `test-site` (`vite build --mode test-site`). Without it nothing of all this is in a build.
+
 ## Before a deployment
 
-Nothing is deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
+The service itself is not deployed. `cloudflare.config.ts` controls two things that a deployment has to respect:
 
 - **The store.** A declared secret is a required one: Cloudflare refuses a deployment without it. The usual build therefore declares none and works without a store. A build in the mode `store` declares it, so such a site cannot go out without its store and show the sample instead.
 - **What readers search for.** It is in the address and must not get into logs. Workers Logs, invocation logs, traces, Issues and Logpush are off, and the query is redacted if somebody turns logs or traces on. The server itself writes only the records of failed requests, see “Failures”.

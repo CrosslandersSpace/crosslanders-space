@@ -3,6 +3,8 @@ import { SPACE_DATABASE } from '$app/env/private';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env, waitUntil } from 'cloudflare:workers';
 import { isLocale } from './lib/contracts/locales.ts';
+import { sampleAssets } from './lib/server/assets/sample.ts';
+import { noAssets } from './lib/server/assets/source.ts';
 import { answer, type Pages } from './lib/server/answer.ts';
 import { countIn, refusedReader } from './lib/server/callers.ts';
 import { connectTo } from './lib/server/connect.ts';
@@ -12,6 +14,8 @@ import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { viewName } from './lib/server/page-address.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
+import type { SiteFiles } from './lib/test-site/files.ts';
+import { TEST_SITE } from './lib/test-site/mode.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
 
 /** Kept between requests. Only label numbers and keys, and used only while their release is published. */
@@ -37,8 +41,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const { locals, request, url, params } = event;
 	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
-	const reader = SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
-	const articles = watched(SPACE_DATABASE ? noArticles : sampleArticleSource);
+	const files = TEST_SITE ? (env as { SPACE_FILES: SiteFiles }).SPACE_FILES : null;
+	// No invented model beside a real release.
+	locals.assets = files ? files.assets : SPACE_DATABASE ? noAssets : sampleAssets;
+	const reader = files ? files.reader(lang) : SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
+	const articles = watched(files ? files.articles : SPACE_DATABASE ? noArticles : sampleArticleSource);
+	// A file is not a page: it is kept for ever, and needs no data.
+	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	locals.data = reader;
 	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
