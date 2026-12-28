@@ -30,8 +30,8 @@
 	<header>
 		<a class="site" href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
-		<a href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
-		{#if !TEST_SITE}<p>{m.unofficial}</p>{/if}
+		<a class="records-link" href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
+		{#if !TEST_SITE}<p class="about">{m.unofficial}</p>{/if}
 		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
 		<SiteMenu locale={data.locale} language={text.language} {m} here={path} />
 		<nav aria-label={m.language}>

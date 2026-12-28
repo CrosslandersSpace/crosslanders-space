@@ -259,9 +259,20 @@ footer {
 .island {
 	position: relative;
 }
-/* A place that fills the window needs the rows of the header for itself: the menu leads to the search. */
+/* A place that fills the window needs the room of the header for itself. The footer says who made the site, the menu leads to the search and to the records. */
+.shell:has([data-room]) > header > .about {
+	display: none;
+}
+.shell:has([data-room]) > header > p {
+	pointer-events: none;
+}
 @media (max-width: 60rem) {
 	.shell:has([data-room]) > header > .search {
+		display: none;
+	}
+}
+@media (max-width: 24rem) {
+	.shell:has([data-room]) > header > .records-link {
 		display: none;
 	}
 }
