@@ -4,7 +4,7 @@
  * says nothing more about this one, which never means "none": another field may say it, or it is about something
  * that is not published.
  */
-import type { Claim } from './systems.ts';
+import type { Claim, ClaimReason } from './systems.ts';
 import type { Tags, Target } from './web.ts';
 
 /** Other items are recycled or handed in for it; a shop has it in a section. */
@@ -60,3 +60,15 @@ export type ItemLinks = {
 };
 /** Always candidates: the menu of the station has a category that the product fits. */
 export type RecipeStations = { stations?: Claim<Target[]>[] | null };
+
+/** A claim says at once why its links are open. These reasons are about some kinds only. */
+const ABOUT: Partial<Record<ClaimReason, readonly LinkKind[]>> = {
+	yield_only_selected_by_tags: ['acquire_recycle', 'acquire_collect'],
+	shop_section_does_not_say_it_is_sold: ['shop_section'],
+	link_meaning_only_from_pattern: ['dye_of_station', 'step_of_tool', 'song_for']
+};
+/** How sure one kind of link in a claim is. */
+export const linkSureness = ({ state, reasons }: Pick<Claim<unknown>, 'state' | 'reasons'>, kind: LinkKind) => ({
+	state,
+	reasons: reasons.filter((r) => ABOUT[r]?.includes(kind) ?? true)
+});

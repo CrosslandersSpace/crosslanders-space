@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
-	import { OWN_COLOUR, SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
-	import type { Claim, ClaimReason } from '../contracts/systems.ts';
+	import { linkSureness, OWN_COLOUR, SOURCE_KINDS, USE_LINK_KINDS, type ItemLink, type LinkKind } from '../contracts/item-links.ts';
+	import type { Claim } from '../contracts/systems.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import ClaimState from './ClaimState.svelte';
@@ -13,12 +13,6 @@
 	let { claims, page }: { claims: Claim<ItemLink[]>[]; page: PageContext } = $props();
 	const m = $derived(page.m.itemLinks);
 	const LIMIT = 10;
-	/** A claim says at once why its ways are open. These reasons are about some kinds only. */
-	const ABOUT: Partial<Record<ClaimReason, LinkKind[]>> = {
-		yield_only_selected_by_tags: ['acquire_recycle', 'acquire_collect'],
-		shop_section_does_not_say_it_is_sold: ['shop_section'],
-		link_meaning_only_from_pattern: ['dye_of_station', 'step_of_tool', 'song_for']
-	};
 	type Row = { link: ItemLink; state: Pick<Claim<unknown>, 'state' | 'reasons'> };
 	/** Numbers for conditions of which no part has a name: a line for each would only repeat that. */
 	type Shown = Row & { nameless?: number[] };
@@ -30,8 +24,8 @@
 		);
 	};
 	const rows = $derived(
-		claims.flatMap(({ state, reasons, value }) =>
-			(value ?? []).map((link): Row => ({ link, state: { state, reasons: reasons.filter((r) => ABOUT[r]?.includes(link.kind) ?? true) } }))
+		claims.flatMap((claim) =>
+			(claim.value ?? []).map((link): Row => ({ link, state: linkSureness(claim, link.kind) }))
 		)
 	);
 	const groups = $derived(

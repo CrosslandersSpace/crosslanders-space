@@ -1,0 +1,139 @@
+/** The page of an item in its order: nothing of the record is lost, and no doubt that the page has today. */
+import { describe, expect, it } from 'vitest';
+import { NAME_GAP } from '../../src/lib/contracts/name-gap.ts';
+import type { WebItem } from '../../src/lib/contracts/web.ts';
+import { factTitle, itemFacts, pieceText, type Fact, type FactKey, type ItemFactsPage, type Shown } from '../../src/lib/item-facts.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { pageContext } from '../../src/lib/page-context.ts';
+import type { PageContent } from '../../src/lib/server/read-model/read.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { doubtsOf, joined, recordOf } from '../fixtures/item-facts.ts';
+import { changed, longReader, openPage } from '../fixtures/pages.ts';
+
+type Reader = Parameters<typeof openPage>[1];
+async function open(path: string, locale: 'en' | 'ja', reader?: Reader) {
+	const { body, data } = await openPage(`/${locale}/${path}`, reader);
+	const content = (data as { content: PageContent }).content;
+	if (content.kind !== 'entity' || content.entity.type !== 'item') throw new Error(`${path} is no item`);
+	const page = pageContext(locale, MESSAGES[locale], content.texts);
+	const item: Shown = content.entity;
+	return { body, item, page, facts: itemFacts(item, page) };
+}
+const all = ({ first, second, folded }: ItemFactsPage) => [...first, ...second, ...folded];
+const factOf = (facts: ItemFactsPage, key: FactKey) => all(facts).find((f) => f.key === key);
+const lineOf = (facts: ItemFactsPage, fact: Fact | undefined) => {
+	const line = facts.certainty.find((l) => l.id === fact?.mark?.line);
+	return line && 'words' in line ? line.words : null;
+};
+const items = sample.entities.filter((e): e is WebItem => e.type === 'item' && !('nameWithheld' in e && e.nameWithheld));
+const withItem = (id: string, change: (item: WebItem) => void) =>
+	changed((copy) => {
+		for (const e of copy.entities) if (e.type === 'item' && e.id === id) change(e);
+	});
+
+describe.each(['en', 'ja'] as const)('in %s', (locale) => {
+	const m = MESSAGES[locale];
+	it.each(items.map((i) => i.id))('item %s: every field of the record is in one fact', async (id) => {
+		const { item, facts } = await open(`items/${id}`, locale);
+		expect(joined(all(facts))).toEqual(recordOf(item));
+		expect(factOf(facts, 'other')).toBeUndefined();
+	});
+	it.each(items.map((i) => i.id))('item %s: what the page leaves open today is said in the block of certainty', async (id) => {
+		const { body, facts } = await open(`items/${id}`, locale);
+		expect(doubtsOf(body, facts, m)).toEqual([]);
+	});
+	it.each(items.map((i) => i.id))('item %s: each mark leads to a line about its fact, and no line is there twice', async (id) => {
+		const { facts, page } = await open(`items/${id}`, locale);
+		const ids = facts.certainty.map((l) => l.id);
+		expect(new Set(ids).size).toBe(ids.length);
+		const words = facts.certainty.flatMap((l) => ('words' in l ? [l.words] : []));
+		expect(new Set(words).size).toBe(words.length);
+		const keys = all(facts).map((f) => f.key);
+		expect(new Set(keys).size).toBe(keys.length);
+		for (const line of facts.certainty) for (const key of line.about) expect(keys).toContain(key);
+		for (const fact of all(facts)) {
+			if (fact.mark) expect(facts.certainty.find((l) => l.id === fact.mark!.line)?.about, fact.key).toContain(fact.key);
+			if (fact.short.some((p) => p.kind === 'open')) expect(fact.mark, fact.key).not.toBeNull();
+			expect(factTitle(fact.key, m), fact.key).toMatch(/\S/);
+			for (const piece of fact.short) expect(pieceText(piece, page)).toMatch(/\S/);
+		}
+	});
+	it('says in words that no way to get it is known, and marks it', async () => {
+		const { facts, page } = await open('items/2', locale, withItem('2', (i) => { i.acquisition = []; delete i.moreSources; delete i.systems; }));
+		const none = factOf(facts, 'way-none');
+		expect(facts.first).toContain(none);
+		expect(none!.short.map((p) => pieceText(p, page))).toEqual([m.unknown]);
+		expect(none!.mark?.state).toBe('not_observed');
+		expect(lineOf(facts, none)).toContain(m.acquisition);
+	});
+	it('marks a value that is a candidate, and none that was simply read', async () => {
+		const size = (state: 'candidate' | 'confirmed_source') =>
+			open('items/2', locale, withItem('2', (i) => {
+				delete i.seenInGame;
+				i.systems = { footprint: { state, reasons: [], value: { axisBasis: 'checked_in_game', sizes: [{ depth: 1, width: 2, height: 3, settings: 1 }] } } };
+			})).then(({ facts }) => ({ facts, fact: factOf(facts, 'system-footprint')! }));
+		const candidate = await size('candidate');
+		expect(candidate.fact.short).toEqual([{ kind: 'cells', depth: 1, width: 2, height: 3 }]);
+		expect(candidate.facts.first).toContain(candidate.fact);
+		expect(lineOf(candidate.facts, candidate.fact)).toBe(m.systems.state.candidate);
+		expect((await size('confirmed_source')).fact.mark).toBeNull();
+	});
+	it('does not show as unknown what does not apply', async () => {
+		const { facts } = await open('items/2', locale, withItem('2', (i) => { delete i.seenInGame; i.systems = { footprint: { state: 'not_applicable', reasons: [], value: null } }; }));
+		const size = factOf(facts, 'system-footprint')!;
+		expect(facts.folded).toContain(size);
+		expect([size.short, size.mark]).toEqual([[], null]);
+		expect(facts.certainty.find((l) => l.about.includes(size.key))).toMatchObject({ words: m.systems.state.not_applicable });
+	});
+	it('says what a gap in the name means', async () => {
+		const { facts } = await open('items/2', locale, changed((copy) => {
+			for (const t of copy.texts) if (t.ref.type === 'item' && t.ref.id === '2' && t.field === 'name') t.text = `Box ${NAME_GAP[t.locale]}`;
+		}));
+		expect(facts.certainty).toContainEqual(expect.objectContaining({ about: [], words: m.systems.template }));
+	});
+	it('names the offers that say where before the others', async () => {
+		const offer = { method: 'buy', viaKind: 'not_given', via: { state: 'not_given' }, match: 'item', level: null, quantity: { state: 'given', value: 1 }, costs: null } as const;
+		const { facts } = await open('items/2', locale, withItem('2', (i) => { i.acquisition = [offer, { ...offer, viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id: '3' } } }]; }));
+		expect(factOf(facts, 'way-buy')!.short).toMatchObject([{ offer: { via: { state: 'resolved' } } }, { offer: { via: { state: 'not_given' } } }]);
+	});
+	it('shows the strongest doubt of several', async () => {
+		const { facts } = await open('items/2', locale, withItem('2', (i) => {
+			i.tradeMarks = [
+				{ settings: 1, claim: { state: 'candidate', reasons: ['name_of_tag_only'], value: ['tradable'] } },
+				{ settings: 1, claim: { state: 'candidate', reasons: ['name_of_tag_only'], value: ['not_tradable'] } }
+			];
+		}));
+		expect(factOf(facts, 'trade')!.mark?.state).toBe('conflict');
+		expect(lineOf(facts, factOf(facts, 'trade'))).toBe(m.recorded.tradeDiffers);
+	});
+});
+
+it('counts what the short form does not show, also of other pages of a list', async () => {
+	const { facts, item } = await open('items/1000', 'en', longReader());
+	const group = item.uses[0]!;
+	const fact = factOf(facts, `use-${group.kind}`)!;
+	expect(group.total).toBeGreaterThan(group.rows.length);
+	expect(fact.count).toBe(group.total);
+	// They are all the same entry.
+	expect(fact.short).toHaveLength(2);
+	expect(fact.short[1]).toEqual({ kind: 'more', count: group.total - group.rows.length });
+});
+it('has what a material is for before its other facts, and what furniture is for behind them', async () => {
+	const order = async (resource: boolean) => {
+		const { facts } = await open('items/2', 'en', withItem('2', (i) => {
+			i.classification = [];
+			i.uses = [{ use: 'craft', match: 'item', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, merchant: { state: 'not_given' }, quantity: { state: 'given', value: 2 }, purchaseQuantity: { state: 'not_given' }, preference: 'not_given' }];
+			i.systems = resource
+				? { resource: [{ settings: 1, classes: { state: 'confirmed_source', reasons: [], value: [] }, season: null, rarity: null }] }
+				: { placement: { state: 'confirmed_source', reasons: [], value: [{ tags: [], surface: 'wall', surfaceState: 'read_in_client', surfaceByTag: [], settings: 1 }] } };
+		}));
+		return facts.second.map((f) => f.key);
+	};
+	expect((await order(true)).slice(0, 2)).toEqual(['use-craft', 'system-resource']);
+	expect((await order(false)).slice(0, 2)).toEqual(['system-placement', 'use-craft']);
+});
+it('gives a field that it does not know a fact of its own', async () => {
+	const { item, page } = await open('items/2', 'en');
+	const facts = itemFacts({ ...item, somethingNew: [1] } as Shown, page);
+	expect(factOf(facts, 'other')!.long).toEqual({ somethingNew: [1] });
+});
