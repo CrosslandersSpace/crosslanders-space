@@ -107,6 +107,20 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
+	it('makes room when the header or what stands above it grows while a place is open', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en#songs', MANY);
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
+		await tab.until(shown('#songs [data-hear]'));
+		const clear = `document.querySelector('#songs .speech').getBoundingClientRect().top >= Math.max(document.querySelector('.shell > header').getBoundingClientRect().bottom, document.querySelector('#songs .back').getBoundingClientRect().bottom)`;
+		await tab.until(clear);
+		await tab.run(`document.querySelector('.shell > header').style.paddingBottom = '90px'`);
+		expect(await tab.run(clear)).toBe(false);
+		await tab.until(clear);
+		await tab.run(`document.querySelector('.shell > header').style.paddingBottom = ''; document.body.insertAdjacentHTML('afterbegin', '<p id=grown>One line</p>'); document.querySelector('#grown').style.height = '40px'`);
+		await tab.until(clear);
+		await tab.close();
+	});
+
 	it.each([[1920, 960], [1366, 620], [1280, 620], [390, 760], [320, 640]])('full shelves fit into a window of %i by %i, and only they scroll', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await visit('/en', MANY);
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
