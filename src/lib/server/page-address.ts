@@ -41,7 +41,7 @@ const CHOICES: Partial<Record<ViewId, string[]>> = {
 	G01: ['place', 'after'],
 	G02: [],
 	// The step says how much of the story is told.
-	G14: ['article', 'step'],
+	G14: ['article', 'step', 'story'],
 	I01V: []
 };
 

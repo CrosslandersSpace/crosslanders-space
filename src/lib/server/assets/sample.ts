@@ -95,6 +95,8 @@ async function make() {
 		},
 		{ about: { type: 'item', id: '1' }, use: 'dye', ...(await keep(strip(shades(70, 130, 220)), 'image/png')), width: 16, height: 1 }
 	];
+	// An invented portrait: a few colours in a row.
+	lines.push({ about: { type: 'character', id: '3' }, use: 'picture', ...(await keep(strip(shades(230, 150, 120)), 'image/png')), width: 16, height: 1 });
 	const written = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 	const sounds = await keep(Uint8Array.from(atob(SAMPLE_SOUNDS), (c) => c.charCodeAt(0)), 'audio/mp4');
 	lines.push(

@@ -46,7 +46,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
 				: view.id === 'G14'
-					? { content: place.page === 1 ? await readWorld(articles, source, readWorldPlace(url.searchParams), locale) : null, sections: [] }
+					? { content: place.page === 1 ? await readWorld(articles, source, assets, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'G02'
 					? {
 							content: opens
