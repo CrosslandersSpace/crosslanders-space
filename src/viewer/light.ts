@@ -174,7 +174,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });
-	floor.defines.IS_GROUND = '';
+	floor.defines = { ...floor.defines, IS_GROUND: '' };
 	floor.onBeforeCompile = patch;
 	const ground = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), floor);
 	ground.renderOrder = -1;
