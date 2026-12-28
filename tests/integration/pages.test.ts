@@ -947,15 +947,20 @@ describe('the lists of game systems', () => {
 		const own = new Set(projection.texts.map((t) => t.text));
 		const invented = sample.texts.map((t) => t.text).filter((text) => !own.has(text));
 		const ids = new Set(projection.entities.map((e) => `${e.type}|${e.id}`));
+		// The currencies are those of its own merchants, and no system of a thing.
+		const currencies = new Set(projection.shops.flatMap((s) => s.currencies.flatMap((c) => (c.state === 'resolved' ? [c.ref.id] : [])))).size;
+		expect(currencies).toBeGreaterThan(0);
+		const ofMerchants = [{ key: null, count: null }, { key: 'currencies', count: currencies }];
 		let opened = 0;
-		for (const address of addresses) {
+		for (const address of [...addresses, '/en/guide/economy?list=currencies']) {
 			const found = await shown(address);
 			if ('status' in found) {
 				expect([address, found.status]).toEqual([expect.stringContaining('list='), 404]);
+				expect(address).not.toContain('economy');
 				continue;
 			}
 			opened++;
-			expect(found.sections, address).toEqual([]);
+			expect(found.sections, address).toEqual(address.startsWith('/en/guide/economy') ? ofMerchants : []);
 			const json = JSON.stringify(found.content);
 			for (const text of invented) expect(json, address).not.toContain(JSON.stringify(text));
 			JSON.parse(json, (_, v: unknown) => {
