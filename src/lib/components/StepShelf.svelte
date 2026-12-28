@@ -20,7 +20,7 @@
 				<a data-part="page" href="{root}/guide/start">{m.shelf.whole}</a>
 			</div>
 			<!-- The browser lets the keyboard scroll it. -->
-			<div class="card" data-part="card" aria-live="polite">
+			<div class="told" data-part="card" aria-live="polite">
 				<div data-line><h3 data-part="name">{m.shelf.title}</h3></div>
 				<p data-line data-part="todo"></p>
 				<p data-line><b>{m.shelf.giver}:</b> <span data-part="giver"></span></p>
@@ -80,7 +80,7 @@
 		align-items: center;
 		min-height: 2.75rem;
 	}
-	.card {
+	.told {
 		min-height: 3.5rem;
 		overflow-y: auto;
 	}
@@ -88,7 +88,7 @@
 		margin: 0 0 0.2rem;
 		font-size: 1.15rem;
 	}
-	.card p {
+	.told p {
 		margin: 0 0 0.2rem;
 	}
 	.quiet {

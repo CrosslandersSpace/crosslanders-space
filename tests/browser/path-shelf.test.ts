@@ -119,15 +119,15 @@ describe.runIf(process.env.TEST_BROWSER)('the first steps and the world on the f
 				const back = place.querySelector('.back').getBoundingClientRect();
 				const bad = [];
 				const parts = [...place.querySelector('.speech').children].filter((e) => e.checkVisibility());
-				for (const e of [...parts, ...place.querySelectorAll('.card, .top, .turn, .turn button, [data-part=rows]')]) {
+				for (const e of [...parts, ...place.querySelectorAll('.told, .top, .turn, .turn button, [data-part=rows]')]) {
 					const r = e.getBoundingClientRect();
 					if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.dataset.shelf) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 					if (back.bottom > r.top && back.top < r.bottom && back.left < r.right) bad.push('below the button that leads back');
 				}
 				parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all[i - 1].bottom > r.top + 1 && bad.push('on each other'));
 				// Nothing sticks out of the bubble over what comes next.
-				for (const e of place.querySelectorAll('.bubble')) if (e.scrollHeight > e.clientHeight + 1 || e.parentElement.scrollHeight > e.parentElement.clientHeight + 1) bad.push('more than its bubble');
-				for (const e of place.querySelectorAll('.card, [data-part=rows]')) if (e.getBoundingClientRect().height < 55) bad.push('hardly any room ' + e.getBoundingClientRect().height);
+				for (const e of place.querySelectorAll('.bubble')) if (e.scrollHeight > e.clientHeight + 1 || e.parentElement.scrollHeight > e.parentElement.clientHeight + 1) bad.push('more than its bubble ' + [e.scrollHeight, e.clientHeight, e.parentElement.scrollHeight, e.parentElement.clientHeight]);
+				for (const e of place.querySelectorAll('.told, [data-part=rows]')) if (e.getBoundingClientRect().height < 55) bad.push('hardly any room ' + e.getBoundingClientRect().height);
 				for (const e of place.querySelectorAll('[data-shelf] :is(button, a)')) if (e.checkVisibility() && e.getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
 				if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 				return [...new Set(bad)];

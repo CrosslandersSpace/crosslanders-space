@@ -463,12 +463,19 @@
 		display: none;
 	}
 	@media (max-width: 52rem) {
+		/* With the mark of the test site above it, it still ends with the window of a small phone. */
+		.waystation {
+			min-height: 31rem;
+		}
 		.speech:has(> :global([data-shelf='world'] > [data-part='filled']:not([hidden]))) > .hi {
 			display: none;
 		}
 		.speech {
 			bottom: 0.75rem;
 			gap: 0.6rem;
+		}
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 1.1rem);
 		}
 		.says {
 			max-height: 34svh;
@@ -488,6 +495,9 @@
 		}
 		.speech:has(> :global(:is([data-shelf='start'], [data-shelf='world']):not([hidden]))) > .asks:not(.folk) {
 			max-height: clamp(3.1rem, 16svh, 6.6rem);
+			/* Where both have no room, the questions give way first. */
+			flex: 0 100 auto;
+			min-height: 3.1rem;
 		}
 		.asks a {
 			padding: 0.3rem 0.8rem;
