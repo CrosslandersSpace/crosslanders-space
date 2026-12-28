@@ -149,7 +149,7 @@
 				<p>
 					{#if listed || waysOf(g).length > 0}{m.acquisition}:{/if}
 					{#each waysOf(g) as way, j (j)}
-						{j > 0 ? ' / ' : ''}{page.m.method[way.method]}: <TargetLink target={way.via} {page} />
+						{j > 0 ? ' / ' : ''}{page.m.method[way.method]}{#if way.method !== 'available_from_the_start'}: <TargetLink target={way.via} {page} />{/if}
 						{#if way.level !== null}({page.m.level} {way.level}){/if}
 						{#if way.quantity.state === 'given'}<Digits text={m.raw(way.quantity.value)} {page} />{/if}
 					{:else}{#if listed && g.acquisition.reasons.some((r) => r === 'reward_table_grantor_not_found' || r === 'no_level_states_the_reward_of_the_table')}{m.inRewardList}{/if}{/each}

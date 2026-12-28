@@ -61,6 +61,7 @@ const WORDS = new Set<string>([
 	...links.USE_LINK_KINDS,
 	links.OWN_COLOUR,
 	...links.DYED,
+	...links.CHOICE_LISTS,
 	...openings.OPENED_KINDS,
 	...openings.FEATURE_USES,
 	...openings.LISTED_AS,

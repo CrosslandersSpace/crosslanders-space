@@ -145,6 +145,10 @@ export function projectSystems(
 				if (gain.reasons.includes('level_inferred_from_its_text_and_the_table_name') || inferred.some((w) => w.relation === 'gate_asks_for_the_level')) neverConfirmed(gain, at);
 				if (inferred.some((w) => w.target_kind !== 'progression' || w.level === null)) throw new Rejected('value_contradicts_its_state', at);
 			}
+			for (const w of gain?.ways ?? []) {
+				if (w.relation === 'level_opens' && (w.target_kind !== 'progression' || !w.level)) throw new Rejected('value_contradicts_its_state', at);
+				if (w.relation === 'available_from_the_start' && (w.target_kind !== 'none' || w.level !== null || w.quantity !== null)) throw new Rejected('value_contradicts_its_state', at);
+			}
 			return {
 				settings: config_items,
 				nameState: nameState(name, `${where}[].name`),
@@ -155,9 +159,11 @@ export function projectSystems(
 					? claim(gain, [gain.ways], at, () =>
 							given(gain.ways, at).map((w) => ({
 								method:
-									w.relation === 'level_text_states_the_reward'
+									w.relation === 'available_from_the_start'
+										? w.relation
+										: w.relation === 'level_text_states_the_reward'
 										? ('reward_table' as const)
-										: w.relation === 'gate_asks_for_the_level'
+										: w.relation === 'gate_asks_for_the_level' || w.relation === 'level_opens'
 										? ('level_unlock' as const)
 										: (w.relation.slice('acquire_'.length) as AcquisitionMethod),
 								viaKind: w.target_kind === 'none' ? ('not_given' as const) : w.target_kind,

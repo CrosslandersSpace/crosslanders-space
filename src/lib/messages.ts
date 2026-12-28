@@ -415,7 +415,9 @@ const en = {
 		level_reward: 'Level reward',
 		recipe_bundle: 'Recipe bundle',
 		quest_reward: 'Quest reward',
-		level_unlock: 'Level unlock'
+		level_unlock: 'Level unlock',
+		/** Not for a search: only a list of the client says it. */
+		available_from_the_start: 'There from the start'
 	},
 	use: { quest: 'Quest', craft: 'Crafting', buy: 'Payment', gift: 'Gift' },
 	preference: { favorite: 'Favorite', like: 'Likes', dislike: 'Dislikes' },
@@ -797,7 +799,8 @@ const ja: Messages = {
 		level_reward: 'レベル報酬',
 		recipe_bundle: 'レシピセット',
 		quest_reward: 'クエスト報酬',
-		level_unlock: 'レベルによる解放'
+		level_unlock: 'レベルによる解放',
+		available_from_the_start: '最初から使えるもの'
 	},
 	use: { quest: 'クエスト', craft: '制作', buy: '支払い', gift: 'ギフト' },
 	preference: { favorite: '大好き', like: '好き', dislike: '苦手' },
