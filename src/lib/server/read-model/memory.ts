@@ -29,9 +29,9 @@ type Index = {
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
 const isName = (t: PageText) => t.field === 'name' && t.part === null;
 
-/** A whole projection, kept in memory. For the sample, and to compare other sources with. */
-export function createMemorySource(projection: WebProjection): PageSource {
-	const published = conceal({ entities: projection.entities, shops: projection.shops });
+/** A whole projection, kept in memory. For the sample, the test site, and to compare other sources with. `concealed`: `conceal` was done before. */
+export function createMemorySource(projection: WebProjection, { concealed = false } = {}): PageSource {
+	const published = concealed ? projection : conceal({ entities: projection.entities, shops: projection.shops });
 	const entities = new Map(published.entities.map((e) => [entityKey(e), e]));
 	const entityOf = (ref: EntityRef) => entities.get(entityKey(ref));
 	const progressions = published.entities.filter((e) => e.type === 'progression');
