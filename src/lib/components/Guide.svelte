@@ -24,7 +24,6 @@
 	);
 	/** What has no article yet is only named, once and together. */
 	const written = $derived(content.places.filter((p) => p.articles.length > 0));
-	const open = $derived(content.places.filter((p) => p.articles.length === 0));
 	/** Ways in for somebody who looks for one thing. */
 	const TOPICS = ['G13', 'G02', 'I01V', 'G07', 'G06', 'G05'] as const;
 	/** Lists that are narrowed already. What stands in them is from the game files, and their order is none of the game. */
@@ -63,7 +62,6 @@
 		{/each}
 	</ol>
 	{/if}
-	{#if open.length > 0}<p class="unknown">{written.length > 0 ? m.noneAbout(open.map((p) => m.places[p.place]).join(page.m.search.between)) : m.none}</p>{/if}
 	<details open={content.path === null}>
 	<summary>{page.m.firstSteps.more}</summary>
 	<h2 id="topics">{m.topics}</h2>

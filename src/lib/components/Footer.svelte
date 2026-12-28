@@ -25,8 +25,7 @@
 		<p>{f.aboutText}</p>
 	</details>
 	<p class="links"><a href={resolve('/[locale]/rights', { locale })}>{m.rights.title}</a></p>
-	<!-- The specification has these two lines in English only. -->
-	{#each f.rights as line (line)}<p lang="en">{line}</p>{/each}
+	{#each f.rights as line (line)}<p>{line}</p>{/each}
 {/snippet}
 
 <footer class={{ folded }}>

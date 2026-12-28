@@ -1,6 +1,7 @@
 /** Interface texts about the residents and the stories that the quests tell. Our own words. */
 export const storiesEn = {
 	main: 'The main story',
+	read: 'Read the story',
 	mainLine: (n: number) => `${n === 1 ? '1 quest' : `${n} quests`}, to read again with the dialogue`,
 	residents: 'Residents',
 	residentsLine: 'Choose somebody to meet them and to read their story.',
@@ -20,6 +21,7 @@ export const storiesEn = {
 };
 export const storiesJa: typeof storiesEn = {
 	main: 'メインの物語',
+	read: '物語を読む',
 	mainLine: (n) => `クエスト${n}件。会話も読み返せます`,
 	residents: '住人',
 	residentsLine: '選ぶと、紹介と物語を読めます。',

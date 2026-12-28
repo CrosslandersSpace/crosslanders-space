@@ -218,6 +218,35 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		PATIENCE
 	);
 
+	it('has a header of one line on a phone, with the search one press away and the records in the menu', async () => {
+		const box = (what: string) => tab.run<number[]>(`(() => { const r = document.querySelector('${what}').getBoundingClientRect(); return [r.left, r.right, r.width, r.height].map(Math.round); })()`);
+		const press = async (x: number, y: number) => {
+			for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		};
+		const middle = (what: string) => tab.run<[number, number]>(`(() => { const r = document.querySelector('${what}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+		for (const width of [320, 390])
+			for (const address of ['/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
+				await screen(width);
+				await open(address);
+				const at = `${address} ${width}`;
+				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				const field = '.shell > header .search input';
+				expect((await box(field))[2], at).toBeLessThan(50);
+				await press(...(await middle(field)));
+				expect(await tab.run(`document.activeElement === document.querySelector('${field}')`), at).toBe(true);
+				expect((await box('.shell > header .search'))[2], at).toBeGreaterThan(width - 45);
+				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				await tab.run(`document.querySelector('.menu').open = true`);
+				expect(await tab.run(`document.querySelector('.menu a[href$="/items/collection"]').checkVisibility()`), at).toBe(true);
+			}
+		// The button of the field is there while it is open, also for a finger.
+		await open('/en/guide/quests');
+		await press(...(await middle('.shell > header .search input')));
+		await tab.run(`document.querySelector('.shell > header .search input').value = 'a'`);
+		await press(...(await middle('.shell > header .search button')));
+		await tab.until(`location.pathname === '/en/search' && location.search.includes('q=a')`);
+	}, PATIENCE);
+
 	it('the drawing of the quests can be seen as a whole and larger, by the keyboard alone', async () => {
 		await screen(320);
 		await open('/en/guide/quests?map=83');

@@ -15,6 +15,12 @@ describe('the island', () => {
 		expect(new Set(PLACES.map((p) => p.path)).size).toBe(PLACES.length);
 		expect(Object.keys(VIEWS).sort()).toEqual(['home', ...PLACES.map((p) => p.id)].sort());
 	});
+	it('calls the world and the first steps the same at the entrance and on their page', () => {
+		for (const id of ['world', 'start'] as const) {
+			const { path, title } = PLACES.find((p) => p.id === id)!;
+			expect(resolveView(path)!.view.title).toEqual(title);
+		}
+	});
 	it('has somebody at each place who leads on to its page, in both languages', () => {
 		for (const { id, path } of PLACES) {
 			const { who, hi, asks = [], folk, doors } = TALK[id];

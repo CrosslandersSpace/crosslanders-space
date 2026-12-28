@@ -53,5 +53,11 @@
 			{/each}
 		</select>
 	{/if}
-	<button type="submit">{m.search.submit}</button>
+	{#if compact}
+		<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M14 8.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Zm-1 4.5 5 5" /></svg>
+		<!-- Safari gives a pressed button the focus only if it has a `tabindex`: without the focus the field closes before the button is reached. -->
+		<button type="submit" tabindex="0">{m.search.submit}</button>
+	{:else}
+		<button type="submit">{m.search.submit}</button>
+	{/if}
 </form>
