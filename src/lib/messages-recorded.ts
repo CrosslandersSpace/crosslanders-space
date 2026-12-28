@@ -77,8 +77,10 @@ export const recordedEn = {
 	names: (n: number) => `The game files name ${n} texts for the name of this place. Which place has which name is not stated.`,
 	landmarks: 'Location and facilities of these places were not read yet. The page of each place says what is known about discovering it.',
 	member: 'Membership',
-	memberGate: { cozy_club_member: 'An objective is named as a check of the Cozy Club membership.' },
-	memberOpen: 'What the game checks is not confirmed.',
+	memberGate: {
+		cozy_club_named: 'An objective is named as a check of the Cozy Club membership. What the game checks is not confirmed.',
+		cozy_club_needed: 'It needs a Cozy Club membership.'
+	},
 	special: 'Special activity',
 	specialSaid: 'The game handles this quest like a festival quest. It does the same for other special activities.',
 	likelyFestival: 'Likely festival',
@@ -152,8 +154,10 @@ export const recordedJa: typeof recordedEn = {
 	names: (n) => `ゲームデータには、この場所の名称として${n}件の文章が指定されています。どの場所がどの名称かは記載がありません。`,
 	landmarks: 'これらの場所の位置と施設は、まだ読み取っていません。発見の方法について分かっていることは、各ページに記載しています。',
 	member: '会員',
-	memberGate: { cozy_club_member: '目標の1つに、Cozy Clubの会員かどうかの確認を示す名前が付いています。' },
-	memberOpen: 'ゲームが何を確認するかは未確認です。',
+	memberGate: {
+		cozy_club_named: '目標の1つに、Cozy Clubの会員かどうかの確認を示す名前が付いています。ゲームが何を確認するかは未確認です。',
+		cozy_club_needed: 'Cozy Clubの会員資格が必要です。'
+	},
 	special: '特別な活動',
 	specialSaid: 'ゲームはこのクエストを、祭典のクエストと同じように扱います。祭典以外の特別な活動も、同じ扱いです。',
 	likelyFestival: '推定される祭典',

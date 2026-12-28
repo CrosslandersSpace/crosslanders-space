@@ -249,7 +249,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a quest calls the membership a candidate', async () => {
 		const said = line((await main(`/${locale}/guide/tasks/4`)).lines, r.member);
-		for (const words of [r.memberGate.cozy_club_member, r.memberOpen, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
+		for (const words of [r.memberGate.cozy_club_named, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
 		expect((await main(`/${locale}/guide/quests/83`)).text).not.toContain(`${r.member}:`);
 	});
 	it('a quest of a special activity names a festival only if there is one, as a candidate', async () => {

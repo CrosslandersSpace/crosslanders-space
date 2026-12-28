@@ -24,13 +24,18 @@ export type WebSharedGoal = {
 	bounties: Target[];
 	sameName: { target: Target; differsIn: (typeof GOAL_DIFFERENCES)[number][] }[];
 } & Open;
+/**
+ * How often it can be redeemed. null: no limit. `second`: there is one more limit, over a time that nobody knows, so its
+ * number would say something wrong.
+ */
+export type RedemptionLimits = { perDay: number | null; second: boolean };
 export type WebBounty = {
 	type: 'bounty';
 	id: string;
 	nameState: ClaimState;
 	described: boolean;
 	/** The shared goal that it asks to help with. */
-	goal: Claim<{ goal: Target; numbers: Unread | null }>;
+	goal: Claim<{ goal: Target; numbers: Unread | null; limits?: RedemptionLimits | null }>;
 	rewards: Claim<Slot[]>;
 } & Open;
 

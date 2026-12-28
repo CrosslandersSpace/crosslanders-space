@@ -44,7 +44,11 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect((await main(at('activities/62'))).text).toContain(m.listed.secondOpen);
 	});
 	it('a bounty leads to its goal', async () => {
-		expect((await main(at('activities/63'))).hrefs).toContain(at('activities/61'));
+		const { text, hrefs } = await main(at('activities/63'));
+		expect(hrefs).toContain(at('activities/61'));
+		// Nothing that could be read as the target.
+		for (const words of [`${m.listed.redeemed}: ${m.listed.perDay('3')}`, m.listed.secondLimit, m.systems.reason.time_of_overall_limit_not_known, m.listed.targetSent]) expect(text).toContain(words);
+		expect(text).not.toContain(m.listed.targetOpen);
 		expect((await main(at('activities?list=bounties'))).hrefs.some((h) => h?.startsWith(at('activities/63')))).toBe(true);
 	});
 	it('events lead to their texts, with what those speak about', async () => {

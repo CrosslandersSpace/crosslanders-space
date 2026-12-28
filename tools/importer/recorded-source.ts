@@ -1,5 +1,5 @@
 /** Fields that exports got after their datasets existed. PRIVATE like `source.ts`. */
-import { BUILDING_AREAS, LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, MEMBER_GATES, PERIOD_SOURCES, SALE_UNLOCKS, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
+import { BUILDING_AREAS, LIMIT_MEANINGS, LIMIT_REASONS, LIMIT_STATES, PERIOD_SOURCES, SALE_UNLOCKS, TRADE_MARKS, COOPERATION_MARKS } from '../../src/lib/contracts/recorded.ts';
 import { count, flag, id, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, itemRef, referenceState, thing } from './claim-source.ts';
 import { Rejected } from './problems.ts';
@@ -148,7 +148,7 @@ export const landmarkFacts = {
 	)
 };
 
-export const memberGate = optional(claimed({ gate: nullable(oneOf(MEMBER_GATES)), basis: nullable(oneOf(['objective_name'])) }));
+export const memberGate = optional(claimed({ gate: nullable(oneOf(['cozy_club_member'])), basis: nullable(oneOf(['objective_name', 'client_program'])) }));
 
 /** The one thing that is settled is the word of the client. It is no festival by that alone. */
 export const questEvent = optional(

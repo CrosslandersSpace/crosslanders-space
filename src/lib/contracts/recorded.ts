@@ -114,7 +114,8 @@ export type LandmarkFacts = {
 	placeNames?: LabelRef[] | null;
 };
 
-export const MEMBER_GATES = ['cozy_club_member'] as const;
+/** `cozy_club_named`: only an objective is named like that. `cozy_club_needed`: the program of the game asks for it. */
+export const MEMBER_GATES = ['cozy_club_named', 'cozy_club_needed'] as const;
 /** What the name of an objective says. Whether the game checks it is not known. */
 export type MemberGate = Claim<(typeof MEMBER_GATES)[number]>;
 /**

@@ -308,8 +308,8 @@ export function recordedReader(resolver: Resolver) {
 
 	const memberGate = (raw: MemberGateSource): MemberGate => {
 		const where = 'quests[].member_gate';
-		neverConfirmed(raw, where);
-		return claim(raw, [raw.gate, raw.basis], where, () => given(raw.gate, where));
+		if (raw.basis !== 'client_program') neverConfirmed(raw, where);
+		return claim(raw, [raw.gate, raw.basis], where, () => (given(raw.basis, where) === 'client_program' ? 'cozy_club_needed' : 'cozy_club_named'));
 	};
 	const specialActivity = (raw: QuestEventSource, isFestival: (id: number) => boolean): SpecialActivity => {
 		const where = 'quests[].event';

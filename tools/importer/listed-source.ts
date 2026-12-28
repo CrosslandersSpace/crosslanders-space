@@ -1,6 +1,6 @@
 /** Shared goals, bounties, controls, settings, signs and phrases of the chat in a product export. PRIVATE like `source.ts`. */
 import { DEVICES, GOAL_DIFFERENCES } from '../../src/lib/contracts/listed.ts';
-import { count, flag, id, ignored, key, list, nullable, object, oneOf, type Decoded } from './decode.ts';
+import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded } from './decode.ts';
 import { claimed, referenceState, thing } from './claim-source.ts';
 import { entry } from './systems-source.ts';
 
@@ -33,7 +33,12 @@ export const listedDatasets = {
 		id,
 		name,
 		description_key: nullable(key),
-		goal: claimed({ goal: nullable(object({ shared_goal_id: nullable(id), reference_state: referenceState })), numbers_state: unread }),
+		goal: claimed({
+			goal: nullable(object({ shared_goal_id: nullable(id), reference_state: referenceState })),
+			numbers_state: unread,
+			/** Absent in older exports. null: not read. */
+			redemption_limits: optional(nullable(object({ per_day: nullable(count), overall: nullable(count) })))
+		}),
 		rewards,
 		templates,
 		states: open

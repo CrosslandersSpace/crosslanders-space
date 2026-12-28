@@ -58,7 +58,18 @@ describe('goals and bounties', () => {
 		});
 		expect(get(projection, '93')).toMatchObject({ described: false, goal: { value: { goal: to('shared_goal', '91') } }, rewards: { state: 'unknown', value: null } });
 	});
+	it('say how often a bounty can be redeemed, and of the limit over an unknown time only that there is one', async () => {
+		const limited = (per_day: number | null, overall: number | null) => async () => {
+			const { projection } = await load((d) => Object.assign(d.bounties![0]!.goal, { numbers_state: null, redemption_limits: { per_day, overall }, reasons: ['stated_in_a_text', 'time_of_overall_limit_not_known'] }));
+			return get(projection, '93').goal;
+		};
+		expect(await limited(5, 77)()).toMatchObject({ value: { numbers: null, limits: { perDay: 5, second: true } }, reasons: ['time_of_overall_limit_not_known'] });
+		expect((await limited(null, null)()).value.limits).toEqual({ perDay: null, second: false });
+		expect(get((await load((d) => (d.bounties![0]!.goal.redemption_limits = null))).projection, '93').goal.value.limits).toBeNull();
+		expect(get((await load()).projection, '93').goal.value).not.toHaveProperty('limits');
+	});
 	it.each<[string, string, Change]>([
+		['limits of numbers that nobody understood', 'value_contradicts_its_state', (d) => (d.bounties![0]!.goal.redemption_limits = { per_day: 1, overall: 1 })],
 		['a goal with its own name', 'record_names_itself', (d) => (d.shared_goals![0]!.same_name = [{ shared_goal_id: 91, differs_in: ['numbers'] }])],
 		['a confirmed contribution', 'candidate_stated_as_confirmed', (d) => (d.shared_goals![0]!.contribution.state = 'confirmed_source')],
 		['confirmed rewards', 'candidate_stated_as_confirmed', (d) => (d.shared_goals![0]!.rewards.state = 'confirmed_source')]

@@ -410,7 +410,7 @@
 		</li>
 		{#if entity.memberGate}
 			<li>
-				{m.recorded.member}: {entity.memberGate.value ? `${m.recorded.memberGate[entity.memberGate.value]}${m.systems.space}${m.recorded.memberOpen}` : ''}
+				{m.recorded.member}: {entity.memberGate.value ? m.recorded.memberGate[entity.memberGate.value] : ''}
 				<ClaimState claim={entity.memberGate} {page} />
 			</li>
 		{/if}

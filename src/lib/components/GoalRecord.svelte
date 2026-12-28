@@ -11,6 +11,7 @@
 	const m = $derived(page.m.listed);
 	const section = $derived(record.type === 'bounty' ? 'bounties' : 'shared_goals');
 	const counted = $derived(record.type === 'shared_goal' ? record.contribution.value : null);
+	const limits = $derived(record.type === 'bounty' ? (record.goal.value?.limits ?? null) : null);
 	const list = $derived(page.pathOf(record)?.replace(/\/[^/]+$/, `?list=${section}`));
 </script>
 
@@ -24,6 +25,7 @@
 {#if record.type === 'bounty'}
 	<h2>{m.goal}</h2>
 	{#if record.goal.value}<p><TargetLink target={record.goal.value.goal} {page} /></p>{/if}
+	{#if limits}<p>{m.redeemed}: {limits.perDay === null ? m.anyDay : m.perDay(String(limits.perDay))}</p>{#if limits.second}<p>{m.secondLimit}</p>{/if}{/if}
 	<ClaimState block claim={record.goal} {page} />
 {:else}
 	<h2>{m.contribution}</h2>
@@ -59,7 +61,7 @@
 	{#if record.sameName.every((o) => o.differsIn.length > 0)}<p class="unknown">{m.numbersDiffer}</p>{/if}
 {/if}
 <h2>{page.m.guidance.open}</h2>
-<p class="unknown">{m.target}: {m.targetOpen}</p>
+<p class="unknown">{m.target}: {limits ? m.targetSent : m.targetOpen}</p>
 <p class="unknown">{page.m.guidance.notRead(m.openTitles)}</p>
 {#if list}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->

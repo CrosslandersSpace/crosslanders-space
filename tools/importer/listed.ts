@@ -74,9 +74,11 @@ export function projectListed(source: ListedRecords, resolver: Resolver, phrase:
 			id: String(b.id),
 			nameState: nameState(b.name, at('name')),
 			described: b.description_key !== null,
-			goal: claim(goal, [goal.goal, goal.numbers_state], at('goal'), () => {
+			goal: claim(goal, [goal.goal, goal.numbers_state, goal.redemption_limits ?? null], at('goal'), () => {
+				const limits = goal.redemption_limits;
+				if (limits && goal.numbers_state !== null) throw new Rejected('value_contradicts_its_state', at('goal'));
 				const { shared_goal_id, reference_state } = given(goal.goal, at('goal'));
-				return { goal: target(reference_state, shared_goal_id, at('goal'), 'shared_goal'), numbers: goal.numbers_state };
+				return { goal: target(reference_state, shared_goal_id, at('goal'), 'shared_goal'), numbers: goal.numbers_state, ...(limits !== undefined && { limits: limits && { perDay: limits.per_day, second: limits.overall !== null } }) };
 			}),
 			rewards: rewardsOf(b.rewards, at('rewards')),
 			availability: states.availability,

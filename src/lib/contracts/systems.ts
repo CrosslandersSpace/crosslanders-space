@@ -106,6 +106,8 @@ export const CLAIM_REASONS = [
 	'object_activity_is_sent_by_the_server',
 	'station_recipe_list_not_in_client_config',
 	'target_number_not_marked',
+	'shown_target_is_sent_by_the_server',
+	'time_of_overall_limit_not_known',
 	'sign_linked_by_name',
 	'announcement_linked_by_name',
 	'no_name_for_players',
