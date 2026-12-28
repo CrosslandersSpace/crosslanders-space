@@ -1,0 +1,158 @@
+import type { PlaceId } from './places.ts';
+
+type Words = { ja: string; en: string };
+/** `asks`: what the reader can ask, with the answer. `folk`: asked about the residents. `doors`: pages of the site, after the language. */
+type Talk = {
+	who: Words;
+	hi: Words;
+	asks?: { ask: Words; answer: Words }[];
+	folk?: { ask: Words; answer: Words };
+	doors: { path: string; words: Words }[];
+};
+
+/**
+ * What the residents say on the island. It is written for this site; what it says about the game rests on the texts of
+ * the game (16.0.2). The names are the official ones.
+ */
+export const TALK: Record<PlaceId, Talk> = {
+	world: {
+		who: { ja: 'ユードラ', en: 'Eudora' },
+		hi: { ja: 'ようこそ。この世界のこと、何でもお話ししますよ。', en: 'Welcome! Ask me anything about this world.' },
+		asks: [
+			{
+				ask: { ja: 'クロスランドってどんな所？', en: 'What are the Crosslands?' },
+				answer: {
+					ja: '雲の上に広がる、人間と精霊の世界の境目です。足もとは雲の海で、釣りもできます。下の世界（下界）からやって来た人も暮らしています。',
+					en: 'A place above the clouds, where the world of people meets the world of spirits. Below you is the Cloud Sea, and you can even fish in it. Some of us came up from the Lowlands, the world below.'
+				}
+			},
+			{
+				ask: { ja: '精霊って何者？', en: 'What are spirits?' },
+				answer: {
+					ja: 'この地をさまよう、不思議な存在です。困っている精霊は、薬・音楽・ダンスなどで助けられます。怒りをぶつけたいだけの「荒ぶる精霊」もいて、できるのは音楽で気をそらすことくらいです。',
+					en: 'Mysterious beings that wander this land. One in trouble can be helped, with a potion, music or a dance for example. A Raging Spirit only wants to vent its anger; about all you can do is distract it with music.'
+				}
+			},
+			{
+				ask: { ja: 'ウェイステーションって？', en: 'What is a Waystation?' },
+				answer: {
+					ja: 'プレイヤーが集まって暮らす、共同の拠点です。真ん中のビーコンが、みんなのエネルギーで嵐から守っています。メンバーになる手続きは、わたしが受けつけます。',
+					en: 'A home that players share. The Beacon in the middle protects it from the storm with the energy that everybody brings. If you want to become a member, talk to me there.'
+				}
+			},
+			{
+				ask: { ja: '荒野ってどんな所？', en: 'What is the Wilderness?' },
+				answer: {
+					ja: 'トラムで行く場所です。嵐の影響で行き先が入れ替わり、次に変わる日はゲームの地図に出ています。大精霊にも会えます。',
+					en: 'A place you reach by trolley. Because of the storms the destination changes; the map in the game shows when. You can meet Major Spirits there.'
+				}
+			},
+			{
+				ask: { ja: '物語はどう始まる？（ネタバレなし）', en: 'How does the story begin? (no spoilers)' },
+				answer: {
+					ja: 'あなたは、クロスランドに着いたばかりの新入り。落ちてきて傷ついた精霊「マヤ」に出会い、治す方法を探すうちに、住人たちと知り合っていきます。',
+					en: 'You have only just arrived in the Crosslands. You meet Maya, a spirit who fell and was hurt, and while you look for a way to heal Maya, you get to know the residents.'
+				}
+			}
+		],
+		folk: { ask: { ja: '住人のことを教えて', en: 'Tell me about the residents' }, answer: { ja: '誰のことを聞きたいですか？', en: 'Who would you like to hear about?' } },
+		doors: [{ path: 'guide/world', words: { ja: 'もっと詳しく', en: 'Read more' } }]
+	},
+	start: {
+		who: { ja: 'ニビット', en: 'Nibbit' },
+		hi: { ja: '困りごとは、ワタクシの案内板へ！', en: 'Lost? My signpost and I are at your service!' },
+		asks: [
+			{
+				ask: { ja: '毎日、何をすればいい？', en: 'What do I do each day?' },
+				answer: {
+					ja: 'ふだんは1日に3つ、ルーミーや住民を助けるクエストが用意されます。まずはそれから。荒野には、ほかの発見も待っています。',
+					en: 'On most days three quests to help Roomie or the residents are waiting. Begin with those. There is more to discover in the Wilderness.'
+				}
+			},
+			{
+				ask: { ja: '嵐が来たら？', en: 'What if a storm comes?' },
+				answer: { ja: '焚き火のそばか、屋根の下へ。嵐の悪い影響を防げます。', en: 'Go near a bonfire or under a roof. That keeps the harm of the storm away.' }
+			},
+			{
+				ask: { ja: 'ビーコンエネルギーって？', en: 'What is Beacon Energy?' },
+				answer: {
+					ja: '住民や精霊を助けると手に入ります。ウェイステーションのビーコンに捧げると「ビーコンの光片」がもらえ、レアアイテムの買い物に使えます。',
+					en: 'You get it for helping residents and spirits. Offer it to the Beacon of the Waystation and you receive Beacon Sparks, which buy rare items.'
+				}
+			},
+			{
+				ask: { ja: 'レシピはどう覚える？', en: 'How do I learn recipes?' },
+				answer: { ja: 'レシピのかけらを集めて、ウェイステーションの作業台に出します。', en: 'Collect Recipe Fragments and hand them in at the crafting stations of the Waystation.' }
+			},
+			{
+				ask: { ja: '家具はどう置く？', en: 'How do I place furniture?' },
+				answer: {
+					ja: '「建築モード」に入って置きます。インベントリや保管庫、作業台からも直接置けます。動かすと、上に乗っている物も一緒に動きます。',
+					en: 'In Build Mode. You can also place it straight from your inventory, the storage or a crafting station. When you move it, what stands on it moves along.'
+				}
+			},
+			{
+				ask: { ja: '住民と仲良くなるには？', en: 'How do I befriend residents?' },
+				answer: {
+					ja: 'クエストで助けたり、ギフトを渡したりします。親密度が上がると、報酬をもらえ、新しいクエストも受けられます。',
+					en: 'Help them with their quests and give them gifts. As your friendship grows, you get rewards and new quests.'
+				}
+			},
+			{
+				ask: { ja: 'ほかの人と話すには？', en: 'How do I talk to others?' },
+				answer: {
+					ja: '知らない人とは、おしゃべりエリアに一緒に座っている間か、フラッファローの列に乗っている間に話せます。',
+					en: 'With people you do not know yet: while you sit together in a chat area, or ride along in a line of fluffalo.'
+				}
+			}
+		],
+		doors: [{ path: 'guide/start', words: { ja: 'はじめてガイドを開く', en: 'Open the first steps' } }]
+	},
+	items: {
+		who: { ja: 'キャンドルウィック', en: 'Candlewic' },
+		hi: { ja: 'どんなアイテムも、目録にのっていますよ。', en: 'Every item has its place in my catalog.' },
+		doors: [{ path: 'items', words: { ja: '図鑑をひらく', en: 'Open the catalog' } }]
+	},
+	furniture: {
+		who: { ja: 'ルーミー', en: 'Roomie' },
+		hi: { ja: 'セットを入れかえて、部屋づくりの参考に。', en: 'Swap the sets and see what suits your home.' },
+		doors: [{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }]
+	},
+	fashion: {
+		who: { ja: '洋服のクマ', en: 'Clothing Bear' },
+		hi: { ja: '組み合わせも、染め色も。買う前に着てみよう。', en: 'Outfits and dyes: try them on before you buy.' },
+		doors: [{ path: 'items/studio', words: { ja: '着せかえてみる', en: 'Try outfits on' } }]
+	},
+	photos: {
+		who: { ja: '絵描きのクマ', en: 'Painter Bear' },
+		hi: { ja: 'みんなのスクショや動画を貼る掲示板だよ。', en: 'A board for everybody’s screenshots and videos.' },
+		doors: [{ path: 'gallery', words: { ja: '掲示板を見る', en: 'See the board' } }]
+	},
+	questions: {
+		who: { ja: 'マージ', en: 'Marj' },
+		hi: { ja: 'きいても、教えても。お茶でもどうぞ。', en: 'Ask or answer, and have some tea.' },
+		doors: [{ path: 'community/questions', words: { ja: '質問と答えを見る', en: 'See questions and answers' } }]
+	},
+	songs: {
+		who: { ja: 'DJ ファズE', en: 'DJ Fuzz E' },
+		hi: { ja: '高い曲を買う前に、聴いてたしかめる。', en: 'Hear a song before you spend a fortune on it.' },
+		doors: [{ path: 'items?songs=all', words: { ja: '曲をえらぶ', en: 'Pick a song' } }]
+	}
+};
+
+/** Who lives in the Crosslands, as far as one may know from the beginning. */
+export const FOLK: { who: Words; about: Words }[] = [
+	{ who: { ja: 'ユードラ', en: 'Eudora' }, about: { ja: 'ウェイステーションの案内役。メンバーの手続きや、装飾者・建築家の認定を受けもつクマ。', en: 'The bear who looks after the Waystation: membership, and who may decorate and build.' } },
+	{ who: { ja: 'ニビット', en: 'Nibbit' }, about: { ja: '村の統括管理責任者を名のるクマ。新聞売店もいとなむ。', en: 'A bear with a grand title in the running of the village, and a newsstand.' } },
+	{ who: { ja: 'ルーミー', en: 'Roomie' }, about: { ja: 'あなたの家の同居クマ。インテリアの相談役で、昼寝スポットにくわしい。', en: 'The bear you share your home with. Good for advice on interiors, and an expert on places to nap.' } },
+	{ who: { ja: 'キャンドルウィック', en: 'Candlewic' }, about: { ja: '図書館の司書長。クロスランドのあらゆるつながりを目録にまとめている。', en: 'Head of the library, at work on a catalog of everything that is connected in the Crosslands.' } },
+	{ who: { ja: 'マージ', en: 'Marj' }, about: { ja: '喫茶店の主人。おしゃべりとジャスミンティーで迎えてくれる。', en: 'Keeps the tea house and welcomes you with a chat and jasmine tea.' } },
+	{ who: { ja: 'カース', en: 'Kasu' }, about: { ja: '村の心の導き手。精霊と心を通わせられる、数少ない人間のひとり。', en: 'A guide for the hearts of the village, and one of the few people who can feel with spirits.' } },
+	{ who: { ja: 'ジュール', en: 'Joule' }, about: { ja: '村の主任エンジニア。直せないものはない。', en: 'Chief engineer of the village. There is nothing Joule cannot repair.' } },
+	{ who: { ja: 'アマノ', en: 'Amano' }, about: { ja: 'フラッファローのモリーナと旅する世捨て人。嵐のデータを10年以上集めている。', en: 'A hermit who travels with a fluffalo and has collected data on the storm for more than ten years.' } },
+	{ who: { ja: 'カンパン', en: 'Hardtack' }, about: { ja: 'クラウド埠頭に入りびたる海賊のクマ。話はいつも大げさ。', en: 'A pirate bear who hangs around the pier. Every story grows in the telling.' } },
+	{ who: { ja: 'タニス', en: 'Tanice' }, about: { ja: '下界から来たばかりの音楽家。その音は精霊たちに届いた。', en: 'A musician who has only just come from the Lowlands. The spirits heard the music.' } },
+	{ who: { ja: 'DJ ファズE', en: 'DJ Fuzz E' }, about: { ja: '音楽で人を集め、みんなを踊らせるのが使命のクマ。', en: 'A bear with one mission: bring people together and get everybody dancing.' } },
+	{ who: { ja: 'ルディ', en: 'Rudi' }, about: { ja: '冒険者ギルド「自由民連合」の立ち上げ人。', en: 'Founder of a guild of adventurers.' } },
+	{ who: { ja: 'ルナ', en: 'Luna' }, about: { ja: '荒野が姿を変える場所を旅するクマ。', en: 'A bear who travels where the Wilderness changes its shape.' } }
+];

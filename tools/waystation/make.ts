@@ -1,6 +1,7 @@
 /**
  * Makes the materials of the front page from models: one pack of the models and a picture of each view.
- * node tools/waystation/make.ts --items <release of models> --stage <folder of *.glb> --photos <folder of *.webp> --out <folder>
+ * node tools/waystation/make.ts --items <release of models> --stage <folder of *.glb>… --photos <folder of *.webp> --out <folder>
+ * A model in a later `--stage` takes the place of one with the same name.
  * With `--look <x,y,z,x,y,z>…` (from, to) it only makes pictures from there, look-1.webp and so on, for building the scene.
  * The result is given to `npm run test-site` with `--assets`. It never goes into Git.
  */
@@ -17,12 +18,12 @@ import { pack } from '../../src/lib/waystation/pack.ts';
 import { VIEWS } from '../../src/lib/waystation/views.ts';
 import { ROOT } from '../test-site/build.ts';
 
-const { values } = parseArgs({ options: { items: { type: 'string' }, stage: { type: 'string' }, photos: { type: 'string' }, out: { type: 'string' }, look: { type: 'string', multiple: true } } });
+const { values } = parseArgs({ options: { items: { type: 'string' }, stage: { type: 'string', multiple: true }, photos: { type: 'string' }, out: { type: 'string' }, look: { type: 'string', multiple: true } } });
 const { items, stage, photos, out } = values;
-if (!items || !stage || !out) throw new Error('--items, --stage and --out are needed');
+if (!items || !stage?.length || !out) throw new Error('--items, --stage and --out are needed');
 
 const source = await readFile(join(ROOT, 'src/waystation/scene.ts'), 'utf8');
-const names = new Set([...source.matchAll(/\b(?:at|wall)\('([\w-]+)'/g)].map((m) => m[1]!));
+const names = new Set([...source.matchAll(/\b(?:at|wall|inGarden)\('([\w-]+)'/g)].map((m) => m[1]!));
 for (const [, list] of source.matchAll(/const FAR[^=]*= \[([\s\S]*?)\n\];/g)) for (const [, kind] of list!.matchAll(/\[(\d), /g)) names.add(`sky-island-${kind}`);
 
 const lines = (await readFile(join(items, 'assets.jsonl'), 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l) as ModelLine);
@@ -30,7 +31,8 @@ const models = new Map<string, Uint8Array>();
 const missing: string[] = [];
 for (const name of [...names].sort()) {
 	const line = /^\d+$/.test(name) ? lines.find((l) => l.use === 'model' && l.about.type === 'item' && l.about.id === name && !l.variant) : null;
-	const file = await readFile(line ? join(items, 'files', placeOfFile(line)) : join(stage, `${name}.glb`)).catch(() => null);
+	let file: Uint8Array | null = null;
+	for (const path of line ? [join(items, 'files', placeOfFile(line))] : stage.map((folder) => join(folder, `${name}.glb`)).reverse()) file ??= await readFile(path).catch(() => null);
 	if (file) models.set(name, file);
 	else missing.push(name);
 }

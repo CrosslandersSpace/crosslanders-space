@@ -34,7 +34,13 @@ const en = {
 		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
 		places: 'Places of the Waystation',
 		quick: 'All places in a row',
-		menu: 'All pages'
+		menu: 'All pages',
+		back: 'Back to the island',
+		own: 'Written for this site from the texts of the game',
+		others: 'Other questions',
+		sets: 'Sets of furniture',
+		setBefore: 'Previous set',
+		setNext: 'Next set'
 	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
@@ -403,6 +409,7 @@ const en = {
 		gameVersion: 'Supported game version',
 		updates: 'Update history',
 		about: 'About',
+		brief: 'Unofficial fan site',
 		unknown: capital(statesEn.unknown),
 		rights: ['Not affiliated with Spry Fox.', 'All rights belong to their owners.'],
 		aboutText:
@@ -427,7 +434,13 @@ const ja: Messages = {
 		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
 		places: 'ウェイステーションの行き先',
 		quick: '行き先の一覧',
-		menu: 'すべてのページ'
+		menu: 'すべてのページ',
+		back: '島にもどる',
+		own: 'ゲームの文章をもとにした、このサイトの解説',
+		others: 'ほかの質問',
+		sets: '家具のセット',
+		setBefore: '前のセット',
+		setNext: '次のセット'
 	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
@@ -767,6 +780,7 @@ const ja: Messages = {
 		gameVersion: '対応ゲームバージョン',
 		updates: '更新履歴',
 		about: 'About',
+		brief: '非公式のファンサイトです',
 		unknown: statesJa.unknown,
 		rights: en.footer.rights,
 		aboutText:

@@ -110,6 +110,53 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		expect(Object.entries(found).filter(([, bad]) => bad.length > 0)).toEqual([]);
 	}, PATIENCE);
 
+	it.each(['/ja', '/en', '/de'])('%s is in the window of a computer as a whole, and its places open in it and close again', async (address) => {
+		await media(['prefers-color-scheme', 'light']);
+		await screen(1280, 620);
+		await open(address);
+		const go = (link: string) => tab.run(`document.querySelector('${link}').click()`);
+		const shown = () => tab.run<string[]>(`[...document.querySelectorAll('.place')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
+		const said = () => tab.run<string[]>(`[...document.querySelectorAll('.says')].filter((e) => e.checkVisibility()).map((e) => e.id)`);
+		const found: Record<string, unknown> = {};
+		/** Nothing to scroll, everything to read and to hit, and the words within the window. */
+		const look = async (name: string) => {
+			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello, .island > footer')].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
+		};
+		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
+		expect(places).toHaveLength(8);
+		for (const [width, height] of [[1920, 960], [1366, 620], [1280, 620], [320, 640]] as const) {
+			await screen(width, height);
+			await look(`${width}: whole`);
+			if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width}`).toEqual([0, 0]);
+			for (const id of places) {
+				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
+				await tab.until(`location.hash === '#${id}'`);
+				expect(await shown()).toEqual([id]);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				await look(`${width}: ${id}`);
+				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
+				for (const ask of asks) {
+					await go(`#${id} [data-ask][href="${ask}"]`);
+					await tab.until(`location.hash === '${ask}'`);
+					expect([await shown(), await said()]).toEqual([[id], [ask.slice(1)]]);
+					await look(`${width}: ${ask}`);
+				}
+				if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width} ${id}`).toEqual([0, 0]);
+				await go(`#${id} .back`);
+				await tab.until(`location.hash === '#island'`);
+				expect(await shown()).toEqual([]);
+			}
+		}
+		await go('.quick a[href="#world"]');
+		await tab.until(`location.hash === '#world'`);
+		await tab.run('history.back()');
+		await tab.until(`location.hash === '#island'`);
+		expect(await shown()).toEqual([]);
+		expect(found).toEqual({});
+	}, PATIENCE);
+
 	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/guide/quests?map=83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(
 		'the keyboard gets to everything on %s in its order, and shows where it is',
 		async (address) => {
