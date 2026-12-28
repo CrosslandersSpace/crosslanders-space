@@ -18,6 +18,7 @@ import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
+import { siteEn, siteJa } from './messages-about.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { periodsEn, periodsJa } from './messages-periods.ts';
@@ -84,6 +85,7 @@ const en = {
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
+	aboutSite: siteEn,
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	listed: listedEn,
@@ -490,6 +492,7 @@ const ja: Messages = {
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
+	aboutSite: siteJa,
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	listed: listedJa,

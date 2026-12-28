@@ -46,6 +46,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 		: path === '' ? '/[locale]'
 		: path === 'search' ? '/[locale]/search'
 		: path === 'rights' ? '/[locale]/rights'
+		: path === 'about' ? '/[locale]/about'
 		: /^dialogue\/[^/]+$/.test(path) ? '/[locale]/dialogue/[quest]'
 		: path in ENDPOINTS ? `/[locale]/${path}`
 		: isLocale(locale) || path ? '/[locale]/[...path]'

@@ -22,6 +22,7 @@ import FrameError from '../../src/routes/[locale]/+error.svelte';
 import Home from '../../src/routes/[locale]/+page.svelte';
 import View from '../../src/routes/[locale]/[...path]/+page.svelte';
 import Dialogue from '../../src/routes/[locale]/dialogue/[quest]/+page.svelte';
+import About from '../../src/routes/[locale]/about/+page.svelte';
 import Rights from '../../src/routes/[locale]/rights/+page.svelte';
 import Search from '../../src/routes/[locale]/search/+page.svelte';
 import { page } from './app.ts';
@@ -95,7 +96,7 @@ export async function openPage(
 		return finish(show(RootError, {}));
 	}
 	const [id, loader, component] =
-		path === '' ? ['', home.load, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
+		path === '' ? ['', home.load, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : path === 'about' ? ['/about', null, About] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
 	page.route.id = `/[locale]${id}`;
 	const outer = await load(frame.load);
 	page.data = outer;
