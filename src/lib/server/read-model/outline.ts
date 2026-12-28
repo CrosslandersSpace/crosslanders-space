@@ -172,7 +172,7 @@ function namedBy(relation: Relation, e: WebEntity): Named {
 	if (relation === 'building_material')
 		return e.type === 'item' ? (e.systems?.building ?? []).flatMap((b) => inSlots((b.materials?.value ?? []).flat())) : [];
 	if (relation === 'offering_recipient')
-		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).map((t): Named[number] => [t, true])) : [];
+		return e.type === 'item' ? (e.systems?.offering ?? []).flatMap((o) => (o.recipients.value?.recipients ?? []).flatMap((t): Named => ('ref' in t && t.ref.type === 'character' ? [[t, true]] : []))) : [];
 	if (relation === 'tournament_reward')
 		return e.type === 'tournament' ? inSlots((e.rewards.value ?? []).flatMap((p) => p.rewards ?? [])) : [];
 	if (relation !== 'gift_liked' && relation !== 'gift_disliked') return [];
