@@ -20,7 +20,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
  * is withdrawn of it, because a record that was given back or taken away changes them.
  */
 export type CategoryCache = {
-	current?: { release: string; mark: string; categories: Category[]; sides: Surface[]; options: Map<string, { kind: string; label: number }[]> };
+	current?: { release: string; mark: string; categories: Category[]; sides: Surface[]; dyes: boolean; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
 	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[] };
 };
@@ -32,6 +32,9 @@ export type CategoryCache = {
  */
 const PUBLISHED = 'published as materialized (select game.visible_release() as id)';
 const OF_RELEASE = 'release_id = (select id from published)';
+
+/** SQL: `takesDye` of search.ts. */
+const TAKES_DYE = `jsonb_path_exists(e.payload, '$.systems.dye[*].dyeing.value ? (exists(@.accepts[*]) || exists(@.accent[*]) || exists(@.parts[*].accepts[*]))')`;
 
 /** $1: the release whose categories are known. For it the lists are empty. */
 const CATEGORIES = `
@@ -57,7 +60,13 @@ select (select id::text from published) as release,
 		from game.entity e
 		cross join lateral jsonb_path_query(e.payload, '$.systems.placement.value[*] ? (@.surfaceState == "read_in_client")') p (value)
 		where e.${OF_RELEASE} and e.entity_type = 'item' and (select id::text from published) is distinct from $1::text
-	) as sides`;
+	) as sides,
+	-- Not \`exists\`: hoping for an early hit, the planner would read the whole table.
+	(
+		select coalesce(bool_or(${TAKES_DYE}), false)
+		from game.entity e
+		where e.${OF_RELEASE} and e.entity_type = 'item' and (select id::text from published) is distinct from $1::text
+	) as dyes`;
 
 /** SQL for the key with a space in the place of what stands between words. */
 const spaced = (key: string) => `translate(${key}, '${BETWEEN_WORDS.replaceAll("'", "''")}', '${' '.repeat(BETWEEN_WORDS.length)}')`;
@@ -70,16 +79,28 @@ const BEGINS_WORD = `(strpos(search_key, ' ' || ${spaced('$1::text')}) > 0
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
 /** There is a condition that only an item can meet. */
-const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null)';
+const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean)';
 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
- * $10: the side on which the client places it; null: any.
+ * $10: the side on which the client places it; null: any. $11: only what takes a dye.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
-const find = (hits: string) => `
+type Order = { page: string; hits: string };
+/** The best match first. */
+const BY_PLACE: Order = { page: `select * from hit order by place, id::numeric, type`, hits: 'p.place, p.id::numeric, p.type' };
+/** By the key of the name that the reader sees, in the order of the code points: no collation of a server has a part in it. */
+const BY_NAME: Order = {
+	page: `select hit.*, s.search_key as name_key
+	from hit
+	left join game.search_entry s
+		on s.${OF_RELEASE} and s.locale = $4::text and s.entity_type = hit.name_type and s.entity_id = hit.name_id
+	order by s.search_key collate "C" nulls last, hit.id::numeric, hit.type`,
+	hits: 'p.name_key collate "C" nulls last, p.id::numeric, p.type'
+};
+const find = (order: Order, hits: string) => `
 with ${PUBLISHED},
 candidate as (
 	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, n.locale = $4::text as shown,
@@ -127,6 +148,7 @@ allowed as materialized (
 	where e.${OF_RELEASE} and e.entity_type = 'item' and ${ITEMS_ONLY}
 		and ($9::text is null or e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text)))
 		and ($10::text is null or e.payload #> '{systems,placement,value}' @> jsonb_build_array(jsonb_build_object('surface', $10::text, 'surfaceState', 'read_in_client')))
+		and (not $11::boolean or ${TAKES_DYE})
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
 			where not exists (
@@ -168,12 +190,12 @@ hit as materialized (
 	join best b on b.type = t.name_type and b.id = t.name_id
 ),
 page as (
-	select * from hit order by place, id::numeric, type offset $6::bigint limit $7::bigint
+	${order.page} offset $6::bigint limit $7::bigint
 )
 select (select id::text from published) as release,
 	(select count(*)::integer from hit) as total,
 	${hits} as hits`;
-const FIND = find(`(
+const withNames = (order: Order) => find(order, `(
 		select coalesce(jsonb_agg(jsonb_build_object(
 			'ref', jsonb_build_object('type', p.type, 'id', p.id),
 			-- In the language of the reader stands the name that is shown.
@@ -189,7 +211,7 @@ const FIND = find(`(
 				where o.${OF_RELEASE} and o.locale = $4::text and o.entity_type = p.type
 					and o.search_key = s.search_key and o.name = s.name and o.entity_id <> p.id
 			) end
-		) order by p.place, p.id::numeric, p.type), '[]')
+		) order by ${order.hits}), '[]')
 		from page p
 		left join lateral (
 			select n.search_key, n.name from game.search_entry n
@@ -197,11 +219,13 @@ const FIND = find(`(
 		) s on true
 	)`);
 /** Without a look at the names of each of them. */
-const FIND_BARE = find(`(
+const bare = (order: Order) => find(order, `(
 		select coalesce(jsonb_agg(jsonb_build_object('ref', jsonb_build_object('type', p.type, 'id', p.id), 'match', null, 'twin', false)
-			order by p.place, p.id::numeric, p.type), '[]')
+			order by ${order.hits}), '[]')
 		from page p
 	)`);
+const FIND = { place: withNames(BY_PLACE), name: withNames(BY_NAME) };
+const FIND_BARE = { place: bare(BY_PLACE), name: bare(BY_NAME) };
 
 /*
  * candidatesIn of near.ts. $1: how much a name must share with the text. $2: types. $3: how many letters the text has.
@@ -245,11 +269,12 @@ select (select id::text from published) as release,
 export function createStoreNameSearch(ask: Ask, release: string, cache: CategoryCache = {}, mark = release): NameSearch {
 	const read = async () => {
 		const known = cache.current?.mark === mark ? cache.current : null;
-		const { used, labels, sides } = await ask<{
+		const { used, labels, sides, dyes } = await ask<{
 			release: string | null;
 			used: UsedCategory[];
 			labels: LabelRow[];
 			sides: Surface[];
+			dyes: boolean;
 		}>(CATEGORIES, [known && release]);
 		if (known) return known;
 		const { categories, keys } = categoriesOf(used, labels);
@@ -257,7 +282,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 			used.filter(({ kind, label }) => keys.has(`${kind}|${label}`)),
 			({ kind, label }) => keys.get(`${kind}|${label}`)!
 		);
-		return (cache.current = { release, mark, categories, sides: SURFACES.filter((s) => sides.includes(s)), options });
+		return (cache.current = { release, mark, categories, sides: SURFACES.filter((s) => sides.includes(s)), dyes, options });
 	};
 	/** Asked once by one search: all its answers are from one release. */
 	let loaded: ReturnType<typeof read> | undefined;
@@ -266,7 +291,8 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		release,
 		categories: async () => (await load()).categories,
 		sides: async () => (await load()).sides,
-		async find({ text, types, categories, method, side, locale, offset, limit, bare }) {
+		dyes: async () => (await load()).dyes,
+		async find({ text, types, categories, method, side, dyed, order, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -274,7 +300,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
 			const key = searchKey(text);
-			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(bare ? FIND_BARE : FIND, [
+			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>((bare ? FIND_BARE : FIND)[order ?? 'place'], [
 				key,
 				isUnspaced(key),
 				[...types],
@@ -284,7 +310,8 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				limit,
 				wanted && JSON.stringify(wanted),
 				method,
-				side ?? null
+				side ?? null,
+				dyed ?? false
 			]);
 			return { total, hits };
 		},

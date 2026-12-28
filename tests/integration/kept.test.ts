@@ -322,7 +322,7 @@ describe('a kept page', () => {
 		// The same pages without a search are kept, and must not be the answer to one.
 		for (const path of ['/en/items', '/en/search', PAGE]) await ask(path, { pages });
 		expect(kept.size).toBe(3);
-		for (const query of ['q=a', 'q=', 'category=theme:x', 'method=craft', 'side=wall', 'q=a&page=1', 'type=item'])
+		for (const query of ['q=a', 'q=', 'category=theme:x', 'method=craft', 'side=wall', 'dye=stated', 'order=name', 'q=a&page=1', 'type=item'])
 			for (const path of ['/en/items', '/en/search', PAGE]) {
 				const { tag, status, made } = await ask(`${path}?${query}`, { pages });
 				expect([status, tag, made], `${path} ${query}`).toEqual([200, null, 1]);

@@ -115,6 +115,7 @@ const ADDRESSES = [
 			'/guide/help?kind=input:touch&q=a',
 			`/guide/crafting/7?from=${encodeURIComponent('guide/crafting?q=a')}`,
 			'/items?q=a&method=craft',
+			'/items?dye=stated&order=name',
 			'/guide/quests?kind=side_quest&linked=quest',
 			'/guide/quests?kind=errand&linked=level&giver=3',
 			'/guide/quests?giver=999',

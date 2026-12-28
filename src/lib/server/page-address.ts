@@ -26,7 +26,7 @@ export type PageAddress = {
 	articles: boolean;
 };
 /** What a reader searches for, in either search. */
-const CONDITIONS = ['q', 'category', 'method', 'side', 'type'];
+const CONDITIONS = ['q', 'category', 'method', 'side', 'dye', 'order', 'type'];
 
 /**
  * The choices of a view that a kept page can be of. Only those where a wrong value is a page that is not
