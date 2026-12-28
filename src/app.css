@@ -905,3 +905,9 @@ article li {
 	line-height: 2.75rem;
 	margin: 0;
 }
+/* The mark of the test site takes four lines on the smallest phones. */
+@media (max-width: 23rem) {
+	:root:has(.test-mark) {
+		--above: 5.4rem;
+	}
+}
