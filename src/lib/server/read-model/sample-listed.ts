@@ -42,6 +42,7 @@ export const sampleListed: ListedEntity[] = [
 	},
 	{
 		type: 'bounty', id: '63', nameState: 'confirmed_source', described: false,
+		statedPeriods: [{ period: 'daily', meaning: 'comes_again', about: 'beacon_offering' }],
 		goal: { state: 'candidate', value: { goal: to('shared_goal', '61'), numbers: null, limits: { perDay: 3, second: true } }, reasons: ['time_of_overall_limit_not_known'] },
 		rewards: { state: 'candidate', value: [thing('2', 1)], reasons: ['server_award_unverified'] },
 		...open

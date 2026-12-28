@@ -77,12 +77,13 @@
 
 {#snippet classes(group: { kind: CategoryChoice['kind']; choices: { key: string; word: ReturnType<typeof nameOf>; count: number | null }[] })}
 	<label for="search-{group.kind}">{m.search.kinds[group.kind]}</label>
-	<select id="search-{group.kind}" name="category">
+	<select id="search-{group.kind}" name="category" aria-describedby={group.kind === 'season' ? 'search-season-note' : undefined}>
 		<option value="">{m.search.noChoice}</option>
 		{#each group.choices as { key, word, count } (key)}
 			<option value={key} lang={word?.fallback ?? page.locale} selected={conditions.categories.includes(key)}>{word && optionText(word)}{count === null ? '' : ` (${count})`}</option>
 		{/each}
 	</select>
+	{#if group.kind === 'season'}<p class="note" id="search-season-note">{m.search.seasonNote}</p>{/if}
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->

@@ -13,7 +13,7 @@ export const FILTERS: Record<ItemKind, readonly ClassKind[]> = {
 	clothes: ['clothing_part', 'series', 'clothing_style', 'rarity'],
 	dye: ['decor_category', 'rarity'],
 	building: ['decor_size'],
-	material: ['resource_family', 'rarity'],
+	material: ['resource_family', 'season', 'rarity'],
 	food: [],
 	tool: ['tier'],
 	gift: ['rarity'],

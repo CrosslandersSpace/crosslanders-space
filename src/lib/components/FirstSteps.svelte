@@ -7,6 +7,7 @@
 	import FeatureName from './FeatureName.svelte';
 	import HintText from './HintText.svelte';
 		import PathStepCard from './PathStepCard.svelte';
+	import StepEnds from './StepEnds.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** The way through the first quests, from the one that is next. `here`: the address of the guide. */
@@ -68,6 +69,7 @@
 		<h3>{again ? m.waitAgain : m.wait}</h3>
 		{#if wait.line}<HintText quest={wait.line.quest} objective={wait.line.goal} {page} />{/if}
 		<p class="note">{m.waitNote}</p>
+		{#if wait.ends}<p class="note"><StepEnds ends={wait.ends} {page} /></p>{/if}
 	{/if}
 	<ol class="results" start={rows[0]!.at + 1}>
 		{#each rows as { entry, at } (at)}

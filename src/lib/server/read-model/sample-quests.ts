@@ -49,12 +49,13 @@ export const sampleQuests: WebQuest[] = [
 		state: 'confirmed_source',
 		reasons: [],
 		value: [
-			{ expression: 'tomorrow', target: to('4'), part: { kind: 'objective', position: 0 }, field: 'hint' },
-			{ expression: 'overnight', target: { state: 'unavailable' }, part: null, field: null }
-		]
+			{ expression: 'tomorrow', target: to('4'), part: { kind: 'objective', position: 0 }, field: 'hint', ends: { kind: 'quest_completed', quest: to('85') } },
+			{ expression: 'overnight', target: { state: 'unavailable' }, part: null, field: null, ends: { kind: 'unlock_owned', listedBy: [to('81')] } }
+		],
+		flag: true
 	}),
 	{ ...quest('85', [], [{ kind: 'unknown', target: to('81') }]), speakers: [{ state: 'resolved', ref: { type: 'character', id: '3' }, words: [{ state: 'resolved', label: 3 }] }], recipeUnlocks: null },
-	{ ...quest('86', [to('87')]), speakers: [] },
+	{ ...quest('86', [to('87')]), speakers: [], statedPeriods: [{ period: 'daily', meaning: 'comes_again', about: 'beacon_offering' }] },
 	quest('87', [to('86')]),
 	// Without a name.
 	quest('88', [to('87')])

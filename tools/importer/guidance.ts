@@ -4,7 +4,7 @@ import type { LabelRef, TextField, TextRow } from '../../src/lib/contracts/web.t
 import { claimReader, type Raw, type Resolver } from './claims.ts';
 import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
-import { fieldOf, later, recordedReader } from './recorded.ts';
+import { fieldOf, later, periodsOf, recordedReader } from './recorded.ts';
 import type { seenReader } from './seen.ts';
 import type { FactText } from '../../src/lib/contracts/recorded.ts';
 
@@ -70,6 +70,7 @@ export function projectGuidance(
 			entry: claim(entry, [entry.submitted_item], at('entry'), () =>
 				slot(given(entry.submitted_item, at('entry')), null, at('entry'))
 			),
+			...periodsOf(t.stated_periods, at('stated_periods'), resolver.problems),
 			...(hasChecks && { entryChecks: checksOf(entry, at('entry')) }),
 			rewards: claim(rewards, [rewards.places], at('rewards'), () =>
 				given(rewards.places, at('rewards')).map((p): Place => {

@@ -27,8 +27,7 @@
 
 <style>
 	.shelf:not([hidden]),
-	.shelf > div:not([hidden]),
-	.said:has(.answer:not([hidden])) {
+	.shelf > div:not([hidden]) {
 		display: flex;
 		flex-direction: column;
 		min-height: 0;
@@ -50,9 +49,13 @@
 	.state:empty {
 		display: none;
 	}
-	.answer {
-		min-height: 6rem;
+	/* The answer and the questions are one box: on a small screen it scrolls as a whole. */
+	.shelf > div {
 		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.shelf > div > * {
+		flex: none;
 	}
 	h3 {
 		margin: 0 0 0.3rem;
@@ -74,12 +77,8 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 0.5rem;
-		flex: 0 1 auto;
-		min-height: 3rem;
-		max-height: 11.5rem;
 		margin: 0;
 		padding: 0 0 0.25rem;
-		overflow-y: auto;
 		list-style: none;
 	}
 	button {

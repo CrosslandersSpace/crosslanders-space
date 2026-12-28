@@ -9,6 +9,7 @@
 	import ClaimState from './ClaimState.svelte';
 	import NamingRows from './NamingRows.svelte';
 	import Tags from './Tags.svelte';
+	import StepEnds from './StepEnds.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** What a quest is connected with, in words for each direction. */
@@ -79,14 +80,16 @@
 		<h3>{m.questMap.days}</h3>
 		<p class="note">{m.questMap.daysNote}</p>
 		<ul class="links">
-			{#each days as { expression, target, part }, i (i)}
+			{#each days as { expression, target, part, ends }, i (i)}
 				<li>
 					{m.questMap.day[expression]}: {m.questMap.textOf}
 					<TargetLink {target} {page} />
 					{#if part?.kind === 'objective'}({m.questMap.objective(part.position + 1)}){:else if part?.kind === 'level'}({m.level} {part.position}){/if}
+					{#if ends}<p class="note"><StepEnds {ends} {page} /></p>{/if}
 				</li>
 			{/each}
 		</ul>
+		{#if calendarGuidance.flag}<p class="note">{m.periods.flag}</p>{/if}
 		<ClaimState claim={calendarGuidance} block {page} />
 	{/if}
 	{#if onMap}

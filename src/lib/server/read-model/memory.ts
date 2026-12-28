@@ -255,7 +255,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 					);
 				return {
 					id,
-					buy: first(e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs }) => ({ via, quantity, costs }))),
+					buy: first(e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))),
 					sell: e.sell,
 					exchange: paid(false),
 					exchange_condition: paid(true)

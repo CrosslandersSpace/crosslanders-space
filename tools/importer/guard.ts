@@ -2,7 +2,7 @@ import { LINE_ENDS, PIECES, type DialogueText } from '../../src/lib/contracts/di
 import * as details from '../../src/lib/contracts/details.ts';
 import * as guidance from '../../src/lib/contracts/guidance.ts';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
-import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contracts/quest-relations.ts';
+import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS, STEP_ENDS } from '../../src/lib/contracts/quest-relations.ts';
 import * as listed from '../../src/lib/contracts/listed.ts';
 import * as links from '../../src/lib/contracts/item-links.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
@@ -24,6 +24,12 @@ const WORDS = new Set<string>([
 	...web.USES,
 	...web.PREFERENCES,
 	...web.CLASSIFICATION_KINDS,
+	...web.HOLDER_KINDS,
+	...web.SHOP_REASONS,
+	...recorded.PERIODS,
+	...recorded.PERIOD_MEANINGS,
+	...recorded.PERIOD_SUBJECTS,
+	...STEP_ENDS,
 	...web.ITEM_KINDS,
 	...web.COLLECTION_KINDS,
 	...web.LABEL_GAPS,
@@ -55,6 +61,7 @@ const WORDS = new Set<string>([
 	...links.USE_LINK_KINDS,
 	links.OWN_COLOUR,
 	...links.DYED,
+	...links.CHOICE_LISTS,
 	...openings.OPENED_KINDS,
 	...openings.FEATURE_USES,
 	...openings.LISTED_AS,

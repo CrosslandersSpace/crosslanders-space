@@ -151,8 +151,13 @@ export function categoriesOf(used: Iterable<UsedCategory>, labels: LabelRow[]) {
 		found.set(`${kind}|${label}`, { kind, label, nameless });
 		if (nameless) unnamed.push({ group: kind, label, id });
 	}
-	const namedAlike = Map.groupBy([...found.values()].filter((c) => !c.nameless), ({ kind, label }) => {
-		const words = texts.get(label)!;
+	const named = [...found.values()].filter((c) => !c.nameless).sort((a, b) => a.label - b.label);
+	/** The game divides the year in several ways. A season that has the same name in some language is one choice, also where another language has two words. */
+	const firstOf = ({ kind, label }: (typeof named)[number]) =>
+		kind !== 'season' ? label : named.find((o) => o.kind === kind && [...texts.get(o.label)!].some(([locale, text]) => texts.get(label)!.get(locale) === text))!.label;
+	const namedAlike = Map.groupBy(named, (one) => {
+		const { kind } = one;
+		const words = texts.get(firstOf(one))!;
 		return `${kind}:${slug(words.get('en') ?? LOCALES.map((l) => words.get(l)).find((t) => t !== undefined))}`;
 	});
 	const keys = namelessKeys(unnamed);
@@ -161,7 +166,7 @@ export function categoriesOf(used: Iterable<UsedCategory>, labels: LabelRow[]) {
 			// Two of one kind with the same name are told apart by their name in another language.
 			const words = texts.get(label)!;
 			const other = LOCALES.find((l) => l !== 'en' && words.has(l));
-			keys.set(`${kind}|${label}`, group.length > 1 ? `${key}~${slug(other && words.get(other))}` : key);
+			keys.set(`${kind}|${label}`, group.length > 1 && kind !== 'season' ? `${key}~${slug(other && words.get(other))}` : key);
 		}
 	const categories = [...found]
 		.map(([id, category]) => ({ key: keys.get(id)!, ...category }))

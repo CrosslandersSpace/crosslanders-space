@@ -50,8 +50,9 @@ export const statusMessages = optional(
 					})
 				)
 			),
-			list_use: nullable(oneOf(['unknown'])),
-			raw_number_meaning: nullable(oneOf(['unknown']))
+			/** `client_program`: when the game shows which list was read in its program. */
+			list_use: nullable(oneOf(['unknown', 'client_program'])),
+			raw_number_meaning: nullable(oneOf(['unknown', 'severity']))
 		})
 	)
 );

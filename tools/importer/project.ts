@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
-import type { CalendarEntry } from '../../src/lib/contracts/quest-relations.ts';
+import type { CalendarEntry, StepEnd } from '../../src/lib/contracts/quest-relations.ts';
 import type {
 	EntityRef,
 	EntityType,
 	HintArg,
+	Holder,
 	LabelRef,
 	LabelRow,
 	NamedItem,
@@ -55,7 +56,7 @@ import {
 } from './source.ts';
 import { claimReader, type Resolver } from './claims.ts';
 import { projectDetails } from './details.ts';
-import { fieldOf, later, recordedReader } from './recorded.ts';
+import { fieldOf, later, periodsOf, recordedReader } from './recorded.ts';
 import { seenReader } from './seen.ts';
 import { projectSystems } from './systems.ts';
 import { ROLE_GAPS } from '../../src/lib/contracts/systems.ts';
@@ -73,6 +74,21 @@ const UNREADABLE: ReadonlySet<string> = new Set(['empty', 'damaged_markup', 'unf
 const KIND_KEY = 'UI_QuestType_';
 
 const NOT_GIVEN: Target = { state: 'not_given' };
+
+/** What names a table of rewards: where its number is from, and what it is on this site. */
+const HOLDERS = {
+	quest_step: { dataset: 'quests', type: 'quest' },
+	tournament: { dataset: 'tournaments', type: 'tournament' },
+	shared_goal: { dataset: 'shared_goals', type: 'shared_goal' },
+	bounty: { dataset: 'bounties', type: 'bounty' },
+	beacon_offering: { dataset: 'items', type: 'item' },
+	bundle: { dataset: 'items', type: 'item' }
+} as const satisfies Record<Holder['kind'], { dataset: string; type: EntityType }>;
+
+/** The tags that sort a material by season, each once. */
+const seasonsOf = (resource: Source['resources'][number] | undefined): string[] => [
+	...new Set((resource?.variants ?? []).flatMap((v) => v.season?.tag_refs ?? []).flatMap((t) => (t.reference_state === 'resolved' && t.tag !== null ? [t.tag] : [])))
+];
 
 export function quantity(value: number | null | undefined): Quantity {
 	return value == null ? { state: 'not_given' } : { state: 'given', value };
@@ -166,8 +182,8 @@ const PHRASES: Record<string, RegExp> = {
 const looseText = ({ dataset, id, field, key }: SourceText): string | null =>
 	dataset === 'speakers' && field === 'text'
 		? `speakers|${id}`
-		: dataset === 'features' && field === 'name'
-			? `features|${id}`
+		: (dataset === 'features' || dataset === 'shops') && field === 'name'
+			? `${dataset}|${id}`
 		: dataset === 'progressions' && key !== null && /^status_message_\d+_level_\d+_(?:header|body)$/.test(field)
 			? `state|${key}`
 			: key !== null && Object.hasOwn(PHRASES, dataset) && PHRASES[dataset]!.test(field)
@@ -566,7 +582,8 @@ export function project(
 				...item.classification,
 				...(item.shown_terms ?? []).map((tag) => ({ kind: 'shown_term' as const, tag, name_key: tag })),
 				// The word of a series that the item is in by nothing else.
-				...(item.series_term == null ? [] : [{ kind: 'series' as const, tag: item.series_term, name_key: item.series_term }])
+				...(item.series_term == null ? [] : [{ kind: 'series' as const, tag: item.series_term, name_key: item.series_term }]),
+				...seasonsOf(resources.get(item.id)).map((tag) => ({ kind: 'season' as const, tag, name_key: tag }))
 			].map((c) => ({
 				kind: c.kind,
 				label: labelRef(
@@ -580,6 +597,7 @@ export function project(
 			...(item.acquisition.some(isTest) && { testWays: item.acquisition.filter(isTest).length }),
 			acquisition: item.acquisition.filter((a) => !isTest(a)).map((a) => {
 				const where = 'items[].acquisition[]';
+				const counted = a.quantity === null ? a.quantity_in_client?.value : undefined;
 				return {
 					method: a.method,
 					viaKind: a.via_kind ?? 'not_given',
@@ -590,7 +608,18 @@ export function project(
 					match: a.match ?? 'not_given',
 					level: a.level,
 					quantity: quantity(a.quantity),
-					costs: a.costs?.map((c) => slot(c, `${where}.costs[]`)) ?? null
+					costs: a.costs?.map((c) => slot(c, `${where}.costs[]`)) ?? null,
+					...(a.held_by?.length && {
+						holders: a.held_by.map(({ kind, ref, stage }) => {
+							const { dataset, type } = HOLDERS[kind];
+							if (ref.dataset !== dataset) throw new Rejected('reference_to_wrong_type', `${where}.held_by[]`);
+							return { kind, target: byId(ref.id, true, `${where}.held_by[]`, type), ...(stage != null && { stage }) };
+						})
+					}),
+					...(a.gives === 'recipe' && { gives: a.gives }),
+					...(a.price_for === 'shops_without_own_price' && { anyShop: true as const }),
+					...(a.shop_reason != null && { shopReason: a.shop_reason }),
+					...(counted !== undefined && { countedInClient: counted })
 				};
 			}),
 			sell: item.sell.map((s) => s.costs.map((c) => slot(c, 'items[].sell[].costs[]'))),
@@ -701,26 +730,32 @@ export function project(
 			})
 		);
 	};
+	type SourceStep = NonNullable<NonNullable<NonNullable<NonNullable<Source['quests'][number]['calendar_guidance']>['entries']>[number]['step']>>;
+	const endOf = ({ ends_with, quest_id, unlock_listed_by }: SourceStep, where: string): StepEnd => {
+		if (ends_with === 'quest_completed') return { kind: ends_with, quest: byId(quest_id, true, where, 'quest') };
+		if (ends_with === 'unlock_owned') return { kind: ends_with, listedBy: unlock_listed_by.map((q) => byId(q.quest_id, true, where, 'quest')) };
+		return { kind: 'other' };
+	};
 	/** What owns a text is known only after all records. */
 	const calendarGuidance = ({ id, calendar_guidance: raw }: Source['quests'][number]) => {
 		const where = 'quests[].calendar_guidance';
-		return (
-			raw &&
-			claim(raw, [raw.entries], where, () =>
-				given(raw.entries, where).map(({ expression, reference_state: state, ref }): CalendarEntry => {
-					if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
-					const nowhere = { expression, part: null, field: null };
-					if (ref === null) return { ...nowhere, target: { state: state === 'resolved' ? 'unresolved' : state } };
-					const owned = owners.get(`${ref.dataset}|${ref.id}`) ?? [];
-					// A text of several records belongs to each of them.
-					const owner = owned.find((o) => o.ref.type === 'quest' && o.ref.id === String(id)) ?? owned[0];
-					const field = Object.hasOwn(fields, ref.dataset) ? fields[ref.dataset]![ref.field] : undefined;
-					if (owner && field) return { expression, target: { state: 'resolved', ref: owner.ref }, part: owner.part, field };
-					problems.warn('text_without_published_owner', where);
-					return { ...nowhere, target: { state: 'unavailable' } };
-				})
-			)
+		if (!raw) return raw;
+		const read = claim(raw, [raw.entries], where, () =>
+			given(raw.entries, where).map(({ expression, reference_state: state, ref, step }): CalendarEntry => {
+				if ((state === 'resolved') !== (ref !== null)) throw new Rejected('reference_contradicts_its_state', where);
+				const ends = step && { ends: endOf(step, `${where}.entries[].step`) };
+				const nowhere = { expression, part: null, field: null, ...ends };
+				if (ref === null) return { ...nowhere, target: { state: state === 'resolved' ? 'unresolved' : state } };
+				const owned = owners.get(`${ref.dataset}|${ref.id}`) ?? [];
+				// A text of several records belongs to each of them.
+				const owner = owned.find((o) => o.ref.type === 'quest' && o.ref.id === String(id)) ?? owned[0];
+				const field = Object.hasOwn(fields, ref.dataset) ? fields[ref.dataset]![ref.field] : undefined;
+				if (owner && field) return { expression, target: { state: 'resolved', ref: owner.ref }, part: owner.part, field, ...ends };
+				problems.warn('text_without_published_owner', where);
+				return { ...nowhere, target: { state: 'unavailable' } };
+			})
 		);
+		return { ...read, ...(raw.day_flag != null && { flag: raw.day_flag }) };
 	};
 
 	compareLevelLists(source, problems);
@@ -733,6 +768,7 @@ export function project(
 			questKind: quest.kind_name ?? 'not_given',
 			giver: refs.giver(byId(quest.giver_id, quest.giver !== null, 'quests[].giver_id', 'character'), quest.giver_ref),
 			acceptCondition: quest.states?.accept_condition ?? 'not_given',
+			...periodsOf(quest.stated_periods, 'quests[].stated_periods', problems),
 			repeatRule: quest.states?.repeat_rule ?? 'not_given',
 			errandGroup:
 				quest.errand_group_ref === undefined
@@ -910,11 +946,13 @@ export function project(
 	const shops: WebShop[] = source.shops.map((s) => ({
 		type: 'shop',
 		merchant: byId(s.character_id ?? s.item_id, true, 'shops[]', 'character', 'item'),
+		...(s.name_ref && { name: wordRef(`shops|${s.name_ref.id}`) }),
 		currencies: s.currencies.map((c) => byId(c.item_id, c.item !== null, 'shops[].currencies[]', 'item')),
 		stock: s.stock.map((o) => ({
 			target: byId(o.item_id, o.item !== null, 'shops[].stock[]', 'item'),
 			option: o.option,
 			quantity: quantity(o.quantity),
+			...(o.quantity === null && o.quantity_in_client && { countedInClient: o.quantity_in_client.value }),
 			costs: o.costs.map((c) => slot(c, 'shops[].stock[].costs[]'))
 		}))
 	}));
