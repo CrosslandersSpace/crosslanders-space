@@ -5,6 +5,7 @@
 	import { isUnplaced, pointsUpTo, rewardsOf } from '../progressions.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { seenOf } from '../seen.ts';
 	import type { FestivalQuest } from '../server/read-model/source.ts';
 	import BeaconStates from './BeaconStates.svelte';
 	import ClaimState from './ClaimState.svelte';
@@ -13,6 +14,7 @@
 	import FestivalQuests from './FestivalQuests.svelte';
 	import NamingRows from './NamingRows.svelte';
 	import RecordText from './RecordText.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import Slots from './Slots.svelte';
 	import StateTexts from './StateTexts.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -81,6 +83,7 @@
 	</p>
 {/if}
 {#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
+<SeenAnswers facts={seenOf(progression, ['between_players'])} {page} />
 {#if note}<p class="note">{note}</p>{/if}
 {#if noSum}<p class="note">{m.pointsNoSum}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
@@ -120,6 +123,7 @@
 						</ul>
 					{/if}
 				{/each}
+				<SeenAnswers facts={seenOf(progression, ['level_points', 'unlocked']).filter((f) => f.level === l.level)} {page} />
 			</li>
 		{/each}
 	</ul>

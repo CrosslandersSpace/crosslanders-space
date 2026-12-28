@@ -4,6 +4,7 @@
  * The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
 import type { Activity, LandmarkFacts } from './recorded.ts';
+import type { SeenInGame } from './seen.ts';
 import type { Claim, ClaimState } from './systems.ts';
 import type { Slot, Target, TextField } from './web.ts';
 
@@ -15,7 +16,7 @@ export type WebLandmark = {
 	location: 'not_read';
 	discovery: 'not_read';
 	facilities: 'not_read';
-} & LandmarkFacts;
+} & LandmarkFacts & SeenInGame;
 
 /** What a number of a place counts is inferred. `top_percent`: the best so many percent. */
 export const PLACE_KINDS = ['rank', 'top_percent'] as const;
@@ -53,7 +54,7 @@ export type WebTournament = {
 	playerRequirements: 'not_read';
 	/** null: the export says nothing about it here. Absent: it has no such field. */
 	activity?: Activity | null;
-};
+} & SeenInGame;
 
 /** `tests_read`: what the client tests, not when somebody sees the text. `tests_partly_read`: open as a whole. */
 export const CONDITIONS_READ = ['given_not_understood', 'tests_read', 'tests_partly_read'] as const;

@@ -11,6 +11,7 @@ import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from './recorded.ts';
+import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
 export const PROJECTION_VERSION = 32;
@@ -179,7 +180,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks;
+} & ItemFacts & ItemLinks & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;
@@ -354,7 +355,7 @@ export type WebQuest = {
 	specialActivity?: SpecialActivity | null;
 	/** One list per reward table; how the tables combine is not given. */
 	rewards: Slot[][];
-} & QuestCandidates;
+} & QuestCandidates & SeenInGame;
 
 export type WebRecipe = {
 	type: 'recipe';
@@ -362,7 +363,7 @@ export type WebRecipe = {
 	output: Target;
 	outputQuantity: Quantity;
 	options: { option: number; station: Target; costs: Slot[] }[];
-} & RecipeStations;
+} & RecipeStations & SeenInGame;
 
 export type ProgressionLevel = {
 	level: number;
@@ -392,7 +393,7 @@ export type WebProgression = {
 	levels: ProgressionLevel[];
 	/** Only of a festival, and only if the export describes it. */
 	festival?: Festival;
-} & ProgressionFacts;
+} & ProgressionFacts & SeenInGame;
 
 export const COLLECTION_KINDS = ['set', 'group', 'category'] as const;
 
@@ -408,7 +409,7 @@ export type WebCollection = {
 	rewards: { target: Target; quantity: Quantity }[] | null;
 	/** When a reward is granted. */
 	grantCondition: 'not_given';
-};
+} & SeenInGame;
 
 /** Shops have no ID in the export, so they are information about a merchant, not an entity. */
 export type WebShop = {

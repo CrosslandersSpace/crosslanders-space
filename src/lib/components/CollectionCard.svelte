@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { collectionAnchor } from '../contracts/links.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { seenOf } from '../seen.ts';
 	import type { ListedCollection } from '../server/read-model/read.ts';
 	import Self from './CollectionCard.svelte';
 	import CollectionPlace from './CollectionPlace.svelte';
 	import GameText from './GameText.svelte';
 	import RecordOpen from './RecordOpen.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -60,7 +62,9 @@
 	{/if}
 	{#if record.rewards}
 		{#if top}<h3>{m.rewards}</h3>{:else}<p class="part">{m.rewards}</p>{/if}
-		<Slots slots={record.rewards.map((r) => ({ kind: 'target', conditional: false, tags: null, ...r }))} {page} />
+		<Slots slots={record.rewards.map((r) => ({ kind: 'target', conditional: false, tags: null, ...r }))} {page}>
+			{#snippet after(i)}<SeenAnswers facts={seenOf(record, ['reward_quantity'], [i])} {page} />{/snippet}
+		</Slots>
 	{/if}
 	{#each parts as part (part.id)}<Self record={part} {own} within={[...within, record]} {page} />{/each}
 {/snippet}

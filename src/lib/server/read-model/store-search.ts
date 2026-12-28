@@ -61,6 +61,12 @@ select (select id::text from published) as release,
 
 /** SQL for the key with a space in the place of what stands between words. */
 const spaced = (key: string) => `translate(${key}, '${BETWEEN_WORDS.replaceAll("'", "''")}', '${' '.repeat(BETWEEN_WORDS.length)}')`;
+/**
+ * SQL: the text begins a word of a key. Replacing in every key is most of the work of a search for a single letter, and
+ * changes only a key with one of these characters. In a key without them, only a space stands before a word.
+ */
+const BEGINS_WORD = `(strpos(search_key, ' ' || ${spaced('$1::text')}) > 0
+	or (search_key ~ '[${BETWEEN_WORDS.replaceAll("'", "''").replace(/[\]\\[^]/g, '\\$&')}]' and strpos(${spaced('search_key')}, ' ' || ${spaced('$1::text')}) > 0))`;
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
 /** There is a condition that only an item can meet. */
@@ -84,19 +90,22 @@ candidate as (
 	where n.${OF_RELEASE}
 ),
 best as materialized (
-	-- The best name, by the order in search.ts; of equally good ones the first in the order of the languages.
-	select entity_type::text as type, entity_id::text as id,
-		min(
-			(array[${PLACES.join()}])[
-				case when search_key = $1::text or $1::text = '' then 0 when starts_with(search_key, $1::text) then 3
-					when $2::boolean or strpos(${spaced('search_key')}, ' ' || ${spaced('$1::text')}) > 0 then 6 else 9 end
-				+ case when shown then 1 when written_in = 'en' then 2 else 3 end
-			] * ${LANGUAGE} + array_position($5::text[], locale::text)
-		) filter (where fits) as place_and_language
-	from candidate
-	where fits or shown
-	group by entity_type, entity_id
-	having bool_or(fits) and bool_or(shown)
+	select * from (
+		-- The best name, by the order in search.ts; of equally good ones the first in the order of the languages. Null: none fits.
+		select entity_type::text as type, entity_id::text as id,
+			min(case when fits then
+				(array[${PLACES.join()}])[
+					case when search_key = $1::text or $1::text = '' then 0 when starts_with(search_key, $1::text) then 3
+						when $2::boolean or ${BEGINS_WORD} then 6 else 9 end
+					+ case when shown then 1 when written_in = 'en' then 2 else 3 end
+				] * ${LANGUAGE} + array_position($5::text[], locale::text)
+			end) as place_and_language
+		from candidate
+		where shown or fits
+		group by entity_type, entity_id
+		having bool_or(shown)
+	) named
+	where place_and_language is not null
 ),
 recipe as materialized (
 	select e.entity_id as id, e.payload #>> '{output,ref,type}' as name_type, e.payload #>> '{output,ref,id}' as name_id

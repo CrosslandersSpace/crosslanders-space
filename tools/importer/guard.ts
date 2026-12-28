@@ -5,6 +5,7 @@ import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS } from '../../src/lib/contra
 import * as links from '../../src/lib/contracts/item-links.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
+import * as seen from '../../src/lib/contracts/seen.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { hasClientMarkup } from './markup.ts';
@@ -65,6 +66,10 @@ const WORDS = new Set<string>([
 	...recorded.LIMIT_MEANINGS,
 	...recorded.LIMIT_REASONS,
 	...recorded.TRADE_MARKS,
+	...seen.SEEN_WHAT,
+	...seen.SEEN_STATES,
+	...seen.DISCOVERED_BY,
+	seen.NO_NUMBER,
 	...recorded.COOPERATION_MARKS,
 	...recorded.PERIOD_SOURCES,
 	...recorded.ACTIVITY_BASES,
@@ -86,10 +91,15 @@ const WORDS = new Set<string>([
 ]);
 const ID = /^[1-9][0-9]*$/;
 
+/** The one place among the records with words of the game: what somebody read on the screen, in a language that is not known. */
+const isWords = (value: unknown, where: string): value is { words: string } =>
+	/^entities\.seenInGame\.answers\.(value|inFiles)$/.test(where) && Object.keys(value ?? {}).join() === 'words';
+
 function check(value: unknown, where: string): void {
 	if (typeof value === 'string') {
 		if (!ID.test(value) && !WORDS.has(value)) throw new Rejected('internal_text_in_projection', where);
 	} else if (Array.isArray(value)) for (const v of value) check(v, where);
+	else if (isWords(value, where)) row({}, 'en', [value.words], where);
 	else if (typeof value === 'object' && value !== null)
 		for (const [name, v] of Object.entries(value)) check(v, `${where}.${name}`);
 }

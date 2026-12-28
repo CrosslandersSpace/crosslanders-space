@@ -5,6 +5,7 @@ import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, thing } from './claim-source.ts';
 import { landmarkFacts, tournamentActivity, tutorialActivity } from './recorded-source.ts';
+import { seenInGame } from './seen-source.ts';
 import { entry } from './systems-source.ts';
 
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
@@ -27,6 +28,7 @@ export const guidanceDatasets = {
 		name,
 		templates,
 		...landmarkFacts,
+		seen_in_game: seenInGame('discovered_by', 'is_there'),
 		states: object({ location: notRead, discovery: notRead, facilities: notRead })
 	}),
 	tournaments: object({
@@ -56,6 +58,7 @@ export const guidanceDatasets = {
 			)
 		}),
 		activity: tournamentActivity,
+		seen_in_game: seenInGame('awarded_quantity'),
 		same_title: list(object({ tournament_id: id, differs_in: list(oneOf(DIFFERENCES)) })),
 		templates,
 		states: object({ schedule: notRead, limits: notRead, player_requirements: notRead })

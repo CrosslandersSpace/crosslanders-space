@@ -16,7 +16,7 @@ const texts = nullable(list(textRef));
 const open = nullable(oneOf(['unknown']));
 
 /** A field that nobody knows could change what the others mean, so it holds the package here. */
-const exactly = <S extends Record<string, Decoder<unknown>>>(shape: S): ReturnType<typeof object<S>> => {
+export const exactly = <S extends Record<string, Decoder<unknown>>>(shape: S): ReturnType<typeof object<S>> => {
 	const inner = object(shape);
 	return (v, at, ctx) => {
 		const result = inner(v, at, ctx);
@@ -24,7 +24,7 @@ const exactly = <S extends Record<string, Decoder<unknown>>>(shape: S): ReturnTy
 		return result;
 	};
 };
-const day: Decoder<{ year: number; month: number; day: number }> = (v, at, ctx) => {
+export const day: Decoder<{ year: number; month: number; day: number }> = (v, at, ctx) => {
 	const [year, month, day] = (/^\d{4}-\d\d-\d\d$/.exec(key(v, at, ctx))?.[0] ?? '').split('-').map(Number);
 	const date = new Date(Date.UTC(year!, month! - 1, day));
 	if (date.getUTCMonth() !== month! - 1 || date.getUTCDate() !== day) throw new Rejected('invalid_field', `${at} (line ${ctx.line})`);

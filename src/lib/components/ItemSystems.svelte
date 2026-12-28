@@ -3,7 +3,9 @@
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
+	import type { SeenInGame } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { hasChecked, seenAt } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import CostOptions from './CostOptions.svelte';
 	import Digits from './Digits.svelte';
@@ -11,6 +13,7 @@
 	import Labels from './Labels.svelte';
 	import OfferingFacts from './OfferingFacts.svelte';
 	import PlacementFacts from './PlacementFacts.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 	import SeenInSets from './SeenInSets.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -18,7 +21,7 @@
 	 * The page says above it that all of this was read from the game files.
 	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
 	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
-	 * `respawn`: when a resource is there again.
+	 * `respawn`: when a resource is there again. `seen`: the item with what somebody saw of it in the game.
 	 * `giftsBelow`: the address of the gifts on this page, if an offering has the same preferences.
 	 */
 	let {
@@ -28,8 +31,9 @@
 		waysListed = false,
 		giftsBelow = null,
 		respawn = [],
+		seen = {},
 		page
-	}: { systems: ItemSystems; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
+	}: { systems: ItemSystems; seen?: SeenInGame; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	/** The list in which the item stands because of this. */
 	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
@@ -42,6 +46,10 @@
 		offering: ['G09', 'offerings']
 	};
 	const footprint = $derived(systems.footprint);
+	const seenOfSystem = (system: (typeof ITEM_SYSTEMS)[number]) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === system);
+	/** What no single entry of a part has a place for. */
+	const seenIn = (system: (typeof ITEM_SYSTEMS)[number]) => seenOfSystem(system).filter((f) => !f.place);
+	const seenSize = (i: number) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === 'footprint' && f.place?.[0] === i);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
 	const parts = $derived(systemParts(systems));
 	/** Without the reason that the placement right above gives already. */
@@ -130,7 +138,7 @@
 		{#if systems.seenOn}<SeenInSets title={m.seenOnTitle} seen={systems.seenOn} words={m.seenOn} {page} />{/if}
 	{:else if system === 'footprint'}
 		{#if footprint?.value}
-			{#each footprint.value.sizes as s, i (i)}<p>{m.cells(s.depth, s.width, s.height)}</p>{/each}
+			{#each footprint.value.sizes as s, i (i)}<p>{m.cells(s.depth, s.width, s.height)}</p><SeenAnswers facts={seenSize(i)} {page} />{/each}
 			{#if footprint.value.sizes.length > 1}<p class="note">{m.severalValues}</p>{/if}
 		{/if}
 		<p>
@@ -210,5 +218,7 @@
 			<DyeFacts dye={d} {page} />
 		{/each}
 	{/if}
+	<SeenAnswers facts={seenIn(system)} {page} />
 	{#if !listed && noteOf(system)}<p class="note">{noteOf(system)}</p>{/if}
+	{#if hasChecked(seenOfSystem(system))}<p class="note">{page.m.seen.exception}</p>{/if}
 {/each}

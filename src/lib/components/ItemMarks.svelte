@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { sameSureness } from '../claims.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
+	import type { SeenInGame } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { hasChecked, seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
+	import SeenAnswers from './SeenAnswers.svelte';
 
 	/** Tags of an item whose names say something about trading or playing together. A name is no proof. */
-	let { item, page }: { item: ItemFacts; page: PageContext } = $props();
+	let { item, page }: { item: ItemFacts & SeenInGame; page: PageContext } = $props();
 	const m = $derived(page.m.recorded);
 	const between = $derived(page.m.search.between);
 	const trade = $derived(item.tradeMarks ?? []);
@@ -16,17 +19,24 @@
 			.filter((l, i, all) => all.findIndex((o) => o.words === l.words && sameSureness(o.claim, l.claim)) === i)
 	);
 	const cooperation = $derived(item.cooperation ?? []);
+	const seenTrade = $derived(seenOf(item, ['can_be_gifted', 'can_be_sold']));
+	const seenTogether = $derived(seenOf(item, ['one_player_can_harvest', 'more_with_two_players']));
 </script>
 
-{#if trade.length > 0 || cooperation.length > 0}
-	<h2>{m.marks}</h2>
+{#if trade.length > 0 || cooperation.length > 0 || seenTrade.length > 0 || seenTogether.length > 0}
+	<h2>{trade.length > 0 || cooperation.length > 0 ? m.marks : m.marksSeen}</h2>
 	{#if trade.length > 0}
 		<p>
 			{m.trade}: {#each tradeLines as { claim, words }, i (i)}{i > 0 ? ' / ' : ''}{words} {#if !tradeLines[i + 1] || !sameSureness(claim, tradeLines[i + 1]!.claim)}<ClaimState {claim} {page} />{/if}{/each}
 		</p>
+	{/if}
+	<SeenAnswers facts={seenTrade} {page} />
+	{#if trade.length > 0}
 		<p class="note">{[...(tradeLines.length > 1 ? [m.tradeDiffers] : []), m.tradeOpen].join(page.m.systems.space)}</p>
+		{#if hasChecked(seenTrade)}<p class="note">{page.m.seen.exception}</p>{/if}
 	{/if}
 	{#each cooperation as { claim }, i (i)}
 		<p>{m.cooperation}: {claim.value ? m.cooperationMark[claim.value] : ''} <ClaimState {claim} {page} /></p>
 	{/each}
+	<SeenAnswers facts={seenTogether} {page} />
 {/if}

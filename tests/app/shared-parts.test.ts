@@ -298,7 +298,7 @@ describe('a list of things that several entries share', () => {
 		const lamp = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
 		const via = (id: string) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(1), costs: costs(long!) }) as const;
 		const named = { ...page, nameOf: (ref: { id: string }) => `Name ${ref.id}`, wordOf: (ref: { id: string }) => ({ text: `Name ${ref.id}`, fallback: null }) };
-		const entity = groupRelations({ ...lamp, systems: undefined, moreSources: null, moreUses: null, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
+		const entity = groupRelations({ ...lamp, systems: undefined, seenInGame: undefined, moreSources: null, moreUses: null, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
 		const html = show(EntityDetail, { entity, given: null, here: '/en/items/1', page: named });
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '/en/items/2')).toHaveLength(1);
 		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);

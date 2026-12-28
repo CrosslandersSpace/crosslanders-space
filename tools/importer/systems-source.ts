@@ -34,6 +34,7 @@ import { claimed, itemRef, referenceState, tag, thing } from './claim-source.ts'
 import { itemDye } from './details-source.ts';
 import { festivalPeriod, itemFacts, respawn, roleItems } from './recorded-source.ts';
 import { Rejected } from './problems.ts';
+import { seenInGame } from './seen-source.ts';
 
 const recipientRef = { recipient_id: nullable(id), reference_state: referenceState };
 const tagRefs = nullable(list(object(tag)));
@@ -197,7 +198,8 @@ export const systemDatasets = {
 			availability: oneOf(['not_given']),
 			tool: oneOf(['not_given'])
 		}),
-		respawn
+		respawn,
+		seen_in_game: seenInGame('back_next_day')
 	}),
 	harvest_sources: object({
 		id,
@@ -231,7 +233,8 @@ export const systemDatasets = {
 				})
 			)
 		}),
-		states: object({ beacon_total: oneOf(['not_given']) })
+		states: object({ beacon_total: oneOf(['not_given']) }),
+		seen_in_game: seenInGame('can_be_given', 'points_added')
 	}),
 	guild_roles: object({
 		id,
