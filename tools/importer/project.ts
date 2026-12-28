@@ -980,6 +980,11 @@ export function project(
 			}
 			const message = t.dataset === 'tutorials' ? guidance.message(t.id, t.field) : undefined;
 			const field = message?.field ?? (Object.hasOwn(fields, t.dataset) ? fields[t.dataset]![t.field] : undefined);
+			// What the game says when a home can take no more of something. Known, but no page shows the limits yet.
+			if (t.dataset === 'progressions' && /^building_limit_\d+_(?:none_remaining|placement|storage)$/.test(t.field)) {
+				withhold('building_limits_not_shown_yet');
+				continue;
+			}
 			if (field === undefined) {
 				withhold('unknown_field');
 				problems.hold('unknown_text_field', `localization/${locale}`);

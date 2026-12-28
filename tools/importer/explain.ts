@@ -82,6 +82,7 @@ export const WITHHELD: Record<string, string> = {
 	name_of_the_progression_is_used: 'a festival has the name of its progression',
 	owner_not_published: 'their record is not in the package',
 	unknown_field: 'a kind of text that no page has a place for',
+	building_limits_not_shown_yet: 'what the game says when a home can take no more of something: the limits are on no page yet',
 	unfinished: 'marked as unfinished',
 	internal_text: 'marked as internal',
 	internal_name: 'marked as an internal name',
