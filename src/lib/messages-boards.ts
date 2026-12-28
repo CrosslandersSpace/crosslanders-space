@@ -10,7 +10,7 @@ export const boardsEn = {
 	title: 'My boards',
 	intro: 'Put things together to plan a room, an outfit or colors. A board is only a plan: it changes nothing in the game and knows nothing about what you have there.',
 	/** Before the script runs, and if it never does. */
-	off: 'To keep boards, this site needs JavaScript and the storage of your browser. Without them, the search of the items and the pages of the items have the same things.',
+	off: 'Boards need JavaScript and the storage of your browser. The search of the items works without them.',
 	where: 'Your boards are only in this browser on this device. They are not sent to the site. They are lost if the data of this site is cleared in the browser, unless you save a file of them.',
 	problem: {
 		unavailable: 'This browser does not let the site store anything, for example in a private window. Boards are not possible here.',
@@ -168,7 +168,7 @@ export const boardsJa: typeof boardsEn = {
 	themes: 'テーマから探す',
 	title: '自分のボード',
 	intro: '部屋、着こなし、色の組み合わせなどを、アイテムを並べて検討できます。ボードは計画用です。ゲームには何も反映されず、ゲーム内の状態も参照しません。',
-	off: 'ボードを作るには、JavaScriptとブラウザの保存領域が必要です。使えない場合も、アイテム検索と各アイテムのページで同じ対象を確認できます。',
+	off: 'ボードには、JavaScriptとブラウザの保存領域が必要です。アイテム検索は、なくても使えます。',
 	where: 'ボードは、この端末のこのブラウザだけに保存されます。サイトには送信されません。ブラウザでこのサイトのデータを消去すると、ファイルに保存していないボードは消えます。',
 	problem: {
 		unavailable: 'このブラウザでは、サイトのデータを保存できません(プライベートウィンドウなど)。ここではボードを作れません。',
