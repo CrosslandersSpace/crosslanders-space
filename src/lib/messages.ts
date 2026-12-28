@@ -6,6 +6,7 @@ import { guidanceEn, guidanceJa } from './messages-guidance.ts';
 import { itemEn, itemJa } from './messages-item.ts';
 import { articlesEn, articlesJa } from './messages-articles.ts';
 import { boardsEn, boardsJa } from './messages-boards.ts';
+import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
@@ -35,7 +36,14 @@ const en = {
 		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
 		places: 'Places of the Waystation',
 		quick: 'All places in a row',
-		menu: 'All pages'
+		menu: 'All pages',
+		menuShort: 'Menu',
+		back: 'Back to the island',
+		own: 'Written for this site from the texts of the game',
+		others: 'Other questions',
+		sets: 'Sets of furniture',
+		setBefore: 'Previous set',
+		setNext: 'Next set'
 	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
@@ -87,6 +95,7 @@ const en = {
 	recorded: recordedEn,
 	records: recordsEn,
 	boards: boardsEn,
+	fashion: fashionEn,
 	models: modelsEn,
 	questMap: questsEn,
 	articles: articlesEn,
@@ -131,6 +140,8 @@ const en = {
 		orders: { usual: 'Best match, or by number', name: 'By name' },
 		orderNote: 'Chinese characters stand in the order of their codes, not of their readings.',
 		noChoice: 'No choice',
+		/** Before the conditions that few readers need. */
+		more: 'More conditions',
 		submit: 'Search',
 		chosen: 'Chosen conditions',
 		remove: 'Remove',
@@ -405,6 +416,7 @@ const en = {
 		gameVersion: 'Supported game version',
 		updates: 'Update history',
 		about: 'About',
+		brief: 'Unofficial fan site',
 		unknown: capital(statesEn.unknown),
 		rights: ['Not affiliated with Spry Fox.', 'All rights belong to their owners.'],
 		aboutText:
@@ -429,7 +441,14 @@ const ja: Messages = {
 		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
 		places: 'ウェイステーションの行き先',
 		quick: '行き先の一覧',
-		menu: 'すべてのページ'
+		menu: 'すべてのページ',
+		menuShort: 'メニュー',
+		back: '島にもどる',
+		own: 'ゲームの文章をもとにした、このサイトの解説',
+		others: 'ほかの質問',
+		sets: '家具のセット',
+		setBefore: '前のセット',
+		setNext: '次のセット'
 	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
@@ -477,6 +496,7 @@ const ja: Messages = {
 	recorded: recordedJa,
 	records: recordsJa,
 	boards: boardsJa,
+	fashion: fashionJa,
 	models: modelsJa,
 	questMap: questsJa,
 	articles: articlesJa,
@@ -520,6 +540,7 @@ const ja: Messages = {
 		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順' },
 		orderNote: '漢字は、読みではなく文字コードの順に並びます。',
 		noChoice: '指定なし',
+		more: 'ほかの条件',
 		submit: '検索',
 		chosen: '選択中の条件',
 		remove: '外す',
@@ -770,6 +791,7 @@ const ja: Messages = {
 		gameVersion: '対応ゲームバージョン',
 		updates: '更新履歴',
 		about: 'About',
+		brief: '非公式のファンサイトです',
 		unknown: statesJa.unknown,
 		rights: en.footer.rights,
 		aboutText:

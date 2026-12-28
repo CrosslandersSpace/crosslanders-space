@@ -13,6 +13,7 @@ import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { SourceUnavailable, type Outage } from '../../src/lib/server/read-model/source.ts';
 import * as start from '../../src/routes/+page.server.ts';
 import * as frame from '../../src/routes/[locale]/+layout.server.ts';
+import * as home from '../../src/routes/[locale]/+page.server.ts';
 import * as view from '../../src/routes/[locale]/[...path]/+page.server.ts';
 import * as dialogue from '../../src/routes/[locale]/dialogue/[quest]/+page.server.ts';
 import * as search from '../../src/routes/[locale]/search/+page.server.ts';
@@ -97,7 +98,7 @@ export async function openPage(
 		return finish(show(RootError, {}));
 	}
 	const [id, loader, component] =
-		path === '' ? ['', null, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
+		path === '' ? ['', home.load, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
 	page.route.id = `/[locale]${id}`;
 	const outer = await load(frame.load);
 	page.data = outer;

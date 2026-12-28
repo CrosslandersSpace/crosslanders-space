@@ -5,6 +5,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
+	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 
@@ -35,18 +36,20 @@
 </script>
 
 {#if uses.length > 0 || seenAlone.length > 0}
-	<h2>{m.howToUse}</h2>
+	<Fold title={m.howToUse}>
 	{#each uses as { claim, word }, i (i)}
 		<p><GameText {word} {page} /> <ClaimState {claim} {page} /></p>
 		<SeenAnswers facts={seenOfText(word)} {page} />
 	{/each}
 	<SeenAnswers facts={seenAlone} {page} />
+	</Fold>
 {/if}
 {#if looks.length > 0}
-	<h2>{m.inspect}</h2>
+	<Fold title={m.inspect}>
 	<ul>
 		{#each looks as word, i (i)}<li><GameText {word} {page} /></li>{/each}
 	</ul>
 	<p class="note">{looks.length > 1 ? m.inspectOpen : m.inspectWhen}</p>
+	</Fold>
 {/if}
 {#if hasGap}<p class="note">{page.m.systems.template}</p>{/if}

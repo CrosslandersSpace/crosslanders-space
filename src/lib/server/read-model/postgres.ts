@@ -233,7 +233,7 @@ const WORDS = `jsonb_build_object(
 const WANTED = `from unnest($2::text[], $3::text[]) with ordinality w (type, id, n)
 	join game.entity e on e.release_id = $1 and e.entity_type = w.type and e.entity_id = w.id`;
 
-const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')},
+const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')}, 'kind', e.payload -> 'kind',
 	'categories', (
 		select ${array(`c.value -> 'label'`, 'c.n')}
 		from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n)

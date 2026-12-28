@@ -10,7 +10,7 @@ export const PLACES = [
 	{ id: 'start', path: 'guide/start', title: { ja: 'はじめてガイド', en: 'First steps' }, line: { ja: '最初の道すじ・解放条件', en: 'Where to begin, what opens what' } },
 	{ id: 'items', path: 'items', title: { ja: 'アイテム図鑑', en: 'Item catalog' }, line: { ja: '手に入れ方・作り方・使い道', en: 'How to get, make and use' } },
 	{ id: 'furniture', path: 'guide/living', title: { ja: '家具と飾りつけ', en: 'Furniture and homes' }, line: { ja: '置き方・組み合わせ', en: 'Placing and combining' } },
-	{ id: 'fashion', path: 'items/studio', title: { ja: 'ファッション', en: 'Fashion' }, line: { ja: '着せかえて見る', en: 'Try outfits on' } },
+	{ id: 'fashion', path: 'items/studio?for=outfit', title: { ja: 'ファッション', en: 'Fashion' }, line: { ja: '着せかえて見る', en: 'Try outfits on' } },
 	{ id: 'photos', path: 'gallery', title: { ja: 'みんなの写真', en: 'Photos' }, line: { ja: '見る・見せる', en: 'See and share' } },
 	{ id: 'questions', path: 'community/questions', title: { ja: '質問広場', en: 'Questions' }, line: { ja: '聞く・答える', en: 'Ask and answer' } },
 	{ id: 'songs', path: `items${SONGS}`, title: { ja: '曲の試聴', en: 'Listen to songs' }, line: { ja: '買う前に聴く', en: 'Hear before you buy' } }

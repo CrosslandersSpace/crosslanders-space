@@ -32,3 +32,10 @@
 	</fieldset>
 	<button type="button" data-part="close">{t.close}</button>
 </div>
+
+<style>
+	/* It would be as wide as the longest name in a choice, also where the page is narrower. */
+	fieldset {
+		min-width: 0;
+	}
+</style>

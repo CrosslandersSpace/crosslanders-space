@@ -11,8 +11,9 @@
 	import World from '../../../lib/components/World.svelte';
 	import GuidanceRecord from '../../../lib/components/GuidanceRecord.svelte';
 	import ItemSearch from '../../../lib/components/ItemSearch.svelte';
+	import ItemTop from '../../../lib/components/ItemTop.svelte';
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
-	import ModelView from '../../../lib/components/ModelView.svelte';
+	import FashionPlace from '../../../lib/components/FashionPlace.svelte';
 	import OutfitView from '../../../lib/components/OutfitView.svelte';
 	import SongList from '../../../lib/components/SongList.svelte';
 	import SongPlayer from '../../../lib/components/SongPlayer.svelte';
@@ -116,7 +117,7 @@
 	);
 	const viewTitle = $derived(data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
-	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
+	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
 
 <!-- On the page of a person the levels stand before what other pages say. -->
@@ -124,12 +125,18 @@
 	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
 {/snippet}
 {#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
+<!-- An item has it beside its picture. -->
+{#snippet heading()}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/snippet}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>
-	{#if data.view.id === 'I04V'}
+	{#if !data.fashion && !(content.kind === 'entity' && content.entity.type === 'item')}{@render heading()}{/if}
+	{#if data.fashion}
+		<FashionPlace sample={!data.release} {page} />
+	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->
+		{#if data.figure}<p class="links"><a href="{here}?for=outfit">{m.fashion.title}: {m.fashion.enter}</a></p>{/if}
 		<MoodBoard {page} />
 		{#if data.figure}<OutfitView sample={!data.release} {page} />{/if}
 		<RecordBackup boards {page} />
@@ -147,14 +154,14 @@
 		{:else if content.kind === 'entity' && isGoal(content.entity)}
 			<GoalRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
+			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} model={data.model} {page} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
-			{#if noted?.type === 'item' && data.model}<ModelView id={noted.id} facts={data.model} {page} />{/if}
 			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} keep={from ? `&${new URLSearchParams({ from: from.path + from.query })}` : ''} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
 		{:else if content.kind === 'search'}
-			<ItemSearch {content} {here} {page} />
+			<ItemSearch {content} pictures={data.pictures} {here} {page} />
 			<RelatedPages view={data.view} {page} />
 		{:else if content.kind === 'songs'}
 			<SongList {content} hearable={data.allHearable} {here} {page} />

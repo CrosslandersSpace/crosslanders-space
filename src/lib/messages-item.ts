@@ -1,5 +1,5 @@
 import type { SeenLimit } from './contracts/recorded.ts';
-import type { Quantity } from './contracts/web.ts';
+import type { ItemKind, Quantity } from './contracts/web.ts';
 import { capital, statesEn, statesJa } from './messages-states.ts';
 
 type Seen = Pick<SeenLimit, 'meaning' | 'value'>;
@@ -7,6 +7,28 @@ type Seen = Pick<SeenLimit, 'meaning' | 'value'>;
 /** Interface texts of the page of an item. Every number says what it counts. */
 export const itemEn = {
 	parts: 'On this page',
+	/** Above what the page has nothing about. */
+	missing: 'What this page does not have',
+	/** What an item is, in our own words. */
+	kinds: {
+		furniture: 'Furniture',
+		clothes: 'Clothes and hair',
+		dye: 'Dyes and patterns',
+		building: 'Building parts',
+		material: 'Materials',
+		food: 'Food',
+		tool: 'Tools',
+		gift: 'Gifts and offerings',
+		song: 'Songs',
+		emote: 'Emotes',
+		travel: 'Mounts and gliders',
+		quest: 'For quests',
+		other: 'Other'
+	} satisfies Record<ItemKind, string>,
+	/** Ways that are not listed. */
+	testWays: (n: number) => `The game files have ${n === 1 ? 'one more way' : `${n} more ways`} to get it in tables whose names look like tests of the developers. ${n === 1 ? 'It is' : 'They are'} not listed, and whether ${n === 1 ? 'it exists' : 'they exist'} in the game is not confirmed.`,
+	/** Of a sign with only the number. */
+	limitTitle: 'Limit',
 	/** The number of the game files. What it limits is a sentence of its own, because only a look into the game tells. */
 	limit: (n: Quantity) => (n.state === 'given' ? `The game files give a limit of ${n.value} for this item.` : 'A limit for this item is not confirmed.'),
 	limitOpen: 'Whether this is the size of one stack or the most that a player can hold is not confirmed.',
@@ -58,6 +80,24 @@ export const itemEn = {
 
 export const itemJa: typeof itemEn = {
 	parts: 'このページの内容',
+	missing: 'このページにない情報',
+	kinds: {
+		furniture: '家具',
+		clothes: '衣装・髪型',
+		dye: '染料・壁紙',
+		building: '建築',
+		material: '素材',
+		food: '食べ物',
+		tool: '道具',
+		gift: 'ギフト・お供え',
+		song: '曲',
+		emote: 'エモート',
+		travel: '乗り物・グライダー',
+		quest: 'クエスト用',
+		other: 'その他'
+	},
+	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
+	limitTitle: '上限',
 	limit: (n) => (n.state === 'given' ? `ゲームデータには、このアイテムの上限として${n.value}と記載されています。` : 'このアイテムの上限は未確認です。'),
 	limitOpen: '1スタックの上限なのか、所持できる数の上限なのかは未確認です。',
 	limitSeen: ({ meaning, value }, checked, days) =>

@@ -18,7 +18,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity } from '.
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 40;
+export const PROJECTION_VERSION = 43;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -180,6 +180,10 @@ export const CLASSIFICATION_KINDS = [
 	'shown_term'
 ] as const;
 
+/** What a thing is, in the order of the catalog. `other`: the export has a category that says none of these. */
+export const ITEM_KINDS = ['furniture', 'clothes', 'dye', 'building', 'material', 'food', 'tool', 'gift', 'song', 'emote', 'travel', 'quest', 'other'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
 export type WebItem = {
 	type: 'item';
 	id: string;
@@ -187,6 +191,10 @@ export type WebItem = {
 	maxStack: Quantity;
 	classification: { kind: (typeof CLASSIFICATION_KINDS)[number]; label: LabelRef }[];
 	acquisition: Acquisition[];
+	/** Absent: the export has no category of it. */
+	kind?: ItemKind;
+	/** So many ways more are in tables whose names look like tests of the developers. They are not listed. */
+	testWays?: number;
 	/** What selling gives: one list per sale option. */
 	sell: Slot[][];
 	uses: ItemUse[];

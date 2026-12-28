@@ -38,3 +38,10 @@
 	<p class="note">{facts.sample ? t.invented : t.note}</p>
 	{#if gaps.length > 0}<p class="note">{t.gaps(gaps.map((d) => t.differs[d]))}</p>{/if}
 </section>
+
+<style>
+	/* It would be as wide as the longest name in a choice, also where the page is narrower. */
+	fieldset {
+		min-width: 0;
+	}
+</style>

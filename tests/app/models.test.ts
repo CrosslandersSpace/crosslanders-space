@@ -13,7 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { lit } from '../../src/viewer/light.ts';
+import { lit, SHADE } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -213,12 +213,12 @@ describe('something that is worn', () => {
 		const shown = await shownOf([...lines.filter((l) => l !== plant), { ...plant, variant: 2, stage: 'sprout' } as AssetLine, { ...plant, stage: 'grown', rarity: 'common' } as AssetLine]);
 		expect(shown!.models.map((m) => m.form)).toEqual([{ stage: 'grown', rarity: 'common' }, { stage: 'sprout', rarity: null }]);
 	});
-	it('takes the pattern and the strip of one dye', async () => {
+	it('takes the pattern and the strip of one dye, the strip for each material that is dyed', async () => {
 		const dye = { path: 'strip', pattern: 'pattern', name: '', accent: false };
-		const model = { ...(await shownOf(lines))!.models[0]!, places: [{ place: 'item' as const, material: 0, dyes: ['7'] }], pattern: [1] };
+		const model = { ...(await shownOf(lines))!.models[0]!, places: [0, 2].map((material) => ({ place: 'item' as const, material, dyes: ['7'] })), pattern: [1] };
 		const colours = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [model], dyes: { '7': dye } }), null)[0]!.colours];
-		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
-		expect(colours({})).toEqual([[0, null], [1, null]]);
+		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [2, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
+		expect(colours({})).toEqual([[0, null], [2, null], [1, null]]);
 	});
 });
 
@@ -265,10 +265,17 @@ describe('the light of the 3D view', () => {
 		[[100, 121, 103], [141, 177, 159]],
 		[[167, 170, 163], [216, 225, 225]]
 	])('shows the dye %j about as bright as the game draws it, %j', (dye, drawn) => {
-		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255, 1) - drawn[i]! / 255)).toBeLessThan(0.045);
+		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255) - drawn[i]! / 255)).toBeLessThan(0.045);
+	});
+	it.each([
+		[[221, 162, 128], [164, 132, 111]],
+		[[242, 238, 231], [167, 178, 184]],
+		[[225, 208, 192], [159, 156, 158]]
+	])('has a shade like that of the game, %j in the sun and %j out of it', (sunny, shady) => {
+		for (const [i, c] of sunny.entries()) expect(Math.abs(shady[i]! / c - SHADE[i]!)).toBeLessThan(0.045);
 	});
 	it('gets brighter without a step and never reaches full white', () => {
-		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100, 1));
+		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100));
 		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.02);
 		expect(all.at(-1)).toBeLessThan(1);
 	});

@@ -8,6 +8,7 @@ import type { ClaimState, ItemSystems } from '../../contracts/systems.ts';
 import type {
 	Acquisition,
 	EntityRef,
+	ItemKind,
 	ItemUse,
 	LabelRef,
 	Objective,
@@ -77,6 +78,7 @@ export type EntityFacts = {
 /** What a line of a search result says besides the name. Whole records can be very long. */
 export type ResultFacts = {
 	ref: EntityRef;
+	kind: ItemKind | null;
 	/** Of an item: the ones with a label. */
 	categories: LabelRef[];
 	/** Of an item: each once, in any order. */

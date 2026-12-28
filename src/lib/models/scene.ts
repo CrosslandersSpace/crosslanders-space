@@ -15,7 +15,10 @@ export type Person = {
 };
 export type Dyed = { path: string; pattern: string | null; accent: boolean };
 /** All that a person can wear, for the page of the outfits. The same for every reader. */
-export type Wardrobe = { person: Person; models: Record<string, Model>; dyes: Record<string, Dyed> };
+export type Wardrobe = { person: Person; models: Record<string, Model>; dyes: Record<string, Dyed>;
+	/** Small pictures of these things, as far as they are made. */
+	pictures: Record<string, string>;
+};
 /** What the site tells the viewer about one thing. */
 export type Shown = {
 	id: string;
