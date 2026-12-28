@@ -112,6 +112,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 		await tab.open('data:text/html,');
 		// The module needs nothing from others but types.
 		const code = stripTypeScriptTypes(await readFile('src/lib/songs/engine.ts', 'utf8'));
+		// The note ends at 1.5 s. Its level goes down for `release` and follows for 6 times `ease`: silence from 1.9 s.
 		const heard = await tab.run<{ first: number; pitch: number; low: number; after: number; peak: number; left: number }>(`(async () => {
 			const { Band, songOf } = await (async (source) => { const address = URL.createObjectURL(new Blob([source], { type: 'text/javascript' })); return import(address); })(${JSON.stringify(code)});
 			const score = { version: 1, ppq: 100, tempo: [0, 1000000], end: 400, parts: [{ part: 'melody', notes: [50, 100, 69] }, { part: 'bass', notes: Array.from({ length: 40 }, () => [0, 300, 45]).flat() }] };
@@ -129,7 +130,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			let rises = 0;
 			for (let i = 0.7 * 48000; i < 1.2 * 48000; i++) if (data[i - 1] < 0 && data[i] >= 0) rises++;
 			const most = (from, to) => data.subarray(from * 48000, to * 48000).reduce((a, x) => Math.max(a, Math.abs(x)), 0);
-			return { first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.7, 4), left, peak: (await draw(1)).data.reduce((a, x) => Math.max(a, Math.abs(x)), 0) };
+			return { first: data.findIndex((x) => Math.abs(x) > 1e-3) / 48000, pitch: rises / 0.5, low: most(1, 1.4), after: most(1.95, 4), left, peak: (await draw(1)).data.reduce((a, x) => Math.max(a, Math.abs(x)), 0) };
 		})()`);
 		expect(Math.abs(heard.first - 0.5)).toBeLessThan(0.02);
 		expect(Math.abs(heard.pitch - 440)).toBeLessThanOrEqual(2);
