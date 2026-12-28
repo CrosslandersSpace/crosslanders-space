@@ -69,6 +69,32 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(l.ownColourNote);
 		expect(headings.join()).not.toContain(l.kind.unlocks);
 	});
+	it('what a list of the client shows is said as that, and what it never shows not as something that cannot be had', async () => {
+		const listed = changed((copy) => {
+			const one = item(copy);
+			Object.assign(one, { acquisition: [], systems: undefined });
+			one.moreSources = [
+				{ state: 'confirmed_source', value: [{ kind: 'available_from_the_start' }, { kind: 'house_level_opens', level: 12 }], reasons: [] },
+				{ state: 'candidate', value: [{ kind: 'quest_of_its_gate', target: { state: 'unavailable' } }], reasons: ['quest_only_from_the_gate_of_the_item'] }
+			];
+			one.moreUses = [{ state: 'confirmed_source', value: [{ kind: 'chosen_from_list', list: 'badges' }], reasons: [] }];
+			Object.assign(item(copy, '2'), { acquisition: [], systems: undefined, moreSources: [{ state: 'not_observed', value: null, reasons: ['client_never_offers_it'] }] });
+		});
+		const { headings, text } = await main(link, listed);
+		expect(headings).toEqual(expect.arrayContaining([l.kind.available_from_the_start, l.kind.house_level_opens, l.kind.chosen_from_list, `${l.kind.quest_of_its_gate} (1)`]));
+		for (const words of [l.listNote, l.list.badges, `${m.level} 12`, reason.quest_only_from_the_gate_of_the_item]) expect(text).toContain(words);
+		expect((await main(`/${locale}/items/2`, listed)).text).toContain(reason.client_never_offers_it);
+	});
+	it('a gesture that everybody has says so, without a place that nobody knows', async () => {
+		const start = changed((copy) => {
+			const one = item(copy);
+			Object.assign(one, { acquisition: [], moreSources: null });
+			one.systems = { emote: [{ settings: 1, nameState: 'confirmed_source', appearance: null, acquisition: { state: 'confirmed_source', value: [{ method: 'available_from_the_start', viaKind: 'not_given', via: { state: 'not_given' }, quantity: { state: 'not_given' }, level: null }], reasons: [] } }] };
+		});
+		const { text } = await main(link, start);
+		expect(text).toContain(m.method.available_from_the_start);
+		expect(text).not.toContain(`${m.method.available_from_the_start}:`);
+	});
 	it('a thing that has to be unlocked names the item that does it', async () => {
 		const unlocked = changed((copy) => {
 			item(copy).moreUses = [{ state: 'confirmed_source', value: [{ kind: 'unlocks', target: to('2') }], reasons: [] }];

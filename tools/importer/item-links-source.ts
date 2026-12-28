@@ -1,5 +1,5 @@
 /** Sources and uses of items and stations of recipes in a product export. PRIVATE like `source.ts`. */
-import { DYED, SOURCE_KINDS, USE_LINK_KINDS } from '../../src/lib/contracts/item-links.ts';
+import { CHOICE_LISTS, DYED, SOURCE_KINDS, USE_LINK_KINDS } from '../../src/lib/contracts/item-links.ts';
 import { MATCHES } from '../../src/lib/contracts/web.ts';
 import { claimed, itemRef, referenceState, thing } from './claim-source.ts';
 import { count, id, list, nullable, object, oneOf, optional, type Decoded } from './decode.ts';
@@ -11,6 +11,10 @@ const way = <Kind extends string>(kinds: readonly Kind[]) =>
 		item_id: optional(nullable(id)),
 		character_id: optional(nullable(id)),
 		target_id: optional(nullable(id)),
+		progression_id: optional(nullable(id)),
+		quest_id: optional(nullable(id)),
+		level: optional(count),
+		list: optional(oneOf(CHOICE_LISTS)),
 		reference_state: optional(nullable(referenceState)),
 		choice: optional(thing.choice),
 		tag_refs: optional(thing.tag_refs),

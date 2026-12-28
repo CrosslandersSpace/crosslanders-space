@@ -1,10 +1,18 @@
-import type { LinkKind } from './contracts/item-links.ts';
+import type { ItemLink, LinkKind } from './contracts/item-links.ts';
 import { statesEn, statesJa } from './messages-states.ts';
 
 type Kinds = Record<LinkKind, string>;
+type Lists = Record<NonNullable<ItemLink['list']>, string>;
 /** Interface texts about where an item comes from and what it is for, beyond the lists. Our own words. */
 export const itemLinksEn = {
 	kind: {
+		available_from_the_start: 'There from the start',
+		level_opens: 'Opens with a level',
+		house_level_opens: 'Opens with a level of the house',
+		membership_opens: 'Opens with the membership of the Cozy Club',
+		own_colour_of: 'The color of this item',
+		quest_of_its_gate: 'A quest that has to do with it',
+		chosen_from_list: 'Chosen from a list',
 		acquire_recycle: 'From recycling other items',
 		acquire_collect: 'From handing in other items',
 		shop_section: 'In a section of these shops',
@@ -31,6 +39,9 @@ export const itemLinksEn = {
 	nameless: (conditions: number, entries: string) => `Entries in the game files for ${conditions} conditions that have no name here: ${entries}`,
 	entriesNote: 'Entries also include things that are not published here. There is no list of them.',
 	colours: { item: 'For the item', accent: 'For the accent color', part: 'For a part' },
+	/** What stands in the program of the game is about its lists, not about what a player gets. */
+	listNote: `This is what the lists of the game show (${statesEn.program}).`,
+	list: { gestures: 'Gestures', gestures_with_a_friend: 'Gestures with a friend', moods: 'Moods', badges: 'Badges of the profile' } satisfies Lists as Lists,
 	/** The condition follows. */
 	oneKind: (n: number) => `One kind of item that meets a condition. ${n === 1 ? '1 item on this site meets it' : `${n} items on this site meet it`}.`,
 	oneKindNote: 'The game files do not say which kind it is.',
@@ -47,6 +58,13 @@ export const itemLinksEn = {
 
 export const itemLinksJa: typeof itemLinksEn = {
 	kind: {
+		available_from_the_start: '最初から使えるもの',
+		level_opens: 'レベルで使えるようになるもの',
+		house_level_opens: '家のレベルで使えるようになるもの',
+		membership_opens: 'Cozy Clubの会員が使えるもの',
+		own_colour_of: '次のアイテムに付いてくる色',
+		quest_of_its_gate: '関係するクエスト',
+		chosen_from_list: '一覧から選んで使うもの',
 		acquire_recycle: 'ほかのアイテムのリサイクルで入手',
 		acquire_collect: 'ほかのアイテムの引き渡しで入手',
 		shop_section: '売り場の区分に載っている店',
@@ -71,6 +89,8 @@ export const itemLinksJa: typeof itemLinksEn = {
 	nameless: (conditions, entries) => `ここに名称のない条件${conditions}種類の、それぞれのゲームデータ上の項目: ${entries}件`,
 	entriesNote: '項目の件数には、ここで公開していないものも含みます。項目の一覧はありません。',
 	colours: { item: '全体の色', accent: 'アクセントカラー', part: '一部の色' },
+	listNote: `ゲーム内の一覧に表示される条件です(${statesJa.program})。`,
+	list: { gestures: 'しぐさ', gestures_with_a_friend: 'フレンドとのしぐさ', moods: '気分', badges: 'プロフィールのバッジ' },
 	oneKind: (n) => `条件に合うアイテムのうち1種類。このサイトで条件に合うものは${n}件です。`,
 	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
 	severalSettings: 'このアイテムにはゲームデータ上の設定が複数あります。すべての行がそれぞれの設定に当てはまるとは限りません。',

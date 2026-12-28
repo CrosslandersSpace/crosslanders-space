@@ -20,6 +20,7 @@ const tournament = (id: string, twin: string, rewards: WebTournament['rewards'][
 		reasons: ['final_ranking_not_read']
 	},
 	entryChecks,
+	statedPeriods: [{ period: 'hourly', meaning: 'starts', about: 'tournament' }],
 	rewards: { state: 'candidate', value: rewards ?? [], reasons: ['place_meaning_inferred'] },
 	sameTitle: [{ target: { state: 'resolved', ref: { type: 'tournament', id: twin } }, differsIn: ['rewards'] }],
 	schedule: 'not_read',

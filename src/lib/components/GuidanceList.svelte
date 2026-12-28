@@ -5,6 +5,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
 	import TutorialTexts from './TutorialTexts.svelte';
@@ -36,6 +37,7 @@
 {#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<p class="note">{page.m.systems.template}</p>{/if}
 {#each entry as claim (claim.state)}<Legend titles={[m.entry]} {claim} {page} />{/each}
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
+{#if tournaments.some((r) => r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
 {#if type === 'landmark'}
 	<ul class="links">
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
@@ -45,6 +47,7 @@
 		<section class="card">
 			<h3><TargetLink target={targetOf(record)} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
 			{#if record.type === 'tournament'}
+				<StatedPeriods periods={record.statedPeriods} noted {page} />
 				<TournamentFacts {record} listed said={[...entry, ...rewards]} {page} />
 			{:else if record.type === 'tutorial'}
 				<TutorialTexts {record} listed said={texts} {page} />

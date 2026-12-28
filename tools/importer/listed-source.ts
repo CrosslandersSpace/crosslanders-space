@@ -2,6 +2,7 @@
 import { DEVICES, GOAL_DIFFERENCES } from '../../src/lib/contracts/listed.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded } from './decode.ts';
 import { claimed, referenceState, thing } from './claim-source.ts';
+import { statedPeriods } from './recorded-source.ts';
 import { entry } from './systems-source.ts';
 
 const name = claimed({ name_key: nullable(key) });
@@ -40,6 +41,7 @@ export const listedDatasets = {
 			redemption_limits: optional(nullable(object({ per_day: nullable(count), overall: nullable(count) })))
 		}),
 		rewards,
+		stated_periods: statedPeriods,
 		templates,
 		states: open
 	}),

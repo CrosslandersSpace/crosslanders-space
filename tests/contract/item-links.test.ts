@@ -55,6 +55,47 @@ describe('an item', () => {
 		]);
 		expect(open).toMatchObject({ state: 'candidate', reasons: ['link_meaning_only_from_pattern'] });
 	});
+	it('has what the lists of the client say of it: from the start, from a level, for members, the color of a thing, and a quest only as a candidate', async () => {
+		const progression = (d: Fixture['datasets']) => (d.progressions![0] as { id: number }).id;
+		let [level, quest] = [0, 0];
+		const { report, projection } = await load((d) => {
+			[level, quest] = [progression(d), (d.quests![0] as { id: number }).id];
+			d.items![0]!.sources = [
+				ways('confirmed_source', [
+					{ kind: 'available_from_the_start' },
+					{ kind: 'level_opens', level: 4, progression_id: level, reference_state: 'resolved' },
+					{ kind: 'house_level_opens', level: 12 },
+					{ kind: 'membership_opens' },
+					{ kind: 'own_colour_of', times: 6, ...named(null) }
+				]),
+				ways('candidate', [{ kind: 'quest_of_its_gate', quest_id: quest, reference_state: 'resolved' }], ['quest_only_from_the_gate_of_the_item']),
+				ways('not_observed', null, ['client_never_offers_it'])
+			];
+			d.items![0]!.uses = [ways('confirmed_source', [{ kind: 'chosen_from_list', list: 'moods' }])];
+		});
+		expect(report.issues.filter((i) => i.level !== 'warning')).toEqual([]);
+		for (const code of ['unknown_field', 'unknown_reason']) expect(report.issues.map((i) => i.code)).not.toContain(code);
+		expect(get(projection, '11').moreSources).toEqual([
+			{
+				state: 'confirmed_source',
+				value: [{ kind: 'available_from_the_start' }, { kind: 'level_opens', target: to('progression', String(level)), level: 4 }, { kind: 'house_level_opens', level: 12 }, { kind: 'membership_opens' }, { kind: 'own_colour_of', target: { state: 'unavailable' }, times: 6 }],
+				reasons: []
+			},
+			{ state: 'candidate', value: [{ kind: 'quest_of_its_gate', target: to('quest', String(quest)) }], reasons: ['quest_only_from_the_gate_of_the_item'] },
+			{ state: 'not_observed', value: null, reasons: ['client_never_offers_it'] }
+		]);
+		expect(get(projection, '11').moreUses).toEqual([{ state: 'confirmed_source', value: [{ kind: 'chosen_from_list', list: 'moods' }], reasons: [] }]);
+	});
+	it.each([
+		{ kind: 'house_level_opens' },
+		{ kind: 'house_level_opens', level: 0 },
+		{ kind: 'level_opens', level: 4 },
+		{ kind: 'membership_opens', level: 1 },
+		{ kind: 'available_from_the_start', ...named(12) },
+		{ kind: 'own_colour_of' }
+	])('does not take a way that says too little or too much: %o', async (way) => {
+		expect((await load((d) => (d.items![0]!.sources = [ways('confirmed_source', [way])]))).report.status).not.toBe('accepted');
+	});
 	it('keeps nothing named, nothing more to say and an older export apart', async () => {
 		const { projection } = await load();
 		expect(get(projection, '12')).toMatchObject({ moreSources: null, moreUses: [{ state: 'not_observed', value: null, reasons: [] }] });

@@ -59,6 +59,7 @@
 				<span data-part="found" role="status"></span>
 				<button type="button" data-part="next" aria-label={m.next}>›</button>
 			</div>
+			<small data-part="pictured" hidden>{m.pictured}</small>
 			<a class="door" data-part="door" href={list}>{open}</a>
 		</div>
 	</div>
@@ -310,6 +311,10 @@
 			align-items: center;
 			justify-content: space-between;
 			gap: 0.4rem;
+		}
+		#items .foot small {
+			flex: 1 1 5rem;
+			line-height: 1.3;
 		}
 		#items .turn:not([hidden]) {
 			display: flex;

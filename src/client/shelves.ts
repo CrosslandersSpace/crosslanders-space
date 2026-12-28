@@ -58,6 +58,7 @@ const fill: Fill = {
 				part<HTMLAnchorElement>('page', answer).href = page;
 				answer.hidden = false;
 				if (greeting) greeting.hidden = true;
+				part('filled', shelf).scrollTop = 0;
 			});
 			return item;
 		});

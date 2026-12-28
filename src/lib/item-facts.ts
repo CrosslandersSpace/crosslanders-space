@@ -1,9 +1,9 @@
 import { claimWords, type Sureness } from './claims.ts';
-import { linkSureness, type ItemLink, type LinkKind } from './contracts/item-links.ts';
+import { LISTED_BY_CLIENT, linkSureness, NAMES_NOTHING, type ItemLink, type LinkKind } from './contracts/item-links.ts';
 import { hasNameGap } from './contracts/name-gap.ts';
 import type { SeenFact, SeenWhat } from './contracts/seen.ts';
-import type { ClaimState, Gained, ItemSystems, Surface } from './contracts/systems.ts';
-import type { Acquisition, AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
+import type { ClaimState, Gained, ItemSystems, Surface, Way } from './contracts/systems.ts';
+import type { Acquisition, AcquisitionMethod, Holder, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
 import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
@@ -43,10 +43,24 @@ export type FactKey =
 	| 'prefers'
 	| 'other';
 
+export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
+/** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
+export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
+	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()
+];
+/** What the rows of a way leave open, each once. */
+export const openOf = (rows: Pick<Acquisition, 'holders' | 'gives' | 'anyShop' | 'shopReason' | 'countedInClient'>[], m: Messages): string[] => [
+	...(rows.some((r) => r.gives === 'recipe') ? [m.item.forRecipeOpen] : []),
+	...(rows.some((r) => r.anyShop) ? [m.item.anyShop] : []),
+	...(rows.some((r) => r.shopReason === 'shop_without_record') ? [m.item.shopNotFound] : []),
+	...[...new Set(rows.flatMap((r) => r.countedInClient ?? []))].map(m.item.countedInClient),
+	...(rows.some((r) => holdersOf(r).length > 0) ? [m.item.holderOpen] : [])
+];
+
 /** What the screen shows of a fact: things with pictures, numbers and signs, and no sentence. */
 export type Piece =
 	/** One way to get it, with all that the record says of it. `costs` null: none are stated. */
-	| { kind: 'offer'; offer: Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs'> }
+	| { kind: 'offer'; offer: Offer }
 	| { kind: 'slot'; slot: Slot }
 	| { kind: 'thing'; target: Target; quantity: Quantity | null; preference: Preference | null }
 	| { kind: 'label'; label: LabelRef }
@@ -55,7 +69,7 @@ export type Piece =
 	| { kind: 'level'; level: number }
 	| { kind: 'number'; value: number }
 	/** Another way or use, of which only the kind can be shown. */
-	| { kind: 'link'; link: LinkKind }
+	| { kind: 'link'; link: LinkKind; level?: number; list?: ItemLink['list'] }
 	/** It takes dyes. */
 	| { kind: 'dyed' }
 	| { kind: 'trade'; allowed: boolean }
@@ -190,9 +204,9 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	classesAt('first', byTier ? ['tier'] : FIRST_CLASSES);
 
 	// How to get it.
-	const offersOf = (rows: Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs'>[], total: number): Piece[] => {
-		const named = ({ via }: { via: Target }) => (via.state === 'resolved' ? 0 : 1);
-		// Those that say where come first.
+	const offersOf = (rows: Offer[], total: number): Piece[] => {
+		// Those that say where come first, and what buys only the recipe comes last.
+		const named = (o: Offer) => (o.via.state === 'resolved' || holdersOf(o).length > 0 ? 0 : 1) + (o.gives ? 2 : 0);
 		const offers = countSame(rows).sort((a, b) => named(a.one) - named(b.one));
 		const shown = offers.slice(0, SHOWN);
 		return orOpen([...shown.map(({ one }): Piece => ({ kind: 'offer', offer: one })), ...more(total - shown.reduce((n, o) => n + o.count, 0))]);
@@ -212,6 +226,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		if (group.rows.some((r) => r.match === 'tags')) say(key, m.meetsCondition, 'candidate', true);
 		if (group.rows.some((r) => r.quantity.state === 'not_given')) say(key, m.quantityUnknown, 'unknown', true);
 		slotsSay(key, group.rows.flatMap((r) => r.costs ?? []));
+		for (const words of openOf(group.rows, m)) say(key, words, 'candidate');
 		for (const c of condition) claim(key, c, false, m.recorded.purchase);
 	}
 	const gained: Gained[] = [...(systems.mount ?? []), ...(systems.emote ?? [])];
@@ -219,25 +234,34 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	const gainedWays = gained
 		.flatMap((g) => g.acquisition?.value ?? [])
 		.filter((w) => !acquisition.some((g) => g.kind === w.method && g.rows.some((a) => isSame(a.via, w.via) && a.level === w.level)));
+	const isStart = (w: Way) => w.method === 'available_from_the_start';
 	if (gainedWays.length > 0) {
 		const { mount, emote } = systems;
-		add('first', 'way-gained', { systems: { ...(mount && { mount }), ...(emote && { emote }) } }, offersOf(gainedWays.map(({ via, level, quantity }) => ({ via, level, quantity, costs: null })), gainedWays.length));
+		add('first', 'way-gained', { systems: { ...(mount && { mount }), ...(emote && { emote }) } }, [
+			...(gainedWays.some(isStart) ? [{ kind: 'link', link: 'available_from_the_start' } as const] : []),
+			...(gainedWays.every(isStart) ? [] : offersOf(gainedWays.filter((w) => !isStart(w)).map(({ via, level, quantity }) => ({ via, level, quantity, costs: null })), gainedWays.filter((w) => !isStart(w)).length))
+		]);
 		for (const g of gained) if (g.acquisition?.value) claim('way-gained', g.acquisition, true);
 	}
+	/** The name of the quest alone would look like a way to get the item. */
+	const saysByKind = (l: ItemLink) => l.level !== undefined || l.kind === 'quest_of_its_gate' || NAMES_NOTHING.includes(l.kind);
 	const linksAt = (place: Place, side: 'sources' | 'uses') => {
 		const field = side === 'sources' ? 'moreSources' : 'moreUses';
 		const claims = item[field] ?? [];
 		if (claims.length === 0) return;
 		const key = `more-${side}` as const;
 		const links = claims.flatMap((c) => c.value ?? []);
+		// Of what has a level or a list the kind says what that is.
+		const bare = [...new Map(links.filter(saysByKind).map(({ kind, level, list, target: named }) => ({ kind, level, list, target: kind === 'quest_of_its_gate' ? undefined : named })).map(({ kind, level, list, target }) => [JSON.stringify([kind, level, list, target]), { kind, level, list, target }])).values()];
+		const own = bare.flatMap(({ kind, level, list, target }): Piece[] => (target ? [{ kind: 'offer', offer: { via: target, level: level ?? null, quantity: { state: 'not_given' }, costs: null } }] : [{ kind: 'link', link: kind, ...(level !== undefined && { level }), ...(list && { list }) }]));
 		const things = countSame(
-			links.flatMap(({ target, choice, quantity }: ItemLink) =>
+			links.filter((l) => !saysByKind(l)).flatMap(({ target, choice, quantity }: ItemLink) =>
 				[...(target ? [target] : []), ...(choice ?? [])].map((t) => thing(t, null, quantity === undefined ? null : { state: 'given', value: quantity }))
 			)
 		).map(({ one }) => one);
 		// Only why there is nothing: that is no fact to show, and its reason is below.
 		if (links.length === 0) add('folded', key, { [field]: claims }, []);
-		else add(place, key, { [field]: claims }, things.length > 0 ? [...things.slice(0, SHOWN), ...more(things.length - SHOWN)] : [...new Set(links.map((l) => l.kind))].map((link) => ({ kind: 'link', link })), links.length);
+		else add(place, key, { [field]: claims }, things.length + own.length > 0 ? [...own, ...things.slice(0, SHOWN), ...more(things.length - SHOWN)] : [...new Set(links.map((l) => l.kind))].map((link) => ({ kind: 'link', link })), links.length);
 		for (const c of claims) {
 			if (!c.value) {
 				if (c.reasons.length > 0) claim(key, c, false);
@@ -248,6 +272,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		if (links.some((l) => l.byCondition)) say(key, m.meetsCondition, 'candidate', true);
 		if (links.some((l) => l.published !== undefined)) say(key, m.itemLinks.oneKindNote);
 		if (links.some((l) => l.kind === 'song_for')) say(key, m.itemLinks.songNote);
+		if (links.some((l) => LISTED_BY_CLIENT.includes(l.kind))) say(key, m.itemLinks.listNote);
 		if (links.some((l) => l.entries !== undefined)) say(key, m.itemLinks.entriesNote);
 		if (claims.filter((c) => c.state === 'confirmed_source' && c.value).length > 1) say(key, m.itemLinks.severalSettings);
 	};
@@ -310,6 +335,10 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	if (resource?.length) {
 		const seasons = countSame(resource.flatMap((r) => r.season?.value ?? [])).map(({ one }) => one);
 		system('second', 'resource', orOpen(labelPieces(seasons)));
+		// The class is made of the same tags, so it is said once.
+		const sorted = classes.get('season');
+		if (sorted) all.get('system-resource')!.long.classification = sorted;
+		classes.delete('season');
 		if (item.respawn?.length) {
 			all.get('system-resource')!.long.respawn = item.respawn;
 			left.delete('respawn');
@@ -511,9 +540,11 @@ export function pieceText(piece: Piece, page: PageContext): string {
 	const slotOf = (slot: Slot) => `${slot.kind === 'target' ? nameOf(slot.target) : slotText(slot, m)} ${quantityText(slot.quantity, m)}`;
 	switch (piece.kind) {
 		case 'offer': {
-			const { via, level, quantity, costs } = piece.offer;
+			const { via, level, quantity, costs, gives } = piece.offer;
+			const holders = holdersOf(piece.offer);
 			return [
-				nameOf(via),
+				...(holders.length > 0 ? holders.map((h) => `${m.item.holder[h.kind]}: ${nameOf(h.target)}`) : [nameOf(via)]),
+				...(gives ? [m.item.forRecipe] : []),
 				...(level === null ? [] : [`${m.level} ${level}`]),
 				quantityText(quantity, m),
 				...(costs ? [`${m.costs}: ${costs.map(slotOf).join(' + ')}`] : [])
@@ -536,7 +567,7 @@ export function pieceText(piece: Piece, page: PageContext): string {
 		case 'number':
 			return String(piece.value);
 		case 'link':
-			return m.itemLinks.kind[piece.link];
+			return piece.list ? m.itemLinks.list[piece.list] : m.itemLinks.kind[piece.link] + (piece.level === undefined ? '' : `: ${m.level} ${piece.level}`);
 		case 'dyed':
 			return m.systems.titles.dye;
 		case 'trade':
