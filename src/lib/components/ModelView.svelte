@@ -8,7 +8,9 @@
 	let { id, facts, page }: { id: string; facts: ModelFacts; page: PageContext } = $props();
 	const t = $derived(page.m.models);
 	/** Of the script of the viewer, as it is sent. tests/browser/models.test.ts compares it with the build. */
-	const PROGRAM = 170_000;
+	const PROGRAM = 140_000;
+	/** Nearly all have it, and the note says it for them. */
+	const gaps = $derived(facts.differs.filter((d) => d !== 'surface_marks'));
 	const steps = $derived([
 		{ step: 'left', text: t.left },
 		{ step: 'right', text: t.right },
@@ -52,4 +54,5 @@
 		<button type="button" data-part="close">{t.close}</button>
 	</div>
 	<p class="note">{facts.sample ? t.invented : t.note}</p>
+	{#if gaps.length > 0}<p class="note">{t.gaps(gaps.map((d) => t.differs[d]))}</p>{/if}
 </section>

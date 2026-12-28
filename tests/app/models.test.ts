@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
@@ -6,6 +10,9 @@ import { LIFT, NEAR, readLook, START, turned, writeLook, type Look } from '../..
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { readShown } from '../../src/lib/server/assets/shown.ts';
 import { giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { model, strip } from '../../src/lib/models/make.ts';
+import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
 const FILE = 'ab'.repeat(32);
@@ -16,6 +23,14 @@ describe('the line of a file', () => {
 		expect(problemOfLine(line)).toBeNull();
 		expect(problemOfLine({ about: line.about, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1 })).toBeNull();
 		expect(problemOfLine({ about: line.about, use: 'audio', file: FILE, media: 'audio/mpeg', bytes: 9, seconds: 61.5 })).toBeNull();
+	});
+	it('of a person is known too: poses, colours of skin, and what is worn', () => {
+		const pose = { about: { type: 'avatar', id: 'stand' }, use: 'pose', file: FILE, media: 'model/gltf-binary', bytes: 9 };
+		const skin = { about: { type: 'avatar', id: 'tone-1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] };
+		expect([pose, skin, { ...line, slot: 'hat', covers: ['hair'], covers_state: 'inferred', skin: null }].map(problemOfLine)).toEqual([null, null, null]);
+		expect([{ ...pose, media: 'image/png' }, { ...skin, rgb: [2, 0, 0] }, { ...line, covers: 'hair' }].map(problemOfLine)).toEqual(['media', 'rgb', 'covers']);
+		const { index } = indexOf([pose, skin] as never, () => null);
+		expect([index.poses, index.skins]).toEqual([[{ id: 'stand', file: FILE, bytes: 9 }], [{ id: 'tone-1', rgb: [0.5, 0.4, 0.3] }]]);
 	});
 	it.each<[string, object]>([
 		['use', { use: 'font' }],
@@ -117,5 +132,41 @@ describe('the view as one value', () => {
 	it.each(['', '2.0', '2.0~a,b,c', '2.0:hat.1~1,2,3', 'x.0~1,2,3', '2.0~1.2.3,4,5'])('refuses %j', (text) => expect(readLook(text)).toBeNull());
 	it('stays within its limits', () => {
 		expect(turned(look, { turn: -40, lift: 500, near: 100 })).toMatchObject({ turn: 350, lift: LIFT.most, near: NEAR.most });
+	});
+});
+
+describe('the folder of the makers', () => {
+	const made = model([{ least: [0, 0, 0], most: [1, 1, 1], material: 0, colour: 0 }], [strip([[1, 2, 3]])], 1);
+	const lineOf = (bytes: Uint8Array, id = '2') => ({ ...line, about: { type: 'item', id }, file: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, triangles: made.triangles, box: made.box, dye: [] });
+	async function read(lines: object[], files: Map<string, Uint8Array>) {
+		const root = await mkdtemp(join(tmpdir(), 'space-assets-'));
+		try {
+			await writeFile(join(root, 'assets.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n'));
+			for (const [name, bytes] of files) {
+				await mkdir(join(root, 'files', name.slice(0, 2)), { recursive: true });
+				await writeFile(join(root, 'files', name.slice(0, 2), `${name}.glb`), bytes);
+			}
+			return await readAssets(root, sample);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	}
+	it('is taken with each file once, without what readers cannot see', async () => {
+		const one = lineOf(made.bytes);
+		const found = await read([one, { ...one, about: { type: 'item', id: '1' } }, lineOf(made.bytes, '987654')], new Map([[one.file, made.bytes]]));
+		expect([found.problems, found.files.length, found.leftOut, Object.keys(found.index.models)]).toEqual([[], 1, 1, ['item|2', 'item|1']]);
+		expect(found.words[0]).toContain('"meshes"');
+	});
+	it('is refused if a file is missing, another one, or of another kind', async () => {
+		const one = lineOf(made.bytes);
+		const other = made.bytes.slice();
+		other[other.length - 1]! ^= 1;
+		const text = new TextEncoder().encode('<script>');
+		const problem = async (l: typeof one, files: [string, Uint8Array][]) => (await read([l], new Map(files))).problems.map((p) => p.split(': ')[1]);
+		expect(await problem(one, [])).toEqual(['missing']);
+		expect(await problem(one, [[one.file, other]])).toEqual(['content']);
+		expect(await problem({ ...one, bytes: 5 }, [[one.file, made.bytes]])).toEqual(['size']);
+		expect(await problem(lineOf(text), [[lineOf(text).file, text]])).toEqual(['kind']);
+		expect((await read([{ ...one, use: 'x' }], new Map())).problems).toEqual(['line 1: use']);
 	});
 });

@@ -9,7 +9,7 @@ import type { AssetSource } from './source.ts';
 /** What the page of an item says before anybody asks for the model. null: there is none, and the page says nothing. */
 export async function readModelFacts(assets: AssetSource, id: string) {
 	const models = (await assets.index()).models[`item|${id}`];
-	return models ? { bytes: models[0]!.bytes, sample: assets.sample } : null;
+	return models ? { bytes: models[0]!.bytes, differs: models[0]!.differs, sample: assets.sample } : null;
 }
 export type ModelFacts = NonNullable<Awaited<ReturnType<typeof readModelFacts>>>;
 

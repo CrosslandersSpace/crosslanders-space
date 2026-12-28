@@ -1,7 +1,9 @@
+import { NO_ASSETS, type AssetIndex } from '../contracts/assets.ts';
 import { conceal } from '../contracts/conceal.ts';
 import type { Published, Article } from '../contracts/articles.ts';
 import { LOCALES, type Locale } from '../contracts/locales.ts';
 import type { EntityRef, LabelRow, TemplateRow, TextRow, KindRow, WebEntity, WebProjection, WebRelease, WebShop } from '../contracts/web.ts';
+import type { AssetSource } from '../server/assets/source.ts';
 import type { ArticleSource } from '../server/editorial/source.ts';
 import { inLocale, textKey } from '../server/read-model/lists.ts';
 import { createMemorySource } from '../server/read-model/memory.ts';
@@ -15,7 +17,7 @@ type Records = { release: WebRelease | null; entities: WebEntity[]; shops: WebSh
 type Names = { names: [EntityRef['type'], string, (string | null)[]][]; labels: LabelRow[] };
 /** Everything else that a page in this language shows, each text in the first language that has it. */
 type Texts = { texts: TextRow[]; templates: TemplateRow[]; kinds: KindRow[] };
-export type FileName = 'records' | 'names' | 'articles' | `texts-${Locale}`;
+export type FileName = 'records' | 'names' | 'articles' | 'assets' | `texts-${Locale}`;
 
 const isName = (t: TextRow) => t.field === 'name' && t.part === null;
 /** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
@@ -28,7 +30,7 @@ const forReaders = (articles: Published<Article>[]) =>
 const withoutTexts = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
 	block.kind === 'text' ? { ...block, rests: block.rests.filter((r) => !('text' in r)) } : block;
 
-export function filesOf(projection: WebProjection, articles: Published<Article>[]): Map<FileName, Compact> {
+export function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS): Map<FileName, Compact> {
 	const { release } = projection;
 	const { entities, shops } = conceal({ entities: projection.entities, shops: projection.shops });
 	// A text is only of something that is there.
@@ -45,7 +47,8 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	const files = new Map<FileName, Compact>([
 		['records', compact({ release, entities, shops } satisfies Records)],
 		['names', compact({ names: [...names.values()], labels: projection.labels } satisfies Names)],
-		['articles', compact(forReaders(articles))]
+		['articles', compact(forReaders(articles))],
+		['assets', compact(assets)]
 	]);
 	const rest = texts.filter((t) => !isName(t));
 	for (const locale of LOCALES) {
@@ -57,7 +60,7 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	return files;
 }
 
-export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource };
+export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource; assets: AssetSource };
 
 /** `load` gets a file. One that did not come is asked for again with the next page. */
 export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles {
@@ -90,6 +93,8 @@ export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles
 			},
 			close: async () => {}
 		}),
+		// The files themselves are given out beside the site.
+		assets: { sample: false, index: () => file<AssetIndex>('assets'), file: async () => null },
 		articles: {
 			sample: false,
 			inBuild: true,

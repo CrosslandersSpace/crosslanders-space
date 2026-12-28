@@ -4,7 +4,7 @@ import type { EntityRef } from './web.ts';
  * Files made from the game for this site: pictures, models and sounds. A file is named by its content, so it never
  * changes. The makers write one line for each into `assets.jsonl`; the pages read an index that is made from it.
  */
-export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour'] as const;
+export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'painting'] as const;
 /** In what a model is known to look other than in the game. */
 export type Difference = (typeof DIFFERENCES)[number];
 export type Point = [x: number, y: number, z: number];
@@ -23,11 +23,28 @@ export type ModelLine = File & {
 	/** The name of the skeleton that it is made for, for what a person wears. */
 	skeleton: string | null;
 	differs: Difference[];
+	/** Of what a person wears, with the rest below. */
+	slot?: string;
+	/** Parts of the body that it stands for. Two with a common part exclude each other. */
+	covers?: string[];
+	/** Not seen in the game but read from the files. */
+	covers_state?: 'inferred' | 'confirmed_source';
+	/** Of hair: the file for under a hat. */
+	with_hat?: boolean;
+	/** Worn at the start. */
+	default?: boolean;
+	/** Number of the material that is bare skin. */
+	skin?: number | null;
 };
+/** The joints of a person in one pose. `about.id` names it. */
+export type PoseLine = Omit<File, 'about'> & { about: { type: 'avatar'; id: string }; use: 'pose'; media: 'model/gltf-binary' };
+/** A colour of skin, linear. It has no file. */
+export type SkinLine = { about: { type: 'avatar'; id: string }; use: 'skin'; rgb: Point };
 export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; height: number };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
 export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine;
+export type AvatarLine = PoseLine | SkinLine;
 
 const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' } as const satisfies Record<AssetLine['media'], string>;
 export type Media = keyof typeof ENDINGS;
@@ -52,10 +69,18 @@ const isCount = (value: unknown, most = 2 ** 31): value is number => Number.isSa
 const isPoint = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
 type Raw = Record<string, unknown>;
 
+export const isOfAvatar = (line: AssetLine | AvatarLine): line is AvatarLine => line.use === 'pose' || line.use === 'skin';
+function problemOfAvatar(l: Raw, about: Raw): string | null {
+	if (about.type !== 'avatar' || !/^[a-z0-9_-]{1,40}$/.test(String(about.id))) return 'about';
+	if (l.use === 'skin') return isPoint(l.rgb) && (l.rgb as Point).every((n) => n >= 0 && n <= 1) ? null : 'rgb';
+	return l.media !== 'model/gltf-binary' ? 'media' : typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file) ? 'file' : isCount(l.bytes, 25 * 1024 * 1024) ? null : 'bytes';
+}
+
 /** What is wrong with a line. Nothing of it is shown to readers. */
 export function problemOfLine(line: unknown): string | null {
 	const l = (line ?? {}) as Raw;
 	const about = (l.about ?? {}) as Raw;
+	if (l.use === 'pose' || l.use === 'skin') return problemOfAvatar(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
@@ -68,6 +93,9 @@ export function problemOfLine(line: unknown): string | null {
 	if (!Array.isArray(box) || box.length !== 2 || !box.every(isPoint) || (box as Point[])[0]!.some((n, i) => n > (box as Point[])[1]![i]!)) return 'box';
 	if (!Array.isArray(l.dye) || !(l.dye as Raw[]).every((d) => /^(item|accent|part-\d+)$/.test(String(d.place)) && Number.isSafeInteger(d.material) && (d.material as number) >= 0)) return 'dye';
 	if (l.skeleton !== null && typeof l.skeleton !== 'string') return 'skeleton';
+	if (l.slot !== undefined && typeof l.slot !== 'string') return 'slot';
+	if (l.covers !== undefined && !(Array.isArray(l.covers) && l.covers.every((c) => typeof c === 'string'))) return 'covers';
+	if (l.skin !== undefined && l.skin !== null && !Number.isSafeInteger(l.skin)) return 'skin';
 	return Array.isArray(l.differs) && l.differs.every((d) => (DIFFERENCES as readonly unknown[]).includes(d)) ? null : 'differs';
 }
 
@@ -78,14 +106,20 @@ export type AssetIndex = {
 	pictures: Record<string, PictureLine[]>;
 	/** `labels`: the numbers of the tags that the dye has, in the release of the index. */
 	dyes: { id: string; file: string; labels: number[] }[];
+	/** What clothing is shown on. */
+	poses: { id: string; file: string; bytes: number }[];
+	skins: { id: string; rgb: Point }[];
 };
-export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [] };
+export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [] };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
-export function indexOf(lines: AssetLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [] };
+export function indexOf(lines: (AssetLine | AvatarLine)[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
+	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [] };
 	let leftOut = 0;
 	for (const line of lines) {
+		if (line.use === 'pose') index.poses.push({ id: line.about.id, file: line.file, bytes: line.bytes });
+		if (line.use === 'skin') index.skins.push({ id: line.about.id, rgb: line.rgb });
+		if (isOfAvatar(line)) continue;
 		const labels = labelsOf(line.about);
 		const key = `${line.about.type}|${line.about.id}`;
 		if (!labels) leftOut++;

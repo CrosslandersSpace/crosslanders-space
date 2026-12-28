@@ -12,6 +12,7 @@ import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
 import { CONTACT } from '../../src/lib/messages-rights.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
+import { readAssets } from '../assets/read.ts';
 import { internalWords, leaksIn } from './leaks.ts';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -35,6 +36,9 @@ const HEADERS = `/*
   Cache-Control: public, max-age=31536000, immutable
 /_test/data/*
   Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: same-origin
 `;
 
 const page = (kind: 'start' | 'broken' | 'paused') => `<!doctype html>
@@ -123,12 +127,14 @@ type Wanted = {
 	/** The product export, or the invented one of the tests. */
 	directory: string;
 	articles?: string | undefined;
+	/** What the makers of models, dyes, sounds and pictures give out. */
+	assets?: string | undefined;
 	out?: string;
 	/** With the code that was built last. */
 	built?: boolean;
 	say?: (words: string) => void;
 };
-export async function buildSite({ directory, articles: file, out = OUT, built = false, say = () => {} }: Wanted) {
+export async function buildSite({ directory, articles: file, assets: made, out = OUT, built = false, say = () => {} }: Wanted) {
 	const { projection, texts, report } = await importPackage(directory);
 	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
 
@@ -138,9 +144,12 @@ export async function buildSite({ directory, articles: file, out = OUT, built = 
 	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
 	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
-	const files = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []));
+	const assets = made === undefined ? null : await readAssets(made, projection);
+	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
+	const files = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
+	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release`);
 
-	const found = await leaksIn(files, await internalWords(directory, projection), join(ROOT, 'src'));
+	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []]]), await internalWords(directory, projection), join(ROOT, 'src'));
 	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
 	say(`${files.size} files of the release, no internal name in them`);
 
@@ -155,6 +164,11 @@ export async function buildSite({ directory, articles: file, out = OUT, built = 
 	await frame(out, 'start');
 	const server = join(ROOT, '.cloudflare/output/v1/workers/default');
 	await cp(join(server, 'assets/_app'), join(out, 'files/_app'), { recursive: true });
+
+	for (const { from, to } of assets?.files ?? []) {
+		await mkdir(join(out, 'files/assets', to, '..'), { recursive: true });
+		await cp(from, join(out, 'files/assets', to));
+	}
 
 	const data: Partial<Record<FileName, string>> = {};
 	for (const [name, content] of files) {

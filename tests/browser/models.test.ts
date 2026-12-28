@@ -44,7 +44,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 	it('loads nothing of itself before the reader asks, and says how much it is', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await tab.until(`${part('open')} && !${part('open')}.hidden`);
-		expect(tab.sent.filter((r) => /\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
+		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
 		const said = await tab.run<string>(`${part('open')}.textContent`);
 		const [viewer] = (await readdir('.cloudflare/output/v1/workers/default/assets/_app/immutable/workers')).filter((f) => f.startsWith('view-'));
 		const program = brotliCompressSync(await readFile(`.cloudflare/output/v1/workers/default/assets/_app/immutable/workers/${viewer}`)).length;
@@ -89,6 +89,15 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await choose('item', '');
 		expect(await becomes((now) => now === own)).toBe(true);
 		expect(tab.sent.filter((r) => /\/assets\/.*png$/.test(r.url))).toHaveLength(1);
+		await tab.close();
+	});
+
+	it('fits on the smallest phone, with parts that a finger can hit', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		await show(tab);
+		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+		const small = `[...document.querySelectorAll('[data-model] :is(button, select)')].filter((e) => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).length`;
+		expect(await tab.run(small)).toBe(0);
 		await tab.close();
 	});
 

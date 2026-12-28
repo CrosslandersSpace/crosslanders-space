@@ -1,4 +1,4 @@
-import type { DyePlace } from './contracts/assets.ts';
+import type { Difference, DyePlace } from './contracts/assets.ts';
 
 const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
@@ -30,7 +30,20 @@ export const modelsEn = {
 	dyeNote: 'The dyes that meet the condition in the game files. This was not tried in the game.',
 	/** Once for all of them, instead of a warning for each thing. */
 	note: 'Made from the game files for this site. Surfaces, light and movement can look different in the game.',
-	invented: 'This model is invented, like all sample data.'
+	invented: 'This model is invented, like all sample data.',
+	gaps: (what: string[]) => `Not shown here as in the game: ${what.join(', ')}.`,
+	differs: {
+		surface_marks: 'marks on the surface',
+		pattern: 'patterns',
+		foliage_texture: 'leaves',
+		metal: 'shine of metal',
+		glow: 'glow',
+		glass: 'glass',
+		water: 'water',
+		movement: 'movement',
+		season_colour: 'colors that change with the season',
+		painting: 'the picture in the frame'
+	} satisfies Record<Difference, string>
 };
 export type ModelMessages = typeof modelsEn;
 export const modelsJa: ModelMessages = {
@@ -57,5 +70,18 @@ export const modelsJa: ModelMessages = {
 	original: '元の色',
 	dyeNote: 'ゲームファイル上の条件に合う染料です。ゲーム内で試したものではありません。',
 	note: 'このサイトのためにゲームファイルから作ったモデルです。質感・光・動きはゲーム内と異なることがあります。',
-	invented: 'このモデルは、ほかのサンプルデータと同じく架空のものです。'
+	invented: 'このモデルは、ほかのサンプルデータと同じく架空のものです。',
+	gaps: (what) => `ゲーム内のとおりには表示していないもの: ${what.join('、')}`,
+	differs: {
+		surface_marks: '表面の筆跡のような模様',
+		pattern: '柄',
+		foliage_texture: '葉の質感',
+		metal: '金属の光沢',
+		glow: '発光',
+		glass: 'ガラス',
+		water: '水',
+		movement: '動き',
+		season_colour: '季節で変わる色',
+		painting: '額の中の絵'
+	}
 };

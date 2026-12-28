@@ -13,9 +13,9 @@ import { serve } from './test-site/serve.ts';
 
 const USAGE = `Usage: npm run test-site -- <command>
 
-  build <package> [--articles <file>]   makes the files in dist/test-site and looks at them here
+  build <package> [--articles <file>] [--assets <folder>]   makes the files in dist/test-site and looks at them here
   show [--port <n>]                     gives them out on this machine only
-  deploy <package> [--articles <file>]  build, then on the internet, then a look there; back to the last one that passed if something is wrong
+  deploy <package> [--articles <file>] [--assets <folder>]  build, then on the internet, then a look there; back to the last one that passed if something is wrong
   check                                 looks at the site on the internet, if dist/test-site is what is there
   rollback                              back to the last version that passed before this one
   pause                                 only a page that says so, and the workers of the readers go away
@@ -79,17 +79,17 @@ const cloud: Cloud = {
 /** On this PC only, beside the files and not among them. */
 const passed = passedIn(join(ROOT, 'dist/test-site-passed.json'));
 
-async function make(directory: string, articles: string | undefined): Promise<boolean> {
-	console.log(await buildSite({ directory, articles, say: (words) => console.log(words) }));
+async function make(directory: string, { articles, assets }: { articles?: string | undefined; assets?: string | undefined }): Promise<boolean> {
+	console.log(await buildSite({ directory, articles, assets, say: (words) => console.log(words) }));
 	console.log('Here:');
 	return lookHere();
 }
 
 async function run(): Promise<number> {
-	const { values, positionals } = parseArgs({ allowPositionals: true, options: { articles: { type: 'string' }, port: { type: 'string' }, address: { type: 'string' } } });
+	const { values, positionals } = parseArgs({ allowPositionals: true, options: { articles: { type: 'string' }, assets: { type: 'string' }, port: { type: 'string' }, address: { type: 'string' } } });
 	const [command, directory, ...rest] = positionals;
 	if (!command || rest.length > 0 || (command === 'build' || command === 'deploy') !== (directory !== undefined)) return console.error(USAGE), 64;
-	if (command === 'build') return (await make(directory!, values.articles)) ? 0 : 1;
+	if (command === 'build') return (await make(directory!, values)) ? 0 : 1;
 	if (command === 'show') {
 		const { origin } = await serve(() => join(OUT, 'files'), Number(values.port ?? 4300));
 		console.log(origin);
@@ -106,7 +106,7 @@ async function run(): Promise<number> {
 		console.log(where ?? 'It did not work.');
 		return where ? 0 : 1;
 	}
-	if (!(await make(directory!, values.articles))) return console.error('Nothing was sent.'), 1;
+	if (!(await make(directory!, values))) return console.error('Nothing was sent.'), 1;
 	const arrived = async (address: string) => {
 		// It takes a moment until every place has the new files.
 		for (const wait of [5, 15, 30]) {

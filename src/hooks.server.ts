@@ -39,16 +39,15 @@ function openPages(): Pages | null {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { locals, request, url, params } = event;
-	// No invented model beside a real release.
-	const assets = TEST_SITE || SPACE_DATABASE ? noAssets : sampleAssets;
-	locals.assets = assets;
-	// A file is not a page: it is kept for ever, and needs no data.
-	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	const locale = params.locale;
 	const lang = isLocale(locale) ? locale : 'en';
 	const files = TEST_SITE ? (env as { SPACE_FILES: SiteFiles }).SPACE_FILES : null;
+	// No invented model beside a real release.
+	locals.assets = files ? files.assets : SPACE_DATABASE ? noAssets : sampleAssets;
 	const reader = files ? files.reader(lang) : SPACE_DATABASE ? createStoreReader(connectTo(SPACE_DATABASE), categories) : sampleReader;
 	const articles = watched(files ? files.articles : SPACE_DATABASE ? noArticles : sampleArticleSource);
+	// A file is not a page: it is kept for ever, and needs no data.
+	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	locals.data = reader;
 	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });

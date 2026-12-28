@@ -457,6 +457,16 @@ Where each acceptance check of the architecture stands: [docs/v0-acceptance.md](
 
 **Not checked:** Supabase itself with its pooler and its limits, TLS to a server on another machine, Hyperdrive, many visitors at the same time, and times or sizes on hosted hardware.
 
+## Pictures, models and sounds
+
+Made elsewhere from the game, never kept in this repository. The makers give out a folder with `assets.jsonl`, one line a file, and `files/`; `src/lib/contracts/assets.ts` says what a line has, `tools/assets/read.ts` checks every line and file.
+
+- **Names.** A file is named by its content: `/assets/ab/<sha256>.glb`. It never changes and is kept by browsers for ever. There is no list of the files, no button to save one, and nothing for other sites or for a window of its own. Who looks at the traffic of the own browser can still keep a file; nothing on the web prevents that.
+- **Where from.** An `AssetSource` has the index and the files. The sample has one invented lamp, made in code (`src/lib/models/make.ts`). A site with a store has none yet: the place there is not decided. The test site gives the files out itself.
+- **The 3D view** (`src/viewer`) is on the page of an item that has a model. The page has only a button with the size. The program, with [three.js](https://threejs.org) (MIT, pinned), and the model come when somebody asks. Nothing moves by itself, so there is nothing to reduce for who wants less motion. Without scripts or WebGL there is a sentence, and the rest of the page is as always.
+- **Dyes.** A dye is a strip of colours that takes the place of the one in the material. Offered are the dyes that meet the tags in the game files; nobody has tried them in the game.
+- **What is seen is one value** (`Look` in `src/lib/models/scene.ts`): things, their dyes, and the side. It has room for several things at once and can be written into an address. Trying on clothes will use it; skeletons and poses are not there yet.
+
 ## The public test site
 
 A test version for everybody, with real data, that is updated often. It is not the first release of the service: it has a name of its own (`crosslanders-space-test`), says on every page and in every language that it is a test version, and asks search engines not to list it.

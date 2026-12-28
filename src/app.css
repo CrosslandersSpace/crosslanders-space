@@ -509,6 +509,9 @@ article li {
 	display: block;
 	margin: 0.4rem 0;
 }
-.model select {
+.model :is(button, select) {
 	max-width: 100%;
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+	font: inherit;
 }
