@@ -40,29 +40,33 @@ const contrast = (a: string, b: string) => {
 };
 
 describe('styles', () => {
-	const [light, dark] = css.split('@media (prefers-color-scheme: dark)');
 	const coloursOf = (part: string) =>
-		new Map([...part.matchAll(/--([a-z]+): #([0-9a-f]{6});/g)].map(([, name, colour]) => [name!, colour!]));
-	it('have every colour in both schemes, and none that belongs to only one', () => {
+		new Map([...part.matchAll(/--([a-z-]+): #([0-9a-f]{6});/g)].map(([, name, colour]) => [name!, colour!]));
+	it('have one bright look, and every colour by its name', () => {
 		expect(contrast('000000', 'ffffff')).toBeCloseTo(21);
-		expect([...coloursOf(dark!).keys()].sort()).toEqual([...coloursOf(light!).keys()].sort());
-		// Without this the browser would draw its own parts for the other scheme.
-		expect(css).toContain('color-scheme: light dark;');
+		// Without this the browser would draw its own parts, such as lists of choices, dark on a device set to dark.
+		expect(css).toContain('color-scheme: light;');
+		expect(css).not.toContain('prefers-color-scheme');
 		// Colours have a name, and only the names are used.
-		expect(css.replace(/--[a-z]+: #[0-9a-f]{6};/g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl|color:(?! var\()/);
-		expect(css.match(/background[a-z-]*: [^;]+/g)).toEqual(['background: var(--page)', 'background: var(--mark)', 'background: var(--page)', 'background: var(--button)', 'background: var(--stage)']);
+		expect(css.replace(/--[a-z-]+: #(?:[0-9a-f]{6}|[0-9a-f]{8});/g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgb|hsl|color:(?! var\(| inherit)/);
+		for (const [, value] of css.matchAll(/background[a-z-]*: ([^;]+)/g)) expect(value).toMatch(/^(var\(--(page|mark|button|stage|sky|paper|ink|go|chosen|veil)\)|none)$/);
 	});
-	it.each([['light', light!], ['dark', dark!]])('keep text and controls readable in the %s scheme', (_, part) => {
-		const colours = coloursOf(part);
+	it('keep text and controls readable', () => {
+		const colours = coloursOf(css);
 		const on = (name: string, ground: string) => contrast(colours.get(name)!, colours.get(ground)!);
 		for (const name of ['text', 'quiet', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(4.5);
 		for (const ground of ['button', 'mark']) expect(on('text', ground), ground).toBeGreaterThanOrEqual(4.5);
 		expect(on('quiet', 'mark')).toBeGreaterThanOrEqual(4.5);
+		// What hangs in the scene.
+		for (const name of ['ink', 'ink-quiet']) for (const ground of ['paper', 'chosen']) expect(on(name, ground), `${name} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+		for (const ground of ['go', 'ink']) expect(on('on-dark', ground), ground).toBeGreaterThanOrEqual(4.5);
 		// The edge of a field, and the outline of what has the focus.
 		for (const name of ['control', 'link']) expect(on(name, 'page'), name).toBeGreaterThanOrEqual(3);
 	});
-	it('contain no motion', () => {
-		expect(css).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
+	it('move nothing for a reader who wants no motion', () => {
+		const guarded = /@media \(prefers-reduced-motion: no-preference\) \{\n[\s\S]*?\n\}/g;
+		expect(css.match(guarded)).toHaveLength(1);
+		expect(css.replace(guarded, '')).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
 		expect(css).toMatch(/svg a:focus-visible rect \{\s*stroke: var\(--link\);\s*stroke-width: 5/);
@@ -353,13 +357,13 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but those for the records of the reader, for a model and for a song', () => {
+it('pages load no script but those for the island, for the records of the reader, for a model and for a song', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button.
-		const own = /(RecordScript|ModelView|SongPlayer)\.svelte$/.exec(file);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete.
+		const own = /(RecordScript|ModelView|SongPlayer|\[locale\][\\/]\+page)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

@@ -7,6 +7,8 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
+	import type { IconKind } from '../item-icon.ts';
+	import ItemIcon from './ItemIcon.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -18,6 +20,7 @@
 		types = false,
 		own = false,
 		pictures,
+		icons = {},
 		clear,
 		hrefOf,
 		nearHref,
@@ -30,6 +33,8 @@
 		own?: boolean;
 		/** Then each is a tile, with the picture that there is of it. */
 		pictures?: Record<string, Picture>;
+		/** Where there is none: what kind of thing it is. */
+		icons?: Record<string, IconKind>;
 		clear: string;
 		hrefOf: (page: number) => string;
 		/** The search for a name that is suggested. */
@@ -61,7 +66,7 @@
 		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
 			<li>
 				<!-- The name stands below it. -->
-				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{/if}
+				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
 				<TargetLink target={{ state: 'resolved', ref }} {page} />
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
@@ -104,22 +109,21 @@
 			align-items: center;
 			text-align: center;
 		}
-		/* Without a picture nothing stands in its place: the name is where the names of its row are. */
-		[data-look='tiles'] > li:not(:has(img)) {
-			justify-content: end;
-		}
-		[data-look='tiles'] img {
+		[data-look='tiles'] :is(img, .kind-icon) {
 			width: 100%;
 			height: auto;
 			aspect-ratio: 1;
 			object-fit: contain;
+		}
+		[data-look='tiles'] .kind-icon {
+			padding: 25%;
 		}
 		[data-look='tiles'] > li > a {
 			font-weight: 700;
 			justify-content: center;
 		}
 		/* The picture leads there too. */
-		[data-look='tiles'] > li:has(img) > a::before {
+		[data-look='tiles'] > li:has(img, .kind-icon) > a::before {
 			content: '';
 			position: absolute;
 			inset: 0 0 auto;

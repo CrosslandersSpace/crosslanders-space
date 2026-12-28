@@ -6,6 +6,7 @@
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
+	import { iconOf } from '../item-icon.ts';
 	import GameText from './GameText.svelte';
 	import RecordNarrow from './RecordNarrow.svelte';
 	import SearchResults from './SearchResults.svelte';
@@ -30,6 +31,13 @@
 	/** What most readers begin with. The other groups are behind "more". */
 	const MAIN: string[] = ['decor_category', 'clothing_part', 'resource_family'] satisfies CategoryChoice['kind'][];
 	const offered = $derived(new Set(groups.flatMap((g) => g.choices.map((c) => c.key))));
+	/** What a thing is: a piece of furniture is no garment, so one choice is enough for all of these. */
+	const main = $derived(groups.filter((g) => MAIN.includes(g.kind)));
+	const mainKey = $derived(conditions.categories.findLast((c) => offered.has(c) && isMain(c)));
+	/** An address may ask for two of them. */
+	const kept = $derived(conditions.categories.filter((c) => !offered.has(c) || (isMain(c) && c !== mainKey)));
+	const kindsOf = $derived(Map.groupBy(content.categories, (c) => ('label' in c.name ? c.name.label : -1)));
+	const icons = $derived(Object.fromEntries(content.results.map(({ ref, categories }) => [ref.id, iconOf(categories.flatMap((l) => ('label' in l ? (kindsOf.get(l.label) ?? []) : []).map((c) => c.kind)))])));
 	const isMain = (key: string) => MAIN.includes(key.slice(0, key.indexOf(':')));
 	/** A choice there must not be out of sight. */
 	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c)));
@@ -53,12 +61,11 @@
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-<div class="book">
 <div class="panel">
-<p class="links"><a href="{here}{SONGS}">{m.songs.find}</a></p>
 <!-- Made anew for every search: a choice that was taken back must not stay in a field. -->
 {#key searchQuery(conditions)}
 	<form class="search" role="search" aria-label={m.search.items} action="{here}#found" method="get">
+		<div class="words">
 		<label for="search-text">{m.search.text}</label>
 		<input
 			id="search-text"
@@ -70,10 +77,28 @@
 			aria-describedby={content.tooLong ? 'search-problem' : undefined}
 			aria-invalid={content.tooLong ? 'true' : undefined}
 		/>
-		{#each conditions.categories.filter((key) => !offered.has(key)) as category (category)}
+		<button type="submit">{m.search.submit}</button>
+		</div>
+		{#each kept as category (category)}
 			<input type="hidden" name="category" value={category} />
 		{/each}
-		{#each groups.filter((g) => MAIN.includes(g.kind)) as group (group.kind)}{@render classes(group)}{/each}
+		<div class="few">
+		{#if main.length > 0}
+			<div>
+			<label for="search-kind">{m.search.type}</label>
+			<select id="search-kind" name="category">
+				<option value="">{m.search.noChoice}</option>
+				{#each main as group (group.kind)}
+					<optgroup label={m.search.kinds[group.kind]}>
+						{#each group.choices as { key, word } (key)}
+							<option value={key} lang={word?.fallback ?? page.locale} selected={key === mainKey}>{word && optionText(word)}</option>
+						{/each}
+					</optgroup>
+				{/each}
+			</select>
+			</div>
+		{/if}
+		<div>
 		<label for="search-method">{m.search.method}</label>
 		<select id="search-method" name="method">
 			<option value="">{m.search.noChoice}</option>
@@ -81,6 +106,8 @@
 				<option value={method} selected={method === conditions.method}>{m.method[method]}</option>
 			{/each}
 		</select>
+		</div>
+		<div>
 		<label for="search-use">{m.uses}</label>
 		<select id="search-use" name="use">
 			<option value="">{m.search.noChoice}</option>
@@ -88,7 +115,8 @@
 				<option value={use} selected={use === conditions.use}>{m.use[use]}</option>
 			{/each}
 		</select>
-		<button type="submit">{m.search.submit}</button>
+		</div>
+		</div>
 		<details open={more}>
 			<summary>{m.search.more}</summary>
 			{#each groups.filter((g) => !MAIN.includes(g.kind)) as group (group.kind)}{@render classes(group)}{/each}
@@ -118,6 +146,7 @@
 		</details>
 	</form>
 {/key}
+<p class="links"><a href="{here}{SONGS}">{m.songs.find}</a></p>
 
 {#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use}
 	<h2>{m.search.chosen}</h2>
@@ -155,7 +184,7 @@
 </div>
 <div class="found">
 {#snippet results()}
-	<SearchResults {content} own {pictures} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	<SearchResults {content} own {pictures} {icons} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}
@@ -166,31 +195,42 @@
 {/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
 </div>
-</div>
 
 <style>
-	.book {
-		display: grid;
-		gap: 0 2rem;
-	}
 	.panel,
 	.found {
 		min-width: 0;
 	}
-	details {
-		margin-block-start: 0.25rem;
-	}
-	/* What the reader noted, in one line above the results. */
-	.found :global([data-part='narrow']) {
+	.panel form {
 		max-width: none;
-		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 	}
-	.found :global([data-part='narrow'] :is(h2, .note)) {
+	/* The field and its button on one line. */
+	.words {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		gap: 0 0.5rem;
+	}
+	.words label {
 		grid-column: 1 / -1;
 	}
-	@media (min-width: 60rem) {
-		.book {
-			grid-template-columns: 17rem minmax(0, 1fr);
-		}
+	.words button {
+		width: auto;
+		padding-inline: 1.5rem;
+		font-weight: 700;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.panel :is(input, select, button) {
+		border-radius: 1.4rem;
+		padding-inline: 1rem;
+	}
+	.few,
+	details[open] {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+		gap: 0 0.75rem;
+	}
+	.few label {
+		font-size: 0.875rem;
 	}
 </style>

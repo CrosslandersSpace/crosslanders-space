@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import {
 	ACQUISITION_METHODS,
+	USES,
 	type EntityRef,
 	type LabelRow,
 	type Target,
@@ -105,7 +106,8 @@ function invented(seed: number, size: number): WebProjection {
 					costs: null
 				})),
 				sell: [],
-				uses: [],
+				// Some have none, some have two.
+				uses: USES.filter((_, i) => Number(id) % (i + 2) === 0).map((use) => ({ use, match: 'not_given', target: none, merchant: none, quantity: none, purchaseQuantity: none, preference: 'not_given' })),
 				...(Number(id) % 3 > 0 && {
 					systems: {
 						placement: {
@@ -248,7 +250,7 @@ describe('the search in the store', () => {
 		expect(dyed.total).toBeLessThan(all.total);
 		for (const text of ['', 'l', 'ランプ', 'é'])
 			for (const locale of LOCALES)
-				for (const conditions of [{ dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+				for (const conditions of [...USES.map((use) => ({ use })), { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
 					await same({ ...ALL, types: ['item'], text, locale, ...conditions });
 		// Of every kind too, although no page asks for it.
 		await same({ ...ALL, order: 'name', limit: 500 });

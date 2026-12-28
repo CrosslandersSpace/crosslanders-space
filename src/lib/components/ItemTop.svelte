@@ -7,6 +7,8 @@
 	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import { iconOf } from '../item-icon.ts';
+	import ItemIcon from './ItemIcon.svelte';
 	import ModelView from './ModelView.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -67,7 +69,7 @@
 {/snippet}
 
 <div class={['top', { alone: !picture && !model }]}>
-	<div class="name">{@render title()}</div>
+	<div class="name">{#if !picture && !model}<ItemIcon kind={iconOf(item.classification.map((c) => c.kind))} />{/if}{@render title()}</div>
 	{#if picture || model}
 		<div class="look">
 			<!-- The name stands beside it. -->
@@ -98,6 +100,15 @@
 	.top {
 		display: grid;
 		gap: 0.5rem 2rem;
+	}
+	.name {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	.name :global(.kind-icon) {
+		flex: none;
+		width: 4rem;
 	}
 	.name :global(h1) {
 		margin-block: 0.25rem;

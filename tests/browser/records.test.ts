@@ -503,7 +503,10 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		// Nothing is asked for before the reader narrows.
 		expect(asked(tab)).toEqual([]);
 		// With the keyboard alone. The focus stays in the field.
-		await tab.run(`document.querySelector('#narrow-owned').focus()`);
+		await tab.run(`document.querySelector('[data-part="narrow"] summary').focus()`);
+		await tab.key('Enter');
+		await tab.key('Tab');
+		expect(await focused(tab)).toBe('narrow-owned');
 		await tab.key('ArrowDown');
 		await heading(tab, r.yes.owned);
 		expect(await countOf(tab, narrow, 'narrow-rows')).toBe(n.count(0, every.length));
@@ -758,7 +761,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await notes(tab)).toEqual([{ type: 'item', id: '1', owned: true }]);
 	}, PATIENCE);
 
-	it('can be read in light and in dark', async () => {
+	it('can be read, and look the same on a device set to dark', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/1');
 		const colours = async (value: string) => {
@@ -774,7 +777,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		};
 		const [light, dark] = [await colours('light'), await colours('dark')];
 		expect([light.low, dark.low]).toEqual([[], []]);
-		expect(light.page).not.toBe(dark.page);
+		expect(light.page).toBe(dark.page);
 	}, PATIENCE);
 
 	it('are not possible without JavaScript or without storage, and the page says why and works', async () => {
