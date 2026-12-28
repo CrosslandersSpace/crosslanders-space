@@ -30,7 +30,11 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	delete canvas.dataset.still;
 	old.replaceWith(canvas);
 	const button = part<HTMLButtonElement>('open');
-	const say = (text: string | undefined) => void (part('status').textContent = text ?? '');
+	const say = (text: string | undefined) => {
+		part('status').textContent = text ?? '';
+		// Who sees the model needs no words for it.
+		part('status').classList.toggle('raw', text === place.dataset.ready);
+	};
 	const done = new AbortController();
 	const { signal } = done;
 	const end = (text: string | undefined) => {
@@ -44,7 +48,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	let stage: ReturnType<typeof openStage>;
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
 	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
-	const sizes = [...place.querySelectorAll<HTMLElement>('[data-size]')];
+	const sameButton = place.querySelector<HTMLElement>('[data-part="same"]');
 	const darkButton = place.querySelector<HTMLElement>('[data-part="dark"]');
 	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -88,7 +92,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
-			const same = Boolean(shown.beside) && sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
+			const same = Boolean(shown.beside) && sameButton?.ariaPressed === 'true';
 			const note = place.querySelector<HTMLElement>('[data-part="same-note"]');
 			if (note) note.hidden = !same;
 			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });
@@ -97,6 +101,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		enter();
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
+		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 		await stage.show(look);
 		enter();
 		button.hidden = true;
@@ -120,6 +125,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
+		// Escape closes only the hint, not what lies around it.
+		place.addEventListener('keydown', (event) => event.key === 'Escape' && place.querySelector(':popover-open') && event.stopPropagation(), { signal });
 		canvas.addEventListener(
 			'wheel',
 			(event) => {
@@ -180,14 +187,15 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				() => say(place.dataset.failed)
 			);
 		};
-		cellsButton?.addEventListener(
-			'click',
-			() => {
-				cellsButton.ariaPressed = String(cellsButton.ariaPressed !== 'true');
-				rearrange();
-			},
-			{ signal }
-		);
+		for (const button of [sameButton, cellsButton])
+			button?.addEventListener(
+				'click',
+				() => {
+					button.ariaPressed = String(button.ariaPressed !== 'true');
+					rearrange();
+				},
+				{ signal }
+			);
 		darkButton?.addEventListener(
 			'click',
 			() => {
@@ -205,15 +213,6 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
-		for (const button of sizes)
-			button.addEventListener(
-				'click',
-				() => {
-					for (const other of sizes) other.ariaPressed = String(other === button);
-					rearrange();
-				},
-				{ signal }
-			);
 		place.addEventListener('model-wear', (event) => change({ ...look, things: (event as CustomEvent<Look['things']>).detail }), { signal });
 		const choice = (key: string, name: string, options: HTMLOptionElement[], value: string, chosen: (value: string) => Look) => {
 			const label = document.createElement('label');
