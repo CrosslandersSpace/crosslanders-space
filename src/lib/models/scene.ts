@@ -52,8 +52,8 @@ export type Shown = {
 export type Look = { things: { id: string; model: number; dyes: Partial<Record<DyePlace, string>> }[]; turn: number; lift: number; near: number; person?: { pose: string; skin: string | null } };
 /** Three quarters from the front, a little from above. */
 export const START = { turn: 30, lift: 18, near: 1 };
-/** A person: from the height of the eyes. */
-export const START_PERSON = { turn: 20, lift: 4, near: 1.08 };
+/** A person: from the height of the eyes, with a bit of room above and below. */
+export const START_PERSON = { turn: 20, lift: 4, near: 0.94 };
 export const LIFT = { least: -20, most: 85 };
 export const NEAR = { least: 0.5, most: 6 };
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));

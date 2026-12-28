@@ -209,6 +209,9 @@
 		gap: 0.5rem;
 		pointer-events: none;
 	}
+	[data-part='stage'][hidden] ~ .before {
+		inset-inline-end: 0.75rem;
+	}
 	.before > * {
 		margin: 0;
 		pointer-events: auto;

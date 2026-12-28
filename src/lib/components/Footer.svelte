@@ -5,12 +5,12 @@
 	import type { Messages } from '../messages.ts';
 	import type { Outage } from '../server/read-model/source.ts';
 
-	/** Order and wording follow the notices of the product specification. */
-	let { m, locale, release, outage, unread = false, untranslated = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean; untranslated?: boolean } = $props();
+	/** Order and wording follow the notices of the product specification. `folded`: one line that opens, where the page fills the window. */
+	let { m, locale, release, outage, unread = false, untranslated = false, folded = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean; untranslated?: boolean; folded?: boolean } = $props();
 	const f = $derived(m.footer);
 </script>
 
-<footer>
+{#snippet lines()}
 	<!-- The header has it too, but not where a place fills the window. -->
 	{#if untranslated}<p>{m.notTranslated}</p>{/if}
 	<dl>
@@ -27,4 +27,8 @@
 	<p class="links"><a href={resolve('/[locale]/rights', { locale })}>{m.rights.title}</a></p>
 	<!-- The specification has these two lines in English only. -->
 	{#each f.rights as line (line)}<p lang="en">{line}</p>{/each}
+{/snippet}
+
+<footer class={{ folded }}>
+	{#if folded}<details><summary>{f.brief}</summary><div>{@render lines()}</div></details>{:else}{@render lines()}{/if}
 </footer>

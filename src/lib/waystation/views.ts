@@ -1,22 +1,22 @@
 import type { PlaceId } from './places.ts';
 
 export type Point = readonly [x: number, y: number, z: number];
-/** `at`: what is looked at. `from`: from which side. `wide`, `high`: the metres that have to fit. */
-export type Framing = { at: Point; from: Point; wide: number; high: number };
+/** `at`: what is looked at. The words lie over the lowest third, so it is rather low. `from`: from which side. `wide`, `high`: the metres that have to fit. */
+export type Framing = { at: Point; from: Point; wide: number; high: number; /** On a high window: the X of whoever speaks there, where that is not the middle. */ narrow?: number };
 /** Degrees from the lower to the upper edge of the whole picture. */
 export const FIELD = 30;
 /** The whole picture is as wide as this, times its height. */
 export const SHAPE = 16 / 9;
 export const VIEWS: Record<PlaceId | 'home', Framing> = {
 	home: { at: [0, 4.3, 0], from: [0, 0.1, 1], wide: 33, high: 14.5 },
-	world: { at: [-1.3, 0.75, 6.3], from: [0.1, 0.15, 1], wide: 6, high: 4 },
-	start: { at: [3.3, 0.95, 5.1], from: [-0.12, 0.16, 1], wide: 6.4, high: 4.4 },
-	items: { at: [-3.7, 1.4, -4], from: [0.12, 0.14, 1], wide: 7, high: 4.6 },
-	furniture: { at: [-11.4, 1.1, 5.2], from: [0.25, 0.42, 1], wide: 7, high: 5.6 },
-	fashion: { at: [7.9, 1.05, 4.4], from: [0.1, 0.14, 1], wide: 5.4, high: 4 },
-	photos: { at: [6.4, 1.8, -1.2], from: [0, 0.03, 1], wide: 6.4, high: 5 },
-	questions: { at: [11.6, 0.9, 3.6], from: [-0.2, 0.26, 1], wide: 7.4, high: 5.2 },
-	songs: { at: [0.4, 0.9, -3.2], from: [0.1, 0.12, 1], wide: 7, high: 4 }
+	world: { at: [-1.3, 0.3, 6.3], from: [0.1, 0.15, 1], wide: 6, high: 4 },
+	start: { at: [3.3, 0.25, 5.1], from: [-0.12, 0.16, 1], wide: 6.4, high: 4.4, narrow: 4.7 },
+	items: { at: [-3.7, 1.05, -4], from: [0.12, 0.14, 1], wide: 7, high: 4.6 },
+	furniture: { at: [-11.2, 0.35, 5.6], from: [0.25, 0.42, 1], wide: 7, high: 5.6 },
+	fashion: { at: [7.9, 0.75, 4.4], from: [0.1, 0.14, 1], wide: 5.4, high: 4, narrow: 9 },
+	photos: { at: [6.4, 1.5, -1.2], from: [0, 0.03, 1], wide: 6.4, high: 5, narrow: 5.6 },
+	questions: { at: [11.6, 0.6, 3.6], from: [-0.2, 0.26, 1], wide: 7.4, high: 5.2, narrow: 10.2 },
+	songs: { at: [0.4, 0.8, -3.2], from: [0.1, 0.12, 1], wide: 7, high: 4 }
 };
 /** Where the name of each place hangs. */
 export const SIGNS: Record<PlaceId, Point> = {

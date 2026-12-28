@@ -129,6 +129,18 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(await tab.run(`${part('flat')}.childNodes.length`)).toBe(2);
 	});
 
+	it('has the chosen part of the row in sight, however short the row is', { timeout: PATIENCE }, async () => {
+		const tab = await visit({ size: [320, 568] });
+		const row = part('parts');
+		await tab.run(`${row}.style.maxWidth = '10rem'`);
+		const keys = await tab.run<string[]>(`[...${row}.children].map((b) => b.id)`);
+		expect(await tab.run(`${row}.scrollWidth > ${row}.clientWidth`)).toBe(true);
+		for (const key of [...keys, ...keys.toReversed()]) {
+			await press(tab, `document.getElementById('${key}')`);
+			expect(await tab.run(`((own, all) => own.left >= all.left - 1 && (own.right <= all.right + 1 || own.width > all.width - 40))(document.getElementById('${key}').getBoundingClientRect(), ${row}.getBoundingClientRect())`), key).toBe(true);
+		}
+	});
+
 	it.each([[320, 568], [390, 844], [844, 390], [1280, 800]])('fits on %i × %i, with parts that a finger can hit', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await visit({ size: [width, height] });
 		await press(tab, thing('1'));
@@ -141,10 +153,12 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 	it.each(['en', 'ja', 'de', 'fr'].flatMap((locale) => [[320, 568], [360, 740], [390, 844], [844, 390], [900, 600], [1000, 700], [1200, 800], [1265, 800], [1280, 800]].map(([width, height]) => [locale, width!, height!] as const)))('has nothing over its controls: %s, %i × %i', { timeout: PATIENCE }, async (locale, width, height) => {
 		const tab = await visit({ locale, size: [width, height] });
 		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
-		// Its own, also what is there before the figure is, and what the header shows.
-		expect(await tab.run(`${part('open')}.hidden = false, ${part('status')}.textContent = ${JSON.stringify(f.noFigure)}, ((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))(
+		// Its own, what the header shows, and what is there while the figure is loaded and when it cannot be.
+		const over = (state: string) => tab.run(`${part('open')}.hidden = false, ${state}, ((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))(
 			[...${PLACE}.querySelectorAll('.view button, .tools button, h1, [data-part=open], [data-part=status]'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link)')]
 				.filter((e) => e.checkVisibility() && e.closest('details:not([open]) > :not(summary)') === null)
-				.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent.trim() }; }))`)).toEqual([]);
+				.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent.trim() }; }))`);
+		expect(await over(`${part('status')}.textContent = ${JSON.stringify(f.loading)}`)).toEqual([]);
+		expect(await over(`${part('stage')}.hidden = true, ${part('status')}.textContent = ${JSON.stringify(f.noFigure)}`)).toEqual([]);
 	});
 });

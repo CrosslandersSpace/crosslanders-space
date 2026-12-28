@@ -1,10 +1,11 @@
-import { Bone, Box3, type BufferAttribute, Color, Group, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, Color, Group, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
-import { type Colouring, filesOf } from '../lib/models/outfit.ts';
+import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
+import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
 import { MOVING, openLight, RESTING } from './light.ts';
 import { openMarks } from './marks.ts';
@@ -16,12 +17,16 @@ export type Room = { dark: boolean; on: boolean; calm: boolean };
 /** Between two pictures of a flame, in milliseconds. */
 const FLICKER = 80;
 
-/** `joints`: those that move something of it. */
-type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
+/** Ends when the graphics have done all that they were told. The page goes on meanwhile. */
+async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
+	const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+	gl.flush();
+	while (done && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise((next) => setTimeout(next, 4));
+	gl.deleteSync(done);
+}
+
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
-/** Around the joints of a person, for body, hair and hats. Metres. */
-const AROUND = 0.2;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
 /**
@@ -33,12 +38,13 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
 	const camera = new PerspectiveCamera(FIELD, 1, 0.01, 200);
-	const loaded = new Map<string, Promise<Loaded>>();
-	const strips = new Map<string, Promise<Texture>>();
+	const files = openFiles();
 	const poses = new Map<string, Promise<Group>>();
 	const bodies = new Map<string, Promise<Body>>();
+	/** Pictures of flames. */
+	const sheets = new Map<string, Promise<Texture>>();
 	const light = openLight(renderer, scene);
-	const flames = openFlames((path) => kept(strips, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
+	const flames = openFlames((path) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
 	let room: Room = { dark: false, on: false, calm: true };
 	/** How much of the lamp there is, on its way to on or off. */
 	let lit = 0;
@@ -57,14 +63,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	let arrangement: Arrangement = { held: null, cells: null, beside: null };
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
-	const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => Promise<T>) => {
-		if (!map.has(key)) {
-			const made = make();
-			map.set(key, made);
-			made.catch(() => map.delete(key));
-		}
-		return map.get(key)!;
-	};
 	const pose = (path: string) => kept(poses, path, async () => (await new GLTFLoader().loadAsync(path)).scene);
 	/** The joints of the file at rest, as all clothing expects them. */
 	const body = (path: string) =>
@@ -84,39 +82,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			root.updateMatrixWorld(true);
 			return { root, skeleton: new Skeleton(bones) };
 		});
-	const load = (path: string, skeleton: Skeleton | null) =>
-		kept(loaded, path, async () => {
-			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
-			const materials: Loaded['materials'] = new Map();
-			const worn = new Group();
-			const joints = new Set<number>();
-			file.updateMatrixWorld(true);
-			file.traverse((part) => {
-				if (!(part instanceof Mesh)) return;
-				const material = part.material as MeshStandardMaterial;
-				const number = parser.associations.get(material)?.materials;
-				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
-				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
-				const moved = new SkinnedMesh(part.geometry, material);
-				moved.bind(skeleton, part.matrixWorld);
-				const { skinIndex, skinWeight } = part.geometry.attributes as Record<string, BufferAttribute>;
-				for (let i = 0; i < skinIndex!.count; i++) for (let c = 0; c < 4; c++) if (skinWeight!.getComponent(i, c) > 0) joints.add(skinIndex!.getComponent(i, c));
-				moved.frustumCulled = false;
-				// The layers of a face lie on each other.
-				moved.renderOrder = number ?? 0;
-				worn.add(moved);
-			});
-			return { group: skeleton ? worn : file, joints, materials };
-		});
-	const picture = ({ path, pattern }: Colouring) =>
-		kept(strips, path, async () => {
-			const texture = await new TextureLoader().loadAsync(path);
-			Object.assign(texture, { flipY: false, colorSpace: SRGBColorSpace });
-			if (pattern) return Object.assign(texture, { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
-			// Single colours side by side: nothing between them may be mixed.
-			return Object.assign(texture, { magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
-		});
-
 	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
@@ -176,15 +141,15 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	let slow = 0;
 	function flicker(): void {
 		later = window.setTimeout(() => {
-			frame = requestAnimationFrame(() => {
+			frame = requestAnimationFrame(async () => {
 				const { top, bottom } = canvas.getBoundingClientRect();
 				if (bottom < 0 || top > innerHeight) return flicker();
 				const began = performance.now();
 				draw();
 				// The time until the graphics are done, not only until they are told what to do.
-				renderer.getContext().finish();
+				await drawnAll(renderer.getContext() as WebGL2RenderingContext);
 				slow = performance.now() - began > FLICKER / 2 ? slow + 1 : 0;
-				if (slow < 5) return;
+				if (slow < 5 || room.calm) return;
 				room = { ...room, calm: true };
 				draw();
 			});
@@ -193,7 +158,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
 
-	/** Puts a figure in its pose and says the box around it: by the joints, as clothing has its place at rest only. Some joints move nothing that is worn and are far away. */
+	/** Puts a figure in its pose and says the box around all that it wears, a high hat too. */
 	const stand = ({ root, skeleton }: Body, how: Group | null, clothes: Loaded[], [x, z]: [x: number, z: number]) => {
 		scene.add(root);
 		root.position.set(x, 0, z);
@@ -204,8 +169,16 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		});
 		root.updateMatrixWorld(true);
 		const around = new Box3();
-		for (const joint of new Set(clothes.flatMap(({ joints }) => [...joints]))) around.expandByPoint(skeleton.bones[joint]!.getWorldPosition(new Vector3()));
-		return around.expandByScalar(AROUND);
+		for (const { group } of clothes) {
+			group.updateMatrixWorld(true);
+			group.traverse((part) => {
+				if (!(part instanceof SkinnedMesh)) return;
+				// The file says only where it is at rest.
+				part.computeBoundingBox();
+				around.union(part.boundingBox!);
+			});
+		}
+		return around;
 	};
 
 	return {
@@ -237,8 +210,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const all = await Promise.all(
 				filesOf(look, find, person).map(async ({ file, colours: pictures }) => {
 					const [thing, colours] = await Promise.all([
-						load(file.path, who?.skeleton ?? null),
-						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await picture(one) : null, pattern: one?.pattern })))
+						files.load(file.path, who?.skeleton ?? null),
+						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await files.picture(one) : null, pattern: one?.pattern })))
 					]);
 					return { file, thing, colours };
 				})
@@ -247,7 +220,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const { held, cells, beside } = arrangement;
 			const guest = beside && (await body(beside.rest));
 			const [stood, clothes] = guest
-				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => load(file.path, guest.skeleton)))])
+				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => files.load(file.path, guest.skeleton)))])
 				: [null, []];
 			if (mine !== asked) return;
 			for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
@@ -260,13 +233,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 				else skin?.material.color.copy(skin.colour);
 				for (const { material, map, pattern } of colours) {
 					const found = thing.materials.get(material);
-					if (!found) continue;
-					if (map && found.own) {
-						map.channel = found.own.channel;
-						if (!pattern) Object.assign(map, { wrapS: found.own.wrapS, wrapT: found.own.wrapT });
-					}
-					found.material.map = map ?? found.own;
-					found.material.needsUpdate = true;
+					if (found) dress(found, map, pattern === true);
 				}
 				scene.add(thing.group);
 				if (who) continue;
@@ -304,22 +271,16 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		},
 		async close(): Promise<void> {
 			asked++;
+			now = null;
 			sized.disconnect();
 			clearTimeout(later);
 			cancelAnimationFrame(frame);
 			light.close();
 			flames.clear();
 			marks.close();
-			for (const one of await Promise.allSettled(loaded.values()))
-				if (one.status === 'fulfilled') {
-					one.value.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
-					for (const { material, own } of one.value.materials.values()) {
-						own?.dispose();
-						material.dispose();
-					}
-				}
+			await files.close();
 			for (const one of await Promise.allSettled(bodies.values())) if (one.status === 'fulfilled') one.value.skeleton.dispose();
-			for (const one of await Promise.allSettled(strips.values())) if (one.status === 'fulfilled') one.value.dispose();
+			for (const one of await Promise.allSettled(sheets.values())) if (one.status === 'fulfilled') one.value.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();
 		}

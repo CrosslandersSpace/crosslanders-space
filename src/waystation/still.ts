@@ -1,4 +1,5 @@
 import { FIELD, SHAPE, standFor, VIEWS } from '../lib/waystation/views.ts';
+import { SET_IDS } from '../lib/waystation/sets.ts';
 import { unpack } from '../lib/waystation/pack.ts';
 import { buildScene } from './scene.ts';
 import { showFor } from './world.ts';
@@ -17,6 +18,8 @@ Object.assign(window, {
 		// Drawn twice as large, for clean edges.
 		scene.size(width, height, 2);
 		showFor(scene, name);
+		for (const id of SET_IDS) for (const thing of scene.sets[id]) thing.visible = id === SET_IDS[0];
+		scene.drift(0);
 		scene.camera.fov = FIELD;
 		scene.camera.aspect = SHAPE;
 		scene.camera.position.set(...(from ?? standFor(VIEWS[name])));

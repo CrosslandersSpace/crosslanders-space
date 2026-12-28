@@ -11,6 +11,7 @@ import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { lit, SHADE } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { look, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -176,6 +177,29 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await choose('skin', '', (now) => now === walking);
 		await choose('pose', 'stand', (now) => now === standing);
 		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('has room above a high hat, standing and bent', { timeout: PATIENCE }, async () => {
+		const hat = model([{ least: [-0.12, 1.8, -0.12], most: [0.12, 2.9, 0.12], material: 0, colour: 0, joint: 1 }], [strip([[200, 40, 40]])], 1);
+		const body = model([{ least: [-0.2, 0, -0.1], most: [0.2, 1.8, 0.1], material: 0, colour: 0, joint: 0 }], [strip([[240, 230, 220]])], 1);
+		const joints = (turn: number) => pose([{ up: 0 }, { up: 1.5, turn }]);
+		const file = (path: string) => ({ path, bytes: 1, places: [], skin: null, pattern: [], box: hat.box, differs: [], withHat: null, form: { stage: null, rarity: null } });
+		const shown: Shown = { id: '2', name: 'Hat', models: [{ ...file('/invented/hat'), covers: ['hat'] }], dyes: {}, person: { rest: '/invented/rest', poses: [{ id: 'stand', path: '/invented/rest' }, { id: 'bent', path: '/invented/bent' }], skins: [], fills: [{ ...file('/invented/body'), covers: ['torso'] }] } };
+		const files = { '/invented/hat': hat.bytes, '/invented/body': body.bytes, '/invented/rest': joints(0), '/invented/bent': joints(70) };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+		await show(tab);
+		for (const how of ['stand', 'bent']) {
+			await tab.run(`(delete ${CANVAS}.dataset.still, ((s) => { s.value = '${how}'; s.dispatchEvent(new Event('change')); })(document.querySelector('[data-place="pose"]')))`);
+			const picture = await look(tab);
+			const red = Array.from({ length: picture.width * picture.height }, (_, i) => i).filter((i) => ((r, g, b) => r > 90 && r > 2.2 * g && r > 2.2 * b)(...rgb(picture, i % picture.width, Math.floor(i / picture.width))));
+			expect(red.length).toBeGreaterThan(500);
+			const [rows, columns] = [red.map((i) => Math.floor(i / picture.width)), red.map((i) => i % picture.width)].map((all) => [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))]);
+			const room = Math.min(rows![0]!, picture.height - 1 - rows![1]!, columns![0]!, picture.width - 1 - columns![1]!);
+			expect(room, how).toBeGreaterThan(picture.height * 0.03);
+		}
 		await tab.close();
 	});
 
