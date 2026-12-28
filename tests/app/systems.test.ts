@@ -34,7 +34,7 @@ describe('the lists of game systems', () => {
 		expect(await shown('G07', 'harvest')).toEqual(['harvest', [null, 'resources', 'harvest']]);
 		expect(await shown('G08')).toEqual(['buildings', ['buildings', 'houses']]);
 		expect(await shown('G09', 'offerings')).toEqual(['offerings', [null, 'roles', 'offerings']]);
-		expect(await shown('G12')).toEqual(['emotes', ['emotes']]);
+		expect(await shown('G12')).toEqual(['emotes', ['emotes', 'chat_expressions']]);
 		expect(await shown('G01')).toEqual(['not_connected', []]);
 	});
 

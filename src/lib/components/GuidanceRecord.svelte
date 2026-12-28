@@ -5,6 +5,8 @@
 	import ActivityFacts from './ActivityFacts.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import RecordText from './RecordText.svelte';
+	import GameText from './GameText.svelte';
+	import InferredAnswers from './InferredAnswers.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
@@ -26,7 +28,7 @@
 
 {#snippet activity()}
 	{#if 'activity' in record && record.activity}<ActivityFacts activity={record.activity} {messages} {page} />
-	{:else if (record.type === 'tournament' || record.type === 'tutorial') && record.activity === undefined}
+	{:else if record.type === 'tournament' && record.activity === undefined}
 		<p class="unknown">{page.m.questMap.notInRelease(r.activity)}</p>
 	{/if}
 {/snippet}
@@ -37,6 +39,12 @@
 {/if}
 {#if record.type === 'landmark'}
 	{#if record.nameCount && record.nameCount > 1}<p>{r.names(record.nameCount)}</p>{/if}
+	{#if record.placeNames && record.placeNames.length > 0}
+		<details>
+			<summary>{page.m.listed.placeNames} ({record.placeNames.length})</summary>
+			<ul>{#each record.placeNames as label, i (i)}<li><GameText word={page.labelOf(label)} {page} /></li>{/each}</ul>
+		</details>
+	{/if}
 	{#if record.found || discovered.length > 0}<h2>{r.found}</h2>{/if}
 	{#if record.found}
 		<ClaimState block claim={record.found} {page} />
@@ -52,6 +60,7 @@
 		<h2>{r.facilitiesSeen}</h2>
 		<SeenAnswers facts={there} {page} />
 	{/if}
+	<InferredAnswers facts={record.inferredFromGame} {page} />
 	{#if record.found || discovered.length + there.length > 0}<h2>{m.open}</h2>{/if}
 	<p class="unknown">{m.notRead((record.found ? [m.location, m.facilities] : [m.location, m.discovery, m.facilities]).join(between))}</p>
 {:else if record.type === 'tournament'}
@@ -59,6 +68,7 @@
 	<h2>{page.m.description}</h2>
 	<RecordText of={record} field="description" named={record.described} {page} />
 	<TournamentFacts {record} {page} />
+	<InferredAnswers facts={record.inferredFromGame} {page} />
 	{@render activity()}
 	<h2>{m.open}</h2>
 	<p class="unknown">{m.notRead([m.schedule, m.limits, m.playerRequirements].join(between))}</p>
@@ -90,6 +100,12 @@
 	{#if record.text.value?.button}
 		<h2>{m.buttonText}</h2>
 		<RecordText of={record} field="button" {page} />
+	{/if}
+	{@render activity()}
+	{#if record.scenario?.value}
+		<h2>{page.m.listed.scenario}</h2>
+		<p>{page.m.listed.scenarioNote}</p>
+		<ClaimState block claim={record.scenario} {page} />
 	{/if}
 {/if}
 {#if list}

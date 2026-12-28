@@ -37,12 +37,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(line(lines, r.respawn)).toBe(`${r.respawn}: ${[state.unknown, reason.no_respawn_field_in_resource_entry, reason.rest_of_config_not_understood].join(m.systems.space)}`);
 	});
 	it('says what the menu for gifts offers, and that selling is open', async () => {
-		const page = (giftMenu: boolean) =>
+		const page = (giftMenu: boolean, sold = false) =>
 			main(
 				`/${locale}/items/2`,
 				changed((copy) => {
 					const value: ('tradable' | 'not_tradable')[] = [giftMenu ? 'tradable' : 'not_tradable'];
-					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+					for (const e of copy.entities) if (e.type === 'item' && e.id === '2') {
+						e.tradeMarks = [{ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] }, giftMenu }];
+						if (!sold) e.sellMenu = null;
+					}
 				})
 			);
 		expect(line((await page(false)).lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.not_tradable} – ${r.giftMenu.notOffered}`);
@@ -50,6 +53,10 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(line(lines, r.trade)).toBe(`${r.trade}: ${r.tradeMark.tradable} – ${r.giftMenu.offered}`);
 		expect(text).toContain(r.saleOpen);
 		expect(text).not.toContain(r.tradeOpen);
+		// What the menu for selling does was read: only the server stays open.
+		const inMenu = (await page(true, true)).text;
+		expect(inMenu).toContain(r.saleServerOpen);
+		expect(inMenu).not.toContain(r.saleOpen);
 		// Of the settings of the other item the program was not read.
 		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.saleOpen);
 	});
@@ -242,7 +249,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a quest calls the membership a candidate', async () => {
 		const said = line((await main(`/${locale}/guide/tasks/4`)).lines, r.member);
-		for (const words of [r.memberGate.cozy_club_member, r.memberOpen, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
+		for (const words of [r.memberGate.cozy_club_named, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
 		expect((await main(`/${locale}/guide/quests/83`)).text).not.toContain(`${r.member}:`);
 	});
 	it('a quest of a special activity names a festival only if there is one, as a candidate', async () => {
@@ -275,7 +282,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		await says('guide/guild', r.beaconStates);
 		await says('guide/guild?list=roles', r.roleItems, m.systems.roleLimits);
 		await says('guide/activities/17', r.activity);
-		await says('guide/help/18', r.activity);
+		// An export without it for tutorials can also be a newer one, which counts none of them as an activity.
+		expect((await main(`/${locale}/guide/help/18`, older)).text).not.toContain(r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);
 		expect(landmark.text).toContain(m.guidance.notRead([m.guidance.location, m.guidance.discovery, m.guidance.facilities].join(m.search.between)));
 		expect((await main(`/${locale}/guide/explore`, older)).text).toContain(m.guidance.landmarks);

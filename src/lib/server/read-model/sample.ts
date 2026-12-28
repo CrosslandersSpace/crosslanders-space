@@ -9,6 +9,7 @@ import type {
 import { sampleCandidates, sampleDetailLabels, sampleDyes, sampleGiftXp, sampleStateTexts } from './sample-details.ts';
 import { sampleDialogues, sampleDialogueTexts } from './sample-dialogues.ts';
 import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './sample-guidance.ts';
+import { sampleListed, sampleListedLabels, sampleListedTexts } from './sample-listed.ts';
 import { sampleOpeningLabels, withOpenings } from './sample-openings.ts';
 import { withSongs } from './sample-songs.ts';
 import { sampleItemTexts, withFacts } from './sample-recorded.ts';
@@ -76,7 +77,7 @@ const records: WebProjection = {
 			id: '2',
 			systems: { ...sampleSystems['2'], dye: sampleDyes['2'] },
 			maxStack: unknown,
-			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }],
+			classification: [{ kind: 'rarity', label: { state: 'resolved', label: 1 } }, { kind: 'shown_term', label: { state: 'resolved', label: 72 } }],
 			acquisition: [
 				{
 					method: 'craft',
@@ -298,7 +299,8 @@ const records: WebProjection = {
 			levels: [{ level: 1, points: amount(20), rewards: null, unlocks: [], quests: [] }],
 			festival: sampleFestival
 		},
-		...sampleGuidance
+		...sampleGuidance,
+		...sampleListed
 	],
 	shops: [
 		{
@@ -332,7 +334,8 @@ const records: WebProjection = {
 		...text('guild_role', '13', 'name', 'Sample Gardener', 'サンプルの庭師'),
 		...text('progression', '14', 'name', 'Sample Lantern Night', 'サンプルの灯りの夜'),
 		...sampleQuestTexts,
-		...sampleGuidanceTexts
+		...sampleGuidanceTexts,
+		...sampleListedTexts
 	],
 	templates: [
 		...hint('4', 0, ['Gather ', 0, '.'], [0, 'を集める。']),
@@ -343,6 +346,7 @@ const records: WebProjection = {
 		...sampleGuidanceTemplates
 	],
 	labels: [
+		...sampleListedLabels,
 		{ label: 1, locale: 'en', text: 'Sample grade' },
 		{ label: 1, locale: 'ja', text: 'サンプル等級' },
 		{ label: 2, locale: 'en', text: 'Sample kind' },

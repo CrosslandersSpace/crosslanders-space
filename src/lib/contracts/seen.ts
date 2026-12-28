@@ -3,6 +3,7 @@
  * `web.ts` hold here too. An answer is about its own record, and there only about the entry, the thing and the level
  * that it names: it says nothing about any other. A question without an answer is open, not a "no".
  */
+import type { LIMIT_MEANINGS } from './recorded.ts';
 import type { LabelRef, Target } from './web.ts';
 
 /** The questions of each kind of record. Every page has a place for each of its own. */
@@ -67,7 +68,12 @@ export type SeenFact = {
 	/** An answer is about some of the settings of the item only. */
 	partly?: true;
 };
+/** `holding_limit`: the most that a player can hold; `one_stack`: the size of one stack. */
+export type InferredWhat = SeenWhat | (typeof LIMIT_MEANINGS)[number];
+/** Somebody saw it of another record that the game treats alike. Nobody saw it of this one, so it stays open here. */
+export type InferredFact = { what: InferredWhat; value: boolean | number; seenOf: Target | null };
 export type SeenInGame = {
 	/** Absent: nobody reported anything of this record. */
 	seenInGame?: SeenFact[];
+	inferredFromGame?: InferredFact[];
 };

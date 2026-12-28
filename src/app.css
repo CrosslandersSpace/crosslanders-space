@@ -208,7 +208,8 @@ footer {
 	grid-template-columns: 1fr;
 }
 .shell > header details > ul a,
-.shell > header .menu nav a {
+.shell > header .menu nav a,
+.shell > header .menu .find {
 	color: var(--link);
 	text-decoration: none;
 	border-radius: 0.75rem;
@@ -221,8 +222,15 @@ footer {
 	gap: 0 1.25rem;
 	width: min(46rem, 100vw - 1.5rem);
 }
-.shell > header .menu nav:first-child {
-	grid-row: 1 / span 3;
+.shell > header .menu .find {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	min-height: 2.75rem;
+	font-weight: 700;
+}
+.shell > header .menu nav:first-of-type {
+	grid-row: 2 / span 3;
 	grid-column: 1 / span 2;
 }
 .shell > header .menu :is(p, ul) {
@@ -251,6 +259,24 @@ footer {
 .island {
 	position: relative;
 }
+/* A place that fills the window needs the room of the header for itself. The footer says who made the site, the menu leads to the search and to the records. */
+.shell:has([data-room]) > header > .about {
+	display: none;
+}
+.shell:has([data-room]) > header > p {
+	pointer-events: none;
+}
+@media (max-width: 60rem) {
+	.shell:has([data-room]) > header > :is(.search, .records-link) {
+		display: none;
+	}
+}
+/* The navigation around it says to a screen reader what the button is for. */
+@media (max-width: 24rem) {
+	.shell:has([data-room]) > header summary .word {
+		display: none;
+	}
+}
 @media (max-width: 52rem) {
 	:root {
 		--place-top: 7.4rem;
@@ -274,7 +300,7 @@ footer {
 	.shell > header .menu > div {
 		grid-template-columns: 1fr;
 	}
-	.shell > header .menu nav:first-child {
+	.shell > header .menu nav:first-of-type {
 		grid-area: auto;
 	}
 }

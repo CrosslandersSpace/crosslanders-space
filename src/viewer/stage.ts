@@ -2,7 +2,7 @@ import { Bone, Box3, type BufferAttribute, type Color, Group, Mesh, type MeshSta
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type Colouring, filesOf } from '../lib/models/outfit.ts';
 import type { Dyed, Look, Model, Person } from '../lib/models/scene.ts';
-import { lightUp } from './light.ts';
+import { MOVING, openLight, RESTING } from './light.ts';
 
 /** `joints`: those that move something of it. */
 type Loaded = { group: Group; joints: Set<number>; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
@@ -25,7 +25,11 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const strips = new Map<string, Promise<Texture>>();
 	const poses = new Map<string, Promise<Group>>();
 	const bodies = new Map<string, Promise<Body>>();
+	const light = openLight(renderer, scene);
 	let asked = 0;
+	/** The finer drawing that follows when nothing moves any more. */
+	let later = 0;
+	let frame = 0;
 	let now: Look | null = null;
 	const bounds = new Box3();
 
@@ -66,7 +70,6 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			file.traverse((part) => {
 				if (!(part instanceof Mesh)) return;
 				const material = part.material as MeshStandardMaterial;
-				material.onBeforeCompile = lightUp;
 				const number = parser.associations.get(material)?.materials;
 				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
 				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
@@ -93,7 +96,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
 		if (!now || width === 0 || height === 0) return;
-		renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+		// The lines need it on every screen.
+		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
 		const middle = bounds.getCenter(new Vector3());
@@ -107,7 +111,19 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		camera.far = away + radius * 2;
 		camera.lookAt(middle);
 		camera.updateProjectionMatrix();
-		renderer.render(scene, camera);
+		const floorAt = now.person ? 0 : bounds.min.y;
+		light.draw(camera, bounds, floorAt, MOVING);
+		delete canvas.dataset.still;
+		clearTimeout(later);
+		cancelAnimationFrame(frame);
+		later = window.setTimeout(() => {
+			const steps = light.steps(camera, bounds, floorAt, RESTING);
+			const next = () => {
+				if (!steps.next().done) frame = requestAnimationFrame(next);
+				else canvas.dataset.still = '';
+			};
+			next();
+		}, 120);
 	}
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
@@ -172,6 +188,9 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		async close(): Promise<void> {
 			asked++;
 			sized.disconnect();
+			clearTimeout(later);
+			cancelAnimationFrame(frame);
+			light.close();
 			for (const one of await Promise.allSettled(loaded.values()))
 				if (one.status === 'fulfilled') {
 					one.value.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());

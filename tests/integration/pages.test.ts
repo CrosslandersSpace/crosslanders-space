@@ -58,7 +58,7 @@ import { withDialogues } from '../fixtures/dialogues.ts';
 import { fixture, withPackage, withStates, withValues, type Fixture } from '../fixtures/package.ts';
 import { world as guide } from '../fixtures/guide.ts';
 import { reading } from '../fixtures/reading.ts';
-import { withGuidance } from '../fixtures/guidance.ts';
+import { withListed } from '../fixtures/listed.ts';
 import { patchy as withoutRelease } from '../fixtures/languages.ts';
 import { withQuestGuidance } from '../fixtures/quests.ts';
 import { sourceWithout, textOf, whole, withdrawAll } from '../fixtures/withdrawn.ts';
@@ -108,7 +108,7 @@ async function imported(change: (f: Fixture) => void = withStates): Promise<WebP
 }
 /** With the systems, the values of objectives, and an errand that has them too. */
 const complete = (f: Fixture) => {
-	withDialogues(f, withGuidance);
+	withDialogues(f, withListed);
 	withQuestGuidance(f);
 	const { schema_version } = f.manifest;
 	withValues(f);
@@ -521,6 +521,7 @@ describe('the filters of the lists', () => {
 		sales: ['G06', 'sales'],
 		buildings: ['G08', 'buildings'],
 		offerings: ['G09', 'offerings'],
+		events: ['G10', 'events'],
 		tournaments: ['G10', 'tournaments'],
 		landmarks: ['G11', 'landmarks'],
 		emotes: ['G12', 'emotes'],
