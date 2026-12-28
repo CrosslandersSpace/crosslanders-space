@@ -146,7 +146,7 @@ describe('the folder of the makers', () => {
 				await mkdir(join(root, 'files', name.slice(0, 2)), { recursive: true });
 				await writeFile(join(root, 'files', name.slice(0, 2), `${name}.glb`), bytes);
 			}
-			return await readAssets(root, sample);
+			return await readAssets([root], sample);
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}

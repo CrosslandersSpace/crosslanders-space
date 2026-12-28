@@ -128,7 +128,7 @@ type Wanted = {
 	directory: string;
 	articles?: string | undefined;
 	/** What the makers of models, dyes, sounds and pictures give out. */
-	assets?: string | undefined;
+	assets?: string[] | undefined;
 	out?: string;
 	/** With the code that was built last. */
 	built?: boolean;
