@@ -228,7 +228,11 @@ describe('I04V mood board and outfits', () => {
 	});
 	it('I04V-T: has no picture and no address of one, and calls nothing a state of the game', async () => {
 		const { body } = await openPage('/en/items/studio');
-		for (const name of ['img', 'picture', 'canvas', 'video']) expect(elements(body, name)).toEqual([]);
+		for (const name of ['img', 'picture', 'video']) expect(elements(body, name)).toEqual([]);
+		// The one place where the reader can ask for a figure. It is hidden until the script has something to show.
+		const places = elements(body, 'section').filter((s) => elements(s, 'canvas').length > 0);
+		expect(places.map((p) => p.attributes['data-outfit'])).toEqual(['/en/models']);
+		expect(places[0]!.attributes.hidden).toBeDefined();
 		expect(textOf(body)).toContain(MESSAGES.en.boards.pictureNote);
 		expect(textOf(body)).toContain('changes nothing in the game');
 	});

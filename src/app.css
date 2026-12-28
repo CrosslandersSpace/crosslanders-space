@@ -512,6 +512,10 @@ article li {
 	display: block;
 	margin: 0.4rem 0;
 }
+.model label:has([type='checkbox']) {
+	align-content: center;
+	min-height: 2.75rem;
+}
 :is(.model, .song) :is(button, select) {
 	max-width: 100%;
 	min-height: 2.75rem;
@@ -529,7 +533,7 @@ article li {
 	height: 2.75rem;
 	margin: 0;
 }
-.song input[type='checkbox'] {
+:is(.model, .song) input[type='checkbox'] {
 	width: 1.5rem;
 	height: 1.5rem;
 	vertical-align: middle;

@@ -15,8 +15,16 @@ import { loadPieces } from './pieces.ts';
 
 const refOf = (id: string): RecordRef => ({ type: 'item', id });
 
+/** For the part of the page that shows the open board on a figure. */
+export type Studio = {
+	current(): Board | null;
+	onDraw(part: () => void): void;
+	/** Saves a new board and opens it. */
+	keep(board: Board): Promise<boolean>;
+};
+
 /** The page of the boards: one of them is open, with everything that can be done to it. Every step is saved at once. */
-export function connectStudio(root: HTMLElement, shared: Boards) {
+export function connectStudio(root: HTMLElement, shared: Boards): Studio {
 	const { m, store, boards, show, onShow, own } = shared;
 	const r = messagesOf(document);
 	const language = document.documentElement.lang;
@@ -36,6 +44,7 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 	/** The key of the open board. At first the one that was changed last. */
 	let open: string | null = [...boards()].sort((a, b) => (a.changed < b.changed ? 1 : -1))[0]?.key ?? null;
 	let back: (() => Promise<Board[]>) | null = null;
+	const others: (() => void)[] = [];
 
 	const current = () => boards().find((b) => b.key === open) ?? null;
 	const nameOf = (id: string) => nameIn(r, things, refOf(id)).textContent!;
@@ -203,6 +212,7 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 		find(root, 'chooser').hidden = all.length === 0;
 		chooser.replaceChildren(...all.map((b) => element('option', { value: b.key, selected: b.key === open }, b.name)));
 		place.hidden = !board;
+		for (const part of others) part();
 		if (!board) return;
 		const active = document.activeElement as HTMLElement | null;
 		title.textContent = board.name;
@@ -246,6 +256,18 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 		say(status, '');
 	});
 
+	/** Saves a new board and opens it. If that fails, the one before stays open. */
+	async function opened(board: Board): Promise<boolean> {
+		const before = open;
+		open = board.key;
+		const made = await write(() => store.create(board), m.made(board.name));
+		if (made) title.focus();
+		else {
+			open = before;
+			draw();
+		}
+		return made;
+	}
 	const create = find<HTMLFormElement>(root, 'create');
 	const first = find<HTMLInputElement>(root, 'create-name');
 	create.addEventListener('submit', async (event) => {
@@ -257,18 +279,11 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 			return first.focus();
 		}
 		const board = model.newBoard(newKey(), name, find<HTMLSelectElement>(root, 'create-mode').value as Mode, new Date().toISOString());
-		const before = open;
-		open = board.key;
-		if (await write(() => store.create(board), m.made(name))) {
+		if (await opened(board)) {
 			first.value = '';
 			say(said, '');
 			(find(root, 'new') as HTMLDetailsElement).open = false;
-			title.focus();
-		} else {
-			open = before;
-			say(said, status.textContent!);
-			draw();
-		}
+		} else say(said, status.textContent!);
 	});
 
 	// ——— What the board itself is ———
@@ -344,15 +359,7 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 		groupName.focus();
 	});
 	find(root, 'copy').addEventListener('click', async () => {
-		const copy = model.copyOf(current()!, newKey(), m.copyName(current()!.name), new Date().toISOString());
-		const before = open;
-		open = copy.key;
-		if (await write(() => store.create(copy), m.made(copy.name))) {
-			settings.open = false;
-			return title.focus();
-		}
-		open = before;
-		draw();
+		if (await opened(model.copyOf(current()!, newKey(), m.copyName(current()!.name), new Date().toISOString()))) settings.open = false;
 	});
 	find(root, 'delete').addEventListener('click', async () => {
 		const board = current()!;
@@ -444,4 +451,5 @@ export function connectStudio(root: HTMLElement, shared: Boards) {
 		say(find(root, 'names'), index ? '' : m.noNames);
 		draw();
 	});
+	return { current, onDraw: (part) => void others.push(part), keep: opened };
 }

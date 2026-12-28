@@ -63,6 +63,29 @@ export const modelsEn = {
 	} satisfies Record<Difference, string>
 };
 export type ModelMessages = typeof modelsEn;
+/** Bytes of the script of the viewer, as it is sent. tests/browser/models.test.ts compares it with the build. */
+export const PROGRAM = 140_000;
+/** For the script of the viewer, which has no words of its own. */
+export const viewerWords = (t: ModelMessages) => ({
+	'data-loading': t.loading,
+	'data-failed': t.failed,
+	'data-no-webgl': t.noWebgl,
+	'data-ready': t.ready,
+	'data-original': t.original,
+	'data-places': JSON.stringify({
+		...Object.fromEntries((['item', 'accent', 'part-0'] as const).map((p) => [p, t.place(p)])),
+		poses: t.pose,
+		pose: t.poseNumber,
+		'pose-stand': t.stand,
+		'pose-walk': t.walk,
+		'pose-open': t.open_arms,
+		'pose-hip': t.hip,
+		'pose-peace': t.peace,
+		'pose-sit': t.sit,
+		skin: t.skin,
+		tone: t.tone
+	})
+});
 export const modelsJa: ModelMessages = {
 	title: '3D表示',
 	open: (bytes, program) => `3Dで表示する（約${size(bytes + program)}）`,

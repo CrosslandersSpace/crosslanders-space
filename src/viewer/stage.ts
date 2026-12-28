@@ -1,7 +1,7 @@
 import { Bone, Box3, Color, DirectionalLight, Group, HemisphereLight, Mesh, type MeshStandardMaterial, NearestFilter, RepeatWrapping, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { type Colouring, filesOf } from '../lib/models/outfit.ts';
-import type { Look, Shown } from '../lib/models/scene.ts';
+import type { Dyed, Look, Model, Person } from '../lib/models/scene.ts';
 
 type Loaded = { group: Group; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
 type Body = { root: Group; skeleton: Skeleton };
@@ -14,7 +14,7 @@ const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice
  * Draws a `Look`. It knows nothing of the page around it. Several things stand in one scene, each with its own dyes;
  * what a person wears moves with one skeleton.
  */
-export function openStage(canvas: HTMLCanvasElement, find: (id: string) => Shown) {
+export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, figure: () => Person | null) {
 	// Throws without WebGL.
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
@@ -113,11 +113,11 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => Shown
 		/** Only the last one asked for is shown. */
 		async show(look: Look): Promise<void> {
 			const mine = ++asked;
-			const person = look.person && find(look.things[0]!.id).person;
+			const person = look.person ? figure() : null;
 			const posed = person?.poses.find((p) => p.id === look.person!.pose);
 			const [who, stands] = await Promise.all([person ? body(person.rest) : null, posed ? pose(posed.path) : null]);
 			const all = await Promise.all(
-				filesOf(look, find).map(async ({ file, colours: pictures }) => {
+				filesOf(look, find, person).map(async ({ file, colours: pictures }) => {
 					const [thing, colours] = await Promise.all([
 						load(file.path, who?.skeleton ?? null),
 						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await picture(one) : null, pattern: one?.pattern })))

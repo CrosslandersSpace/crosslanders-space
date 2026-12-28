@@ -1,4 +1,4 @@
-import { START, START_PERSON, turned, type Look, type Shown } from '../lib/models/scene.ts';
+import { START, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { openStage } from './stage.ts';
 
@@ -12,8 +12,11 @@ const STEP: Record<string, Parameters<typeof turned>[1]> = {
 };
 const KEYS: Record<string, string> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '+': 'nearer', '=': 'nearer', '-': 'farther', '0': 'reset' };
 
+/** What the page of the outfits gives: it has asked for everything already. */
+export type Outfit = { wardrobe: Wardrobe; look: Pick<Look, 'things'> & Partial<Look> };
+
 /** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. */
-async function open(place: HTMLElement): Promise<void> {
+async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
 	const old = place.querySelector('canvas')!;
 	// A canvas that was closed cannot be drawn on again.
@@ -33,30 +36,43 @@ async function open(place: HTMLElement): Promise<void> {
 	};
 
 	let stage: ReturnType<typeof openStage>;
-	let shown: Shown;
+	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
 	try {
-		stage = openStage(canvas, () => shown);
+		stage = openStage(
+			canvas,
+			(id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown),
+			() => shown.person
+		);
 	} catch {
 		end(place.dataset.noWebgl);
 		button.hidden = true;
 		return;
 	}
 	try {
-		const answer = await fetch(place.dataset.model!);
-		if (!answer.ok) throw new Error(String(answer.status));
-		shown = (await answer.json()) as Shown;
-		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name));
+		if (given) shown = { models: [], dyes: {}, person: given.wardrobe.person };
+		else {
+			const answer = await fetch(place.dataset.model!);
+			if (!answer.ok) throw new Error(String(answer.status));
+			shown = (await answer.json()) as Shown;
+		}
+		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		const start = person ? START_PERSON : START;
-		let look: Look = { things: [{ id: shown.id, model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }) };
+		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
+		/** For the address of an outfit. */
+		const note = () => void (place.dataset.look = writeLook(look));
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
 		button.hidden = true;
 		say(place.dataset.ready);
 		canvas.dataset.shown = '';
+		note();
 
-		const turnTo = (to: Look) => stage.turnTo((look = to));
+		const turnTo = (to: Look) => {
+			stage.turnTo((look = to));
+			note();
+		};
 		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...start } : turned(look, STEP[name]!));
 		for (const control of place.querySelectorAll<HTMLElement>('[data-step]')) control.addEventListener('click', () => step(control.dataset.step!), { signal });
 		canvas.addEventListener(
@@ -111,38 +127,44 @@ async function open(place: HTMLElement): Promise<void> {
 		canvas.addEventListener('webglcontextlost', () => end(place.dataset.failed), { signal });
 
 		const words = JSON.parse(place.dataset.places!) as Record<string, string>;
-		const rows = shown.models[0]!.places.filter((p) => p.dyes.length > 0);
-		part('dyes').hidden = rows.length === 0;
-		part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
-		const choice = (key: string, name: string, options: HTMLOptionElement[], change: (value: string) => Look) => {
+		const rows = shown.models[0]?.places.filter((p) => p.dyes.length > 0) ?? [];
+		const change = (to: Look) => {
+			look = to;
+			note();
+			stage.show(look).catch(() => say(place.dataset.failed));
+		};
+		place.addEventListener('model-wear', (event) => change({ ...look, things: (event as CustomEvent<Look['things']>).detail }), { signal });
+		const choice = (key: string, name: string, options: HTMLOptionElement[], value: string, chosen: (value: string) => Look) => {
 			const label = document.createElement('label');
 			const select = document.createElement('select');
 			select.dataset.place = key;
 			select.append(...options);
+			select.value = value;
 			label.append(name, ' ', select);
-			select.addEventListener('change', () => {
-				look = change(select.value);
-				stage.show(look).catch(() => say(place.dataset.failed));
-			});
+			select.addEventListener('change', () => change(chosen(select.value)));
 			return label;
 		};
 		const original = () => new Option(place.dataset.original!, '');
-		part('places').replaceChildren(
-			...rows.map(({ place: at, dyes }) =>
-				choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], (dye) => {
-					const dyed: Partial<Record<DyePlace, string>> = { ...look.things[0]!.dyes };
-					if (dye) dyed[at] = dye;
-					else delete dyed[at];
-					return { ...look, things: [{ ...look.things[0]!, dyes: dyed }] };
-				})
-			)
-		);
+		if (!given) {
+			part('dyes').hidden = rows.length === 0;
+			part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
+			part('places').replaceChildren(
+				...rows.map(({ place: at, dyes }) =>
+					choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], '', (dye) => {
+						const dyed: Partial<Record<DyePlace, string>> = { ...look.things[0]!.dyes };
+						if (dye) dyed[at] = dye;
+						else delete dyed[at];
+						return { ...look, things: [{ ...look.things[0]!, dyes: dyed }] };
+					})
+				)
+			);
+		}
 		part('person').hidden = !person;
 		if (person) {
 			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
 			part('figure').replaceChildren(
-				choice('pose', words.poses!, poses, (pose) => ({ ...look, person: { ...look.person!, pose } })),
-				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
+				choice('pose', words.poses!, poses, look.person!.pose, (pose) => ({ ...look, person: { ...look.person!, pose } })),
+				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], look.person!.skin ?? '', (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
 			);
 		}
 		part('close').addEventListener(
@@ -160,4 +182,4 @@ async function open(place: HTMLElement): Promise<void> {
 	}
 }
 
-for (const place of document.querySelectorAll<HTMLElement>('[data-model]')) place.addEventListener('model-open', () => void open(place));
+for (const place of document.querySelectorAll<HTMLElement>('[data-model], [data-outfit]')) place.addEventListener('model-open', (event) => void open(place, (event as CustomEvent<Outfit | null>).detail ?? null));

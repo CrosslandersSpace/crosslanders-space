@@ -13,13 +13,16 @@ export type Person = {
 	/** For the parts where nothing is worn, the better ones first. */
 	fills: Model[];
 };
+export type Dyed = { path: string; pattern: string | null; accent: boolean };
+/** All that a person can wear, for the page of the outfits. The same for every reader. */
+export type Wardrobe = { person: Person; models: Record<string, Model>; dyes: Record<string, Dyed> };
 /** What the site tells the viewer about one thing. */
 export type Shown = {
 	id: string;
 	name: string;
 	models: Model[];
 	/** Every dye that a place can take, once. */
-	dyes: Record<string, { name: string; path: string; pattern: string | null; accent: boolean }>;
+	dyes: Record<string, Dyed & { name: string }>;
 	/** null: it is not worn. */
 	person: Person | null;
 };
@@ -48,10 +51,10 @@ export const turned = (look: Look, { turn = 0, lift = 0, near = 1 }: { turn?: nu
 export const writeLook = ({ things, turn, lift, near, person }: Look): string =>
 	`${things.map((t) => [`${t.id}.${t.model}`, ...Object.entries(t.dyes).map(([place, dye]) => `${place}.${dye}`)].join(':')).join('_')}~${[turn, lift, near].map((n) => Math.round(n * 100) / 100).join(',')}${person ? `~${person.pose}${person.skin ? `.${person.skin}` : ''}` : ''}`;
 export function readLook(text: string): Look | null {
-	const [, things, view, pose, skin] = /^([\w.:-]+)~(-?[\d.]+,-?[\d.]+,[\d.]+)(?:~([a-z0-9_-]{1,40})(?:\.([a-z0-9_-]{1,40}))?)?$/.exec(text) ?? [];
-	if (!things || !view) return null;
+	const [, things, view, pose, skin] = /^([\w.:-]*)~(-?[\d.]+,-?[\d.]+,[\d.]+)(?:~([a-z0-9_-]{1,40})(?:\.([a-z0-9_-]{1,40}))?)?$/.exec(text) ?? [];
+	if (things === undefined || !view) return null;
 	const [turn, lift, near] = view.split(',').map(Number) as [number, number, number];
-	const read = things.split('_').map((thing) => {
+	const read = (things === '' ? [] : things.split('_')).map((thing) => {
 		const [first, ...dyes] = thing.split(':');
 		const [, id, model] = /^(\d+)\.(\d+)$/.exec(first!) ?? [];
 		const places = dyes.map((d) => /^(item|accent|part-\d+)\.(\d+)$/.exec(d));

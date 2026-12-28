@@ -56,9 +56,9 @@ const fetch = (address: string | URL, { headers, ...init }: RequestInit & { head
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
 	if (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07'].includes(view)) return POLICY;
-	// The model of an item and its colours are unpacked into addresses of the page itself.
-	if (view === 'I02V') return `${POLICY.replace('img-src data:', "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
-	return `${POLICY}; script-src 'self'${['I01V', 'I03V', 'I04V'].includes(view) ? "; connect-src 'self'" : ''}`;
+	// Models and their colours are unpacked into addresses of the page itself.
+	if (view === 'I02V' || view === 'I04V') return `${POLICY.replace('img-src data:', "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */

@@ -18,10 +18,10 @@ const POLICY = {
  */
 const OWN_RECORDS: Record<string, Record<string, string>> = {
 	I01V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	// The model and its colours, which the viewer unpacks into addresses of the page itself.
+	// Models and their colours, which the viewer unpacks into addresses of the page itself. Also on I04V.
 	I02V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
-	I04V: { 'script-src': "'self'", 'connect-src': "'self'" },
+	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	G07: { 'script-src': "'self'" }
 };
 

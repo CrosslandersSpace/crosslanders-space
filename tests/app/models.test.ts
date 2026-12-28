@@ -7,9 +7,9 @@ import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
 import { LIFT, NEAR, readLook, START, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
-import { filesOf } from '../../src/lib/models/outfit.ts';
+import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
-import { readModelFacts, readShown } from '../../src/lib/server/assets/shown.ts';
+import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
@@ -138,6 +138,7 @@ describe('the view as one value', () => {
 		expect(writeLook(look)).toBe('2.0:item.1:part-3.7_9.1~30,18,1');
 		expect(readLook(writeLook(look))).toEqual(look);
 		const person: Look = { ...look, person: { pose: 'stand', skin: 'skin-7' } };
+		expect(readLook(writeLook({ ...person, things: [] }))).toEqual({ ...person, things: [] });
 		expect(writeLook(person)).toBe(`${writeLook(look)}~stand.skin-7`);
 		expect([readLook(writeLook(person)), readLook(`${writeLook(look)}~stand`)?.person]).toEqual([person, { pose: 'stand', skin: null }]);
 	});
@@ -167,7 +168,7 @@ describe('something that is worn', () => {
 	const shownOf = (all: object[]) => sampleReader.read((s) => readShown(s, source(all), '2', 'en'));
 	const seen = async (all: object[], look: Partial<Look> = {}) => {
 		const shown = (await shownOf(all))!;
-		return filesOf({ things: [{ id: '2', model: 0, dyes: {} }], ...START, person: { pose: 'stand', skin: null }, ...look }, () => shown).map((f) => f.file.path.replace(/^.*\/0*|\.glb$/g, ''));
+		return filesOf({ things: [{ id: '2', model: 0, dyes: {} }], ...START, person: { pose: 'stand', skin: null }, ...look }, () => shown, shown.person).map((f) => f.file.path.replace(/^.*\/0*|\.glb$/g, ''));
 	};
 	it('is shown on a figure, standing first', async () => {
 		const { person } = (await shownOf(lines))!;
@@ -191,8 +192,18 @@ describe('something that is worn', () => {
 	it('has other hair under a hat', async () => {
 		const shown = (await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, covers: ['hair'], with_hat: { file: HAT_HAIR, bytes: 5, triangles: 3, dye: [], skin: null } } : l))))!;
 		const hat = { ...shown, id: '5', models: [{ ...shown.models[0]!, path: 'hat', covers: ['hat'], withHat: null }] };
-		const look = (...ids: string[]) => filesOf({ things: ids.map((id) => ({ id, model: 0, dyes: {} })), ...START, person: { pose: 'stand', skin: null } }, (id) => (id === '5' ? hat : shown))[0]!.file.path;
+		const look = (...ids: string[]) => filesOf({ things: ids.map((id) => ({ id, model: 0, dyes: {} })), ...START, person: { pose: 'stand', skin: null } }, (id) => (id === '5' ? hat : shown), shown.person)[0]!.file.path;
 		expect([look('2'), look('2', '5')]).toEqual([shown.models[0]!.path, `/assets/ef/${HAT_HAIR}.glb`]);
+	});
+	it('gives way to what was put on before it for the same part, and only to what is worn', () => {
+		expect(wear([['torso'], ['torso', 'legs'], ['legs'], null, ['hat'], ['hat']])).toEqual([0, 0, 2, null, 4, 4]);
+		expect(wear([['torso', 'legs'], ['torso'], ['legs']])).toEqual([0, 0, 0]);
+	});
+	it('is in the wardrobe with all else that is made for the figure, with all dyes', async () => {
+		const wardrobe = (await readWardrobe(source([...lines, { ...line, about: { type: 'item', id: '80' } }])))!;
+		expect(Object.keys(wardrobe.models)).toEqual(['2', '71', '72']);
+		expect(wardrobe.person.fills.length).toBe(4);
+		expect(await readWardrobe(noAssets)).toBeNull();
 	});
 	it('is not shown while a part of it is unknown', async () => {
 		expect(await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, state: 'unfinished' } : l)))).toBeNull();
@@ -200,7 +211,7 @@ describe('something that is worn', () => {
 	it('takes the pattern and the strip of one dye', async () => {
 		const dye = { path: 'strip', pattern: 'pattern', name: '', accent: false };
 		const model = { ...(await shownOf(lines))!.models[0]!, places: [{ place: 'item' as const, material: 0, dyes: ['7'] }], pattern: [1] };
-		const colours = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ id: '2', name: '', models: [model], dyes: { '7': dye }, person: null }))[0]!.colours];
+		const colours = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [model], dyes: { '7': dye } }), null)[0]!.colours];
 		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
 		expect(colours({})).toEqual([[0, null], [1, null]]);
 	});
