@@ -52,23 +52,25 @@ type FoundQuests = { ids: string[]; other: string[] | null; near: NearName[]; ma
  */
 async function findQuests(source: PageSource, { text, way }: QuestConditions, locale: Locale): Promise<FoundQuests> {
 	const types = way === 'name' ? (['quest'] as const) : way === 'unlock' ? (['item'] as const) : (['item', 'character', 'quest', 'landmark'] as const);
-	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS });
-	let progressions: ReturnType<PageSource['progressions']> | undefined;
-	const holdersOf = async (things: string[], people: boolean) => {
-		if (way === 'unlock') return source.holders('quest_unlock', things);
-		const wanted = new Set(things);
-		const levels = people ? (await (progressions ??= source.progressions())).filter((p) => p.character.state === 'resolved' && wanted.has(p.character.ref.id)) : [];
-		return source.holders('quest_goal', [...things, ...levels.map((p) => p.id)]);
-	};
+	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS, bare: way !== 'name' });
+	const relation = way === 'unlock' ? 'quest_unlock' : 'quest_goal';
 	/** What only meets a condition is said to do so, and is found in another way. */
 	const inWay = (h: Holder) => way === 'unlock' || h.named === (way === 'goal');
+	const levelsOf = async (people: Set<string>) =>
+		way === 'unlock' || people.size === 0
+			? new Map<string, string>()
+			: new Map((await source.progressions()).flatMap(({ id, character: c }) => (c.state === 'resolved' && people.has(c.ref.id) ? [[id, c.ref.id]] : [])));
 	const ids = hits.map((h) => h.ref.id);
 	if (ids.length === 0) {
-		const fits = async (things: string[]) => (await holdersOf(things, true)).some(inWay);
+		const fits = async (things: string[]) => {
+			const levels = await levelsOf(new Set(things));
+			return new Set((await source.held(relation, [...things, ...levels.keys()])).filter(inWay).map((h) => levels.get(h.thing) ?? h.thing));
+		};
 		return { ids, other: null, near: await source.search.near({ text, types, locale, ...(way !== 'name' && { fits }) }) };
 	}
 	if (way === 'name') return { ids, other: null, near: [], matches: new Map(hits.map((h) => [h.ref.id, h.match])) };
-	const holders = await holdersOf(ids, hits.some((h) => h.ref.type === 'character'));
+	const levels = await levelsOf(new Set(hits.flatMap((h) => (h.ref.type === 'character' ? h.ref.id : []))));
+	const holders = await source.holders(relation, [...ids, ...levels.keys()]);
 	const of = (which: boolean) => holders.filter((h) => inWay(h) === which).map((h) => h.id);
 	return { ids: of(true), other: way === 'unlock' ? null : of(false), near: [] };
 }

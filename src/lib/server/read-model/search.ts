@@ -19,6 +19,8 @@ export type NameQuery = Conditions & {
 	locale: Locale;
 	offset: number;
 	limit: number;
+	/** Only which things are found, with `match` null and `twin` false: much less to look up for a long list of them. */
+	bare?: boolean;
 };
 export type NameHit = {
 	ref: EntityRef & { type: SearchType };
@@ -201,7 +203,7 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, locale, offset, limit }: NameQuery) => {
+	const find = ({ text, types, categories: wanted, method, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
@@ -230,8 +232,8 @@ export function createNameSearch(
 			total: all.length,
 			hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
 				ref: entry.ref,
-				match: name && { locale: name.locale, text: name.text },
-				twin: visible.get(entry)?.twin ?? false
+				match: bare ? null : name && { locale: name.locale, text: name.text },
+				twin: !bare && (visible.get(entry)?.twin ?? false)
 			}))
 		};
 	};

@@ -11,8 +11,8 @@ export type NearQuery = {
 	text: string;
 	types: readonly SearchType[];
 	locale: Locale;
-	/** Whether one of these things is where the reader looks, like in a list. Without it every name will do. A recipe is asked for by its product. */
-	fits?: (ids: string[]) => Promise<boolean>;
+	/** Which of these things are where the reader looks, like in a list. Without it every name will do. A recipe is asked for by its product. */
+	fits?: (ids: string[]) => Promise<Set<string>>;
 };
 /** A name as it is written, and its language. */
 export type NearName = { locale: Locale; text: string };
@@ -22,8 +22,6 @@ export type Candidate = NearName & { key: string; id: string };
 /** How many names are compared letter by letter, and how many are suggested. */
 export const CANDIDATES = 400;
 const SUGGESTED = 5;
-/** So many are asked for one by one, if not every name will do. */
-const CHECKED = 20;
 /** Each pair of letters is looked for in every name. Few names are longer than this. */
 const LONGEST = 40;
 
@@ -93,11 +91,10 @@ export async function nearest(candidates: Candidate[], { key, letters, errors }:
 		if (wrong <= errors) near.set(c.text, { locale: c.locale, text: c.text, rank: 3 * wrong + place(c.locale), ids: [c.id] });
 	}
 	const names = [...near.values()].sort((a, b) => a.rank - b.rank || [...a.text].length - [...b.text].length);
-	if (fits && names.length > 0 && !(await fits(names.flatMap((n) => n.ids)))) return [];
-	const best: typeof names = [];
-	for (const name of fits ? names.slice(0, CHECKED) : names) {
-		if (best.length === SUGGESTED || (best[0] && best[0].rank !== name.rank)) break;
-		if (!fits || (await fits(name.ids))) best.push(name);
-	}
-	return best.map(({ locale, text }) => ({ locale, text }));
+	const fitting = fits && names.length > 0 ? await fits(names.flatMap((n) => n.ids)) : null;
+	const left = fitting ? names.filter((n) => n.ids.some((id) => fitting.has(id))) : names;
+	return left
+		.filter((n) => n.rank === left[0]!.rank)
+		.slice(0, SUGGESTED)
+		.map(({ locale, text }) => ({ locale, text }));
 }

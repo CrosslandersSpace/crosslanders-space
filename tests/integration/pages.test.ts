@@ -20,7 +20,7 @@ import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
-import { RELATIONS } from '../../src/lib/server/read-model/outline.ts';
+import { RELATIONS, type Held } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
@@ -459,7 +459,11 @@ describe('the filters of the lists', () => {
 			const gone = withdrawn.flatMap((s) => (s.field ? [] : [s.ref.id]));
 			const ids = projection.entities.filter((e) => (e.type === 'item' || e.type === 'character') && !gone.includes(e.id)).map((e) => e.id);
 			const inOrder = (rows: { id: string }[]) => [...rows].sort((a, b) => Number(a.id) - Number(b.id));
-			for (const relation of RELATIONS) expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
+			for (const relation of RELATIONS) {
+				expect(inOrder(await stored.holders(relation, ids)), relation).toEqual(inOrder(await expected.holders(relation, ids)));
+				const byBoth = (rows: Held[]) => rows.toSorted((a, b) => Number(a.id) - Number(b.id) || Number(a.thing) - Number(b.thing));
+				expect(byBoth(await stored.held(relation, ids)), relation).toEqual(byBoth(await expected.held(relation, ids)));
+			}
 		});
 		await reader.close();
 		return seen;

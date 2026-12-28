@@ -143,9 +143,9 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 const OF_PEOPLE = `e.entity_type = 'character'`;
 const OF_TOURNAMENTS = `e.entity_type = 'tournament'`;
 const OF_ERRANDS = 'e.errand_group is not null';
-/** Things that are one of $2 at these places of the payload: each as whether it is named itself. */
+/** Things that are one of $2 at these places of the payload, each with whether it is named itself. */
 const at = (record: string, path: string, named: boolean) =>
-	`select ${named} as named from jsonb_path_query(${record}.payload, '${path}.ref.id') t (id) where t.id #>> '{}' = any ($2::text[])`;
+	`select t.id #>> '{}' as thing, ${named} as named from jsonb_path_query(${record}.payload, '${path}.ref.id') t (id) where t.id #>> '{}' = any ($2::text[])`;
 /** A condition lists what meets it now; everything else in a slot is named by the record. */
 const slots = (record: string, path: string) => [
 	at(record, `${path}.target`, true),
@@ -153,13 +153,13 @@ const slots = (record: string, path: string) => [
 	at(record, `${path}.matches[*]`, false)
 ];
 const entities = (where: string, all: string[]) => `
-	select e.entity_id::text as id, e.position, h.named
-	from game.entity e cross join lateral (select bool_or(n.named) as named from (${all.join(' union all ')}) n) h
-	where e.release_id = $1 and ${where} and h.named is not null`;
+	select e.entity_id::text as id, e.position, h.thing, h.named
+	from game.entity e cross join lateral (${all.join(' union all ')}) h
+	where e.release_id = $1 and ${where}`;
 const shops = (all: string[]) => `
-	select s.position::text as id, s.position, h.named
-	from game.shop s cross join lateral (select bool_or(n.named) as named from (${all.join(' union all ')}) n) h
-	where s.release_id = $1 and h.named is not null`;
+	select s.position::text as id, s.position, h.thing, h.named
+	from game.shop s cross join lateral (${all.join(' union all ')}) h
+	where s.release_id = $1`;
 const gifts = (which: string) =>
 	entities(OF_PEOPLE, [
 		at('e', `$.gifts[*] ? (${which}).direct[*]`, true),
@@ -173,36 +173,35 @@ const GOALS = [
 	at('e', '$.objectives[*].targetMatches[*]', false)
 ];
 
-/** Rows of `id`, `position` and `named`, one for each record that names one of the things $2. */
-export const HOLDERS: Record<Relation, string> = {
-	recipe_material: `
-		select r.from_id::text as id, min(e.position) as position, bool_or(r.condition ->> 'kind' is distinct from 'condition') as named
-		from game.reference r
-		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
-		where r.release_id = $1 and r.kind = 'recipe' and r.to_type = 'item' and r.to_id = any ($2::text[])
-		group by r.from_id`,
+/** Which kind of reference says it, if every naming is one. */
+const references = (kind: string, to: string, named = 'true') => `
+	select r.from_id::text as id, e.position, r.to_id::text as thing, ${named} as named
+	from game.reference r
+	join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
+	where r.release_id = $1 and r.kind = '${kind}' and r.to_type = '${to}' and r.to_id = any ($2::text[])`;
+
+/** Rows of `id`, `position`, `thing` and `named` for the records that name one of the things $2. One can have several rows, also for one thing. */
+const NAMINGS: Record<Relation, string> = {
+	recipe_material: references('recipe', 'item', `r.condition ->> 'kind' is distinct from 'condition'`),
 	gift_liked: gifts('@.preference != "dislike"'),
 	gift_disliked: gifts('@.preference == "dislike"'),
 	errand_reward: entities(OF_ERRANDS, slots('e', '$.rewards[*][*]')),
 	errand_goal: entities(OF_ERRANDS, GOALS),
 	quest_goal: entities(`e.entity_type = 'quest'`, GOALS),
-	quest_unlock: `
-		select r.from_id::text as id, min(e.position) as position, true as named
-		from game.reference r
-		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
-		where r.release_id = $1 and r.kind = 'recipe_unlock' and r.to_type = 'item' and r.to_id = any ($2::text[])
-		group by r.from_id`,
+	quest_unlock: references('recipe_unlock', 'item'),
 	shop_merchant: `
-		select s.position::text as id, s.position, true as named
+		select s.position::text as id, s.position, s.merchant_ref ->> 'id' as thing, true as named
 		from game.shop s where s.release_id = $1 and s.merchant_ref ->> 'id' = any ($2::text[])`,
 	shop_offer: shops([at('s', '$.stock[*].target', true)]),
 	shop_cost: shops(slots('s', '$.stock[*].costs[*]')),
 	building_material: entities(`e.systems ? 'building'`, slots('e', '$.systems.building[*].materials.value[*][*]')),
-	offering_recipient: `
-		select r.from_id::text as id, min(e.position) as position, true as named
-		from game.reference r
-		join game.entity e on e.release_id = $1 and e.entity_type = r.from_type and e.entity_id = r.from_id
-		where r.release_id = $1 and r.kind = 'offering' and r.to_type = 'character' and r.to_id = any ($2::text[])
-		group by r.from_id`,
+	offering_recipient: references('offering', 'character'),
 	tournament_reward: entities(OF_TOURNAMENTS, slots('e', '$.rewards.value[*].rewards[*]'))
 };
+
+/** Rows of `id`, `position` and `named`, one for each record that names one of the things $2. */
+export const holdersOf = (relation: Relation) =>
+	`select n.id, min(n.position) as position, bool_or(n.named) as named from (${NAMINGS[relation]}) n group by n.id`;
+/** The same for each of the things. */
+export const heldOf = (relation: Relation) =>
+	`select n.thing, n.id, min(n.position) as position, bool_or(n.named) as named from (${NAMINGS[relation]}) n group by n.thing, n.id`;

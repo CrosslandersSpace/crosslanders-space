@@ -13,7 +13,7 @@ import type {
 } from '../../contracts/web.ts';
 import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
 import type { FilteredList } from '../../filters.ts';
-import { holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
+import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
 import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
@@ -243,6 +243,7 @@ export function createMemorySource(projection: WebProjection): PageSource {
 			return outline;
 		},
 		holders: async (relation, ids) => holdersIn(relation, ids, published),
+		held: async (relation, ids) => heldIn(relation, ids, published),
 		shopOutline: async () => published.shops.map((shop, position) => ({ position, named: isNamedShop(shop), currencies: shop.currencies, stock: shop.stock })),
 		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? [])

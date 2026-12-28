@@ -82,12 +82,12 @@ const isNameless = (k: Mark) => ('name' in k && k.name.state === 'no_text') || (
 async function findText(source: PageSource, list: Exclude<FilteredList, 'tutorials'>, way: Way, text: string, locale: Locale, rows: OutlineRow[]) {
 	const { type, relation, named } = by(list, way);
 	const types = [relation ? type : NAMES_OF[list]];
-	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS });
+	const { hits } = await source.search.find({ text, types, categories: [], method: null, locale, offset: 0, limit: MAX_RESULTS, bare: relation !== null });
 	const ids = hits.map((h) => h.ref.id);
 	if (ids.length === 0) {
 		const inList = new Set(rows.map((r) => r.id));
 		const fits = async (things: string[]) =>
-			relation ? (await source.holders(relation, things)).some((h) => h.named === named && inList.has(h.id)) : things.some((id) => inList.has(id));
+			new Set(relation ? (await source.held(relation, things)).flatMap((h) => (h.named === named && inList.has(h.id) ? h.thing : [])) : things.filter((id) => inList.has(id)));
 		// Every recipe is in its list, and its name is that of another thing.
 		return { ids, other: [], hits, near: await source.search.near({ text, types, locale, ...(!types.includes('recipe') && { fits }) }) };
 	}

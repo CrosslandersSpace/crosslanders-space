@@ -114,7 +114,7 @@
 		{#if filter.text && filter.way?.endsWith('_condition')}<p class="note">{f.conditionNote}</p>{/if}
 		{#if filter.found === 0}
 			<p>{f.nothing} {m.search.nothingAdvice}</p>
-			<NearNames names={filter.near} level={2} hrefOf={(text) => hrefWith({ text, marks: [] })} {page} />
+			<NearNames names={filter.near} level={2} hrefOf={(text) => hrefWith({ text, marks: [] }) + '#found'} {page} />
 			{#if filter.text}<p class="links"><a href={resolve('/[locale]/search', { locale: page.locale }) + siteQuery({ text: filter.text, type: null })}>{m.search.site}: {filter.text}</a></p>{/if}
 		{/if}
 		{#if filter.foreign.total > 0}

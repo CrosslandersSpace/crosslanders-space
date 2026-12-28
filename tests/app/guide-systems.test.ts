@@ -31,7 +31,7 @@ describe('G08 homes and building', () => {
 			return list ? elements(list, 'a').map((a) => [textOf(a), a.attributes.href]) : [];
 		};
 		const here = '/en/guide/living?list=buildings';
-		expect(await near('q=reed+hta&kind=decor_category:seats')).toEqual([['Reed hut', `${here}&q=Reed+hut&by=name`]]);
+		expect(await near('q=reed+hta&kind=decor_category:seats')).toEqual([['Reed hut', `${here}&q=Reed+hut&by=name#found`]]);
 		// A person of another list, and a material by the way in which nothing is built with it.
 		expect(await near('q=raed&by=material')).not.toEqual([]);
 		for (const [text] of await near('q=raed&by=material')) expect(await near(`q=${text}&by=material`)).toEqual([]);

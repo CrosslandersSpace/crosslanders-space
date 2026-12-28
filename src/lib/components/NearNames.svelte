@@ -15,7 +15,7 @@
 	<ul class="links" aria-labelledby="near">
 		{#each names as { text, locale } (text)}
 			<li>
-				<a href={hrefOf(text)}><span lang={locale}>{text}</span></a> {#if locale !== page.locale}({LOCALE_NAMES[locale]}){/if}
+				<a href={hrefOf(text)}><span lang={locale}>{text}</span></a> {#if locale !== page.locale}(<span lang={locale}>{LOCALE_NAMES[locale]}</span>){/if}
 			</li>
 		{/each}
 	</ul>

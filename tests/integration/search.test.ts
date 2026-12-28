@@ -191,6 +191,8 @@ describe('the search in the store', () => {
 			const expected = await memory.find(query);
 			found += expected.hits.length;
 			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
+			const bare = { total: expected.total, hits: expected.hits.map(({ ref }) => ({ ref, match: null, twin: false })) };
+			if (query.locale === 'ja') for (const search of [memory, store]) expect(await search.find({ ...query, bare: true }), JSON.stringify(query)).toEqual(bare);
 			const near = await memory.near(query);
 			suggested += near.length;
 			expect(await store.near(query), JSON.stringify(query)).toEqual(near);

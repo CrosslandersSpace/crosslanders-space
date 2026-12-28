@@ -19,7 +19,7 @@ import {
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
-import { HOLDERS, OUTLINES } from './store-outline.ts';
+import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
 import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
@@ -552,7 +552,9 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			return (lists[name] = outlineOf(rows, (await words({ own: [], named: [], labels: labelsIn(rows), kinds: [] }, 'en')).labels));
 		},
 		holders: (relation, ids) =>
-			list(`jsonb_build_object('id', h.id, 'named', h.named)`, 'h.position', `from (${HOLDERS[relation]}) h`, [ids]),
+			list(`jsonb_build_object('id', h.id, 'named', h.named)`, 'h.position', `from (${holdersOf(relation)}) h`, [ids]),
+		held: (relation, ids) =>
+			list(`jsonb_build_object('thing', h.thing, 'id', h.id, 'named', h.named)`, 'h.position, h.thing', `from (${heldOf(relation)}) h`, [ids]),
 		shopOutline: () =>
 			list(
 				`jsonb_build_object('position', s.position, 'named', ${NAMED}, 'currencies', s.currencies, 'stock', jsonb_build_object('length', s.offers))`,

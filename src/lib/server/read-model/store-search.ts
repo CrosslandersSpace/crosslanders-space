@@ -63,7 +63,7 @@ const LANGUAGE = 100;
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
-const FIND = `
+const find = (hits: string) => `
 with ${PUBLISHED},
 candidate as (
 	select n.entity_type, n.entity_id, n.locale, n.written_in, n.search_key, n.locale = $4::text as shown,
@@ -152,7 +152,8 @@ page as (
 )
 select (select id::text from published) as release,
 	(select count(*)::integer from hit) as total,
-	(
+	${hits} as hits`;
+const FIND = find(`(
 		select coalesce(jsonb_agg(jsonb_build_object(
 			'ref', jsonb_build_object('type', p.type, 'id', p.id),
 			-- In the language of the reader stands the name that is shown.
@@ -174,7 +175,13 @@ select (select id::text from published) as release,
 			select n.search_key, n.name from game.search_entry n
 			where n.${OF_RELEASE} and n.locale = $4::text and n.entity_type = p.name_type and n.entity_id = p.name_id
 		) s on true
-	) as hits`;
+	)`);
+/** Without a look at the names of each of them. */
+const FIND_BARE = find(`(
+		select coalesce(jsonb_agg(jsonb_build_object('ref', jsonb_build_object('type', p.type, 'id', p.id), 'match', null, 'twin', false)
+			order by p.place, p.id::numeric, p.type), '[]')
+		from page p
+	)`);
 
 /*
  * candidatesIn of near.ts. $1: how much a name must share with the text. $2: types. $3: how many letters the text has.
@@ -234,7 +241,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 	return {
 		release,
 		categories: async () => (await load()).categories,
-		async find({ text, types, categories, method, locale, offset, limit }) {
+		async find({ text, types, categories, method, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -242,7 +249,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 					(known.options.get(key) ?? []).map(({ kind, label }) => [{ kind, label: { label } }])
 				);
 			const key = searchKey(text);
-			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(FIND, [
+			const { total, hits } = await ask<{ release: string | null; total: number; hits: NameHit[] }>(bare ? FIND_BARE : FIND, [
 				key,
 				isUnspaced(key),
 				[...types],
