@@ -35,11 +35,8 @@
 </div>
 
 <style>
-	/* The longest word in a choice would make it wider than the page. */
+	/* It would be as wide as the longest name in a choice, also where the page is narrower. */
 	fieldset {
 		min-width: 0;
-	}
-	fieldset :global(select) {
-		max-width: 100%;
 	}
 </style>
