@@ -294,8 +294,8 @@ export function fixture(): Fixture {
 
 const jsonl = (rows: unknown[]) => Buffer.from(rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
-/** Writes the package to a temporary directory, runs `use`, and removes it again. */
-export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<T>): Promise<T> {
+/** The finished files of a package by their paths. */
+export function filesOf(f: Fixture): Map<string, Buffer> {
 	const files = new Map<string, Buffer>();
 	const entries: Row[] = [];
 	const add = (path: string, data: Buffer, extra: Row) => {
@@ -326,13 +326,21 @@ export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<
 	f.seal(manifest);
 	files.set('manifest.json', Buffer.from(JSON.stringify(manifest)));
 	f.tamper(files);
+	return files;
+}
 
+/** Into a new temporary directory. All at once: one after the other, each file waits for a scanner of viruses. */
+export async function writePackage(files: Map<string, Buffer>): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), 'space-fixture-'));
+	for (const folder of new Set([...files.keys()].map((path) => dirname(join(root, path))))) await mkdir(folder, { recursive: true });
+	await Promise.all([...files].map(([path, data]) => writeFile(join(root, path), data)));
+	return root;
+}
+
+/** Writes the package to a temporary directory, runs `use`, and removes it again. */
+export async function withPackage<T>(f: Fixture, use: (root: string) => Promise<T>): Promise<T> {
+	const root = await writePackage(filesOf(f));
 	try {
-		for (const [path, data] of files) {
-			await mkdir(dirname(join(root, path)), { recursive: true });
-			await writeFile(join(root, path), data);
-		}
 		return await use(root);
 	} finally {
 		await rm(root, { recursive: true, force: true });

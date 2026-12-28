@@ -1,5 +1,8 @@
 /** Lists of changes between two invented packages, as the builder of the exports writes them. */
-import { fixture, withPackage, withStates, type Fixture } from './package.ts';
+import { createHash } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { afterAll } from 'vitest';
+import { filesOf, fixture, withStates, writePackage, type Fixture } from './package.ts';
 
 type Row = Fixture['datasets'][string][number];
 
@@ -70,7 +73,25 @@ export function deltaOf(...states: [Fixture, ...Fixture[]]): Fixture {
 	return f;
 }
 
-export async function withPackages<T>(packages: Fixture[], use: (...roots: string[]) => Promise<T>, roots: string[] = []): Promise<T> {
-	const [first, ...rest] = packages;
-	return first ? withPackage(first, (root) => withPackages(rest, use, [...roots, root])) : use(...roots);
+/**
+ * Packages by their content. Nearly every case compares with the same two full ones; they are written once for a file of
+ * tests, because the first reading of a new file takes many times as long as everything else here.
+ */
+const written = new Map<string, Promise<string>>();
+afterAll(async () => {
+	for (const root of await Promise.all(written.values())) await rm(root, { recursive: true, force: true });
+	written.clear();
+});
+
+/** Whoever uses them only reads them. */
+export async function withPackages<T>(packages: Fixture[], use: (...roots: string[]) => Promise<T>): Promise<T> {
+	const roots = packages.map((f) => {
+		const files = filesOf(f);
+		const hash = createHash('sha256');
+		for (const [path, data] of files) hash.update(`${path} ${data.length} `).update(data);
+		const key = hash.digest('hex');
+		if (!written.has(key)) written.set(key, writePackage(files));
+		return written.get(key)!;
+	});
+	return use(...(await Promise.all(roots)));
 }
