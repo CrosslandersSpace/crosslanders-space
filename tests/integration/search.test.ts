@@ -191,19 +191,12 @@ const ALL: NameQuery = { types: SEARCH_TYPES, text: '', categories: [], method: 
 const openSearch = async () => (await openPostgresSource(async () => visitor(db))).search;
 
 describe('the search in the store', () => {
-	it('answers as the index in memory in every language', async () => {
+	/** The same questions to both, on the same invented things. */
+	const compared = async () => {
 		const projection = invented(7, 160);
 		await publish(await load(projection, 'a'));
 		const memory = createNameSearch(projection);
 		const store = await openSearch();
-		const categories = await store.categories();
-		expect(categories).toEqual(await memory.categories());
-		expect(categories.map((c) => c.key)).toContain('series:set~星の組');
-		const kinds = await store.kinds();
-		expect(kinds).toEqual(await memory.kinds());
-		expect(kinds.length).toBeGreaterThan(3);
-		expect(kinds.some((k) => Object.keys(k.categories).length > 1)).toBe(true);
-
 		const next = numbers(11);
 		const names = projection.texts.filter((t) => t.field === 'name');
 		const parts = Array.from({ length: 25 }, () => {
@@ -218,48 +211,81 @@ describe('the search in the store', () => {
 			...parts,
 			...parts.map((p) => p.toUpperCase())
 		];
-		let found = 0;
-		let suggested = 0;
+		const seen = { found: 0, suggested: 0 };
 		const same = async (query: NameQuery) => {
 			const expected = await memory.find(query);
-			found += expected.hits.length;
+			seen.found += expected.hits.length;
 			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
 			const bare = { total: expected.total, hits: expected.hits.map(({ ref }) => ({ ref, match: null, twin: false })) };
 			if (query.locale === 'ja') for (const search of [memory, store]) expect(await search.find({ ...query, bare: true }), JSON.stringify(query)).toEqual(bare);
 			const near = await memory.near(query);
-			suggested += near.length;
+			seen.suggested += near.length;
 			expect(await store.near(query), JSON.stringify(query)).toEqual(near);
 		};
-		for (const text of texts) for (const locale of LOCALES) await same({ ...ALL, text, locale });
-		expect(found).toBeGreaterThan(5000);
-		// Written wrongly, with kana of the other size and without long marks too.
-		for (const text of ['lmap', 'lampligt', 'stasse', 'strazse', 'lampda', 'lánpara', 'ランブ', 'らンプー', 'ランフ', 'lamp lmap', 'żółyt', 'caña caño'])
-			for (const locale of LOCALES) for (const types of [SEARCH_TYPES, ['item'], ['recipe'], ['quest', 'character']] as const) await same({ ...ALL, text, locale, types });
-		expect(suggested).toBeGreaterThan(300);
+		return { memory, store, next, texts, seen, same, categories: await store.categories() };
+	};
+	// The questions are divided so that each part has time enough on a busy computer.
+	const LANGUAGES = [LOCALES.slice(0, 4), LOCALES.slice(4, 8), LOCALES.slice(8)].map((locales) => ({ named: locales.join(', '), locales }));
 
-		const pairs = categories.flatMap((a) => [[a.key], ...categories.map((b) => [a.key, b.key])]);
-		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
-			for (const method of [null, 'buy', 'craft'] as const)
-				await same({ ...ALL, types: ['item'], categories: wanted, method, text: next(2) ? '' : 'a', locale: 'ja' });
-		// Not every side is there, and one that is not finds nothing.
+	it('has the categories, kinds, sides and dyes of the index in memory', async () => {
+		const { memory, store, categories } = await compared();
+		expect(categories).toEqual(await memory.categories());
+		expect(categories.map((c) => c.key)).toContain('series:set~星の組');
+		const kinds = await store.kinds();
+		expect(kinds).toEqual(await memory.kinds());
+		expect(kinds.length).toBeGreaterThan(3);
+		expect(kinds.some((k) => Object.keys(k.categories).length > 1)).toBe(true);
+		// Not every side is there.
 		const sides = await store.sides();
 		expect(sides).toEqual(await memory.sides());
 		expect(sides.length).toBeGreaterThan(0);
 		expect(sides).not.toContain('corner');
-		const before = found;
+		expect([await store.dyes(), await memory.dyes()]).toEqual([true, true]);
+	});
+
+	it.each(LANGUAGES)('answers as the index in memory in $named', async ({ locales }) => {
+		const { texts, seen, same } = await compared();
+		for (const text of texts) for (const locale of locales) await same({ ...ALL, text, locale });
+		expect(seen.found).toBeGreaterThan(5000);
+	}, 120_000);
+
+	it.each(LANGUAGES)('suggests as the index in memory what is written wrongly in $named', async ({ locales }) => {
+		const { seen, same } = await compared();
+		// With kana of the other size and without long marks too.
+		for (const text of ['lmap', 'lampligt', 'stasse', 'strazse', 'lampda', 'lánpara', 'ランブ', 'らンプー', 'ランフ', 'lamp lmap', 'żółyt', 'caña caño'])
+			for (const locale of locales) for (const types of [SEARCH_TYPES, ['item'], ['recipe'], ['quest', 'character']] as const) await same({ ...ALL, text, locale, types });
+		expect(seen.suggested).toBeGreaterThan(300);
+	}, 120_000);
+
+	it('finds by categories and ways as the index in memory', async () => {
+		const { next, same, categories } = await compared();
+		const pairs = categories.flatMap((a) => [[a.key], ...categories.map((b) => [a.key, b.key])]);
+		for (const wanted of [...pairs, ['rarity:nothing'], ['nonsense']])
+			for (const method of [null, 'buy', 'craft'] as const)
+				await same({ ...ALL, types: ['item'], categories: wanted, method, text: next(2) ? '' : 'a', locale: 'ja' });
+	}, 120_000);
+
+	it('finds by the side as the index in memory, and nothing on one that is not there', async () => {
+		const { seen, same, categories } = await compared();
 		for (const side of SURFACES)
 			for (const text of ['', 'l'])
 				for (const category of [[], [categories[0]!.key]]) for (const method of [null, 'buy'] as const) for (const locale of ['en', 'ja'] as const) await same({ ...ALL, side, text, categories: category, method, locale });
-		expect(found).toBeGreaterThan(before);
-		expect([await store.dyes(), await memory.dyes()]).toEqual([true, true]);
+		expect(seen.found).toBeGreaterThan(0);
+	}, 120_000);
+
+	it.each(['', 'l', 'ランプ', 'é'])('finds by use, kind, dye and in the order of the names as the index in memory: "%s"', async (text) => {
+		const { memory, same, categories } = await compared();
 		const [all, dyed] = [await memory.find({ ...ALL, types: ['item'] }), await memory.find({ ...ALL, types: ['item'], dyed: true })];
 		expect(dyed.total).toBeGreaterThan(0);
 		expect(dyed.total).toBeLessThan(all.total);
-		for (const text of ['', 'l', 'ランプ', 'é'])
-			for (const locale of LOCALES)
-				for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
-					await same({ ...ALL, types: ['item'], text, locale, ...conditions });
-		// Of every kind too, although no page asks for it.
+		for (const locale of LOCALES)
+			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+				await same({ ...ALL, types: ['item'], text, locale, ...conditions });
+	}, 120_000);
+
+	it('finds things of every type as the index in memory', async () => {
+		const { same } = await compared();
+		// By name too, although no page asks for it.
 		await same({ ...ALL, order: 'name', limit: 500 });
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
