@@ -80,7 +80,7 @@
 		<div class="look">
 			<!-- The name stands beside it. -->
 			{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" />{/if}
-			{#if model}<ModelView id={item.id} facts={model} {page} />{/if}
+			{#if model}<ModelView id={item.id} facts={model} systems={item.systems} {page} />{/if}
 		</div>
 	{/if}
 	<div class="facts">

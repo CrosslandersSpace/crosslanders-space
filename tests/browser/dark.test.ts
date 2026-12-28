@@ -1,0 +1,170 @@
+/**
+ * The dark room of the 3D view, in a real browser, with invented lamps on the site as it is built with the sample data
+ * (`npm run build`). Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Lamp } from '../../src/lib/contracts/assets.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import { model, strip } from '../../src/lib/models/make.ts';
+import type { Shown } from '../../src/lib/models/scene.ts';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+const PLACE = `document.querySelector('[data-model]')`;
+const CANVAS = `${PLACE}.querySelector('canvas')`;
+const part = (name: string) => `${PLACE}.querySelector('[data-part="${name}"]')`;
+/** The room without any light. */
+const ROOM = [0x1d, 0x23, 0x36];
+
+describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	/** Two black and white halves, one above the other. */
+	const halves = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/><rect width="16" height="8" fill="#fff"/></svg>')}`;
+	const white = `data:image/png;base64,${Buffer.from(strip([[255, 255, 255]])).toString('base64')}`;
+	const FLAME = { shape: white, noise: halves, bands: [{ to: 0.4, rgba: [233, 206, 103, 255] as [number, number, number, number] }, { to: 1, rgba: [239, 75, 44, 0] as [number, number, number, number] }], top: [1, 1, 1] as [number, number, number], bottom: [1, 1, 1] as [number, number, number], noise_scale: 0.5, erode: 1, speed: 0.5, size: [0.3, 0.3] as [number, number] };
+
+	/** The sample's lamp, or a small block with another one. `step`: milliseconds that the clock of the page goes on each time it is read, so that a machine without a graphics card is as fast or as slow as any. */
+	const visit = async (lamp?: Lamp, calm = true, step?: number) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
+		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }] });
+		if (step) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let time = 0; performance.now = () => (time += ${step}); }` });
+		if (lamp) {
+			const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }], [strip([[120, 120, 120]])]);
+			const change: Partial<Shown> = { flames: { candle: FLAME }, models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp }] };
+			await tab.send('Page.addScriptToEvaluateOnNewDocument', {
+				source: `(() => {
+					const real = fetch;
+					window.fetch = async (asked, ...more) => {
+						const path = new URL(asked.url ?? asked, location).pathname;
+						if (path === '/invented/block') return new Response(Uint8Array.from(atob('${Buffer.from(made.bytes).toString('base64')}'), (c) => c.charCodeAt(0)));
+						const answer = await real(asked, ...more);
+						return path === '/en/models/2' ? new Response(JSON.stringify({ ...(await answer.json()), ...${JSON.stringify(change)} })) : answer;
+					};
+				})()`
+			});
+		}
+		await tab.open(`${site.origin}/en/items/2`);
+		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		return tab;
+	};
+	/** After a change the drawing starts again. Its fade has ended, too. */
+	const press = async (tab: Tab, name: string) => {
+		await click(tab, part(name), 'true');
+		await tab.run('new Promise((done) => setTimeout(done, 400))');
+		await tab.until(`'still' in ${CANVAS}.dataset`);
+	};
+	const brightness = (picture: Picture) => picture.points.reduce((sum, n, i) => (i % 4 === 3 ? sum : sum + n), 0) / (picture.width * picture.height * 3);
+
+	it('is dark, with a lamp to turn off and on again, by keyboard too', { timeout: PATIENCE }, async () => {
+		const tab = await visit();
+		const day = await look(tab);
+		expect(await tab.run(`[${part('lamp')}.checkVisibility(), ${part('dark-note')}.checkVisibility()]`)).toEqual([false, false]);
+		await press(tab, 'dark');
+		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed, ${part('dark-note')}.checkVisibility()]`)).toEqual(['true', true, 'true', true]);
+		const on = await look(tab);
+		expect(rgb(on, 3, 3)).toEqual(ROOM);
+		expect(brightness(on)).toBeLessThan(brightness(day) / 2);
+		await tab.run(`${part('lamp')}.focus()`);
+		await tab.key(' ');
+		await tab.run('new Promise((done) => setTimeout(done, 400))');
+		const off = await look(tab);
+		expect(await tab.run(`${part('lamp')}.ariaPressed`)).toBe('false');
+		expect(brightness(off)).toBeLessThan(brightness(on) - 3);
+		await tab.key(' ');
+		await tab.run('new Promise((done) => setTimeout(done, 400))');
+		expect(brightness(await look(tab))).toBeCloseTo(brightness(on), 1);
+		await press(tab, 'dark');
+		// By day everything is as it was.
+		expect(brightness(await look(tab))).toBeCloseTo(brightness(day), 3);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('gets darker away from the lamp as the numbers say', { timeout: PATIENCE }, async () => {
+		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [{ at: [0, 0.6, 0], colour: [1, 1, 1], strength: 0.9, radius: 1.5, exponent: 2 }], flames: [] };
+		const tab = await visit(lamp);
+		await press(tab, 'dark');
+		const picture = await look(tab);
+		const on = eye(picture, [0, 0.025, 0], Math.hypot(1, 0.05, 1) / 2);
+		// The ground beside the block, on the side of the camera and to the right.
+		for (const [x, z] of [[0.56, 0], [0.62, 0.1], [0, 0.56], [0.1, 0.62]] as const) {
+			const [px, py] = on(x, 0, z);
+			expect(px).toBeLessThan(picture.width);
+			const part = (x * x + z * z + 0.36) / 2.25;
+			const much = 0.8 * 0.9 * (1 - part) ** 2;
+			const wanted = [0.48, 0.42, 0.39].map((c, i) => c * 255 * much + ROOM[i]! * (1 - much));
+			const here = rgb(picture, Math.floor(px), Math.floor(py));
+			for (const [i, c] of here.entries()) expect(Math.abs(c - wanted[i]!), `at ${x}, ${z}: ${here} instead of ${wanted}`).toBeLessThan(5);
+		}
+		await tab.close();
+	});
+
+	it('has flames that burn only with the lamp, and stand still where motion is not wanted', { timeout: PATIENCE }, async () => {
+		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [], flames: [{ kind: 'candle', at: [0, 0.05, 0] }] };
+		const flames = ({ points }: Picture) => points.reduce((sum, _, i) => (i % 4 === 0 && points[i]! > 200 && points[i + 1]! > 170 && points[i + 2]! < 140 ? sum + 1 : sum), 0);
+		const calm = await visit(lamp);
+		expect(flames(await look(calm))).toBe(0);
+		await press(calm, 'dark');
+		const [first, second] = [await look(calm), await look(calm)];
+		expect(flames(first)).toBeGreaterThan(500);
+		expect(Buffer.compare(first.points, second.points)).toBe(0);
+		await press(calm, 'lamp');
+		expect(flames(await look(calm))).toBe(0);
+		expect(calm.complaints).toEqual([]);
+		await calm.close();
+
+		// Between the beginning of a picture and its end the clock is read twice: 38 ms, which is fast enough.
+		const moving = await visit(lamp, false, 19);
+		await press(moving, 'dark');
+		const seen = new Set<number>();
+		for (let i = 0; i < 6; i++) seen.add(flames(await look(moving)));
+		expect(seen.size).toBeGreaterThan(1);
+		await moving.close();
+
+		// Drawing takes long: they burn on, but stand still, so that the page stays usable.
+		const slow = await visit(lamp, false, 50);
+		await press(slow, 'dark');
+		await slow.run('new Promise((done) => setTimeout(done, 5000))');
+		const [then, after] = [await look(slow), await look(slow)];
+		expect(flames(then)).toBeGreaterThan(500);
+		expect(Buffer.compare(then.points, after.points)).toBe(0);
+		await slow.close();
+	});
+
+	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
+		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+		await tab.open(`${site.origin}/en?item=2#items`);
+		await tab.until(`${PLACE}?.checkVisibility()`);
+		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility()).map((b) => b.dataset.size ?? b.dataset.part)`);
+		expect(await seen()).toEqual(['near', 'same', 'dark']);
+		expect(await tab.run(`${part('size')}.textContent`)).toContain(MESSAGES.en.models.cells(3, 0, 2));
+		await click(tab, `${PLACE}.querySelector('[data-size=same]')`);
+		await press(tab, 'dark');
+		expect(await seen()).toEqual(['near', 'same', 'dark', 'lamp']);
+		const on = await look(tab);
+		await press(tab, 'lamp');
+		expect(brightness(await look(tab))).toBeLessThan(brightness(on));
+		// The next card is of a thing without a model.
+		await tab.run(`(history.replaceState(null, '', '?item=1#items'), dispatchEvent(new PopStateEvent('popstate')))`);
+		await tab.until(`!${PLACE}.checkVisibility()`);
+		expect(await tab.run(`${part('stage')}.hidden`)).toBe(true);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+});

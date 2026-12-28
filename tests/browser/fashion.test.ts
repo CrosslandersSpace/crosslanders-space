@@ -129,6 +129,18 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(await tab.run(`${part('flat')}.childNodes.length`)).toBe(2);
 	});
 
+	it('has the chosen part of the row in sight, however short the row is', { timeout: PATIENCE }, async () => {
+		const tab = await visit({ size: [320, 568] });
+		const row = part('parts');
+		await tab.run(`${row}.style.maxWidth = '10rem'`);
+		const keys = await tab.run<string[]>(`[...${row}.children].map((b) => b.id)`);
+		expect(await tab.run(`${row}.scrollWidth > ${row}.clientWidth`)).toBe(true);
+		for (const key of [...keys, ...keys.toReversed()]) {
+			await press(tab, `document.getElementById('${key}')`);
+			expect(await tab.run(`((own, all) => own.left >= all.left - 1 && (own.right <= all.right + 1 || own.width > all.width - 40))(document.getElementById('${key}').getBoundingClientRect(), ${row}.getBoundingClientRect())`), key).toBe(true);
+		}
+	});
+
 	it.each([[320, 568], [390, 844], [844, 390], [1280, 800]])('fits on %i × %i, with parts that a finger can hit', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await visit({ size: [width, height] });
 		await press(tab, thing('1'));
