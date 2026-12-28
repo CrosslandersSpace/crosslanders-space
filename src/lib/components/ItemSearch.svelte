@@ -325,6 +325,9 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 		gap: 0 0.75rem;
 	}
+	#narrow:not(:popover-open) {
+		display: none;
+	}
 	[popover] {
 		width: min(26rem, 100% - 1.5rem);
 		max-height: 90svh;
@@ -400,6 +403,13 @@
 	:global([data-screen] [data-look='tiles'] > li:has(> a[aria-current])) {
 		background: var(--chosen);
 		box-shadow: inset 0 0 0 2px var(--ink);
+	}
+	/* On a narrow window nothing lies open beside the list. */
+	@media (max-width: 52rem) {
+		:global([data-screen]:not(.chosen) [data-look='tiles'] > li:has(> a[aria-current])) {
+			background: none;
+			box-shadow: none;
+		}
 	}
 	:global([data-screen] [data-look='tiles'] > li > a) {
 		font-size: 0.75rem;

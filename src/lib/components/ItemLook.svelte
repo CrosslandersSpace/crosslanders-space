@@ -67,7 +67,7 @@
 			height: 100%;
 		}
 		.look .model .window {
-			flex: 1;
+			flex: 1 0 70%;
 			min-height: 0;
 		}
 		.look .model canvas {

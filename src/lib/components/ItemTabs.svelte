@@ -149,6 +149,7 @@
 	});
 	/** Then it is said once among the details. */
 	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
+	const sameOf = (target: Target, count: number) => [nameOf(target), m.sameEntries(count)].filter(Boolean).join(' ');
 	const amount = (quantity: Quantity, words: (amount: string) => string) => (quantity.state === 'given' ? words(quantityText(quantity, m)) : '');
 	/** How the list of the group can be asked for this item: as something named, or as what meets a condition. */
 	const listWith = ({ kind, rows }: ItemPage['uses'][number]): keyof typeof m.item.find | null => {
@@ -211,8 +212,9 @@
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}
 				{#if rows.length > 0}
 					<ul class="ways">
-						{#each rows as { row: a, twins, marks }, i (i)}
+						{#each rows as { row: a, count, twins, marks }, i (i)}
 							<li>
+								{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
 								{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{/if}{/each}
 								{#if a.level !== null}{m.level} {a.level}{/if}
 								{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
@@ -246,8 +248,9 @@
 					{:else if item.makes.rows.some((r) => r.condition?.kind === 'condition')}<Aside words={m.item.ownCondition} />{/if}
 				{/if}
 				<ul>
-					{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, twins }, i (i)}
+					{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, count, twins }, i (i)}
 						<li>
+							{#if count > 1}<Aside about={m.use[group.kind]} words={sameOf(u.target, count)} />{/if}
 							{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 							<TargetLink target={u.target} {page} />
 							{#if u.use !== 'gift' && u.quantity.state === 'given'}<Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}

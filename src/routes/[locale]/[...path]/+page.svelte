@@ -154,6 +154,7 @@
 			sample={!data.release}
 			{here}
 			{keep}
+			{from}
 			{page}
 		/>
 	{:else if data.view.id === 'I04V'}

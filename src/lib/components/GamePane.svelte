@@ -42,8 +42,14 @@
 		flex: none;
 		max-height: 60%;
 		overflow-y: auto;
-		padding: 0.4rem 1rem;
+		padding: 0 1rem;
 		border-block-start: 1px solid var(--line);
+	}
+	.foot > :global(*) {
+		margin: 0;
+		padding-inline: 0;
+		border: 0;
+		background: none;
 	}
 	@media (min-width: 52.01rem) {
 		.list {

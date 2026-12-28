@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import screen from '../../client/screen.ts?worker&url';
 	import { viewById } from '../contracts/views.ts';
-	import { backTo } from '../back.ts';
+	import { backHref, backTo, type Back } from '../back.ts';
 	import { hasNameGap } from '../contracts/name-gap.ts';
 	import { hasGaps, textsShown } from '../gaps.ts';
 	import { itemFacts } from '../item-facts.ts';
@@ -47,6 +47,7 @@
 		sample,
 		here,
 		keep = '',
+		from = null,
 		page
 	}: {
 		list: SearchContent;
@@ -65,6 +66,8 @@
 		sample: boolean;
 		here: string;
 		keep?: string;
+		/** The list that the reader came from, if it is not this one. */
+		from?: Back | null;
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -74,6 +77,12 @@
 	/** The names on the list are texts of their own, and lead to the same list again. */
 	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query)));
 	const item = $derived(content?.entity ?? null);
+	const away = $derived(from && from.path !== items ? from : null);
+	const back = $derived(
+		!item || preview ? null
+		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
+		: { href: `/${page.locale}/${items}${query}`, words: s.toList }
+	);
 	const facts = $derived(item && itemFacts(item, itemPage));
 	const word = $derived(item && itemPage.wordOf(item));
 	const hasGap = $derived(!!item && ((!!word && hasNameGap(word.text)) || hasGaps(itemPage, textsShown(item, false, itemPage))));
@@ -82,9 +91,20 @@
 
 {#snippet name()}<h2>{#if word}<WordText {word} page={itemPage} />{:else}{m.unknown}{/if}</h2>{/snippet}
 
+{#snippet listPane()}
+	<GamePane name="list" key={query || 'all'} label={s.list}>
+		<div class="head">
+			<PlaceIcon id="items" />
+			{#if item && !preview}<p>{place}</p>{:else}{@render heading()}{/if}
+		</div>
+		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
+		<ItemSearch content={list} pictures={listPictures} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
+	</GamePane>
+{/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item && !preview} back={item && !preview ? { href: `/${page.locale}/${items}${query}`, words: s.toList } : null}>
+<GameScreen form="menu" chosen={!!item && !preview} {back} away={away !== null}>
+	{#if preview}{@render listPane()}{/if}
 	{#if item && facts && content}
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
@@ -93,6 +113,8 @@
 		{#snippet mine()}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
+			<!-- The script shows it after a step from one thing to the next. -->
+			<button class="step" type="button" data-step hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
 			<ItemTop {item} title={preview ? name : heading} {facts} {small} page={itemPage} />
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
@@ -102,14 +124,7 @@
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
-	<GamePane name="list" key={query || 'all'} label={s.list}>
-		<div class="head">
-			<PlaceIcon id="items" />
-			{#if item && !preview}<p>{place}</p>{:else}{@render heading()}{/if}
-		</div>
-		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
-		<ItemSearch content={list} pictures={listPictures} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
-	</GamePane>
+	{#if !preview}{@render listPane()}{/if}
 </GameScreen>
 
 <style>
@@ -128,6 +143,18 @@
 	.head :global(svg) {
 		width: 1.4rem;
 		fill: currentColor;
+	}
+	.step {
+		min-height: 2.75rem;
+		padding: 0 0.9rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--ink);
+		background: var(--button);
+		cursor: pointer;
 	}
 	.player {
 		height: 100%;
