@@ -24,6 +24,9 @@ export const NAME = 'crosslanders-space-test';
 /** Of the free plan of Cloudflare: https://developers.cloudflare.com/workers/platform/limits/ (read on 2026-12-28). */
 const MOST = { files: 20_000, bytes: 25 * 1024 * 1024 };
 
+/** In bytes. Of the scripts only those of the scene, of the models and of the reader's own records are larger. */
+const LARGE = 80_000;
+
 export class Refused extends Error {}
 
 /** In the page itself, so that it can say what is wrong as soon as it is there: nothing else has to come. */
@@ -154,12 +157,12 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
 	const assets = made === undefined ? null : await readAssets(made, projection);
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
-	const files = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
+	const { files, parts } = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
 	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release`);
 
-	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []]]), await internalWords(directory, projection), join(ROOT, 'src'));
+	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, projection), join(ROOT, 'src'));
 	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
-	say(`${files.size} files of the release, no internal name in them`);
+	say(`${files.size} files of the release and ${parts.filter((p) => p.length > 0).length} parts of its names, no internal name in them`);
 
 	if (!built) {
 		const { status, stderr } = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--mode', 'test-site'], {
@@ -184,9 +187,13 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 		data[name] = `/_test/data/${name}.${createHash('sha256').update(text).digest('hex').slice(0, 16)}.json`;
 		await writeFile(join(out, 'files', data[name]), text);
 	}
+	const folder = `/_test/data/parts.${createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 16)}/`;
+	await mkdir(join(out, 'files', folder));
+	for (const [number, rows] of parts.entries()) if (rows.length > 0) await writeFile(join(out, 'files', folder, `${number}.json`), JSON.stringify(rows));
 	const app = join(out, 'files/_app');
 	const own = (await readdir(app, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => '/_app/' + relative(app, join(f.parentPath, f.name)).replaceAll('\\', '/'));
-	const version = { data, files: own.sort() };
+	const isLarge = new Map(await Promise.all(own.sort().map(async (path) => [path, (await stat(join(out, 'files', path))).size > LARGE] as const)));
+	const version = { data, parts: folder, files: own.filter((path) => !isLarge.get(path)), large: own.filter((path) => isLarge.get(path)) };
 	const worker = (id: string) =>
 		script(out, 'src/test-site/worker.ts', 'sw.js', {
 			define: { __VERSION__: JSON.stringify({ id, ...version }) },

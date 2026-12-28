@@ -2,17 +2,18 @@ import { NO_ASSETS, type AssetIndex } from '../contracts/assets.ts';
 import { conceal } from '../contracts/conceal.ts';
 import type { Published, Article } from '../contracts/articles.ts';
 import { chooseTexts, type ShownDialogueText, type WebDialogue } from '../contracts/dialogue.ts';
-import { LOCALES, type Locale } from '../contracts/locales.ts';
+import { isLocale, LOCALES, type Locale } from '../contracts/locales.ts';
 import type { EntityRef, LabelRow, TemplateRow, TextRow, KindRow, WebEntity, WebProjection, WebRelease, WebShop } from '../contracts/web.ts';
 import { WAYS, type FilteredList } from '../filters.ts';
 import type { AssetSource } from '../server/assets/source.ts';
 import type { ArticleSource } from '../server/editorial/source.ts';
-import { inLocale, textKey } from '../server/read-model/lists.ts';
+import { textKey } from '../server/read-model/lists.ts';
 import { createMemorySource } from '../server/read-model/memory.ts';
 import { labelsIn, rawRows } from '../server/read-model/outline.ts';
 import type { Reader } from '../server/read-model/reader.ts';
 import { SourceUnavailable, type PageSource } from '../server/read-model/source.ts';
 import { compact, whole, type Compact } from './compact.ts';
+import { firstOf, partsOf, searchSource, type PartRow, type SearchFile, type SeenFile } from './parts.ts';
 
 /** A release in files. Everybody can read them in full, so nothing is in them that no page may show. */
 type Records = { release: WebRelease | null; entities: WebEntity[]; shops: WebShop[]; /** The quests that have a dialogue. */ told: string[] };
@@ -29,7 +30,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = 'records' | 'names' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 const isName = (t: TextRow) => t.field === 'name' && t.part === null;
 /** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
@@ -42,7 +43,10 @@ const forReaders = (articles: Published<Article>[]) =>
 const withoutTexts = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
 	block.kind === 'text' ? { ...block, rests: block.rests.filter((r) => !('text' in r)) } : block;
 
-export function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS): Map<FileName, Compact> {
+/** These are short enough as they are, and read without another step. */
+const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-');
+export type Files = { files: Map<FileName, unknown>; parts: PartRow[][] };
+export function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS): Files {
 	const { release } = projection;
 	const { entities, shops, dialogues } = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
 	// A text is only of something that is there.
@@ -58,7 +62,10 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	}
 	const inLists = new Set((Object.keys(WAYS) as FilteredList[]).flatMap((list) => labelsIn(rawRows(list, { entities, shops }))));
 	const onPages = projection.labels.filter((l) => !inLists.has(l.label));
-	const files = new Map<FileName, Compact>([
+	const { search, seen, parts } = partsOf({ ...projection, texts }, entities);
+	const files = new Map<FileName, unknown>([
+		['release', compact(release)],
+		['search', search],
 		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
 		['names', compact({ names: [...names.values()], labels: projection.labels.filter((l) => inLists.has(l.label)) } satisfies Names)],
 		['articles', compact(forReaders(articles))],
@@ -68,8 +75,8 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	const groups = Map.groupBy(dialogues, (d) => groupOf(d.quest));
 	const lines = Map.groupBy(projection.dialogueTexts, (t) => t.quest);
 	for (const locale of LOCALES) {
-		const first = <Row extends { locale: Locale }>(rows: Row[], keyOf: (row: Row) => string): Row[] =>
-			[...inLocale(rows, locale, keyOf).values()].map(({ fallback, ...row }) => ({ ...row, locale: fallback ?? locale }) as unknown as Row);
+		files.set(`seen-${locale}`, seen(locale));
+		const first = <Row extends { locale: Locale }>(rows: Row[], keyOf: (row: Row) => string) => firstOf(rows, locale, keyOf);
 		const own: Texts = { texts: first(rest, textKey), templates: first(templates, textKey), kinds: first(projection.kinds, (k) => k.questKind), labels: first(onPages, (l) => String(l.label)) };
 		files.set(`texts-${locale}`, compact(own));
 		for (const [group, some] of groups) {
@@ -77,17 +84,28 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 			files.set(dialogueFile(locale, group), compact(told));
 		}
 	}
-	return files;
+	return { files, parts };
 }
+
+/** What `searchSource` answers. */
+const SMALL = new Set(['resultFacts', 'facts', 'words', 'names']);
 
 const unavailable = (cause: unknown): never => {
 	throw new SourceUnavailable('failed', cause);
 };
 
+/** What a page is made from, as far as its address tells: asked for before the page itself is. */
+export function filesFor(address: URL): FileName[] {
+	const [, locale, ...path] = address.pathname.split('/');
+	if (!isLocale(locale) || path.join('') === '') return ['release'];
+	const results = path.join('/') === 'search' || (path.join('/') === 'items' && !address.searchParams.has('songs'));
+	return results ? ['release', 'search', `seen-${locale}`] : ['release', 'records', 'names', `texts-${locale}`];
+}
+
 export type SiteFiles = { reader(locale: Locale): Reader; articles: ArticleSource; assets: AssetSource };
 
-/** `load` gets a file. One that did not come is asked for again with the next page. */
-export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles {
+/** `load` gets a file, and `loadPart` one of the parts of the names. One that did not come is asked for again with the next page. */
+export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: (number: number) => Promise<PartRow[]>): SiteFiles {
 	const kept = new Map<string, Promise<unknown>>();
 	const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
 		if (!kept.has(key)) {
@@ -97,8 +115,8 @@ export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles
 		}
 		return kept.get(key) as Promise<T>;
 	};
-	const file = <T>(name: FileName) => once(name, async () => whole<T>(await load(name)));
-	const source = (locale: Locale) =>
+	const file = <T>(name: FileName) => once(name, async () => (isPlain(name) ? ((await load(name)) as T) : whole<T>((await load(name)) as Compact)));
+	const wholeSource = (locale: Locale) =>
 		once(`source ${locale}`, async () => {
 			const [{ told, ...records }, { names, labels }, texts] = await Promise.all([file<Records>('records'), file<Names>('names'), file<Texts>(`texts-${locale}`)]);
 			const named = names.flatMap(([type, id, words]) =>
@@ -116,6 +134,37 @@ export function openFiles(load: (name: FileName) => Promise<Compact>): SiteFiles
 				}
 			} satisfies PageSource;
 		});
+	const small = (locale: Locale) =>
+		once(`search ${locale}`, () =>
+			searchSource(
+				{
+					search: () => file<SearchFile>('search'),
+					seen: (l) => file<SeenFile>(`seen-${l}`),
+					part: (number) => once(`part ${number}`, () => loadPart(number)).catch(unavailable),
+					names: async () => (await file<Names>('names').catch(unavailable)).names
+				},
+				locale,
+				() => wholeSource(locale).catch(unavailable)
+			)
+		);
+	/** Opens only what is asked for: a page of results needs a small part of the release. */
+	const source = async (locale: Locale): Promise<PageSource> => {
+		const release = await file<WebRelease | null>('release');
+		const late = <Name extends keyof PageSource>(name: Name, open: () => Promise<Pick<PageSource, Name>>) =>
+			async (...asked: unknown[]) => {
+				const from = await open().catch(unavailable);
+				return (from[name] as (...asked: unknown[]) => Promise<unknown>)(...asked);
+			};
+		const search = Object.fromEntries((['find', 'near', 'categories', 'kinds', 'sides', 'dyes'] as const).map((name) => [name, async (asked: never) => (await small(locale).catch(unavailable)).search[name](asked)]));
+		return new Proxy({ release, search: { release: 'sample', ...search }, then: undefined } as unknown as PageSource, {
+			get: (known, name) =>
+				name in known || typeof name === 'symbol'
+					? Reflect.get(known, name)
+					: SMALL.has(name)
+						? late(name as 'facts', () => small(locale))
+						: late(name as 'detail', () => wholeSource(locale))
+		});
+	};
 	return {
 		reader: (locale) => ({
 			read: async <T>(use: (source: PageSource) => Promise<T>) => {

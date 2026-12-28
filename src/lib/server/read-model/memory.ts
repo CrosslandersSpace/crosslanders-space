@@ -20,7 +20,7 @@ import { songsIn, type SongRecord } from './songs.ts';
 import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, Words, WordsWanted } from './source.ts';
+import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, ResultFacts, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	texts: Map<string, PageText[]>;
@@ -31,6 +31,20 @@ type Index = {
 
 /** In an errand list, even if the list has no name. `not_given`: the export does not have the field. */
 const isName = (t: PageText) => t.field === 'name' && t.part === null;
+
+export function entityFactsOf(e: WebEntity): Omit<EntityFacts, 'ref'> {
+	const made = e.type === 'recipe' ? e.output : null;
+	return { errand: isErrand(e), output: made?.state === 'resolved' ? made.ref : made?.state === 'not_shown' ? made.state : null };
+}
+export function resultFactsOf(e: WebEntity): Omit<ResultFacts, 'ref'> {
+	const item = e.type === 'item' ? e : null;
+	return {
+		kind: item?.kind ?? null,
+		categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
+		methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
+		quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
+	};
+}
 
 /** A whole projection, kept in memory. For the sample, the test site, and to compare other sources with. `concealed`: `conceal` was done before. */
 export function createMemorySource(projection: WebProjection, { concealed = false } = {}): PageSource {
@@ -57,9 +71,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 	const facts = (refs: EntityRef[]): EntityFacts[] =>
 		refs.flatMap(({ type, id }) => {
 			const e = entityOf({ type, id });
-			const made = e?.type === 'recipe' ? e.output : null;
-			const output = made?.state === 'resolved' ? made.ref : made?.state === 'not_shown' ? made.state : null;
-			return e ? [{ ref: { type, id }, errand: isErrand(e), output }] : [];
+			return e ? [{ ref: { type, id }, ...entityFactsOf(e) }] : [];
 		});
 	const words = ({ own, named, labels, kinds }: WordsWanted, locale: Locale): Words => {
 		const index = indexOf(locale);
@@ -117,15 +129,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		resultFacts: async (refs) =>
 			refs.flatMap(({ type, id }) => {
 				const e = entityOf({ type, id });
-				if (!e) return [];
-				const item = e.type === 'item' ? e : null;
-				return {
-					ref: { type, id },
-					kind: item?.kind ?? null,
-					categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
-					methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
-					quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
-				};
+				return e ? { ref: { type, id }, ...resultFactsOf(e) } : [];
 			}),
 		detail: async (ref, window) => {
 			const e = entityOf(ref);
