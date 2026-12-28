@@ -81,13 +81,14 @@ const BEGINS_WORD = `(strpos(search_key, ' ' || ${spaced('$1::text')}) > 0
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
 /** There is a condition that only an item can meet. */
-const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean)';
+const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean or $12::text is not null)';
 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
  * $5: all languages in order. $6, $7: offset and limit. $8: conditions for the categories of an item,
  * each a list of which one must be there; null: none. $9: the way to get an item; null: any.
  * $10: the side on which the client places it; null: any. $11: only what takes a dye.
+ * $12: a use of an item; null: any.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
 type Order = { page: string; hits: string };
@@ -151,6 +152,7 @@ allowed as materialized (
 		and ($9::text is null or e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text)))
 		and ($10::text is null or e.payload #> '{systems,placement,value}' @> jsonb_build_array(jsonb_build_object('surface', $10::text, 'surfaceState', 'read_in_client')))
 		and (not $11::boolean or ${TAKES_DYE})
+		and ($12::text is null or e.payload -> 'uses' @> jsonb_build_array(jsonb_build_object('use', $12::text)))
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
 			where not exists (
@@ -294,7 +296,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		categories: async () => (await load()).categories,
 		sides: async () => (await load()).sides,
 		dyes: async () => (await load()).dyes,
-		async find({ text, types, categories, method, side, dyed, order, locale, offset, limit, bare }) {
+		async find({ text, types, categories, method, use, side, dyed, order, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -313,7 +315,8 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				wanted && JSON.stringify(wanted),
 				method,
 				side ?? null,
-				dyed ?? false
+				dyed ?? false,
+				use ?? null
 			]);
 			return { total, hits };
 		},

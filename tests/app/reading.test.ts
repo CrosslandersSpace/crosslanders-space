@@ -107,7 +107,7 @@ describe('R03 a tutorial', () => {
 describe('R04 and R12 tags in a line', () => {
 	it('have a name once, and count those without one, which can be opened', async () => {
 		const page = await open('/en/items/132');
-		const line = elements(page, 'div').find((d) => flat(d).startsWith(m.search.kinds.decor_category))!;
+		const line = elements(page, 'div').find((d) => d.attributes.class === 'line' && flat(d).startsWith(m.search.kinds.decor_category))!;
 		expect(flat(line)).toContain(`Gift ${m.sameTags(2)} / Lights`);
 		const details = elements(line, 'details')[0]!;
 		// A mark that follows stands apart from it.

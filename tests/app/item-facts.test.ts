@@ -7,12 +7,13 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageContent } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { doubtsOf, joined, recordOf } from '../fixtures/item-facts.ts';
 import { changed, longReader, openPage } from '../fixtures/pages.ts';
 
 type Reader = Parameters<typeof openPage>[1];
 async function open(path: string, locale: 'en' | 'ja', reader?: Reader) {
-	const { body, data } = await openPage(`/${locale}/${path}`, reader);
+	const { body, data } = await openPage(`/${locale}/${path}`, reader, undefined, noAssets);
 	const content = (data as { content: PageContent }).content;
 	if (content.kind !== 'entity' || content.entity.type !== 'item') throw new Error(`${path} is no item`);
 	const page = pageContext(locale, MESSAGES[locale], content.texts);
@@ -40,7 +41,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it.each(items.map((i) => i.id))('item %s: what the page leaves open today is said in the block of certainty', async (id) => {
 		const { body, facts } = await open(`items/${id}`, locale);
-		expect(doubtsOf(body, facts, m)).toEqual([]);
+		expect(doubtsOf(body, facts, m).join('|')).toBe('');
 	});
 	it.each(items.map((i) => i.id))('item %s: each mark leads to a line about its fact, and no line is there twice', async (id) => {
 		const { facts, page } = await open(`items/${id}`, locale);

@@ -7,6 +7,8 @@ type Seen = Pick<SeenLimit, 'meaning' | 'value'>;
 /** Interface texts of the page of an item. Every number says what it counts. */
 export const itemEn = {
 	parts: 'On this page',
+	/** Above what the page has nothing about. */
+	missing: 'What this page does not have',
 	/** Of a sign with only the number. */
 	limitTitle: 'Limit',
 	/** The number of the game files. What it limits is a sentence of its own, because only a look into the game tells. */
@@ -60,6 +62,7 @@ export const itemEn = {
 
 export const itemJa: typeof itemEn = {
 	parts: 'このページの内容',
+	missing: 'このページにない情報',
 	limitTitle: '上限',
 	limit: (n) => (n.state === 'given' ? `ゲームデータには、このアイテムの上限として${n.value}と記載されています。` : 'このアイテムの上限は未確認です。'),
 	limitOpen: '1スタックの上限なのか、所持できる数の上限なのかは未確認です。',

@@ -18,6 +18,7 @@
 	import CharacterRelations from './CharacterRelations.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
+	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
 	import GiftXp from './GiftXp.svelte';
 	import HintText from './HintText.svelte';
@@ -239,6 +240,8 @@
 		if (kind === 'buy' && rows.some((u) => u.merchant.state !== 'not_given')) return only ? 'cost_condition' : 'cost';
 		return null;
 	};
+	/** A later page of a list was asked for: then its part is open, also where a browser does not do that. */
+	const isOpen = (groups: RelationGroup<string, unknown>[]) => groups.some((g) => g.paging.page > 1);
 	const refOf = ({ type, id }: PageEntity): EntityRef => ({ type, id });
 	/** Said so, or the space before it would go. */
 	const DOT = ' · ';
@@ -276,6 +279,8 @@
 
 {#if entity.type === 'recipe'}
 	<RecipeOptions recipe={entity} level={2} {page} />
+{:else if entity.type === 'item'}
+	<!-- Its description is below, behind its title. -->
 {:else if about}
 	<h2>{m.description}</h2>
 	<RecordText of={entity} field={about} {page} />
@@ -285,119 +290,122 @@
 {/if}
 
 {#if entity.type === 'item'}
-	<ItemTexts item={entity} description={about ? (page.textOf(entity, about)?.text ?? null) : null} {page} />
-	{#if classes.length > 0}
-		<div class="line">
-			{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
-		</div>
-	{/if}
-	<ItemLimit item={entity} {page} />
-	<PageParts
-		parts={[
-			['part-opened-by', m.openings.openedBy, !!entity.openedBy?.length],
-			['part-prefers', m.songs.prefers, !!entity.instrument?.value],
-			['part-ways', m.acquisition, hasWays],
-			['part-uses', m.uses, hasUses],
-			['part-sell', m.sell, entity.sell.length > 0],
-			...systemParts(entity.systems ?? {}).map(({ system, titles }) => [`part-${system}`, titles.map((t) => m.systems.titles[t]).join(m.search.between), true] as const),
-			['part-named', m.backlinksTitle, entity.backlinks.length > 0 || entity.shops.length > 0]
-		]}
-		{page}
-	/>
 	<!-- It holds for all that follows, so it stands above it. -->
 	{#if systemParts(entity.systems ?? {}).length > 0}<p class="note">{m.systems.basis}</p>{/if}
-	{#if entity.openedBy?.length}<OpenedBy claims={entity.openedBy} {page} />{/if}
-	{#if entity.instrument?.value}
-		<h2 id="part-prefers">{m.songs.prefers}</h2>
-		<ol>{#each entity.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol>
-		<p class="note">{m.songs.prefersNote}</p>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-		<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.find}</a></p>
-	{/if}
-	{#if hasWays}<h2 id="part-ways">{m.acquisition}</h2>{/if}
-	{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
-	{#each ways as { group, rows } (group.key)}
-		{@render heading(group, m.method[group.kind])}
-		{#each group.kind === 'buy' ? (entity.purchaseCondition ?? []) : [] as claim, i (i)}
-			<p>{m.recorded.purchase}: <ClaimState {claim} {page} /></p>
-		{/each}
-		{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
-		<ul>
-			{#each rows as { row: a, count, twins, marks }, i (i)}
-				<li>
-					<TargetLink target={a.via} {page} />
-					{#if a.level !== null}({m.level} {a.level}){/if}
-					– <Digits text={amount(a.quantity, m.item.gets)} {page} />
-					{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
-					{#if count > 1}{m.sameEntries(count)}{/if}
-					{@render sameNamed(twins)}
-					{#if a.costs}
-						<p class="part">{m.costs}</p>
-						<Slots slots={a.costs} {marks} {page} />
-					{/if}
-				</li>
-			{/each}
-		</ul>
-		<ListsWith {entity} way={group.kind === 'buy' ? 'offer' : null} {page} />
-		{@render pages(group, m.method[group.kind])}
-	{/each}
-	<ItemLinkList claims={moreSources.some} {page} />
-	{#each moreSources.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
-	{#if hasUses}<h2 id="part-uses">{m.uses}</h2>{/if}
-	{#each entity.uses as group (group.key)}
-		{@render heading(group, m.use[group.kind])}
-		{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
-		{#if group.kind === 'craft' && entity.makes}
-			<p class="note"><Digits text={m.item.makes(entity.makes.recipes, entity.makes.buildings)} {page} /></p>
-			{#if sharedTags}
-				<div class="note line">{m.item.sharedCondition}<Tags tags={sharedTags} inline {page} /></div>
-			{:else if entity.makes.rows.some((r) => r.condition?.kind === 'condition')}<p class="note">{m.item.ownCondition}</p>{/if}
-		{/if}
-		<ul>
-			{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, count, twins }, i (i)}
-				<li>
-					{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
-					<TargetLink target={u.target} {page} />
-					{#if u.use !== 'gift'}– <Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
-					{#if u.purchaseQuantity.state === 'given'}· <Digits text={amount(u.purchaseQuantity, m.item.forPieces)} {page} />{/if}
-					{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
-					{#if u.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
-					{#if count > 1}{m.sameEntries(count)}{/if}
-					{#each u.made as { kind, state, condition }, j (j)}
-						{#if kind === 'building'}· {m.item.building}{/if}
-						{#if condition?.kind === 'choice'}
-							· {m.amongOptions(condition.options)}
-						{:else if condition && 'tags' in condition && !(sharedTags && condition.kind === 'condition' && condition.tags?.length)}
-							{#if condition.kind === 'target'}({m.conditional}){:else if !condition.tags?.length}· {m.condition}{/if}
-							<Tags tags={condition.tags} inline {page} />
-						{/if}
-						{#if state && state !== 'confirmed_source'}<ClaimState claim={{ state, reasons: [] }} {page} />{/if}
+	{#if hasWays}
+		<Fold id="part-ways" title={m.acquisition} open={isOpen(entity.acquisition)}>
+			{#each waysClaims as claim, i (i)}<ClaimState block {claim} {page} />{/each}
+			{#each ways as { group, rows } (group.key)}
+				{@render heading(group, m.method[group.kind])}
+				{#each group.kind === 'buy' ? (entity.purchaseCondition ?? []) : [] as claim, i (i)}
+					<p>{m.recorded.purchase}: <ClaimState {claim} {page} /></p>
+				{/each}
+				{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
+				<ul>
+					{#each rows as { row: a, count, twins, marks }, i (i)}
+						<li>
+							<TargetLink target={a.via} {page} />
+							{#if a.level !== null}({m.level} {a.level}){/if}
+							– <Digits text={amount(a.quantity, m.item.gets)} {page} />
+							{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
+							{#if count > 1}{m.sameEntries(count)}{/if}
+							{@render sameNamed(twins)}
+							{#if a.costs}
+								<p class="part">{m.costs}</p>
+								<Slots slots={a.costs} {marks} {page} />
+							{/if}
+						</li>
 					{/each}
-					{#if group.kind === 'craft' && u.target.state === 'resolved' && twins.length === 0}{@render recipeLinks(u.target.ref.id, page.wordOf(u.target.ref) ?? { text: u.target.ref.id, fallback: null, ours: true })}{/if}
-					{@render sameNamed(twins, group.kind === 'craft')}
-				</li>
+				</ul>
+				<ListsWith {entity} way={group.kind === 'buy' ? 'offer' : null} {page} />
+				{@render pages(group, m.method[group.kind])}
 			{/each}
-		</ul>
-		<ListsWith {entity} way={listWith(group)} {page} />
-		{@render pages(group, m.use[group.kind])}
-	{/each}
-	<ItemLinkList claims={moreUses.some} {page} />
-	{#each moreUses.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
-	{#if entity.sell.length > 0}<h2 id="part-sell">{m.sell}</h2>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-		<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
+			<ItemLinkList claims={moreSources.some} {page} />
+			{#each moreSources.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
+		</Fold>
 	{/if}
-	{#each countSame(entity.sell) as { one, count }, i (i)}
-		<Slots slots={one} {page} />
-		{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
-	{/each}
+	{#if entity.openedBy?.length}<OpenedBy fold claims={entity.openedBy} {page} />{/if}
+	{#if hasUses}
+		<Fold id="part-uses" title={m.uses} open={isOpen(entity.uses)}>
+			{#each entity.uses as group (group.key)}
+				{@render heading(group, m.use[group.kind])}
+				{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
+				{#if group.kind === 'craft' && entity.makes}
+					<p class="note"><Digits text={m.item.makes(entity.makes.recipes, entity.makes.buildings)} {page} /></p>
+					{#if sharedTags}
+						<div class="note line">{m.item.sharedCondition}<Tags tags={sharedTags} inline {page} /></div>
+					{:else if entity.makes.rows.some((r) => r.condition?.kind === 'condition')}<p class="note">{m.item.ownCondition}</p>{/if}
+				{/if}
+				<ul>
+					{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, count, twins }, i (i)}
+						<li>
+							{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
+							<TargetLink target={u.target} {page} />
+							{#if u.use !== 'gift'}– <Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
+							{#if u.purchaseQuantity.state === 'given'}· <Digits text={amount(u.purchaseQuantity, m.item.forPieces)} {page} />{/if}
+							{#if u.merchant.state === 'resolved'}· {m.item.merchant}: <TargetLink target={u.merchant} {page} />{/if}
+							{#if u.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
+							{#if count > 1}{m.sameEntries(count)}{/if}
+							{#each u.made as { kind, state, condition }, j (j)}
+								{#if kind === 'building'}· {m.item.building}{/if}
+								{#if condition?.kind === 'choice'}
+									· {m.amongOptions(condition.options)}
+								{:else if condition && 'tags' in condition && !(sharedTags && condition.kind === 'condition' && condition.tags?.length)}
+									{#if condition.kind === 'target'}({m.conditional}){:else if !condition.tags?.length}· {m.condition}{/if}
+									<Tags tags={condition.tags} inline {page} />
+								{/if}
+								{#if state && state !== 'confirmed_source'}<ClaimState claim={{ state, reasons: [] }} {page} />{/if}
+							{/each}
+							{#if group.kind === 'craft' && u.target.state === 'resolved' && twins.length === 0}{@render recipeLinks(u.target.ref.id, page.wordOf(u.target.ref) ?? { text: u.target.ref.id, fallback: null, ours: true })}{/if}
+							{@render sameNamed(twins, group.kind === 'craft')}
+						</li>
+					{/each}
+				</ul>
+				<ListsWith {entity} way={listWith(group)} {page} />
+				{@render pages(group, m.use[group.kind])}
+			{/each}
+			<ItemLinkList claims={moreUses.some} {page} />
+			{#each moreUses.none as claim, i (i)}<ClaimState block {claim} {page} />{/each}
+		</Fold>
+	{/if}
+	{#if entity.sell.length > 0}
+		<Fold id="part-sell" title={m.sell}>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+			<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
+			{#each countSame(entity.sell) as { one, count }, i (i)}
+				<Slots slots={one} {page} />
+				{#if count > 1}<p class="note">{m.sameEntries(count)}</p>{/if}
+			{/each}
+		</Fold>
+	{/if}
+	{#if entity.instrument?.value}
+		<Fold id="part-prefers" title={m.songs.prefers}>
+			<ol>{#each entity.instrument.value.parts as part, i (i)}<li>{m.songs.part[part]}</li>{/each}</ol>
+			<p class="note">{m.songs.prefersNote}</p>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+			<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.find}</a></p>
+		</Fold>
+	{/if}
 	<!-- What it is in the systems of the game comes after what it is for: these parts are long, and mostly about what is open. -->
 	{#if entity.systems}<ItemSystems systems={entity.systems} seen={entity} respawn={entity.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 	<ItemMarks item={entity} {page} />
 	{#if seenElsewhere.length > 0}
-		<h2>{m.seen.title}</h2>
-		<SeenAnswers facts={seenElsewhere} {page} />
+		<Fold title={m.seen.title}><SeenAnswers facts={seenElsewhere} {page} /></Fold>
 	{/if}
+	{#if about || withheld}
+		<Fold title={m.description}>
+			{#if about}<RecordText of={entity} field={about} {page} />{:else}<p class="unknown">{m.unknown}</p>{/if}
+		</Fold>
+	{/if}
+	<ItemTexts item={entity} description={about ? (page.textOf(entity, about)?.text ?? null) : null} {page} />
+	<Fold id="part-limit" title={[...(classes.length > 0 ? [m.search.categories] : []), m.item.limitTitle].join(m.search.between)}>
+		{#if classes.length > 0}
+			<div class="line">
+				{#each classes as { kind, labels }, i (kind)}{i > 0 ? ' · ' : ''}{m.search.kinds[kind]}: <Labels {labels} {page} />{/each}
+			</div>
+		{/if}
+		<ItemLimit item={entity} {page} />
+	</Fold>
 {:else if entity.type === 'quest'}
 	<ul>
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
@@ -551,10 +559,13 @@
 	{@render levels?.()}
 	<CharacterRelations character={entity} {page} />
 {/if}
+{#snippet missing()}
+	{#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
+	{#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
+	{#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
+{/snippet}
 <!-- Quests that name this one stand among its connections. -->
 {#if 'backlinks' in entity}
-	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
+	<Backlinks fold={entity.type === 'item'} entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
 {/if}
-{#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
-{#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
-{#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
+{#if entity.type !== 'item'}{@render missing()}{:else if noField || silent.length > 0}<Fold id="part-missing" title={m.item.missing}>{@render missing()}</Fold>{/if}

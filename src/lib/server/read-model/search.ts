@@ -83,6 +83,7 @@ type Entry = {
 	keys: string;
 	categories: Set<string>;
 	methods: Set<AcquisitionMethod>;
+	uses: Set<string>;
 	sides: Set<Surface>;
 	dyed: boolean;
 	/** Its name, or the one of what a recipe makes, is not for readers. */
@@ -201,6 +202,7 @@ export function createNameSearch(
 			),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
 			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
+			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
 			sides: new Set(sidesOf(e)),
 			dyed: takesDye(e)
 		});
@@ -229,13 +231,14 @@ export function createNameSearch(
 		return result;
 	};
 
-	const find = ({ text, types, categories: wanted, method, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
+	const find = ({ text, types, categories: wanted, method, use, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
 		const key = searchKey(text);
 		const visible = shown(locale);
 		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
 		for (const entry of entries) {
 			if (!types.includes(entry.ref.type)) continue;
 			if (method && !entry.methods.has(method)) continue;
+			if (use && !entry.uses.has(use)) continue;
 			if (side && !entry.sides.has(side)) continue;
 			if (dyed && !entry.dyed) continue;
 			if (!wanted.every((c) => entry.categories.has(c))) continue;

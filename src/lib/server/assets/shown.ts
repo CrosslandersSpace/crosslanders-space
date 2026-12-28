@@ -83,3 +83,16 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		person: personFor(models[0]!, index)
 	};
 }
+
+export type Picture = { path: string; width: number; height: number };
+/** One picture for each of these items that has some: the smallest that is at least so wide, or else the widest. */
+export async function readPictures(assets: AssetSource, ids: string[], width: number): Promise<Record<string, Picture>> {
+	const { pictures } = await assets.index();
+	return Object.fromEntries(
+		ids.flatMap((id) => {
+			const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
+			const one = own.find((p) => p.width >= width) ?? own.at(-1);
+			return one ? [[id, { path: assetPath(one), width: one.width, height: one.height }] as const] : [];
+		})
+	);
+}

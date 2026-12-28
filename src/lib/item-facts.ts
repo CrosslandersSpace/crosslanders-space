@@ -39,6 +39,8 @@ export type FactKey =
 	| 'trade'
 	| 'cooperation'
 	| 'named'
+	| 'song'
+	| 'prefers'
 	| 'other';
 
 /** What the screen shows of a fact: things with pictures, numbers and signs, and no sentence. */
@@ -171,13 +173,15 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		const word = page.labelOf(label);
 		return 'text' in word && !word.nameless;
 	};
+	const wordOf = (label: LabelRef) => pieceText({ kind: 'label', label }, page);
 	const classes = Map.groupBy(item.classification, (c) => c.kind);
 	/** A thing with nothing but a tier is told from the others by it. */
 	const byTier = classes.size === 1 && classes.has('tier');
 	const classesAt = (place: Place, kinds: readonly ClassKind[]) => {
 		for (const kind of kinds) {
 			const own = classes.get(kind) ?? [];
-			const named = own.map((c) => c.label).filter(isNamed);
+			// Two with one word are one here; below they are counted.
+			const named = [...new Map(own.map((c) => c.label).filter(isNamed).map((l) => [wordOf(l), l])).values()];
 			if (named.length === 0) continue;
 			add(place, `class-${kind}`, { classification: own }, labelPieces(named));
 			classes.delete(kind);
@@ -352,6 +356,26 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	add('second', 'limit', { maxStack, ...(checkedLimit && { checkedLimit }) }, orOpen(maxStack.state === 'given' ? [{ kind: 'number', value: maxStack.value }] : []));
 	systemNotes(item, 'limit', say, claim, m);
 
+	// The player shows a song, and what an instrument plays.
+	const { song, instrument } = item;
+	if (song) {
+		add('folded', 'song', { song }, []);
+		claim('song', song, true);
+		// The same price without a seller says nothing more where a seller is named with it.
+		const bought = acquisition.filter((g) => g.kind === 'buy').flatMap((g) => g.rows);
+		const withSeller = bought.filter((r) => r.via.state === 'resolved').map((r) => JSON.stringify(r.costs));
+		if (bought.some((r) => r.via.state !== 'resolved' && !withSeller.includes(JSON.stringify(r.costs)))) say('way-buy', m.songs.sellerUnknown);
+		if (acquisition.length > 0) {
+			if (bought.length === 0) say('song', m.songs.noPrice);
+			say('song', m.songs.season);
+		}
+	}
+	if (instrument) {
+		add('folded', 'prefers', { instrument }, []);
+		claim('prefers', instrument, true);
+		if (instrument.value) say('prefers', m.songs.prefersNote);
+	}
+
 	// Rarely needed.
 	usesAt('folded', ['quest', 'buy']);
 	linksAt('folded', 'uses');
@@ -453,8 +477,10 @@ export function factTitle(key: FactKey, m: Messages): string {
 		sell: m.sell,
 		trade: m.recorded.trade,
 		cooperation: m.recorded.cooperation,
-		classes: m.search.category,
-		named: m.backlinksTitle
+		classes: m.search.categories,
+		named: m.backlinksTitle,
+		song: m.songs.title,
+		prefers: m.songs.prefers
 	};
 	return titles[key] ?? m.unknown;
 }

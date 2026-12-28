@@ -26,11 +26,11 @@ export type SearchContent = ResultPage & {
 };
 
 /** What is searched for: only by categories that there are. `query` null: the text is too long. */
-export async function itemQuery(source: PageSource, { text, categories, method, side, dyed, order, tooLong }: Omit<ReadConditions, 'ignored'>) {
+export async function itemQuery(source: PageSource, { text, categories, method, use, side, dyed, order, tooLong }: Omit<ReadConditions, 'ignored'>) {
 	const known = await source.search.categories();
 	const sides = await source.search.sides();
 	const dyes = await source.search.dyes();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method, ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c)), method, ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
 	return { known, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
 }
 
@@ -49,7 +49,7 @@ export async function readItems(
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.side && !conditions.dyed;
+	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.use && !conditions.side && !conditions.dyed;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	return {
 		kind: 'search',

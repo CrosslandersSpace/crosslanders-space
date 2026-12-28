@@ -3,14 +3,15 @@
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT, searchQuery, SONGS, type Conditions } from '../search-address.ts';
+	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
-	import { ACQUISITION_METHODS } from '../contracts/web.ts';
+	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
 	import GameText from './GameText.svelte';
 	import RecordNarrow from './RecordNarrow.svelte';
 	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
-	let { content, here, page }: { content: SearchContent; here: string; page: PageContext } = $props();
+	let { content, pictures, here, page }: { content: SearchContent; pictures: Record<string, Picture>; here: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const conditions = $derived(content.conditions);
 	const nameOf = (choice: CategoryChoice) => {
@@ -26,16 +27,34 @@
 				.sort((a, b) => (a.word?.text ?? '').localeCompare(b.word?.text ?? '', page.locale))
 		}))
 	);
+	/** What most readers begin with. The other groups are behind "more". */
+	const MAIN: string[] = ['decor_category', 'clothing_part', 'resource_family'] satisfies CategoryChoice['kind'][];
+	const offered = $derived(new Set(groups.flatMap((g) => g.choices.map((c) => c.key))));
+	const isMain = (key: string) => MAIN.includes(key.slice(0, key.indexOf(':')));
+	/** A choice there must not be out of sight. */
+	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c)));
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || conditions.dyed !== undefined || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || content.tooLong
 	);
 	/** Their characters say nothing about how a name is read. */
 	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 
+{#snippet classes(group: (typeof groups)[number])}
+	<label for="search-{group.kind}">{m.search.kinds[group.kind]}</label>
+	<select id="search-{group.kind}" name="category">
+		<option value="">{m.search.noChoice}</option>
+		{#each group.choices as { key, word } (key)}
+			<option value={key} lang={word?.fallback ?? page.locale} selected={conditions.categories.includes(key)}>{word && optionText(word)}</option>
+		{/each}
+	</select>
+{/snippet}
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+<div class="book">
+<div class="panel">
 <p class="links"><a href="{here}{SONGS}">{m.songs.find}</a></p>
 <!-- Made anew for every search: a choice that was taken back must not stay in a field. -->
 {#key searchQuery(conditions)}
@@ -51,23 +70,10 @@
 			aria-describedby={content.tooLong ? 'search-problem' : undefined}
 			aria-invalid={content.tooLong ? 'true' : undefined}
 		/>
-		{#each conditions.categories as category (category)}
+		{#each conditions.categories.filter((key) => !offered.has(key)) as category (category)}
 			<input type="hidden" name="category" value={category} />
 		{/each}
-		{#if groups.length > 0}
-			<label for="search-category">{m.search.category}</label>
-			<select id="search-category" name="category" aria-describedby="search-category-note">
-				<option value="">{m.search.noChoice}</option>
-				{#each groups as group (group.kind)}
-					<optgroup label={m.search.kinds[group.kind]}>
-						{#each group.choices as { key, word } (key)}
-							<option value={key} lang={word?.fallback ?? page.locale}>{word && optionText(word)}</option>
-						{/each}
-					</optgroup>
-				{/each}
-			</select>
-			<p class="note" id="search-category-note">{m.search.categoryNote} {#if same.size > 0}{m.alikeLabels(same.size)}{/if}</p>
-		{/if}
+		{#each groups.filter((g) => MAIN.includes(g.kind)) as group (group.kind)}{@render classes(group)}{/each}
 		<label for="search-method">{m.search.method}</label>
 		<select id="search-method" name="method">
 			<option value="">{m.search.noChoice}</option>
@@ -75,33 +81,45 @@
 				<option value={method} selected={method === conditions.method}>{m.method[method]}</option>
 			{/each}
 		</select>
-		{#if content.sides.length > 0}
-			<label for="search-side">{m.search.side}</label>
-			<select id="search-side" name="side">
-				<option value="">{m.search.noChoice}</option>
-				{#each content.sides as side (side)}
-					<option value={side} selected={side === conditions.side}>{m.systems.surface[side]}</option>
-				{/each}
-			</select>
-		{/if}
-		{#if content.dyes}
-			<label for="search-dye">{m.search.dye}</label>
-			<select id="search-dye" name="dye">
-				<option value="">{m.search.noChoice}</option>
-				<option value="stated" selected={conditions.dyed}>{m.search.dyeStated}</option>
-			</select>
-		{/if}
-		<label for="search-order">{m.search.order}</label>
-		<select id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
-			<option value="">{m.search.orders.usual}</option>
-			<option value="name" selected={conditions.order === 'name'}>{m.search.orders.name}</option>
+		<label for="search-use">{m.uses}</label>
+		<select id="search-use" name="use">
+			<option value="">{m.search.noChoice}</option>
+			{#each USES as use (use)}
+				<option value={use} selected={use === conditions.use}>{m.use[use]}</option>
+			{/each}
 		</select>
-		{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
 		<button type="submit">{m.search.submit}</button>
+		<details open={more}>
+			<summary>{m.search.more}</summary>
+			{#each groups.filter((g) => !MAIN.includes(g.kind)) as group (group.kind)}{@render classes(group)}{/each}
+			{#if same.size > 0}<p class="note">{m.alikeLabels(same.size)}</p>{/if}
+			{#if content.sides.length > 0}
+				<label for="search-side">{m.search.side}</label>
+				<select id="search-side" name="side">
+					<option value="">{m.search.noChoice}</option>
+					{#each content.sides as side (side)}
+						<option value={side} selected={side === conditions.side}>{m.systems.surface[side]}</option>
+					{/each}
+				</select>
+			{/if}
+			{#if content.dyes}
+				<label for="search-dye">{m.search.dye}</label>
+				<select id="search-dye" name="dye">
+					<option value="">{m.search.noChoice}</option>
+					<option value="stated" selected={conditions.dyed}>{m.search.dyeStated}</option>
+				</select>
+			{/if}
+			<label for="search-order">{m.search.order}</label>
+			<select id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
+				<option value="">{m.search.orders.usual}</option>
+				<option value="name" selected={conditions.order === 'name'}>{m.search.orders.name}</option>
+			</select>
+			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
+		</details>
 	</form>
 {/key}
 
-{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed}
+{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use}
 	<h2>{m.search.chosen}</h2>
 	<ul class="links">
 		{#each chosen as c (c.key)}
@@ -118,6 +136,9 @@
 				>
 			</li>
 		{/if}
+		{#if conditions.use}
+			<li><a href={without({ use: undefined })}>{m.search.remove}: {m.uses} – {m.use[conditions.use]}</a></li>
+		{/if}
 		{#if conditions.side}
 			<li>
 				<a href={without({ side: undefined })}
@@ -131,8 +152,10 @@
 	</ul>
 {/if}
 
+</div>
+<div class="found">
 {#snippet results()}
-	<SearchResults {content} own conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	<SearchResults {content} own {pictures} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
 	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
 	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
 {/snippet}
@@ -142,3 +165,32 @@
 	{@render results()}
 {/if}
 {#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
+</div>
+</div>
+
+<style>
+	.book {
+		display: grid;
+		gap: 0 2rem;
+	}
+	.panel,
+	.found {
+		min-width: 0;
+	}
+	details {
+		margin-block-start: 0.25rem;
+	}
+	/* What the reader noted, in one line above the results. */
+	.found :global([data-part='narrow']) {
+		max-width: none;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+	}
+	.found :global([data-part='narrow'] :is(h2, .note)) {
+		grid-column: 1 / -1;
+	}
+	@media (min-width: 60rem) {
+		.book {
+			grid-template-columns: 17rem minmax(0, 1fr);
+		}
+	}
+</style>
