@@ -28,7 +28,7 @@ describe('who speaks in a quest', () => {
 	it('is found on the page of the person, not among the quests they give', async () => {
 		const { body } = await openPage('/en/guide/people/3');
 		const hrefs = (title: string) => below(body, title)!.flatMap((e) => elements(e, 'a')).map((a) => a.attributes.href);
-		expect(hrefs(en.people.speaksIn)).toEqual(['/en/guide/tasks/4', '/en/guide/quests/85']);
+		expect(hrefs(en.people.speaksIn)).toEqual(['/en/guide/tasks/4', '/en/dialogue/4', '/en/guide/quests/85']);
 		expect(hrefs(en.givenQuests)).not.toContain('/en/guide/quests/85');
 	});
 	it('that no language names is called so with the number, and one with a withheld name is not linked', async () => {
