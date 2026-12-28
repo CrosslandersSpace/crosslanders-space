@@ -111,6 +111,18 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
+	it('is not wider than a phone because of a long name in a choice', { timeout: PATIENCE }, async () => {
+		const { bytes, box } = model([{ least: [-0.5, 0, 0], most: [0.5, 1, 0.5], material: 0, colour: 0 }], [strip([[90, 150, 80]])]);
+		const name = 'A dye with a name that is a good deal longer than a phone is wide';
+		const shown: Shown = { id: '2', name: 'Block', models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['7'] }], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 7: { name, path: '/invented/blue', pattern: null, accent: false } }, person: null };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		expect(await tab.run(`document.querySelector('[data-part=places] select').textContent`)).toContain(name);
+		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+		await tab.close();
+	});
+
 	it('can be closed and opened again', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/ja/items/2');
 		await show(tab);
