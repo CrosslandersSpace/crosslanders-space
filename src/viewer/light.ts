@@ -104,11 +104,11 @@ float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal
 	if (night > 0.0) {
 		vec3 pool = lampColour * lampHere(normal);
 		float most = max(max(pool.r, pool.g), pool.b);
-		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.72, 0.68, 0.66), 1.0)).rgb, min(most, 1.0) * 0.8);
-		return;
-	}
+		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.48, 0.42, 0.39), 1.0)).rgb, min(most, 1.0) * 0.8);
+	} else {
 	float dark = 0.34 * (1.0 - smoothstep(0.1, 0.9, light.x)) + 0.4 * smoothstep(0.18, 0.95, 1.0 - light.y);
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, dark);
+	}
 #else
 	vec3 shown = inSun(diffuseColor.rgb);
 	if (metalnessFactor > 0.0) {

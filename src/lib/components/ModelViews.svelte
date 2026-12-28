@@ -9,7 +9,7 @@
 
 <div class="steps" role="group" aria-label={t.sizes} data-part="views">
 	<button type="button" data-size="near" aria-pressed="true" hidden={views.same === null}>{t.near}</button>
-	<button type="button" data-size="same" aria-pressed="false" hidden={views.same === null}>{views.same ?? ''}</button>
+	<button type="button" data-size="same" aria-pressed="false" hidden={views.same === null}>{views.same ?? t.sizes}</button>
 	<button type="button" data-part="cells" aria-pressed="true" hidden={!views.cells}>{t.showCells}</button>
 	<button type="button" data-part="dark" data-lamp={views.lamp ?? ''} aria-pressed="false" hidden={!views.lamp}>{t.dark}</button>
 	<button type="button" data-part="lamp" aria-pressed="true" hidden>{t.lamp}</button>

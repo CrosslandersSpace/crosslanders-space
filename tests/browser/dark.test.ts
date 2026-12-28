@@ -101,9 +101,10 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		// The ground beside the block, on the side of the camera and to the right.
 		for (const [x, z] of [[0.56, 0], [0.62, 0.1], [0, 0.56], [0.1, 0.62]] as const) {
 			const [px, py] = on(x, 0, z);
+			expect(px).toBeLessThan(picture.width);
 			const part = (x * x + z * z + 0.36) / 2.25;
 			const much = 0.8 * 0.9 * (1 - part) ** 2;
-			const wanted = [0.72, 0.68, 0.66].map((c, i) => c * 255 * much + ROOM[i]! * (1 - much));
+			const wanted = [0.48, 0.42, 0.39].map((c, i) => c * 255 * much + ROOM[i]! * (1 - much));
 			const here = rgb(picture, Math.floor(px), Math.floor(py));
 			for (const [i, c] of here.entries()) expect(Math.abs(c - wanted[i]!), `at ${x}, ${z}: ${here} instead of ${wanted}`).toBeLessThan(5);
 		}
