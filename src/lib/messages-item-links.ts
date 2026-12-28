@@ -1,4 +1,5 @@
 import type { LinkKind } from './contracts/item-links.ts';
+import { statesEn, statesJa } from './messages-states.ts';
 
 type Kinds = Record<LinkKind, string>;
 /** Interface texts about where an item comes from and what it is for, beyond the lists. Our own words. */
@@ -13,6 +14,7 @@ export const itemLinksEn = {
 		collect_for: 'Handing it in gives',
 		dyes: 'As a dye',
 		needed_by: 'Needed for',
+		own_colour: 'Gives its own color as a dye',
 		unlocks: 'Has to be unlocked before these can be used',
 		dye_of_station: 'Dye of these places',
 		step_of_tool: 'Enhancement of this tool',
@@ -33,6 +35,7 @@ export const itemLinksEn = {
 	oneKind: (n: number) => `One kind of item that meets a condition. ${n === 1 ? '1 item on this site meets it' : `${n} items on this site meet it`}.`,
 	oneKindNote: 'The game files do not say which kind it is.',
 	oneOf: 'One of',
+	ownColourNote: `The item and its dye are one entry here. Dye stations list the color only for a player who has the item (${statesEn.program}). It was not checked in the game.`,
 	songNote: 'What a player gets when a thing plays or joins in is not confirmed.',
 	/** Of one ID, such as a thing in several sizes. */
 	severalSettings: 'The game files have several settings for this item. Not every line belongs to each of them.',
@@ -53,6 +56,7 @@ export const itemLinksJa: typeof itemLinksEn = {
 		collect_for: '引き渡しで得られるもの',
 		dyes: '染料としての用途',
 		needed_by: '必要とするもの',
+		own_colour: 'このアイテムの色を染料として解放',
 		unlocks: '先にこれの解放が必要なもの',
 		dye_of_station: '染料として使う場所',
 		step_of_tool: 'これで強化する道具',
@@ -71,6 +75,7 @@ export const itemLinksJa: typeof itemLinksEn = {
 	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
 	severalSettings: 'このアイテムにはゲームデータ上の設定が複数あります。すべての行がそれぞれの設定に当てはまるとは限りません。',
 	oneOf: '次のうちのひとつ',
+	ownColourNote: `このサイトでは、アイテムとその染料は同じ項目です。染色できる場所の一覧にこの色が出るのは、このアイテムを持つプレイヤーだけです(${statesJa.program})。ゲーム内では確かめていません。`,
 	songNote: '演奏によってプレイヤーが何を得られるかは未確認です。',
 	field: 'リサイクル、引き渡し、染料としての用途、これを必要とするもの',
 	stations: '制作できる可能性がある場所',

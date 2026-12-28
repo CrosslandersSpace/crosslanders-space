@@ -112,5 +112,5 @@ export function projectDetails(resolver: Resolver, words: (key: string) => Label
 			})
 		};
 	};
-	return { dye, giftXp, stateTexts, quest };
+	return { dye, conditions, giftXp, stateTexts, quest };
 }

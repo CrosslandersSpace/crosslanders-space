@@ -236,6 +236,25 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const own = e?.type === 'item' ? e.systems?.[system] : undefined;
 				return own === undefined ? [] : [{ id, systems: { [system]: own } as ItemSystems }];
 			}),
+		goods: async (ids, rows) =>
+			ids.flatMap((id) => {
+				const e = entityOf({ type: 'item', id });
+				if (e?.type !== 'item') return [];
+				const first = <T>(all: T[]) => ({ total: all.length, rows: all.slice(0, rows) });
+				const paid = (condition: boolean) =>
+					first(
+						e.uses
+							.filter((u) => u.use === 'buy' && (u.match === 'tags') === condition)
+							.map(({ target, merchant, quantity, purchaseQuantity }) => ({ target, merchant, quantity, purchaseQuantity }))
+					);
+				return {
+					id,
+					buy: first(e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs }) => ({ via, quantity, costs }))),
+					sell: e.sell,
+					exchange: paid(false),
+					exchange_condition: paid(true)
+				};
+			}),
 		sales: async (ids) =>
 			ids.flatMap((id) => {
 				const e = entityOf({ type: 'item', id });

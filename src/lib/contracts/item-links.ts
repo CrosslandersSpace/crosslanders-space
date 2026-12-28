@@ -26,7 +26,9 @@ export const USE_LINK_KINDS = [
 	/** The thing plays the song or joins in. Whether a player gets something from that is not said. */
 	'song_for'
 ] as const;
-export type LinkKind = (typeof SOURCE_KINDS)[number] | (typeof USE_LINK_KINDS)[number];
+/** The item unlocks the dye that has the same ID, so there is no other page to lead to. No kind of the export: there it is `unlocks` with the ID of the record. */
+export const OWN_COLOUR = 'own_colour' as const;
+export type LinkKind = (typeof SOURCE_KINDS)[number] | (typeof USE_LINK_KINDS)[number] | typeof OWN_COLOUR;
 /** What these mean is known only from a pattern, or it says less than it seems: never confirmed. */
 export const ONLY_CANDIDATES: readonly LinkKind[] = ['shop_section', 'dye_of_station'];
 

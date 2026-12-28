@@ -9,6 +9,7 @@ import { NAMED_AS, type EntityRef, type Slot, type Tags, type Target, type WebEn
  * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
  * `festival_quest`: as the festival that it is likely for;
  * `quest_counterpart`: as what an objective is done with; `quest_handed_out`: as what an objective may hand out;
+ * `unlock`: as what can be used only when that item is unlocked;
  * `narrative_transition`: as where the story goes on; `unknown_relation`: in a way that the site has no words for.
  * A name that is alike is never a reason.
  */
@@ -22,6 +23,7 @@ export const REFERENCE_KINDS = [
 	'recipe',
 	'building',
 	'default_dye',
+	'unlock',
 	'recipe_unlock',
 	'offering',
 	'harvest',
@@ -111,6 +113,8 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			for (const { kind, target } of e.relations ?? [])
 				add(kind === 'unknown' ? 'unknown_relation' : kind, target, ['quest']);
 		} else if (e.type === 'item') {
+			for (const links of e.moreUses ?? [])
+				claimed(links, (all) => all.map((l) => (l.kind === 'unlocks' ? l.target : null)), (t, state) => add('unlock', t, ['item'], { state }));
 			for (const o of e.systems?.offering ?? [])
 				claimed(o.recipients, (v) => v.recipients, (t, state) => add('offering', t, ['character'], { state }));
 			for (const { materials } of e.systems?.building ?? [])
