@@ -270,6 +270,15 @@
 		flex-wrap: wrap;
 		gap: 0.5rem;
 	}
+	.kinds li {
+		margin: 0;
+	}
+	/* All of them in few rows. */
+	@media (max-width: 30rem) {
+		.kinds small {
+			display: none;
+		}
+	}
 	.kinds a {
 		display: flex;
 		align-items: center;

@@ -52,7 +52,7 @@
 {#snippet piece(p: Piece, fact: Fact)}
 	{#if p.kind === 'offer'}
 		<span class="offer">
-			{#if p.offer.via.state === 'resolved' || !isKnown(p.offer)}<TargetLink target={p.offer.via} {page} />{/if}
+			{#if p.offer.via.state === 'resolved' || !isKnown(p.offer)}<span><TargetLink target={p.offer.via} {page} /></span>{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
 			{#if p.offer.quantity.state === 'given' ? p.offer.quantity.value !== 1 : !fact.mark}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
 			{#each p.offer.costs ?? [] as s, i (i)}{@render slot(s)}{/each}
@@ -61,11 +61,11 @@
 	{:else if p.kind === 'thing'}
 		<span class="thing">{#if p.preference}{m.preference[p.preference]}: {/if}<TargetLink target={p.target} {page} />{#if p.quantity} <b><Digits text={quantityText(p.quantity, m)} {page} /></b>{/if}</span>
 	{:else if p.kind === 'label'}<GameText word={page.labelOf(p.label)} {page} />
-	{:else if p.kind === 'more'}<a class="more" href="#{allOf(fact)}-all">{pieceText(p, page)}</a>
+	{:else if p.kind === 'more'}<span><a class="more" href="#{allOf(fact)}-all">{pieceText(p, page)}</a></span>
 	{:else}<span><Digits text={pieceText(p, page)} {page} /></span>{/if}
 {/snippet}
 {#snippet mark(fact: Fact)}
-	{#if fact.mark}<a class="mark" href="#{allOf(fact)}-all">{m.systems.mark[fact.mark.state]}</a>{/if}
+	{#if fact.mark}<span><a class="mark" href="#{allOf(fact)}-all">{m.systems.mark[fact.mark.state]}</a></span>{/if}
 {/snippet}
 {#snippet row(fact: Fact)}
 	<div class="row">
@@ -207,6 +207,10 @@
 		font-size: 0.8125rem;
 		font-weight: normal;
 		color: var(--quiet);
+	}
+	/* A larger target, without moving the lines apart. */
+	:is(.facts, .kind) :global(a) {
+		padding-block: 0.4rem;
 	}
 	.mark {
 		font-size: 0.8125rem;

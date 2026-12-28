@@ -46,7 +46,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		for (const { url, method, body } of tab.sent.filter((s) => !s.url.startsWith('data:') && !s.url.startsWith('blob:'))) {
 			expect([method, body]).toEqual(['GET', undefined]);
 			expect(url.startsWith(origin) ? url.slice(origin.length) : url).toMatch(
-				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names|found))?$|^\/(en|ja|de)\/found\?(q=[\w%]+|category=rarity%3Asample-grade)$|^\/(en|ja|de)\/items(\/\d+)?\?(q=[\w%]+(&category=)?(&method=)?(&dye=)?(&order=)?|category=rarity%3Asample-grade|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
+				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names|found))?$|^\/(en|ja|de)\/found\?(q=[\w%]+|category=rarity%3Asample-grade)$|^\/(en|ja|de)\/items(\/\d+)?\?(q=[\w%]+(&(category|method|kind|use|side|dye|order)=)*|category=rarity%3Asample-grade|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
 			);
 		}
 	};
@@ -161,7 +161,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await ready(tab);
 		const boxes = `[...document.querySelectorAll('.own .choice')].filter((e) => e.checkVisibility()).length`;
 		expect(await tab.run(boxes)).toBe(0);
-		await click(tab, '[data-records] summary');
+		await click(tab, '[data-records="list"] summary');
 		const items = await tab.run<number>(`document.querySelectorAll('[data-record]').length`);
 		await tab.until(`${boxes} === ${items}`);
 		expect(items).toBeGreaterThan(1);

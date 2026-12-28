@@ -89,7 +89,7 @@ export const itemJa: typeof itemEn = {
 		material: '素材',
 		food: '食べ物',
 		tool: '道具',
-		gift: '贈り物・お供え',
+		gift: 'ギフト・お供え',
 		song: '曲',
 		emote: 'エモート',
 		travel: '乗り物・グライダー',

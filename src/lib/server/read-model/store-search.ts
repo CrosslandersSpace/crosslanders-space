@@ -62,7 +62,7 @@ select (select id::text from published) as release,
 					from jsonb_array_elements(e.payload -> 'classification') c (value) where c.value #> '{label,label}' is not null
 				) as labels
 				from game.entity e
-				where e.${OF_RELEASE} and e.entity_type = 'item' and e.payload ? 'kind' and (select id::text from published) is distinct from $1::text
+				where e.${OF_RELEASE} and e.entity_type = 'item' and e.payload ? 'kind' and not e.name_withheld and (select id::text from published) is distinct from $1::text
 			) s group by 1, 2
 		) k
 	) as kinds,

@@ -42,7 +42,7 @@ export type Category = {
 };
 /** `id`: the lowest of the items that have it. */
 export type UsedCategory = Omit<Category, 'key'> & { id: string };
-/** How many items of a kind there are, and how many of them have each category, by its key. */
+/** How many items of a kind can be found, and how many of them have each category, by its key. */
 export type KindCount = { kind: ItemKind; total: number; categories: Record<string, number> };
 /** `labels`: `<kind>|<label>` of the categories of `count` items. `keys`: of `categoriesOf`. */
 export function countKinds(items: Iterable<{ kind: ItemKind; labels: string[]; count: number }>, keys: Map<string, string>): KindCount[] {
@@ -251,7 +251,7 @@ export function createNameSearch(
 	};
 
 	const kinds = countKinds(
-		projection.entities.flatMap((e) => (e.type === 'item' && e.kind ? { kind: e.kind, labels: e.classification.flatMap(({ kind, label }) => ('label' in label ? `${kind}|${label.label}` : [])), count: 1 } : [])),
+		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.flatMap(({ kind, label }) => ('label' in label ? `${kind}|${label.label}` : [])), count: 1 } : [])),
 		keys
 	);
 	const find = ({ text, types, categories: wanted, method, kind, use, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
