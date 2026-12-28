@@ -13,7 +13,7 @@
 	const gaps = $derived(facts.differs.filter((d) => d !== 'surface_marks'));
 	const words = $derived({
 		...Object.fromEntries((['item', 'accent', 'part-0'] as const).map((p) => [p, t.place(p)])),
-		poses: t.pose, pose: t.poseNumber, 'pose-stand': t.stand, 'pose-walk': t.walk, 'pose-open': t.open_arms, 'pose-hip': t.hip, 'pose-peace': t.peace, 'pose-sit': t.sit, skin: t.skin
+		poses: t.pose, pose: t.poseNumber, 'pose-stand': t.stand, 'pose-walk': t.walk, 'pose-open': t.open_arms, 'pose-hip': t.hip, 'pose-peace': t.peace, 'pose-sit': t.sit, skin: t.skin, tone: t.tone
 	});
 	const steps = $derived([
 		{ step: 'left', text: t.left },

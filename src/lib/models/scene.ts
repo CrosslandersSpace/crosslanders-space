@@ -9,7 +9,7 @@ export type Person = {
 	/** The pose that all clothing is made in. It is not offered. */
 	rest: string;
 	poses: { id: string; path: string }[];
-	skins: { id: string; name: string; rgb: Point }[];
+	skins: { id: string; rgb: Point }[];
 	/** For the parts where nothing is worn, the better ones first. */
 	fills: Model[];
 };
@@ -44,11 +44,11 @@ export const turned = (look: Look, { turn = 0, lift = 0, near = 1 }: { turn?: nu
 	near: between(look.near * near, NEAR)
 });
 
-/** For an address: `2.0:item.1:accent.1~30,18,1`, and of a person `~stand.7`. Only what this site gives out itself is read back. */
+/** For an address: `2.0:item.1:accent.1~30,18,1`, and of a person `~stand.skin-1`. Only what this site gives out itself is read back. */
 export const writeLook = ({ things, turn, lift, near, person }: Look): string =>
 	`${things.map((t) => [`${t.id}.${t.model}`, ...Object.entries(t.dyes).map(([place, dye]) => `${place}.${dye}`)].join(':')).join('_')}~${[turn, lift, near].map((n) => Math.round(n * 100) / 100).join(',')}${person ? `~${person.pose}${person.skin ? `.${person.skin}` : ''}` : ''}`;
 export function readLook(text: string): Look | null {
-	const [, things, view, pose, skin] = /^([\w.:-]+)~(-?[\d.]+,-?[\d.]+,[\d.]+)(?:~([a-z0-9_-]{1,40})(?:\.(\d+))?)?$/.exec(text) ?? [];
+	const [, things, view, pose, skin] = /^([\w.:-]+)~(-?[\d.]+,-?[\d.]+,[\d.]+)(?:~([a-z0-9_-]{1,40})(?:\.([a-z0-9_-]{1,40}))?)?$/.exec(text) ?? [];
 	if (!things || !view) return null;
 	const [turn, lift, near] = view.split(',').map(Number) as [number, number, number];
 	const read = things.split('_').map((thing) => {

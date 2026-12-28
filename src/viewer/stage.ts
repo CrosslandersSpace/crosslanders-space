@@ -6,8 +6,8 @@ import type { Look, Shown } from '../lib/models/scene.ts';
 type Loaded = { group: Group; materials: Map<number, { material: MeshStandardMaterial; own: Texture | null; colour: Color }> };
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
-/** Always the same for a person, so that the view does not jump when something else is worn. Metres. */
-const PERSON = new Box3(new Vector3(-0.45, 0, -0.35), new Vector3(0.45, 1.95, 0.35));
+/** Around the joints of a person, for body, hair and hats. Metres. */
+const AROUND = 0.2;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
 /**
@@ -130,12 +130,15 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => Shown
 			bounds.makeEmpty();
 			if (who) {
 				scene.add(who.root);
-				bounds.copy(PERSON);
 				stands?.traverse((node) => {
 					const bone = who.skeleton.bones[jointOf(node) ?? -1];
 					bone?.position.copy(node.position);
 					bone?.quaternion.copy(node.quaternion);
 				});
+				// By the joints alone, so that the view does not jump when something else is worn.
+				who.root.updateMatrixWorld(true);
+				for (const bone of who.skeleton.bones) bounds.expandByPoint(bone.getWorldPosition(new Vector3()));
+				bounds.expandByScalar(AROUND);
 			}
 			const tone = person?.skins.find((s) => s.id === look.person!.skin)?.rgb;
 			for (const { file, thing, colours } of all) {

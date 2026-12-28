@@ -134,7 +134,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			person: {
 				rest: '/invented/rest',
 				poses: ['stand', 'walk'].map((id) => ({ id, path: `/invented/${id}` })),
-				skins: [{ id: '9', name: 'Dark', rgb: [0.1, 0.03, 0.02] }],
+				skins: [{ id: 'skin-1', rgb: [0.1, 0.03, 0.02] }],
 				fills: [{ ...file('/invented/head', 0), ...rest, covers: ['head'] }]
 			}
 		};
@@ -153,7 +153,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		};
 		const standing = await seen(tab);
 		const walking = await choose('pose', 'walk', (now) => now !== standing);
-		await choose('skin', '9', (now) => now !== walking);
+		await choose('skin', 'skin-1', (now) => now !== walking);
 		await choose('skin', '', (now) => now === walking);
 		await choose('pose', 'stand', (now) => now === standing);
 		expect(tab.complaints).toEqual([]);

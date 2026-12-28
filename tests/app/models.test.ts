@@ -27,11 +27,11 @@ describe('the line of a file', () => {
 	});
 	it('of a person is known too: poses, colours of skin, and what is worn', () => {
 		const pose = { about: { type: 'avatar', id: 'stand' }, use: 'pose', file: FILE, media: 'model/gltf-binary', bytes: 9 };
-		const skin = { about: { type: 'item', id: '9' }, use: 'skin', rgb: [0.5, 0.4, 0.3] };
+		const skin = { about: { type: 'avatar', id: 'skin-1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] };
 		expect([pose, skin, { ...line, slot: 'hat', covers: ['hair'], covers_state: 'inferred', skin: null }].map(problemOfLine)).toEqual([null, null, null]);
-		expect([{ ...pose, media: 'image/png' }, { ...skin, rgb: [2, 0, 0] }, { ...line, covers: 'hair' }].map(problemOfLine)).toEqual(['media', 'rgb', 'covers']);
-		const { index } = indexOf([pose, skin] as never, () => []);
-		expect([index.poses, index.skins]).toEqual([[{ id: 'stand', file: FILE, bytes: 9 }], [{ id: '9', rgb: [0.5, 0.4, 0.3] }]]);
+		expect([{ ...pose, media: 'image/png' }, { ...skin, rgb: [2, 0, 0] }, { ...skin, about: line.about }, { ...line, covers: 'hair' }].map(problemOfLine)).toEqual(['media', 'rgb', 'about', 'covers']);
+		const { index } = indexOf([pose, skin] as never, () => null);
+		expect([index.poses, index.skins]).toEqual([[{ id: 'stand', file: FILE, bytes: 9 }], [{ id: 'skin-1', rgb: [0.5, 0.4, 0.3] }]]);
 	});
 	it.each<[string, object]>([
 		['use', { use: 'font' }],
@@ -137,8 +137,8 @@ describe('the view as one value', () => {
 	it('goes into an address and back', () => {
 		expect(writeLook(look)).toBe('2.0:item.1:part-3.7_9.1~30,18,1');
 		expect(readLook(writeLook(look))).toEqual(look);
-		const person: Look = { ...look, person: { pose: 'stand', skin: '7' } };
-		expect(writeLook(person)).toBe(`${writeLook(look)}~stand.7`);
+		const person: Look = { ...look, person: { pose: 'stand', skin: 'skin-7' } };
+		expect(writeLook(person)).toBe(`${writeLook(look)}~stand.skin-7`);
 		expect([readLook(writeLook(person)), readLook(`${writeLook(look)}~stand`)?.person]).toEqual([person, { pose: 'stand', skin: null }]);
 	});
 	it.each(['', '2.0', '2.0~a,b,c', '2.0:hat.1~1,2,3', 'x.0~1,2,3', '2.0~1.2.3,4,5'])('refuses %j', (text) => expect(readLook(text)).toBeNull());
@@ -156,11 +156,11 @@ describe('something that is worn', () => {
 		pose('rest', REST),
 		pose('walk', 'ba'.repeat(32)),
 		pose('stand'),
-		{ about: { type: 'item', id: '1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] },
+		{ about: { type: 'avatar', id: 'skin-1' }, use: 'skin', rgb: [0.5, 0.4, 0.3] },
 		worn('item', '2', ['torso', 'legs'], { skin: 1 }),
 		worn('item', '71', ['torso'], { default: true }),
 		worn('item', '72', ['feet'], { default: true }),
-		worn('item', '73', ['head'], { slot: 'head' }),
+		worn('avatar', '73', ['head'], { slot: 'head' }),
 		worn('avatar', '74', ['legs'])
 	];
 	const source = (all: object[]): AssetSource => ({ sample: true, index: async () => indexOf(all as never, () => []).index, file: async () => null });
@@ -169,11 +169,11 @@ describe('something that is worn', () => {
 		const shown = (await shownOf(all))!;
 		return filesOf({ things: [{ id: '2', model: 0, dyes: {} }], ...START, person: { pose: 'stand', skin: null }, ...look }, () => shown).map((f) => f.file.path.replace(/^.*\/0*|\.glb$/g, ''));
 	};
-	it('is shown on a figure, standing first, with the names of the colours of skin', async () => {
+	it('is shown on a figure, standing first', async () => {
 		const { person } = (await shownOf(lines))!;
 		expect(person!.poses.map((p) => p.id)).toEqual(['stand', 'walk']);
 		expect(person!.rest).toContain(REST);
-		expect(person!.skins).toEqual([{ id: '1', name: expect.not.stringMatching(/^#/), rgb: [0.5, 0.4, 0.3] }]);
+		expect(person!.skins).toEqual([{ id: 'skin-1', rgb: [0.5, 0.4, 0.3] }]);
 	});
 	it('comes with something for the parts that it leaves, and never twice for one', async () => {
 		expect(await seen(lines)).toEqual(['2', '73', '72']);

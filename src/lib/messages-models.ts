@@ -39,6 +39,7 @@ export const modelsEn = {
 	peace: 'Peace sign',
 	sit: 'Sitting',
 	skin: 'Skin tone',
+	tone: 'Tone 0',
 	accent: 'Many of these dyes have a second color in the game. It is not shown here.',
 	dyeNote: 'The dyes that meet the condition in the game files. This was not tried in the game.',
 	/** Once for all of them, instead of a warning for each thing. */
@@ -95,6 +96,7 @@ export const modelsJa: ModelMessages = {
 	peace: 'ピースサイン',
 	sit: '座る',
 	skin: '肌の色',
+	tone: '色0',
 	accent: 'この中の染料の多くは、ゲーム内では2つ目の色を持っています。ここでは表示していません。',
 	dyeNote: 'ゲームファイル上の条件に合う染料です。ゲーム内で試したものではありません。',
 	note: 'このサイトのためにゲームファイルから作ったモデルです。質感・光・動きはゲーム内と異なることがあります。',

@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { indexOf, isBody, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
+import { indexOf, isOfFigure, placeOfFile, problemOfLine, type AssetIndex, type AnyLine, type Media } from '../../src/lib/contracts/assets.ts';
 import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
 import { labelsOfDye } from '../../src/lib/models/labels.ts';
 
@@ -62,7 +62,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
 		if (line.use === 'skin' || line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) return [];
-		if (line.use !== 'pose' && !isBody(line) && there(line.about) === null) return [];
+		if (!isOfFigure(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
 		return [{ line, directory }, ...(more ? [{ line: { ...more, media: line.media }, directory }] : [])];
 	});

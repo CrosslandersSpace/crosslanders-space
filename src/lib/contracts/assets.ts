@@ -46,10 +46,12 @@ export type ModelLine = File & {
 };
 /** Why a thing has no model. */
 export type NoModelLine = { about: EntityRef; use: 'no_model'; reason: string };
+/** A part of the figure that wears things: no thing of the release, without a name and a page. */
+type OfFigure = { type: 'avatar'; id: string };
 /** The joints of a person in one pose. `about.id` names it. */
-export type PoseLine = Omit<File, 'about'> & { about: { type: 'avatar'; id: string }; use: 'pose'; media: 'model/gltf-binary' };
+export type PoseLine = Omit<File, 'about'> & { about: OfFigure; use: 'pose'; media: 'model/gltf-binary' };
 /** A colour of skin, linear. It has no file. */
-export type SkinLine = { about: EntityRef; use: 'skin'; rgb: Point };
+export type SkinLine = { about: OfFigure; use: 'skin'; rgb: Point };
 export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; height: number;
 	pattern?: { file: string; bytes: number };
 	/** It has a second colour, which is not in the strip. */
@@ -58,11 +60,11 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
 /** A layer for the face, in the place of `ModelLine.marking`. */
-export type MarkingLine = File & { use: 'marking'; media: 'image/png'; width: number; height: number };
-export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine | MarkingLine;
+export type MarkingLine = Omit<File, 'about'> & { about: OfFigure; use: 'marking'; media: 'image/png'; width: number; height: number };
+export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine;
 export type AnyLine = AssetLine | AvatarLine | NoModelLine | BodyLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
-export type AvatarLine = PoseLine | SkinLine;
+export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
 const ENDINGS = { 'model/gltf-binary': 'glb', 'image/png': 'png', 'image/webp': 'webp', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' } as const satisfies Record<AssetLine['media'], string>;
 export type Media = keyof typeof ENDINGS;
@@ -70,8 +72,7 @@ const MEDIA: Record<AssetLine['use'], readonly Media[]> = {
 	model: ['model/gltf-binary'],
 	dye: ['image/png'],
 	audio: ['audio/mpeg', 'audio/mp4', 'audio/ogg'],
-	picture: ['image/webp', 'image/png'],
-	marking: ['image/png']
+	picture: ['image/webp', 'image/png']
 };
 
 /** `3f/3f…e1.glb`, in the folder of the makers, in every store and in the address. */
@@ -88,12 +89,12 @@ const isCount = (value: unknown, most = 2 ** 31): value is number => Number.isSa
 const isPoint = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
 type Raw = Record<string, unknown>;
 
-export type BodyLine = Omit<ModelLine, 'about'> & { about: { type: 'avatar'; id: string } };
-export const isBody = (line: AnyLine): line is BodyLine => line.use === 'model' && line.about.type === 'avatar';
+export type BodyLine = Omit<ModelLine, 'about'> & { about: OfFigure };
+export const isOfFigure = (line: AnyLine): line is AvatarLine | BodyLine => line.about.type === 'avatar';
 function problemOfAvatar(l: Raw, about: Raw): string | null {
-	if (l.use === 'skin') return about.type !== 'item' || typeof about.id !== 'string' ? 'about' : isPoint(l.rgb) && (l.rgb as Point).every((n) => n >= 0 && n <= 1) ? null : 'rgb';
 	if (about.type !== 'avatar' || !/^[a-z0-9_-]{1,40}$/.test(String(about.id))) return 'about';
-	return l.media !== 'model/gltf-binary' ? 'media' : typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file) ? 'file' : isCount(l.bytes, 25 * 1024 * 1024) ? null : 'bytes';
+	if (l.use === 'skin') return isPoint(l.rgb) && (l.rgb as Point).every((n) => n >= 0 && n <= 1) ? null : 'rgb';
+	return l.media !== (l.use === 'pose' ? 'model/gltf-binary' : 'image/png') ? 'media' : isFile(l) ? null : 'file';
 }
 
 const isMaterial = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -105,7 +106,7 @@ export function problemOfLine(line: unknown): string | null {
 	const l = (line ?? {}) as Raw;
 	const about = (l.about ?? {}) as Raw;
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
-	if (l.use === 'pose' || l.use === 'skin') return problemOfAvatar(l, about);
+	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
@@ -143,7 +144,7 @@ export type AssetIndex = {
 	poses: { id: string; file: string; bytes: number }[];
 	skins: { id: string; rgb: Point }[];
 	markings: { id: string; file: string }[];
-	/** Worn where nothing else is, the better ones first: what everybody has at the start, the bare body, a head. */
+	/** Worn where nothing else is, the better ones first: what everybody has at the start, the bare body, heads. */
 	fills: (ModelLine | BodyLine)[];
 };
 export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [], markings: [], fills: [] };
@@ -152,29 +153,31 @@ export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, dye
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
 	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, dyes: [], poses: [], skins: [], markings: [], fills: [] };
 	const bodies: BodyLine[] = [];
-	const heads: ModelLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
-		if (line.use === 'pose') index.poses.push({ id: line.about.id, file: line.file, bytes: line.bytes });
-		else if (isBody(line)) bodies.push(line);
-		if (line.use === 'pose' || line.use === 'no_model' || isBody(line) || (line.use === 'model' && line.state === 'unfinished')) continue;
+		if (line.use === 'no_model' || (line.use === 'model' && line.state === 'unfinished')) continue;
+		// A word of the makers. The pages go by what it covers.
+		if (line.use === 'model') delete line.slot;
+		if (isOfFigure(line)) {
+			const { id } = line.about;
+			if (line.use === 'pose') index.poses.push({ id, file: line.file, bytes: line.bytes });
+			else if (line.use === 'skin') index.skins.push({ id, rgb: line.rgb });
+			else if (line.use === 'marking') index.markings.push({ id, file: line.file });
+			else bodies.push(line);
+			continue;
+		}
 		const labels = labelsOf(line.about);
 		const key = `${line.about.type}|${line.about.id}`;
 		if (!labels) leftOut++;
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false });
-		else if (line.use === 'skin') index.skins.push({ id: line.about.id, rgb: line.rgb });
-		else if (line.use === 'marking') index.markings.push({ id: line.about.id, file: line.file });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);
-			else if (line.covers?.includes('head')) heads.push(line);
-			// A word of the makers. The pages go by what it covers.
-			delete line.slot;
 			(index.models[key] ??= []).push(line);
 		}
 		else if (line.use === 'audio') (index.sounds[key] ??= []).push(line);
 		else (index.pictures[key] ??= []).push(line);
 	}
 	for (const forms of Object.values(index.models)) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));
-	index.fills.push(...bodies, ...heads.slice(0, 1));
+	index.fills.push(...bodies);
 	return { index, leftOut };
 }

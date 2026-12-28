@@ -142,7 +142,7 @@ async function open(place: HTMLElement): Promise<void> {
 			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
 			part('figure').replaceChildren(
 				choice('pose', words.poses!, poses, (pose) => ({ ...look, person: { ...look.person!, pose } })),
-				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s) => new Option(s.name, s.id))], (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
+				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
 			);
 		}
 		part('close').addEventListener(
