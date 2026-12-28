@@ -38,7 +38,11 @@ Nothing in the last column holds up internal work. The gaps for a publication ar
 | Owner | Approval of a formal export, and of its release; a store and a deployment; the address, where failures are recorded and who sees them; limits for times and sizes, and for what one caller may ask |
 | Owner | Words and design: the header still says “Internal development shell”, every page asks search engines not to list it, the start page leads to views without content, the footer has no contact address and no date |
 | Real service | Everything named under “Not checked” in the README: the hosted database and its pooler, TLS to it, Hyperdrive, Workers KV, the rate limits of Cloudflare, many visitors at once |
+| Owner | A paid plan of Cloudflare Workers: nearly every page with game data needs more CPU time than the free one allows (README, “The limits of Cloudflare Workers”) |
+| Owner | The words of the site in the other 11 languages: they show English and say so |
 | Person | A screen reader, and Safari on a phone. The tests hold names, order, focus and contrast in Chrome or Edge only |
+
+The ways over several pages of the screen specification (F01, F02, F03 and F07) are walked by their links in `tests/app/journeys.test.ts`, as far as the pages exist; F04 in `tests/browser/records.test.ts`, F08 in `tests/integration/pages.test.ts`, F09 in `tests/browser/reading.test.ts`. F05 and F06 need the mood board, the gallery and the community.
 
 What a visitor meets first was looked at on the built site with the newer export, at the width of a phone, in Japanese and English and with the keyboard: start page, search, wrong addresses, a withdrawn record, views without content, and a store that is empty, silent or gone. No page is wider than the screen. A page that is not there leads to its list or home, and a search without an answer keeps its words (`tests/app/lost.test.ts`). Left for a decision, because it changes what counts as the same name: a search does not find a katakana name by hiragana, nor anything by a word with a typing error.
 

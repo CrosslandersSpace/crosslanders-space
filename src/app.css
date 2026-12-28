@@ -299,6 +299,14 @@ nav ul.tags {
 .drawing svg {
 	display: block;
 }
+/* The whole drawing at once, or larger than it is. */
+.size:has([value='fit']:checked) + .drawing svg {
+	width: 100%;
+	height: auto;
+}
+.size:has([value='large']:checked) + .drawing svg {
+	zoom: 1.5;
+}
 svg text {
 	font-size: 14px;
 	fill: var(--text);
@@ -383,7 +391,8 @@ article li {
 .records {
 	padding-block-end: 0.25rem;
 }
-.records fieldset {
+.records fieldset,
+.size {
 	border: 1px solid var(--line);
 	border-radius: 0.2rem;
 	margin: 0 0 0.5rem;

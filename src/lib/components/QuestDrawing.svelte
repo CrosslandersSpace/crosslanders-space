@@ -55,6 +55,8 @@
 	const drawing = $derived(
 		draw({ columns: group.columns.map((c) => c.map((q) => q.ref.id)) }, group.edges, (id) => texts.get(id)!.lines.length)
 	);
+	/** The style sheet does the rest, so that it needs no script. It is a choice for looking and goes nowhere. */
+	const SIZES = ['usual', 'fit', 'large'] as const;
 	const boxes = $derived(drawing.boxes.map((b) => ({ ...b, text: texts.get(b.id)! })));
 </script>
 
@@ -87,6 +89,12 @@
 		</li>
 	{/each}
 </ul>
+<fieldset class="size">
+	<legend>{m.questMap.size.title}</legend>
+	{#each SIZES as size (size)}
+		<label class="choice"><input type="radio" name="size" value={size} checked={size === 'usual'} autocomplete="off" /> {m.questMap.size[size]}</label>
+	{/each}
+</fieldset>
 <!-- The keyboard has to be able to move it sideways. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="drawing" role="region" aria-label={m.questMap.drawing} tabindex="0">

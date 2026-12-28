@@ -185,6 +185,8 @@ describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /d
 			const skip = elements(body, 'a', 'button', 'summary', ...FIELDS)[0]!;
 			const target = elements(body).find((e) => `#${e.attributes.id}` === skip.attributes.href);
 			expect(target).toMatchObject({ name: 'main', attributes: { tabindex: '-1' } });
+			// What the reader has noted, and its backup, are reached from everywhere.
+			if (at !== '/') expect(elements(elements(body, 'header')[0]!, 'a').filter((a) => /^\/[\w-]+\/items\/collection$/.test(a.attributes.href ?? ''))).not.toHaveLength(0);
 		}
 		const ids = new Map(elements(body).map((e) => [e.attributes.id, e]));
 		for (const kind of ['nav', 'form']) {
