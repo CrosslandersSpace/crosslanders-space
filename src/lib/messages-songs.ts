@@ -62,7 +62,11 @@ export const songsEn = {
 	sure: 'How sure is this?',
 	sellerMissing: 'Where no seller stands, the game data does not say who sells the song.',
 	listNote: 'All is from the game files, not seen in the game. The order is by name and is none of the game.',
-	noneHere: 'There are no songs in this data.'
+	noneHere: 'There are no songs in this data.',
+	/** At the place on the island. */
+	wayUnknown: 'how to get it is not known',
+	shelfLoading: 'Getting the songs…',
+	shelfFailed: 'The songs could not be loaded. The page of all songs may still work.'
 };
 export type SongMessages = typeof songsEn;
 export const songsJa: SongMessages = {
@@ -121,5 +125,8 @@ export const songsJa: SongMessages = {
 	sure: 'この情報の確かさ',
 	sellerMissing: '売り手の表示がない曲は、だれが売っているかがゲームデータに記載されていません。',
 	listNote: 'ゲームファイルの内容で、ゲーム内で確かめたものではありません。名前順に並べたもので、ゲーム内の順序ではありません。',
-	noneHere: 'このデータには曲がありません。'
+	noneHere: 'このデータには曲がありません。',
+	wayUnknown: '入手方法は未確認です',
+	shelfLoading: '曲を並べています…',
+	shelfFailed: '曲を読み込めませんでした。下のリンクから全曲のページを開けます。'
 };

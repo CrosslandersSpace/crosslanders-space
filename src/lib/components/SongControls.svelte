@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { PageContext } from '../page-context.ts';
+	import type { Messages } from '../messages.ts';
 
 	/** What the script of the player fills and connects. `brief`: at first only what everybody needs. */
-	let { brief = false, page }: { brief?: boolean; page: PageContext } = $props();
-	const t = $derived(page.m.songs);
+	let { brief = false, m }: { brief?: boolean; m: Messages } = $props();
+	const t = $derived(m.songs);
 </script>
 
 {#snippet fine()}
