@@ -23,7 +23,7 @@ export const TALK: Record<PlaceId, Talk> = {
 			{
 				id: 'crosslands',
 				topic: 'overview',
-				ask: { ja: 'クロスランドってどんな所？', en: 'What are the Crosslands?' },
+				ask: { ja: 'クロスランドって？', en: 'What are the Crosslands?' },
 				answer: {
 					ja: '雲の上に広がる、人間と精霊の世界の境目です。足もとは雲の海で、釣りもできます。下の世界（下界）からやって来た人も暮らしています。',
 					en: 'A place above the clouds, where the world of people meets the world of spirits. Below you is the Cloud Sea, and you can even fish in it. Some of us came up from the Lowlands, the world below.'

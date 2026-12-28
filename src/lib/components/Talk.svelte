@@ -12,7 +12,7 @@
 	/**
 	 * What a resident says, in a bubble, and below it what one can ask or do next. The script shows one piece at a time;
 	 * without it they stand one below the other. Lies in a GameScreen. `heading`: what was asked. `face`: of whom it is about.
-	 * `doubts`: for the fold at the end, and `about` what else belongs there. `below`: more than a few choices, which moves in itself.
+	 * `children`: the choices; they get the sign with the fold, for the end of their row. `doubts`: for that fold, and `about` what else belongs there. `below`: more than a few choices, which moves in itself.
 	 */
 	let {
 		who,
@@ -24,14 +24,15 @@
 		about,
 		below,
 		children
-	}: { who: string; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; doubts?: string[]; page: PageContext; about?: Snippet; below?: Snippet; children?: Snippet } = $props();
+	}: { who: string; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; doubts?: string[]; page: PageContext; about?: Snippet; below?: Snippet; children: Snippet<[Snippet]> } = $props();
 	const m = $derived(page.m.talk);
 	const quoted = (piece: Piece | undefined) => piece !== undefined && !piece.block && piece.quote === true;
 	const putAll = () => [page.m.talk.own, ...doubts, ...(pieces.some((p) => !p.block && !p.hint && p.sure === false) ? [page.m.articles.unconfirmed] : []), ...pieces.flatMap(({ hint }) => (hint ? [...(hint.complete ? [] : [page.m.incompleteHint]), ...(hint.parts.some((p) => 'text' in p && p.inferred) ? [page.m.inferredHint] : [])] : []))].forEach((words) => putAside(words, []));
 	putAll();
 </script>
 
-<div class="talk">
+{#snippet fold()}<AboutPage mark {page}>{@render about?.()}</AboutPage>{/snippet}
+<div class={['talk', { full: below }]}>
 	<div class="bubble">
 		<p class="who">{who}</p>
 		<div class="says" data-says>
@@ -50,7 +51,6 @@
 					</svelte:element>
 				{/each}
 			</div>
-			<AboutPage {page}>{@render about?.()}</AboutPage>
 		</div>
 		<!-- The script shows it, if there is more than one piece. -->
 		<div class="turn" data-turn hidden>
@@ -60,7 +60,7 @@
 		</div>
 	</div>
 	{#if below}<div class="below">{@render below()}</div>{/if}
-	{@render children?.()}
+	{@render children(fold)}
 </div>
 
 <style>
@@ -75,6 +75,10 @@
 		align-items: center;
 		gap: 0.75rem;
 		width: min(54rem, 100% - 1.5rem);
+		/* Who speaks stays in sight, down to the feet. */
+		max-height: min(42%, 100% - var(--place-top) - 2.5rem);
+	}
+	.talk:is(.full, :has(> :global(.choices ~ :is(.choices, form)))) {
 		max-height: min(54%, 100% - var(--place-top) - 2.5rem);
 	}
 	.bubble {
@@ -95,6 +99,7 @@
 		position: absolute;
 		top: -0.85rem;
 		left: 50%;
+		translate: -50%;
 		width: 1.8rem;
 		height: 1rem;
 		background: inherit;
@@ -118,7 +123,7 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
-		padding: 1.4rem 1.6rem 0.6rem;
+		padding: 1.4rem 1.6rem 0.8rem;
 	}
 	.says::after {
 		content: '';
@@ -179,11 +184,6 @@
 		font-size: 0.875rem;
 		font-style: normal;
 		background: var(--chosen);
-	}
-	.says > :global(.about) {
-		margin-block-start: 0.6rem;
-		border: 0;
-		color: var(--ink-quiet);
 	}
 	.turn {
 		flex: none;
@@ -249,6 +249,9 @@
 		.talk {
 			bottom: 0.75rem;
 			gap: 0.6rem;
+			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
+		}
+		.talk:is(.full, :has(> :global(.choices ~ :is(.choices, form)))) {
 			max-height: min(64%, 100% - var(--place-top) - 2.5rem);
 		}
 		.says {
@@ -261,7 +264,7 @@
 	}
 	/* Very large letters, or a window as low as a hand: then the page moves. */
 	@media (max-height: 26rem) {
-		.talk {
+		.talk:nth-child(n) {
 			position: static;
 			translate: none;
 			max-height: none;
@@ -273,7 +276,7 @@
 		}
 	}
 	@media print {
-		.talk {
+		.talk:nth-child(n) {
 			position: static;
 			translate: none;
 			max-height: none;

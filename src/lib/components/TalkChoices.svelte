@@ -1,20 +1,25 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Choice } from '../talk/choices.ts';
+	import PlaceIcon from './PlaceIcon.svelte';
 
-	/** What one can ask or do next. `go`: it leads on to something else than an answer. */
-	let { id, label, shown = false, choices }: { id?: string | undefined; label: string; /** The label is a question that all have to see. */ shown?: boolean; choices: Choice[] } = $props();
+	/** What one can ask or do next. `go`: it leads on to something else than an answer. `end`: what stands at the end of the row. */
+	let { id, label, shown = false, choices, end }: { id?: string | undefined; label: string; /** The label is a question that all have to see. */ shown?: boolean; choices: Choice[]; end?: Snippet } = $props();
 </script>
 
 {#if choices.length > 0}
 	<nav {id} class="choices" aria-label={label}>
 		{#if shown}<p>{label}</p>{/if}
 		<ul>
-			{#each choices as { href, words, lang, small, go, now } (href + words)}
+			{#each choices as { href, words, lang, small, go, now, sign } (href + words)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
-				<li><a class={{ go }} {href} {lang} aria-current={now ? 'page' : undefined}>{words}{#if small}<small>{small}</small>{/if}</a></li>
+				<li><a class={{ go, sign }} {href} {lang} aria-current={now ? 'page' : undefined}>{#if sign}<PlaceIcon id={sign} />{/if}{words}{#if small}<small>{small}</small>{/if}</a></li>
 			{/each}
+			{#if end}<li>{@render end()}</li>{/if}
 		</ul>
 	</nav>
+{:else if end}
+	<div {id} class="choices end">{@render end()}</div>
 {/if}
 
 <style>
@@ -75,6 +80,40 @@
 	}
 	.go:hover {
 		color: var(--ink);
+	}
+	/* A place: what it looks like is seen before its name is read. */
+	.sign {
+		align-content: start;
+		gap: 0.2rem;
+		width: 6.75rem;
+		height: 100%;
+		padding: 0.5rem 0.25rem;
+		font-size: 0.9375rem;
+		line-height: 1.25;
+		word-break: auto-phrase;
+	}
+	.sign :global(svg) {
+		width: 2rem;
+		fill: var(--go);
+	}
+	.end {
+		display: grid;
+		justify-items: center;
+		padding-block-end: 0.25rem;
+	}
+	@media (max-width: 52rem) {
+		.choices {
+			max-height: 13rem;
+		}
+		a {
+			padding-inline: 0.75rem;
+			font-size: 0.9375rem;
+		}
+		.sign {
+			width: 5.25rem;
+			padding-inline: 0.15rem;
+			font-size: 0.8125rem;
+		}
 	}
 	small {
 		font-weight: 400;

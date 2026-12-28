@@ -170,6 +170,6 @@
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
 	<Talk who={TALK.start.who[language]} pieces={step.pieces} heading={step.heading ?? null} doubts={[...(content.sample ? [own.sample] : []), ...(step.doubts ?? [])]} below={step.below ? below : undefined} {about} {page}>
-		<TalkChoices label={page.m.talk.choices} choices={step.choices} />
+		{#snippet children(end)}<TalkChoices label={page.m.talk.choices} choices={step.choices} {end} />{/snippet}
 	</Talk>
 </GameScreen>
