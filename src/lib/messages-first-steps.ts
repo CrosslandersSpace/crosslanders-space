@@ -46,7 +46,7 @@ export const firstStepsEn = {
 		waits: 'The game’s guidance says: on the next day. Whether it really takes a day is not confirmed.',
 		before: 'Back',
 		next: 'Done – next',
-		whole: 'All about this step',
+		whole: 'More about this quest',
 		at: (at: string, all: string) => `Step ${at} of ${all}`
 	}
 };
@@ -93,7 +93,7 @@ export const firstStepsJa: typeof firstStepsEn = {
 		waits: 'ゲームの案内では「日付が変わったら」。本当に1日かかるかは未確認です。',
 		before: '前へ',
 		next: '終わった。次へ',
-		whole: 'この段階をくわしく',
+		whole: 'このクエストをくわしく',
 		at: (at, all) => `${all}のうち${at}番目`
 	}
 };
