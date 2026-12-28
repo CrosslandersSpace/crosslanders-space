@@ -133,6 +133,14 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await press(tab, thing('1'));
 		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('button, select, summary, input')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80))`)).toEqual([]);
+		// Nothing of the page around it lies over a control that is in view.
+		expect(await tab.run(`(scrollTo(0, 0), [...${PLACE}.querySelectorAll('.view button, .tools button, h1, .parts button')].filter((e) => {
+			if (!e.checkVisibility()) return false;
+			const { left, top, width, height } = e.getBoundingClientRect();
+			const [x, y] = [left + width / 2, top + height / 2];
+			const over = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
+			return over && !${PLACE}.contains(over);
+		}).map((e) => e.textContent))`)).toEqual([]);
 		const [seen, tray] = await tab.run<{ width: number; height: number }[]>(`[${PLACE}.querySelector('.view'), ${part('tray')}].map((e) => e.getBoundingClientRect().toJSON())`);
 		expect(seen!.width * seen!.height).toBeGreaterThan(tray!.width * tray!.height);
 	});

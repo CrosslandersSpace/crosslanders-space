@@ -109,7 +109,7 @@
 		position: relative;
 		display: grid;
 		grid-template: minmax(0, 1fr) minmax(0, 46%) / minmax(0, 1fr);
-		height: max(100svh, 38rem);
+		height: max(calc(100svh - var(--above, 0px)), 38rem);
 		padding-block-start: var(--place-top, 0rem);
 		color: var(--ink);
 	}
@@ -418,7 +418,7 @@
 	}
 	@media (orientation: landscape) and (max-height: 36rem) {
 		.fashion {
-			height: max(100svh, 24rem);
+			height: max(calc(100svh - var(--above, 0px)), 24rem);
 		}
 	}
 </style>
