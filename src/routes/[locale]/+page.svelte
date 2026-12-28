@@ -226,6 +226,9 @@
 	}
 	.speech > * {
 		flex: none;
+	}
+	/* The shelves are components of their own, so this has to reach them too: a press would go through them to the scene. */
+	.speech > :global(*) {
 		pointer-events: auto;
 	}
 	.says {

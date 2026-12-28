@@ -73,6 +73,25 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
+	it('what stands on a shelf is what the mouse hits, not the scene behind it', { timeout: PATIENCE }, async () => {
+		const press = async (tab: Tab, what: string) => {
+			const [x, y] = await tab.run<[number, number]>(`((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${what}').getBoundingClientRect())`);
+			for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		};
+		for (const [place, what, then] of [
+			['songs', '#songs [data-hear]', `${hear}.dataset.playing === 'true'`],
+			['questions', '#questions [data-part=rows] button', shown('#questions .answer')],
+			['items', tile, `location.search.includes('item=')`]
+		] as const) {
+			const tab = await visit(`/en#${place}`);
+			await tab.until(shown(what));
+			await tab.until(`document.getAnimations().every((a) => a.playState === 'finished' || a.effect.getTiming().iterations === Infinity)`);
+			await press(tab, what);
+			await tab.until(then);
+			await tab.close();
+		}
+	});
+
 	it('what is typed narrows the songs and leaves the address of the place alone', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#songs');
 		await tab.until(shown('#songs [data-hear]'));
