@@ -17,7 +17,7 @@ export async function openPreview(): Promise<{ origin: string; close(): Promise<
 	const preview = spawn(
 		process.execPath,
 		['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'],
-		{ cwd: ROOT, env: { ...process.env, VITEST: undefined }, detached: process.platform !== 'win32' }
+		{ cwd: ROOT, env: { ...process.env, VITEST: undefined, TEST_PREVIEW: '1' }, detached: process.platform !== 'win32' }
 	);
 	let log = '';
 	for (const stream of [preview.stdout!, preview.stderr!]) stream.on('data', (data) => (log += data));
