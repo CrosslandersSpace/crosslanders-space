@@ -114,7 +114,7 @@
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
-			<button class="step" type="button" data-step hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
+			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
 			<ItemTop {item} title={preview ? name : heading} {facts} {small} page={itemPage} />
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}

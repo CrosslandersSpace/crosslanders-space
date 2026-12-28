@@ -103,6 +103,9 @@
 		}
 	}
 	@media (max-width: 52rem) {
+		:global(.look .model .window) {
+			flex-basis: calc(100% - 3.25rem);
+		}
 		.still,
 		.sign {
 			inset: 0;

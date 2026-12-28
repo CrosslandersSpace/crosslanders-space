@@ -52,15 +52,14 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
 	};
 
-	it('loads nothing of itself before the reader asks, and says how much it is', { timeout: PATIENCE }, async () => {
+	it('loads nothing of itself before the reader asks, and names no size', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await tab.until(`${part('open')} && !${part('open')}.hidden`);
 		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
-		const said = await tab.run<string>(`${part('open')}.textContent`);
+		expect(await tab.run(`${part('open')}.textContent`)).toBe(m.open);
+		// The program stays about as large as it is: 140 KB as it is sent.
 		const [viewer] = (await readdir('.cloudflare/output/v1/workers/default/assets/_app/immutable/workers')).filter((f) => f.startsWith('view-'));
-		const program = brotliCompressSync(await readFile(`.cloudflare/output/v1/workers/default/assets/_app/immutable/workers/${viewer}`)).length;
-		const kilobytes = Number(/(\d+) KB/.exec(said)![1]) * 1000;
-		expect(Math.abs(kilobytes - program) / program).toBeLessThan(0.15);
+		expect(brotliCompressSync(await readFile(`.cloudflare/output/v1/workers/default/assets/_app/immutable/workers/${viewer}`)).length).toBeLessThan(161_000);
 		await tab.close();
 	});
 

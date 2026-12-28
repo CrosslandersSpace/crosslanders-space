@@ -19,5 +19,5 @@ export type ItemOnShelf = { id: string; name: ShelfWord; page: string; kind: Ite
 export type ItemLeaf = { items: ItemOnShelf[]; from: number; total: number; page: number; pages: number; release: string; /** What has a picture comes first, by the order of the kinds. */ pictured?: true };
 /** What the card says of an item. `lines`: each is one way or one use; `mark`: what is not certain about them. */
 export type ItemRow = { title: string; lines: ShelfWord[][]; mark?: string };
-export type ItemCard = ItemOnShelf & { rows: ItemRow[]; /** Of its 3D view: the words of the button, and what is said about it. */ model?: { open: string; note: string; views: ModelViews } };
-export type Shelves = { songs: SongOnShelf[]; items: ItemLeaf; };
+export type ItemCard = ItemOnShelf & { rows: ItemRow[]; /** Of its 3D view: what is said about it. */ model?: { note: string; views: ModelViews } };
+export type Shelves = { songs: SongOnShelf[]; items: ItemLeaf };

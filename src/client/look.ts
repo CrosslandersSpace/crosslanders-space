@@ -1,6 +1,6 @@
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
-/** The button of the 3D view of a thing. */
 /** On a line where every byte counts, or a weak device, the picture stays until somebody asks for more. */
 const sparing = () => {
 	const { connection, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
@@ -16,7 +16,7 @@ function connect(place: HTMLElement): void {
 	open.hidden = false;
 	open.addEventListener('click', () => {
 		open.disabled = true;
-		part('status').textContent = place.dataset.loading!;
+		tell(part('status'), place.dataset.loading, true);
 		openViewer(place);
 	});
 	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.

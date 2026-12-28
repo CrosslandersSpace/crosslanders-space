@@ -63,7 +63,7 @@ document.addEventListener('click', (event) => {
 }, { capture: true });
 addEventListener('popstate', () => (last = null));
 document.addEventListener('screen-in', () => {
-	const button = document.querySelector<HTMLElement>('[data-step]');
+	const button = document.querySelector<HTMLElement>('[data-step-back]');
 	if (!last || !button) return;
 	button.querySelector('[data-part="name"]')!.textContent = last.name;
 	button.hidden = false;
