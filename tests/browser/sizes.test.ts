@@ -116,6 +116,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await press(tab, size('same'));
 		expect(files()).toBeGreaterThan(before + 2);
 		expect(await tab.run(`[${size('same')}.ariaPressed, ${size('near')}.ariaPressed, ${part('same-note')}.hidden]`)).toEqual(['true', 'false', false]);
+		// It is seen which one is pressed.
+		expect(await tab.run(`[${size('same')}, ${size('near')}].map((b) => getComputedStyle(b).boxShadow === 'none')`)).toEqual([false, true]);
 		// Turning, zooming and going back work as always.
 		const start = await tab.run(`${PLACE}.dataset.look`);
 		await tab.run(`${PLACE}.querySelector('[data-step=nearer]').click()`);

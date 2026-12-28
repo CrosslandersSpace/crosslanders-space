@@ -67,7 +67,8 @@
 	fieldset {
 		min-width: 0;
 	}
-	[aria-pressed='true'] {
+	/* The script changes it: in the page as it comes some are not pressed. */
+	.steps :global([aria-pressed='true']) {
 		background: var(--chosen);
 		box-shadow: inset 0 0 0 3px var(--ink);
 	}
