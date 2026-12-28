@@ -6,7 +6,7 @@ import { Rejected } from './problems.ts';
 import { QUESTIONS, type SeenSource } from './seen-source.ts';
 
 /** The datasets whose records can have answers. */
-export const SEEN_DATASETS = ['items', 'quests', 'recipes', 'collections', 'resources', 'landmarks', 'progressions', 'tournaments', 'offerings'] as const;
+export const SEEN_DATASETS = ['items', 'quests', 'recipes', 'collections', 'resources', 'landmarks', 'progressions', 'tournaments', 'offerings', 'guild_roles'] as const;
 
 /** What each question can name beside its own record. */
 const THINGS: Partial<Record<SeenSource['what'], EntityType[]>> = {
@@ -38,7 +38,10 @@ const PARTS = new Set<SeenSource['what']>([
 	'reward_quantity',
 	'awarded_quantity',
 	'level_points',
-	'points_added'
+	'points_added',
+	'proposals_per_day',
+	'stashes_per_day',
+	'storage_deletes_per_day'
 ]);
 
 /** `forReaders`: whether words may be shown as they are. */

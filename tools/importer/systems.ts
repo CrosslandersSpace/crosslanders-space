@@ -14,6 +14,7 @@ import {
 	type ItemSystems,
 	type Mount,
 	type Placement,
+	type RoleLimits,
 	type Seen,
 	type WebGuildRole
 } from '../../src/lib/contracts/systems.ts';
@@ -293,6 +294,13 @@ export function projectSystems(
 
 	const hasPeriod = fieldOf(source.festivals, 'period');
 	const hasItems = fieldOf(source.guild_roles, 'role_items');
+	const hasLimits = source.guild_roles.some(({ role }) => role.daily_limits !== undefined);
+	type RoleSource = SystemRecords['guild_roles'][number];
+	const limitsOf = (role: RoleSource['role'], states: RoleSource['states']): RoleLimits | null => {
+		const limits = role.daily_limits ?? null;
+		if ((limits !== null) !== (states.daily_limits === 'read_in_client')) throw new Rejected('value_contradicts_its_state', 'guild_roles[].role.daily_limits');
+		return limits && { proposals: limits.NumDailyProposals, stashes: limits.NumDailyStashes, storageDeletes: limits.NumDailyStorageDeletes };
+	};
 	const festivals = new Map(source.festivals.map((f) => [f.progression_id, f]));
 	for (const id of festivals.keys())
 		if (typeOf(id) !== 'progression') throw new Rejected('record_without_its_progression', 'festivals', String(id));
@@ -337,7 +345,7 @@ export function projectSystems(
 				...later('period', hasPeriod, f.period, recorded.period)
 			};
 		},
-		guildRoles: source.guild_roles.map(({ id, role, role_items: items }) => ({
+		guildRoles: source.guild_roles.map(({ id, role, role_items: items, states }) => ({
 			type: 'guild_role',
 			id: String(id),
 			role: claim(role, [role.name_key, role.description_key, role.permissions_key], 'guild_roles[].role', () => ({
@@ -345,6 +353,7 @@ export function projectSystems(
 				description: role.description_key !== null,
 				permissions: role.permissions_key !== null
 			})),
+			...(hasLimits && { limits: limitsOf(role, states) }),
 			...later('items', hasItems, items, recorded.roleItems)
 		}))
 	};

@@ -136,6 +136,7 @@ describe('what was seen in the game', () => {
 		['a text of another item', 'items', 12, [answer('I09.02', 'works_as_text_says', true, { text_key: 'IntPress' })]],
 		['another number than the files', 'items', 12, [answer('I21.05', 'footprint_width', 4, { index: [0], in_files: 4 })]],
 		['points that no setting adds', 'offerings', 12, [answer('I26.04', 'points_added', 71, { in_files: 71 })]],
+		['a number per day that the role does not have', 'guild_roles', 71, [answer('I16.01', 'stashes_per_day', 3, { in_files: 3 })]],
 		['a difference that is no conflict', 'collections', 61, [answer('I11.03', 'reward_quantity', 6, { index: [0], in_files: 5 })]],
 		['a conflict without a difference', 'items', 11, [sold({ state: 'conflict' })]],
 		['a thing of another kind', 'recipes', 41, [answer('I10.04', 'shown_at_station', true, { of_id: 21, of_state: 'resolved' })]],

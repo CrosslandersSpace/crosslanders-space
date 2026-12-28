@@ -38,7 +38,8 @@ export const sampleSeen: Record<string, SeenFact[]> = {
 		fact('offered_right_after', checked(true), { of: to('quest', '4') }),
 		fact('offered', checked(true), { of: to('character', '3'), level: 2 }),
 		fact('shown_in_game', checked(true)),
-		fact('usable_as_member', checked(false))
+		fact('usable_as_member', checked(false)),
+		fact('other_song_counts', checked(true))
 	],
 	'6': [fact('reward_quantity', checked(12), { place: [1] })],
 	'7': [
@@ -50,6 +51,7 @@ export const sampleSeen: Record<string, SeenFact[]> = {
 		fact('level_points', other(20, 0), { level: 2 }),
 		fact('unlocked', checked(true), { of: to('item', '1'), level: 2 })
 	],
+	'13': [fact('proposals_per_day', checked(6)), fact('stashes_per_day', other(4, 3)), fact('storage_deletes_per_day', checked(0))],
 	'15': [fact('discovered_by', checked('entering_area')), fact('is_there', checked(true), { of: to('character', '3') })],
 	'16': [fact('awarded_quantity', checked(80), { place: [0, 0] })]
 };

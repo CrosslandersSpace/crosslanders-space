@@ -335,8 +335,8 @@ const records: WebProjection = {
 		...hint('4', 0, ['Gather ', 0, '.'], [0, 'を集める。']),
 		...hint('4', 1, ['Bring ', 0, ' back.'], [0, 'を持ち帰る。']),
 		...hint('5', 1, ['Bring a reed of ', 0, '.'], [0, 'の葦を届ける。']),
-		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: ['Tends ', null, ' beds.'] },
-		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [null, 'つの花壇を世話する。'] },
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'en', segments: [0, ' proposes ', 1, ' things and tends ', null, ' beds.'] },
+		{ ref: { type: 'guild_role', id: '13' }, part: null, field: 'description', locale: 'ja', segments: [0, 'は', 1, '件を提案し、', null, 'つの花壇を世話する。'] },
 		...sampleGuidanceTemplates
 	],
 	labels: [

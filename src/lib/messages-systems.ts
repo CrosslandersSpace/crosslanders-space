@@ -40,6 +40,7 @@ export const systemsEn = {
 	reason: {
 		surface_material: 'It is a material for floors, walls, ceilings or roofs.',
 		no_placeable_tag: 'The game files do not say what it can be put on.',
+		not_placeable_in_client: 'The game client does not let players place it.',
 		surface_tag_and_code_disagree: 'Two settings name different surfaces.',
 		surface_code_not_understood: 'One setting has not been interpreted.',
 		only_on_item_without_placeable_tag: 'The game files do not say what it can be put on.',
@@ -194,7 +195,7 @@ export const systemsEn = {
 	},
 	surfaceLabel: 'Surface',
 	surfaceState: {
-		read_in_client: 'as the game client places it',
+		read_in_client: statesEn.program,
 		inferred: 'inferred from the game files',
 		not_told_apart: 'on the floor or on furniture; the game files do not tell which',
 		unknown: statesEn.unknown,
@@ -202,9 +203,13 @@ export const systemsEn = {
 		not_read: 'not read yet'
 	},
 	/** Once for what was read in the program. */
-	clientSurface: 'The surface was read from the program of the game client. What the server allows is not confirmed.',
-	placementOpen: (ground: boolean) =>
-		`${ground ? 'Whether it can also stand on other furniture, which places its tags allow,' : 'Which places its tags allow'} and whether there are limits, such as a number per place, is not confirmed.`,
+	clientSurface: `The surface was ${statesEn.program}. What the server allows is not confirmed.`,
+	/** `tagged`: it has tags for places. */
+	placementOpen: (ground: boolean, tagged: boolean) => {
+		const open = [...(ground ? ['whether it can also stand on other furniture'] : []), ...(tagged ? ['which places its tags allow'] : []), 'whether there are limits, such as a number per place'];
+		const words = open.length > 1 ? `${open.slice(0, -1).join(', ')} and ${open.at(-1)}` : open[0]!;
+		return `${words[0]!.toUpperCase()}${words.slice(1)}${open.length > 1 ? ' are' : ' is'} not confirmed.`;
+	},
 	disputed: (surface: string) => `One setting says "${surface}", another one does not agree.`,
 	cells: (depth: number, width: number, height: number) => `Depth ${depth}, width ${width}, height ${height} (cells)`,
 	/** Before the counts of what was seen in scenes that the game itself has furnished. */
@@ -271,6 +276,12 @@ export const systemsEn = {
 	festivalNote: 'When a festival takes place is not in the game files.',
 	rolePermissions: 'Permissions',
 	rolePermissionsNote: 'What the role is allowed to do was not read.',
+	roleLimits: 'Limits per day',
+	roleLimit: { proposals: 'Proposals', stashes: 'Stashes', storageDeletes: 'Items deleted from storage' },
+	roleLimitsNote: `The limits per day were ${statesEn.program}. Whether the server keeps to them is not confirmed.`,
+	roleLimitsNotRead: 'The limits per day were not read for this version of the game.',
+	/** Behind a text of the game in which this site filled the gaps. */
+	filledMark: 'underlined: filled in by this site',
 	gap: 'filled in by the game',
 	template: 'Square brackets: the game fills in a value here. Which one is not confirmed.'
 };
@@ -310,6 +321,7 @@ export const systemsJa: SystemsMessages = {
 	reason: {
 		surface_material: '床・壁・天井・屋根の素材です。',
 		no_placeable_tag: '置ける場所の設定がありません。',
+		not_placeable_in_client: 'ゲームクライアントでは、設置できないものとして扱われます。',
 		surface_tag_and_code_disagree: '2つの設定が別々の面を示しています。',
 		surface_code_not_understood: '解釈できていない設定があります。',
 		only_on_item_without_placeable_tag: '置ける場所の設定がありません。',
@@ -451,15 +463,15 @@ export const systemsJa: SystemsMessages = {
 	surface: { ground: '床や地面', wall: '壁', ceiling: '天井', air: '支えのない空中', corner: '角' },
 	surfaceLabel: '設置面',
 	surfaceState: {
-		read_in_client: 'ゲームクライアントでの置かれ方',
+		read_in_client: statesJa.program,
 		inferred: 'ゲームデータからの推定',
 		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
 		unknown: statesJa.unknown,
 		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
 	},
-	clientSurface: '設置面は、ゲームクライアントのプログラムから読み取ったものです。サーバーが何を許可するかは未確認です。',
-	placementOpen: (ground) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}タグがどの場所を許可するか、設置数などの制限があるかは未確認です。`,
+	clientSurface: `設置面は、${statesJa.program}ったものです。サーバーが何を許可するかは未確認です。`,
+	placementOpen: (ground, tagged) => `${ground ? 'ほかの家具の上にも置けるか、' : ''}${tagged ? 'タグがどの場所を許可するか、' : ''}設置数などの制限があるかは未確認です。`,
 	disputed: (surface) => `一方の設定は「${surface}」ですが、もう一方の設定と一致しません。`,
 	cells: (depth, width, height) => `奥行${depth}・幅${width}・高さ${height}(マス)`,
 	seenOnTitle: 'ゲームに用意された場面(セットピース)で、すぐ下にあったもの',
@@ -519,6 +531,11 @@ export const systemsJa: SystemsMessages = {
 	festivalNote: '開催時期はゲームデータにありません。',
 	rolePermissions: '権限',
 	rolePermissionsNote: '役職ごとにできることは読み取っていません。',
+	roleLimits: '1日の上限',
+	roleLimit: { proposals: '提案', stashes: '保管', storageDeletes: '保管庫からの削除' },
+	roleLimitsNote: `1日の上限は、${statesJa.program}った値です。サーバーがこの値で制限しているかは未確認です。`,
+	roleLimitsNotRead: 'このバージョンの1日の上限は、まだ読み取っていません。',
+	filledMark: '下線部はこのサイトが補った値',
 	gap: 'ゲームが補う値',
 	template: '角括弧の部分には、ゲームが値を補います。その値は未確認です。'
 };

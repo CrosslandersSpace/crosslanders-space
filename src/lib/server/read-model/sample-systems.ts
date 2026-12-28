@@ -154,5 +154,6 @@ export const sampleFestival: Festival = {
 export const sampleRole: WebGuildRole = {
 	type: 'guild_role',
 	id: '13',
-	role: { state: 'confirmed_source', value: { name: true, description: true, permissions: false }, reasons: [] }
+	role: { state: 'confirmed_source', value: { name: true, description: true, permissions: false }, reasons: [] },
+	limits: { proposals: 6, stashes: 3, storageDeletes: 0 }
 };

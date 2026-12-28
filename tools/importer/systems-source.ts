@@ -248,10 +248,13 @@ export const systemDatasets = {
 		role: claimed({
 			name_key: nullable(key),
 			description_key: nullable(key),
-			permissions_key: nullable(key)
+			permissions_key: nullable(key),
+			/** By the names of the gaps in its texts. */
+			daily_limits: optional(nullable(object({ NumDailyProposals: count, NumDailyStashes: count, NumDailyStorageDeletes: count })))
 		}),
 		role_items: roleItems,
-		states: object({ permission_values: oneOf(['not_read']) })
+		states: object({ permission_values: oneOf(['not_read']), daily_limits: optional(oneOf(['read_in_client', 'not_read'])) }),
+		seen_in_game: seenInGame('proposals_per_day', 'stashes_per_day', 'storage_deletes_per_day')
 	})
 };
 export type SystemDataset = keyof typeof systemDatasets;

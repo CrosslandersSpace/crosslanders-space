@@ -485,7 +485,7 @@ export type TextStateRow = Omit<TextRow, 'text'> & {
 
 /**
  * A text with gaps. It is not finished text: show it only through `fillTemplate`. A number is a
- * position in `hintArgs`; null is a gap the export says nothing about.
+ * position in `hintArgs`, or in `ROLE_GAPS` for a guild role; null is a gap the export says nothing about.
  */
 export type TemplateRow = Omit<TextRow, 'text'> & { segments: (string | number | null)[] };
 

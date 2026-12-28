@@ -401,7 +401,7 @@
 				<ClaimState claim={entity.memberGate} {page} />
 			</li>
 		{/if}
-		{#if seenOf(entity, ['shown_in_game', 'usable_as_member']).length > 0}<li><SeenAnswers facts={seenOf(entity, ['shown_in_game', 'usable_as_member'])} {page} /></li>{/if}
+		{#if seenOf(entity, ['other_song_counts', 'shown_in_game', 'usable_as_member']).length > 0}<li><SeenAnswers facts={seenOf(entity, ['other_song_counts', 'shown_in_game', 'usable_as_member'])} {page} /></li>{/if}
 		{#if entity.specialActivity?.value}
 			<li>
 				{m.recorded.special}: {m.recorded.specialSaid}

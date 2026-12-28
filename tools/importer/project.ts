@@ -52,6 +52,7 @@ import { projectDetails } from './details.ts';
 import { fieldOf, later, recordedReader } from './recorded.ts';
 import { seenReader } from './seen.ts';
 import { projectSystems } from './systems.ts';
+import { ROLE_GAPS } from '../../src/lib/contracts/systems.ts';
 
 /** Why a text is withheld that has no problem of its own. */
 const KEY_PROBLEM = {
@@ -497,7 +498,12 @@ export function project(
 	const hasEvent = fieldOf(source.quests, 'event');
 	const festivalIds = new Set(source.festivals.map((f) => f.progression_id));
 
-	const entities: WebEntity[] = [...systems.guildRoles, ...guidance.entities];
+	const DAILY = { proposals_per_day: 'proposals', stashes_per_day: 'stashes', storage_deletes_per_day: 'storageDeletes' } as const;
+	const roles = systems.guildRoles.map((role, i) => ({
+		...role,
+		...seen([source.guild_roles[i]!.seen_in_game, { where: 'guild_roles[]', own: ({ what }) => role.limits?.[DAILY[what as keyof typeof DAILY]] ?? null }])
+	}));
+	const entities: WebEntity[] = [...roles, ...guidance.entities];
 
 	for (const item of source.items) {
 		const own = systems.item(item.id, item);
@@ -1000,11 +1006,12 @@ export function project(
 				continue;
 			}
 			if (isTemplate) {
-				const names = hintNames.get(t.id);
+				const hint = hintNames.get(t.id);
+				const names: readonly string[] | undefined = t.dataset === 'guild_roles' ? ROLE_GAPS : hint;
 				const segments = gaps.flatMap((s, i): (string | number | null)[] => {
 					if (i % 2 === 0) return s === '' ? [] : [s];
 					const position = names?.indexOf(s) ?? -1;
-					if (names && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
+					if (hint && position < 0) problems.warn('gap_without_argument', 'objectives.hint');
 					return [position < 0 ? null : position];
 				});
 				for (const target of targets) templates.push({ ...target, field, locale, segments });

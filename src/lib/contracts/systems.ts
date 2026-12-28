@@ -2,6 +2,7 @@
  * What the website may know about systems of the game: buildings, placement, festivals, gathering,
  * offerings. The rules of `web.ts` hold here too: no string but IDs and words of a closed list.
  */
+import type { SeenInGame } from './seen.ts';
 import type { Dye } from './details.ts';
 import type { FestivalPeriod, RoleItems } from './recorded.ts';
 import type { AcquisitionMethod, LabelRef, Preference, Quantity, Slot, Target, ViaKind } from './web.ts';
@@ -20,6 +21,7 @@ export type AmountUnit = (typeof AMOUNT_UNITS)[number];
 export const CLAIM_REASONS = [
 	'surface_material',
 	'no_placeable_tag',
+	'not_placeable_in_client',
 	'surface_tag_and_code_disagree',
 	'surface_code_not_understood',
 	'only_on_item_without_placeable_tag',
@@ -270,10 +272,17 @@ export type Festival = {
 };
 
 /** Which texts of a role the game files name. The texts themselves are in the text rows. */
+/** The names of the gaps in the texts of a role, in the order of `roleArgs`. */
+export const ROLE_GAPS = ['RoleName', 'NumDailyProposals', 'NumDailyStashes', 'NumDailyStorageDeletes'] as const;
+export const ROLE_LIMITS = ['proposals', 'stashes', 'storageDeletes'] as const;
+/** Per day, as the program of the game client shows them. Nothing says that the server keeps to them. */
+export type RoleLimits = Record<(typeof ROLE_LIMITS)[number], number>;
 export type WebGuildRole = {
 	type: 'guild_role';
 	id: string;
 	role: Claim<{ name: boolean; description: boolean; permissions: boolean }>;
+	/** null: not read for this version of the game. Absent: the export has no such field. */
+	limits?: RoleLimits | null;
 	/** Items that its settings name. null: none. Absent: the export has no such field. */
 	items?: RoleItems | null;
-};
+} & SeenInGame;

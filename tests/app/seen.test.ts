@@ -9,7 +9,7 @@ import { changed, openPage } from '../fixtures/pages.ts';
 type Reader = Parameters<typeof openPage>[1];
 const PATHS: Record<string, string> = {
 	'1': 'items/1', '2': 'items/2', '4': 'guide/tasks/4', '5': 'guide/quests/5', '6': 'items/collection', '7': 'guide/crafting/7', '8': 'guide/people/3',
-	'15': 'guide/explore/15', '16': 'guide/activities/16'
+	'13': 'guide/guild?list=roles', '15': 'guide/explore/15', '16': 'guide/activities/16'
 };
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
 async function open(path: string, reader?: Reader) {
