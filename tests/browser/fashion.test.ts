@@ -53,18 +53,18 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 			// What is worn is in no request but those for the models themselves.
 			for (const { url, method } of tab.sent.filter((s) => !/^(data|blob):/.test(s.url))) {
 				expect(method).toBe('GET');
-				expect(url.slice(site.origin.length)).toMatch(/^\/en\/(items\/studio\?for=outfit|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
+				expect(url.slice(site.origin.length)).toMatch(/^\/(?:en|ja|de|fr)\/(items\/studio\?for=outfit|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
 			}
 			await tab.close();
 		}
 	}, PATIENCE);
-	const visit = async ({ hash = '', scripts = [] as string[], size = [390, 844] } = {}) => {
+	const visit = async ({ hash = '', scripts = [] as string[], size = [390, 844], locale = 'en' } = {}) => {
 		const tab = await browser.tab({ apart: true });
 		tabs.push(tab);
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: size[0]!, height: size[1]!, deviceScaleFactor: 1, mobile: false });
 		for (const source of [CLOTHES, ...scripts]) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source });
-		await tab.open(`${site.origin}/en/items/studio?for=outfit${hash}`);
+		await tab.open(`${site.origin}/${locale}/items/studio?for=outfit${hash}`);
 		await tab.until(`!${part('tray')}.hidden`);
 		return tab;
 	};
@@ -134,17 +134,16 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await press(tab, thing('1'));
 		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('button, select, summary, input')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML.slice(0, 80))`)).toEqual([]);
-		// Nothing of the page around it lies over a control that is in view.
-		expect(await tab.run(`(scrollTo(0, 0), [...${PLACE}.querySelectorAll('.view button, .tools button, h1, .parts button')].filter((e) => {
-			if (!e.checkVisibility()) return false;
-			const { left, top, width, height } = e.getBoundingClientRect();
-			const [x, y] = [left + width / 2, top + height / 2];
-			const over = x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : null;
-			return over && !${PLACE}.contains(over);
-		}).map((e) => e.textContent))`)).toEqual([]);
-		// Nor do they lie over each other.
-		expect(await tab.run(`((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))([...${PLACE}.querySelectorAll('.view button, .tools button, h1')].filter((e) => e.checkVisibility()).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent }; }))`)).toEqual([]);
 		const [seen, tray] = await tab.run<{ width: number; height: number }[]>(`[${PLACE}.querySelector('.view'), ${part('tray')}].map((e) => e.getBoundingClientRect().toJSON())`);
 		expect(seen!.width * seen!.height).toBeGreaterThan(tray!.width * tray!.height);
+	});
+
+	it.each(['en', 'ja', 'de', 'fr'].flatMap((locale) => [[320, 568], [360, 740], [390, 844], [844, 390], [900, 600], [1000, 700], [1200, 800], [1265, 800], [1280, 800]].map(([width, height]) => [locale, width!, height!] as const)))('has nothing over its controls: %s, %i × %i', { timeout: PATIENCE }, async (locale, width, height) => {
+		const tab = await visit({ locale, size: [width, height] });
+		// Its own, what the header shows, and each word of the header without a button.
+		expect(await tab.run(`((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))(
+			[...${PLACE}.querySelectorAll('.view button, .tools button, h1'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link)')]
+				.filter((e) => e.checkVisibility() && e.closest('details:not([open]) > :not(summary)') === null)
+				.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent.trim() }; }))`)).toEqual([]);
 	});
 });
