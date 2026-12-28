@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Hint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { neededFor, peopleOf } from '../path-needs.ts';
+	import { namedBy, neededFor, peopleOf } from '../path-needs.ts';
 	import type { GuideLine, PathStep } from '../server/editorial/first-steps.ts';
 	import Aim from './Aim.svelte';
 	import ArticleBlock from './ArticleBlock.svelte';
@@ -28,7 +28,8 @@
 		return text ? { complete: true, parts: [{ text: text.text, fallback: text.fallback, inferred: false }] } : page.templateOf(step.ref, 'description');
 	});
 	const short = $derived((line && page.hintOf(line.quest, line.goal)) ?? description);
-	const needs = $derived(neededFor(step));
+	/** A condition that has no name helps nobody. The words of the game below still say what to do. */
+	const needs = $derived(neededFor(step).filter((n) => n.target.state === 'resolved' || (n.targetTags ?? []).some((t) => namedBy(page, t) !== null)));
 	const people = $derived(peopleOf(step));
 	const wordsOf = (hint: Hint | null) => JSON.stringify(hint?.parts);
 	/** The game repeats a line where only the mark on its map moves on. */
@@ -40,7 +41,7 @@
 	const waitsAt = (position: number) => step.days.some((d) => d.part?.kind === 'objective' && d.part.position === position);
 	/** What has no name says nothing here. The page of the quest has it. */
 	const opens = $derived(
-		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? page.labelOf(unlock.feature.name) !== null : unlock.state === 'resolved'))
+		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? namedBy(page, unlock.feature.name) !== null : unlock.state === 'resolved'))
 	);
 </script>
 

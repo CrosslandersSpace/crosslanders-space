@@ -1,5 +1,12 @@
-import type { Target } from './contracts/web.ts';
+import type { LabelRef, Target } from './contracts/web.ts';
+import type { PageContext } from './page-context.ts';
 import type { PathGoal, PathStep } from './server/editorial/first-steps.ts';
+
+/** What the game calls it; null: nothing that a reader could go by. */
+export function namedBy(page: PageContext, label: LabelRef): string | null {
+	const word = page.labelOf(label);
+	return 'text' in word && !word.nameless ? word.text : null;
+}
 
 /** Kinds whose thing somebody has to have in the end, however it is had. */
 const GATHERED: PathGoal['kind'][] = ['own_item', 'deliver', 'buy', 'craft'];

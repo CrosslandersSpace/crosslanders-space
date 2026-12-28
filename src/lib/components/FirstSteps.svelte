@@ -3,6 +3,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { ALL_QUESTS, OPENINGS, questQuery } from '../quest-address.ts';
 	import type { FirstSteps, PathEntry } from '../server/editorial/first-steps.ts';
+	import { namedBy } from '../path-needs.ts';
 	import FeatureName from './FeatureName.svelte';
 	import HintText from './HintText.svelte';
 		import PathStepCard from './PathStepCard.svelte';
@@ -27,13 +28,18 @@
 			.filter((p) => p.rows.length > 0);
 	});
 	/** What the game names and somebody can go for. All the rest is on the page of the openings. */
-	const features = $derived(path.features.filter(({ feature }) => page.labelOf(feature.name) !== null));
-	const byQuest = $derived(
-		features.flatMap(({ feature, by }) => {
-			const quests = by.filter(({ opener }) => !('level' in opener));
-			return quests.length > 0 ? [{ feature, quests }] : [];
-		})
-	);
+	const features = $derived(path.features.filter(({ feature }) => namedBy(page, feature.name) !== null));
+	/** Of one quest all together, in the order of the path. The game gives one name to several. */
+	const byQuest = $derived.by(() => {
+		const order = entries.map((e) => e.step?.ref.id);
+		const placeOf = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+		const all = features.flatMap(({ feature, by }) =>
+			by.flatMap(({ opener, state }) => (!('level' in opener) && opener.target.state === 'resolved' ? [{ feature, state, ref: opener.target.ref }] : []))
+		);
+		return [...Map.groupBy(all, (o) => o.ref.id).values()]
+			.map((some) => ({ ref: some[0]!.ref, state: some[0]!.state, opens: [...new Map(some.map(({ feature }) => [namedBy(page, feature.name), feature])).values()] }))
+			.sort((a, b) => placeOf(a.ref.id) - placeOf(b.ref.id));
+	});
 	/** Of one track of levels all together, from the lowest. */
 	const byLevel = $derived([
 		...Map.groupBy(
@@ -85,10 +91,10 @@
 	<p class="note">{m.featuresNote}</p>
 	{#if byQuest.length > 0}
 		<ul>
-			{#each byQuest as { feature, quests }, i (i)}
+			{#each byQuest as { ref, state, opens } (ref.id)}
 				<li>
-					<strong><FeatureName name={feature.name} {page} /></strong>{#if feature.use}{` (${page.m.openings.use[feature.use]})`}{/if}:
-					{#each quests as { opener, state }, k (k)}{#if k > 0}{page.m.search.between}{/if}<TargetLink target={opener.target} {page} />{#if state !== 'confirmed_source'}{` (${page.m.systems.mark[state]})`}{/if}{/each}
+					<TargetLink target={{ state: 'resolved', ref }} {page} />{#if state !== 'confirmed_source'}{` (${page.m.systems.mark[state]})`}{/if}:
+					{#each opens as feature, i (i)}{#if i > 0}{page.m.search.between}{/if}<strong><FeatureName name={feature.name} {page} /></strong>{#if feature.use}{` (${page.m.openings.use[feature.use]})`}{/if}{/each}
 				</li>
 			{/each}
 		</ul>
