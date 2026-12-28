@@ -155,7 +155,7 @@
 		{:else if content.kind === 'entity' && isGoal(content.entity)}
 			<GoalRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity'}
-			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} model={data.model} {page} />{/if}
+			{#if content.entity.type === 'item'}<ItemTop item={content.entity} title={heading} picture={data.pictures[content.entity.id] ?? null} small={data.small} model={data.model} {page} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if noted?.type === 'item'}<BoardPanel id={noted.id} {page} />{/if}
 			{#if content.entity.type === 'item' && content.entity.song}<SongPlayer item={content.entity} hearable={data.hearable} {page} />{/if}

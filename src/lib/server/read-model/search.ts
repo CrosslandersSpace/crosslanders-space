@@ -14,7 +14,7 @@ import {
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import { candidatesIn, nearest, nearRule, type NearName, type NearQuery } from './near.ts';
 import { namelessKeys } from './outline.ts';
-import { SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
+import { notStated, notStatedKind, SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
 
 /** Categories and the way to get something are conditions for items: nothing else meets them. */
 export type NameQuery = Conditions & {
@@ -42,17 +42,23 @@ export type Category = {
 };
 /** `id`: the lowest of the items that have it. */
 export type UsedCategory = Omit<Category, 'key'> & { id: string };
-/** How many items of a kind can be found, and how many of them have each category, by its key. */
+/** How many items of a kind can be found, and how many of them have each category, by its key, or none of a kind of categories that others have. */
 export type KindCount = { kind: ItemKind; total: number; categories: Record<string, number> };
-/** `labels`: `<kind>|<label>` of the categories of `count` items. `keys`: of `categoriesOf`. */
+/** `labels`: `<kind>|<label>` of the categories of `count` items, without the label where it cannot be shown. `keys`: of `categoriesOf`. */
 export function countKinds(items: Iterable<{ kind: ItemKind; labels: string[]; count: number }>, keys: Map<string, string>): KindCount[] {
 	const found = new Map<ItemKind, KindCount>();
+	/** How many say anything of a kind of categories. */
+	const saysOf = new Map<ItemKind, Map<string, number>>();
 	for (const { kind, labels, count } of items) {
 		const one = found.get(kind) ?? { kind, total: 0, categories: {} };
 		found.set(kind, one);
 		one.total += count;
 		for (const key of new Set(labels.flatMap((l) => keys.get(l) ?? []))) one.categories[key] = (one.categories[key] ?? 0) + count;
+		const stated = saysOf.get(kind) ?? new Map<string, number>();
+		saysOf.set(kind, stated);
+		for (const of of new Set(labels.map((l) => l.slice(0, l.indexOf('|'))))) stated.set(of, (stated.get(of) ?? 0) + count);
 	}
+	for (const one of found.values()) for (const [of, count] of saysOf.get(one.kind)!) if (count < one.total) one.categories[notStated(of)] = one.total - count;
 	return ITEM_KINDS.flatMap((kind) => found.get(kind) ?? []);
 }
 export type Found = { total: number; hits: NameHit[] };
@@ -99,6 +105,8 @@ type Entry = {
 	/** All keys: one look tells whether any of them can fit. A key has no line ends, so nothing reaches over two. */
 	keys: string;
 	categories: Set<string>;
+	/** The kinds of categories of which it has any, also one that cannot be shown. */
+	stated: Set<string>;
 	methods: Set<AcquisitionMethod>;
 	uses: Set<string>;
 	kind: ItemKind | null;
@@ -218,6 +226,7 @@ export function createNameSearch(
 					'label' in label ? (keys.get(`${kind}|${label.label}`) ?? []) : []
 				)
 			),
+			stated: new Set((e.type === 'item' ? e.classification : []).map((c) => c.kind)),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
 			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
 			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
@@ -251,7 +260,7 @@ export function createNameSearch(
 	};
 
 	const kinds = countKinds(
-		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.flatMap(({ kind, label }) => ('label' in label ? `${kind}|${label.label}` : [])), count: 1 } : [])),
+		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.map(({ kind, label }) => `${kind}|${'label' in label ? label.label : ''}`), count: 1 } : [])),
 		keys
 	);
 	const find = ({ text, types, categories: wanted, method, kind, use, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
@@ -265,7 +274,7 @@ export function createNameSearch(
 			if (use && !entry.uses.has(use)) continue;
 			if (side && !entry.sides.has(side)) continue;
 			if (dyed && !entry.dyed) continue;
-			if (!wanted.every((c) => entry.categories.has(c))) continue;
+			if (!wanted.every((c) => entry.categories.has(c) || (notStatedKind(c) !== null && !entry.stated.has(notStatedKind(c)!)))) continue;
 			const seen = visible.get(entry);
 			if (!seen) {
 				if (!entry.withheld && (key === '' || key === entry.ref.id)) ranked[BY_NUMBER]!.push({ entry, name: null });

@@ -143,6 +143,15 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 					expect([await shown(), await said()]).toEqual([[id], [ask.slice(1)]]);
 					await look(`${width}: ${ask}`);
 				}
+				if (id === 'items') {
+					// The tray is full, and then a card is open.
+					await tab.until(`Boolean(document.querySelector('#items [data-item]')?.checkVisibility())`);
+					await look(`${width}: items, tray`);
+					await go('#items [data-item]');
+					await tab.until(`Boolean(document.querySelector('#items .card dt')?.checkVisibility())`);
+					await look(`${width}: items, card`);
+					await go('#items .shut');
+				}
 				if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width} ${id}`).toEqual([0, 0]);
 				await go(`#${id} .back`);
 				await tab.until(`location.hash === '#island'`);

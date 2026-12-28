@@ -2,7 +2,7 @@
 	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { MAX_TEXT, searchQuery, SONGS, type Conditions } from '../search-address.ts';
+	import { MAX_TEXT, notStated, searchQuery, SONGS, type Conditions } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
@@ -36,7 +36,7 @@
 	const main = $derived(content.kinds.length > 0 ? [] : groups.filter((g) => MAIN.includes(g.kind)));
 	const mainKey = $derived(conditions.categories.findLast((c) => offered.has(c) && isMain(c)));
 	/** An address may ask for two of them. */
-	const kept = $derived(conditions.categories.filter((c) => !offered.has(c) || (isMain(c) && c !== mainKey)));
+	const kept = $derived(conditions.categories.filter((c) => (!offered.has(c) && !own.some((g) => g.choices.some((o) => o.key === c))) || (isMain(c) && c !== mainKey)));
 	const kindsOf = $derived(Map.groupBy(content.categories, (c) => ('label' in c.name ? c.name.label : -1)));
 	const icons = $derived(Object.fromEntries(content.results.map(({ ref, kind, categories }) => [ref.id, iconOf(kind, categories.flatMap((l) => ('label' in l ? (kindsOf.get(l.label) ?? []) : []).map((c) => c.kind)))])));
 	const isMain = (key: string) => main.some((g) => g.kind === key.slice(0, key.indexOf(':')));
@@ -48,7 +48,12 @@
 			const choices = (group?.choices ?? [])
 				.map((c) => ({ ...c, count: sort?.categories[c.key] ?? 0 }))
 				.filter((c) => conditions.categories.includes(c.key) || (c.count > 0 && c.count <= TOO_MANY * sort!.total));
-			return choices.length > 1 ? [{ kind, choices }] : [];
+			// The others would be missing without a word. If it is said of none there is nothing to choose.
+			const none = notStated(kind);
+			const without = sort?.categories[none] ?? 0;
+			if (choices.length === 0 && !conditions.categories.includes(none)) return [];
+			const all = without > 0 || conditions.categories.includes(none) ? [...choices, { key: none, word: { text: m.search.notStated, fallback: null, ours: true as const }, count: without }] : choices;
+			return all.length > 1 || conditions.categories.includes(none) ? [{ kind, choices: all }] : [];
 		})
 	);
 	/** The others: of a chosen kind only what is in use, because nothing else can be found with them. */

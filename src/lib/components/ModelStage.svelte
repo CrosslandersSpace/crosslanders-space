@@ -3,7 +3,7 @@
 	import type { PageContext } from '../page-context.ts';
 
 	/** Where the viewer draws, with all that moves the view. `children`: what is chosen about the things. */
-	let { page, children }: { page: PageContext; children: Snippet } = $props();
+	let { page, children }: { page: Pick<PageContext, 'm'>; children: Snippet } = $props();
 	const t = $derived(page.m.models);
 	const steps = $derived([
 		{ step: 'left', text: t.left },

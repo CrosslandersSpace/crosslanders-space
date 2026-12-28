@@ -91,7 +91,33 @@ describe('the list of the items', () => {
 	});
 });
 
+describe('what is not stated', () => {
+	const label = sample.entities.find((e): e is WebItem => e.type === 'item' && e.classification.length > 0)!.classification[0]!.label;
+	/** All are of one kind; the first has a part, of the second nothing is said. */
+	const some = changed((copy) => copy.entities.filter((e): e is WebItem => e.type === 'item').forEach((e, i) => Object.assign(e, { kind: 'clothes', classification: i === 0 ? [{ kind: 'clothing_part', label }] : [] })));
+	const total = sample.entities.filter((e) => e.type === 'item').length;
+	it('is a choice of its own with its number, and finds these items', async () => {
+		const last = elements(elements(await open('items?kind=clothes&category=clothing_part%3A~none', some), 'select').find((s) => s.attributes.id === 'search-clothing_part')!, 'option').at(-1)!;
+		expect([textOf(last), last.attributes.selected !== undefined]).toEqual([`${m.search.notStated} (${total - 1})`, true]);
+		expect(tiles(await open('items?kind=clothes&category=clothing_part%3A~none', some))).toHaveLength(total - 1);
+	});
+	it('stays in the form without a kind, and is nothing where no item has such a category', async () => {
+		const body = await open('items?category=clothing_part%3A~none', some);
+		expect(elements(body, 'input').filter((i) => i.attributes.name === 'category').map((i) => i.attributes.value)).toEqual(['clothing_part:~none']);
+		expect(tiles(await open('items?category=series%3A~none', some))).toHaveLength(total);
+	});
+});
+
 describe('the page of an item', () => {
+	it('has a small picture beside a thing that it names, if there is one made for it', async () => {
+		const mini = async (width: number) => {
+			const assets: AssetSource = { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(sample.entities.flatMap((e) => (e.type === 'item' ? [[`item|${e.id}`, [line(e.id, width, 3)]]] : []))) }) };
+			const { body } = await openPage('/en/items/1', sampleReader, sampleArticleSource, assets);
+			return elements(body, 'img').filter((i) => i.attributes.class?.includes('mini')).length;
+		};
+		expect(await mini(160)).toBeGreaterThan(0);
+		expect(await mini(512)).toBe(0);
+	});
 	it('begins with the picture and the name, then how to get it, and only later the notes of the reader', async () => {
 		const body = await open('items/1');
 		const picture = elements(body, 'img').find((i) => i.attributes.src?.includes(FILE(1)))!;
