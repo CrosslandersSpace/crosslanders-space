@@ -1,16 +1,24 @@
 import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
+import { asked, itemBag } from './item-bag.ts';
 import { songList } from './song-list.ts';
 
 /**
- * The places of the island where one can hear a song or read an answer at once. What stands on a shelf is asked for
+ * The places of the island where one can hear a song, read an answer or look at an item at once. What stands on a shelf is asked for
  * when its place is opened, never before. Without this the links to the full pages are there.
  */
 const part = <E extends HTMLElement>(name: string, within: ParentNode) => within.querySelector<E>(`[data-part="${name}"]`)!;
 const copy = (template: string, within: ParentNode) => part<HTMLTemplateElement>(template, within).content.firstElementChild!.cloneNode(true) as HTMLElement;
 const words = (all: ShelfWord[]) =>
-	all.map(({ text, lang }) => {
+	all.map(({ text, lang, picture }) => {
 		const word = document.createElement('span');
 		word.textContent = text;
+		if (picture) {
+			const image = document.createElement('img');
+			image.className = 'mini';
+			image.alt = '';
+			image.src = picture;
+			word.prepend(image);
+		}
 		if (lang) word.lang = lang;
 		return word;
 	});
@@ -59,7 +67,8 @@ const fill: Fill = {
 				if (greeting) greeting.hidden = false;
 			}
 		};
-	}
+	},
+	items: (shelf, leaf) => itemBag(shelf, leaf, words)
 };
 
 function connect<P extends keyof Shelves>(place: P): void {
@@ -78,13 +87,13 @@ function connect<P extends keyof Shelves>(place: P): void {
 		const status = part('state', shelf);
 		status.textContent = shelf.dataset.loading!;
 		try {
-			const answer = await fetch(shelf.dataset.from!);
+			const answer = await fetch(shelf.dataset.from! + (place === 'items' ? asked() : ''));
 			if (!answer.ok) throw new Error();
 			const all = (await answer.json()) as Shelves[P];
 			state = fill[place](shelf, all);
 			status.textContent = '';
 			// There is nothing to choose from: the link to the page is enough.
-			if (all.length === 0) shelf.hidden = true;
+			if (Array.isArray(all) && all.length === 0) shelf.hidden = true;
 			else part('filled', shelf).hidden = false;
 		} catch {
 			status.textContent = shelf.dataset.failed!;
@@ -97,3 +106,4 @@ function connect<P extends keyof Shelves>(place: P): void {
 }
 connect('songs');
 connect('questions');
+connect('items');

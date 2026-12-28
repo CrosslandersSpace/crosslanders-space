@@ -43,6 +43,12 @@ export const readSongsPlace = (params: URLSearchParams) => {
 	return songs === null ? undefined : songs === 'all' || null;
 };
 
+/** In the place of a name: only items of which the release says nothing of this kind. No name of a category has this sign. */
+const NOT_STATED = '~none';
+export const notStated = (kind: string) => `${kind}:${NOT_STATED}`;
+/** The kind of which nothing may be said; null: the key names a category. */
+export const notStatedKind = (key: string) => (key.endsWith(`:${NOT_STATED}`) ? key.slice(0, -NOT_STATED.length - 1) : null);
+
 const kindOf = (category: string) => category.slice(0, category.indexOf(':'));
 
 /** One category of each kind: a later one takes the place of an earlier one. */

@@ -5,7 +5,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
-import { hasFigure, readModelFacts, readPictures } from '../../../lib/server/assets/shown.ts';
+import { hasFigure, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
@@ -73,10 +73,12 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const model = view.id === 'I02V' && entityId !== null ? await readModelFacts(assets, entityId) : null;
 	/** Large on the page of an item, and in the list as large as a phone shows it. */
 	const pictures = view.id === 'I02V' && entityId !== null ? await readPictures(assets, [entityId], 1024) : content.kind === 'search' ? await readPictures(assets, content.results.map((r) => r.ref.id), 400) : {};
+	const named = view.id === 'I02V' && content.kind === 'entity' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	const small = await readSmallPictures(assets, named);
 	const hearable = view.id === 'I02V' && entityId !== null ? await readHearable(assets, entityId) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, pictures, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, small, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };
