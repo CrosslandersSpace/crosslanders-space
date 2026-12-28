@@ -10,6 +10,7 @@
 	import { aboutField } from '../gaps.ts';
 	import { aimUnknown, countSame, joinRows, listMarks, listsTwice, onlyValues, quantityText, type JoinedRow } from '../display.ts';
 	import { aimInHint, languageOf, type Word } from '../hints.ts';
+	import { holdersOf, openOf } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { isOfSystem, seenAt, seenOf } from '../seen.ts';
 	import type { GivenQuests, ItemPage, PageEntity, RelationGroup } from '../server/read-model/read.ts';
@@ -26,7 +27,7 @@
 	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
-		import ItemSystems from './ItemSystems.svelte';
+	import ItemSystems from './ItemSystems.svelte';
 	import ItemLimit from './ItemLimit.svelte';
 	import ItemTexts from './ItemTexts.svelte';
 	import ListsWith from './ListsWith.svelte';
@@ -46,6 +47,7 @@
 	import SeenAnswers from './SeenAnswers.svelte';
 	import SellMenu from './SellMenu.svelte';
 	import Slots from './Slots.svelte';
+	import StatedPeriods from './StatedPeriods.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import UnlockName from './UnlockName.svelte';
@@ -130,7 +132,7 @@
 	/** The ways as they are shown. What many of them cost can be the same long list of things. */
 	const ways = $derived.by(() => {
 		if (entity.type !== 'item') return [];
-		const groups = entity.acquisition.map((group) => ({ group, rows: joinRows(group.rows, 'via', nameOf) }));
+		const groups = entity.acquisition.map((group) => ({ group, rows: joinRows(group.rows, 'via', nameOf).sort((a, b) => Number(!!a.row.gives) - Number(!!b.row.gives)) }));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
 	});
@@ -211,7 +213,8 @@
 	const seenElsewhere = $derived(entity.type === 'item' ? (entity.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, entity.systems)) : []);
 	const classes = $derived(
 		entity.type === 'item'
-			? [...Map.groupBy(entity.classification, (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
+			? // The season stands with the resource, with what it does not mean.
+				[...Map.groupBy(entity.classification.filter((c) => c.kind !== 'season' || !entity.systems?.resource?.length), (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
 			: []
 	);
 	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? null) : null);
@@ -304,10 +307,12 @@
 					<p>{m.recorded.purchase}: <ClaimState {claim} {page} /></p>
 				{/each}
 				{#if byCondition(group)}<p class="note">{m.item.allByCondition}</p>{/if}
+				{#each openOf(group.rows, m) as words (words)}<p class="note">{words}</p>{/each}
 				<ul>
 					{#each rows as { row: a, count, twins, marks }, i (i)}
 						<li>
-							<TargetLink target={a.via} {page} />
+							{#if a.gives}{m.item.forRecipe}:{/if}
+							{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}<TargetLink target={a.via} {page} />{/each}
 							{#if a.level !== null}({m.level} {a.level}){/if}
 							– <Digits text={amount(a.quantity, m.item.gets)} {page} />
 							{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
@@ -425,6 +430,7 @@
 		<li>
 			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
 			{#if entity.repeatWords}<QuestWords claim={entity.repeatWords} {page} />{/if}
+			<StatedPeriods periods={entity.statedPeriods} {page} />
 		</li>
 		{#if entity.memberGate}
 			<li>

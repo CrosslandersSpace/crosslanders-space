@@ -4,7 +4,7 @@ import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { EMPTY_CLAIM_STATES } from '../../src/lib/contracts/systems.ts';
 import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional, type Decoded, type Decoder } from './decode.ts';
 import { claimed, thing } from './claim-source.ts';
-import { announcementActivity, landmarkFacts, scenario, tournamentActivity, tutorialActivity } from './recorded-source.ts';
+import { announcementActivity, landmarkFacts, scenario, statedPeriods, tournamentActivity, tutorialActivity } from './recorded-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
 import { entry } from './systems-source.ts';
 
@@ -61,6 +61,7 @@ export const guidanceDatasets = {
 		activity: tournamentActivity,
 		inferred_from_game: inferredFromGame,
 		seen_in_game: seenInGame('awarded_quantity'),
+		stated_periods: statedPeriods,
 		same_title: list(object({ tournament_id: id, differs_in: list(oneOf(DIFFERENCES)) })),
 		templates,
 		states: object({ schedule: notRead, limits: notRead, player_requirements: notRead })

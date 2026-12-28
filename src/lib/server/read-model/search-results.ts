@@ -67,14 +67,16 @@ export async function readResults(
 	query: Omit<NameQuery, 'locale' | 'offset' | 'limit'> | null,
 	locale: Locale,
 	place: Place,
-	size = RESULTS_PER_PAGE
+	size = RESULTS_PER_PAGE,
+	/** For another order than that of the search. */
+	find = (offset: number, limit: number): Promise<Found> => source.search.find({ ...query!, locale, offset, limit })
 ): Promise<Pick<ResultPage, 'total' | 'results' | 'near' | 'paging' | 'release' | 'restarted'> | null> {
 	const { release } = source.search;
 	// In another release everything can be on another page: going on would repeat or skip results.
 	const restarted = query !== null && place.page > 1 && place.release !== null && place.release !== release;
 	const page = restarted ? 1 : place.page;
 	const { total, hits }: Found = query
-		? await source.search.find({ ...query, locale, offset: (page - 1) * size, limit: size })
+		? await find((page - 1) * size, size)
 		: { total: 0, hits: [] };
 	const pages = Math.max(1, Math.ceil(total / size));
 	if (page > pages) return null;

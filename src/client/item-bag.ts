@@ -83,6 +83,7 @@ export function itemBag(shelf: HTMLElement, first: ItemLeaf, words: (all: ShelfW
 		const n = (of: number) => of.toLocaleString(shelf.dataset.locale);
 		part('found').textContent =
 			total === 0 ? shelf.dataset.none! : shelf.dataset.found!.replace('{from}', n(to.from)).replace('{to}', n(to.from + to.items.length - 1)).replace('{total}', n(total));
+		part('pictured').hidden = !to.pictured;
 		before.disabled = page === 1;
 		next.disabled = page === pages;
 		mark();

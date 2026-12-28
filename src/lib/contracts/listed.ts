@@ -3,6 +3,7 @@
  * The rules of `web.ts` hold here too: no string but IDs and words of a closed list. The words of the game that are
  * no name, title or description are labels.
  */
+import type { StatedPeriod } from './recorded.ts';
 import type { Claim, ClaimState } from './systems.ts';
 import type { LabelRef, Slot, Target } from './web.ts';
 
@@ -36,6 +37,7 @@ export type WebBounty = {
 	described: boolean;
 	/** The shared goal that it asks to help with. */
 	goal: Claim<{ goal: Target; numbers: Unread | null; limits?: RedemptionLimits | null }>;
+	statedPeriods?: StatedPeriod[];
 	rewards: Claim<Slot[]>;
 } & Open;
 

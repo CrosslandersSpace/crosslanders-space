@@ -17,7 +17,7 @@ export type SongOnShelf = {
 export type QuestionOnShelf = { page: string; question: ShelfWord; answer: ShelfWord[] };
 export type ItemOnShelf = { id: string; name: ShelfWord; page: string; kind: ItemKind; /** Its address; missing: there is none. */ picture?: string };
 /** One leaf of the items that were asked for. `from`: the place of its first one among all of them, beginning with 1. */
-export type ItemLeaf = { items: ItemOnShelf[]; from: number; total: number; page: number; pages: number; release: string };
+export type ItemLeaf = { items: ItemOnShelf[]; from: number; total: number; page: number; pages: number; release: string; /** What has a picture comes first, by the order of the kinds. */ pictured?: true };
 /** What the card says of an item. `lines`: each is one way or one use; `mark`: what is not certain about them. */
 export type ItemRow = { title: string; lines: ShelfWord[][]; mark?: string };
 export type ItemCard = ItemOnShelf & { rows: ItemRow[]; /** Of its 3D view: the words of the button, and what is said about it. */ model?: { open: string; note: string; views: ModelViews } };

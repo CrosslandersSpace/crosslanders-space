@@ -124,7 +124,7 @@ type Payment = Pick<ItemUse, 'target' | 'merchant' | 'quantity' | 'purchaseQuant
 export type Goods = {
 	id: string;
 	/** Of the merchants, with what they ask for. */
-	buy: Cut<Pick<Acquisition, 'via' | 'quantity' | 'costs'>>;
+	buy: Cut<Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives'>>;
 	sell: WebItem['sell'];
 	/** What an offer gives that asks for the item itself, or for something of which the item is one. */
 	exchange: Cut<Payment>;

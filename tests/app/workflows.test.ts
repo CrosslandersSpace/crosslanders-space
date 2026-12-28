@@ -40,9 +40,24 @@ describe('workflows', () => {
 	});
 	it('run the tests in a browser, which are skipped without their variable', () => {
 		const browser = readFileSync(new URL('ci.yml', directory), 'utf8').split(/^  browser:$/m)[1];
-		expect(browser).toMatch(/run: npm run build\n\s+- run: npm test -- tests\/browser --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n/);
-		// Last, because it puts another build in the place of the first.
-		expect(browser).toMatch(/run: npm test -- tests\/test-site --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n\n/);
+		expect(browser).toMatch(/run: npm run build\n\s+- run: npm test -- \$\{\{ matrix\.tests \}\} --maxWorkers=\$\{\{ matrix\.workers \|\| 1 \}\} --bail=1\n\s+env:\n\s+TEST_BROWSER: 1\n\n/);
+		const parts = [...browser!.matchAll(/^\s+tests: (.+)$/gm)].map(([, tests]) => tests!);
+		/** What Vitest does with the words: a file is taken when its path has one of them in it. */
+		const taken = (part: string, file: string) => {
+			const [words, without] = part.split(' --exclude ');
+			const left = without?.match(/^'tests\/browser\/\{([\w,]+)\}\.test\.ts'$/)?.[1]?.split(',') ?? [];
+			return words!.split(' ').some((word) => file.includes(word)) && !left.some((name) => file === `tests/browser/${name}.test.ts`);
+		};
+		const tests = ['browser', 'test-site'].flatMap((folder) =>
+			readdirSync(new URL(`../${folder}/`, import.meta.url))
+				.filter((name) => name.endsWith('.test.ts'))
+				.map((name) => `tests/${folder}/${name}`)
+		);
+		expect(tests.length).toBeGreaterThan(10);
+		// Each of them in one part, and a new one too.
+		for (const file of [...tests, 'tests/browser/new.test.ts']) expect([file, parts.filter((part) => taken(part, file)).length]).toEqual([file, 1]);
+		// Another build takes the place of the first, so that these are alone.
+		expect(parts).toContain('tests/test-site');
 	});
 	it('run the tests of the store on a server too', () => {
 		// Without the variable of tests/fixtures/database.ts these tests would be skipped and the job pass.

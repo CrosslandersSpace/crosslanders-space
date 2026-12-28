@@ -124,6 +124,29 @@ const records: WebProjection = {
 					level: null,
 					quantity: unknown,
 					costs: [{ kind: 'target', target: { state: 'unavailable' }, conditional: true, tags: [{ role: 'any', state: 'no_text' }], quantity: amount(9) }]
+				},
+				{
+					method: 'buy',
+					viaKind: 'merchant',
+					via: unknown,
+					match: 'not_given',
+					level: null,
+					quantity: unknown,
+					costs: [{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(20) }],
+					gives: 'recipe',
+					anyShop: true,
+					shopReason: 'stock_sent_by_server',
+					countedInClient: 1
+				},
+				{
+					method: 'reward_table',
+					viaKind: 'reward_table',
+					via: { state: 'unresolved' },
+					match: 'item',
+					level: null,
+					quantity: amount(1),
+					costs: null,
+					holders: [{ kind: 'quest_step', target: to('quest', '4'), stage: 0 }, { kind: 'quest_step', target: to('quest', '4'), stage: 1 }, { kind: 'bounty', target: to('bounty', '63') }]
 				}
 			],
 			sell: [[{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(3) }]],
@@ -314,13 +337,14 @@ const records: WebProjection = {
 					target: to('item', '2'),
 					option: 0,
 					quantity: unknown,
+					countedInClient: 1,
 					costs: [
 						{ kind: 'target', target: to('item', '1'), conditional: false, tags: [], quantity: amount(9) }
 					]
 				}
 			]
 		},
-		{ type: 'shop', merchant: { state: 'unresolved' }, currencies: [], stock: [] }
+		{ type: 'shop', merchant: { state: 'unresolved' }, name: { state: 'resolved', label: 2 }, currencies: [], stock: [] }
 	],
 	texts: [
 		...text('item', '1', 'name', 'Sample Reed', 'サンプルの葦'),
