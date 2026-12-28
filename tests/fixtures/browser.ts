@@ -26,7 +26,7 @@ export type Tab = {
 	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight'): Promise<void>;
 	/** Everything the page asked for, since the tab was opened. */
 	sent: Sent[];
-	/** What the browser complained about, such as a script that the policy forbids. */
+	/** What the browser complained about, such as a script that the policy forbids, and each time that a page waits for its graphics (`WAITS`). */
 	complaints: string[];
 	close(): Promise<void>;
 };
@@ -48,9 +48,41 @@ async function within<T>(task: Promise<T>, what: string): Promise<T> {
 	}
 }
 
+export const WAITS = 'the page waits for its graphics: readPixels without a pixel buffer';
+/** Runs before the code of each page and of each worker. A browser says nothing of such a wait where it has a graphics card. */
+const REPORT_WAITS = `(() => {
+	for (const kind of ['WebGLRenderingContext', 'WebGL2RenderingContext']) {
+		const like = globalThis[kind]?.prototype;
+		if (!like) continue;
+		const real = like.readPixels;
+		like.readPixels = function (...how) {
+			if (kind === 'WebGLRenderingContext' || !this.getParameter(this.PIXEL_PACK_BUFFER_BINDING)) reportWait(String(new Error().stack).split('\\n').slice(2, 4).join(' '));
+			return real.apply(this, how);
+		};
+	}
+})()`;
+
+/** Without a graphics card a browser copies each WebGL picture back to show it, and complains of that itself, whatever the page does. */
+const COPY = 'GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels';
+const withoutAddress = (text: string) => text.replace(/^\[\.WebGL-0x[0-9a-f]+\]/, '');
+/** What of the complaints about an empty page may be left out for others: this one message, with its exact words. */
+export const ownCopies = (blank: string[]): Set<string> => new Set(blank.map(withoutAddress).filter((text) => text.startsWith(COPY)));
+export const isOwnCopy = (text: string, own: Set<string>): boolean => own.has(withoutAddress(text));
+/** A page without any code of the site: one canvas that is only cleared, some times. */
+const BLANK = `(async () => {
+	const canvas = document.body.appendChild(document.createElement('canvas'));
+	const gl = canvas.getContext('webgl2');
+	for (let i = 0; gl && i < 8; i++) {
+		await new Promise(requestAnimationFrame);
+		gl.clearColor(0, i / 8, 1, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+	}
+})()`;
+
 const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
 
-export async function openBrowser(): Promise<Browser> {
+/** `software`: as on a machine without a graphics card. TEST_BROWSER_SOFTWARE=1 asks for it in all tests. */
+export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE === '1' } = {}): Promise<Browser> {
 	const path = PLACES.find((p) => p && existsSync(p));
 	if (!path) throw new Error('no Chrome or Edge found: say where it is with TEST_BROWSER_PATH');
 	const home = await mkdtemp(join(tmpdir(), 'space-browser-'));
@@ -68,6 +100,7 @@ export async function openBrowser(): Promise<Browser> {
 		'--disable-renderer-backgrounding',
 		// A runner has no graphics card: then the processor draws.
 		'--enable-unsafe-swiftshader',
+		...(software ? ['--disable-gpu'] : []),
 		'--window-size=320,800',
 		'about:blank'
 	]);
@@ -102,7 +135,8 @@ export async function openBrowser(): Promise<Browser> {
 			method
 		);
 
-	return {
+	let copies = new Set<string>();
+	const browser: Browser = {
 		async tab({ script = true, apart = false } = {}) {
 			const context = apart ? await send('Target.createBrowserContext') : {};
 			const { targetId } = await send('Target.createTarget', { url: 'about:blank', ...context });
@@ -111,16 +145,32 @@ export async function openBrowser(): Promise<Browser> {
 			const sent: Sent[] = [];
 			const complaints: string[] = [];
 			let loaded = () => {};
+			const reportWaits = async (worker: string) => {
+				listeners.set(worker, (method, params) => void (method === 'Runtime.bindingCalled' && complaints.push(`${WAITS} ${params.payload as string}`)));
+				await send('Runtime.enable', {}, worker);
+				await send('Runtime.addBinding', { name: 'reportWait' }, worker);
+				await send('Runtime.evaluate', { expression: REPORT_WAITS }, worker);
+				await send('Runtime.runIfWaitingForDebugger', {}, worker);
+			};
 			listeners.set(sessionId, (method, params) => {
 				if (method === 'Page.loadEventFired') loaded();
 				if (method === 'Network.requestWillBeSent') {
 					const { url, method, postData, headers } = params.request as { url: string; method: string; postData?: string; headers: Record<string, string> };
 					sent.push({ url, method, body: postData, headers });
 				}
-				if (method === 'Log.entryAdded') complaints.push((params.entry as { text: string }).text);
+				if (method === 'Log.entryAdded') {
+					const { text } = params.entry as { text: string };
+					if (!isOwnCopy(text, copies)) complaints.push(text);
+				}
+				if (method === 'Runtime.bindingCalled') complaints.push(`${WAITS} ${params.payload as string}`);
+				// A worker stands still until it has the same report.
+				if (method === 'Target.attachedToTarget') void reportWaits(params.sessionId as string).catch((error: unknown) => complaints.push(`a worker without its report: ${String(error)}`));
 				if (method === 'Runtime.exceptionThrown') complaints.push(JSON.stringify(params));
 			});
 			for (const domain of ['Page', 'Network', 'Log', 'Runtime']) await own(`${domain}.enable`);
+			await own('Runtime.addBinding', { name: 'reportWait' });
+			await own('Page.addScriptToEvaluateOnNewDocument', { source: REPORT_WAITS });
+			await own('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'worker' }] });
 			await own('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
 			if (!script) await own('Emulation.setScriptExecutionDisabled', { value: true });
 			const tab: Tab = {
@@ -165,4 +215,12 @@ export async function openBrowser(): Promise<Browser> {
 			await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
 		}
 	};
+	const blank = await browser.tab({ apart: true });
+	await blank.open('data:text/html,<body></body>');
+	await blank.run(BLANK);
+	// The complaints come a little later than the pictures.
+	for (let before = -1; before < blank.complaints.length; await sleep(200)) before = blank.complaints.length;
+	copies = ownCopies(blank.complaints);
+	await blank.close();
+	return browser;
 }
