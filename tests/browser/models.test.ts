@@ -6,9 +6,10 @@ import { readdir, readFile } from 'node:fs/promises';
 import { brotliCompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { model, pose, strip, type Block } from '../../src/lib/models/make.ts';
-import { type ModelFile, type Shown } from '../../src/lib/models/scene.ts';
+import { type ModelFile, type Shown, START } from '../../src/lib/models/scene.ts';
 import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { lit, SHADE } from '../../src/viewer/light.ts';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
@@ -176,25 +177,42 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/block': Buffer.from(bytes).toString('base64') };
 			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
 			await show(tab);
-			const many = await tab.run<Record<string, number>>(`(async () => {
+			const { size, ...many } = await tab.run<{ [colour: string]: number } & { size: [number, number] }>(`(async () => {
 				const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab)}'), (c) => c.charCodeAt(0))]));
 				const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
 				place.drawImage(picture, 0, 0);
 				const { data } = place.getImageData(0, 0, picture.width, picture.height);
 				const many = {};
 				for (let i = 0; i < data.length; i += 4) { const c = data.slice(i, i + 3).join(); many[c] = (many[c] ?? 0) + 1; }
-				return many;
+				return { ...many, size: [picture.width, picture.height] };
 			})()`);
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 			const like = (wanted: number[]) => Object.entries(many).reduce((sum, [c, points]) => sum + (c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2) ? points : 0), 0);
 			const sunny = colour.map((c) => lit(c / 255) * 255);
-			return { sunny: like(sunny), shady: like(sunny.map((c, i) => c * SHADE[i]!)) };
+			return { size, sunny: like(sunny), shady: like(sunny.map((c, i) => c * SHADE[i]!)) };
 		};
 		// From the start its front and its top are in the sun, and its right side is not.
 		const cube = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5])]);
-		expect(cube.sunny).toBeGreaterThan(3 * cube.shady);
-		expect(cube.shady).toBeGreaterThan(500);
+		// Each face has its whole area in its one tone, but for the lines, which take at most 1.6 points along each edge.
+		const camera = new PerspectiveCamera(30, cube.size[0] / cube.size[1]);
+		const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+		const away = Math.sqrt(0.75) / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
+		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away);
+		camera.lookAt(0, 0, 0);
+		camera.updateMatrixWorld();
+		const face = (...corners: [number, number, number][]) => {
+			const on = corners.map((c) => new Vector3(...c).multiplyScalar(0.5).project(camera)).map(({ x, y }) => [(x * cube.size[0]) / 2, (y * cube.size[1]) / 2] as const);
+			const next = (i: number) => on[(i + 1) % on.length]!;
+			return { area: Math.abs(on.reduce((sum, [x, y], i) => sum + x * next(i)[1] - next(i)[0] * y, 0)) / 2, edge: on.reduce((sum, [x, y], i) => sum + Math.hypot(next(i)[0] - x, next(i)[1] - y), 0) };
+		};
+		const front = face([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]);
+		const top = face([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]);
+		const right = face([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]);
+		for (const [points, area, edge] of [[cube.sunny, front.area + top.area, front.edge + top.edge], [cube.shady, right.area, right.edge]] as const) {
+			expect(points).toBeLessThan(area);
+			expect(points).toBeGreaterThan(area - 1.6 * edge);
+		}
 		// The same block with a roof over it: the shadow of the roof takes a part of the sun away.
 		const roofed = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), block([-0.8, 1.4, -0.8], [0.8, 1.45, 0.8])]);
 		expect(roofed.sunny).toBeGreaterThan(0);
