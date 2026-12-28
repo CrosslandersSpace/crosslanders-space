@@ -18,7 +18,7 @@
 {#snippet face({ ref, portrait }: Teller)}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	<a href="{here}?story={ref.id}">
-		{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{/if}
+		{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{:else}<svg viewBox="0 0 48 24" aria-hidden="true"><path d="M24 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10ZM13 24c0-5 4.500-8 11-8s11 3 11 8Z" /></svg>{/if}
 		<span><WordText word={page.wordOf(ref)!} {page} /></span>
 	</a>
 {/snippet}
@@ -26,7 +26,7 @@
 {#if stories.main > 0}
 	<h2 id="main-story">{m.main}</h2>
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
-	<p class="links"><a href="{here}?story=main">{m.mainLine(stories.main)}</a></p>
+	<p><a class="main" href="{here}?story=main"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M23 6c-3-2-7-2.500-10-2v15c3-.5 7 0 10 2Zm2 0c3-2 7-2.500 10-2v15c-3-.5-7 0-10 2Z" /></svg><span>{m.read}<small>{m.mainLine(stories.main)}</small></span></a></p>
 {/if}
 {#if residents.length > 0}
 	<h2 id="residents">{m.residents}</h2>
@@ -60,7 +60,23 @@
 		background: var(--button);
 		text-decoration: none;
 	}
-	img {
+	/* Wider than a tile: there is only one. */
+	.main {
+		max-width: 20rem;
+		height: auto;
+	}
+	small {
+		display: block;
+		font-size: 0.875rem;
+		font-weight: 400;
+		color: var(--quiet);
+	}
+	/* The sign for somebody without a picture, and for the book. */
+	svg {
+		fill: var(--quiet);
+	}
+	img,
+	svg {
 		display: block;
 		width: 100%;
 		height: auto;
@@ -69,6 +85,9 @@
 		object-fit: cover;
 		object-position: top;
 	}
+	.main svg {
+		aspect-ratio: 4;
+	}
 	span {
 		padding: 0.6rem 0.5rem;
 		background: var(--page);
@@ -76,8 +95,5 @@
 		border-radius: 0 0 0.75rem 0.75rem;
 		font-weight: 700;
 		text-align: center;
-	}
-	span:first-child {
-		border-radius: 0.75rem;
 	}
 </style>

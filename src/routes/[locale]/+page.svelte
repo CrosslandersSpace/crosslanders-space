@@ -304,6 +304,8 @@
 	.asks a {
 		display: grid;
 		place-items: center;
+		/* Also a name of two letters is as wide as a finger. */
+		min-width: 2.75rem;
 		min-height: 2.75rem;
 		padding: 0.4rem 1.1rem;
 		border-radius: 1.5rem;

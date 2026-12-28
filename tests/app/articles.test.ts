@@ -32,15 +32,14 @@ const village = (articles: Article[], locale = 'en', reader = sampleReader) =>
 	openPage(`/${locale}/guide/start?place=village`, reader, createArticleSource(articles, true));
 
 describe('the beginner guide', () => {
-	it('has its places in the decided order, and names those without an article once', async () => {
+	it('has its places in the decided order, and says nothing of those without an article', async () => {
 		const { body } = await openPage('/en/guide/start');
 		const list = elements(body, 'ol').find((l) => l.attributes['aria-labelledby'] === 'places')!;
 		const links = elements(list, 'a').map((a) => a.attributes.href).filter((h) => h?.includes('place='));
 		const written = GUIDE_PLACES.filter((p) => links.includes(`/en/guide/start?place=${p}`));
 		expect(written.length).toBeGreaterThan(0);
 		expect(links).toEqual(written.map((p) => `/en/guide/start?place=${p}`));
-		const open = GUIDE_PLACES.filter((p) => !written.includes(p)).map((p) => m.places[p]);
-		expect(textOf(body).split(m.noneAbout(open.join(', ')))).toHaveLength(2);
+		for (const open of GUIDE_PLACES.filter((p) => !written.includes(p))) expect(textOf(body)).not.toContain(m.places[open]);
 		expect(textOf(body)).not.toContain(m.none);
 		// Their addresses are there all the same.
 		expect(textOf((await openPage(`/en/guide/start?place=${GUIDE_PLACES.find((p) => !written.includes(p))}`)).body)).toContain(m.none);
@@ -58,7 +57,7 @@ describe('the beginner guide', () => {
 		expect(textOf((await openPage('/en/guide/start')).body)).toContain(m.sample);
 		const real = await openPage('/en/guide/start', readerOf(sample));
 		expect(textOf(real.body)).not.toContain('sample of an article');
-		expect(textOf(real.body).split(m.none)).toHaveLength(2);
+		expect(textOf(real.body)).not.toContain(m.none);
 		expect(textOf(real.body)).not.toContain(m.choose);
 		expect(await noArticles.articles('G01')).toEqual([]);
 	});

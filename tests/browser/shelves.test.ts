@@ -236,7 +236,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.until(shown('#songs [data-hear]'));
 		const clear = `document.querySelector('#songs .speech').getBoundingClientRect().top >= Math.max(document.querySelector('.shell > header').getBoundingClientRect().bottom, document.querySelector('#songs .back').getBoundingClientRect().bottom)`;
 		await tab.until(clear);
-		expect(await tab.run(`(document.querySelector('.shell > header').style.paddingBottom = '90px', ${clear})`)).toBe(false);
+		expect(await tab.run(`(document.querySelector('.shell > header').style.paddingBottom = '180px', ${clear})`)).toBe(false);
 		await tab.until(clear);
 		await tab.run(`document.querySelector('.shell > header').style.paddingBottom = ''; document.body.insertAdjacentHTML('afterbegin', '<p id=grown>One line</p>'); document.querySelector('#grown').style.height = '40px'`);
 		await tab.until(clear);

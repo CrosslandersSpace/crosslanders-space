@@ -89,7 +89,37 @@ export type WaystationLine = Omit<File, 'about'> & { about: { type: 'waystation'
 		| { use: 'scenery'; media: 'application/gzip' }
 		| { use: 'still'; media: 'image/webp'; width: number; height: number }
 	);
-export type AnyLine = AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export const FLAMES = ['candle', 'fire'] as const;
+export type FlameKind = (typeof FLAMES)[number];
+/** How a model looks in the dark. `glow`: the column `slot` of the strip of a material is so many times as bright, on and off. */
+export type Lamp = {
+	/** The reader of the game can turn it on and off. Another one always glows, and lights nothing. */
+	switch: boolean;
+	/** Seconds that this takes. */
+	fade: number | null;
+	glow: { material: number; slot: number; on: number; off: number }[];
+	/** In metres in the axes of the model: colour × strength × (1 − (distance / radius)²) ^ exponent. */
+	lights: { at: Point; colour: Point; strength: number; radius: number; exponent: number }[];
+	flames: { kind: FlameKind; at: Point }[];
+};
+/** It has no file: `model` is the one that it belongs to. */
+export type LampLine = Omit<Lamp, 'lights' | 'flames'> & Partial<Pick<Lamp, 'lights' | 'flames'>> & { about: EntityRef; use: 'light'; model: string };
+type FlameFile = { file: string; media: 'image/webp'; bytes: number };
+/** How a flame is drawn: `bands` by how much of it is left, from the inside, with sRGB colours. Its parts are times the colour at the top and at the bottom. */
+export type Flame = {
+	shape: FlameFile;
+	noise: FlameFile;
+	bands: { to: number; rgba: [number, number, number, number] }[];
+	top: Point;
+	bottom: Point;
+	noise_scale: number;
+	erode: number;
+	speed: number;
+	/** Metres. It stands on its point. */
+	size: [width: number, height: number];
+};
+export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
+export type AnyLine = LampLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -118,6 +148,32 @@ export function readPlace(folder: string, name: string): { file: string; media: 
 const isCount = (value: unknown, most = 2 ** 31): value is number => Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= most;
 const isPoint = (value: unknown) => Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n));
 type Raw = Record<string, unknown>;
+
+const isNumber = (value: unknown, least = 0, most = 100_000): value is number => typeof value === 'number' && value >= least && value <= most;
+const listOf = (value: unknown, right: (one: Raw) => boolean, most = 32) => Array.isArray(value) && value.length <= most && (value as Raw[]).every((one) => typeof one === 'object' && one !== null && right(one));
+const isKind = (value: unknown) => (FLAMES as readonly unknown[]).includes(value);
+const isColour = (value: unknown) => isPoint(value) && (value as Point).every((n) => isNumber(n, 0, 10));
+function problemOfLamp(l: Raw, about: Raw): string | null {
+	if (typeof about.type !== 'string' || typeof about.id !== 'string') return 'about';
+	if (!/^[0-9a-f]{64}$/.test(String(l.model))) return 'model';
+	if (typeof l.switch !== 'boolean') return 'switch';
+	if (l.fade !== null && !isNumber(l.fade, 0, 10)) return 'fade';
+	if (!listOf(l.glow, (g) => isMaterial(g.material) && isMaterial(g.slot) && isNumber(g.on) && isNumber(g.off))) return 'glow';
+	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent))) return 'lights';
+	return l.flames === undefined || listOf(l.flames, (f) => isKind(f.kind) && isPoint(f.at)) ? null : 'flames';
+}
+function problemOfFlame(l: Raw, about: Raw): string | null {
+	if (about.type !== 'effect' || !isKind(l.kind)) return 'about';
+	for (const name of ['shape', 'noise']) {
+		const file = (l[name] ?? {}) as Raw;
+		if (!isFile(file) || file.media !== 'image/webp') return name;
+	}
+	if (!listOf(l.bands, (b) => isNumber(b.to, 0, 1) && Array.isArray(b.rgba) && b.rgba.length === 4 && b.rgba.every((n) => isNumber(n, 0, 255)), 8) || (l.bands as Raw[]).length === 0) return 'bands';
+	if (!isColour(l.top) || !isColour(l.bottom)) return 'colour';
+	if (!isNumber(l.noise_scale, 0, 100) || !isNumber(l.erode, 0, 10) || !isNumber(l.speed, 0, 100)) return 'noise';
+	if (l.stands_on_point !== true) return 'stands_on_point';
+	return Array.isArray(l.size) && l.size.length === 2 && l.size.every((n) => isNumber(n, 0.001, 100)) ? null : 'size';
+}
 
 export type BodyLine = Omit<ModelLine, 'about'> & { about: OfFigure };
 export const isOfWaystation = (line: AnyLine): line is WaystationLine => line.about.type === 'waystation';
@@ -152,6 +208,8 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (l.use === 'scenery' || l.use === 'still') return problemOfWaystation(l, about);
+	if (l.use === 'light') return problemOfLamp(l, about);
+	if (l.use === 'flame') return problemOfFlame(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
 	if (typeof l.file !== 'string' || !/^[0-9a-f]{64}$/.test(l.file)) return 'file';
@@ -199,17 +257,25 @@ export type AssetIndex = {
 	fills: (ModelLine | BodyLine)[];
 	/** The front page. Its stills by view, the smaller ones first. */
 	waystation: { scenery: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
+	/** By the file of the model. */
+	lamps: Record<string, Lamp>;
+	flames: Partial<Record<FlameKind, Flame>>;
 };
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
 		if (line.use === 'no_model') continue;
+		if (line.use === 'flame') {
+			const { shape, noise, bands, top, bottom, noise_scale, erode, speed, size } = line;
+			index.flames[line.kind] = { shape, noise, bands, top, bottom, noise_scale, erode, speed, size };
+			continue;
+		}
 		// A word of the makers. The pages go by what it covers.
 		if (line.use === 'model') delete line.slot;
 		if (isOfWaystation(line)) {
@@ -229,6 +295,14 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		const labels = labelsOf(line.about);
 		const key = `${line.about.type}|${line.about.id}`;
 		if (!labels) leftOut++;
+		else if (line.use === 'light')
+			index.lamps[line.model] = {
+				switch: line.switch,
+				fade: line.fade,
+				glow: line.glow,
+				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
+				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
+			};
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);

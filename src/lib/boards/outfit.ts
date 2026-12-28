@@ -21,6 +21,18 @@ export function putOn(worn: Worn[], id: string, covers: Covers): Worn[] {
 	return [...worn.filter((w) => w.id !== id && !covers(w.id)?.some((part) => parts.includes(part))), { id, dyes: {} }];
 }
 export const takeOff = (worn: Worn[], id: string): Worn[] => worn.filter((w) => w.id !== id);
+/** As one gets dressed. */
+const BODY = ['torso', 'legs', 'feet', 'hat', 'head', 'hair', 'beard', 'glasses', 'back'];
+/** Where a group of clothes comes in the row, by the parts of the body that most of it stands for. What stands for several comes after the first of them. */
+export function rankOf(covers: string[][]): number {
+	const counts = new Map<number, number>();
+	for (const parts of covers) {
+		const places = parts.map((p) => BODY.indexOf(p)).filter((i) => i >= 0);
+		const rank = places.length === 0 ? BODY.length : Math.min(...places) + (places.length > 1 ? 0.5 : 0);
+		counts.set(rank, (counts.get(rank) ?? 0) + 1);
+	}
+	return [...counts].sort(([a, x], [b, y]) => y - x || a - b)[0]?.[0] ?? BODY.length + 1;
+}
 /** `dye` null: as it comes. */
 export const dyed = (worn: Worn[], id: string, place: string, dye: string | null): Worn[] =>
 	worn.map((w) => {

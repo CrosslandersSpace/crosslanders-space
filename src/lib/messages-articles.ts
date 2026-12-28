@@ -15,7 +15,6 @@ type ArticleMessages = {
 	/** To lists that are narrowed already. */
 	ways: Record<'title' | 'note' | 'main' | 'completion' | 'recipe' | 'map', string> & { controls: (input: string) => string };
 	none: string;
-	noneAbout: (titles: string) => string;
 	sample: string;
 	revision: (n: number) => string;
 	/** `language`: of the words that are shown instead. */
@@ -66,8 +65,7 @@ export const articlesEn: ArticleMessages = {
 		map: 'How quests are connected, as a drawing and a list',
 		controls: (input) => `Tutorials: ${input}`
 	},
-	none: 'There is no approved article yet.',
-	noneAbout: (titles) => `There is no approved article yet about: ${titles}`,
+	none: 'There is nothing to read here yet.',
 	sample: 'Invented sample article. It says nothing about the game.',
 	revision: (n) => `Revision ${n}`,
 	translation: {
@@ -129,8 +127,7 @@ export const articlesJa: ArticleMessages = {
 		map: 'クエストのつながり (図と一覧)',
 		controls: (input) => `チュートリアル: ${input}`
 	},
-	none: '承認済みの記事はまだありません。',
-	noneAbout: (titles) => `承認済みの記事がまだないもの: ${titles}`,
+	none: 'ここで読める記事は、まだありません。',
 	sample: '架空の見本記事です。実際のゲームの内容ではありません。',
 	revision: (n) => `第${n}版`,
 	translation: {

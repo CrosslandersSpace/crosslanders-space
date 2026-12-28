@@ -43,11 +43,17 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 
 	let stage: ReturnType<typeof openStage>;
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
+	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
+	const sizes = [...place.querySelectorAll<HTMLElement>('[data-size]')];
+	const darkButton = place.querySelector<HTMLElement>('[data-part="dark"]');
+	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
+	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
 		stage = openStage(
 			canvas,
 			(id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown),
-			() => shown.person
+			() => shown.person,
+			() => shown.flames
 		);
 	} catch {
 		end(place.dataset.noWebgl);
@@ -70,9 +76,29 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			place.dataset.look = writeLook(look);
 			place.dispatchEvent(new CustomEvent('model-look'));
 		};
+		const enter = () => {
+			// Only a thing with a light has the button, also where the thing before had one.
+			const kind = darkButton?.dataset.lamp;
+			const dark = Boolean(kind) && darkButton?.ariaPressed === 'true';
+			canvas.toggleAttribute('data-dark', dark);
+			if (lampButton) lampButton.hidden = !dark || kind !== 'switch';
+			const note = place.querySelector<HTMLElement>('[data-part="dark-note"]');
+			if (note) note.hidden = !dark;
+			stage.enter({ dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
+		};
+		/** What is pressed stays while the page is open, also when the view was closed. */
+		const arrange = () => {
+			const same = Boolean(shown.beside) && sizes.some((b) => b.dataset.size === 'same' && b.ariaPressed === 'true');
+			const note = place.querySelector<HTMLElement>('[data-part="same-note"]');
+			if (note) note.hidden = !same;
+			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });
+		};
+		arrange();
+		enter();
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		await stage.show(look);
+		enter();
 		button.hidden = true;
 		say(place.dataset.ready);
 		canvas.dataset.shown = '';
@@ -143,6 +169,51 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			note();
 			stage.show(look).catch(() => say(place.dataset.failed));
 		};
+		const rearrange = (then = () => {}) => {
+			arrange();
+			say(place.dataset.loading);
+			stage.show(look).then(
+				() => {
+					say(place.dataset.ready);
+					then();
+				},
+				() => say(place.dataset.failed)
+			);
+		};
+		cellsButton?.addEventListener(
+			'click',
+			() => {
+				cellsButton.ariaPressed = String(cellsButton.ariaPressed !== 'true');
+				rearrange();
+			},
+			{ signal }
+		);
+		darkButton?.addEventListener(
+			'click',
+			() => {
+				darkButton.ariaPressed = String(darkButton.ariaPressed !== 'true');
+				enter();
+				rearrange(enter);
+			},
+			{ signal }
+		);
+		lampButton?.addEventListener(
+			'click',
+			() => {
+				lampButton.ariaPressed = String(lampButton.ariaPressed !== 'true');
+				enter();
+			},
+			{ signal }
+		);
+		for (const button of sizes)
+			button.addEventListener(
+				'click',
+				() => {
+					for (const other of sizes) other.ariaPressed = String(other === button);
+					rearrange();
+				},
+				{ signal }
+			);
 		place.addEventListener('model-wear', (event) => change({ ...look, things: (event as CustomEvent<Look['things']>).detail }), { signal });
 		const choice = (key: string, name: string, options: HTMLOptionElement[], value: string, chosen: (value: string) => Look) => {
 			const label = document.createElement('label');
@@ -192,7 +263,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			},
 			{ signal }
 		);
-		if (given?.turning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		if (given?.turning && !calm) {
 			const from = look.turn;
 			const began = performance.now();
 			let [last, slow, frame] = [began, 0, 0];
