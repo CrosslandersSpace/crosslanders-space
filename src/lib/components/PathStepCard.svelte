@@ -38,8 +38,9 @@
 			.filter(({ hint }, i, all) => hint !== null && (i === 0 || wordsOf(hint) !== wordsOf(all[i - 1]!.hint)))
 	);
 	const waitsAt = (position: number) => step.days.some((d) => d.part?.kind === 'objective' && d.part.position === position);
+	/** What has no name says nothing here. The page of the quest has it. */
 	const opens = $derived(
-		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? unlock.feature.name.state === 'resolved' : unlock.state === 'resolved'))
+		(step.opens?.value ?? []).filter(({ unlock }) => (unlock.feature ? page.labelOf(unlock.feature.name) !== null : unlock.state === 'resolved'))
 	);
 </script>
 
@@ -57,8 +58,7 @@
 		<ul>{#each needs as goal (goal.position)}<li><Aim objective={{ ...goal, things: null, numbers: null }} {page} /></li>{/each}</ul>
 	{/if}
 	{#if people.length > 0}
-		<p class="part">{m.people}</p>
-		<ul>{#each people as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+		<p><strong>{m.people}:</strong> {#each people as target, i (i)}{#if i > 0}{page.m.search.between}{/if}<TargetLink {target} {page} />{/each}</p>
 	{/if}
 	{#if todo.length > 0}
 		<p class="part">{m.todo}</p>
@@ -74,9 +74,23 @@
 			{#each opens as { unlock }, i (i)}<li>{#if unlock.feature}<FeatureName name={unlock.feature.name} {page} />{:else}<TargetLink target={unlock} {page} />{/if}</li>{/each}
 		</ul>
 	{/if}
+	{#if number !== null}<p><a class="onward" href="{here}?after={step.ref.id}#next">{m.finished}</a></p>{/if}
 	<ul class="links">
-		{#if number !== null}<li><a href="{here}?after={step.ref.id}#next">{m.finished}</a></li>{/if}
 		{#if questPath}<li><a href={questPath}>{m.quest}</a></li>{/if}
 		{#each step.told as { place } (place)}<li><a href="{here}?place={place}">{m.article(page.m.articles.places[place])}</a></li>{/each}
 	</ul>
 </details>
+
+<style>
+	.onward {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding: 0.25rem 1.25rem;
+		border: 1px solid var(--control);
+		border-radius: 1.6rem;
+		background: var(--button);
+		font-weight: 700;
+		text-decoration: none;
+	}
+</style>
