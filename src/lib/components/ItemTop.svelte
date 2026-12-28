@@ -34,6 +34,13 @@
 		if (key === 'way-none') return item.moreSources?.some((c) => c.reasons.length > 0) ? 'part-ways' : 'part-missing';
 		return key === 'opened-by' || key === 'limit' ? `part-${key}` : key.startsWith('use-') ? 'part-uses' : 'part-ways';
 	};
+	type Offer = Extract<Piece, { kind: 'offer' }>['offer'];
+	const isKnown = ({ via, level, costs }: Offer) => via.state === 'resolved' || level !== null || !!costs?.length;
+	/** What is not known of a way is behind its mark. If nothing else is known of one, that stands there once. */
+	const shownOf = ({ short, mark }: Fact) => {
+		const any = short.some((p) => p.kind === 'offer' && isKnown(p.offer));
+		return short.filter((p, i) => p.kind !== 'offer' || isKnown(p.offer) || (any ? !mark : i === 0));
+	};
 	/** That it can be dyed needs no title before it. */
 	const isAlone = ({ short }: Fact) => short.length === 1 && short[0]!.kind === 'dyed';
 	const titleOf = (key: FactKey) => (key === 'way-none' ? m.acquisition : factTitle(key, m));
@@ -45,9 +52,9 @@
 {#snippet piece(p: Piece, fact: Fact)}
 	{#if p.kind === 'offer'}
 		<span class="offer">
-			<TargetLink target={p.offer.via} {page} />
+			{#if p.offer.via.state === 'resolved' || !isKnown(p.offer)}<TargetLink target={p.offer.via} {page} />{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
-			{#if p.offer.quantity.state !== 'given' || p.offer.quantity.value !== 1}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
+			{#if p.offer.quantity.state === 'given' ? p.offer.quantity.value !== 1 : !fact.mark}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
 			{#each p.offer.costs ?? [] as s, i (i)}{@render slot(s)}{/each}
 		</span>
 	{:else if p.kind === 'slot'}{@render slot(p.slot)}
@@ -64,7 +71,7 @@
 	<div class="row">
 		<dt>{titleOf(fact.key)}</dt>
 		<dd>
-			{#each fact.short as p, i (i)}{#if p.kind !== 'open' || !fact.mark}{@render piece(p, fact)}{/if}{/each}
+			{#each shownOf(fact) as p, i (i)}{#if p.kind !== 'open' || !fact.mark}{@render piece(p, fact)}{/if}{/each}
 			{@render mark(fact)}
 		</dd>
 	</div>
@@ -143,6 +150,20 @@
 		margin: 0;
 		padding: 0;
 		text-align: center;
+	}
+	.look :global(.model h2) {
+		margin: 0;
+		font-size: 0.875rem;
+		font-weight: normal;
+		color: var(--quiet);
+	}
+	.look :global([data-part='open']) {
+		border: 0;
+		border-radius: 1.4rem;
+		padding-inline: 1.25rem;
+		font-weight: 700;
+		color: var(--ink);
+		background: var(--chosen);
 	}
 	dl {
 		margin: 0;

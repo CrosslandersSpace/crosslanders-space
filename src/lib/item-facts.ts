@@ -210,8 +210,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		const condition = group.kind === 'buy' ? (purchaseCondition ?? []) : [];
 		add('first', key, { acquisition: [group], ...(condition.length > 0 && { purchaseCondition: condition }) }, offersOf(group.rows, group.total), group.total);
 		if (group.rows.some((r) => r.match === 'tags')) say(key, m.meetsCondition, 'candidate', true);
-		// The short form says so itself.
-		if (group.rows.some((r) => r.quantity.state === 'not_given')) say(key, m.quantityUnknown, 'unknown');
+		if (group.rows.some((r) => r.quantity.state === 'not_given')) say(key, m.quantityUnknown, 'unknown', true);
 		slotsSay(key, group.rows.flatMap((r) => r.costs ?? []));
 		for (const c of condition) claim(key, c, false, m.recorded.purchase);
 	}
