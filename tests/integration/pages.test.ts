@@ -27,6 +27,7 @@ import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
 import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import { seenIn } from '../../src/lib/server/editorial/show.ts';
 import { readWorld } from '../../src/lib/server/editorial/world.ts';
+import { readQuestions } from '../../src/lib/server/editorial/questions.ts';
 import { readGuide } from '../../src/lib/server/editorial/guide.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
@@ -336,6 +337,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 				expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
 			}
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, { article: null, step: null }, locale));
+			await both(`questions ${locale}`, (s) => readQuestions(sampleArticleSource, s, locale));
 			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
 		}
 	});

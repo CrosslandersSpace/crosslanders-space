@@ -18,6 +18,7 @@
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
+	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
@@ -110,7 +111,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : viewTitle);
 </script>
@@ -155,6 +156,8 @@
 			<Guide {content} {here} language={text.language} {page} />
 		{:else if content.kind === 'world'}
 			<World {content} dialogues={data.dialogues} {here} language={text.language} {page} />
+		{:else if content.kind === 'questions'}
+			<Questions {content} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />

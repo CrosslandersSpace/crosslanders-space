@@ -9,6 +9,7 @@ import { readModelFacts } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuidePlace } from '../../../lib/server/editorial/guide.ts';
+import { readQuestions } from '../../../lib/server/editorial/questions.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readItems } from '../../../lib/server/read-model/item-page.ts';
@@ -45,6 +46,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 					? { content: await readGuide(articles, source, guide ?? null, locale), sections: [] }
 				: view.id === 'G14'
 					? { content: place.page === 1 ? await readWorld(articles, source, readWorldPlace(url.searchParams), locale) : null, sections: [] }
+				: view.id === 'C01'
+					? { content: place.page === 1 ? await readQuestions(articles, source, locale) : null, sections: [] }
 				: view.id === 'G02'
 					? {
 							content: opens
