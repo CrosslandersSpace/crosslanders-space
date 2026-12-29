@@ -65,6 +65,8 @@ describe('styles', () => {
 	});
 	it('move nothing for a reader who wants no motion', () => {
 		const guarded = /@media \(prefers-reduced-motion: no-preference\) \{\n[\s\S]*?\n\}/g;
+		// Of page to page either: a press is lost while the browser shows that.
+		expect(css).not.toMatch(/@view-transition/);
 		expect(css.replace(guarded, '')).not.toMatch(/animation|transition|scroll-behavior|@keyframes/);
 	});
 	it('do not hide the focus of a control', () => {
