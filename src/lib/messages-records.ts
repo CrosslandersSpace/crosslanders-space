@@ -11,7 +11,7 @@ export const recordsEn = {
 	title: 'My record',
 	/** Before the script runs, and if it never does. */
 	off: 'To keep records of your own, this site needs JavaScript and the storage of your browser. Everything else on this page works without them.',
-	where: 'Your records are only in this browser on this device. They are not sent to the site. They are lost if the data of this site is cleared in the browser.',
+	where: 'Kept only in this browser, never sent. Clearing its data deletes them.',
 	toBackup: 'All my records, backup and restore',
 	axes: { obtained: 'Obtained', owned: 'Owned now', learned: 'Learned', unlocked: 'Unlocked' } satisfies Record<RecordAxis, string>,
 	/** Each answer in words that stand alone. */
@@ -20,6 +20,9 @@ export const recordsEn = {
 	answer: { yes: 'Yes', no: 'No', none: 'Nothing noted' },
 	favorite: 'Favourite',
 	nothing: 'nothing noted',
+	/** Of a button on the picture of a thing, and of how many of a set there are. */
+	stamp: (name: string) => `Obtained: ${name}`,
+	of: (yes: number, total: number) => `${yes} / ${total}`,
 	saved: 'Saved on this device.',
 	problem: {
 		unavailable: 'This browser does not let the site store anything, for example in a private window. Records are not possible here.',
@@ -60,7 +63,7 @@ export const recordsEn = {
 	stop: '. ',
 	under: (percent: string) => `under ${percent}`,
 	open: {
-		title: 'Noted as “no”, and nothing noted',
+		title: 'Not yet, or nothing noted',
 		question: 'Question',
 		note: 'How a thing can be obtained, as far as it is known, is on its page. That a thing stands here does not mean that it can be obtained.',
 		no: (answer: string) => `Noted by you: ${answer}`,
@@ -69,7 +72,6 @@ export const recordsEn = {
 		count: (n: number) => (n === 1 ? '1 thing' : `${n} things`),
 		/** Of everything, because nothing is said about their categories. */
 		withheld: (n: number) => `In neither list, whatever the category, because the name is not shown on this site: ${n}`,
-		withheldHere: (n: number) => `In neither list, because the name is not shown on this site: ${n}`,
 		gone: (n: number) => `Noted as “no”, but not in the present game data, or ${statesEn.notShown}: ${n}. You find them among your records.`,
 		noNames: 'The names cannot be loaded right now, and without them there is no list of all things. Close this and open it again to try once more.'
 	},
@@ -110,7 +112,7 @@ export const recordsEn = {
 		forgetOne: (name: string) => `Delete note: ${name}`,
 		forgotten: 'The note was deleted.'
 	},
-	kept: (n: number) => (n === 0 ? 'Nothing is noted on this device yet.' : `Something is noted about ${n} things on this device.`),
+	kept: (n: number) => (n === 0 ? 'Press ✓ to note what you have.' : `${n} noted.`),
 	backup: {
 		title: 'Backup and restore',
 		note: 'The file has the numbers of the things on this site and what you noted, and nothing else.',
@@ -165,7 +167,7 @@ export const recordsEn = {
 export const recordsJa: typeof recordsEn = {
 	title: '自分の記録',
 	off: '自分の記録を付けるには、JavaScriptとブラウザの保存領域が必要です。このページのほかの機能は、なくても使えます。',
-	where: '記録は、この端末のこのブラウザだけに保存されます。サイトには送信されません。ブラウザでこのサイトのデータを消去すると、記録も消えます。',
+	where: '保存先はこのブラウザだけ(送信なし)。データを消去すると消えます。',
 	toBackup: '記録の一覧・バックアップと復元',
 	axes: { obtained: '取得', owned: '所持', learned: '習得', unlocked: '解放' },
 	yes: { obtained: '取得済み', owned: '所持', learned: '習得済み', unlocked: '解放済み', favorite: 'お気に入り' },
@@ -173,6 +175,8 @@ export const recordsJa: typeof recordsEn = {
 	answer: { yes: 'はい', no: 'いいえ', none: '未入力' },
 	favorite: 'お気に入り',
 	nothing: '未入力',
+	stamp: (name) => `取得済み: ${name}`,
+	of: (yes, total) => `${yes} / ${total}`,
 	saved: 'この端末に保存しました。',
 	problem: {
 		unavailable: 'このブラウザでは、サイトのデータを保存できません(プライベートウィンドウなど)。ここでは記録を付けられません。',
@@ -209,7 +213,7 @@ export const recordsJa: typeof recordsEn = {
 	stop: '。',
 	under: (percent) => `${percent}未満`,
 	open: {
-		title: '「いいえ」と記録したものと、未入力のもの',
+		title: 'まだのもの・未入力',
 		question: '項目',
 		note: '入手方法は、分かっている範囲で各ページにあります。ここにあるものが入手できるとは限りません。',
 		no: (answer) => `自分で記録した内容: ${answer}`,
@@ -217,7 +221,6 @@ export const recordsJa: typeof recordsEn = {
 		noneNote: 'この項目にまだ答えていない対象です。持っているかどうかは、このサイトには分かりません。',
 		count: (n) => `${n}件`,
 		withheld: (n) => `このサイトで名称を表示していないため、分類にかかわらず、どちらの一覧にも含めていないもの: ${n}件`,
-		withheldHere: (n) => `このサイトで名称を表示していないため、どちらの一覧にも含めていないもの: ${n}件`,
 		gone: (n) => `「いいえ」と記録していて、現在のゲームデータにないか、現在表示していないもの: ${n}件。記録の一覧で確認できます。`,
 		noNames: '現在、名称を読み込めないため、一覧を表示できません。いったん閉じて開き直すと、もう一度読み込みます。'
 	},
@@ -257,7 +260,7 @@ export const recordsJa: typeof recordsEn = {
 		forgetOne: (name) => `記録を削除: ${name}`,
 		forgotten: '記録を削除しました。'
 	},
-	kept: (n) => (n === 0 ? 'この端末には、まだ記録がありません。' : `この端末には、${n}件の対象についての記録があります。`),
+	kept: (n) => (n === 0 ? '✓を押すと記録できます。' : `記録 ${n}件。`),
 	backup: {
 		title: 'バックアップと復元',
 		note: 'ファイルに入るのは、このサイトでの番号と、自分で記録した内容だけです。',
