@@ -1,6 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { readConditions } from '../../../lib/search-address.ts';
+import { dyeColours } from '../../../lib/server/assets/dye-colours.ts';
 import { readFound } from '../../../lib/server/found.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import type { RequestHandler } from './$types';
@@ -11,5 +12,6 @@ import type { RequestHandler } from './$types';
  */
 export const GET: RequestHandler = async ({ params: { locale }, url, locals }) => {
 	if (!isLocale(locale)) error(404);
-	return json(await readContent(locals.data, (source) => readFound(source, readConditions(url.searchParams), locale)));
+	const { pictures } = await locals.assets.index();
+	return json(await readContent(locals.data, (source) => readFound(source, readConditions(url.searchParams), locale, pictures, () => dyeColours(locals.assets))));
 };

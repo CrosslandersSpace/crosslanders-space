@@ -18,8 +18,8 @@ export const statesEn = {
 	conflict: 'conflict',
 	notApplicable: 'does not apply',
 	checked: 'checked in the game',
-	/** What the program does, and not only its settings. Nobody saw it in the game, and it is no rule of the server. */
-	program: 'read from the game client',
+	/** What the program does, and not only its settings. Nobody saw it in the game, and it is no promise of what happens online. */
+	program: 'read from how the game works',
 	/** An operator has withdrawn it. It says nothing about how sure it is, and gives no reason. */
 	notShown: 'currently not shown',
 	/** Behind a sentence that says what is missing. */
@@ -38,7 +38,7 @@ export const statesJa: typeof statesEn = {
 	conflict: '不一致',
 	notApplicable: '対象外',
 	checked: 'ゲーム内で確認済み',
-	program: 'ゲームクライアントから読み取り',
+	program: 'ゲームの仕組みから読み取り',
 	notShown: '現在表示していません',
 	notNone: '「存在しない」という意味ではありません。',
 	nothingFound: '条件に一致する公開情報はありません。ゲーム内に存在しないという意味ではありません。'

@@ -3,7 +3,7 @@ import { LISTED_BY_CLIENT, linkSureness, NAMES_NOTHING, type ItemLink, type Link
 import { hasNameGap } from './contracts/name-gap.ts';
 import type { SeenFact, SeenWhat } from './contracts/seen.ts';
 import type { ClaimState, Gained, ItemSystems, Surface, Way } from './contracts/systems.ts';
-import type { Acquisition, AcquisitionMethod, Holder, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
+import type { Acquisition, AcquisitionMethod, Holder, ItemKind, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
 import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
@@ -44,6 +44,11 @@ export type FactKey =
 	| 'other';
 
 export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
+/**
+ * Nearly every thing for a quest has a price for any shop, mostly 1, and of hardly one a shop is known. So it is no price
+ * that somebody asks. It is said with its doubt in the tab of the ways, but not where one reads what a thing costs.
+ */
+export const isStandIn = ({ anyShop }: Pick<Acquisition, 'anyShop'>, kind: ItemKind | null | undefined): boolean => kind === 'quest' && anyShop === true;
 /** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
 export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
 	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()
@@ -180,7 +185,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	};
 
 	if (systemsLeft.size > 0) lineOf(m.systems.basis, null, []);
-	if (hasNameGap(page.wordOf(item)?.text ?? '')) lineOf(m.systems.template, null, []);
+	if (page.wordOf(item)?.gap) lineOf(m.systems.template, null, []);
 
 	// What it is.
 	const isNamed = (label: LabelRef) => {

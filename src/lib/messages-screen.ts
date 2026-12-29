@@ -1,0 +1,93 @@
+import type { ItemKind } from './contracts/web.ts';
+import { statesEn } from './messages-states.ts';
+
+/** Words of the screens of the game form: panels, tabs, and the one place for what is not known. */
+export const aboutEn = {
+	title: 'About the information on this page',
+	/** Beside a value that is not proven. The reason stands at the end of the page. */
+	perhaps: 'probably',
+	/** Beside a value of which there are two. */
+	differs: 'sources differ',
+	/** What our own words are. */
+	/** Of a value that no file states, and that nobody saw in the game. */
+	works: `This was ${statesEn.program}. It was not checked in the game.`
+};
+export const aboutJa: typeof aboutEn = {
+	title: 'このページの情報について',
+	perhaps: 'たぶん',
+	differs: '食い違いあり',
+	works: 'ゲームの仕組みから読み取った内容です。ゲーム内では確かめていません。'
+};
+
+export const screenEn = {
+	list: 'Choose an item',
+	thing: 'How it looks',
+	facts: 'About the item',
+	/** One step back, to the list. */
+	toList: 'List',
+	tabs: { label: 'More about it', get: 'Get it', use: 'Use it', place: 'Decorate', wear: 'Wear it', about: 'Details' },
+	/** Of clothes there is no placing, and of materials neither. */
+	noWay: 'How to get it is not known yet.',
+	noUse: 'What it is for is not known yet.',
+	/** Only the kind of a way is known. */
+	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
+	kinds: 'What kind',
+	narrow: 'Filter',
+	/** Between two ways of which one is enough. */
+	or: 'or',
+	/** A kind of thing, and what it has to be too. */
+	that: (kind: string, also: string) => `${kind} (${also})`,
+	limit: { holding_limit: (n: number) => `You can hold up to ${n} of it.`, one_stack: (n: number) => `Up to ${n} of it fit in one slot.` },
+	dyeable: 'Can be dyed',
+	/** Another thing with the same name. */
+	other: (n: number) => `No. ${n} of this name`,
+	twins: (n: number) => (n === 1 ? 'One more has the same name' : `${n} more have the same name`),
+	series: 'Belongs to',
+	aboutList: 'About this list',
+	board: 'Plan with it',
+	cardBack: 'Back',
+		manyQuests: (n: number) => `${n} quests`,
+		andOthers: 'and others',
+	cardClose: 'Close',
+	cardWhole: 'See all about it',
+	/** Opens the dyes beside the model. */
+	dye: 'Dye it',
+	dyeFind: 'Find a dye',
+	/** Of dyes that fit: none has the letters that were typed. */
+	dyeNone: 'No dye with this name fits here.',
+	/** Anything of a group will do. */
+	anyOf: (group: string) => `Any of these will do: ${group}`
+};
+export const screenJa: typeof screenEn = {
+	list: 'アイテムを選ぶ',
+	thing: '見た目',
+	facts: 'このアイテムについて',
+	toList: '一覧',
+	tabs: { label: 'もっと見る', get: '手に入れる', use: '使いみち', place: '飾る', wear: '着る', about: 'くわしく' },
+	noWay: '入手方法はまだわかっていません。',
+	noUse: '使いみちはまだわかっていません。',
+	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
+	kinds: '種類',
+	narrow: 'しぼりこむ',
+	or: 'または',
+	that: (kind, also) => `${kind}(${also})`,
+	limit: { holding_limit: (n) => `持てるのは合わせて${n}個までです。`, one_stack: (n) => `1つの枠に${n}個まで入ります。` },
+	dyeable: '染色できる',
+	other: (n) => `同じ名前の${n}つ目`,
+	twins: (n) => `同じ名前のものがほかに${n}つあります`,
+	series: '仲間',
+	aboutList: 'この一覧について',
+	board: 'これで計画する',
+	cardBack: '戻る',
+		manyQuests: (n) => `${n}件のクエスト`,
+		andOthers: 'など',
+	cardClose: '閉じる',
+	cardWhole: 'もっと見る',
+	dye: '染める',
+	dyeFind: '染料をさがす',
+	dyeNone: 'この名前で使える染料はありません。',
+	anyOf: (group) => `どれでもよい: ${group}`
+};
+/** Things that one puts somewhere, and things that one wears: the third tab has their word. */
+export const PLACED: readonly ItemKind[] = ['furniture', 'building', 'dye'];
+export const WORN: readonly ItemKind[] = ['clothes'];

@@ -38,7 +38,7 @@ describe('who speaks in a quest', () => {
 				if (withheld) copy.entities.find((e) => e.type === 'character' && e.id === '3')!.nameWithheld = true;
 			});
 		const nameless = below((await openPage('/en/guide/quests/85', without(false))).body, en.people.speakers)!;
-		expect(nameless.map(textOf).join(' ')).toContain(en.nameless('3'));
+		expect(nameless.map(textOf).join(' ')).toContain(en.nameless);
 		expect(nameless.flatMap((e) => elements(e, 'a'))).toHaveLength(1);
 		const withheld = below((await openPage('/en/guide/quests/85', without(true))).body, en.people.speakers)!;
 		expect(withheld.map(textOf).join(' ')).not.toContain('3');

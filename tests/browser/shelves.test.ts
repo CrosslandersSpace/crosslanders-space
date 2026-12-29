@@ -1,34 +1,19 @@
 /**
- * The places of the songs, of the questions and of the items on the front page, with the invented records of the sample (`npm run build`).
+ * The places of the songs and of the items on the front page, with the invented records of the sample (`npm run build`).
  * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
+import { MANY } from '../fixtures/shelves.ts';
 
 const PATIENCE = 120_000;
-const { songs: s, questions: q } = MESSAGES.en;
+const { songs: s } = MESSAGES.en;
 const hear = `document.querySelector('#songs [data-hear]')`;
 const tile = '#items [data-item]';
 const shown = (what: string) => `(document.querySelector('${what}')?.checkVisibility() ?? false)`;
 const text = (what: string) => `document.querySelector('${what}').textContent`;
-/** The sample has one of each. Here are as many as in a real release, with long words. */
-const MANY = `const ask = window.fetch; window.fetch = async (address, ...rest) => {
-	const answer = await ask(address, ...rest);
-	if (!String(address).includes('/shelf/')) return answer;
-	if (String(address).includes('/shelf/items')) {
-		const found = await answer.json();
-		const long = (item, i) => ({ ...item, name: { text: 'An invented thing with a long name, number ' + i } });
-		if (!found.items) return Response.json({ ...long(found, 0), rows: Array.from({ length: 12 }, (_, i) => ({ title: 'A way', lines: [[{ text: 'An invented place, for 1,200 of an invented currency ' + i }]], mark: 'Open' })) });
-		return Response.json({ ...found, items: Array.from({ length: 60 }, (_, i) => long(found.items[i % found.items.length], i)), total: 4000, pages: 67 });
-	}
-	const [one] = await answer.json();
-	const songs = String(address).endsWith('songs');
-	const more = (i) => songs ? { ...one, name: { text: i + ' ' + one.name.text.repeat(3) }, get: [{ text: 'An invented currency' }, { text: ' ×1200' }] } : { ...one, question: { text: 'What does one do with invented thing ' + i + '?' }, answer: [{ text: 'A long answer of this site. '.repeat(12) }] };
-	return Response.json(Array.from({ length: songs ? 60 : 6 }, (_, i) => more(i)));
-};`;
-
 describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => {
 	let site: Awaited<ReturnType<typeof openPreview>>;
 	let browser: Browser;
@@ -83,7 +68,6 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 	it('what stands on a shelf is what the mouse hits, not the scene behind it', { timeout: PATIENCE }, async () => {
 		for (const [place, what, then] of [
 			['songs', '#songs [data-hear]', `${hear}.dataset.playing === 'true'`],
-			['questions', '#questions [data-part=rows] button', shown('#questions .answer')],
 			['items', tile, `location.search.includes('item=')`]
 		] as const) {
 			const tab = await visit(`/en#${place}`);
@@ -120,23 +104,6 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
-	it('on a phone the questions and their answer are one box that scrolls', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/ja#questions', MANY);
-		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 640, deviceScaleFactor: 1, mobile: false });
-		const button = '#questions [data-part=rows] button';
-		await tab.until(shown(button));
-		const boxes = `[...document.querySelectorAll('#questions .speech, #questions .speech *')].filter((e) => e.checkVisibility() && e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)).map((e) => e.dataset.part ?? e.className)`;
-		expect((await tab.run<string[]>(boxes)).length).toBeLessThanOrEqual(1);
-		await press(tab, button);
-		await tab.until(shown('#questions .answer'));
-		expect(await tab.run(boxes)).toEqual(['filled']);
-		// From the last question the new answer is in sight again.
-		await tab.run(`document.querySelector('#questions [data-part=filled]').scrollTop = 1e5`);
-		await press(tab, '#questions [data-part=rows] li:last-child button');
-		expect(await tab.run(`[document.querySelector('#questions [data-part=filled]').scrollTop, document.querySelector('#questions li:last-child button').getAttribute('aria-pressed')]`)).toEqual([0, 'true']);
-		await tab.close();
-	});
-
 	it('all items: the bag says its order, and not for one kind', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#items', MANY);
 		await tab.until(shown(tile));
@@ -166,21 +133,6 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
-	it('a question is answered at once, with whose answer it is, and the greeting comes back', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en#questions');
-		const button = '#questions [data-part=rows] button';
-		await tab.until(shown(button));
-		expect(await tab.run(`[${shown('#questions .hi')}, ${shown('#questions .answer')}]`)).toEqual([true, false]);
-		await tab.run(`document.querySelector('${button}').click()`);
-		expect(await tab.run(`[${shown('#questions .hi')}, ${text('#questions .answer h3')} === ${text(button)}, ${text('#questions .answer')}.includes(${JSON.stringify(q.byUs)}), document.querySelector('${button}').getAttribute('aria-pressed')]`)).toEqual([false, true, true, 'true']);
-		const page = await tab.run<string>(`document.querySelector('#questions .answer a').href`);
-		expect(await (await fetch(page)).text()).toContain(`id="${new URL(page).hash.slice(1)}"`);
-		await tab.run(`document.querySelector('#questions .back').click()`);
-		await enter(tab, 'questions');
-		await tab.until(shown('#questions .hi'));
-		await tab.close();
-	});
-
 	it('items are asked for when their place is opened; a kind, a search and a card are in the address, and back goes the same way', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en');
 		await tab.until(`document.readyState === 'complete'`);
@@ -207,11 +159,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.until(shown('#items .card dt'));
 		expect(await at()).toBe(`/en?item=${id}#items`);
 		expect(await tab.run(`document.querySelector('#items .card > .door').pathname`)).toBe(`/en/items/${id}`);
-		await tab.run('history.back()');
+		await tab.run('window.same = true; history.back()');
 		await tab.until(`!${shown('#items .card')}`);
 		expect([await at(), await tab.run(shown(tile))]).toEqual(['/en#items', true]);
 		await tab.run('history.forward()');
 		await tab.until(shown('#items .card'));
+		// It is still the same page: what is chosen on a shelf is no step to another one.
+		await new Promise((done) => setTimeout(done, 500));
+		expect(await tab.run('window.same')).toBe(true);
 		// First the card closes, then the place.
 		await tab.key('Escape');
 		expect([await at(), await tab.run(shown('#items .card')), await tab.run('document.activeElement.dataset.item')]).toEqual(['/en#items', false, id]);
@@ -281,7 +236,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 	it('says so when nothing comes, leads to the page all the same, and tries again', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en');
 		await tab.send('Network.setBlockedURLs', { urls: ['*/shelf/*'] });
-		for (const [id, words] of [['songs', s.shelfFailed], ['questions', q.shelfFailed], ['items', MESSAGES.en.item.bag.failed]] as const) {
+		for (const [id, words] of [['songs', s.shelfFailed], ['items', MESSAGES.en.item.bag.failed]] as const) {
 			await enter(tab, id);
 			await tab.until(`${text(`#${id} [data-part=state]`)} === ${JSON.stringify(words)}`);
 			expect(await tab.run(shown(`#${id} a.door`))).toBe(true);
@@ -314,7 +269,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 				const place = document.querySelector('#${id}');
 				const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 				const bad = [];
-				// The room of the items is wider than what stands in it, and its card scrolls. An answer scrolls with the questions, in their box.
+				// The room of the items is wider than what stands in it, and its card scrolls.
 				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], .bag, .card, .find, .bar, .filled, [data-part=filled], .door')) {
 					if (!e.checkVisibility() || e.matches('#items .speech, .card > .door')) continue;
 					const r = e.getBoundingClientRect();
@@ -339,12 +294,6 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		found.push(...(await wrong('songs', 'playing')));
 		expect(await tab.run<number>(room)).toBeGreaterThan(width > 350 ? 150 : 70);
 		await tab.run(`document.querySelector('#songs .back').click()`);
-		await enter(tab, 'questions');
-		await tab.until(shown('#questions [data-part=rows] button'));
-		found.push(...(await wrong('questions', 'list')));
-		await tab.run(`document.querySelector('#questions [data-part=rows] button').click()`);
-		found.push(...(await wrong('questions', 'answer')));
-		await tab.run(`document.querySelector('#questions .back').click()`);
 		await enter(tab, 'items');
 		await tab.until(shown(tile));
 		found.push(...(await wrong('items', 'tray')));

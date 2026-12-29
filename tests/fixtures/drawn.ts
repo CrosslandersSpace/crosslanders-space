@@ -4,12 +4,12 @@ import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
 /** What lies over the picture is no part of it. */
-const SIGNS = `document.querySelector('[data-model] .window .steps')`;
+const SIGNS = `document.querySelector('[data-model] .steps')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab, canvas = CANVAS): Promise<Picture> => {
 	await tab.until(`'still' in ${canvas}.dataset`);
-	const clip = await tab.run<object>(`(${canvas}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${canvas}.getBoundingClientRect()))`);
+	const clip = await tab.run<object>(`(${canvas}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width: Math.floor(width), height: Math.floor(height), scale: 1 }))(${canvas}.getBoundingClientRect()))`);
 	await tab.run(`void ${SIGNS}?.style.setProperty('visibility', 'hidden')`);
 	await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 	const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
@@ -33,6 +33,17 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
+export const openModel = async (tab: Tab) => {
+	const open = `document.querySelector('[data-model] [data-part="open"]')`;
+	const there = `(${CANVAS}?.checkVisibility() && 'shown' in ${CANVAS}.dataset)`;
+	await tab.until(`${there} || (${open}?.checkVisibility() && !${open}.disabled)`);
+	if (!(await tab.run<boolean>(there))) await click(tab, open, `'shown' in ${CANVAS}.dataset`);
+};
+/** What turns and zooms lies behind the round button beside the picture. */
+export const openMoves = async (tab: Tab) => {
+	await click(tab, `document.querySelector('[data-model] .rest summary')`, `document.querySelector('[data-model] .rest').open`);
+};
 /** With a real mouse, so what lies over the element takes the press. The drawing starts again; `then` says when it is done. */
 export const click = async (tab: Tab, element: string, then = `'still' in ${CANVAS}.dataset`) => {
 	const [x, y] = await tab.run<[number, number]>(`((e) => {

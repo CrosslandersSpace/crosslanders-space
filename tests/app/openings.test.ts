@@ -55,7 +55,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(person.text).toContain(m.systems.reason.opener_not_in_client_config);
 	});
 	it('the ways in are on the list of quests and in the guide', async () => {
-		for (const path of ['quests', 'start']) expect((await main(`/${locale}/guide/${path}`)).hrefs, path).toContain(list);
+		for (const path of ['quests', 'start?show=lists']) expect((await main(`/${locale}/guide/${path}`)).hrefs, path).toContain(list);
 	});
 	it('another choice, a page or the map with it is not there', async () => {
 		for (const query of ['?opens=some', '?opens=all&page=2', '?opens=all&map=groups']) expect((await main(`/${locale}/guide/quests${query}`)).status, query).toBe(404);

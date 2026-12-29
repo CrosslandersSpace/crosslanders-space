@@ -69,6 +69,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 	pattern?: { file: string; bytes: number };
 	/** It has a second colour, which is not in the strip. */
 	accent?: boolean;
+	/** What it is made for, in a word of the makers. */
+	for?: string;
 	/** Where the pattern glows is in its own picture: alpha 255 does not, 128 is `times` as bright. */
 	glow?: Shine;
 };
@@ -94,9 +96,9 @@ export type SongLine = ScoreLine | SoundsLine | InstrumentLine;
 export type AssetLine = ModelLine | DyeLine | SoundLine | PictureLine | SongLine;
 /** A layer for the face, in the place of `ModelLine.marking`. */
 export type MarkingLine = Omit<File, 'about'> & { about: OfFigure; use: 'marking'; media: 'image/png'; width: number; height: number };
-/** Of the front page: `scenery` is a pack of all its models, `still` a picture of a view of it. `about.id` names the view. */
+/** Of the front page: `scenery` is a pack of all its models as they are seen from afar, `detail` one of what is seen from near or later, `still` a picture of the view that it names. */
 export type WaystationLine = Omit<File, 'about'> & { about: { type: 'waystation'; id: string } } & (
-		| { use: 'scenery'; media: 'application/gzip' }
+		| { use: 'scenery' | 'detail'; media: 'application/gzip' }
 		| { use: 'still'; media: 'image/webp'; width: number; height: number }
 	);
 export const FLAMES = ['candle', 'fire'] as const;
@@ -191,8 +193,8 @@ export const isOfWaystation = (line: AnyLine): line is WaystationLine => line.ab
 function problemOfWaystation(l: Raw, about: Raw): string | null {
 	if (about.type !== 'waystation' || !/^[a-z]{1,20}$/.test(String(about.id))) return 'about';
 	if (!isFile(l)) return 'file';
-	if (l.media !== (l.use === 'scenery' ? 'application/gzip' : 'image/webp')) return 'media';
-	return l.use === 'scenery' || (isCount(l.width, 4096) && isCount(l.height, 4096)) ? null : 'size';
+	if (l.media !== (l.use === 'still' ? 'image/webp' : 'application/gzip')) return 'media';
+	return l.use !== 'still' || (isCount(l.width, 4096) && isCount(l.height, 4096)) ? null : 'size';
 }
 export const isOfFigure = (line: AnyLine): line is AvatarLine | BodyLine => line.about.type === 'avatar';
 function problemOfAvatar(l: Raw, about: Raw): string | null {
@@ -218,7 +220,7 @@ export function problemOfLine(line: unknown): string | null {
 	const about = (l.about ?? {}) as Raw;
 	if (l.use === 'no_model') return typeof about.type === 'string' && typeof about.id === 'string' ? null : 'about';
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
-	if (l.use === 'scenery' || l.use === 'still') return problemOfWaystation(l, about);
+	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'still') return problemOfWaystation(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
 	if (l.use === 'flame') return problemOfFlame(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
@@ -260,8 +262,8 @@ export type AssetIndex = {
 	scores: Record<string, ScoreLine>;
 	/** In the order of the makers. */
 	instruments: InstrumentLine[];
-	/** `labels`: the numbers of the tags that the dye has, in the release of the index. */
-	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean; glow?: Shine }[];
+	/** `labels`: the numbers of the tags that the dye has, in the release of the index. `colour`: the one that it is known by, `#rrggbb`; null: not read. */
+	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean; colour: string | null; glow?: Shine }[];
 	/** What clothing is shown on. Of the poses `rest` is the one that all clothing is made in. */
 	poses: { id: string; file: string; bytes: number }[];
 	skins: { id: string; rgb: Point }[];
@@ -269,17 +271,17 @@ export type AssetIndex = {
 	/** Worn where nothing else is, the better ones first: what everybody has at the start, the bare body, heads. */
 	fills: (ModelLine | BodyLine)[];
 	/** The front page. Its stills by view, the smaller ones first. */
-	waystation: { scenery: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
+	waystation: { scenery: { file: string; bytes: number } | null; detail: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
 	/** By the file of the model. */
 	lamps: Record<string, Lamp>;
 	flames: Partial<Record<FlameKind, Flame>>;
 };
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, stills: {} } };
+	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -293,8 +295,8 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		if (line.use === 'model') delete line.slot;
 		if (isOfWaystation(line)) {
 			const { file, bytes } = line;
-			if (line.use === 'scenery') index.waystation.scenery = { file, bytes };
-			else (index.waystation.stills[line.about.id] ??= []).push({ file, width: line.width, height: line.height });
+			if (line.use === 'still') (index.waystation.stills[line.about.id] ??= []).push({ file, width: line.width, height: line.height });
+			else index.waystation[line.use] = { file, bytes };
 			continue;
 		}
 		if (isOfFigure(line)) {
@@ -316,7 +318,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
-		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, ...(line.glow && { glow: line.glow }) });
+		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);
 			(index.models[key] ??= []).push(line);

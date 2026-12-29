@@ -1,3 +1,4 @@
+import { talkEn, talkJa } from './messages-talk.ts';
 import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
 import { detailsEn, detailsJa } from './messages-details.ts';
@@ -14,6 +15,7 @@ import { firstStepsEn, firstStepsJa } from './messages-first-steps.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
+import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
@@ -36,15 +38,12 @@ const en = {
 	home: 'Home',
 	waystation: {
 		places: 'Places of the Waystation',
-		quick: 'All places in a row',
 		menu: 'All pages',
 		menuShort: 'Menu',
-		back: 'Back to the island',
+		still: 'Without 3D',
+		back: 'Back to the plaza',
 		own: 'Written for this site from the texts of the game',
-		others: 'Other questions',
-		sets: 'Sets of furniture',
-		setBefore: 'Previous set',
-		setNext: 'Next set'
+		others: 'Other questions'
 	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
@@ -60,7 +59,7 @@ const en = {
 	notShown: {
 		title: capital(statesEn.notShown),
 		page: `This information is ${statesEn.notShown} on this site. ${statesEn.notNone} Nor does it mean that it is not confirmed.`,
-		name: (id: string) => `Name ${statesEn.notShown} (number ${id} on this site)`,
+		name: `Name ${statesEn.notShown}`,
 		names: (n: number) => `Name ${statesEn.notShown}, at the end of the list: ${n}`,
 		texts: `Some of the texts for this page are ${statesEn.notShown}. ${statesEn.notNone}`
 	},
@@ -82,6 +81,8 @@ const en = {
 	guidance: guidanceEn,
 	filter: filterEn,
 	item: itemEn,
+	about: aboutEn,
+	screen: screenEn,
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
@@ -90,6 +91,7 @@ const en = {
 	itemLinks: itemLinksEn,
 	listed: listedEn,
 	openings: openingsEn,
+	talk: talkEn,
 	firstSteps: firstStepsEn,
 	stories: storiesEn,
 	songs: songsEn,
@@ -138,11 +140,14 @@ const en = {
 		category: 'Add a category',
 		categoryNote: 'One of each group. Another one of the same group takes its place.',
 		method: 'How to get it',
-		side: 'Where the game client places it',
+		side: 'Where it can be placed',
 		dye: 'Dyeing',
 		dyeStated: 'Has a place for a dye in the game files',
 		order: 'Order',
-		orders: { usual: 'Best match, or by number', name: 'By name' },
+		orders: { usual: 'Best match, or by number', name: 'By name', price: 'Cheapest first', 'price-down': 'Most expensive first', rarity: 'Rarest first', colour: 'By color' },
+		shop: 'Sold by',
+		colour: 'Color',
+		colours: { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', white: 'White', grey: 'Gray', black: 'Black' },
 		orderNote: 'Chinese characters stand in the order of their codes, not of their readings.',
 		noChoice: 'No choice',
 		notStated: capital(statesEn.notStated),
@@ -164,7 +169,6 @@ const en = {
 		ignored: 'Part of the address is not a condition this site knows. It was left out.',
 		restarted: 'The data of this site has changed since this list was opened. It starts again from the first page.',
 		foundAs: (language: string) => `Found by its name in another language (${language}):`,
-		sameName: (id: string) => `Another one of the same type has the same name. This is number ${id} on this site.`,
 		between: ', ',
 		seasonNote: 'The season only sorts materials. It is not the time in which one can be had.',
 		kinds: {
@@ -200,8 +204,6 @@ const en = {
 	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a confirmed name`,
 	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a confirmed name`,
 	/** Which ones they are. A number of a label holds for one version of the data. */
-	labelNumbers: (numbers: string) => `Their numbers in this version of the data: ${numbers}`,
-	unnamedLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
@@ -447,15 +449,12 @@ const ja: Messages = {
 	home: 'ホーム',
 	waystation: {
 		places: 'ウェイステーションの行き先',
-		quick: '行き先の一覧',
 		menu: 'すべてのページ',
 		menuShort: 'メニュー',
-		back: '島にもどる',
+		still: '3Dを使わない',
+		back: '広場にもどる',
 		own: 'ゲームの文章をもとにした、このサイトの解説',
-		others: 'ほかの質問',
-		sets: '家具のセット',
-		setBefore: '前のセット',
-		setNext: '次のセット'
+		others: 'ほかの質問'
 	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
@@ -470,7 +469,7 @@ const ja: Messages = {
 	notShown: {
 		title: statesJa.notShown,
 		page: `この情報は、このサイトでは${statesJa.notShown}。${statesJa.notNone}未確認という意味でもありません。`,
-		name: (id) => `名称は${statesJa.notShown}(このサイトでの番号: ${id})`,
+		name: `名称は${statesJa.notShown}`,
 		names: (n) => `名称を現在表示していないもの(一覧の最後): ${n}件`,
 		texts: `このページの文言の一部は、${statesJa.notShown}。${statesJa.notNone}`
 	},
@@ -489,6 +488,8 @@ const ja: Messages = {
 	guidance: guidanceJa,
 	filter: filterJa,
 	item: itemJa,
+	about: aboutJa,
+	screen: screenJa,
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
@@ -497,6 +498,7 @@ const ja: Messages = {
 	itemLinks: itemLinksJa,
 	listed: listedJa,
 	openings: openingsJa,
+	talk: talkJa,
 	firstSteps: firstStepsJa,
 	stories: storiesJa,
 	songs: songsJa,
@@ -544,11 +546,14 @@ const ja: Messages = {
 		category: '分類を追加',
 		categoryNote: '各グループから1つ選べます。同じグループの別の分類を選ぶと入れ替わります。',
 		method: '入手方法',
-		side: 'ゲームクライアントでの設置面',
+		side: '設置できる面',
 		dye: '染色',
 		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
 		order: '並び順',
-		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順' },
+		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順', price: '安い順', 'price-down': '高い順', rarity: 'レア度の高い順', colour: '色順' },
+		shop: '売っている人',
+		colour: '色',
+		colours: { red: '赤', orange: 'オレンジ', yellow: '黄', green: '緑', teal: '青緑', blue: '青', purple: '紫', pink: 'ピンク', brown: '茶', white: '白', grey: '灰', black: '黒' },
 		orderNote: '漢字は、読みではなく文字コードの順に並びます。',
 		noChoice: '指定なし',
 		notStated: statesJa.notStated,
@@ -568,7 +573,6 @@ const ja: Messages = {
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
 		restarted: 'この一覧を開いたあとにサイトのデータが更新されたため、最初のページから表示し直しています。',
 		foundAs: (language) => `別の言語の名称で一致(${language}):`,
-		sameName: (id) => `同じ種類・同じ名称のものがほかにもあります。このサイトでの番号は${id}です。`,
 		between: '、',
 		seasonNote: '季節は素材を分けるための分類です。入手できる期間ではありません。',
 		kinds: {
@@ -599,8 +603,6 @@ const ja: Messages = {
 	sameTags: (n) => `(タグ${n}件)`,
 	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
 	namelessLabels: (n, more) => `${more ? 'ほか、' : ''}名称未確認${n}件`,
-	labelNumbers: (numbers) => `現在のデータでの番号: ${numbers}`,
-	unnamedLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',

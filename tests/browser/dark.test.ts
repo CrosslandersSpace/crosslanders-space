@@ -8,7 +8,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -57,8 +57,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			});
 		}
 		await tab.open(`${site.origin}/en/items/2`);
-		await tab.until(`${part('open')} && !${part('open')}.hidden`);
-		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 		return tab;
 	};
 	/** After a change the drawing starts again. Its fade has ended, too. */
@@ -76,7 +75,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await press(tab, 'dark');
 		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed]`)).toEqual(['true', true, 'true']);
 		const on = await look(tab);
-		expect(rgb(on, 3, 3)).toEqual(ROOM);
+		expect(rgb(on, on.width >> 1, 3)).toEqual(ROOM);
 		expect(brightness(on)).toBeLessThan(brightness(day) / 2);
 		await tab.run(`${part('lamp')}.focus()`);
 		await tab.key(' ');

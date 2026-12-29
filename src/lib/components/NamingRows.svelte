@@ -28,13 +28,13 @@
 	} = $props();
 	const m = $derived(page.m);
 	const LIMIT = 10;
-	/** `twin`: another one here has the same name. */
+	/** `twin`: how many before it have the same name. */
 	const lines = $derived.by(() => {
 		const words = rows.flatMap((row) => {
 			const word = page.wordOf(row.ref);
 			return word ? [{ ...row, word }] : [];
 		});
-		return words.map((w) => ({ ...w, twin: words.filter((o) => o.word.text === w.word.text).length > 1 }));
+		return words.map((w, i) => ({ ...w, twin: words.slice(0, i).filter((o) => o.word.text === w.word.text).length }));
 	});
 </script>
 
@@ -52,7 +52,7 @@
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by dialoguePath -->
 					<a href={dialoguePath(ref.id, page.locale)}>({m.dialogue.ofQuest}<span class="raw">: <WordText {word} {page} /></span>)</a>
 				{/if}
-				{#if twin}{m.systems.numberHere(ref.id)}{/if}
+				{#if twin > 0}({m.screen.other(twin + 1)}){/if}
 				{#if condition?.kind === 'choice'}
 					· {m.amongOptions(condition.options)}
 				{:else if condition?.kind === 'listed'}

@@ -43,7 +43,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the boards of a reader in a browser 
 			// No request says anything about a board: the addresses are those that every reader asks for, without a query.
 			for (const { url, method, body } of tab.sent.filter((s) => !/^(data|blob):/.test(s.url))) {
 				expect([method, body]).toEqual(['GET', undefined]);
-				expect(url.slice(site.origin.length)).toMatch(/^\/(en|ja)\/(items(\/\d+|\/studio\?for=boards)?|names|pieces)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/);
+				expect(url.slice(site.origin.length)).toMatch(/^\/(en|ja)\/(items(\/\d+|\/studio\?for=boards)?|names|pieces|models\/\d+)$|^\/assets\/[\w./-]+$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/);
 			}
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
@@ -193,6 +193,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the boards of a reader in a browser 
 		const tab = await newTab();
 		await at(tab, '/en/items/2');
 		await says(tab, m.panel.none, 'summary');
+		// It lies in one of the tabs of the card.
+		await tab.run(`document.querySelector('[data-tab="' + document.querySelector('[data-boards="panel"]').closest('[data-tab-body]').dataset.tabBody + '"]').click()`);
 		await tab.run(`document.querySelector('[data-boards="panel"]').open = true`);
 		await click(tab, '[data-boards="panel"] form button');
 		await says(tab, m.noName);

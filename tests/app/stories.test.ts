@@ -24,12 +24,12 @@ const withMain = (...ids: string[]): WebProjection => ({
 
 describe('the stories of the world', () => {
 	it('shows who lives there with a portrait, and sends no quest and no title of one', async () => {
-		const { body, data } = await openPage('/en/guide/world');
+		const { body, data } = await openPage('/en/guide/world?show=people');
 		const link = elements(body, 'a').find((a) => a.attributes.href === '/en/guide/world?story=3')!;
 		expect(textOf(link)).toContain(nameOf('character', '3'));
 		expect(elements(link, 'img')[0]!.attributes.src).toMatch(/^\/assets\//);
-		// Who has no picture has a sign in its place.
-		const without = await openPage('/en/guide/world', undefined, undefined, noAssets);
+		// Who has no picture has a sign in its place. A spirit whom the game does not introduce stands with the spirits.
+		const without = await openPage('/en/guide/world?show=spirits', undefined, undefined, noAssets);
 		const face = elements(without.body, 'a').find((a) => a.attributes.href === '/en/guide/world?story=3')!;
 		expect([elements(face, 'img').length, elements(face, 'svg').length, elements(link, 'svg').length]).toEqual([0, 1, 0]);
 		const { stories, texts } = data.content as { stories: unknown; texts: { texts: { ref: EntityRef }[] } };
@@ -40,12 +40,13 @@ describe('the stories of the world', () => {
 	it('has the quests of somebody closed, with the level that lists each and the way to its dialogue', async () => {
 		const { body, title } = await openPage('/en/guide/world?story=3');
 		expect(title).toContain(nameOf('character', '3'));
-		expect(textOf(body)).toContain(m.closed);
-		const folded = elements(body, 'details').find((d) => textOf(d).includes(nameOf('quest', '4')))!;
-		expect(folded.attributes.open).toBeUndefined();
-		expect(textOf(folded)).toContain(`${nameOf('quest', '4')} (${MESSAGES.en.level} 2)`);
-		expect(textOf(folded)).toContain(m.levels);
-		expect(elements(folded, 'a').map((a) => a.attributes.href)).toContain('/en/dialogue/4');
+		expect(textOf(body)).not.toContain(nameOf('quest', '4'));
+		const way = elements(body, 'a').find((a) => a.attributes.href === '/en/guide/world?story=3&part=0')!;
+		expect(textOf(way)).toContain(MESSAGES.en.talk.world.spoilers);
+		const open = (await openPage('/en/guide/world?story=3&part=0')).body;
+		expect(textOf(open)).toContain(`${nameOf('quest', '4')} ${MESSAGES.en.level} 2`);
+		expect(textOf(open)).toContain(m.levels);
+		expect(elements(open, 'a').map((a) => a.attributes.href)).toContain('/en/dialogue/4');
 	});
 	it('puts the main story in the order of the guidance and of the levels, and says of the rest that its place is not confirmed', async () => {
 		const story = await storyOf('main', withMain('4', '82', '83', '84'));
@@ -57,11 +58,11 @@ describe('the stories of the world', () => {
 		const { parts } = await storyOf('main', withMain(...ids, '83'));
 		expect(parts.flatMap((p) => p.chapters.map((c) => c.ref.id)).sort()).toEqual([...ids].sort());
 	});
-	it.each(['?story=999999', '?story=', '?story=main&article=sample-tale', '?story=3&step=sample-tale-one', '?story=3&page=2'])('has no page for %s', async (query) => {
+	it.each(['?story=999999', '?story=', '?story=main&article=sample-tale', '?story=3&step=sample-tale-one', '?story=3&page=2', '?story=3&part=9', '?story=3&part=00', '?part=0', '?show=all', '?ask=nothing', '?ask=spirits&show=more'])('has no page for %s', async (query) => {
 		expect((await openPage(`/en/guide/world${query}`)).status).toBe(404);
 	});
 	it('has no main story where the release has none', async () => {
 		expect((await openPage('/en/guide/world?story=main', readerOf(withMain()))).status).toBe(404);
-		expect(textOf((await openPage('/en/guide/world', readerOf(withMain()))).body)).not.toContain(m.main);
+		expect(textOf((await openPage('/en/guide/world', readerOf(withMain()))).body)).not.toContain(MESSAGES.en.talk.world.story);
 	});
 });

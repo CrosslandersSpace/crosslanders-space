@@ -85,7 +85,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		// What works without a script, and what does not.
 		expect(list.text).toContain(s.listOff);
 		expect(list.hrefs.some((h) => h?.startsWith(`/${locale}/items/2`))).toBe(true);
-		for (const way of ['items', 'guide/start']) expect((await main(`/${locale}/${way}`)).hrefs, way).toContain(`/${locale}/items?songs=all`);
+		for (const way of ['items', 'guide/start?show=lists']) expect((await main(`/${locale}/${way}`)).hrefs, way).toContain(`/${locale}/items?songs=all`);
 		const none = await main(`/${locale}/items?songs=all`, item((e) => (e.song = null)));
 		expect(none.text).toContain(s.noneHere);
 	});

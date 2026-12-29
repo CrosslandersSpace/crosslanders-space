@@ -17,7 +17,11 @@ import { namelessKeys } from './outline.ts';
 import { notStated, notStatedKind, SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
 
 /** Categories and the way to get something are conditions for items: nothing else meets them. */
-export type NameQuery = Conditions & {
+export type NameQuery = Omit<Conditions, 'shop' | 'order'> & {
+	/** `kind`: in the order of ITEM_KINDS, what has none last; within a kind as without an order. */
+	order?: 'name' | 'kind';
+	/** Only these items. */
+	only?: readonly string[];
 	types: readonly SearchType[];
 	locale: Locale;
 	offset: number;
@@ -97,13 +101,10 @@ export const PLACES = [0, 1, 2, 3, 5, 7, 4, 6, 8, 9, 10, 11] as const;
 /** What stands between words, so that `Lamp` begins a word in `Night-Lamp`. */
 export const BETWEEN_WORDS = `-'"(),.:;!?/&+~[]`;
 
-type Name = { locale: Locale; text: string; key: string };
-type Entry = {
+export type Name = { locale: Locale; text: string; key: string };
+/** What can be found, with what it can be narrowed by. */
+export type Entry = {
 	ref: NameHit['ref'];
-	/** Its names, or those of what a recipe makes. None: it is found by its number. */
-	own: Map<Locale, Name>;
-	/** All keys: one look tells whether any of them can fit. A key has no line ends, so nothing reaches over two. */
-	keys: string;
 	categories: Set<string>;
 	/** The kinds of categories of which it has any, also one that cannot be shown. */
 	stated: Set<string>;
@@ -115,12 +116,19 @@ type Entry = {
 	/** Its name, or the one of what a recipe makes, is not for readers. */
 	withheld: boolean;
 };
+/** The names of an entry, or those of what a recipe makes. None: it is found by its number. */
+export type Own = {
+	names: Map<Locale, Name>;
+	/** All keys: one look tells whether any of them can fit. A key has no line ends, so nothing reaches over two. */
+	keys: string;
+};
 type Searched = Extract<WebEntity, { type: SearchType }>;
 const isSearched = (e: WebEntity): e is Searched => (SEARCH_TYPES as readonly string[]).includes(e.type);
 
 const keyOf = ({ type, id }: EntityRef) => `${type}|${id}`;
 
-type Shown = Name & { twin: boolean };
+/** The name that a reader sees. `key`: made when it is asked for. */
+export type Shown = { locale: Locale; text: string; twin: boolean };
 
 /** Without a name, but wanted: behind all that has one. */
 export const BY_NUMBER = PLACES.length;
@@ -180,7 +188,7 @@ const sidesOf = (e: WebEntity) =>
 	(e.type === 'item' ? (e.systems?.placement?.value ?? []) : []).flatMap((p) => (p.surfaceState === 'read_in_client' && p.surface ? p.surface : []));
 
 /** Some setting has a place for a dye. What only is a dye takes none. */
-const takesDye = (e: WebEntity) =>
+export const takesDye = (e: WebEntity) =>
 	e.type === 'item' &&
 	(e.systems?.dye ?? []).some(({ dyeing: { value } }) => value && (value.accepts.length > 0 || value.accent.length > 0 || value.parts.some((p) => p.accepts.length > 0)));
 
@@ -190,6 +198,134 @@ function byCodePoints(a: string, b: string): number {
 	const at = left.findIndex((c, i) => c !== right[i]);
 	if (at < 0) return left.length - right.length;
 	return at >= right.length ? 1 : left[at]!.codePointAt(0)! - right[at]!.codePointAt(0)!;
+}
+
+export type Entries = {
+	/** In the order of their numbers. */
+	entries: Entry[];
+	/** By the entry: which thing has its names. A recipe has those of what it makes. */
+	nameOf: Map<Entry, string>;
+	categories: Category[];
+	kinds: KindCount[];
+};
+/** What a search needs of a release besides the names. */
+export function entriesOf(projection: Pick<WebProjection, 'entities' | 'labels'>): Entries {
+	const { categories, keys } = categoriesOf(
+		projection.entities.flatMap((e) =>
+			e.type === 'item'
+				? e.classification.flatMap(({ kind, label }) =>
+						'label' in label ? { kind, label: label.label, nameless: label.state === 'no_text', id: e.id } : []
+					)
+				: []
+		),
+		projection.labels
+	);
+	const withheld = new Set(projection.entities.flatMap((e) => (e.nameWithheld ? e.id : [])));
+	const entries: Entry[] = [];
+	const nameOf = new Map<Entry, string>();
+	for (const e of projection.entities) {
+		if (!isSearched(e)) continue;
+		const entry: Entry = {
+			ref: { type: e.type, id: e.id },
+			categories: new Set(
+				(e.type === 'item' ? e.classification : []).flatMap(({ kind, label }) =>
+					'label' in label ? (keys.get(`${kind}|${label.label}`) ?? []) : []
+				)
+			),
+			stated: new Set((e.type === 'item' ? e.classification : []).map((c) => c.kind)),
+			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
+			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
+			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
+			kind: (e.type === 'item' && e.kind) || null,
+			sides: new Set(sidesOf(e)),
+			dyed: takesDye(e)
+		};
+		entries.push(entry);
+		if (e.type !== 'recipe') nameOf.set(entry, keyOf(e));
+		else if (e.output.state === 'resolved') nameOf.set(entry, keyOf(e.output.ref));
+	}
+	entries.sort((a, b) => Number(a.ref.id) - Number(b.ref.id));
+	const kinds = countKinds(
+		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.map(({ kind, label }) => `${kind}|${'label' in label ? label.label : ''}`), count: 1 } : [])),
+		keys
+	);
+	return { entries, nameOf, categories, kinds };
+}
+
+/** What a reader sees of each entry that has a name, as on every page. */
+export function shownOf(entries: Entry[], nameIn: (entry: Entry) => { locale: Locale; text: string } | undefined): Map<Entry, Shown> {
+	const result = new Map<Entry, Shown>();
+	const first = new Map<string, Shown>();
+	for (const entry of entries) {
+		const name = nameIn(entry);
+		if (!name) continue;
+		const alike = `${entry.ref.type}|${name.text}`;
+		const other = first.get(alike);
+		if (other) other.twin = true;
+		const mine = { locale: name.locale, text: name.text, twin: other !== undefined };
+		if (!other) first.set(alike, mine);
+		result.set(entry, mine);
+	}
+	return result;
+}
+
+/** `ownOf`: all names of an entry that have the text in them, and any others; none if there is none with it. */
+export function findIn(
+	entries: Entry[],
+	visible: Map<Entry, Shown>,
+	ownOf: (entry: Entry) => Own | undefined,
+	{ text, types, categories: wanted, method, kind, use, side, dyed, only, order, offset, limit, bare = false }: NameQuery
+): Found {
+	const key = searchKey(text);
+	const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
+	const these = only && new Set(only);
+	for (const entry of entries) {
+		if (!types.includes(entry.ref.type)) continue;
+		if (these && !(entry.ref.type === 'item' && these.has(entry.ref.id))) continue;
+		if (method && !entry.methods.has(method)) continue;
+		if (kind && entry.kind !== kind) continue;
+		if (use && !entry.uses.has(use)) continue;
+		if (side && !entry.sides.has(side)) continue;
+		if (dyed && !entry.dyed) continue;
+		if (!wanted.every((c) => entry.categories.has(c) || (notStatedKind(c) !== null && !entry.stated.has(notStatedKind(c)!)))) continue;
+		const seen = visible.get(entry);
+		if (!seen) {
+			if (!entry.withheld && (key === '' || key === entry.ref.id)) ranked[BY_NUMBER]!.push({ entry, name: null });
+			continue;
+		}
+		if (key === '') {
+			ranked[0]!.push({ entry, name: null });
+			continue;
+		}
+		const own = ownOf(entry);
+		if (!own?.keys.includes(key)) continue;
+		let place: number = BY_NUMBER;
+		let best: Name | null = null;
+		for (const locale of LOCALES) {
+			const name = own.names.get(locale);
+			if (!name?.key.includes(key)) continue;
+			const its = placeOf(name, key, name.locale === seen.locale);
+			if (its < place) [place, best] = [its, name];
+		}
+		ranked[place]!.push({ entry, name: best!.locale === seen.locale ? null : best });
+	}
+	const nameless = ranked[BY_NUMBER]!;
+	const byName = () =>
+		ranked
+			.slice(0, BY_NUMBER)
+			.flat()
+			.map((one) => ({ ...one, seen: searchKey(visible.get(one.entry)!.text) }))
+			.sort((a, b) => byCodePoints(a.seen, b.seen) || Number(a.entry.ref.id) - Number(b.entry.ref.id));
+	const kindOf = ({ entry }: { entry: Entry }) => (entry.kind ? ITEM_KINDS.indexOf(entry.kind) : ITEM_KINDS.length);
+	const all = order === 'name' ? [...byName(), ...nameless] : order === 'kind' ? ranked.flat().sort((a, b) => kindOf(a) - kindOf(b)) : ranked.flat();
+	return {
+		total: all.length,
+		hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
+			ref: entry.ref,
+			match: bare ? null : name && { locale: name.locale, text: name.text },
+			twin: !bare && (visible.get(entry)?.twin ?? false)
+		}))
+	};
 }
 
 /** Reads all names once. Only what the projection has as a name can be found, so no withheld text. */
@@ -205,138 +341,34 @@ export function createNameSearch(
 		if (known) known.set(locale, name);
 		else names.set(keyOf(ref), new Map([[locale, name]]));
 	}
-	const namesOf = (e: Searched) =>
-		names.get(e.type !== 'recipe' ? keyOf(e) : e.output.state === 'resolved' ? keyOf(e.output.ref) : '');
-	const { categories, keys } = categoriesOf(
-		projection.entities.flatMap((e) =>
-			e.type === 'item'
-				? e.classification.flatMap(({ kind, label }) =>
-						'label' in label ? { kind, label: label.label, nameless: label.state === 'no_text', id: e.id } : []
-					)
-				: []
-		),
-		projection.labels
-	);
-	const withheld = new Set(projection.entities.flatMap((e) => (e.nameWithheld ? e.id : [])));
-	const entries: Entry[] = [];
-	for (const e of projection.entities) {
-		if (!isSearched(e)) continue;
-		const own = namesOf(e) ?? new Map<Locale, Name>();
-		entries.push({
-			ref: { type: e.type, id: e.id },
-			own,
-			keys: [...own.values()].map((n) => n.key).join('\n'),
-			categories: new Set(
-				(e.type === 'item' ? e.classification : []).flatMap(({ kind, label }) =>
-					'label' in label ? (keys.get(`${kind}|${label.label}`) ?? []) : []
-				)
-			),
-			stated: new Set((e.type === 'item' ? e.classification : []).map((c) => c.kind)),
-			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
-			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
-			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
-			kind: (e.type === 'item' && e.kind) || null,
-			sides: new Set(sidesOf(e)),
-			dyed: takesDye(e)
-		});
-	}
-	entries.sort((a, b) => Number(a.ref.id) - Number(b.ref.id));
+	const { entries, nameOf, categories, kinds } = entriesOf(projection);
+	const own = new Map(entries.flatMap((entry): [Entry, Own][] => {
+		const all = names.get(nameOf.get(entry) ?? '');
+		return all ? [[entry, { names: all, keys: [...all.values()].map((n) => n.key).join('\n') }]] : [];
+	}));
 
-	/** What a reader of a language sees, as on every page. */
 	const shownIn = new Map<Locale, Map<Entry, Shown>>();
 	const shown = (locale: Locale) => {
 		let result = shownIn.get(locale);
-		if (result) return result;
-		result = new Map();
-		const first = new Map<string, Shown>();
-		for (const entry of entries) {
-			const { ref, own } = entry;
-			const name = languagesFor(locale).flatMap((l) => own.get(l) ?? [])[0];
-			if (!name) continue;
-			const alike = `${ref.type}|${name.text}`;
-			const other = first.get(alike);
-			if (other) other.twin = true;
-			const mine = { ...name, twin: other !== undefined };
-			if (!other) first.set(alike, mine);
-			result.set(entry, mine);
-		}
-		shownIn.set(locale, result);
+		if (!result) shownIn.set(locale, (result = shownOf(entries, (entry) => languagesFor(locale).flatMap((l) => own.get(entry)?.names.get(l) ?? [])[0])));
 		return result;
-	};
-
-	const kinds = countKinds(
-		projection.entities.flatMap((e) => (e.type === 'item' && e.kind && !withheld.has(e.id) ? { kind: e.kind, labels: e.classification.map(({ kind, label }) => `${kind}|${'label' in label ? label.label : ''}`), count: 1 } : [])),
-		keys
-	);
-	const find = ({ text, types, categories: wanted, method, kind, use, side, dyed, order, locale, offset, limit, bare = false }: NameQuery) => {
-		const key = searchKey(text);
-		const visible = shown(locale);
-		const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
-		for (const entry of entries) {
-			if (!types.includes(entry.ref.type)) continue;
-			if (method && !entry.methods.has(method)) continue;
-			if (kind && entry.kind !== kind) continue;
-			if (use && !entry.uses.has(use)) continue;
-			if (side && !entry.sides.has(side)) continue;
-			if (dyed && !entry.dyed) continue;
-			if (!wanted.every((c) => entry.categories.has(c) || (notStatedKind(c) !== null && !entry.stated.has(notStatedKind(c)!)))) continue;
-			const seen = visible.get(entry);
-			if (!seen) {
-				if (!entry.withheld && (key === '' || key === entry.ref.id)) ranked[BY_NUMBER]!.push({ entry, name: null });
-			} else if (key === '') ranked[0]!.push({ entry, name: null });
-			else if (entry.keys.includes(key)) {
-				let place: number = BY_NUMBER;
-				let best: Name | null = null;
-				for (const locale of LOCALES) {
-					const name = entry.own.get(locale);
-					if (!name?.key.includes(key)) continue;
-					const its = placeOf(name, key, name.locale === seen.locale);
-					if (its < place) [place, best] = [its, name];
-				}
-				ranked[place]!.push({ entry, name: best!.locale === seen.locale ? null : best });
-			}
-		}
-		const nameless = ranked[BY_NUMBER]!;
-		const all =
-			order === 'name'
-				? [
-						...ranked
-							.slice(0, BY_NUMBER)
-							.flat()
-							.sort((a, b) => byCodePoints(visible.get(a.entry)!.key, visible.get(b.entry)!.key) || Number(a.entry.ref.id) - Number(b.entry.ref.id)),
-						...nameless
-					]
-				: ranked.flat();
-		return {
-			total: all.length,
-			hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({
-				ref: entry.ref,
-				match: bare ? null : name && { locale: name.locale, text: name.text },
-				twin: !bare && (visible.get(entry)?.twin ?? false)
-			}))
-		};
 	};
 	const near = async ({ text, types, ...where }: NearQuery): Promise<NearName[]> => {
 		const rule = nearRule(searchKey(text));
 		if (!rule) return [];
 		// Each thing once, although a recipe has the name of what it makes.
-		const things = new Map<string, Map<Locale, Name>>();
-		for (const e of projection.entities) {
-			if (!isSearched(e) || !types.includes(e.type)) continue;
-			const ref = e.type !== 'recipe' ? e : e.output.state === 'resolved' ? e.output.ref : null;
-			const own = ref && names.get(keyOf(ref));
-			if (own) things.set(keyOf(ref), own);
-		}
-		const all = [...things].flatMap(([key, own]) => [...own.values()].map((n) => ({ ...n, id: key.slice(key.indexOf('|') + 1) })));
+		const things = new Set(entries.flatMap((e) => (types.includes(e.ref.type) ? (nameOf.get(e) ?? []) : [])));
+		const all = [...things].flatMap((key) => [...(names.get(key)?.values() ?? [])].map((n) => ({ ...n, id: key.slice(key.indexOf('|') + 1) })));
 		return nearest(candidatesIn(all, rule), rule, where);
 	};
 	return {
 		release,
-		find: async (query) => find(query),
+		find: async (query) => findIn(entries, shown(query.locale), (entry) => own.get(entry), query),
 		near,
 		categories: async () => categories,
 		kinds: async () => kinds,
-		sides: async () => SURFACES.filter((s) => entries.some((e) => e.sides.has(s))),
+		sides: async () => sidesIn(entries),
 		dyes: async () => entries.some((e) => e.dyed)
 	};
 }
+export const sidesIn = (entries: Entry[]) => SURFACES.filter((s) => entries.some((e) => e.sides.has(s)));

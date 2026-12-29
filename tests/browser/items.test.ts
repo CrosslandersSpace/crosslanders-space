@@ -1,0 +1,243 @@
+/**
+ * The screen of the items in a real browser: the list first, one card beside it, what is mentioned in a small card over it.
+ * Presses are those of a real mouse. Runs only with TEST_BROWSER, because it needs the build and Chrome or Edge.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import type { WebItem } from '../../src/lib/contracts/web.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import type { AssetSource } from '../../src/lib/server/assets/source.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+/** One dot, as a picture. */
+const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+/** The card of an item that costs one thing and some of a group, as the site makes it. The sample has no such price. */
+async function priced(pictured: boolean): Promise<string> {
+	const given = (value: number) => ({ state: 'given' as const, value });
+	const item = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+	const reader = changed((copy) => {
+		const one = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		one.acquisition = [{ method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: given(1), costs: [{ kind: 'target', target: item('1'), conditional: false, tags: null, quantity: given(20) }, { kind: 'choice', options: 2, items: [item('1'), item('2')], quantity: given(6) }] }];
+	});
+	const index = await sampleAssets.index();
+	const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [{ file: `${id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]));
+	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures: pictured ? pictures : {} }) } as unknown as AssetSource;
+	return (await openPage('/en/items/2', reader, sampleArticleSource, assets)).html;
+}
+type Size = readonly [string, number, number];
+const WIDE: Size = ['a wide window', 1366, 650];
+const PHONE: Size = ['a phone', 390, 760];
+const FACTS = `[data-screen] > [data-pane='facts']`;
+const LIST = `[data-screen] > [data-pane='list']`;
+const TILE = `${LIST} [data-part='every'] .results > li > a`;
+const CARD = '[data-small-card]';
+const q = (what: string) => `document.querySelector(${JSON.stringify(what)})`;
+const seen = (what: string) => `(${q(what)}?.checkVisibility() ?? false)`;
+const still = `document.getAnimations().every((a) => a.playState === 'finished' || a.effect.getTiming().iterations === Infinity)`;
+
+describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	const visit = async (path: string, [, width, height]: Size, script = true) => {
+		const tab = await browser.tab({ apart: true, script });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
+		// What moves without the reader is counted from the first moment on.
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });` });
+		await tab.open(site.origin + path);
+		await tab.until(`document.readyState === 'complete'`);
+		return tab;
+	};
+	/** In the middle of what is in sight of it. */
+	const press = async (tab: Tab, what: string) => {
+		await tab.until(`${seen(what)} && ${still}`);
+		const [x, y] = await tab.run<[number, number]>(`((e) => { e.scrollIntoView({ block: 'nearest', behavior: 'instant' }); const r = e.getClientRects()[0]; return [r.x + r.width / 2, r.y + r.height / 2]; })(${q(what)})`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+	};
+	/** In place of the card of the sample. The styles are those of the site. */
+	const put = async (tab: Tab, pictured: boolean) => {
+		await tab.run(`((html) => { const now = document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector(${JSON.stringify("[data-pane='facts']")}), true); document.querySelector(${JSON.stringify(FACTS)}).replaceWith(now); document.dispatchEvent(new CustomEvent('screen-in', { detail: [now] })); })(${JSON.stringify(await priced(pictured))})`);
+	};
+	const asked = (tab: Tab, part: RegExp) => tab.sent.map((r) => new URL(r.url).pathname).filter((p) => part.test(p));
+
+	it('brings the first of the list on a wide window, into the room kept for it, and changes nothing else', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/items', WIDE);
+		await tab.until(`!!${q(FACTS)}`);
+		await tab.until(still);
+		expect(await tab.run(`[location.pathname, history.length, document.querySelectorAll('h1').length, document.activeElement === document.body, !!${q('[data-later]')}, ${seen(LIST)}]`)).toEqual(['/en/items', 2, 1, true, false, true]);
+		expect(await tab.run<number>('moved')).toBeLessThan(0.01);
+		expect(await tab.run(`${q(`${TILE}[aria-current]`)}.getAttribute('href')`)).toBe(await tab.run(`${q(TILE)}.getAttribute('href')`));
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+	it('on a phone nothing is open at first, and nothing of an item is asked for', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/items', PHONE);
+		await new Promise((done) => setTimeout(done, 3000));
+		expect(await tab.run(`[!!${q(FACTS)}, ${seen('[data-later]')}, ${seen(LIST)}]`)).toEqual([false, false, true]);
+		expect(asked(tab, /\/(items|card)\/\d/)).toEqual([]);
+		await tab.close();
+	});
+	it('without a script the list has the whole width, and its tiles are links', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/items', WIDE, false);
+		const [list, window, tiles] = await tab.run<[number, number, number]>(`[${q(LIST)}.getBoundingClientRect().width, innerWidth, document.querySelectorAll(${JSON.stringify(TILE)}).length]`);
+		expect(list).toBeGreaterThan(window * 0.8);
+		expect(tiles).toBeGreaterThan(0);
+		await tab.close();
+	});
+
+	describe.each([WIDE, PHONE])('on %s', (...size) => {
+		it('a tile opens beside the list with one press, and the back of the browser leads to the same place', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			if (size[1] > 800) await tab.until(`!!${q(FACTS)}`);
+			const last = `${LIST} [data-part='every'] .results > li:last-child > a`;
+			const href = await tab.run<string>(`${q(last)}.getAttribute('href')`);
+			await tab.until(seen(last));
+			await tab.run(`${q(last)}.scrollIntoView({ block: 'nearest', behavior: 'instant' })`);
+			const at = () => tab.run<number>(`${q(LIST)}.scrollTop + [...${q(LIST)}.querySelectorAll('*')].reduce((n, e) => n + e.scrollTop, 0)`);
+			const before = await at();
+			await press(tab, last);
+			await tab.until(`location.pathname === ${JSON.stringify(href.split('?')[0])} && ${seen(FACTS)}`);
+			await tab.run('history.back()');
+			await tab.until(`location.pathname === '/en/items' && ${seen(LIST)}`);
+			expect(Math.abs((await at()) - before)).toBeLessThan(4);
+			await tab.close();
+		});
+		it('with an item open, the whole look is free of buttons, and the card says name, way and price without scrolling', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await tab.until(`${seen(`${FACTS} h1`)} && ${still}`);
+			const inside = await tab.run<boolean[]>(`[${JSON.stringify(`${FACTS} h1`)}, ${JSON.stringify(`${FACTS} dl dd`)}, ${JSON.stringify(`${FACTS} .foot`)}].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; })`);
+			expect(inside).toEqual([true, true, true]);
+			expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+			// Over the picture or the model there lies nothing that can be pressed.
+			const over = await tab.run<number>(`((w) => { if (!w) return 0; const r = w.getBoundingClientRect(); return [...document.querySelectorAll('[data-pane="thing"] :is(button, a, summary, select, input)')].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect()).filter((b) => b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1).length; })(${q(`[data-pane='thing'] .window`)})`);
+			expect(over).toBe(0);
+			await tab.close();
+		});
+		describe.each([['a picture', true], ['no picture', false]] as const)('a cost with %s', (_, pictured) => {
+			it('is a sign or a word with its number, opens on the same screen, and closes in three ways', { timeout: PATIENCE }, async () => {
+				const tab = await visit('/en/items/2', size);
+				await tab.until(seen(`${FACTS} h1`));
+				await put(tab, pictured);
+				const mention = `${FACTS} .foot a[data-mention]`;
+				await tab.until(seen(mention));
+				expect(await tab.run(`[!!${q(`${mention} img`)}, getComputedStyle(${q(mention)}).textDecorationLine, ${q(mention)}.textContent.replace(/\\s+/g, ' ').trim().endsWith(' 20')]`)).toEqual([pictured, 'none', true]);
+				// The name is there for a mouse and for the keyboard; without a picture always.
+				const named = `getComputedStyle(${q(`${mention} .name`)}).clipPath === 'none'`;
+				expect(await tab.run(named)).toBe(!pictured);
+				await tab.run(`${q(mention)}.focus({ focusVisible: true })`);
+				expect(await tab.run(named)).toBe(true);
+				await tab.run('document.activeElement.blur()');
+				if (pictured) {
+					// A picture that comes late takes the room that is kept for it.
+					const boxes = `JSON.stringify([...document.querySelectorAll(${JSON.stringify(`${FACTS} .foot, ${FACTS} .foot *`)})].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))`;
+					const before = await tab.run(boxes);
+					await tab.run(`(async () => { for (const i of document.querySelectorAll('a[data-mention] img')) { i.loading = 'eager'; i.src = ${JSON.stringify(DOT)}; await i.decode(); } })()`);
+					expect(await tab.run(boxes)).toBe(before);
+				}
+				expect(asked(tab, /\/card\//)).toEqual([]);
+				const place = await tab.run<string>('location.href');
+				await press(tab, mention);
+				await tab.until(seen(`${CARD} h2`));
+				expect(await tab.run('location.href')).toBe(place);
+				expect(asked(tab, /\/card\//)).toHaveLength(1);
+				expect(await tab.run(`((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight)(${q(CARD)}.getBoundingClientRect())`)).toBe(true);
+				// Escape, and the focus is where it was.
+				await tab.key('Escape');
+				await tab.until(`!${seen(CARD)}`);
+				expect(await tab.run(`document.activeElement === ${q(mention)}`)).toBe(true);
+				// By the keyboard, and closed by a press beside it.
+				await tab.key('Enter');
+				await tab.until(seen(`${CARD} h2`));
+				for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x: 3, y: 3, button: 'left', clickCount: 1 });
+				await tab.until(`!${seen(CARD)}`);
+				// The cross.
+				await press(tab, mention);
+				await tab.until(seen(`${CARD} h2`));
+				await press(tab, `${CARD} [data-card-close]`);
+				await tab.until(`!${seen(CARD)}`);
+				expect(await tab.run('location.href')).toBe(place);
+				await tab.close();
+			});
+			it('of a group says what belongs to it, and one of them opens in the same card with a way back', { timeout: PATIENCE }, async () => {
+				const tab = await visit('/en/items/2', size);
+				await tab.until(seen(`${FACTS} h1`));
+				await put(tab, pictured);
+				const group = `${FACTS} .foot summary[data-group]`;
+				await tab.until(seen(group));
+				expect(await tab.run(`!!${q(`${group} img`)}`)).toBe(pictured);
+				await press(tab, group);
+				const name = `${q(`${CARD} [data-card-name]`)}?.textContent.trim()`;
+				await tab.until(seen(`${CARD} [data-card-name]`));
+				const outer = await tab.run<string>(name);
+				await press(tab, `${CARD} a[data-mention]`);
+				await tab.until(`${name} && ${name} !== ${JSON.stringify(outer)}`);
+				expect(await tab.run(`document.querySelectorAll(${JSON.stringify(CARD)}).length`)).toBe(1);
+				await press(tab, `${CARD} [data-card-back]`);
+				await tab.until(`${name} === ${JSON.stringify(outer)}`);
+				await tab.close();
+			});
+		});
+		it('the price of a thing whose name one knows is there after typing it and one press', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			await press(tab, '#search-text');
+			await tab.send('Input.insertText', { text: 'lantern' });
+			await press(tab, '#item-search .words button');
+			await tab.until(`location.search.includes('q=lantern') && ${seen(TILE)}`);
+			await press(tab, TILE);
+			await tab.until(seen(`${FACTS} .foot .price`));
+			expect(await tab.run(`((r) => r.top >= 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot .price`)}.getBoundingClientRect())`)).toBe(true);
+			await tab.close();
+		});
+		it('all that belong to a tag of the card are listed after one press', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await press(tab, `${FACTS} a[data-rarity], ${FACTS} a[href*="category="]`);
+			await tab.until(`location.search.includes('category=') && ${seen(TILE)}`);
+			await tab.close();
+		});
+		it('with the dyes open one press changes the colour, says what the dye costs, and closes nothing', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await press(tab, '[data-dye-open]');
+			const dye = '[data-dye-tiles] a[data-dye]';
+			await tab.until(seen(dye));
+			const place = await tab.run<string>('location.href');
+			await press(tab, dye);
+			await tab.until(`${q(dye)}.getAttribute('aria-pressed') === 'true' && ${seen('[data-dye-cost] [data-card]')}`);
+			expect(await tab.run(`[...document.querySelectorAll('select[data-place]')].some((c) => c.value === ${q(dye)}.dataset.dye)`)).toBe(true);
+			expect(await tab.run(`[location.href, ${seen(dye)}, ${seen('[data-model] canvas')}]`)).toEqual([place, true, true]);
+			expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+			// The price stays, the page does not move, and the rare choices stay away until they are asked for, and then lie over no dye.
+			expect(await tab.run(`((r) => r.height > 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot`)}.getBoundingClientRect())`)).toBe(true);
+			// On a phone the foot of the site stands below the screen.
+			if (size[1] === WIDE[1]) expect(await tab.run('document.documentElement.scrollHeight <= innerHeight')).toBe(true);
+			const lies = `(() => { const end = ${q('[data-dye-box]')}.getBoundingClientRect().top; return [...document.querySelectorAll('[data-model] [data-part="stage"] > *')].some((e) => e.checkVisibility() && e.getBoundingClientRect().bottom > end + 1); })()`;
+			expect(await tab.run(lies)).toBe(false);
+			await press(tab, '[data-model] .rest summary');
+			await tab.until(`${q('[data-model] .rest')}.open`);
+			expect(await tab.run(lies)).toBe(false);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it('the next thing comes with its colours closed', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;
+			await press(tab, tile('2'));
+			await tab.until(`location.pathname === '/en/items/2' && ${seen('[data-dye-open]')}`);
+			await press(tab, '[data-dye-open]');
+			await tab.until(`!!document.querySelector('[data-dyeing]')`);
+			if (size[1] === PHONE[1]) await press(tab, '[data-back]');
+			await press(tab, tile('1'));
+			await tab.until(`location.pathname === '/en/items/1' && !document.querySelector('[data-dyeing]') && ${seen(`${FACTS} .moves`)}`);
+			await tab.close();
+		});
+	});
+});

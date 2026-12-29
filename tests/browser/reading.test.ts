@@ -11,12 +11,12 @@ const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
 	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
-	...['/items/collection', '/items/studio?for=boards', '/guide/start', '/guide/start?place=arrival', '/guide/world', '/guide/world?article=sample-tale&step=sample-tale-two'],
+	...['/items/collection', '/items/studio?for=boards', '/guide/start', '/guide/start?place=arrival', '/guide/start?show=next', '/guide/start?show=path', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
 	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players'],
 	...['/guide/people/999999', '/nowhere']
 ];
 const ADDRESSES = ['/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
@@ -56,7 +56,7 @@ const LOOK = `((least) => {
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
 	for (const e of document.querySelectorAll('body *')) {
-		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, input, select, .waystation')) continue;
+		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, [data-off], input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
 	}
 	return bad;
@@ -78,8 +78,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const screen = (width: number, height = 800) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	const media = (...features: [string, string][]) => tab.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
-	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it. */
-	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length > 0 && there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
+	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it; elsewhere the steps in place. */
+	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length === 0 ? document.documentElement.dataset.steps !== undefined : there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
 	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
@@ -128,9 +128,11 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .talk, .back, .ask' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
+		const answering = await tab.run<number>(`document.querySelectorAll('.place > .talking .choices a').length`);
+		expect(answering).toBeGreaterThan(8);
 		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
 		expect(places).toHaveLength(8);
 		for (const [width, height] of [[1920, 960], [1366, 620], [1280, 620], [320, 640]] as const) {
@@ -138,11 +140,22 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await look(`${width}: whole`);
 			if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width}`).toEqual([0, 0]);
 			for (const id of places) {
-				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
+				await go(`.sign a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask a')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
+				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
+				// The sample tells no main story, so that step has no page here.
+				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a:not([href$="story=main"])')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
+				for (const [href, step] of steps) {
+					await go(`#${id} > .talking .choices a[href="${href}"]`);
+					await tab.until(`location.pathname + location.search === '${step}' && Boolean(document.querySelector('#${id} [data-screen]'))`);
+					expect(await shown()).toEqual([id]);
+					await look(`${width}: ${step}`);
+					await tab.run('history.back()');
+					await tab.until(`location.hash === '#${id}' && !document.querySelector('[data-screen]')`);
+				}
 				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
 				for (const ask of asks) {
 					await go(`#${id} [data-ask][href="${ask}"]`);
@@ -165,7 +178,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await shown()).toEqual([]);
 			}
 		}
-		await go('.quick a[href="#world"]');
+		await go('.sign a[href="#world"]');
 		await tab.until(`location.hash === '#world'`);
 		await tab.run('history.back()');
 		await tab.until(`location.hash === '#island'`);
@@ -179,8 +192,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await screen(320, 640);
 			await open(address);
 			const all = await tab.run<number>(`(() => {
-				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
-				// Of several boxes with one name the keyboard stops at one.
+				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !(e.role === 'tab' && e.tabIndex < 0));
+				// Of several tabs the keyboard stops at the open one, and the arrows lead to the others. Of several boxes with one name it stops at one.
 				const stops = found.filter((e) => e.type !== 'radio' || e === found.find((o) => o.name === e.name));
 				stops.forEach((e, i) => (e.dataset.stop = i));
 				return stops.length;
@@ -206,7 +219,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		PATIENCE
 	);
 
-	it.each([['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
+	it.each([['/en', '#site-search'], ['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
 		'a search from %s leads to what was found, and the keyboard goes on from there',
 		async (address, field) => {
 			await screen(320);
@@ -232,18 +245,24 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		};
 		const middle = (what: string) => tab.run<[number, number]>(`(() => { const r = document.querySelector('${what}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 		for (const width of [320, 390])
-			for (const address of ['/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
+			for (const address of ['/ja', '/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
 				await screen(width);
 				await open(address);
 				const at = `${address} ${width}`;
 				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
 				const field = '.shell > header .search input';
-				expect((await box(field))[2], at).toBeLessThan(50);
-				await press(...(await middle(field)));
-				expect(await tab.run(`document.activeElement === document.querySelector('${field}')`), at).toBe(true);
-				expect((await box('.shell > header .search'))[2], at).toBeGreaterThan(width - 45);
-				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				// A screen that fills the window has the room of the field; then the menu alone leads to the search.
+				const fills = await tab.run<boolean>(`document.querySelector('[data-room]') !== null`);
+				expect(await tab.run(`document.querySelector('${field}').checkVisibility()`), at).toBe(!fills);
+				if (!fills) {
+					expect((await box(field))[2], at).toBeLessThan(50);
+					await press(...(await middle(field)));
+					expect(await tab.run(`document.activeElement === document.querySelector('${field}')`), at).toBe(true);
+					expect((await box('.shell > header .search'))[2], at).toBeGreaterThan(width - 45);
+					expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				}
 				await tab.run(`document.querySelector('.menu').open = true`);
+				expect(await tab.run(`document.querySelector('.menu a[href$="/search"]').checkVisibility()`), at).toBe(true);
 				expect(await tab.run(`document.querySelector('.menu a[href$="/items/collection"]').checkVisibility()`), at).toBe(true);
 			}
 		// The button of the field is there while it is open, also for a finger.

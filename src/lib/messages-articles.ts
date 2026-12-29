@@ -6,7 +6,6 @@ import type { ShownBlock, TranslationState } from './server/editorial/show.ts';
 type ArticleMessages = {
 	places: Record<GuidePlace, string>;
 	choose: string;
-	chooseNote: string;
 	all: string;
 	before: string;
 	after: string;
@@ -34,7 +33,6 @@ type ArticleMessages = {
 	howFar: string;
 	noSpoilers: string;
 	howFarNote: string;
-	allArticles: string;
 };
 export const articlesEn: ArticleMessages = {
 	places: {
@@ -47,7 +45,6 @@ export const articlesEn: ArticleMessages = {
 		ways_to_play: 'Ways to play'
 	},
 	choose: 'Where are you?',
-	chooseNote: 'Your choice is not saved.',
 	all: 'All places',
 	before: 'Before',
 	after: 'After',
@@ -94,7 +91,6 @@ export const articlesEn: ArticleMessages = {
 	howFar: 'How much of the story?',
 	noSpoilers: 'No spoilers',
 	howFarNote: 'Each choice includes the ones before it. Your choice is not saved.',
-	allArticles: 'All articles'
 };
 export const articlesJa: ArticleMessages = {
 	places: {
@@ -107,7 +103,6 @@ export const articlesJa: ArticleMessages = {
 		ways_to_play: '遊び方いろいろ'
 	},
 	choose: '今どこにいますか',
-	chooseNote: '選んだ場所は保存されません。',
 	all: 'すべての場所',
 	before: '前',
 	after: '後',
@@ -154,5 +149,4 @@ export const articlesJa: ArticleMessages = {
 	howFar: '物語をどこまで表示しますか',
 	noSpoilers: 'ネタバレなし',
 	howFarNote: '選んだところより前の内容も表示します。選択は保存されません。',
-	allArticles: 'すべての記事'
 };

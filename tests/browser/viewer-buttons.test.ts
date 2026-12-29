@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click } from '../fixtures/drawn.ts';
+import { openModel, openMoves } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -31,8 +31,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 		await tab.open(site.origin + path);
-		await tab.until(`${PLACE}?.checkVisibility() && !${part('open')}.hidden`);
-		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 		return tab;
 	};
 	/** A press where the thing is now. Nothing is moved into sight for it. */
@@ -76,11 +75,14 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 				await tab.close();
 			});
 
-	it('turns and comes closer by the signs over the picture, each with a name', { timeout: PATIENCE }, async () => {
+	it('turns and comes closer by the signs behind the round button, each with a name', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/ja/items/2', [390, 760]);
 		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
-		expect(await outOfSight(tab, `${PLACE}.querySelectorAll('.window button')`)).toEqual([]);
-		expect(await tab.run(`[...${PLACE}.querySelectorAll('.window button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.nearer, m.farther, m.reset, m.aboutView]);
+		// Nothing lies over the picture until they are asked for.
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].filter((b) => b.checkVisibility()).length`)).toBe(0);
+		await openMoves(tab);
+		expect(await outOfSight(tab, `${PLACE}.querySelectorAll('.steps button')`)).toEqual([]);
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.steps button')].map((b) => b.ariaLabel)`)).toEqual([m.left, m.right, m.up, m.down, m.nearer, m.farther, m.reset, m.aboutView]);
 		const view = () => tab.run<string>(`${PLACE}.dataset.look.split('~')[1]`);
 		const start = await view();
 		const [turn, lift, near] = start.split(',').map(Number) as [number, number, number];

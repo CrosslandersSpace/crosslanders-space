@@ -26,11 +26,17 @@ const sorted = changed((copy) => {
 const tiles = (body: Element) => elements(body, 'ul').filter((l) => l.attributes['data-look'] === 'tiles').flatMap((l) => elements(l, 'li')).filter((li) => elements(li, 'span').some((s) => s.attributes['data-record']));
 
 describe('the list of the items', () => {
-	it('has the search field first, then the kind, the way and the use, and the rest folded', async () => {
-		const form = elements(await open('items', sorted), 'form').find((f) => f.attributes['aria-label'] === m.search.items)!;
-		const fields = elements(form, 'input', 'select');
-		expect(fields[0]!.attributes.id).toBe('search-text');
-		expect(fields.filter((f) => !within(f, 'details')).map((f) => f.attributes.id)).toEqual(['search-text', 'search-method', 'search-use']);
+	it('has the search in one row, and all that narrows it behind one button', async () => {
+		const page = await open('items', sorted);
+		const form = elements(page, 'form').find((f) => f.attributes['aria-label'] === m.search.items)!;
+		expect(elements(form, 'input', 'select').map((f) => f.attributes.id)).toEqual(['search-text']);
+		const buttons = elements(form, 'button').flatMap((b) => b.attributes.popovertarget ?? []);
+		expect(buttons.at(-1)).toBe('narrow');
+		for (const id of buttons) expect(elements(page).filter((e) => e.attributes.id === id && 'popover' in e.attributes)).toHaveLength(1);
+		const fields = elements(elements(page, 'div').find((e) => e.attributes.id === 'narrow')!, 'select').filter((s) => !s.attributes['data-axis']);
+		expect(fields.slice(0, 3).map((f) => f.attributes.id)).toEqual(['search-order', 'search-method', 'search-use']);
+		// They stand elsewhere, and are sent with it all the same.
+		for (const field of fields) expect(field.attributes.form).toBe(form.attributes.id);
 		// A release that does not say what the items are has their categories instead.
 		const silent = changed((copy) => {
 			for (const e of copy.entities) if (e.type === 'item') {
@@ -38,22 +44,23 @@ describe('the list of the items', () => {
 				if (e.classification[0]) e.classification = [{ ...e.classification[0], kind: 'clothing_part' }, { ...e.classification[0], kind: 'resource_family' }];
 			}
 		});
-		expect(elements(await open('items', silent), 'select').map((s) => s.attributes.id).slice(0, 3)).toEqual(['search-kind', 'search-method', 'search-use']);
-		expect(elements(form, 'details')[0]!.attributes.open).toBeUndefined();
+		expect(elements(await open('items', silent), 'select').map((s) => s.attributes.id).slice(0, 4)).toEqual(['search-order', 'search-kind', 'search-method', 'search-use']);
 	});
 	it('leads to each kind with its number of items, and then has the conditions that split it', async () => {
 		const kinds = elements(elements(await open('items'), 'nav').find((n) => n.attributes['aria-label'] === m.search.type && within(n, 'main'))!, 'a');
-		expect(kinds.map((a) => [a.attributes.href, textOf(a)])).toEqual([['/en/items?kind=furniture', `${m.item.kinds.furniture} 1`], ['/en/items?kind=material', `${m.item.kinds.material} 1`]]);
+		expect(kinds.map((a) => [a.attributes.href, textOf(a)])).toEqual([['/en/items', m.item.bag.all], ['/en/items?kind=furniture', `${m.item.kinds.furniture} 1`], ['/en/items?kind=material', `${m.item.kinds.material} 1`]]);
 		const body = await open('items?kind=furniture');
 		expect(tiles(body)).toHaveLength(1);
 		expect(elements(body, 'input').find((i) => i.attributes.name === 'kind')!.attributes.value).toBe('furniture');
-		expect(elements(body, 'a').find((a) => a.attributes['aria-current'] === 'true' && textOf(a).startsWith(m.item.kinds.furniture))!.attributes.href).toBe('/en/items');
+		const now = (page: Element) => elements(elements(page, 'nav').find((n) => n.attributes.id === 'kinds')!, 'a').filter((a) => a.attributes['aria-current'] === 'true').map((a) => a.attributes.href);
+		expect(now(body)).toEqual(['/en/items?kind=furniture']);
+		expect(now(await open('items'))).toEqual(['/en/items']);
 		const many = changed((copy) => {
 			const item = copy.entities.find((e): e is WebItem => e.type === 'item' && e.classification.length > 0)!;
 			const labels = [...new Set(copy.labels.map((l) => l.label))].slice(0, 3);
 			copy.entities.push(...Array.from({ length: 10 }, (_, i): WebItem => ({ ...item, id: String(900 + i), classification: [{ kind: 'rarity', label: { state: 'resolved', label: labels[i % 2]! } }, { kind: 'decor_size', label: { state: 'resolved', label: labels[2]! } }] })));
 		});
-		const own = elements(await open('items?kind=furniture', many), 'select').filter((s) => !within(s, 'details') && s.attributes.name === 'category');
+		const own = elements(await open('items?kind=furniture', many), 'select').filter((s) => s.attributes.name === 'category' && elements(s, 'option').some((o) => / \(\d+\)$/.test(textOf(o))));
 		// All of them have the one size, so it splits nothing.
 		expect(own.map((s) => s.attributes.id)).toEqual(['search-rarity']);
 		expect(elements(own[0]!, 'option').slice(1).every((o) => / \(\d+\)$/.test(textOf(o)))).toBe(true);
@@ -85,7 +92,7 @@ describe('the list of the items', () => {
 		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === m.search.items)!;
 		const sent = [
 			...elements(form, 'input').filter((i) => i.attributes.name === 'category').map((i) => i.attributes.value),
-			...elements(form, 'select').filter((s) => s.attributes.name === 'category').flatMap((s) => elements(s, 'option').filter((o) => o.attributes.selected !== undefined).map((o) => o.attributes.value))
+			...elements(body, 'select').filter((s) => s.attributes.form === form.attributes.id && s.attributes.name === 'category').flatMap((s) => elements(s, 'option').filter((o) => o.attributes.selected !== undefined).map((o) => o.attributes.value))
 		];
 		expect(sent.sort()).toEqual([...conditions.categories].sort());
 	});
@@ -113,7 +120,7 @@ describe('the page of an item', () => {
 		const mini = async (width: number) => {
 			const assets: AssetSource = { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(sample.entities.flatMap((e) => (e.type === 'item' ? [[`item|${e.id}`, [line(e.id, width, 3)]]] : []))) }) };
 			const { body } = await openPage('/en/items/1', sampleReader, sampleArticleSource, assets);
-			return elements(body, 'img').filter((i) => i.attributes.class?.includes('mini')).length;
+			return elements(body, 'img').filter((i) => within(i, 'a') && i.parent?.attributes['data-mention'] !== undefined).length;
 		};
 		expect(await mini(160)).toBeGreaterThan(0);
 		expect(await mini(512)).toBe(0);
@@ -124,13 +131,14 @@ describe('the page of an item', () => {
 		expect(picture.attributes.width).toBe('1024');
 		const all = elements(body);
 		const at = (e: Element | undefined) => all.indexOf(e!);
-		const order = [elements(body, 'h1')[0], elements(body, 'dt')[0], elements(body, 'details').find((d) => !within(d, 'header') && at(d) > at(elements(body, 'main')[0])), elements(body, 'div', 'section', 'form').find((e) => e.attributes['data-records'] !== undefined && at(e) > at(elements(body, 'h1')[0]))].map(at);
-		expect(order.slice(0, 2).every((n) => n > 0) && order[0]! < order[1]!).toBe(true);
-		for (const later of order.slice(2)) if (later >= 0) expect(later).toBeGreaterThan(order[1]!);
+		const order = [elements(body, 'h1')[0], elements(body, 'dt')[0], elements(body, 'section').find((s) => s.attributes['data-tab-body']), elements(body, 'div', 'section', 'form').find((e) => e.attributes['data-records'] !== undefined && at(e) > at(elements(body, 'h1')[0]))].map(at);
+		expect(order.every((n) => n > 0)).toBe(true);
+		expect(order).toEqual(order.toSorted((a, b) => a - b));
 	});
-	it('has a sign beside the name if there is neither a picture nor a model', async () => {
+	it('has a sign in the middle if there is neither a picture nor a model', async () => {
 		const { body } = await openPage('/en/items/1');
-		expect(elements(body, 'svg').filter((s) => s.attributes['data-kind'])).toHaveLength(1);
+		const middle = elements(body, 'section').find((s) => s.attributes['data-pane'] === 'thing')!;
+		expect(elements(middle, 'svg').filter((s) => s.attributes['data-kind'])).toHaveLength(1);
 		expect(elements(elements(body, 'main')[0]!, 'img')).toHaveLength(0);
 	});
 });

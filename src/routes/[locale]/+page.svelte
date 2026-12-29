@@ -3,31 +3,34 @@
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
 	import ItemShelf from '../../lib/components/ItemShelf.svelte';
-	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
-	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
-	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import SongShelf from '../../lib/components/SongShelf.svelte';
+	import Talk from '../../lib/components/Talk.svelte';
+	import TalkChoices from '../../lib/components/TalkChoices.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
-	import type { StillFile } from '../../lib/server/assets/waystation.ts';
-	import { PLACES } from '../../lib/waystation/places.ts';
-	import { SET_NAMES } from '../../lib/waystation/sets.ts';
-	import { FOLK, TALK } from '../../lib/waystation/talk.ts';
+	import { pageContext } from '../../lib/page-context.ts';
+	import type { Stills } from '../../lib/server/assets/waystation.ts';
+	import { firstChoices, isTalking } from '../../lib/talk/first.ts';
+	import { say } from '../../lib/talk/sayings.ts';
+	import { isHosted, PLACES } from '../../lib/waystation/places.ts';
+	import { TALK } from '../../lib/waystation/talk.ts';
 	import type { PageProps } from './$types';
 
 	/**
-	 * The island. A picture with links that is complete as it comes; the script lays the living scene over the picture.
-	 * A sign opens its place on the page itself, by its address: the island comes nearer and a resident speaks. Without a
+	 * The garden. A picture with links that is complete as it comes; the script lays the living scene over the picture.
+	 * A sign opens its place on the page itself, by its address: the garden comes nearer and a resident speaks. Without a
 	 * script a picture of the place comes instead. From there it goes on to the full pages, which the menu has too.
-	 * Where the signs hang is in percent of the picture, from `placeInPicture`: tests/app/waystation.test.ts compares them.
+	 * It has one layout for a wide window and one for a high one. Where the signs hang is in percent of the picture, from
+	 * `placeInPicture`: tests/app/waystation.test.ts compares them.
 	 */
 	let { data }: PageProps = $props();
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
-	const still = $derived(data.stills.at(-1));
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
 	const l = $derived(text.language);
-	const places = $derived(PLACES.map(({ id, title }) => ({ id, title, near: data.near[id], ...TALK[id] })));
-	const srcset = (stills: StillFile[]) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
+	/** The residents say nothing of the release here. */
+	const page = $derived(pageContext(data.locale, m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }));
+	const places = $derived(PLACES.flatMap(({ id, title, path }) => (isHosted(id) ? [{ id, title, path, near: data.near[id], ...TALK[id] }] : [])));
+	const srcset = (stills: Stills['wide']) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
 <svelte:head>
@@ -35,75 +38,59 @@
 	<script type="module" src={starter}></script>
 </svelte:head>
 
-<div class="waystation" id="island" data-waystation data-scenery={data.scenery} data-script={world}>
+{#snippet picture({ wide, broad, tall, high }: Stills, isFirst: boolean)}
+	{#each wide.slice(-1) as still (still.path)}
+		<picture class={{ near: !isFirst }}>
+			{#if high.length > 0}<source media="(max-aspect-ratio: 2/3)" srcset={srcset(high)} sizes={isFirst ? 'min(125vw, 66vh)' : 'max(100vw, 66vh)'} />{/if}
+			{#if tall.length > 0}<source media="(max-aspect-ratio: 1/1)" srcset={srcset(tall)} sizes="98vh" />{/if}
+			{#if broad.length > 0}<source media="(max-aspect-ratio: 19/10)" srcset={srcset(broad)} sizes="100vw" />{/if}
+			<img src={still.path} srcset={srcset(wide)} sizes={isFirst ? 'min(124vw, 242vh)' : 'max(100vw, 220vh)'} width={still.width} height={still.height} alt="" fetchpriority={isFirst ? 'high' : 'auto'} loading={isFirst ? 'eager' : 'lazy'} />
+		</picture>
+	{/each}
+{/snippet}
+
+<h1 class="raw">{m.site}</h1>
+<div class="waystation" id="island" data-waystation data-scenery={data.scenery.first} data-detail={data.scenery.detail} data-script={world}>
 	<!-- Behind the picture, which fades away when the scene is there. -->
 	<canvas aria-hidden="true"></canvas>
 	<div class="frame" data-part="frame">
-		<div class="picture" data-part="picture">
-			{#if still}<img src={still.path} srcset={srcset(data.stills)} sizes="max(100vw, 178vh)" width={still.width} height={still.height} alt="" fetchpriority="high" />{/if}
+		<div class="garden" data-part="picture">
+			{@render picture(data.stills, true)}
 			<nav aria-label={m.waystation.places}>
 				<ul>
-					{#each PLACES as { id, title, line } (id)}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
-						<li class="sign {id}" data-sign={id}><a href="#{id}"><PlaceIcon {id} /><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
+					{#each PLACES as { id, title, line, path } (id)}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
+						<li class="sign {id}" data-sign={id}><a href={isHosted(id) ? `#${id}` : to(path)}><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
 					{/each}
 				</ul>
 			</nav>
 		</div>
 	</div>
-	<h1 class="raw">{m.site}</h1>
-	<div class="ask">
-		{#if data.outage}<p class="note">{m.outage[data.outage]}</p>{/if}
-		<SiteSearch locale={data.locale} {m} compact />
-		<nav class="quick" aria-label={m.waystation.quick}>
-			<ul>
-				{#each PLACES as { id, title } (id)}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
-					<li><a href="#{id}"><PlaceIcon {id} />{title[text.language]}</a></li>
-				{/each}
-			</ul>
-		</nav>
-	</div>
-	{#each places as { id, title, who, hi, asks = [], folk, doors, near } (id)}
+	{#if data.outage}<p class="note outage">{m.outage[data.outage]}</p>{/if}
+	{#each places as { id, title, path, who, hi, doors, near } (id)}
 		<section {id} class="place" tabindex="-1" aria-labelledby="{id}-title">
-			{#if near.length > 0}<img class="near" src={near.at(-1)!.path} srcset={srcset(near)} sizes="max(100vw, 178vh)" width={near.at(-1)!.width} height={near.at(-1)!.height} alt="" loading="lazy" />{/if}
+			{@render picture(near, false)}
 			<h2 id="{id}-title" class="raw">{title[l]}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
 			<a class="back" href="#island" aria-label={m.waystation.back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 12 10 18 4 20 6 14 12 20 18 18 20 12 14 6 20 4 18 10 12 4 6z" /></svg></a>
+			{#if isTalking(id)}
+				<!-- The first step of the page of this place. Its links bring the next ones here. -->
+				<div class="talking" data-talk>
+					<Talk who={who[l]} pieces={say(hi[l], l)} {page}>{#snippet children(end)}<TalkChoices label={`${who[l]}: ${m.talk.choices}`} choices={firstChoices(id, to(path), l, m)} {end} />{/snippet}</Talk>
+				</div>
+			{:else}
 			<div class="speech">
 				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
-				{#each asks as { answer }, i (i)}
-					<div class="says" id="{id}-{i + 1}" tabindex="-1"><b>{who[l]}</b><p>{answer[l]}</p><small>{m.waystation.own}</small></div>
-				{/each}
-				{#if folk}
-					<div class="says" id="{id}-who" tabindex="-1"><b>{who[l]}</b><p>{folk.answer[l]}</p></div>
-					{#each FOLK as { who: one, about }, i (i)}
-						<div class="says" id="{id}-who-{i + 1}" tabindex="-1"><b>{one[l]}</b><p>{about[l]}</p><small>{m.waystation.own}</small></div>
-					{/each}
-				{/if}
-				{#if id === 'furniture'}
-					<div class="swap" data-part="swap" data-language={l} role="group" aria-label={m.waystation.sets} hidden>
-						<button type="button" data-step="-1" aria-label={m.waystation.setBefore}>‹</button><b data-part="set" aria-live="polite">{SET_NAMES.wild[l]}</b><button type="button" data-step="1" aria-label={m.waystation.setNext}>›</button>
-					</div>
-				{/if}
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
-				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
 				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
-					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
-					{#if folk}<li><a href="#{id}-who" data-ask>{folk.ask[l]}</a></li>{/if}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- `to` resolves the language -->
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</ul>
 				{/if}
-				{#if folk}
-					<ul class="asks folk">
-						{#each FOLK as { who: one }, i (i)}<li><a href="#{id}-who-{i + 1}" data-ask>{one[l]}</a></li>{/each}
-						<li><a class="door" href="#{id}">{m.waystation.others}</a></li>
-					</ul>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				{/if}
 			</div>
+			{/if}
 		</section>
 	{/each}
 </div>
@@ -117,29 +104,38 @@
 		/* The first colour is the one around the white words, for where the rest is not drawn. */
 		background: #0e4f86 linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
 	}
-	/* On a narrow screen the island is wider than the window, and a finger moves it. */
 	.frame {
 		position: absolute;
 		inset: 0;
-		overflow: auto hidden;
-		scrollbar-width: none;
-		overscroll-behavior-x: contain;
+		overflow: hidden;
 		container-type: size;
 	}
-	.picture {
-		position: relative;
-		width: max(100cqw, 177.78cqh);
-		aspect-ratio: 16 / 9;
-		/* On a very wide screen the sky and the front lawn are cut, not the island. */
+	/* The garden with all its places, as large as the window allows. The still goes on around it, by the numbers of STILLS. */
+	.garden {
+		--across: 1.24;
+		--down: 1.03;
+		position: absolute;
+		left: 50%;
 		top: 50%;
-		translate: 0 -50%;
+		translate: -50% -50%;
+		width: max(min(100cqw, 195cqh), 100cqw / var(--across));
+		aspect-ratio: 1.95;
 	}
-	.picture img,
-	canvas {
+	canvas,
+	.near img {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
+	}
+	.frame img {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		translate: -50% -50%;
+		width: calc(100% * var(--across));
+		max-width: none;
+		height: calc(100% * var(--down));
 	}
 	canvas {
 		visibility: hidden;
@@ -147,7 +143,7 @@
 	.waystation:global([data-alive]) canvas {
 		visibility: visible;
 	}
-	.waystation:global([data-alive]) img {
+	.waystation:global([data-alive]) .frame img {
 		opacity: 0;
 	}
 	ul {
@@ -158,7 +154,6 @@
 		translate: -50% -100%;
 	}
 	/* One place is open: nothing else speaks, and nothing else can be reached with the keyboard. */
-	.waystation:has(.place:target, .place :target) > .ask,
 	.waystation:has(.place:target, .place :target) .sign {
 		visibility: hidden;
 		opacity: 0;
@@ -178,11 +173,7 @@
 	:global(.shell:has(.place:is(:target, :has(:target))) > header > p) {
 		display: none;
 	}
-	.near {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
+	.near img {
 		object-fit: cover;
 	}
 	.waystation:global([data-alive]) .near {
@@ -199,6 +190,13 @@
 		border-radius: 50%;
 		background: var(--paper);
 		box-shadow: 0 0.2rem 0 var(--shadow);
+		pointer-events: auto;
+	}
+	/* A step that was brought here takes the place of the first one. */
+	.place:has(> :global([data-screen])) > .talking {
+		display: none;
+	}
+	.place > :global([data-screen] > *) {
 		pointer-events: auto;
 	}
 	.speech {
@@ -255,18 +253,7 @@
 		word-break: auto-phrase;
 		text-wrap: pretty;
 	}
-	.says small {
-		display: block;
-		margin-top: 0.3rem;
-	}
-	/* The greeting stays until something is asked, and one answer is there at a time. */
-	.says:not(.hi, :target),
-	.speech:has(.says:target) > .hi,
-	.folk {
-		display: none;
-	}
-	.asks:not(.folk),
-	.speech:has([id*='-who']:target) > .folk {
+	.asks {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
@@ -274,9 +261,6 @@
 		margin: 0;
 		padding: 0;
 		list-style-type: '';
-	}
-	.speech:has([id*='-who']:target) > .asks:not(.folk) {
-		display: none;
 	}
 	.asks li {
 		margin: 0;
@@ -296,13 +280,8 @@
 		box-shadow: 0 0.2rem 0 var(--shadow);
 	}
 	.asks a:hover,
-	.swap button:hover,
 	.back:hover {
 		background: var(--chosen);
-	}
-	.asks a:global([aria-current]) {
-		color: var(--on-dark);
-		background: var(--ink);
 	}
 	.asks .door {
 		color: var(--on-dark);
@@ -311,70 +290,46 @@
 	.asks .door:hover {
 		color: var(--ink);
 	}
-	.swap {
-		display: flex;
-		align-items: center;
-		padding: 0.35rem;
-		border-radius: 2.2rem;
-		background: var(--paper);
-		box-shadow: 0 0.25rem 0 var(--shadow);
-	}
-	.swap[hidden] {
-		display: none;
-	}
-	.swap b {
-		min-width: 15rem;
-		word-break: auto-phrase;
-		padding-inline: 0.75rem;
-		text-align: center;
-	}
-	.swap button {
-		flex: none;
-		width: 3rem;
-		height: 3rem;
-		border: 0;
-		border-radius: 50%;
-		font-size: 1.6rem;
-		line-height: 1;
-		color: var(--ink);
-		background: var(--chosen);
-	}
+	/* As large as a finger. The board in it is the same at every place. */
 	.sign a {
+		position: relative;
 		display: grid;
-		grid-template-columns: auto auto;
-		column-gap: 0.55rem;
-		align-items: center;
-		padding: 0.45rem 1rem 0.5rem 0.75rem;
-		border-radius: 1.15rem;
+		place-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
 		white-space: nowrap;
 		text-decoration: none;
 		color: var(--ink);
-		background: var(--paper);
-		box-shadow: 0 0.25rem 0 var(--shadow);
 	}
-	.sign a::after {
-		content: '';
+	.sign b {
+		padding: 0.15rem 0.8rem 0.2rem;
+		border: 2px solid #6d4c33;
+		border-radius: 0.7rem;
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 #6d4c33;
+	}
+	.sign small {
 		position: absolute;
-		left: 50%;
-		bottom: -0.5rem;
-		margin-left: -0.5rem;
-		border: 0.5rem solid transparent;
-		border-top-color: var(--paper);
-		border-bottom: 0;
+		top: 100%;
+		/* On a phone in lines: the places are near its edges. */
+		width: max-content;
+		max-width: 44cqw;
+		white-space: normal;
+		text-align: center;
+		word-break: auto-phrase;
+		padding: 0.15rem 0.7rem 0.2rem;
+		border-radius: 0.7rem;
+		background: var(--paper);
+		visibility: hidden;
+	}
+	.sign a:is(:hover, :focus-visible) small {
+		visibility: visible;
 	}
 	.sign:is(:hover, :focus-within) {
 		z-index: 1;
 	}
-	.sign a:is(:hover, :focus-visible) {
-		translate: 0 -0.2rem;
-		background: #fff;
-	}
-	.waystation :global(svg) {
-		width: 1.8rem;
-		fill: var(--go);
-	}
-	.sign :global(svg) {
-		grid-row: 1 / 3;
+	.sign a:is(:hover, :focus-visible) b {
+		background: var(--chosen);
 	}
 	b {
 		font-size: 1.05rem;
@@ -385,59 +340,138 @@
 		line-height: 1.35;
 		color: var(--ink-quiet);
 	}
+	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
+	@media (min-aspect-ratio: 1001/1000) {
+		#songs .speech {
+			inset: var(--place-top) auto 0 clamp(0.75rem, 2vw, 1.5rem);
+			translate: none;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
+			align-items: center;
+			width: min(36rem, 38vw);
+			/* The script knows only the room of the narrow window. */
+			max-height: none !important;
+			/* The line of the footer is below it. */
+			padding-block-end: 4.15rem;
+			pointer-events: none;
+		}
+		#songs .speech > :global([data-shelf]) {
+			max-height: none;
+		}
+	}
+	/* Where the places are in the picture. */
 	.world {
-		left: 44.1%;
-		top: 65.9%;
+		left: 39.35%;
+		top: 27.57%;
 	}
 	.start {
-		left: 64.2%;
-		top: 67.3%;
+		left: 72.62%;
+		top: 19.09%;
 	}
 	.items {
-		left: 39.5%;
-		top: 50.8%;
+		left: 22.16%;
+		top: 25.72%;
 	}
 	.furniture {
-		left: 9.6%;
-		top: 63.3%;
+		left: 16.78%;
+		top: 43.95%;
 	}
 	.fashion {
-		left: 78.1%;
-		top: 62.2%;
+		left: 22.36%;
+		top: 73.56%;
 	}
 	.photos {
-		left: 68.7%;
-		top: 45.1%;
+		left: 50.63%;
+		top: 66.74%;
 	}
 	.questions {
-		left: 92.5%;
-		top: 61.3%;
+		left: 78.16%;
+		top: 69.59%;
 	}
 	.songs {
-		left: 52.5%;
-		top: 58.1%;
+		left: 85.10%;
+		top: 39.80%;
 	}
-	h1 {
-		margin: 0;
-		font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+	.records {
+		left: 64.71%;
+		top: 37.28%;
 	}
-	.ask {
+	@media (max-aspect-ratio: 19/10) {
+		.garden {
+			--across: 1;
+			--down: 1.9;
+		}
+	}
+	@media (max-aspect-ratio: 1/1) {
+		.garden {
+			width: max(min(100cqw, 53cqh), 100cqw / var(--across));
+			aspect-ratio: 0.53;
+			--across: 1.85;
+			--down: 1;
+		}
+		.world {
+			left: 43.15%;
+			top: 26.55%;
+		}
+		.start {
+			left: 74.30%;
+			top: 17.15%;
+		}
+		.items {
+			left: 26.68%;
+			top: 39.17%;
+		}
+		.furniture {
+			left: 29.06%;
+			top: 64.22%;
+		}
+		.fashion {
+			left: 77.08%;
+			top: 64.47%;
+		}
+		.photos {
+			left: 21.67%;
+			top: 81.56%;
+		}
+		.questions {
+			left: 78.56%;
+			top: 82.38%;
+		}
+		.songs {
+			left: 74.70%;
+			top: 38.52%;
+		}
+		.records {
+			left: 82.09%;
+			top: 53.10%;
+		}
+	}
+	@media (max-aspect-ratio: 2/3) {
+		.garden {
+			--across: 1.25;
+			--down: 1.2;
+		}
+	}
+	.outage {
 		position: absolute;
-		left: 50%;
-		bottom: 1.5rem;
-		translate: -50%;
-		width: min(27rem, 100% - 2rem);
-	}
-	.quick {
-		display: none;
+		inset: auto 0 1rem;
+		text-align: center;
 	}
 	@media (max-width: 52rem) {
+		/* With the mark of the test site above it, it still ends with the window of a small phone. */
+		.waystation {
+			min-height: 31rem;
+		}
 		.speech {
 			bottom: 0.75rem;
 			gap: 0.6rem;
 		}
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 1.1rem);
+		}
 		.says {
-			max-height: 34svh;
+			max-height: 26svh;
 			overflow-y: auto;
 			padding: 0.8rem 1.1rem 0.9rem;
 		}
@@ -448,7 +482,7 @@
 			font-size: 1.05rem;
 		}
 		.asks {
-			max-height: 33svh;
+			max-height: 27svh;
 			overflow-y: auto;
 			padding-block-end: 0.2rem;
 		}
@@ -456,63 +490,37 @@
 			padding: 0.3rem 0.8rem;
 			font-size: 0.88rem;
 		}
-		.swap b {
-			min-width: 10rem;
-		}
-		.sign a {
-			padding: 0.25rem 0.7rem 0.3rem 0.5rem;
-			column-gap: 0.35rem;
-		}
-		.sign small {
-			display: none;
-		}
 		.sign b {
-			font-size: 0.88rem;
-		}
-		.sign :global(svg) {
-			grid-row: 1;
-			width: 1.25rem;
-		}
-		.ask {
-			bottom: 0.75rem;
-			width: 100%;
-			padding-inline: 1rem;
-		}
-		.quick {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
-			gap: 0.35rem;
-			margin-top: 0.5rem;
-		}
-		.quick a {
-			display: grid;
-			justify-items: center;
-			align-content: center;
-			gap: 0.1rem;
-			height: 100%;
-			min-height: 3.4rem;
-			padding: 0.25rem;
-			border-radius: 0.9rem;
-			text-align: center;
-			font-size: 0.75rem;
-			line-height: 1.2;
-			/* Not in the middle of a word, where the browser knows the words. */
-			word-break: auto-phrase;
-			font-weight: 700;
-			text-decoration: none;
-			color: var(--ink);
-			background: var(--paper);
-			box-shadow: 0 0.2rem 0 var(--shadow);
-		}
-		.quick :global(svg) {
-			width: 1.3rem;
+			padding-inline: 0.5rem;
+			font-size: 0.85rem;
 		}
 	}
-	@media (prefers-reduced-motion: no-preference) {
-		.sign a {
-			transition: translate 0.15s;
+	/* The face stays free above a list. */
+	@media (max-aspect-ratio: 1/1) {
+		#songs .speech > :global([data-shelf]) {
+			max-height: 63svh;
 		}
-		.waystation:global([data-alive]) img {
+		#songs .speech:has(:global([data-part='filled']:not([hidden]))) > .hi {
+			display: none;
+		}
+	}
+	/* The names stand side by side also in the longest language. */
+	@media (max-width: 24rem) {
+		.sign b {
+			padding-inline: 0.4rem;
+			font-size: 0.8rem;
+		}
+	}
+	/* Chrome lays out what is folded too, to read the page for itself once it is there: most of a second on a slow device. */
+	:global(details:not([open]) > :not(summary)) {
+		display: none;
+	}
+	/* The switch of the scene, in the menu. */
+	:global(.shell > header .menu button[data-scene]) {
+		min-height: 2.75rem;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.waystation:global([data-alive]) .frame img {
 			transition: opacity 0.6s;
 		}
 		/* The words come while the island is still on its way. */

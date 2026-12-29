@@ -33,3 +33,12 @@
 	</ul>
 {/if}
 {#if ways.length === 0}<p class="unknown">{m.noWay}</p>{:else}<p class="note">{m.season}</p>{/if}
+
+<style>
+	li :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+	}
+</style>

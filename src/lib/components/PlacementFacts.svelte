@@ -2,6 +2,7 @@
 	import type { Sureness } from '../claims.ts';
 	import type { Claim, Placement } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import DyeConditions from './DyeConditions.svelte';
 	import Labels from './Labels.svelte';
@@ -47,8 +48,8 @@
 	{/each}
 {/each}
 {#if (!listed && read.length === 0) || !placement.value?.length}<ClaimState block claim={placement} {said} {page} />{/if}
-{#if (placement.value ?? []).some((p) => p.support)}<p class="note">{m.support.basis}</p>{/if}
-{#if (placement.value ?? []).some((p, i) => i > 0 || (p.support?.length ?? 0) > 1)}<p class="note">{m.severalValues}</p>{/if}
+{#if (placement.value ?? []).some((p) => p.support)}<Aside words={m.support.basis} />{/if}
+{#if (placement.value ?? []).some((p, i) => i > 0 || (p.support?.length ?? 0) > 1)}<Aside words={m.severalValues} />{/if}
 {#if !listed && read.length > 0}
-	<p class="note">{[m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground' && !p.support), read.some((p) => p.tags.length > 0))].join(m.space)}</p>
+	<Aside words={[m.clientSurface, m.placementOpen(read.some((p) => p.surface === 'ground' && !p.support), read.some((p) => p.tags.length > 0))].join(m.space)} />
 {/if}
