@@ -18,7 +18,7 @@ import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity, StatedPe
 import type { SeenInGame } from './seen.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
-export const PROJECTION_VERSION = 45;
+export const PROJECTION_VERSION = 46;
 
 export const ENTITY_TYPES = [
 	'item',
@@ -158,6 +158,8 @@ export type Acquisition = {
 	gives?: 'recipe';
 	/** The price is the one of all shops without their own. That any shop sells it is not said. */
 	anyShop?: true;
+	/** Only with `anyShop`, and never of a recipe: no shop of the release is known to sell any thing of the same kind. Not that none does. */
+	noShopOfKind?: true;
 	shopReason?: (typeof SHOP_REASONS)[number];
 	/** The program of the client counts so many where the files state no quantity, which stays not given. */
 	countedInClient?: number;

@@ -72,6 +72,21 @@ describe('a price', () => {
 		const { get } = await read(priced({ gives: 'recipe', price_for: 'shops_without_own_price', shop_reason: 'stock_sent_by_server' }));
 		expect(get<WebItem>('item', 12).acquisition[0]).toMatchObject({ gives: 'recipe', anyShop: true, shopReason: 'stock_sent_by_server' });
 	});
+	it('for any shop says if no shop is known to sell anything of the same kind', async () => {
+		const forAny = { gives: 'item', price_for: 'shops_without_own_price' };
+		const kinds = (own: string | null, sold: string | null, more: object = forAny, shops = true) => (d: Record<string, any[]>) => {
+			priced(more)(d);
+			for (const i of d.items!) i.category = sold;
+			lamp(d).category = own;
+			for (const s of d.shops!) s.stock = shops ? s.stock.map((o: any) => ({ ...o, item_id: 11 })) : [];
+		};
+		const wayOf = async (...of: Parameters<typeof kinds>) => (await read(kinds(...of))).get<WebItem>('item', 12).acquisition[0]!;
+		expect(await wayOf('int_a', 'int_b')).toMatchObject({ anyShop: true, noShopOfKind: true });
+		expect(JSON.stringify(await wayOf('int_a', 'int_b'))).not.toMatch(/int_/);
+		// Sold somewhere, of an unknown kind, of the recipe, of a shop that is named, or without any shop to tell from.
+		for (const none of [await wayOf('int_a', 'int_a'), await wayOf(null, 'int_b'), await wayOf('int_a', 'int_b', { ...forAny, gives: 'recipe' }), await wayOf('int_a', 'int_b', { price_for: 'named_shop' }), await wayOf('int_a', 'int_b', forAny, false)])
+			expect(none).not.toHaveProperty('noShopOfKind');
+	});
 	it('says nothing more where the export has nothing to tell', async () => {
 		const { get } = await read(priced({ gives: 'item', price_for: 'named_shop', shop_reason: null, quantity_in_client: null }));
 		for (const field of ['gives', 'anyShop', 'shopReason', 'countedInClient', 'holders']) expect(get<WebItem>('item', 12).acquisition[0]).not.toHaveProperty(field);

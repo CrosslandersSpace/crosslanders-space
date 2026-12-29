@@ -1,4 +1,4 @@
-import { bringScripts, bringStyles } from './bring.ts';
+import { bringScripts, bringStyles, pageFrom } from './bring.ts';
 
 /**
  * From one screen of the site to the next without a new page: what stands in `[data-screen]` is taken from the page
@@ -74,13 +74,37 @@ function merge(old: Element, made: Element, come: Element[]): void {
 	}
 }
 
+/**
+ * Puts what is new around `kept`, up to `within`. The field itself is not moved: it would lose the focus, the keyboard of a
+ * phone and the word that is being written.
+ */
+function around(kept: Element, theirs: Element, within: Element, come: Element[]): void {
+	for (let [mine, other] = [kept, theirs]; mine !== within; [mine, other] = [mine.parentElement!, other.parentElement!]) {
+		for (const child of childrenOf(mine.parentElement!)) if (child !== mine) child.remove();
+		const all = childrenOf(other.parentElement!);
+		const at = all.indexOf(other);
+		come.push(...all.filter((n) => n instanceof Element && n !== other) as Element[]);
+		mine.before(...all.slice(0, at));
+		mine.after(...all.slice(at + 1));
+	}
+}
+/** The names of the elements from the field up to its pane. Only if they are the same can the field stay. */
+const wayTo = (field: Element) => {
+	const way: string[] = [];
+	for (let e: Element | null = field; e && !e.matches(PANE); e = e.parentElement) way.push(e.localName);
+	return way.join(' ');
+};
+
 const screenNow = () => document.querySelector<HTMLElement>(SCREEN);
 /** The place of the island whose name the address ends with. */
 const placeAt = (hash: string) => (front ? document.getElementById(hash.slice(1).split('-')[0]!) : null);
-function focusOn(screen: HTMLElement): void {
-	const title = screen.querySelector<HTMLElement>('h1, h2') ?? screen;
+/** `part`: what the end of the address names, if it is in the screen. */
+function focusOn(screen: HTMLElement, part = ''): void {
+	const named = part.length > 1 ? screen.querySelector<HTMLElement>(`#${CSS.escape(part.slice(1))}`) : null;
+	const title = named ?? screen.querySelector<HTMLElement>('h1, h2') ?? screen;
 	title.tabIndex = -1;
 	title.focus({ preventScroll: true });
+	named?.scrollIntoView({ block: 'nearest' });
 }
 
 /** The island itself again, without what lay over it. */
@@ -129,10 +153,10 @@ async function bringFirst(): Promise<void> {
 	const address = room.dataset['later']!;
 	const own = !asked || asked.signal.aborted ? (asked = new AbortController()) : asked;
 	try {
-		const page = new DOMParser().parseFromString((await read(address, own.signal)).html, 'text/html');
+		const page = pageFrom((await read(address, own.signal)).html, address);
 		await bringStyles(page);
 		// The reader has gone on.
-		if (own.signal.aborted || !room.isConnected) return;
+		if (own.signal.aborted || !room.isConnected) return room.removeAttribute('aria-busy');
 		const panes = [...page.querySelectorAll(`${SCREEN} > :is([data-pane='facts'], [data-pane='thing'])`)].map((p) => document.importNode(p, true));
 		if (panes.length === 0) return;
 		// The list has the title of this page.
@@ -153,8 +177,27 @@ async function bringFirst(): Promise<void> {
 }
 const whenQuiet = () => ('requestIdleCallback' in window ? requestIdleCallback(() => void bringFirst(), { timeout: LATEST }) : setTimeout(() => void bringFirst(), LATEST / 4));
 
-/** `push`: a new step. Otherwise the browser has already changed the address. */
-async function go(to: URL, push: boolean): Promise<void> {
+/** Milliseconds without a key. Longer while a word is still being put together, as in Japanese; the keyboards of phones do that all the time. */
+const PAUSE = 300;
+const WRITING = 600;
+/** Until the first of an answer is brought: the next letter would only take it away again. */
+const SETTLED = 1000;
+let pause: ReturnType<typeof setTimeout> | undefined;
+/** Says how many there are. It stays, because only a change in it is read out. */
+let told: HTMLElement | null = null;
+function tell(words: string): void {
+	if (!told) {
+		told = document.createElement('p');
+		told.className = 'raw';
+		told.setAttribute('role', 'status');
+		document.body.append(told);
+	}
+	told.textContent = words;
+}
+
+/** `push`: a new step. Otherwise the browser has already changed the address. `field`: the reader is typing in it, and stays there. */
+async function go(to: URL, push: boolean, field: HTMLInputElement | null = null): Promise<void> {
+	clearTimeout(pause);
 	asked?.abort();
 	const own = (asked = new AbortController());
 	const root = document.documentElement;
@@ -164,7 +207,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 	const slow = setTimeout(() => root.setAttribute('data-waiting', ''), SOON);
 	try {
 		const { html, address } = await read(addressOf(to), own.signal);
-		const page = new DOMParser().parseFromString(html, 'text/html');
+		const page = pageFrom(html, address);
 		const found = page.querySelector<HTMLElement>(SCREEN);
 		const old = screenNow();
 		if (!found || !(old ?? place)) throw new Error('no screen');
@@ -172,28 +215,42 @@ async function go(to: URL, push: boolean): Promise<void> {
 		if (own.signal.aborted) return;
 		const made = document.importNode(found, true);
 		const come: Element[] = [];
+		const theirs = field && made.querySelector(`#${CSS.escape(field.id)}`);
+		if (field) {
+			// The reader has gone on, or this is another form: what is there stays, and the button still leads on.
+			if (!theirs || !field.isConnected || wayTo(theirs) !== wayTo(field)) return;
+			// So that the pane around it is kept.
+			field.closest(PANE)!.setAttribute('data-key', theirs.closest(PANE)!.getAttribute('data-key')!);
+		}
 		if (old) {
 			// Told before anything goes, so that each can end what it has begun.
 			const keys = new Set(panesIn(made).map(paneOf));
 			const panes = panesIn(old);
 			say('screen-out', panes.some((p) => keys.has(paneOf(p))) ? panes.filter((p) => !keys.has(paneOf(p))) : [old]);
 			merge(old, made, come);
+			if (field) around(field, theirs!, field.closest(PANE)!, come);
 		} else {
 			place!.append(made);
 			come.push(made);
 		}
 		document.title = page.title;
 		const languages = '.shell > header summary:has(.short) + ul';
-		const [mine, theirs] = [document.querySelector(languages), page.querySelector(languages)];
-		if (mine && theirs) mine.replaceChildren(...document.importNode(theirs, true).childNodes);
-		if (push) history.pushState(null, '', address + (place ? `#${place.id}` : to.hash));
+		const [ours, others] = [document.querySelector(languages), page.querySelector(languages)];
+		if (ours && others) ours.replaceChildren(...document.importNode(others, true).childNodes);
+		const end = address + (place ? `#${place.id}` : field ? '' : to.hash);
+		// One search is one step back, however many letters it had.
+		if (field && (history.state as { typed?: true } | null)?.typed) history.replaceState({ typed: true }, '', end);
+		else if (push) history.pushState(field && { typed: true }, '', end);
 		shown = address;
 		bringScripts(page);
-		focusOn(old ?? made);
+		if (field) tell(document.getElementById('found')?.textContent ?? '');
+		else focusOn(old ?? made, to.hash);
 		say('screen-in', come);
-		whenQuiet();
+		if (field) pause = setTimeout(whenQuiet, SETTLED);
+		else whenQuiet();
 	} catch {
-		if (own.signal.aborted) return;
+		// While one types nothing is lost without an answer.
+		if (own.signal.aborted || field) return;
 		if (push) location.assign(to);
 		else location.reload();
 	} finally {
@@ -202,6 +259,13 @@ async function go(to: URL, push: boolean): Promise<void> {
 	}
 }
 
+/** Where a form leads. What was left empty is not in its address. */
+function addressFrom(form: HTMLFormElement, by: HTMLElement | null = null): URL {
+	const to = new URL(form.action);
+	const given = [...new FormData(form, by)].flatMap(([name, value]) => (typeof value === 'string' && value !== '' ? [[name, value]] : []));
+	to.search = new URLSearchParams(given).toString();
+	return to;
+}
 /** On the front page also what a resident says before anything was opened. */
 const isOurs = (e: Element) => e.closest(SCREEN) !== null || e.closest('[data-talk]') !== null;
 function listen(): void {
@@ -226,14 +290,36 @@ function listen(): void {
 	document.addEventListener('submit', (event) => {
 		const form = event.target as HTMLFormElement;
 		if (event.defaultPrevented || form.method !== 'get' || !isOurs(form)) return;
-		const to = new URL(form.action);
-		const given = [...new FormData(form, event.submitter)].flatMap(([name, value]) => (typeof value === 'string' ? [[name, value]] : []));
-		to.search = new URLSearchParams(given).toString();
+		const to = addressFrom(form, event.submitter);
+		// Its answer came while it was typed.
+		if (addressOf(to) === shown && screenNow()) {
+			event.preventDefault();
+			clearTimeout(pause);
+			asked?.abort();
+			focusOn(screenNow()!, to.hash);
+			whenQuiet();
+			return;
+		}
 		if (!isStep(to)) return;
 		event.preventDefault();
 		void go(to, true);
 	});
+	document.addEventListener('input', (event) => {
+		const field = event.target as HTMLInputElement;
+		if (!field.matches('[data-answers]') || !field.form || !isOurs(field)) return;
+		clearTimeout(pause);
+		// What was asked for the letters before is of no use now.
+		asked?.abort();
+		pause = setTimeout(
+			() => {
+				const to = field.form && addressFrom(field.form);
+				if (to && field.isConnected && addressOf(to) !== shown) void go(to, true, field);
+			},
+			(event as InputEvent).isComposing ? WRITING : PAUSE
+		);
+	});
 	addEventListener('popstate', () => {
+		clearTimeout(pause);
 		if (addressOf(location) !== shown) void go(new URL(location.href), false);
 		else asked?.abort();
 	});

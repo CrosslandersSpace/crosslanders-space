@@ -29,7 +29,9 @@ type Opened = { narrow?: { choice: string; page: number } } | null;
 export function connectNarrow(root: HTMLElement, own: Own) {
 	const { m, records, onShow, listed } = own;
 	const t = m.narrow;
-	const fields = [...find(root, 'narrow').querySelectorAll('select')];
+	/** It stands with the other conditions, beside the list. */
+	const form = find(document, 'narrow');
+	const fields = [...form.querySelectorAll('select')];
 	const status = find(root, 'narrow-status');
 	const every = find(root, 'every');
 	const part = find(root, 'narrowed');
@@ -108,9 +110,9 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		}
 		draw(page);
 	}
-	find(root, 'narrow').addEventListener('submit', (event) => event.preventDefault());
-	find(root, 'narrow').addEventListener('change', () => void apply(1));
-	onShow(() => draw(null));
+	form.addEventListener('submit', (event) => event.preventDefault());
+	form.addEventListener('change', () => void apply(1));
+	onShow(() => draw(null), root);
 
 	const kept = new Map(remembered().split(' ').map((w) => w.split(':') as [string, string]));
 	for (const field of fields) {

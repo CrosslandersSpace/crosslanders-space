@@ -12,10 +12,11 @@ export type Own = {
 	records(): OwnRecord[];
 	/** Tells every part of the page what is noted now. */
 	show(records: OwnRecord[]): void;
-	onShow(part: (records: OwnRecord[]) => void): void;
+	/** `of`: with this place the part goes too, when another screen comes. */
+	onShow(part: (records: OwnRecord[]) => void, of?: HTMLElement): void;
 	/** Tells that other things are listed on the page now. */
 	listed(): void;
-	onListed(part: () => void): void;
+	onListed(part: () => void, of?: HTMLElement): void;
 };
 
 /** Every part has all its places in the HTML of the server. One that is missing is a mistake of ours. */
@@ -85,18 +86,28 @@ export async function takeBack({ m, store, records, show }: Own, steps: Step[], 
 	}
 }
 
+function partsOnPage<Told extends unknown[]>() {
+	let parts: { part: (...told: Told) => void; of: HTMLElement | undefined }[] = [];
+	return {
+		add: (part: (...told: Told) => void, of?: HTMLElement) => void parts.push({ part, of }),
+		tell(...told: Told) {
+			parts = parts.filter(({ of }) => of?.isConnected !== false);
+			for (const { part } of parts) part(...told);
+		}
+	};
+}
 export async function openOwn(): Promise<Own> {
 	const store = await openRecords(typeof indexedDB === 'undefined' ? undefined : indexedDB);
 	let known = await store.all();
-	const parts: ((records: OwnRecord[]) => void)[] = [];
-	const lists: (() => void)[] = [];
+	const parts = partsOnPage<[OwnRecord[]]>();
+	const lists = partsOnPage<[]>();
 	const show = (records: OwnRecord[]) => {
 		known = records;
-		for (const part of parts) part(records);
+		parts.tell(records);
 	};
 	const again = () => void store.all().then(show, () => {});
 	store.watch(again);
 	// A page that the browser kept while the reader was on another one shows what was noted there.
 	addEventListener('pageshow', (event) => event.persisted && again());
-	return { m: messagesOf(document), store, records: () => known, show, onShow: (part) => (parts.push(part), part(known)), listed: () => lists.forEach((part) => part()), onListed: (part) => (lists.push(part), part()) };
+	return { m: messagesOf(document), store, records: () => known, show, onShow: (part, of) => (parts.add(part, of), part(known)), listed: () => lists.tell(), onListed: (part, of) => (lists.add(part, of), part()) };
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { groupStateTexts } from '../../src/lib/state-texts.ts';
-import { afterHeading, elements, textOf, type Element } from '../fixtures/html.ts';
+import { afterHeading, elements, foldOf, textOf, type Element } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const LOCALES = ['en', 'ja'] as const;
@@ -29,9 +29,12 @@ describe.each(LOCALES)('in %s', (locale) => {
 		expect(words(below((await openPage(`/${locale}/items/1`)).body, m.systems.titles.dye))).toContain(m.details.dyeTags);
 	});
 	it('a person has the numbers of the files, called a candidate and not worked out', async () => {
-		const text = words(below((await openPage(`/${locale}/guide/people/3`)).body, m.details.giftXp));
-		expect(text).toContain(m.systems.state.candidate);
-		expect(text).toContain(m.systems.reason.server_award_unverified);
+		const { body } = await openPage(`/${locale}/guide/people/3`);
+		const text = words(below(body, m.details.giftXp));
+		// One word beside it, and why in the fold at the end.
+		expect(text).toContain(m.about.perhaps);
+		expect(foldOf(body)).toContain(m.systems.state.candidate);
+		expect(foldOf(body)).toContain(m.systems.reason.server_award_unverified);
 		expect(text).toContain(m.details.giftXpNote);
 		for (const number of ['7', '3', '90', '15 %', '-15 %']) expect(text).toContain(number);
 	});
