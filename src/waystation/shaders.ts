@@ -85,6 +85,10 @@ void main() {
 	place = uv;
 	gl_Position = vec4(position.xy, 0., 1.);
 }`;
+/** The same picture. */
+export const SAME = `uniform sampler2D picture;
+varying vec2 place;
+void main() { gl_FragColor = texture2D(picture, place); }`;
 /** The same picture with the same distances. */
 export const AGAIN = `uniform sampler2D picture, depth;
 varying vec2 place;
