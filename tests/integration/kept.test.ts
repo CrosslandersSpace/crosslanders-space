@@ -154,28 +154,27 @@ describe('a kept page', () => {
 		await publish(one);
 		const { pages } = memoryPages();
 		const giver = sample.entities.find((e) => e.type === 'character')!.id;
-		for (const [path, choices] of [
-			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing']],
-			['/en/guide/start', ['place=x', 'part=x', 'ask=wilds']],
-			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
-			['/en/community/questions', ['show=topics', 'topic=moving', 'about=quest:81']]
-		] as const) {
-			await ask(path, { pages });
+		// `own`: an address of its own, kept as that one. The others are not kept at all.
+		for (const { path, choices, own } of [
+			{ path: '/en/guide/quests', choices: ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing'], own: [] },
+			{ path: '/en/guide/start', choices: ['place=x', 'part=x'], own: ['show=lists', 'ask=wilds'] },
+			{ path: '/en/guide/world', choices: [], own: ['ask=crosslands', 'show=people', 'show=ways'] },
+			{ path: '/en/community/questions', choices: [], own: ['show=topics', 'topic=moving', 'about=quest:81'] }
+		]) {
+			const plain = (await ask(path, { pages })).html;
 			expect((await ask(path, { pages })).made).toBe(0);
-			for (const choice of choices) {
+			for (const choice of [...choices, ...own]) {
 				const address = `${path}?${choice}`;
 				const got = await ask(address, { pages });
-				expect([got.made, got.tag], address).toEqual([1, null]);
+				expect([got.made, got.tag === null], address).toEqual([1, !own.includes(choice)]);
 				expect(got.html, address).toBe((await ask(address)).html);
+				if (!own.includes(choice)) continue;
+				expect(got.html, address).not.toBe(plain);
+				expect(await ask(address, { pages }), address).toMatchObject({ made: 0, html: got.html, tag: got.tag });
 			}
+			// Nor has any of them taken the place of the page itself.
+			expect(await ask(path, { pages }), path).toMatchObject({ made: 0, html: plain });
 		}
-		// The lists of the guide are a page with an address of its own: kept as that one, never given for the guide or the other way round.
-		const guide = (await ask('/en/guide/start', { pages })).html;
-		for (const made of [1, 0]) {
-			const lists = await ask('/en/guide/start?show=lists', { pages });
-			expect([lists.made, lists.html === (await ask('/en/guide/start?show=lists')).html, lists.html === guide]).toEqual([made, true, false]);
-		}
-		expect((await ask('/en/guide/start', { pages })).html).toBe(guide);
 	});
 
 	it('with a part of the story is never the answer to a reader who did not ask for it', async () => {
