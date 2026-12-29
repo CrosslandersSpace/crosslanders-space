@@ -59,8 +59,8 @@ function policyOf(path: string): string {
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
 	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].includes(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I02V', 'I04V', 'G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
-	return `${POLICY}; script-src 'self'${['I01V', 'I03V'].includes(view) ? "; connect-src 'self'" : ''}`;
+	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */
@@ -198,7 +198,16 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		else expect(response.headers.has('etag'), path).toBe(false);
 		// What the policy forbids would be missing on the page.
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
-		expect(scripts.length, path).toBe(/data-waystation=/.test(html) ? 2 : /data-(records|boards)=/.test(html) ? 1 : 0);
+		const parts = [
+			...(/data-waystation=/.test(html) ? ['shelves', 'start'] : []),
+			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
+			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
+			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
+			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : []),
+			...(/ data-questions-about[ =>]/.test(html) ? ['questions-about'] : []),
+			...(/ data-dialogue[ =>]/.test(html) ? ['dialogue'] : [])
+		];
+		expect(scripts.map((script) => /\/workers\/([\w-]+)-[\w-]{8}\.js"/.exec(script)?.[1]).sort(), path).toEqual(parts.sort());
 		for (const script of scripts) expect(script, path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
 		expect(scripts.reduce((rest, script) => rest.replace(script, ''), html), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
