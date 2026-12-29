@@ -175,10 +175,10 @@ describe('names', () => {
 		expect(withoutGap('Box: small')).toBe('Box: small');
 	});
 	it('may end a line inside only where a long word in katakana has two words, and are the same name', () => {
-		for (const name of ['テーパーキャンドル', 'ハイカットスニーカー', 'ホルダー付きテーパーキャンドル', 'Round lamp', '丸いランプ', '']) expect(breaksOf(name).join('')).toBe(name);
-		expect(breaksOf('テーパーキャンドル')).toEqual(['テーパー', 'キャンドル']);
+		for (const name of ['ペーパーバスケット', 'ローカットサンダル', 'フック付きペーパーバスケット', 'Round lamp', '丸いランプ', '']) expect(breaksOf(name).join('')).toBe(name);
+		expect(breaksOf('ペーパーバスケット')).toEqual(['ペーパー', 'バスケット']);
 		expect(breaksOf('ランプ')).toEqual(['ランプ']);
-		for (const piece of breaksOf('ハイカットスニーカー')) expect(piece.length).toBeGreaterThan(2);
+		for (const piece of breaksOf('ローカットサンダル')) expect(piece.length).toBeGreaterThan(2);
 	});
 	it('stand whole on a tile for who hovers it', async () => {
 		const { body } = await openPage('/en/items');

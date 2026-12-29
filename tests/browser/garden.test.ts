@@ -1,21 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
+import { isTalking } from '../../src/lib/talk/first.ts';
 import { heightIn, inGarden, LAID, type PlanId, PLANS } from '../../src/lib/waystation/garden.ts';
 import { isHosted, PLACES } from '../../src/lib/waystation/places.ts';
 import { placeInPicture } from '../../src/lib/waystation/views.ts';
 import { type Browser, openBrowser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
+import { MANY } from '../fixtures/shelves.ts';
 
 const PATIENCE = 120_000;
 type Box = { name: string; left: number; top: number; right: number; bottom: number };
 const meet = (a: Box, b: Box) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+/** Metres from the eyes to the chin and to the forehead, and to the belt. */
+const [FACE, BODY] = [0.25, 0.7];
 /** Where the face of each resident is, in percent of the picture: from the chin to the forehead. */
 const facesOf = (plan: PlanId) =>
 	PLACES.filter(({ id }) => isHosted(id)).map(({ id }) => {
 		const { x, z } = inGarden(plan, id, LAID[id].host);
 		const { size } = PLANS[plan].places[id];
 		const eyes = heightIn(plan)(x, z) + LAID[id].eyes * size;
-		const [up, down] = [0.25, -0.25].map((more) => placeInPicture([x, eyes + more * size, z], plan));
+		const [up, down] = [FACE, -FACE].map((more) => placeInPicture([x, eyes + more * size, z], plan));
 		return { id, left: up!.left, top: up!.top, bottom: down!.top };
 	});
 
@@ -59,6 +63,52 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			for (const face of faces) if (face.left < 0 || face.right > width || header.some((h) => meet(h, face))) bad.push(`${width}: ${face.name} is not to be seen`);
 		}
 		expect(bad).toEqual([]);
+	});
+
+	it.each(['ja', 'de'])('leaves the face of whoever speaks free, also with full shelves and long answers, and the upper body beside a list: %s', { timeout: PATIENCE }, async (locale) => {
+		const full = await browser.tab({ apart: true });
+		await full.send('Page.addScriptToEvaluateOnNewDocument', { source: MANY });
+		const bad: string[] = [];
+		await full.open(`${site.origin}/${locale}`);
+		for (const [width, height] of [[1366, 650], [1920, 1000], [1024, 768], [390, 760], [360, 640]] as const) {
+			await full.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+			const plan = width > height ? 'wide' : 'high';
+			for (const { id } of PLACES.filter(({ id }) => isHosted(id))) {
+				await full.run(`location.hash = '${id}'`);
+				const shelf = `document.querySelector('#${id} [data-shelf]')`;
+				await full.until(`document.querySelector('#${id}').checkVisibility() && (!${shelf} || ${shelf}.querySelector('[data-part="rows"]').childElementCount > 4)`);
+				const [seen, picture] = await full.run<[number[], number[]]>(`['frame', 'picture'].map((p) => { const { left, top, width, height } = document.querySelector('[data-part="' + p + '"]').getBoundingClientRect(); return [left, top, width, height]; })`);
+				const { x, z } = inGarden(plan, id, LAID[id].host);
+				const { size } = PLANS[plan].places[id];
+				const eyes = heightIn(plan)(x, z) + LAID[id].eyes * size;
+				const at = (more: number) => {
+					const { left, top } = placeInPicture([x, eyes + more * size, z], plan, id, seen[2]! / seen[3]!, seen[3]! / picture[3]!);
+					return { x: seen[0]! + (left / 100) * seen[2]!, y: seen[1]! + (top / 100) * seen[3]! };
+				};
+				const [up, down] = [at(FACE), at(plan === 'wide' && ['items', 'songs'].includes(id) ? -BODY : -FACE)];
+				const half = at(-FACE).y - at(0).y;
+				const face: Box = { name: 'face', left: up.x - half, right: up.x + half, top: up.y, bottom: down.y };
+				if (face.left < 0 || face.right > width || face.bottom > height) bad.push(`${locale} ${width} ${id}: the face is not in the window`);
+				const answers = `document.querySelector('#${id} [data-screen]')`;
+				for (const state of ['', ...(isTalking(id) ? ['answer'] : [])]) {
+					if (state) {
+						await full.run(`document.querySelector('#${id} .choices a:not(.go)').click()`);
+						await full.until(`${answers}?.checkVisibility() && document.querySelector('#${id} [data-screen] [data-piece]')`);
+						// As long as the longest there could be.
+						await full.run(`document.querySelectorAll('#${id} [data-screen] [data-piece] p').forEach((p) => (p.textContent = 'A long answer of this site. '.repeat(24)))`);
+					}
+					await full.run(`Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))`);
+					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .choices a, #${id} .hi, #${id} [data-shelf] > *, #${id} [data-part="bag"], #${id} [data-part="card"], #${id} [data-shelf] button')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
+					for (const other of lying) if (meet(face, other)) bad.push(`${locale} ${width} ${id}${state}: ${other.name} lies on the face, ${Math.round(face.top)} to ${Math.round(face.bottom)} from ${Math.round(other.top)}`);
+					if (state) {
+						await full.run('history.back()');
+						await full.until(`!${answers}`);
+					}
+				}
+			}
+		}
+		expect(bad).toEqual([]);
+		await full.close();
 	});
 
 	it('says what a place is when the mouse is on its sign or the keyboard gets there, and opens it with a press', { timeout: PATIENCE }, async () => {

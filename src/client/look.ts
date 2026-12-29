@@ -4,8 +4,22 @@ import { openViewer } from './viewer.ts';
 /** On a line where every byte counts, or a weak device, the picture stays until somebody asks for more. */
 const sparing = () => {
 	const { connection, deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
-	return connection?.saveData === true || /2g/.test(connection?.effectiveType ?? '') || deviceMemory < 2;
+	return connection?.saveData === true || /2g/.test(connection?.effectiveType ?? '') || deviceMemory < 2 || !drawsFast();
 };
+/** Without a graphics card the page would stand still for seconds while the thing is drawn for the first time. */
+let fast: boolean | undefined;
+function drawsFast(): boolean {
+	if (fast === undefined) {
+		const draws = (failIfMajorPerformanceCaveat: boolean) => {
+			const context = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat });
+			context?.getExtension('WEBGL_lose_context')?.loseContext();
+			return context !== null;
+		};
+		// Where nothing can be drawn at all, the viewer says so at once.
+		fast = draws(true) || !draws(false);
+	}
+	return fast;
+}
 const SEEN = new WeakSet<Element>();
 function connect(place: HTMLElement): void {
 	if (SEEN.has(place)) return;
