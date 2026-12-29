@@ -13,7 +13,8 @@
 	const m = $derived(page.m);
 	/** How many the game has no word for. */
 	const nameless = $derived(labels.filter((l) => 'label' in l && l.state === 'no_text').length);
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const isAside = !conditions && nameless > 0 && nameless < labels.length && putAside(page.m.search.namelessCategories(nameless));
 	const counted = $derived(isAside || nameless > 1);
 	const words = $derived(
