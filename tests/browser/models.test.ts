@@ -43,9 +43,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.run(`${part('open')}.click()`);
 		await tab.until(`'shown' in ${CANVAS}.dataset`);
 	};
-	/** The picture as it stands on the screen. */
-	const seen = async (tab: Tab) => {
-		const clip = await tab.run<{ x: number; y: number; width: number; height: number }>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height }))(${CANVAS}.getBoundingClientRect()))`);
+	/** The picture as it stands on the screen, inside its round corners: the browser smooths those a little differently after a change around them. `whole`: with them. */
+	const seen = async (tab: Tab, whole = false) => {
+		const clip = await tab.run<{ x: number; y: number; width: number; height: number }>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }, r) => ({ x: x + scrollX + r, y: y + scrollY + r, width: width - 2 * r, height: height - 2 * r }))(${CANVAS}.getBoundingClientRect(), ${whole ? 0 : `Math.ceil(parseFloat(getComputedStyle(${CANVAS}).borderTopLeftRadius)) + 1`}))`);
 		// The finer drawing comes when nothing has moved for a moment.
 		await tab.until(`'still' in ${CANVAS}.dataset`);
 		await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
@@ -213,7 +213,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
 			await show(tab);
 			const { size, ...many } = await tab.run<{ [colour: string]: number } & { size: [number, number] }>(`(async () => {
-				const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab)}'), (c) => c.charCodeAt(0))]));
+				const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${await seen(tab, true)}'), (c) => c.charCodeAt(0))]));
 				const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
 				place.drawImage(picture, 0, 0);
 				const { data } = place.getImageData(0, 0, picture.width, picture.height);
