@@ -22,7 +22,7 @@
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
-	import QuestMap from '../../../lib/components/QuestMap.svelte';
+	import QuestScreen from '../../../lib/components/QuestScreen.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordMany from '../../../lib/components/RecordMany.svelte';
@@ -38,14 +38,16 @@
 	import Themes from '../../../lib/components/Themes.svelte';
 	import WordText from '../../../lib/components/WordText.svelte';
 	import { joinShops } from '../../../lib/display.ts';
-	import { backTo, readBack } from '../../../lib/back.ts';
+	import { backTo, readBack, wayBack } from '../../../lib/back.ts';
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
-	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
+	import { OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
+	import { TALK } from '../../../lib/waystation/talk.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
+	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
@@ -53,6 +55,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	setPictures(() => data.small);
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
 	const content = $derived(data.content);
@@ -70,7 +73,6 @@
 	const queryOf = (n: number) => {
 		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
 		if (content.kind === 'quests') return questQuery(content.conditions, n);
-		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		if (content.kind === 'openings') return OPENINGS;
 		if (content.kind === 'songs') return SONGS;
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
@@ -103,6 +105,7 @@
 		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity }, itemPage: page }
 		: null
 	);
+	const quest = $derived(content.kind === 'entity' && content.entity.type === 'quest' ? { ...content, entity: content.entity } : null);
 	/** The screen of a person. */
 	const persons = $derived(content.kind === 'entity' && content.entity.type === 'character' && data.person && data.people ? { entity: content.entity, person: data.person, people: data.people.people, personPage: pageContext(data.locale, m, data.person.texts, back), peoplePage: pageContext(data.locale, m, data.people.texts) } : null);
 	const here = $derived(
@@ -110,13 +113,12 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
-			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
+			(content.kind === 'guide' && content.at.ask !== null ? `: ${TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask[text.language]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
 			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
 			(content.kind === 'questions' && content.place.topic ? `: ${m.questions.topic[content.place.topic]}` : '') +
 			(content.kind === 'questions' && content.place.text ? `: ${content.place.text}` : '') +
-			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
@@ -147,7 +149,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !data.people && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
+	{#if !data.fashion && !items && !data.people && !quest && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -156,6 +158,7 @@
 			listPictures={data.listPictures}
 			{heading}
 			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
+			looks={data.looks}
 			small={data.small}
 			faces={data.faces}
 			model={data.model}
@@ -169,6 +172,24 @@
 			{from}
 			{page}
 		/>
+	{:else if quest}
+		<QuestScreen
+			entity={quest.entity}
+			dialogues={data.dialogues}
+			face={data.giverFace}
+			title={title}
+			back={wayBack(from, data.view, page)}
+			doubts={[
+				...(data.release ? [] : [m.sampleData]),
+				...(quest.texts.notShown.texts ? [m.notShown.texts] : []),
+				...(word?.gap || hasGaps(page, [...textsShown(quest.entity, false, page), ...levelTexts(quest.progressions)]) ? [m.systems.template] : [])
+			]}
+			{here}
+			{keep}
+			{page}
+		>
+			{#snippet mine()}{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}{/snippet}
+		</QuestScreen>
 	{:else if persons && content.kind === 'entity'}
 		{#snippet more()}
 			{#if word?.gap || hasGaps(page, [...textsShown(persons.entity, false, page), ...levelTexts(content.progressions)])}<Aside words={m.systems.template} />{/if}
@@ -195,7 +216,7 @@
 	{:else if content.kind === 'world'}
 		<World {content} dialogues={data.dialogues} {here} title={title + part} language={text.language} {page} />
 	{:else if content.kind === 'guide'}
-		<Guide {content} small={data.small} faces={data.faces} {here} title={title + part} language={text.language} {page} />
+		<Guide {content} {here} title={title + part} language={text.language} {page} />
 	{:else if content.kind === 'questions'}
 		<Questions {content} {here} title={title + part} language={text.language} {page} />
 	{:else}
@@ -214,8 +235,6 @@
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
-		{:else if content.kind === 'quest_map'}
-			<QuestMap {content} {here} {page} />
 		{:else if content.kind === 'openings'}
 			<OpeningsList {content} {here} {page} />
 		{:else}

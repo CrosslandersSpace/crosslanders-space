@@ -4,7 +4,7 @@ import type { Nature } from '../../contracts/lore.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import type { AssetSource } from '../assets/source.ts';
 import type { PageSource } from '../read-model/source.ts';
-import { readFirstSteps } from './first-steps.ts';
+import { readGuidedOrder } from './guided-order.ts';
 
 /*
  * The stories that the quests tell, in the only orders that the game has: its path through the first quests, and the
@@ -77,12 +77,11 @@ export async function readStory(source: PageSource, portraits: Portraits, choice
 	const parts: { from: StoryPart['from']; whose: EntityRef | null; quests: { id: string; level: number | null }[] }[] = [];
 	let of: EntityRef | null = null;
 	if (choice === 'main') {
-		const path = await readFirstSteps(source, null);
+		const path = await readGuidedOrder(source);
 		// What only asks for others tells nothing itself.
-		const left = new Set((await mainQuests(source, locale)).filter((id) => id !== path?.guide.id && id !== path?.list?.id));
+		const left = new Set((await mainQuests(source, locale)).filter((id) => !path?.lists.includes(id)));
 		const take = <Q extends { id: string }>(quests: Q[]) => quests.filter((q) => left.delete(q.id));
-		const onPath = path?.parts.flatMap((p) => p.entries.flatMap((e) => e.step?.ref.id ?? [])) ?? [];
-		parts.push({ from: 'path', whose: null, quests: take(onPath.map((id) => ({ id, level: null }))) });
+		parts.push({ from: 'path', whose: null, quests: take((path?.quests ?? []).map((id) => ({ id, level: null }))) });
 		for (const { who, quests } of levels) parts.push({ from: 'levels', whose: who, quests: take(quests) });
 		parts.push({ from: 'open', whose: null, quests: [...left].map((id) => ({ id, level: null })) });
 	} else {

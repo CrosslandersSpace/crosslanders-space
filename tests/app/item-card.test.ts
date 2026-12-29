@@ -87,6 +87,30 @@ describe('the list alone', () => {
 	});
 });
 
+describe('what a quest or an article names', () => {
+	it('is a picture and a number among what one gets, and small before its name inside a sentence', async () => {
+		const quest = await openPage('/en/guide/tasks/4', sampleReader, sampleArticleSource, pictured);
+		const all = mentions(quest.body);
+		const reward = all.find((a) => a.parent?.attributes.class?.split(' ').includes('things'))!;
+		expect([elements(reward, 'img').length, flat(reward).endsWith('×1')]).toEqual([1, true]);
+		// What is to be done names a thing within a line.
+		expect(all.some((a) => a.attributes.class?.split(' ').includes('inline') && elements(a, 'img').length === 1)).toBe(true);
+		const read = await openPage('/en/guide/start?ask=friendship', sampleReader, sampleArticleSource, pictured);
+		const word = mentions(read.body)[0]!;
+		expect(word.attributes).toMatchObject({ 'data-mention': '/en/card/1' });
+		expect([elements(word, 'img').length, elements(word, 'span').some((s) => s.attributes.class?.includes('name'))]).toEqual([1, false]);
+		// What a thing is made of stands there as on its own screen.
+		expect(mentions(read.body).some((a) => a.parent?.attributes.class?.split(' ').includes('things'))).toBe(true);
+	});
+	it('is its name alone where there is no picture, and still a link', async () => {
+		const { body } = await openPage('/en/guide/tasks/4');
+		const [one] = mentions(body);
+		expect(one!.attributes.href).toMatch(/^\/en\/items\//);
+		expect(flat(one!)).not.toBe('');
+		expect(mentions(body).flatMap((a) => elements(a, 'img'))).toEqual([]);
+	});
+});
+
 describe('what is mentioned beside a thing', () => {
 	it('is its name and number without a picture, and a link that works without a script', async () => {
 		const { body } = await openPage('/en/items/2', with2(way({ costs: [cost('1', 20)] })));

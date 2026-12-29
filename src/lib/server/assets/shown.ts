@@ -1,4 +1,4 @@
-import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type ModelLine } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, type PictureLine } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import { dyesFor } from '../../models/dyes.ts';
@@ -128,7 +128,27 @@ export async function readPictures(assets: AssetSource, ids: string[], width: nu
 	);
 }
 export function pictureOf(pictures: AssetIndex['pictures'], id: string, width: number): Picture | null {
-	const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
+	return sized(usualOf(pictures[`item|${id}`]), width);
+}
+/** The first of its looks. They stand in order. */
+const usualOf = (lines: PictureLine[] = []) => lines.filter((p) => p.rarity !== LUNKER).filter((p, _, all) => p.variant === all[0]!.variant);
+const sized = (lines: PictureLine[], width: number): Picture | null => {
+	const own = [...lines].sort((a, b) => a.width - b.width);
 	const one = own.find((p) => p.width >= width) ?? own.at(-1);
 	return one ? { path: assetPath(one), width: one.width, height: one.height } : null;
+};
+
+/** One of the looks of a thing. `usual`: it stands for the thing in general. `model`: which of its models looks so. */
+export type Look = Form & { number: number; small: Picture; large: Picture; usual: boolean; model: number | null };
+/** The grades and stages of a thing, each with its own picture: none if all look the same. One alone is said only if it is not the usual one. */
+export async function readLooks(assets: AssetSource, id: string): Promise<Look[]> {
+	const { pictures, models } = await assets.index();
+	const [usual] = usualOf(pictures[`item|${id}`]);
+	const looks = [...Map.groupBy(pictures[`item|${id}`] ?? [], (p) => p.variant ?? 1)].sort(([a], [b]) => a - b).map(([number, lines]): Look => {
+		const { stage = null, rarity = null } = lines[0]!;
+		const [small, large] = [sized(lines, 160)!, sized(lines, 1024)!];
+		const model = (models[`item|${id}`] ?? []).findIndex((m) => (m.variant ?? 1) === number);
+		return { stage, rarity, number, small, large, usual: lines[0] === usual, model: model < 0 ? null : model };
+	});
+	return new Set(looks.map((l) => l.large.path)).size > 1 || (looks.length > 0 && !looks[0]!.usual) ? looks : [];
 }

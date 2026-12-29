@@ -35,12 +35,13 @@
 	{#if own.effect}<p class="note">{m.effect}</p>{/if}
 {/snippet}
 
-<ol class="talk">
+<!-- `data-step`: for the script that shows one line at a time. -->
+<ol class="lines">
 	{#each steps as step, i (i)}
 		{#if step.kind === 'line'}
-			<li class="turn" id="{at}-{step.id}">{@render line(step.said, whoSays(step.said))}</li>
+			<li class="turn" id="{at}-{step.id}" data-step="line">{@render line(step.said, whoSays(step.said))}</li>
 		{:else if step.kind === 'choice'}
-			<li>
+			<li data-step="choice">
 				<p class="part">{m.answers}</p>
 				<ul>
 					{#each step.options as option (option.id)}
@@ -52,9 +53,9 @@
 				</ul>
 			</li>
 		{:else if step.kind === 'go'}
-			<li class="links"><a href="#{at}-part-{step.part}">{m.goOn(step.part)}</a></li>
+			<li class="links" data-step="go"><a href="#{at}-part-{step.part}">{m.goOn(step.part)}</a></li>
 		{:else}
-			<li class="note">{m[TOLD[step.kind]]}</li>
+			<li class="note" data-step={step.kind}>{m[TOLD[step.kind]]}</li>
 		{/if}
 	{/each}
 </ol>

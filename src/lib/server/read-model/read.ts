@@ -176,8 +176,6 @@ export type QuestPage = Omit<WebQuest, 'objectives' | 'completionRequires' | 'pr
 	objectives: GoalPage[];
 	/** Of both directions. Those that other quests state are `completion` among the backlinks too. */
 	connections: ConnectionGroup[];
-	/** Connected with another quest, so that the map shows it. */
-	onMap: boolean;
 };
 type WithDetail = WebItem | WebQuest | WebCharacter;
 export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage | CharacterPage) & WithheldTexts);
