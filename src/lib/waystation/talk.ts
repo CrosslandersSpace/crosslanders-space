@@ -122,8 +122,8 @@ export const TALK: Record<PlaceId, Talk> = {
 				id: 'wilds',
 				ask: { ja: '荒野ってどう歩く？', en: 'How does the Wilderness work?' },
 				answer: {
-					ja: 'トラムで行く、素材や精霊に出会える場所です。行き先は、水曜日と土曜日に新しい場所へ切り替わります。',
-					en: 'A place of materials and spirits that you reach by trolley. On Wednesday and on Saturday the trolley changes to a new destination.'
+					ja: 'トラムで行く、素材や精霊に出会える場所です。行き先は、ときどき新しい場所へ切り替わります。',
+					en: 'A place of materials and spirits that you reach by trolley. From time to time the trolley changes to a new destination.'
 				}
 			},
 			{
@@ -138,8 +138,8 @@ export const TALK: Record<PlaceId, Talk> = {
 				id: 'renewal',
 				ask: { ja: 'いつ、何が新しくなる？', en: 'What renews, and when?' },
 				answer: {
-					ja: 'クエストやギフトの回数は毎日、荒野は水曜日と土曜日に新しくなります。',
-					en: 'Quests and gifts renew every day, the Wilderness on Wednesday and on Saturday.'
+					ja: 'クエストやギフトの回数は、毎日新しくなります。',
+					en: 'Quests and gifts renew every day.'
 				}
 			},
 			{
