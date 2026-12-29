@@ -10,6 +10,7 @@
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 
 	/** `listed`: in the list, where the rewards are only counted. `said`: what the list explains above. */
 	let {
@@ -37,7 +38,7 @@
 		<p><TargetLink target={item.target} {page} /></p>
 		<Tags tags={item.tags} {page} />
 	{:else if item}
-		<Slots slots={[item]} {page} />
+		<Things slots={[item]} {page} />
 	{/if}
 {/snippet}
 

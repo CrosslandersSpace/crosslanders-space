@@ -4,6 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { ALL_QUESTS, LINK_CHOICES, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
 	import { MAX_TEXT } from '../search-address.ts';
+	import type { Picture } from '../server/assets/shown.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
 	import Aside from './Aside.svelte';
 	import Digits from './Digits.svelte';
@@ -11,10 +12,11 @@
 	import GameText from './GameText.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import PersonSign from './PersonSign.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
-	let { content, here, page }: { content: QuestListContent; here: string; page: PageContext } = $props();
+	let { content, here, faces = {}, page }: { content: QuestListContent; here: string; faces?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const { conditions } = $derived(content);
 	const any = $derived(questQuery(conditions) !== '');
@@ -37,7 +39,7 @@
 	const wayWord = (way: QuestConditions['way']) => m.questMap.ways[way] + (way === 'unlock' ? ` (${m.systems.mark.candidate})` : '');
 	const ways = $derived(QUEST_WAYS.filter((way) => way !== 'unlock' || content.unlocks.some((u) => u.unlock === 'recipe')));
 	const kinds = $derived(content.kinds.map((k) => ({ ...k, word: page.kindOf(k.questKind) })));
-	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref) })));
+	const rows = $derived(content.rows.map((row) => ({ ...row, word: page.wordOf(row.ref), face: row.giver.state === 'resolved' ? faces[row.giver.ref.id] : undefined })));
 	/** Several of them do not say who gives them. That is said once, and their lines name no one. */
 	const openGivers = $derived(content.rows.filter((r) => r.giver.state === 'not_given').length > 1);
 	/** How far the conditions go. */
@@ -60,9 +62,31 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <!-- Made anew for every choice: one that was taken back must not stay in a field. -->
 {#key questQuery(conditions)}
-	<form class="search" aria-label={m.questMap.filter} action="{here}#found" method="get">
+	<form id="quest-list" aria-label={m.questMap.filter} action="{here}#found" method="get">
+		<label class="raw" for="quest-text">{m.questMap.text}</label>
+		<input
+			id="quest-text"
+			type="search"
+			name="q"
+			placeholder={m.places.quests.find}
+			value={conditions.text}
+			maxlength={MAX_TEXT}
+			autocomplete="off"
+			aria-describedby={content.tooLong ? 'quest-problem' : undefined}
+			aria-invalid={content.tooLong ? 'true' : undefined}
+		/>
+		<button type="submit">{m.questMap.apply}</button>
+		<button class="more" type="button" popovertarget="narrow" data-set={any ? '' : undefined}>{m.screen.narrow}</button>
+		<a href={here + OPENINGS}>{m.openings.find}</a>
+	</form>
+	<!-- All else that narrows the list, behind one button. The fields belong to the form above. -->
+	<div id="narrow" class="search" popover role="group" aria-label={m.screen.narrow}>
+		<label for="quest-by">{m.questMap.by}</label>
+		<select form="quest-list" id="quest-by" name="by">
+			{#each ways as way (way)}<option value={way} selected={way === conditions.way}>{wayWord(way)}</option>{/each}
+		</select>
 		<label for="quest-kind">{m.questKind}</label>
-		<select id="quest-kind" name="kind">
+		<select form="quest-list" id="quest-kind" name="kind">
 			<option value="">{m.questMap.anyKind}</option>
 			{#each kinds as { questKind, quests, word } (questKind)}
 				<option value={questKind} selected={questKind === conditions.kind} lang={word ? languageOf(word, page.locale) : undefined}
@@ -71,7 +95,7 @@
 			{/each}
 		</select>
 		<label for="quest-giver">{m.giver}</label>
-		<select id="quest-giver" name="giver">
+		<select form="quest-list" id="quest-giver" name="giver">
 			<option value="">{m.questMap.anyGiver}</option>
 			{#each givers as { ref, quests, word, twin } (ref.id)}
 				<option value={ref.id} selected={ref.id === conditions.giver} lang={languageOf(word, page.locale)}
@@ -80,14 +104,14 @@
 			{/each}
 		</select>
 		<label for="quest-linked">{m.questMap.linked}</label>
-		<select id="quest-linked" name="linked">
+		<select form="quest-list" id="quest-linked" name="linked">
 			<option value="">{m.questMap.anyLinked}</option>
 			{#each LINK_CHOICES as choice (choice)}
 				<option value={choice} selected={choice === conditions.linked}>{m.questMap.linkedTo[choice]}</option>
 			{/each}
 		</select>
 		<label for="quest-goal">{m.questMap.goal}</label>
-		<select id="quest-goal" name="goal">
+		<select form="quest-list" id="quest-goal" name="goal">
 			<option value="">{m.questMap.anyGoal}</option>
 			{#each goals as { goal, quests, word } (goal)}
 				<option value={goal} selected={goal === conditions.goal}>{word} ({quests})</option>
@@ -95,32 +119,16 @@
 		</select>
 		{#if content.unlocks.length > 0}
 			<label for="quest-unlock">{m.questMap.unlock}</label>
-			<select id="quest-unlock" name="unlock">
+			<select form="quest-list" id="quest-unlock" name="unlock">
 				<option value="">{m.questMap.anyUnlock}</option>
 				{#each content.unlocks as { unlock, quests } (unlock)}
 					<option value={unlock} selected={unlock === conditions.unlock}>{unlockWord(unlock)} ({quests})</option>
 				{/each}
 			</select>
 		{/if}
-		<label for="quest-text">{m.questMap.text}</label>
-		<input
-			id="quest-text"
-			type="search"
-			name="q"
-			value={conditions.text}
-			maxlength={MAX_TEXT}
-			autocomplete="off"
-			aria-describedby={content.tooLong ? 'quest-problem' : undefined}
-			aria-invalid={content.tooLong ? 'true' : undefined}
-		/>
-		<label for="quest-by">{m.questMap.by}</label>
-		<select id="quest-by" name="by">
-			{#each ways as way (way)}<option value={way} selected={way === conditions.way}>{wayWord(way)}</option>{/each}
-		</select>
-		<button type="submit">{m.questMap.apply}</button>
-	</form>
+		<button type="submit" form="quest-list">{m.questMap.apply}</button>
+	</div>
 {/key}
-<p class="links"><a href={here + OPENINGS}>{m.openings.find}</a></p>
 
 {#if any}
 	<h2>{m.search.chosen}</h2>
@@ -166,16 +174,18 @@
 {:else}
 	<Aside words={m.questMap.inOrder} />
 	{#if openGivers}<Aside words={m.questMap.noGiver} />{/if}
-	<ul class="results">
-		{#each rows as row (row.ref.id)}
+	<ul class="quests">
+		{#each rows as { giver, face, ...row } (row.ref.id)}
 			<li>
-				<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
-				{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
-				{#if row.match}<FoundAs match={row.match} {page} />{/if}
-				<p class="note">
-					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
-					{#if !openGivers || row.giver.state !== 'not_given'}· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}{/if}
-				</p>
+				{#if face}<img src={face.path} width={face.width} height={face.height} alt="" loading="lazy" />{:else}<span class="sign"><PersonSign of="quests" /></span>{/if}
+				<div>
+					<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
+					{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
+					{#if row.match}<FoundAs match={row.match} {page} />{/if}
+					<small>
+						{#if giver.state === 'resolved'}<span class="raw">{m.giver}: </span><GameText word={page.wordOf(giver.ref)} {page} /> · {:else if !openGivers || giver.state !== 'not_given'}{m.giver}: {m.gap[giver.state]} · {/if}<GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
+					</small>
+				</div>
 			</li>
 		{/each}
 	</ul>
@@ -185,3 +195,97 @@
 {#if content.withheld > 0}<Aside words={m.notListed(content.withheld)} />{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n) + '#found'} {m} />
+
+<style>
+	form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	form input {
+		flex: 1 1 12rem;
+		max-width: 26rem;
+		margin: 0;
+		padding-inline: 1rem;
+		border-radius: 1.4rem;
+	}
+	form :is(button, a) {
+		display: inline-flex;
+		align-items: center;
+		width: auto;
+		min-height: 2.75rem;
+		margin: 0;
+		padding-inline: 1.1rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	form :is(.more, a) {
+		color: var(--ink);
+		background: var(--button);
+	}
+	form :is(.more, a):is(:hover, [data-set]) {
+		background: var(--chosen);
+	}
+	[popover]:not(:popover-open) {
+		display: none;
+	}
+	[popover] {
+		width: min(26rem, 100% - 1.5rem);
+		max-height: 90svh;
+		margin: auto;
+		padding: 0.75rem 1rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	[popover]::backdrop {
+		background: var(--veil);
+	}
+	#found {
+		margin: 0.5rem 0 0.35rem;
+		font-size: 1rem;
+	}
+	.quests {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	.quests li {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin: 0;
+		padding: 0.35rem 0.6rem;
+		border-radius: 0.9rem;
+		background: var(--button);
+	}
+	.quests :is(img, .sign) {
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 50%;
+		object-fit: cover;
+		object-position: top;
+		background: var(--stage);
+	}
+	.sign {
+		display: grid;
+		place-items: center;
+	}
+	.quests small {
+		display: block;
+		font-size: 0.75rem;
+		color: var(--quiet);
+	}
+</style>

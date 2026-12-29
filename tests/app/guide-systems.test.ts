@@ -3,7 +3,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { GROUPS } from '../../src/lib/filters.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { landmark, names, world } from '../fixtures/guide.ts';
-import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
+import { follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
@@ -16,7 +16,7 @@ const noPresence = (root: Element) => expect(optionsOf(root).join(' ')).not.toMa
 
 describe('G08 homes and building', () => {
 	it('finds a building by name, kind and material, and keeps a possible material apart', async () => {
-		const found = async (query: string) => [...cards(await openMain(`/en/guide/living?list=buildings&${query}`), 'h3').keys()];
+		const found = async (query: string) => elements(await openMain(`/en/guide/living?list=buildings&${query}`), 'ul').filter((u) => u.attributes['data-look'] === 'tiles').flatMap((u) => elements(u, 'li')).map((l) => textOf(elements(l, 'a')[0]!));
 		expect(await found('q=hut')).toEqual(['Reed hut']);
 		expect(await found('q=reed&by=material')).toEqual(['Reed hut']);
 		expect(await found('q=clay&by=material')).toEqual([]);
@@ -72,8 +72,8 @@ describe('G08 homes and building', () => {
 		expect(words(await openMain('/en/guide/crafting'))).not.toContain(m.boards.themes);
 	});
 	it('G08-T: a number of the game files says what it is of, and is no limit on a plot', async () => {
-		const houses = await openMain('/en/guide/living?list=houses');
-		expect(words(houses)).toContain(`${m.systems.houseNumber}: 2`);
+		const [house] = hrefs(await openMain('/en/guide/living?list=houses')).filter((h) => /^\/en\/items\/\d/.test(h));
+		expect(words(await openMain(house!))).toContain(`${m.systems.houseNumber}: 2`);
 		const building = words(await openMain('/en/items/111'));
 		expect(building).toContain(m.item.limitOpen);
 		expect(building).toContain(m.systems.surfaceState.not_read);
@@ -90,7 +90,9 @@ describe('G08 homes and building', () => {
 		const page = await openMain('/en/guide/living?list=buildings');
 		// The only form is the one that narrows the list.
 		expect(elements(page, 'form').map((f) => f.attributes.method)).toEqual(['get']);
-		expect(hrefs(page).map((h) => h.split('?')[0])).toEqual(expect.arrayContaining(['/en/items/111', '/en/items/101']));
+		expect(hrefs(page).map((h) => h.split('?')[0])).toEqual(expect.arrayContaining(['/en/items/111']));
+		// What it takes is a picture on the tile, and a link on the screen of the thing.
+		expect(hrefs(await openMain('/en/items/111')).map((h) => h.split('?')[0])).toContain('/en/items/101');
 	});
 });
 
@@ -190,7 +192,7 @@ describe('G12 social and emotes', () => {
 	it('narrows them to those for several people, and offers no mark for what the files do not state', async () => {
 		expect(await entries('/en/guide/social?kind=emote_kind:several')).toEqual(['Quick hop']);
 		const page = await openMain('/en/guide/social');
-		expect(words(page)).toContain(m.systems.motionPersons(3));
+		expect(words(page)).toContain(m.places.persons(3));
 		expect(optionsOf(page)).toContain('emote_kind:several');
 		expect(optionsOf(page)).not.toContain('emote_kind:music');
 		expect(words(await openMain('/en/guide/social?kind=emote_kind:music'))).toContain(m.search.ignored);

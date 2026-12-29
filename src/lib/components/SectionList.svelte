@@ -10,13 +10,11 @@
 	import CurrencyRow from './CurrencyRow.svelte';
 	import GoodsList from './GoodsList.svelte';
 	import GuidanceList from './GuidanceList.svelte';
-	import ItemSystems from './ItemSystems.svelte';
 	import Legend from './Legend.svelte';
 	import OfferingTiles from './OfferingTiles.svelte';
 	import RoleCard from './RoleCard.svelte';
 	import SaleTiles from './SaleTiles.svelte';
-	import SystemRow from './SystemRow.svelte';
-	import TargetLink from './TargetLink.svelte';
+	import SystemTiles from './SystemTiles.svelte';
 
 	let { content, small = {}, page }: { content: SectionContent; small?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
@@ -137,18 +135,9 @@
 	<Aside words={[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)} />
 	<SaleTiles sales={content.sales} {small} {page} />
 {:else if content.section === 'roles'}
-	{#each content.roles as role (role.id)}<RoleCard {role} {said} {page} />{/each}
+	<div class="cards">{#each content.roles as role (role.id)}<RoleCard {role} {said} {page} />{/each}</div>
 {:else if content.section === 'offerings'}
 	<OfferingTiles offerings={content.offerings} {small} {page} />
-{:else if content.section === 'buildings' || content.section === 'houses'}
-	{#each content.rows as row (row.ref.id)}
-		<section class="card">
-			<h3><TargetLink target={{ state: 'resolved', ref: row.ref }} {page} /></h3>
-			<ItemSystems systems={row.systems} listed {said} {page} />
-		</section>
-	{/each}
 {:else}
-	<ul class="links">
-		{#each content.rows as row (row.ref.id)}<SystemRow of={row.ref} twin={twins.has(page.nameOf(row.ref))} systems={row.systems} {said} {page} />{/each}
-	</ul>
+	<SystemTiles rows={content.rows} {small} {twins} {page} />
 {/if}

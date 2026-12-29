@@ -65,9 +65,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('tells the steps of a tool by what the game client does with a lower one', async () => {
 		const { toolStep, program } = m.systems;
 		const list = await main(`/${locale}/guide/crafting?list=harvest`);
-		for (const title of [toolStep.required, toolStep.better_with]) expect(line(list.lines, title)).not.toBe('');
-		expect(list.end).toContain(m.about.works);
-		expect(list.end).toContain(reason.tool_step_lists_no_lower_step);
+		// On the tiles in a few words; how that is known stands on the screen of the thing.
+		for (const words of [m.places.tool.required(''), m.places.tool.better_with('')]) expect(list.text).toContain(words.trim());
 		// On the screen of an item where that is from stands at the end, and a step without a name is no line.
 		const { body } = await openPage(`/${locale}/items/1`);
 		const before = beforeDetails(body);

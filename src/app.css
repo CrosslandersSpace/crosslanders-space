@@ -926,3 +926,25 @@ article li {
 	line-height: 2.75rem;
 	margin: 0;
 }
+/* Lists of the guide on a screen of the game: small cards beside each other, not one below the other over the whole width. */
+[data-screen] .cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: 0.5rem;
+}
+[data-screen] .cards > .card {
+	min-width: 0;
+	margin: 0;
+	padding: 0.6rem 0.9rem;
+	border: 0;
+	border-radius: 0.9rem;
+	font-size: 0.875rem;
+	background: var(--button);
+}
+[data-screen] .cards > .card > :first-child {
+	margin-block: 0 0.25rem;
+	font-size: 1rem;
+}
+[data-screen] .cards > .card > p {
+	margin-block: 0.25rem;
+}

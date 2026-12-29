@@ -108,7 +108,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const collected = isPictured(content) ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
 	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
-	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : [])];
+	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? content.rows.map((r) => r.giver) : [])];
 	const portraits = people || givers.length > 0 || content.kind === 'merchants' ? await portraitsOf(assets) : new Map<string, Portrait>();
 	const faces = Object.fromEntries(people || content.kind === 'merchants' ? portraits : givers.flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
 	const giverFace = (giver?.state === 'resolved' && faces[giver.ref.id]) || null;

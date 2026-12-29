@@ -23,12 +23,14 @@
 	import PhotoBoard from '../../../lib/components/PhotoBoard.svelte';
 	import PeopleScreen from '../../../lib/components/PeopleScreen.svelte';
 	import PersonScreen from '../../../lib/components/PersonScreen.svelte';
+	import FestivalCards from '../../../lib/components/FestivalCards.svelte';
+	import HouseLevels from '../../../lib/components/HouseLevels.svelte';
+	import RecipeTiles from '../../../lib/components/RecipeTiles.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestScreen from '../../../lib/components/QuestScreen.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
-	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RecordScript from '../../../lib/components/RecordScript.svelte';
 	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
@@ -79,6 +81,7 @@
 	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
 	/** The screen of what the reader has. */
 	const sets = $derived(content.kind === 'records' && data.view.id === 'I03V' ? { records: content.records.filter((r) => r.type === 'collection'), paging: content.paging } : null);
+	const recipes = $derived(content.kind === 'records' ? content.records.filter((r) => r.type === 'recipe') : []);
 	const levelLists = $derived(content.kind === 'records' ? content.records.filter((r) => r.type === 'progression') : []);
 	const from = $derived(readBack(address.url.searchParams));
 	const levelLinks = $derived(
@@ -146,7 +149,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !sets && !data.people && !quest && !['world', 'questions', 'guide', 'merchants', 'section', 'errands', 'records', 'links'].includes(content.kind) && data.view.id !== 'A01'}{@render heading()}{/if}
+	{#if !data.fashion && !items && !sets && !data.people && !quest && !['world', 'questions', 'guide', 'merchants', 'quests', 'openings', 'section', 'errands', 'records', 'links'].includes(content.kind) && data.view.id !== 'A01'}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -205,6 +208,12 @@
 		<CollectionScreen records={sets.records} small={data.small} {heading} end={others} sample={!data.release} {page} />
 	{:else if content.kind === 'merchants'}
 		<MerchantScreen {content} sections={data.sections} small={data.small} faces={data.faces} title={title} {heading} sample={!data.release} {here} {from} {page} />
+	{:else if content.kind === 'quests' || content.kind === 'openings'}
+		{#snippet none()}{/snippet}
+		<ListScreen view={data.view} sections={[]} selected={null} themes={data.themes} filter={none} end={none} {title} {heading} sample={!data.release} {here} {page}>
+			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
+			{#if content.kind === 'quests'}<QuestList {content} {here} faces={data.faces} {page} />{:else}<OpeningsList {content} {here} {page} />{/if}
+		</ListScreen>
 	{:else if content.kind === 'section' || content.kind === 'errands' || content.kind === 'records' || content.kind === 'links'}
 		{#snippet narrowed()}{#if filter}<ListFilter {filter} {list} {here} open={m.places.find} {page} />{/if}{/snippet}
 		{#snippet pages()}{@render left()}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/snippet}
@@ -223,10 +232,10 @@
 			{:else}
 				<!-- A list has one type of record. -->
 				{#if data.view.id === 'G09'}{#each levelLists as progression (progression.id)}<GuildBeacon {progression} {page} />{/each}
-				{:else}<ProgressionList progressions={levelLists} listed {page} />{/if}
-				{#each content.records.filter((r) => r.type === 'recipe') as record, i (`${content.paging.page}/${i}`)}
-					<RecordCard {record} {page} />
-				{/each}
+				{:else if data.view.id === 'G10'}<FestivalCards progressions={levelLists} small={data.small} {page} />
+				{:else if data.view.id === 'G08'}{#each levelLists as progression (progression.id)}<HouseLevels {progression} {page} />{/each}
+				{:else if levelLists.length > 0}<ProgressionList progressions={levelLists} listed {page} />{/if}
+				{#if recipes.length > 0}<RecipeTiles {recipes} small={data.small} {page} />{/if}
 			{/if}
 		</ListScreen>
 	{:else if data.view.id === 'I04V'}
@@ -261,11 +270,6 @@
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
-		{:else if content.kind === 'quests'}
-			<QuestList {content} {here} {page} />
-			<RelatedPages view={data.view} {page} />
-		{:else if content.kind === 'openings'}
-			<OpeningsList {content} {here} {page} />
 		{/if}
 	{/if}
 </article>

@@ -7,6 +7,22 @@ export const placesEn = {
 	rest: 'More pages',
 	/** At the easels, where photos of players will be. */
 	photos: 'This is where your photos will hang. You cannot send any yet, so the board is still empty.',
+	/** Below a tile: several sets of materials, of which one stands there. */
+	ways: (n: number) => `${n} sets of materials`,
+	/** Of what is harvested: the tool from which on it works, or works better. */
+	tool: { required: (name: string) => `Needs ${name}`, better_with: (name: string) => `Better with ${name}` },
+	persons: (n: number) => `For ${n} people`,
+	more: 'A plus sign with a number: so many more are on the page of the thing.',
+	activities: {
+		levels: 'All that the game files say about its levels',
+		unplaced: 'What they belong to is not confirmed'
+	},
+	quests: { find: 'Name of a quest, a person or a thing' },
+	home: {
+		/** Of a level. */
+		brings: 'What it brings',
+		most: (what: string) => `Most things: ${what}`
+	},
 	merchants: {
 		currencies: 'Pay with',
 		all: 'Merchants',
@@ -18,7 +34,7 @@ export const placesEn = {
 		/** Offers whose price has no picture: a choice, or a condition. */
 		others: 'Also',
 		/** Who sells is not in the game files. */
-		nameless: 'Merchant not known',
+		nameless: 'Merchant not confirmed',
 		/** Of shops that a reader cannot tell apart. */
 		same: (n: number) => `The game files have ${n} such shops with exactly these things.`,
 		/** One thing at one price in several entries. */
@@ -38,7 +54,7 @@ export const placesEn = {
 		states: 'What the beacon says, and what it means',
 		/** The levels at which a text is shown. */
 		at: (from: number, to: number) => (from === to ? `Charge ${from}` : `Charge ${from}–${to}`),
-		statesNote: 'The game shows one of these depending on the charge and on how much was given that day. Which one is shown now is not known here.',
+		statesNote: 'The game shows one of these depending on the charge and on how much was given that day. This site cannot see which one is shown now.',
 		allStates: 'All texts, by list',
 		beaconGifts: 'For the beacon',
 		friends: 'For residents and spirits',
@@ -56,6 +72,19 @@ export const placesJa: typeof placesEn = {
 	find: 'この一覧から探す',
 	rest: 'そのほかのページ',
 	photos: 'ここは、みんなの写真を飾る場所だよ。まだ写真を送れないから、掲示板は空っぽなんだ。',
+	ways: (n) => `材料の組${n}通り`,
+	tool: { required: (name) => `${name}以上が必要`, better_with: (name) => `${name}以上がおすすめ` },
+	persons: (n) => `${n}人用`,
+	more: '「+」と数字は、残りの件数です。それぞれのもののページにすべてあります。',
+	activities: {
+		levels: 'レベルごとの内容(ゲームデータのすべて)',
+		unplaced: '何に属するか未確認のもの'
+	},
+	quests: { find: 'クエスト・人物・ものの名前' },
+	home: {
+		brings: '増えるもの',
+		most: (what) => `上限: ${what}`
+	},
 	merchants: {
 		currencies: '支払うもの',
 		all: '商人',
@@ -77,7 +106,7 @@ export const placesJa: typeof placesEn = {
 		pointsNote: 'ポイントはレベルごとの値で、累計ではありません。何が1ポイントになるかは、ゲームデータに記載がありません。',
 		states: 'ビーコンの表示と意味',
 		at: (from, to) => (from === to ? `チャージ ${from}` : `チャージ ${from}~${to}`),
-		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。今どれが表示されているかは、このサイトでは分かりません。',
+		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。今どれが表示されているかは、このサイトからは見えません。',
 		allStates: 'すべての文章(一覧ごと)',
 		beaconGifts: 'ビーコンに捧げるもの',
 		friends: '住人や精霊に贈るもの',

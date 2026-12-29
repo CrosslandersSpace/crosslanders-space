@@ -137,11 +137,10 @@ describe('R06 emotes', () => {
 		const page = await open('/en/guide/social?list=emotes');
 		const row = elements(page, 'li').find((li) => flat(li).startsWith('Slow nod'))!;
 		expect(flat(row)).toBe('Slow nod');
-		expect(flat(elements(page, 'li').find((li) => flat(li).startsWith('Slow bow'))!)).toContain(`${m.systems.acquisition}:`);
+		expect(flat(elements(page, 'li').find((li) => flat(li).startsWith('Slow bow'))!)).toContain('Olda');
 		expect(all(page, 'p')).toContain(m.systems.withoutLine(m.systems.acquisition));
-		// With one alone nothing is said above, so the line stays.
+		// With one alone there is nothing to explain for the list; its own screen says it.
 		const alone = await open('/en/guide/social?list=emotes', change((p) => { p.entities = p.entities.filter((e) => e.id !== '131'); }));
-		expect(flat(elements(alone, 'li').find((li) => flat(li).startsWith('Quick hop'))!)).toContain(`${m.systems.acquisition}:`);
 		expect(all(alone, 'p')).not.toContain(m.systems.withoutLine(m.systems.acquisition));
 	});
 });

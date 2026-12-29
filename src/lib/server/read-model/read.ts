@@ -392,14 +392,16 @@ async function readPeople(source: PageSource, locale: Locale, page: number, read
 	return { kind: 'links', refs, unnamed, notShown, withheld: ids ? 0 : people.withheld, filter, paging: found.paging, texts };
 }
 
+/** Recipes on one page: tiles, not cards. */
+export const TILES_PER_PAGE = 48;
 async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
 	const { filter, ids } = await narrow(source, 'recipes', read, locale);
-	const start = (page - 1) * RECORDS_PER_PAGE;
-	const paging = pagingOf(ids ? ids.length : filter.all, page, RECORDS_PER_PAGE);
+	const start = (page - 1) * TILES_PER_PAGE;
+	const paging = pagingOf(ids ? ids.length : filter.all, page, TILES_PER_PAGE);
 	if (!paging) return null;
 	const records = ids
-		? ((await source.entities(ids.slice(start, start + RECORDS_PER_PAGE).map((id) => ({ type: 'recipe', id })))) as WebRecipe[])
-		: (await source.records('recipe', start, RECORDS_PER_PAGE)).rows;
+		? ((await source.entities(ids.slice(start, start + TILES_PER_PAGE).map((id) => ({ type: 'recipe', id })))) as WebRecipe[])
+		: (await source.records('recipe', start, TILES_PER_PAGE)).rows;
 	const own = records.map(({ type, id }) => ({ type, id }));
 	const texts = await textsOf(source, [records, filter], own, locale);
 	return { kind: 'records', records, filter, paging, texts };

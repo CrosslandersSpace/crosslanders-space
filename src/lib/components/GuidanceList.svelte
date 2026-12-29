@@ -44,6 +44,7 @@
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
 	</ul>
 {:else}
+	<div class="cards">
 	{#each records as record (record.id)}
 		<section class="card">
 			<h3><TargetLink target={targetOf(record)} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
@@ -58,4 +59,5 @@
 			{/if}
 		</section>
 	{/each}
+	</div>
 {/if}

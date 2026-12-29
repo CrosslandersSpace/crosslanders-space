@@ -105,7 +105,7 @@ describe('I02V one item', () => {
 		const { find } = m.item;
 		const [reed, clay, lamp, coin] = await Promise.all([101, 102, 103, 108].map((id) => openMain(`/en/items/${id}`)));
 		for (const [root, words_, expected] of [
-			[reed!, find.material, 'Recipe: Round lamp'],
+			[reed!, find.material, 'Round lamp'],
 			[reed!, find.offer, m.places.merchants.nameless],
 			[clay!, find.cost_condition, 'Merla'],
 			[clay!, find.disliked, 'Olda'],
