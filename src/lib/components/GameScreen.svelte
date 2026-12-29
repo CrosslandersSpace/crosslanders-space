@@ -6,6 +6,7 @@
 	 * One screen of the game: it fills the window, the place stands behind it, and only what lies in it moves.
 	 * `form`: a menu (list, thing, facts) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, a thing stands in the middle.
+	 * `wide`: what is said of the thing is a table, and has half of a wide window.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
@@ -14,12 +15,13 @@
 		back = null,
 		chosen = false,
 		away = false,
+		wide = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; wide?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
-<div class={['screen', form, { chosen }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
+<div class={['screen', form, { chosen, wide }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw">{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
@@ -60,6 +62,9 @@
 			display: grid;
 			grid-template: minmax(0, 1fr) / minmax(0, min(32rem, 32%)) minmax(0, 1fr) minmax(0, min(32rem, 32%));
 			gap: 0 1rem;
+		}
+		.wide {
+			grid-template-columns: minmax(0, 21%) minmax(0, 1fr) minmax(0, 51%);
 		}
 		/* Nothing is chosen yet: the tray has the room. */
 		.menu:not(:has(> :global([data-pane='thing']))) > :global([data-pane='list']) {

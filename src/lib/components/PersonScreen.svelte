@@ -1,0 +1,242 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import screen from '../../client/screen.ts?worker&url';
+	import type { Back } from '../back.ts';
+	import { backHref } from '../back.ts';
+	import { viewById } from '../contracts/views.ts';
+	import type { EntityRef, Preference, Target } from '../contracts/web.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { Picture } from '../server/assets/shown.ts';
+	import type { Person } from '../server/read-model/person.ts';
+	import type { CharacterPage } from '../server/read-model/read.ts';
+	import Aside from './Aside.svelte';
+	import GamePane from './GamePane.svelte';
+	import GameScreen from './GameScreen.svelte';
+	import GameTabs from './GameTabs.svelte';
+	import Mention from './Mention.svelte';
+	import PersonLevels from './PersonLevels.svelte';
+	import PersonQuests from './PersonQuests.svelte';
+	import PersonSign from './PersonSign.svelte';
+	import PlaceIcon from './PlaceIcon.svelte';
+	import WordText from './WordText.svelte';
+
+	/**
+	 * The screen of a person: left everybody with a friendship, in the middle the person with what they like, right the levels
+	 * of the friendship. `more`: all else that is known, behind the second tab.
+	 */
+	let {
+		entity,
+		person,
+		people,
+		portraits,
+		small,
+		heading,
+		more,
+		sample,
+		from = null,
+		personPage,
+		peoplePage,
+		page
+	}: {
+		entity: CharacterPage;
+		person: Person;
+		people: EntityRef[];
+		portraits: Record<string, Picture>;
+		small: Record<string, Picture>;
+		heading: Snippet;
+		more: Snippet;
+		sample: boolean;
+		from?: Back | null;
+		/** The names of what the levels bring. */
+		personPage: PageContext;
+		peoplePage: PageContext;
+		page: PageContext;
+	} = $props();
+	const m = $derived(page.m);
+	const p = $derived(m.person);
+	const view = viewById('G05');
+	const portrait = $derived(portraits[entity.id] ?? null);
+	const back = $derived(from && from.path !== view.path ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
+	const named = $derived(people.filter((ref) => peoplePage.nameOf(ref) !== null).sort((a, b) => Number(!portraits[a.id]) - Number(!portraits[b.id]) || peoplePage.nameOf(a)!.localeCompare(peoplePage.nameOf(b)!, page.locale)));
+	/** As many as fit under the person; all of them are behind the second tab. */
+	const LIMIT = 12;
+	const liked = $derived(
+		(['favorite', 'like'] satisfies Preference[]).flatMap((preference) => {
+			const things = new Map((entity.gifts ?? []).filter((r) => r.preference === preference).flatMap((r) => [...r.direct, ...r.candidates]).flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
+			return things.size > 0 ? [{ preference, things: [...things.values()] as Target[] }] : [];
+		})
+	);
+	/** Of more than one friendship each needs its own table. */
+	const friendships = $derived(person.friendships);
+	const byLevel = $derived(friendships.some(({ levels }) => levels.some((l) => l.quests.length > 0)));
+</script>
+
+{#snippet levelSign()}<PersonSign of="quests" />{/snippet}
+{#snippet aboutSign()}<PersonSign of="unlocks" />{/snippet}
+{#snippet levels()}
+	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
+	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
+	{#if person.loose.length > 0}
+		<h3>{p.loose}</h3>
+		<div class="loose"><PersonQuests quests={person.loose} {small} page={personPage} /></div>
+	{/if}
+{/snippet}
+
+<svelte:head><script type="module" src={screen}></script></svelte:head>
+<GameScreen form="menu" chosen wide {back} away={from !== null && from.path !== view.path}>
+	<GamePane name="facts" key={entity.id} label={p.facts}>
+		{#if sample}<p class="note">{m.sampleData}</p>{/if}
+		{#if friendships.length > 0 || person.loose.length > 0}
+			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: p.tabs.about, sign: aboutSign, body: more }]} />
+		{:else}{@render more()}{/if}
+	</GamePane>
+	<GamePane name="thing" key={entity.id} label={p.look}>
+		<div class="person">
+			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
+			<div class="card">
+				{@render heading()}
+				{#each liked as { preference, things } (preference)}
+					<div class="gifts">
+						<h2>{m.preference[preference]}</h2>
+						<div>
+							{#each things.slice(0, LIMIT) as target, i (i)}<Mention {target} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} {page} />{/each}
+							{#if things.length > LIMIT}<a class="rest" href="#tab-about">{p.more(things.length - LIMIT)}</a>{/if}
+						</div>
+					</div>
+				{/each}
+				{#if entity.gifts?.some((r) => r.conditional)}<Aside words={m.meetsCondition} about={m.gifts} />{/if}
+			</div>
+		</div>
+	</GamePane>
+	<GamePane name="list" key="people" label={p.choose}>
+		<div class="head"><PlaceIcon id="world" /><p>{view.title[page.locale === 'ja' ? 'ja' : 'en']}</p></div>
+		<ul>
+			{#each named as ref (ref.id)}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+				<li><a href={peoplePage.pathOf(ref)} aria-current={ref.id === entity.id ? 'page' : undefined}>{#if portraits[ref.id]}<img src={portraits[ref.id]!.path} width={portraits[ref.id]!.width} height={portraits[ref.id]!.height} alt="" loading="lazy" />{/if}<span><WordText word={peoplePage.wordOf(ref)!} page={peoplePage} /></span></a></li>
+			{/each}
+		</ul>
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
+		<p><a class="rest" href="/{page.locale}/{view.path}">{p.others}</a></p>
+	</GamePane>
+</GameScreen>
+
+<style>
+	.person {
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		height: 100%;
+	}
+	.person > img {
+		display: block;
+		width: 100%;
+		height: auto;
+		min-height: 0;
+		object-fit: contain;
+		object-position: bottom;
+		filter: drop-shadow(0 0.6rem 0.4rem var(--shadow));
+	}
+	.card {
+		flex: 0 1 auto;
+		min-height: 9rem;
+		overflow-y: auto;
+		padding: 0.75rem 1rem;
+		border-radius: 1.6rem;
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	.card > :global(h1) {
+		margin: 0 0 0.25rem;
+		font-size: 1.5rem;
+		line-height: 1.25;
+		text-align: center;
+	}
+	.gifts h2 {
+		margin: 0.35rem 0 0;
+		font-size: 0.875rem;
+	}
+	.gifts > div {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.rest {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding-inline: 0.5rem;
+	}
+	h3 {
+		margin: 1.25rem 0 0.4rem;
+		font-size: 1rem;
+	}
+	.loose > :global(ul) {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+		gap: 0.4rem 1rem;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin-block-end: 0.4rem;
+	}
+	.head p {
+		margin: 0;
+		font-size: 1.0625rem;
+		font-weight: 700;
+	}
+	.head :global(svg) {
+		width: 1.4rem;
+		fill: currentColor;
+	}
+	ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	li a {
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		height: 100%;
+		min-height: 2.75rem;
+		overflow: hidden;
+		border-radius: 0.9rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		text-align: center;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--button);
+	}
+	li a:is(:hover, [aria-current]) {
+		background: var(--chosen);
+	}
+	li a[aria-current] {
+		box-shadow: inset 0 0 0 2px var(--ink);
+	}
+	li img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1.6;
+		object-fit: cover;
+		object-position: top;
+	}
+	li span {
+		padding: 0.35rem 0.3rem;
+		line-height: 1.25;
+	}
+	@media (max-width: 52rem) {
+		.person {
+			padding-inline: 0.75rem;
+		}
+		.person > img {
+			flex: 0 1 auto;
+		}
+	}
+</style>
