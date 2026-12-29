@@ -11,6 +11,6 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	// Without a language `/` leads to the one of the browser.
 	const locale = isLocale(first) ? first : languageOf(languages);
 	const search: FileName[] = ['release', 'search', `seen-${locale}`];
-	const results = path.join('/') === 'search' || (path.join('/') === 'items' && !address.searchParams.has('songs'));
-	return results || path.join('') === '' ? search : [...search, 'records', 'names', `texts-${locale}`];
+	// The list of items has its first one open beside it, which needs the records. Other results do not.
+	return path.join('/') === 'search' || path.join('') === '' ? search : [...search, 'records', 'names', `texts-${locale}`];
 }

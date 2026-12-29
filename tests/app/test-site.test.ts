@@ -162,11 +162,13 @@ describe('the files of a release', () => {
 		const asked: FileName[] = [];
 		const files = opened(sample, asked);
 		// Results need little, and nothing that only other pages have.
-		await Promise.all(['/ja/items', '/ja/items?q=lamp', '/ja/search?q=lamp', '/ja/search?q=none-has-this'].map((a) => openPage(a, files.reader('ja'))));
+		await Promise.all(['/ja/search?q=lamp', '/ja/search?q=none-has-this'].map((a) => openPage(a, files.reader('ja'))));
 		expect(asked.sort()).toEqual(['release', 'search', 'seen-ja']);
+		// The first of the items lies open beside their list.
+		await openPage('/ja/items', files.reader('ja'));
 		await openPage('/ja/items/1', files.reader('ja'));
 		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
-		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', asked], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'records', 'names', 'texts-ja']]] as const)
+		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'records', 'names', 'texts-ja']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'records', 'names', 'texts-ja']]] as const)
 			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;
