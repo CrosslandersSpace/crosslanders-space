@@ -37,7 +37,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 	it('is empty for an article that rests on nothing', async () => {
 		await withPackage(fixture(), async (path) => {
 			const plain: GuideArticle = {
-				id: 'plain', view: 'G01', place: 'village', revision: 1, sections: [],
+				id: 'plain', view: 'G01', subject: 'friendship', revision: 1, sections: [],
 				summary: { id: 'plain-summary', kind: 'text', confirmed: true, rests: [] },
 				words: [{ locale: 'ja', revision: 1, approval: 'draft', title: 'x', titles: {}, texts: { 'plain-summary': ['x'] } }]
 			};
@@ -60,7 +60,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 			return refs.map((r, i) => ({ ...r, seen: seen[i]! }));
 		});
 		const article: GuideArticle = {
-			id: 'plain', view: 'G01', place: 'village', revision: 1,
+			id: 'plain', view: 'G01', subject: 'friendship', revision: 1,
 			summary: { id: 'plain-summary', kind: 'text', confirmed: true, rests: [] },
 			sections: [{ id: 'plain-one', blocks: rests.map((r, i) => ({ id: `plain-block-${i}`, kind: 'text', confirmed: true, rests: [r] })) }],
 			words: [{ locale: 'ja', revision: 1, approval: 'draft', title: 'x', titles: {}, texts: {} }]
@@ -96,7 +96,7 @@ describe('the list for the editors', { timeout: 60_000 }, () => {
 	it('says which article has a mistake, and refuses what is no list of them', async () => {
 		await withPackage(fixture(), async (path) => {
 			const wrong = structuredClone(sampleArticles[0]!) as GuideArticle;
-			wrong.place = 'moon' as never;
+			wrong.subject = 'moon' as never;
 			expect(await review(path, await fileOf([wrong]))).toMatchObject({ code: 1, out: expect.stringContaining('sample-garden: unknown_place') });
 			for (const content of ['secret words', '{}', '[1]']) {
 				const { code, out, err } = await review(path, await fileOf(content));

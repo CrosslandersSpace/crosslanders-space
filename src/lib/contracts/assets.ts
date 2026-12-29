@@ -6,10 +6,12 @@ import type { EntityRef } from './web.ts';
  * changes. The makers write one line for each into `assets.jsonl`; the pages read an index that is made from it.
  */
 export const DIFFERENCES = ['surface_marks', 'pattern', 'foliage_texture', 'metal', 'glow', 'glass', 'water', 'movement', 'season_colour', 'marking_colour', 'pattern_place', 'light'] as const;
-/** Of a plant in a pot. `rarity` only of a grown one. */
+/** Of a plant in a pot. Of these only a grown one has a `rarity`; other things have it alone. */
 export const STAGES = ['sprout', 'young', 'growing', 'grown', 'young_dry', 'dry'] as const;
 export const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const;
-export type Form = { stage: (typeof STAGES)[number] | null; rarity: (typeof RARITIES)[number] | null };
+/** Above them all: a rare find that looks like no other of its kind, and never like the thing in general. */
+export const LUNKER = 'lunker';
+export type Form = { stage: (typeof STAGES)[number] | null; rarity: (typeof RARITIES)[number] | typeof LUNKER | null };
 /** In what a model is known to look other than in the game. */
 export type Difference = (typeof DIFFERENCES)[number];
 export type Point = [x: number, y: number, z: number];
@@ -235,7 +237,7 @@ export function problemOfLine(line: unknown): string | null {
 	if ((l.use === 'dye' || l.use === 'model') && !isShine(l.glow)) return 'glow';
 	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
 	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
-	if (l.rarity !== undefined && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
+	if (l.rarity !== undefined && l.rarity !== LUNKER && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
 	const box = l.box as unknown[];

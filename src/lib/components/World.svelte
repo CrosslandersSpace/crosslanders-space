@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { WorldTopic } from '../contracts/articles.ts';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 	import { viewById } from '../contracts/views.ts';
@@ -8,7 +7,7 @@
 	import type { Teller } from '../server/editorial/stories.ts';
 	import type { WorldContent } from '../server/editorial/world.ts';
 	import type { Choice } from '../talk/choices.ts';
-	import { asksOf, firstChoices } from '../talk/first.ts';
+	import { firstChoices, listOf } from '../talk/first.ts';
 	import { say, sayArticle, type Piece } from '../talk/sayings.ts';
 	import { isHosted, PLACES } from '../waystation/places.ts';
 	import { FOLK, TALK } from '../waystation/talk.ts';
@@ -41,7 +40,7 @@
 	/** Where the facts about a topic are. */
 	const LISTS = (['G05', 'G11'] as const).map(viewById);
 
-	type Step = { heading?: { words: string; lang?: Locale | undefined }; pieces: Piece[]; choices: Choice[]; far?: Choice[]; back: string; doubts?: string[]; face?: Teller['portrait']; below?: 'faces' | 'chapters'; faces?: Teller[] };
+	type Step = { heading?: { words: string; lang?: Locale | undefined }; pieces: Piece[]; choices: Choice[]; /** The questions of the place, and not those of this step. */ asks?: boolean; links?: Choice[]; far?: Choice[]; back: string; doubts?: string[]; face?: Teller['portrait']; below?: 'faces' | 'chapters'; faces?: Teller[] };
 	const step = $derived.by((): Step => {
 		const c = content;
 		if (c.story) {
@@ -69,11 +68,11 @@
 					...(bio ? say(bio.text, bio.fallback ?? page.locale, { quote: true }) : []),
 					...(about || bio ? [] : say(m.world.nobody(name), language))
 				],
-				choices: [
-					...chapters,
-					...(record ? [{ href: record, words: page.m.stories.record, go: true }] : []),
-					{ href: `/${page.locale}/${viewById('G02').path}${questQuery({ ...ALL_QUESTS, giver: of.id })}`, words: page.m.stories.others, go: true }
+				links: [
+					...(record ? [{ href: record, words: page.m.stories.record }] : []),
+					{ href: `/${page.locale}/${viewById('G02').path}${questQuery({ ...ALL_QUESTS, giver: of.id })}`, words: page.m.stories.others }
 				],
+				choices: chapters,
 				back: `${here}?show=people`
 			};
 		}
@@ -103,22 +102,25 @@
 		}
 		const { ask, show, topics, stories } = c;
 		const named = stories.tellers.filter((t) => page.wordOf(t.ref)).sort(byName);
-		const asked = world.asks!;
-		const askOf = (id: string) => asksOf('world', [id], here, language);
-		const more: Choice = { href: `${here}?show=more`, words: m.world.more };
 		const doubts = c.sample ? [own.sample] : [];
-		const articlesOf = (topic: WorldTopic | undefined) => topics.flatMap((t) => (t.topic === topic ? t.articles : []));
+		const listed = (id: (typeof LISTS)[number]['id']): Choice[] => LISTS.flatMap((v) => (v.id === id ? [{ href: `/${page.locale}/${v.path}`, words: v.title[language] }] : []));
+		/** An article that no question leads to is a question of its own. */
+		const asked = new Set(world.asks!.map((a) => a.topic));
+		const choices = [
+			...firstChoices('world', here, language, page.m, { lacks: stories.main > 0 ? [] : ['story'], now: ask }),
+			...topics.filter((t) => !asked.has(t.topic)).flatMap((t) => t.articles.map((a): Choice => ({ href: `${here}?article=${a.id}`, words: a.title, lang: a.lang })))
+		];
 		if (ask !== null) {
-			const { answer, topic } = asked.find((a) => a.id === ask)!;
-			const at = asked.findIndex((a) => a.id === ask);
+			const { answer, topic } = world.asks!.find((a) => a.id === ask)!;
 			return {
 				pieces: tell(answer),
-				choices: [
-					...articlesOf(topic).map((a): Choice => ({ href: `${here}?article=${a.id}`, words: m.world.deeper, small: a.title, lang: a.lang })),
-					...[1, 2].flatMap((n) => askOf(asked[(at + n) % asked.length]!.id)),
-					more
+				links: [
+					...(topic ? topics.flatMap((t) => (t.topic === topic ? t.articles : [])) : []).map((a): Choice => ({ href: `${here}?article=${a.id}`, words: m.world.deeper, small: a.title, lang: a.lang })),
+					...(ask === 'wilderness' ? [{ href: `/${page.locale}/${viewById('G01').path}?ask=wilds`, words: m.world.deeper }] : [])
 				],
-				back: here,
+				choices,
+				asks: true,
+				back: `/${page.locale}#island`,
 				doubts
 			};
 		}
@@ -128,6 +130,7 @@
 			return {
 				pieces: say(show === 'people' ? m.world.peopleHi : m.world.spiritsHi, language),
 				choices: show === 'people' && spirits.length > 0 ? [{ href: `${here}?show=spirits`, words: m.world.spirits(spirits.length) }] : [],
+				links: show === 'people' ? listed('G05') : [],
 				back: show === 'people' ? here : `${here}?show=people`,
 				below: 'faces',
 				faces: show === 'people' ? residents : spirits
@@ -139,20 +142,7 @@
 				choices: PLACES.flatMap(({ id, path, title }): Choice[] => (isHosted(id) && id !== 'world' ? [{ href: `/${page.locale}/${path}`, words: title[language], sign: id }] : [])),
 				back: here
 			};
-		if (show === 'more') {
-			const told = new Set(asked.map((a) => a.topic));
-			return {
-				pieces: say(m.world.moreHi, language),
-				choices: [
-					...['spirits', 'waystation', 'wilderness', 'beginning'].flatMap(askOf),
-					...topics.filter((t) => !told.has(t.topic)).flatMap((t) => t.articles.map((a): Choice => ({ href: `${here}?article=${a.id}`, words: a.title, lang: a.lang }))),
-					...LISTS.map((v): Choice => ({ href: `/${page.locale}/${v.path}`, words: v.title[language], go: true }))
-				],
-				back: here,
-				doubts
-			};
-		}
-		return { pieces: tell(world.hi), choices: firstChoices('world', here, language, page.m, { lacks: stories.main > 0 ? [] : ['story'] }), back: `/${page.locale}#island`, doubts };
+		return { pieces: tell(world.hi), choices, asks: true, back: `/${page.locale}#island`, doubts };
 	});
 	const back = $derived({ href: step.back, words: step.back.endsWith('#island') ? m.plaza : m.back });
 </script>
@@ -162,12 +152,8 @@
 {/snippet}
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
-	{#key content}
-		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
-			{#snippet children(end)}
-				{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
-				<TalkChoices label={m.choices} choices={step.choices} {end} />
-			{/snippet}
+		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} links={step.links ?? []} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
+			{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
+			<TalkChoices label={m.choices} list={step.asks ? listOf('world') : undefined} choices={step.choices} />
 		</Talk>
-	{/key}
 </GameScreen>

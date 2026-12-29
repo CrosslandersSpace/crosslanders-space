@@ -112,25 +112,25 @@ describe('the files of a release', () => {
 		expect(JSON.stringify([[...filesOf(copy, []).files], filesOf(copy, []).parts])).not.toContain('Of nothing at all');
 	});
 
-	it('have a label in every language only if a list can be narrowed by it, and else in the first language that has it', () => {
+	it('have a label in the first language that has it, and in English too if a list can be narrowed by it', () => {
 		const { files } = filesOf(sample, []);
 		const languages = (file: FileName, label: number) => whole<{ labels: LabelRow[] }>(files.get(file) as Compact).labels.flatMap((l) => (l.label === label ? l.locale : []));
 		const [tag, sign] = [2, 66];
-		expect(languages('names', tag).length).toBeGreaterThan(1);
-		expect(languages('texts-ja', tag)).toEqual([]);
-		expect(languages('names', sign)).toEqual([]);
+		expect(languages('texts-ja', tag)).toEqual(['ja', 'en']);
+		expect(languages('texts-en', tag)).toEqual(['en']);
 		// It has no Japanese text.
 		for (const locale of ['ja', 'de'] as const) expect(languages(`texts-${locale}`, sign)).toEqual(['en']);
 	});
 
-	it('have the articles as they are, but not from which texts of the game their words were written', async () => {
+	it('have the articles as they are, but not on what of the game their words rest: the build has compared that, and only the English files could', async () => {
 		const published = sampleArticles.flatMap((x) => publishedOf(x) ?? []);
 		const found = (await Promise.all([...new Set(published.map((x) => x.view))].map((view) => opened(sample).articles.articles(view)))).flat();
 		expect(found.length).toBe(published.length);
 		const plain = (all: unknown) => JSON.parse(JSON.stringify(all, (key, value) => (key === 'rests' ? undefined : value))) as { id: string }[];
 		const inOrder = (all: unknown) => plain(all).sort((x, y) => (x.id < y.id ? -1 : 1));
 		expect(inOrder(found)).toEqual(inOrder(published));
-		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]*"text":/);
+		expect(JSON.stringify(published)).toMatch(/"rests":\[\{"fact"/);
+		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]/);
 	});
 
 	it('can make a search ready before anybody searches', async () => {
@@ -158,6 +158,29 @@ describe('the files of a release', () => {
 		expect(await openFiles(async (name) => files.get(name)!, async () => []).assets.index()).toEqual(index);
 	});
 
+	it('show an item also when its own file is out of reach, and one that is not there has no page', async () => {
+		const { files } = filesOf(sample, []);
+		const asked: string[] = [];
+		const cut = openFiles(async (name) => {
+			asked.push(name);
+			return name.startsWith('items-') ? Promise.reject(new Error('no network')) : files.get(name)!;
+		}, async () => []);
+		const [a, b] = [await openPage('/ja/items/1', cut.reader('ja')), await openPage('/ja/items/1', opened(sample).reader('ja'))];
+		expect(asked).toContain('records');
+		expect([a.status, markup(a.body)]).toEqual([200, markup(b.body)]);
+		expect((await openPage('/ja/items/987654321', opened(sample).reader('ja'))).status).toBe(404);
+	});
+
+	it('give only the parts of the index of pictures and models that are asked for', async () => {
+		const index = await sampleAssets.index();
+		const { files } = filesOf(sample, [], index);
+		const asked: string[] = [];
+		const { assets } = openFiles(async (name) => (asked.push(name), files.get(name)!), async () => []);
+		expect((await assets.index('waystation')).waystation).toEqual(index.waystation);
+		expect((await assets.index('pictures', 'poses')).poses).toEqual(index.poses);
+		expect(asked).toEqual(['assets-place', 'assets-pictures', 'assets-models']);
+	});
+
 	it('are asked for once, those of other languages only with a page in them, and again after a failure', async () => {
 		const asked: FileName[] = [];
 		const files = opened(sample, asked);
@@ -166,13 +189,24 @@ describe('the files of a release', () => {
 		expect(asked.splice(0).sort()).toEqual(['release', 'search', 'seen-ja', 'tiles']);
 		asked.push('release', 'search', 'seen-ja');
 		await openPage('/ja/items/1', files.reader('ja'));
-		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
-		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles', 'assets']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']]] as const)
+		expect(asked.splice(3).sort()).toEqual(['around', 'items-1', 'texts-ja']);
+		const first = ['release', 'assets-place', 'search', 'seen-ja'];
+		const list = [...first, 'tiles', 'assets-pictures'];
+		for (const [path, names] of [
+			['/', first],
+			['/ja', first],
+			['/ja/items?q=a', list],
+			['/ja/search?q=a', first],
+			['/ja/items/1', [...list, 'assets-models', 'assets-songs', 'around', 'items-1', 'texts-ja']],
+			['/ja/items/65', [...list, 'assets-models', 'assets-songs', 'around', 'items-1', 'texts-ja']],
+			['/ja/guide/quests', [...first, 'records', 'texts-ja']],
+			['/ja/items?songs=all', [...list, 'names', 'assets-songs', 'records', 'texts-ja']]
+		] as const)
 			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;
 		await openPage(dialoguePath(quest, 'ja'), files.reader('ja'));
-		expect(asked.slice(3)).toEqual([`dialogue-ja-${Number(quest) % 16}`]);
+		expect(asked.slice(3)).toEqual(['records', `dialogue-ja-${Number(quest) % 16}`]);
 
 		let fine = false;
 		const all = filesOf(sample, []).files;

@@ -31,6 +31,14 @@ async function priced(pictured: boolean): Promise<string> {
 	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures: pictured ? pictures : {} }) } as unknown as AssetSource;
 	return (await openPage('/en/items/2', reader, sampleArticleSource, assets)).html;
 }
+/** The thing with several looks, as the site makes it: `grades` of an invented item without a model. Each picture is a dot. */
+async function graded(locale: string, grades: string[]): Promise<string> {
+	const index = await sampleAssets.index();
+	const pictures = { 'item|1': grades.map((rarity, i) => ({ file: `${i + 1}`.repeat(64), media: 'image/webp', width: 1024, height: 1024, bytes: 9, variant: rarity === 'lunker' ? 7 : i + 1, rarity })) };
+	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures }) } as unknown as AssetSource;
+	const { html } = await openPage(`/${locale}/items/1`, undefined, sampleArticleSource, assets);
+	return html.replace(/src="[^"]*?(\d)\1{63}\.webp"/g, (_, n) => `src="${DOT}#${n}"`);
+}
 type Size = readonly [string, number, number];
 const WIDE: Size = ['a wide window', 1366, 650];
 const PHONE: Size = ['a phone', 390, 760];
@@ -74,6 +82,12 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 	const put = async (tab: Tab, pictured: boolean) => {
 		await tab.run(`((html) => { const now = document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector(${JSON.stringify("[data-pane='facts']")}), true); document.querySelector(${JSON.stringify(FACTS)}).replaceWith(now); document.dispatchEvent(new CustomEvent('screen-in', { detail: [now] })); })(${JSON.stringify(await priced(pictured))})`);
 	};
+	const THING = `[data-screen] > [data-pane='thing']`;
+	const putThing = (tab: Tab, html: string) =>
+		tab.run(`((html) => document.querySelector(${JSON.stringify(THING)}).replaceWith(document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector("[data-pane='thing']"), true)))(${JSON.stringify(html)})`);
+	/** The large pictures that one sees, and the names. */
+	const looksNow = (tab: Tab) =>
+		tab.run(`((all) => [all('.still').filter((e) => e.checkVisibility()).map((e) => e.src.split('#')[1]), all('.name').filter((e) => getComputedStyle(e).clipPath === 'none').map((e) => e.textContent)])((what) => [...document.querySelectorAll(${JSON.stringify(THING)} + ' ' + what)])`.replace(`${JSON.stringify(THING)} + ' ' + what`, `${JSON.stringify(`${THING} `)} + what`));
 	const asked = (tab: Tab, part: RegExp) => tab.sent.map((r) => new URL(r.url).pathname).filter((p) => part.test(p));
 
 	it('brings the first of the list on a wide window, into the room kept for it, and changes nothing else', { timeout: PATIENCE }, async () => {
@@ -126,6 +140,36 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 	});
 
 	describe.each([WIDE, PHONE])('on %s', (...size) => {
+		it.each([true, false])('each grade of a thing is a small picture that brings its large one, with the mouse and the keyboard (script: %s)', { timeout: PATIENCE }, async (script) => {
+			const tab = await visit('/en/items/1', size, script);
+			await putThing(tab, await graded('en', ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'lunker']));
+			const away = () => tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+			await away();
+			expect(await looksNow(tab)).toEqual([['1'], []]);
+			// All in sight, none smaller than a finger, all below the thing.
+			const [wide, , sizes, low, bottom] = await tab.run<[number, number, [number, number, number, number][], number, number]>(`[${q(THING)}.getBoundingClientRect().width, 0, [...document.querySelectorAll('[data-looks] label')].map((e) => ((r) => [r.width, r.height, r.x, r.right])(e.getBoundingClientRect())), ${q('[data-looks]')}.getBoundingClientRect().top, ${q('[data-looks] .still')}.getBoundingClientRect().bottom]`);
+			expect(sizes).toHaveLength(7);
+			for (const [w, h, from, to] of sizes) expect([w >= 44, h >= 44, from >= 0, to <= size[1], wide > 0]).toEqual([true, true, true, true, true]);
+			expect(low).toBeGreaterThanOrEqual(bottom - 1);
+			await press(tab, '[data-looks] .one:nth-of-type(7) label');
+			expect(await looksNow(tab)).toEqual([['7'], ['Lunker']]);
+			await away();
+			expect((await looksNow(tab) as unknown[])[0]).toEqual(['7']);
+			// The arrows go from one to the next, and round.
+			for (const [key, look, name] of [['ArrowRight', '1', 'Common'], ['ArrowRight', '2', 'Uncommon'], ['ArrowLeft', '1', 'Common']] as const) {
+				await tab.key(key);
+				expect(await looksNow(tab)).toEqual([[look], [name]]);
+			}
+			expect(await tab.run(`[...document.querySelectorAll('[data-looks] input')].map((e) => e.labels[0].textContent.trim())`)).toEqual(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic', 'Lunker']);
+			expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+			await tab.close();
+		});
+		it('of a thing whose usual look is not known the rare one stands there with its name', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/1', size);
+			await putThing(tab, await graded('ja', ['lunker']));
+			expect(await looksNow(tab)).toEqual([['1'], ['大物']]);
+			await tab.close();
+		});
 		it('a tile opens beside the list with one press, and the back of the browser leads to the same place', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items', size);
 			if (size[1] > 800) await tab.until(`!!${q(FACTS)}`);
@@ -332,6 +376,67 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		});
+		if (size === WIDE)
+			it('of three things chosen quickly only the last is drawn, and one that is on its way does not come over the next', { timeout: PATIENCE }, async () => {
+				// The sample has one model. Here three tiles have it, each with a file of its own, and the first answer takes long.
+				const tab = await visit('/en/items', size, true, `(() => {
+					const context = HTMLCanvasElement.prototype.getContext;
+					const all = new Set();
+					window.most = 0;
+					HTMLCanvasElement.prototype.getContext = function (...asked) {
+						const made = context.apply(this, asked);
+						if (made instanceof WebGL2RenderingContext) all.add(made);
+						window.most = Math.max(window.most, [...all].filter((c) => !c.isContextLost()).length);
+						return made;
+					};
+					const real = fetch;
+					window.models = [];
+					window.fetch = async (what, how) => {
+						const [, kind, id] = /\\/en\\/(items|models)\\/(\\d+)(?:\\?|$)/.exec(String(what)) ?? [];
+						if (!kind) return real(what, how);
+						if (kind === 'items') {
+							const answer = await real(String(what).replace(/items\\/\\d+/, 'items/2'), how);
+							const html = (await answer.text()).replaceAll('/models/2"', '/models/' + id + '"').replaceAll('data-look-of="2"', 'data-look-of="' + id + '"').replace(/(data-pane="(?:facts|thing)" data-key=")/g, '$1' + id + '-');
+							return Object.defineProperty(new Response(html, { headers: { 'content-type': 'text/html' } }), 'url', { value: new URL(String(what), location.href).href });
+						}
+						window.models.push(id);
+						const shown = await (await real('/en/models/2', how)).json();
+						for (const m of shown.models) m.path += '?of=' + id;
+						if (window.slow) await new Promise((done) => (window.go = done));
+						return new Response(JSON.stringify(shown));
+					};
+				})()`);
+				await tab.until(seen(`${FACTS} h2`));
+				const tiles = await tab.run<{ id: string; x: number; y: number }[]>(`[...document.querySelectorAll(${JSON.stringify(TILE)})].slice(1).map((a) => { const r = a.getClientRects()[0]; return { id: /items\\/(\\d+)/.exec(a.getAttribute('href'))[1], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).filter(({ y }) => y < innerHeight - 60).slice(0, 4)`);
+				expect(tiles.length).toBe(4);
+				const choose = async ({ x, y }: { x: number; y: number }) => {
+					for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+				};
+				const canvas = q('[data-model] canvas');
+				const shows = (id: string) => `location.pathname === '/en/items/${id}' && ${q('[data-model]')}?.dataset.model === '/en/models/${id}' && ${canvas}?.checkVisibility() && 'shown' in ${canvas}.dataset`;
+				const files = () => [...new Set(tab.sent.flatMap((r) => new URL(r.url).searchParams.getAll('of')))];
+				await tab.until(`!${q('[data-model]')} || 'shown' in (${canvas}?.dataset ?? {})`);
+				await tab.run('window.models = []');
+				const before = files();
+				const [a, b, c, d] = tiles as [typeof tiles[0], typeof tiles[0], typeof tiles[0], typeof tiles[0]];
+				for (const one of [a, b, c]) await choose(one);
+				await tab.until(shows(c.id));
+				expect(await tab.run('window.models')).toEqual([c.id]);
+				expect(files().filter((f) => !before.includes(f))).toEqual([c.id]);
+				// The answer for one comes only when the reader has long gone on.
+				await tab.run('window.models = []; window.slow = true');
+				await choose(a);
+				await tab.until(`window.models.length === 1 && Boolean(window.go)`);
+				await tab.run('window.slow = false');
+				await choose(d);
+				await tab.until(shows(d.id));
+				await tab.run('window.go()');
+				await tab.run('new Promise((done) => setTimeout(done, 500))');
+				expect(await tab.run(`[${shows(d.id)}, window.models, window.most, document.querySelectorAll('canvas').length]`)).toEqual([true, [a.id, d.id], 1, 1]);
+				expect(files()).not.toContain(a.id);
+				expect(tab.complaints).toEqual([]);
+				await tab.close();
+			});
 		it('the next thing comes with its colours closed', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items', size);
 			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;

@@ -73,7 +73,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const before = files();
 		expect(before).toBe(1);
 		await click(tab, part('same'));
-		expect(files()).toBeGreaterThan(before + 2);
+		// A picture still under way at the press may be taken for the new one.
+		await expect.poll(files, { timeout: 60_000 }).toBeGreaterThan(before + 2);
 		expect(await tab.run(`[${part('same')}.ariaPressed, ${part('same-note')}.hidden, ${part('same-note')}.checkVisibility()]`)).toEqual(['true', false, false]);
 		// It is seen which one is pressed.
 		expect(await tab.run(`getComputedStyle(${part('same')}).boxShadow`)).not.toBe('none');

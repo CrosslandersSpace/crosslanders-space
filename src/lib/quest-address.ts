@@ -1,4 +1,3 @@
-import { EDGE_KINDS, type QuestEdge } from './contracts/quest-relations.ts';
 import { OBJECTIVE_KINDS, QUEST_KINDS, type Objective, type WebQuest } from './contracts/web.ts';
 import { readText } from './search-address.ts';
 
@@ -78,20 +77,3 @@ export const readOpeningsPlace = (params: URLSearchParams) => {
 	const opens = params.get('opens');
 	return opens === null ? undefined : opens === 'all' || null;
 };
-
-/** The start of the map: the choice of a group. */
-export const ALL_GROUPS = 'groups';
-/** `quest` null: no group is chosen. */
-export type MapPlace = { quest: string | null; only: QuestEdge['kind'] | null; ignored: boolean };
-
-/** undefined: the address does not ask for the map. null: there cannot be such a place. */
-export function readMapPlace(params: URLSearchParams): MapPlace | null | undefined {
-	const map = params.get('map');
-	if (map === null) return undefined;
-	if (map !== ALL_GROUPS && !ID.test(map)) return null;
-	const wanted = params.get('only') || null;
-	const only = EDGE_KINDS.find((k) => k === wanted) ?? null;
-	return { quest: map === ALL_GROUPS ? null : map, only, ignored: only !== wanted };
-}
-export const mapQuery = (quest: string | null, only: MapPlace['only'] = null) =>
-	`?map=${quest ?? ALL_GROUPS}${only ? `&only=${only}` : ''}`;

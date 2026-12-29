@@ -15,15 +15,7 @@ export const periodsEn = {
 		used_up: (period: string) => `is used up ${period}`,
 		day_changes: (period: string) => `changes with the date (${period})`
 	},
-	note: 'A text of the game says so. When exactly it starts anew is not confirmed.',
-	/** Behind words about days. */
-	ends: {
-		quest: 'In the game files this objective ends when this quest is finished, not with a date:',
-		unlock: 'In the game files this objective ends when something is unlocked, not with a date.',
-		listedBy: 'Quests that list it:',
-		other: 'In the game files no date ends this objective.'
-	},
-	flag: 'The game files mark this quest with a setting that only quests with such words have. That it is about days is inferred.'
+	note: 'A text of the game says so. When exactly it starts anew is not confirmed.'
 };
 export const periodsJa: typeof periodsEn = {
 	about: {
@@ -41,12 +33,5 @@ export const periodsJa: typeof periodsEn = {
 		used_up: (period) => `使い切り(${period})`,
 		day_changes: (period) => `日付とともに変わる(${period})`
 	},
-	note: 'ゲーム内の文章にある内容です。いつ切り替わるかは未確認です。',
-	ends: {
-		quest: 'ゲームデータでは、この目標は日付ではなく、次のクエストの完了で終わります:',
-		unlock: 'ゲームデータでは、この目標は日付ではなく、あるものの解放で終わります。',
-		listedBy: 'それを挙げているクエスト:',
-		other: 'ゲームデータでは、この目標は日付では終わりません。'
-	},
-	flag: 'ゲームデータでは、このような文言があるクエストだけに付く設定が、このクエストにも付いています。日に関する設定だという点は推定です。'
+	note: 'ゲーム内の文章にある内容です。いつ切り替わるかは未確認です。'
 };

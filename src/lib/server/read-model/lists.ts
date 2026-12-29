@@ -1,6 +1,6 @@
 import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { isStandIn } from '../../item-facts.ts';
-import { connectionsOf, edgesOf, isQuestLink, linkedQuest } from '../../contracts/quest-relations.ts';
+import { connectionsOf, linkedQuest } from '../../contracts/quest-relations.ts';
 import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
 import {
@@ -206,6 +206,12 @@ export function cutItem({ acquisition, uses, ...rest }: WebItem, window: Window)
 		uses: cuts('use', uses, (u) => u.use)
 	};
 }
+/** The same of an item whose lists are cut already, but have everything in them. */
+export function cutDetail({ acquisition, uses, backlinks, ...rest }: ItemDetail, window: Window): ItemDetail {
+	const cuts = <Lists extends Record<string, Cut<unknown>>>(prefix: string, lists: Lists) =>
+		Object.fromEntries(Object.entries(lists).map(([kind, { rows }]) => [kind, cut(rows, `${prefix}-${kind}`, window)])) as Lists;
+	return { ...rest, acquisition: cuts('get', acquisition), uses: cuts('use', uses), ...(backlinks && { backlinks: cuts('in', backlinks) }) };
+}
 export function cutQuest({ objectives, ...rest }: WebQuest, window: Window): QuestDetail {
 	return {
 		type: 'quest',
@@ -268,7 +274,6 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		goals.push({ ...goal, matches: matches && paging && { key, kind: 'goal', ...matches, paging } });
 	}
 	if (!known) return null;
-	const own = linkedQuest(rest);
 	const { type, id, questKind, giver, acceptCondition, repeatRule, errandGroup, speakers, guideSteps, calendarGuidance, rewards, withheld } = rest;
 	const { recipeUnlocks, opens, acceptCandidate, repeatWords, refreshWords, memberGate, specialActivity, seenInGame, statedPeriods } = rest;
 	return {
@@ -288,8 +293,7 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 		...(guideSteps !== undefined && { guideSteps }),
 		...(calendarGuidance !== undefined && { calendarGuidance }),
 		...(withheld && { withheld }),
-		connections: connectionsOf(own),
-		onMap: (own !== null && edgesOf([own]).length > 0) || found.backlinks.some((b) => isQuestLink(b.kind)),
+		connections: connectionsOf(linkedQuest(rest)),
 		backlinks: found.backlinks,
 		shops: found.shops
 	};

@@ -186,7 +186,7 @@ describe('a caller who has to wait', () => {
 			expect(got.headers.get('etag'), address).toBeNull();
 			return got;
 		};
-		const GUIDE = '/en/guide/start?place=village';
+		const GUIDE = '/en/guide/start?ask=friendship';
 		await publish(place, 'kept-one', invented(1, 'Kept sentence', ['ja', 'en']));
 		const shown = await open(GUIDE);
 		expect([shown.status, shown.html.includes('Kept sentence')]).toEqual([200, true]);

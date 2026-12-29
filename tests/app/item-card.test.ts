@@ -29,9 +29,10 @@ const with2 = (...acquisition: Acquisition[]): Reader =>
 		(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem).acquisition = acquisition;
 	});
 /** An item of which nothing else is said: what the game says of item 2 takes places of its own. */
-const only900 = (...acquisition: Acquisition[]): Reader =>
+const only900 = (...acquisition: Acquisition[]) => only({}, ...acquisition);
+const only = (more: Partial<WebItem>, ...acquisition: Acquisition[]): Reader =>
 	changed((copy) => {
-		const item = { ...(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem), id: '900', acquisition };
+		const item = { ...(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem), id: '900', acquisition, ...more };
 		delete (item as Partial<WebItem>).systems;
 		copy.entities.push(item);
 	});
@@ -83,6 +84,30 @@ describe('the list alone', () => {
 	it('keeps no room where nothing is found', async () => {
 		const { body } = await openPage('/en/items?q=nothing-has-this-name');
 		expect(elements(body, 'div').some((d) => d.attributes['data-later'] !== undefined)).toBe(false);
+	});
+});
+
+describe('what a quest or an article names', () => {
+	it('is a picture and a number among what one gets, and small before its name inside a sentence', async () => {
+		const quest = await openPage('/en/guide/tasks/4', sampleReader, sampleArticleSource, pictured);
+		const all = mentions(quest.body);
+		const reward = all.find((a) => a.parent?.attributes.class?.split(' ').includes('things'))!;
+		expect([elements(reward, 'img').length, flat(reward).endsWith('×1')]).toEqual([1, true]);
+		// What is to be done names a thing within a line.
+		expect(all.some((a) => a.attributes.class?.split(' ').includes('inline') && elements(a, 'img').length === 1)).toBe(true);
+		const read = await openPage('/en/guide/start?ask=friendship', sampleReader, sampleArticleSource, pictured);
+		const word = mentions(read.body)[0]!;
+		expect(word.attributes).toMatchObject({ 'data-mention': '/en/card/1' });
+		expect([elements(word, 'img').length, elements(word, 'span').some((s) => s.attributes.class?.includes('name'))]).toEqual([1, false]);
+		// What a thing is made of stands there as on its own screen.
+		expect(mentions(read.body).some((a) => a.parent?.attributes.class?.split(' ').includes('things'))).toBe(true);
+	});
+	it('is its name alone where there is no picture, and still a link', async () => {
+		const { body } = await openPage('/en/guide/tasks/4');
+		const [one] = mentions(body);
+		expect(one!.attributes.href).toMatch(/^\/en\/items\//);
+		expect(flat(one!)).not.toBe('');
+		expect(mentions(body).flatMap((a) => elements(a, 'img'))).toEqual([]);
 	});
 });
 
@@ -149,6 +174,24 @@ describe('the small card', () => {
 		const words = flat(small);
 		expect(words.indexOf(m.item.holder.bundle)).toBeGreaterThan(words.indexOf(m.screen.manyQuests(9)));
 		expect(elements(small, 'dt')).toHaveLength(3);
+	});
+	it('says first what one does for it, and of rewards that nothing names never that they are rewards', async () => {
+		const open = way({ method: 'reward_table', viaKind: 'reward_table', via: { state: 'unresolved' }, costs: null });
+		const made = way({ method: 'craft', viaKind: 'recipe', costs: [cost('1', 20)] });
+		const doing = (...ways: Acquisition[]) => only({ gathering: 'fish' }, ...ways);
+		const said = m.screen.onlyKind(m.screen.gathering.fish);
+		for (const reader of [doing(open), doing(made, open)]) {
+			const small = flat(await card('900', reader));
+			expect(small).toContain(said);
+			expect(small).not.toContain(m.method.reward_table);
+			const { body } = await openPage('/en/items/900', reader);
+			const first = elements(pane(body, 'facts')!, 'dl')[0]!;
+			expect(flat(elements(first, 'dd')[0]!)).toBe(said);
+			expect(elements(first, 'dt').map(flat)).not.toContain(m.method.reward_table);
+		}
+		const unknown = flat(await card('900', only({ openedBy: undefined }, open)));
+		expect(unknown).toContain(m.screen.whereOpen);
+		expect(unknown).not.toContain(m.method.reward_table);
 	});
 	it('is not there for what is no item', async () => {
 		await expect(card('4')).rejects.toMatchObject({ status: 404 });

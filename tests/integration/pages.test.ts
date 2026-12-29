@@ -13,7 +13,6 @@ import type {
 	WebQuest
 } from '../../src/lib/contracts/web.ts';
 import { readFilter, WAYS, type FilteredList, type Way } from '../../src/lib/filters.ts';
-import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import { ALL_QUESTS, LINK_CHOICES, QUEST_WAYS, UNLOCK_CHOICES } from '../../src/lib/quest-address.ts';
 import { readConditions, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
@@ -24,7 +23,7 @@ import { BETWEEN_WORDS } from '../../src/lib/server/read-model/search.ts';
 import { RELATIONS, type Held } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
-import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_SUBJECTS, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import { seenIn } from '../../src/lib/server/editorial/show.ts';
 import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readQuestions } from '../../src/lib/server/editorial/questions.ts';
@@ -33,7 +32,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
 import { readSongs } from '../../src/lib/server/read-model/songs.ts';
-import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
+import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
@@ -296,11 +295,6 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					if (!(await both(`${JSON.stringify(c)} ${locale} ${n}`, (s) => readQuests(s, read, locale, n)))) break;
 					pages++;
 				}
-			for (const quest of [null, ...quests.slice(0, 8), '999999'])
-				for (const only of [null, ...EDGE_KINDS]) {
-					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
-					expect(map === null).toBe(quest === '999999' || withdrawn.some((s) => !s.field && s.ref.type === 'quest' && s.ref.id === quest));
-				}
 			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
 			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);
 			const songs = await both(`songs ${locale}`, (s) => readSongs(s, '', locale));
@@ -311,8 +305,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const article = structuredClone(sampleArticles[0]!);
 			article.words[0]!.texts['sample-garden-first'] = named.map((term) => ({ term }));
 			article.words = article.words.slice(0, 1);
-			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
-			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
+			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, locale, { ask: 'friendship', show: null }));
+			expect(JSON.stringify(shown.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: 'sample-tale', step, story: null }, locale));
 			for (const quest of [...projection.dialogues.map((d) => d.quest), '999999']) {
@@ -340,7 +334,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story: null }, locale));
 			for (const story of ['main', ...people, '999999']) await both(`story ${story} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story }, locale));
 			await both(`questions ${locale}`, (s) => readQuestions(sampleArticleSource, s, locale));
-			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
+			for (const ask of [null, ...GUIDE_SUBJECTS]) await both(`guide ${ask} ${locale}`, (s) => readGuide(sampleArticleSource, s, locale, { ask, show: null }));
 		}
 	});
 	await reader.close();
@@ -656,7 +650,7 @@ describe('one page', () => {
 				return await reader.read(async (source) => ({
 					page: await readPage(source, viewById('G03'), '82', 'en'),
 					other: await readPage(source, viewById('G03'), '86', 'en'),
-					guide: JSON.stringify(await readGuide(sampleArticleSource, source, 'village', 'en'))
+					guide: JSON.stringify(await readGuide(sampleArticleSource, source, 'en', { ask: 'friendship', show: null }))
 				}));
 			} finally {
 				await reader.close();

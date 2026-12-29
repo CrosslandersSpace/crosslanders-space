@@ -11,7 +11,9 @@ import { changed, openPage } from '../fixtures/pages.ts';
 type Reader = Parameters<typeof openPage>[1];
 const main = async (path: string, reader?: Reader) => {
 	const { body } = await openPage(path, reader);
-	return { text: textOf(body).replace(/\s+/g, ' '), hrefs: elements(body, 'a').map((a) => a.attributes.href), lines: elements(body, 'p', 'li').map((e) => textOf(e).replace(/\s+/g, ' ').trim()) };
+	/** What stands in the fold at the end. */
+	const end = elements(body, 'details').filter((d) => 'data-about' in d.attributes).map(textOf).join(' ').replace(/\s+/g, ' ');
+	return { end, text: textOf(body).replace(/\s+/g, ' '), hrefs: elements(body, 'a').map((a) => a.attributes.href), lines: elements(body, 'p', 'li').map((e) => textOf(e).replace(/\s+/g, ' ').trim()) };
 };
 const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(`${title}:`)) ?? '';
 /** An export from before all of these. */
@@ -254,13 +256,17 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(hrefs).toContain(`/${locale}/guide/help/18`);
 	});
 	it('a quest calls the membership a candidate', async () => {
-		const said = line((await main(`/${locale}/guide/tasks/4`)).lines, r.member);
-		for (const words of [r.memberGate.cozy_club_named, state.candidate, reason.name_of_objective_only]) expect(said).toContain(words);
+		const { lines, end } = await main(`/${locale}/guide/tasks/4`);
+		for (const words of [r.memberGate.cozy_club_named, m.about.perhaps]) expect(line(lines, r.member)).toContain(words);
+		// Why, once at the end, below what it is about.
+		for (const words of [r.member, state.candidate, reason.name_of_objective_only]) expect(end).toContain(words);
 		expect((await main(`/${locale}/guide/quests/83`)).text).not.toContain(`${r.member}:`);
 	});
 	it('a quest of a special activity names a festival only if there is one, as a candidate', async () => {
 		const [likely, open] = await Promise.all(['tasks/4', 'quests/5'].map(async (path) => line((await main(`/${locale}/guide/${path}`)).lines, r.special)));
-		for (const words of [r.specialSaid, r.likelyFestival, state.candidate, reason.festival_by_icon_dates_not_in_config]) expect(likely).toContain(words);
+		for (const words of [r.specialSaid, r.likelyFestival, m.about.perhaps]) expect(likely).toContain(words);
+		const { end } = await main(`/${locale}/guide/tasks/4`);
+		for (const words of [r.special, state.candidate, reason.festival_by_icon_dates_not_in_config]) expect(end).toContain(words);
 		expect(open).toBe(`${r.special}: ${r.specialSaid} ${reason.festival_quest_by_client_which_and_dates_not_in_config}`);
 	});
 	it('a festival lists the quests that are likely for it, and says how sure that is', async () => {

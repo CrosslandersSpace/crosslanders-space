@@ -25,9 +25,10 @@ describe('the headers of every page', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				['I01V', 'I02V', 'I04V', 'G01', 'G05', 'G14', 'C01'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'I03V' ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
+				['I01V', 'I02V', 'I03V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'G07' ? ["script-src 'self'"] : []
 			);
 		// What it finds comes without a new page, and can be an item with its model.
+		expect(rules('dialogue')).toEqual(["script-src 'self'", "connect-src 'self' blob:"]);
 		expect(rules('search')).toEqual(["script-src 'self'", "connect-src 'self' blob:"]);
 		for (const other of ['start', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});

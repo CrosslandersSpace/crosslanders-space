@@ -271,6 +271,27 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
+	it('follows the small pictures of the forms, also when one was chosen before it was there', { timeout: PATIENCE }, async () => {
+		const forms = [{ stage: 'grown', rarity: 'rare' }, { stage: 'sprout', rarity: null }, { stage: null, rarity: null }] as const;
+		const made = forms.map((_, i) => model([{ least: [-0.2, 0, -0.2], most: [0.2, 1 - i * 0.3, 0.2], material: 0, colour: 0 }], [strip([[90, 150, 80]])]));
+		const shown: Shown = { id: '2', name: 'Plant', dyes: {}, person: null, models: forms.map((form, i) => ({ path: `/invented/plant-${i}`, bytes: 1, places: [], skin: null, pattern: [], box: made[i]!.box, differs: [], withHat: null, covers: [], form })) };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(made.map(({ bytes }, i) => [`/invented/plant-${i}`, Buffer.from(bytes).toString('base64')])) };
+		const row = forms.map((_, i) => `<label><input type="radio" name="look" value="${i}"${i === 1 ? ' checked' : ''}>${i}</label>`).join('');
+		// It stands there before the script that connects it, and where the component puts its own.
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: `${answering(answers)};new MutationObserver((_, watch) => { const e = document.querySelector('[data-look-of]'); if (e) { watch.disconnect(); e.insertAdjacentHTML('afterbegin', ${JSON.stringify(`<fieldset data-looks>${row}</fieldset>`)}); e.firstChild.className = [...e.classList].find((c) => /^svelte-/.test(c)); e.classList.add('many'); } }).observe(document, { childList: true, subtree: true })` }));
+		await show(tab);
+		const form = `document.querySelector('[data-place=form]')`;
+		await tab.until(`${form}?.value === '1'`);
+		expect(await tab.run(`${form}.checkVisibility()`)).toBe(false);
+		const first = await seen(tab);
+		await tab.run(`document.querySelector('[data-looks] input[value="0"]').click()`);
+		expect(await tab.run(`${form}.value`)).toBe('0');
+		for (let tries = 0; tries < 50 && (await seen(tab)) === first; tries++);
+		expect(await seen(tab)).not.toBe(first);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('has one choice for all materials that take the same dye', { timeout: PATIENCE }, async () => {
 		const { bytes, box } = model([{ least: [-0.5, 0, 0], most: [0, 1, 0.5], material: 0, colour: 0 }, { least: [0, 0, 0], most: [0.5, 1, 0.5], material: 1, colour: 0 }], [strip([[90, 150, 80]]), strip([[90, 150, 80]])]);
 		const places = [0, 1].map((material) => ({ place: 'item' as const, material, dyes: ['7'] }));

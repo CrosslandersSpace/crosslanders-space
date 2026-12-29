@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HintText from '../../src/lib/components/HintText.svelte';
 import ObjectiveValues from '../../src/lib/components/ObjectiveValues.svelte';
-import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_SUBJECTS } from '../../src/lib/contracts/articles.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALE_NAMES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
@@ -142,24 +142,20 @@ const ADDRESSES = [
 			'/guide/quests?kind=side_quest&linked=quest',
 			'/guide/quests?kind=errand&linked=level&giver=3',
 			'/guide/quests?giver=999',
-			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
+			...[...GUIDE_SUBJECTS, 'stuck'].map((ask) => `/guide/start?ask=${ask}`),
 			'/guide/world?article=sample-tale',
 			'/guide/world?story=main',
 			'/guide/world?story=3',
 			'/guide/world?story=3&part=0',
 			'/guide/world?ask=crosslands',
 			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
-			...['next', 'path', 'more', 'places', 'open', 'beside', 'waiting', 'lists'].map((show) => `/guide/start?show=${show}`),
-			'/guide/start?ask=storm',
+			'/guide/start?show=lists',
+			'/community/questions?about=quest:81',
+			'/community/questions?about=landmark:999',
 			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
 			'/community/questions?topic=moving',
 			'/community/questions?q=nothing-has-this-name',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
-			'/guide/quests?map=groups',
-			'/guide/quests?map=83',
-			'/guide/quests?map=88',
-			'/guide/quests?map=83&only=unknown',
-			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/rights',
@@ -197,7 +193,7 @@ const LONG = [
 ];
 /** With texts in some languages only, and names in none. */
 const PATCHY = [
-	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?map=83', 'guide/quests?opens=all', 'guide/crafting'],
+	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?opens=all', 'guide/crafting'],
 	...['guide/crafting?list=resources', 'guide/tasks/4', 'guide/festivals', 'guide/economy', 'search?q=1']
 ].map((path) => `patchy /de/${path}`);
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
@@ -313,12 +309,14 @@ it('records with one name have different headings in their lists', async () => {
 	}
 });
 
-it('what a script puts into a page many times stands there once, out of the way of the browser', async () => {
+it('the things of a set have a stamp and no form of their own, so that a long page stays short', async () => {
 	const { body } = await open('/ja/items/collection');
-	const parts = elements(body, 'details').filter((d) => d.attributes['data-records'] === 'collection');
-	expect(parts.length).toBeGreaterThan(0);
-	for (const part of parts) expect(elements(part, ...FIELDS)).toEqual([]);
-	for (const part of parts) expect(elements(body, 'template').map((t) => t.attributes['data-open-level'])).toContain(part.attributes['data-level']);
+	const sets = elements(body, 'section').filter((e) => 'data-set' in e.attributes);
+	expect(sets.length).toBeGreaterThan(0);
+	expect(sets.flatMap((e) => elements(e, 'button')).filter((b) => 'data-stamp' in b.attributes).length).toBeGreaterThan(0);
+	for (const set of sets) expect(elements(set, ...FIELDS, 'template')).toEqual([]);
+	// What every one of them would repeat stands once, above them.
+	expect(elements(body, 'details').filter((d) => d.attributes['data-records'] === 'collection')).toEqual([]);
 });
 
 it('the subjects of a photo are headings on the page of a quest, and none in a list of errands', () => {
@@ -393,14 +391,14 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but those for the island, for the records of the reader, for a model, for a song and for a talk', () => {
+it('pages load no script but those for the island, for the records of the reader, for a model, for a song, for questions about a thing and for a talk', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its places until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, and the people beside a person can be found by name.
-		const own = /(RecordScript|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its places until a place is opened. Questions about a thing bring their titles when one comes to them. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, and the people beside a person can be found by name.
+		const own = /(RecordScript|CollectionScreen|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|DialogueScript|QuestionsAbout|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'CollectionScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

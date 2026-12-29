@@ -67,7 +67,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 	const at = async (tab: Tab, path: string) => {
 		await tab.open(origin + path);
 		await ready(tab);
-		await tab.run(`document.querySelectorAll('details:is([data-records="panel"], [data-records="list"])').forEach((d) => (d.open = true))`);
+		await tab.run(`document.querySelectorAll('details:is([data-records="panel"], [data-records="list"], [data-records="backup"])').forEach((d) => (d.open = true))`);
 	};
 	const click = (tab: Tab, selector: string) => tab.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
 	const focused = (tab: Tab) => tab.run<string>(`document.activeElement.id || document.activeElement.dataset.part || document.activeElement.tagName`);
@@ -335,8 +335,59 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await tab.run(`document.querySelector('#record-what').value = 'obtained:yes'`);
 		await click(tab, '[data-records="list"] [type="submit"]');
 		await says(tab, r.many.done(1));
-		expect(await tab.run(`${share}.textContent`)).toBe('Obtained: 1 of 2 (50%). Not obtained: 0, nothing noted: 1');
+		expect(await tab.run(`${share}.querySelector('.raw').textContent`)).toBe('Obtained: 1 of 2 (50%). Not obtained: 0, nothing noted: 1');
 		await says(tab, r.kept(1), 'kept');
+	}, PATIENCE);
+
+	it('are stamped on the pictures of a set with one press, and lead to the same marks in the list of all items', async () => {
+		const tab = await newTab();
+		await at(tab, '/en/items/2');
+		// The disc of a mark belongs to the marks alone, not to the pictures of the tabs.
+		expect(await tab.run(`[...document.querySelectorAll('[data-tab] .sign')].map((e) => getComputedStyle(e).backgroundColor).every((c) => c === 'rgba(0, 0, 0, 0)')`)).toBe(true);
+		expect(await tab.run(`document.querySelectorAll('[data-tab] .sign').length`)).toBeGreaterThan(1);
+		await click(tab, '#record-owned-yes');
+		await click(tab, '#record-obtained-no');
+		await says(tab, r.no.obtained, 'summary');
+		await at(tab, '/en/items/collection');
+		const stamp = (id: string) => `document.querySelector('[data-record="item:${id}"]').parentElement.querySelector('[data-stamp]')`;
+		const marks = (id: string) => tab.run<string[]>(`[...document.querySelectorAll('[data-record="item:${id}"] .sign')].map((e) => e.dataset.noted + ' ' + e.textContent)`);
+		const share = () => tab.run<string>(`document.querySelector('[data-share]').innerText.replace(/\\s+/g, ' ')`);
+		expect(await tab.run(`${stamp('1')}.ariaLabel`)).toBe(r.stamp('Sample Reed'));
+		expect(await marks('1')).toEqual([]);
+		expect(await marks('2')).toEqual([`no ${r.no.obtained}`, `yes ${r.yes.owned}`]);
+		const press = async (at: string) => {
+			const { x, y } = await tab.run<{ x: number; y: number }>(`(() => { const e = ${at}; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+			for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		};
+		const pressed = (id: string, is: boolean) => tab.until(`${stamp(id)}.ariaPressed === '${is}'`);
+		await press(stamp('1'));
+		await pressed('1', true);
+		expect(await share()).toContain(r.of(1, 2));
+		// What was no is yes now, and what else is noted stays.
+		await press(stamp('2'));
+		await pressed('2', true);
+		expect(await share()).toContain(r.of(2, 2));
+		expect(await marks('2')).toEqual([`yes ${r.yes.owned}`]);
+		// Pressed again there is nothing noted, which is not a no.
+		await press(stamp('1'));
+		await pressed('1', false);
+		expect(await notes(tab)).toEqual([{ type: 'item', id: '2', owned: true, obtained: true }]);
+		// The same with the keyboard.
+		await tab.run(`${stamp('1')}.focus()`);
+		await tab.key('Enter');
+		await pressed('1', true);
+		expect(await layout(tab)).toEqual([]);
+
+		expect(await tab.run(`[...document.querySelectorAll('[data-lead]')].filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\\s+/g, ' '))`)).toEqual([`${r.yes.owned} 1`, `${r.yes.obtained} 2`]);
+		await press(`document.querySelector('[data-lead="owned:yes"]')`);
+		await tab.until(`location.pathname === '/en/items'`);
+		await heading(tab, r.yes.owned);
+		expect(await tab.run('location.search')).toBe('');
+		expect(await shown(tab)).toHaveLength(1);
+		expect(await marks('2')).toEqual([`yes ${r.yes.obtained}`, `yes ${r.yes.owned}`]);
+		await press(`document.querySelector('[data-part="narrow-off"]')`);
+		await says(tab, n.off, 'narrow-status');
+		expect((await shown(tab)).length).toBeGreaterThan(1);
 	}, PATIENCE);
 
 	/** Many invented items, as many as the game has: 1 and 2 are those of the site. */
@@ -411,25 +462,19 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(words).not.toMatch(/you lack|missing/i);
 	}, PATIENCE);
 
-	it('I03V-T: the same two lists of one collection of the game, without asking for anything', async () => {
+	it('I03V-T: the pictures of a set of the game tell a no from what nothing is noted about, without asking for anything', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/2');
 		await click(tab, '#record-obtained-no');
 		await says(tab, r.saved);
 		await at(tab, '/en/items/collection');
-		const root = '[data-records="collection"]';
-		await click(tab, `${root} summary`);
-		await tab.until(`document.querySelector('${root} [data-part="none"] li')`);
-		expect(await rowsOf(tab, root, 'no')).toEqual(['/en/items/2|Sample Lantern']);
-		expect(await rowsOf(tab, root, 'none')).toEqual(['/en/items/1|Sample Reed']);
-		expect(await layout(tab)).toEqual([]);
-		// Noted above in the same card: the lists follow.
-		await tab.run(`document.querySelector('[data-record="item:1"] input').click()`);
-		await tab.run(`document.querySelector('#record-what').value = 'obtained:yes'`);
-		await click(tab, '[data-records="list"] [type="submit"]');
-		await says(tab, r.many.done(1));
-		expect(await rowsOf(tab, root, 'none')).toEqual([]);
-		expect(await rowsOf(tab, root, 'no')).toHaveLength(1);
+		const marks = (id: string) => tab.run<string[]>(`[...document.querySelectorAll('[data-record="item:${id}"] .sign')].map((e) => e.textContent)`);
+		expect(await marks('2')).toEqual([r.no.obtained]);
+		expect(await marks('1')).toEqual([]);
+		// Without the mouse the words are there as well.
+		expect(await tab.run(`document.querySelector('[data-record="item:2"] .sign').title`)).toBe(r.no.obtained);
+		expect(await tab.run(`getComputedStyle(document.querySelector('[data-record="item:2"] .sign')).borderRadius`)).toBe('50%');
+		expect(await tab.run(`document.querySelector('[data-share] .raw').textContent`)).toBe('Obtained: 0 of 2 (0%). Not obtained: 1, nothing noted: 1');
 		expect(tab.sent.some((s) => s.url.endsWith('/names'))).toBe(false);
 	}, PATIENCE);
 
@@ -460,9 +505,9 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await tab.run(`document.querySelector('[data-records] .links a').click()`);
 		await tab.until(`location.pathname === '/en/items/collection' && document.readyState === 'complete'`);
 		await ready(tab);
-		// The page says that the records can be lost, and leads to the backup from there.
+		// The page says that the records can be lost, and has the backup beside that.
 		expect(await tab.run(`document.querySelector('[data-records="overview"]').innerText`)).toContain(r.where);
-		expect(await tab.run(`document.querySelector(document.querySelector('[data-records="overview"] .links a').hash).checkVisibility()`)).toBe(true);
+		expect(await tab.run(`document.querySelector('#backup').checkVisibility()`)).toBe(true);
 		await tab.run(`{ const make = URL.createObjectURL; URL.createObjectURL = (blob) => { blob.text().then((t) => (window.made = t)); return make.call(URL, blob); }; HTMLAnchorElement.prototype.click = function () {}; }`);
 		await click(tab, '[data-part="save"]');
 		await tab.until('window.made');

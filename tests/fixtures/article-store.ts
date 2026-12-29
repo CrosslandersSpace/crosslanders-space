@@ -76,10 +76,10 @@ export const PLACES: [string, () => Promise<Place>][] = [
 
 const words = (locale: Locale, text: string): StoredWords => ({ locale, title: `Title ${text}`, titles: {}, texts: { 'kept-summary': [text] } });
 /** An invented article of the beginner guide with one sentence, which is the given one with its language. */
-export function invented(revision: number, sentence: string, locales: Locale[] = ['ja'], place: GuideArticle['place'] = 'village'): StoredRevision {
+export function invented(revision: number, sentence: string, locales: Locale[] = ['ja'], subject: GuideArticle['subject'] = 'friendship'): StoredRevision {
 	return {
 		revision,
-		structure: { view: 'G01', place, summary: { id: 'kept-summary', kind: 'text', confirmed: true, rests: [] }, sections: [] },
+		structure: { view: 'G01', subject, summary: { id: 'kept-summary', kind: 'text', confirmed: true, rests: [] }, sections: [] },
 		words: locales.map((l) => words(l, `${sentence} (${l})`))
 	};
 }

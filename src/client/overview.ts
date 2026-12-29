@@ -3,6 +3,7 @@ import { answersOf, chosenOf, thingsOf, thingsWith, type Answers, type Choice, t
 import { byName, fillCategories } from './choices.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, problemOf, say, shareWords, shownIn, takeBack, wordsOf, type Own } from './page.ts';
+import { leadTo } from './narrow.ts';
 import { connectPaged } from './paged.ts';
 
 const AXES: RecordAxis[] = ['obtained', 'owned', 'unlocked', 'learned'];
@@ -89,8 +90,16 @@ export function connectOverview(root: HTMLElement, own: Own) {
 	find(root, 'choice').addEventListener('submit', (event) => event.preventDefault());
 	find(root, 'choice').addEventListener('change', () => draw(true));
 	undo.addEventListener('click', () => takeBack(own, back, undo, status, paged.found));
+	const leads = [...root.querySelectorAll<HTMLAnchorElement>('[data-lead]')];
+	for (const lead of leads) lead.addEventListener('click', () => leadTo(lead.dataset.lead!));
 	onShow((now) => {
 		find(root, 'kept').textContent = m.kept(now.length);
+		for (const lead of leads) {
+			const [axis, answer] = lead.dataset.lead!.split(':') as [RecordAxis, 'yes' | 'no'];
+			const count = now.filter((r) => r.type === 'item' && r[axis] === (answer === 'yes')).length;
+			lead.hidden = count === 0;
+			lead.querySelector('b')!.textContent = String(count);
+		}
 		draw();
 	});
 }

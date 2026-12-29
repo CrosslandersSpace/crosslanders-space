@@ -23,7 +23,7 @@ const tomorrow = state(2, 'b', change);
 
 /** An article about a thing that no package has. */
 const article: GuideArticle = {
-	id: 'invented', view: 'G01', place: 'village', revision: 1, sections: [],
+	id: 'invented', view: 'G01', subject: 'friendship', revision: 1, sections: [],
 	summary: { id: 'invented-summary', kind: 'text', confirmed: true, rests: [{ fact: { about: { type: 'item', id: '999' }, field: 'item.acquisition' }, seen: 'x' }] },
 	words: [{ locale: 'ja', revision: 1, approval: 'draft', title: 'x', titles: {}, texts: { 'invented-summary': ['x'] } }]
 };

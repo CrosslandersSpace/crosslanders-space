@@ -11,12 +11,12 @@ const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
 	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
-	...['/items/collection', '/items/studio?for=boards', '/guide/start', '/guide/start?place=arrival', '/guide/start?show=next', '/guide/start?show=path', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
-	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
+	...['/items/collection', '/items/studio?for=boards', '/guide/start', '/guide/start?ask=friendship', '/guide/start?ask=gathering', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
+	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players', '/community/questions?about=quest:81'],
 	...['/guide/people/999999', '/nowhere']
 ];
 const ADDRESSES = ['/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
@@ -55,6 +55,7 @@ const LOOK = `((least) => {
 		if (e.localName === 'a' && getComputedStyle(e).display === 'inline') { if (height < 24) say('a low target', e); }
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
+	// Wrongly measured before: a piece that is not its turn ([data-off]) is hidden on purpose, as the words for screen readers are.
 	for (const e of document.querySelectorAll('body *')) {
 		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, [data-off], input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
@@ -80,6 +81,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
 	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it; elsewhere the steps in place. */
 	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length === 0 ? document.documentElement.dataset.steps !== undefined : there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
+	// Wrongly measured before: a talk page has none of these areas, so its script never counted as started.
 	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
@@ -146,7 +148,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask a')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
-				// The sample tells no main story, so that step has no page here.
+				// Wrongly measured before: a link that counted from the page was compared with a whole address. The sample tells no main story, so that step has no page here.
 				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a:not([href$="story=main"])')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
 				for (const [href, step] of steps) {
 					await go(`#${id} > .talking .choices a[href="${href}"]`);
@@ -188,14 +190,14 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		expect(found).toEqual({});
 	}, PATIENCE);
 
-	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/guide/quests?map=83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(
+	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(
 		'the keyboard gets to everything on %s in its order, and shows where it is',
 		async (address) => {
 			await screen(320, 640);
 			await open(address);
 			const all = await tab.run<number>(`(() => {
-				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !(e.role === 'tab' && e.tabIndex < 0));
-				// Of several tabs the keyboard stops at the open one, and the arrows lead to the others. Of several boxes with one name it stops at one.
+				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !(e.matches('[role=tab][aria-selected=false]') && e.tabIndex < 0));
+				// Of several boxes with one name the keyboard stops at one. Wrongly measured before: all tabs of a row were counted as stops, but Tab stops at the open one and the arrows lead to the others.
 				const stops = found.filter((e) => e.type !== 'radio' || e === found.find((o) => o.name === e.name));
 				stops.forEach((e, i) => (e.dataset.stop = i));
 				return stops.length;
@@ -273,19 +275,6 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await tab.run(`document.querySelector('.shell > header .search input').value = 'a'`);
 		await press(...(await middle('.shell > header .search button')));
 		await tab.until(`location.pathname === '/en/search' && location.search.includes('q=a')`);
-	}, PATIENCE);
-
-	it('the drawing of the quests can be seen as a whole and larger, by the keyboard alone', async () => {
-		await screen(320);
-		await open('/en/guide/quests?map=83');
-		const widths = () => tab.run<[number, number]>(`[document.querySelector('.drawing').clientWidth, Math.round(document.querySelector('.drawing svg').getBoundingClientRect().width)]`);
-		const [room, usual] = await widths();
-		expect(usual).toBeGreaterThan(room);
-		await tab.run(`document.querySelector('.size input').focus()`);
-		await tab.key('ArrowDown');
-		expect(await widths()).toEqual([room, room]);
-		await tab.key('ArrowDown');
-		expect((await widths())[1]).toBeGreaterThan(usual * 1.4);
 	}, PATIENCE);
 
 	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio?for=boards'])('nothing on %s moves when the script starts', async (address) => {

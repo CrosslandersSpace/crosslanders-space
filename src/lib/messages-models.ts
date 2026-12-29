@@ -13,6 +13,8 @@ export const modelsEn = {
 	ready: 'The 3D view is there.',
 	/** For who does not see it. */
 	picture: (name: string) => `3D model: ${name}`,
+	/** A dye is shown on some thing. */
+	shownOn: (name: string) => `Shown on: ${name}`,
 	how: 'Drag sideways to turn. Two fingers, or the wheel after a click on the picture, bring it closer. With the keyboard: arrow keys, + and −, 0 for the beginning.',
 	controls: 'View',
 	left: 'Turn left',
@@ -62,7 +64,7 @@ export const modelsEn = {
 	/** 0 stands for its number. */
 	formNumber: 'Form 0',
 	stages: { sprout: 'Sprout', young: 'Young', growing: 'Growing', grown: 'Grown', young_dry: 'Young, dry', dry: 'Dry' } satisfies Record<NonNullable<Form['stage']>, string>,
-	rarities: { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic' } satisfies Record<NonNullable<Form['rarity']>, string>,
+	rarities: { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', mythic: 'Mythic', lunker: 'Lunker' } satisfies Record<NonNullable<Form['rarity']>, string>,
 	differs: {
 		surface_marks: 'marks on the surface',
 		pattern: 'patterns',
@@ -113,6 +115,7 @@ export const modelsJa: ModelMessages = {
 	failed: '3Dで表示できませんでした。もう一度ボタンを押してみてください。',
 	ready: '3Dで表示しました。',
 	picture: (name) => `3Dモデル: ${name}`,
+	shownOn: (name) => `${name}を染めた例`,
 	how: '横になぞると回ります。2本の指、または画像をクリックした後のホイールで拡大・縮小します。キーボードでは矢印キー、＋と−、0で最初の向きに戻ります。',
 	controls: '見え方',
 	left: '左へ回す',
@@ -158,7 +161,7 @@ export const modelsJa: ModelMessages = {
 	form: '形',
 	formNumber: '形0',
 	stages: { sprout: '芽', young: '若い株', growing: '成長中', grown: '成長後', young_dry: '若い株（乾いた状態）', dry: '乾いた状態' },
-	rarities: { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legendary: 'レジェンダリー', mythic: 'ミシック' },
+	rarities: { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', epic: 'エピック', legendary: 'レジェンダリー', mythic: 'ミシック', lunker: '大物' },
 	differs: {
 		surface_marks: '表面の筆跡のような模様',
 		pattern: '柄',

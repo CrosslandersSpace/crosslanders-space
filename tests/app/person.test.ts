@@ -1,6 +1,7 @@
 /** The screen of a person: what each level of the friendship brings, and what is not known of it. */
 import { describe, expect, it } from 'vitest';
-import type { Slot, WebCharacter, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { Gate } from '../../src/lib/contracts/openings.ts';
+import type { Slot, WebCharacter, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
@@ -133,6 +134,30 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('no row of a level is there without anything to read in it', async () => {
 		const { levels } = await open(friends());
 		for (const level of levels) for (const cell of elements(level, 'dd')) expect(words(cell)).not.toBe('');
+	});
+	it('a thing that asks for a level itself stands at that level, apart from what the level gives, and only if nothing else is asked', async () => {
+		const at = { opener: { target: { state: 'resolved', ref: { type: 'progression', id: '8' } }, level: 2 }, state: 'candidate' } as const;
+		const gated = (by: Gate['by'], more: Partial<Gate> = {}) =>
+			changed((copy) => {
+				const item = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
+				item.openedBy = [{ state: 'candidate', value: { what: 'use', by, ...more }, reasons: [] }];
+				for (const e of copy.entities) if (e.type === 'progression' && e.id === '8') Object.assign(e.levels[1]!, { rewards: null, unlocks: [] });
+			});
+		const shown = async (reader: ReturnType<typeof changed>) => {
+			const { body, levels, cell } = await open(reader);
+			const unlocks = levels[0] && cell(levels[0], 'unlocks');
+			return { paths: unlocks ? elements(unlocks, 'a').map((l) => l.attributes.href) : [], given: levels[0] && cell(levels[0], 'given'), said: words(elements(body, 'details').find((e) => 'data-about' in e.attributes)!).includes(p.usable) };
+		};
+		expect(await shown(gated([at]))).toEqual({ paths: [`/${locale}/items/1`], given: undefined, said: true });
+		const none = { paths: [], given: undefined, said: false };
+		expect(await shown(gated([at, { ...at, opener: { ...at.opener, level: 1 } }]))).toEqual(none);
+		expect(await shown(gated([at], { needs: { item: to('item', '2') } }))).toEqual(none);
+	});
+	it('leads to the questions about this person once, and promises no answer', async () => {
+		const { body } = await open();
+		const parts = elements(body, 'section').filter((e) => 'data-questions-about' in e.attributes);
+		expect(parts).toHaveLength(1);
+		expect(elements(parts[0]!, 'a').map((a) => [a.attributes.href, words(a)])).toEqual([[`/${locale}/community/questions?about=character:3`, m.talk.questions.aboutPerson]]);
 	});
 	it('the list of people begins with an open field for a name', async () => {
 		const { body } = await openPage(`/${locale}/guide/people`);

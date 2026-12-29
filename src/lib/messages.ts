@@ -11,7 +11,6 @@ import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
-import { firstStepsEn, firstStepsJa } from './messages-first-steps.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
@@ -94,7 +93,6 @@ const en = {
 	listed: listedEn,
 	openings: openingsEn,
 	talk: talkEn,
-	firstSteps: firstStepsEn,
 	stories: storiesEn,
 	songs: songsEn,
 	questions: questionsEn,
@@ -239,7 +237,6 @@ const en = {
 	collections: 'Collections in the game',
 	/** Words of this site: the export has only codes. */
 	collection: {
-		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
 		group: 'Group',
 		category: 'Category',
 		grant: 'When the rewards here are given is not confirmed.'
@@ -265,10 +262,10 @@ const en = {
 	backlinks: {
 		quest: 'In the objectives of these quests',
 		speaker: peopleEn.speaksIn,
-		completion: questsEn.relation.completion_requires.from,
-		guide_step: questsEn.relation.guide_step.from,
-		narrative_transition: questsEn.relation.narrative_transition.to,
-		unknown_relation: questsEn.relation.unknown.to,
+		completion: 'These need this quest to be completed',
+		guide_step: 'The guidance of these quests points here',
+		narrative_transition: 'The story leads here from',
+		unknown_relation: 'Named by these, in a way that is not confirmed',
 		recipe: 'Material in these recipes',
 		building: 'Material for these buildings',
 		default_dye: 'Items that have this dye at first',
@@ -504,7 +501,6 @@ const ja: Messages = {
 	listed: listedJa,
 	openings: openingsJa,
 	talk: talkJa,
-	firstSteps: firstStepsJa,
 	stories: storiesJa,
 	songs: songsJa,
 	questions: questionsJa,
@@ -637,7 +633,6 @@ const ja: Messages = {
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
 	collection: {
-		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
 		group: 'グループ',
 		category: 'カテゴリ',
 		grant: 'ここに示す報酬を受け取れる条件は未確認です。'
@@ -659,10 +654,10 @@ const ja: Messages = {
 	backlinks: {
 		quest: '目標に出てくるクエスト',
 		speaker: peopleJa.speaksIn,
-		completion: questsJa.relation.completion_requires.from,
-		guide_step: questsJa.relation.guide_step.from,
-		narrative_transition: questsJa.relation.narrative_transition.to,
-		unknown_relation: questsJa.relation.unknown.to,
+		completion: '完了するために、このクエストの完了が必要なクエスト',
+		guide_step: '案内でこのクエストを指しているクエスト',
+		narrative_transition: '物語がここへ続くクエスト',
+		unknown_relation: 'このクエストを挙げているクエスト(つながりの種類は未確認)',
 		recipe: '材料に使うレシピ',
 		building: '材料に使う建築物',
 		default_dye: '初期の染料として設定されているアイテム',

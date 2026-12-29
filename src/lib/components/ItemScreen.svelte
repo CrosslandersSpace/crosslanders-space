@@ -11,7 +11,7 @@
 	import { pageContext, type PageContext } from '../page-context.ts';
 	import { axesFor } from '../records/model.ts';
 	import { searchQuery, SONGS } from '../search-address.ts';
-	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
+	import type { Look, ModelFacts, Picture } from '../server/assets/shown.ts';
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
@@ -44,9 +44,11 @@
 		itemPage,
 		heading,
 		picture = null,
+		looks = [],
 		small = {},
 		faces = {},
 		model = null,
+		shownOn = null,
 		hearable = null,
 		allHearable = [],
 		songsSample = false,
@@ -64,10 +66,13 @@
 		itemPage: PageContext;
 		heading: Snippet;
 		picture?: Picture | null;
+		looks?: Look[];
 		small?: Record<string, Picture>;
 		/** Of the people from whom it comes. */
 		faces?: Record<string, Picture>;
 		model?: ModelFacts | null;
+		/** Of a dye: the name of the thing that its model is of. */
+		shownOn?: string | null;
 		hearable?: Hearable | null;
 		/** The numbers of the songs that can be heard, for their list. */
 		allHearable?: string[];
@@ -120,7 +125,7 @@
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
 		<!-- What stands in a home and plays has its look in the place of the thing. -->
-		{#snippet tune()}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/snippet}
+		{#snippet tune()}<div class="player beside"><SongPlayer {item} low hearable={hearable !== null} page={itemPage} /></div>{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
@@ -136,7 +141,7 @@
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song && !model}<div class="player"><SongPlayer {item} hearable={hearable !== null} {picture} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} {shownOn} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
@@ -171,16 +176,18 @@
 		cursor: pointer;
 	}
 	.player {
+		display: grid;
+		align-content: safe center;
 		height: 100%;
-		overflow-y: auto;
-		padding: 0.25rem 1rem 1rem;
+		padding: 0.25rem 1rem;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.beside {
+		display: block;
 		height: auto;
-		padding-inline: 0;
+		padding: 0;
 		box-shadow: none;
 	}
 	/* An empty card, where the first one will lie. */
