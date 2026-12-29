@@ -38,6 +38,17 @@ function connect(place: HTMLElement, wait: number): void {
 		tell(part('status'), place.dataset.loading, true);
 		openViewer(place);
 	});
+	// The grades and stages stand as pictures below it: the model follows them.
+	const looks = place.closest('[data-look-of]')?.querySelector<HTMLElement>('[data-looks]');
+	const follow = () => {
+		const [form, chosen] = [place.querySelector<HTMLSelectElement>('[data-place="form"]'), looks?.querySelector<HTMLInputElement>(':checked')?.value];
+		if (!form || !chosen || form.value === chosen) return;
+		form.value = chosen;
+		form.dispatchEvent(new Event('change'));
+	};
+	looks?.addEventListener('change', follow);
+	// It says that it is there just before it makes its choices.
+	place.addEventListener('model-look', () => setTimeout(follow));
 	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.
 	if (place.closest('[data-look-of]') && place.checkVisibility() && !sparing()) {
 		if (wait === 0) return open.click();

@@ -21,11 +21,33 @@ function mark(): void {
 	}
 	for (const slot of document.querySelectorAll<HTMLElement>(SLOT)) slot.hidden = !now || !slot.contains(now);
 }
+/** What one sets while it plays: beside the player as the rest behind its mark, and on the card of its own song among the details of that. */
+const FINE = '[data-fine]';
+const fineOf = (now: HTMLElement | null) => now?.querySelector<HTMLDetailsElement>(FINE) ?? document.querySelector<HTMLDetailsElement>(FINE);
+function placeFine(now: HTMLElement, leaving: Element[] | null): void {
+	// The script of the player takes hold of all its parts first.
+	if (!('playing' in now.dataset)) return;
+	const fine = fineOf(now);
+	if (!fine) return;
+	const own = 'own' in now.dataset ? [...document.querySelectorAll<HTMLElement>('[data-player-fine]')].find((p) => p.dataset['playerFine'] === now.dataset['song'] && !leaving?.some((l) => l.contains(p))) : undefined;
+	const to = own ?? part('player', now);
+	if (fine.parentElement !== to) {
+		const before = fine.parentElement!;
+		to.append(fine);
+		fine.open = own !== undefined;
+		if (before.matches('[data-player-fine]')) before.hidden = true;
+	}
+	if (own) own.hidden = false;
+}
 /** The song is silent, and its player gone. */
 function closeSong(): void {
 	const now = playerNow();
 	if (!now) return;
 	now.dispatchEvent(new CustomEvent('song-close'));
+	const fine = fineOf(now);
+	const place = fine?.closest<HTMLElement>('[data-player-fine]');
+	fine?.remove();
+	if (place) place.hidden = true;
 	now.remove();
 	mark();
 }
@@ -48,6 +70,7 @@ function settle(leaving: Element[] | null = null): void {
 		slot.replaceChildren(now);
 		held?.focus({ preventScroll: true });
 	}
+	placeFine(now, leaving);
 	mark();
 }
 
@@ -111,7 +134,11 @@ export function listenToSongs(): void {
 			const button = (event.target as Element).closest<HTMLButtonElement>('button[data-hear]');
 			if (button) hear(button);
 		});
-		document.addEventListener('song-state', mark);
+		document.addEventListener('song-state', () => {
+			const now = playerNow();
+			if (now) placeFine(now, null);
+			mark();
+		});
 		document.addEventListener('input', (event) => {
 			const list = fieldOf(event.target as Element);
 			if (list) narrow(list, event.target as HTMLInputElement);
@@ -129,7 +156,8 @@ export function listenToSongs(): void {
 		);
 		document.addEventListener('screen-out', (event) => {
 			const leaving = (event as CustomEvent<Element[]>).detail;
-			if (leaving.some((l) => l.contains(playerNow()))) settle(leaving);
+			const now = playerNow();
+			if (now && leaving.some((l) => l.contains(now) || l.contains(fineOf(now)))) settle(leaving);
 		});
 		document.addEventListener('screen-in', showSongs);
 		// On the front page the place can be closed with all that lies in it.

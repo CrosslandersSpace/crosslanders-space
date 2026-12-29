@@ -2,19 +2,40 @@
 	import type { ItemKind } from '../contracts/web.ts';
 	import type { ItemSystems } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
-	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
+	import type { Look, ModelFacts, Picture } from '../server/assets/shown.ts';
 	import dyes from '../../client/dyes.ts?worker&url';
 	import ItemIcon from './ItemIcon.svelte';
 	import ModelView from './ModelView.svelte';
 
-	/** The thing itself, large, standing in the place: its picture at once, and over it the model as soon as the device has drawn it. */
-	let { id, kind, picture, model, shownOn = null, systems, page }: { id: string; kind: ItemKind; picture: Picture | null; model: ModelFacts | null; shownOn?: string | null; systems?: ItemSystems; page: PageContext } = $props();
+	/**
+	 * The thing itself, large, standing in the place: its picture at once, and over it the model as soon as the device has drawn it.
+	 * `looks`: its grades and stages. Each is a small picture that brings its large one, also without a script.
+	 */
+	let { id, kind, picture, looks = [], model, shownOn = null, systems, page }: { id: string; kind: ItemKind; picture: Picture | null; looks?: Look[]; model: ModelFacts | null; shownOn?: string | null; systems?: ItemSystems; page: PageContext } = $props();
+	const t = $derived(page.m.models);
+	const nameOf = ({ stage, rarity, number }: Look) => [stage && t.stages[stage], rarity && t.rarities[rarity]].filter(Boolean).join(' · ') || t.formNumber.replace('0', String(number));
+	const first = $derived(looks.find((l) => l.usual) ?? looks[0]);
 </script>
 
 <svelte:head>{#if model}<script type="module" src={dyes}></script>{/if}</svelte:head>
-<div class="look" data-look-of={id}>
+<div class={['look', { many: looks.length > 0 }]} data-look-of={id}>
 	<!-- The name stands beside it. -->
-	{#if picture}<img class="still" src={picture.path} width={picture.width} height={picture.height} alt="" fetchpriority="high" />{:else if !model}<span class="sign"><ItemIcon {kind} /></span>{/if}
+	{#if looks.length > 0}
+		<fieldset data-looks>
+			<legend class="raw">{page.m.screen.thing}</legend>
+			{#each looks as look (look.number)}
+				<div class="one">
+					<label class={{ said: !first?.usual }}>
+						<input type="radio" name="look-{id}" value={look.model ?? ''} checked={look === first} autocomplete="off" />
+						<img src={look.small.path} width="44" height="44" alt="" />
+						<span class="name">{nameOf(look)}</span>
+					</label>
+					<!-- Out of sight it is not even loaded. -->
+					<img class="still" src={look.large.path} width={look.large.width} height={look.large.height} alt="" loading={look === first ? 'eager' : 'lazy'} fetchpriority={look === first ? 'high' : undefined} />
+				</div>
+			{/each}
+		</fieldset>
+	{:else if picture}<img class="still" src={picture.path} width={picture.width} height={picture.height} alt="" fetchpriority="high" />{:else if !model}<span class="sign"><ItemIcon {kind} /></span>{/if}
 	{#if model}
 		<ModelView {id} facts={model} {systems} {page}>
 			{#snippet extra()}
@@ -45,6 +66,91 @@
 		height: calc(100% - 3.25rem);
 		object-fit: contain;
 		filter: drop-shadow(0 0.6rem 0.4rem var(--shadow));
+	}
+	.many {
+		display: flex;
+		flex-direction: column;
+	}
+	/* The row stands below the thing, and below the buttons of a model. It has no place of its own to be measured from: the large pictures fill the part around it. */
+	fieldset {
+		display: flex;
+		flex: none;
+		order: 1;
+		margin: auto 0 0;
+		justify-content: safe center;
+		min-width: 0;
+		padding: 0;
+		border: 0;
+		overflow: auto hidden;
+		scrollbar-width: none;
+	}
+	label {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border-radius: 0.7rem;
+		cursor: pointer;
+	}
+	label:hover {
+		background: var(--paper);
+	}
+	label:has(:checked) {
+		background: var(--chosen);
+	}
+	label:has(:focus-visible) {
+		outline: 3px solid var(--ink);
+		outline-offset: -3px;
+	}
+	label > * {
+		grid-area: 1 / 1;
+	}
+	label img {
+		width: 2.5rem;
+		height: 2.5rem;
+		object-fit: contain;
+	}
+	input {
+		opacity: 0;
+		cursor: pointer;
+	}
+	/* Over the middle of the row, so that it is cut off at no side. */
+	.name {
+		position: absolute;
+		z-index: 1;
+		inset: auto 0 3rem;
+		width: fit-content;
+		margin-inline: auto;
+		padding: 0.15rem 0.7rem;
+		border-radius: 0.8rem;
+		color: var(--ink);
+		background: var(--paper);
+		pointer-events: none;
+	}
+	label:not(.said, :hover, :has(:focus-visible)) .name,
+	.said:not(:has(:checked)):not(:hover) .name {
+		clip-path: inset(50%);
+	}
+	.one:not(:has(:checked)) .still {
+		display: none;
+	}
+	.one .still {
+		pointer-events: none;
+	}
+	.many:has(:global(.model)) .still {
+		height: calc(100% - 6.5rem);
+	}
+	/* Above its buttons too. */
+	.many:has(:global(.model)) .name {
+		inset-block-end: 6.25rem;
+	}
+	.many :global(.model.model) {
+		height: calc(100% - 3.25rem);
+	}
+	:global([data-dyeing]) fieldset,
+	.many:has(:global(.rest[open])) fieldset {
+		display: none;
 	}
 	.sign {
 		display: grid;
@@ -121,6 +227,11 @@
 			background: none;
 			text-align: center;
 		}
+		/* The row of small pictures has the same forms. */
+		.look:has([data-looks]) [data-place='form'],
+		.look:has([data-looks]) [data-part='forms'] {
+			display: none;
+		}
 		/* The tiles below it have the same dyes. */
 		.look:has([data-dye-open]:not([hidden])) .model [data-part='dyes'] {
 			display: none;
@@ -154,8 +265,8 @@
 		.look:has(.rest[open]) {
 			overflow: hidden auto;
 		}
-		/* Over the picture while there is one: nothing below it moves when it comes and goes. */
-		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status'] {
+		/* Over the picture from the start, also before the model has a place: nothing moves when it comes and goes. */
+		.look .model > [data-part='status'] {
 			position: absolute;
 			z-index: 1;
 			inset: 0.5rem 0 auto;
@@ -166,7 +277,7 @@
 			background: var(--paper);
 			pointer-events: none;
 		}
-		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status']:not(.waits, :has(> :not(.raw))) {
+		.look .model > [data-part='status']:not(.waits, :has(> :not(.raw))) {
 			background: none;
 		}
 		.look .model > h2 {
@@ -219,6 +330,9 @@
 		.sign {
 			inset: 0;
 			height: 100%;
+		}
+		.many .still {
+			height: calc(100% - 2.75rem);
 		}
 	}
 	.look {

@@ -5,7 +5,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
-import { hasFigure, nameOfThing, readDyeSample, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
+import { hasFigure, nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
 import { readContent } from '../../../lib/server/load.ts';
@@ -90,6 +90,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const model = opened !== null ? await readModelFacts(assets, shownOn?.id ?? opened) : null;
 	/** Large on the page of an item. */
 	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : {};
+	const looks = opened !== null ? await readLooks(assets, opened) : [];
 	const list = content.kind === 'search' || content.kind === 'songs' ? content : beside;
 	const listPictures = list?.kind === 'search' ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
 	const shownItem = opened !== null && content.kind === 'entity' ? content : null;
@@ -97,7 +98,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const inWords = content.kind === 'entity' && content.entity.type === 'quest' ? itemsOfQuest(content.entity) : ['guide', 'world', 'questions'].includes(content.kind) ? itemsInWords(content) : [];
 	/** What the screen of a person names: gifts, rewards, goods with what they cost, and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
-	const small = await readSmallPictures(assets, [...new Set([...named, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
+	/** The things of the game's sets, and what one gets for them. */
+	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : [])];
 	const portraits = people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
@@ -108,5 +111,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, person, people, model, shownOn, pictures, beside, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, person, people, model, shownOn, pictures, looks, beside, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };
