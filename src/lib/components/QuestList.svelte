@@ -2,7 +2,7 @@
 	import { languageOf, optionText } from '../hints.ts';
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { ALL_QUESTS, LINK_CHOICES, mapQuery, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
+	import { ALL_QUESTS, LINK_CHOICES, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
 	import Digits from './Digits.svelte';
@@ -11,7 +11,6 @@
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
-	import WordText from './WordText.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
 	let { content, here, page }: { content: QuestListContent; here: string; page: PageContext } = $props();
@@ -120,9 +119,6 @@
 		<button type="submit">{m.questMap.apply}</button>
 	</form>
 {/key}
-{#if content.groups > 0}
-	<p class="links"><a href={here + mapQuery(null)}>{m.questMap.mapOf(content.groups)}</a></p>
-{/if}
 <p class="links"><a href={here + OPENINGS}>{m.openings.find}</a></p>
 
 {#if any}
@@ -179,9 +175,6 @@
 					{m.questKind}: <GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
 					{#if !openGivers || row.giver.state !== 'not_given'}· {m.giver}: {#if row.giver.state === 'resolved'}<GameText word={page.wordOf(row.giver.ref)} {page} />{:else}{m.gap[row.giver.state]}{/if}{/if}
 				</p>
-				{#if row.onMap && row.word}
-					<p class="links"><a href={here + mapQuery(row.ref.id)}>{m.questMap.onMap}<span class="raw">: <WordText word={row.word} {page} /></span></a></p>
-				{/if}
 			</li>
 		{/each}
 	</ul>

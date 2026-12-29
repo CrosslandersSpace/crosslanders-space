@@ -1,43 +1,25 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
-	import { dialoguePath } from '../contracts/links.ts';
-	import type { EntityRef } from '../contracts/web.ts';
 	import { aboutField } from '../gaps.ts';
-	import { aimUnknown, listsTwice, onlyValues } from '../display.ts';
-	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
 	import type { GivenQuests, PageEntity, RelationGroup } from '../server/read-model/read.ts';
-	import Aim from './Aim.svelte';
 	import Backlinks from './Backlinks.svelte';
 	import CharacterRelations from './CharacterRelations.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
-	import GameText from './GameText.svelte';
 	import GiftReactions from './GiftReactions.svelte';
 	import GiftXp from './GiftXp.svelte';
-	import HintText from './HintText.svelte';
 	import InferredAnswers from './InferredAnswers.svelte';
-	import Labels from './Labels.svelte';
-	import Matches from './Matches.svelte';
-	import ObjectiveNotes from './ObjectiveNotes.svelte';
-	import ObjectiveValues from './ObjectiveValues.svelte';
 	import NamingRows from './NamingRows.svelte';
 	import OpenedBy from './OpenedBy.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import PageParts from './PageParts.svelte';
 	import RecordText from './RecordText.svelte';
-	import QuestConnections from './QuestConnections.svelte';
-	import QuestSpeakers from './QuestSpeakers.svelte';
-	import QuestWords from './QuestWords.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
-	import SeenAnswers from './SeenAnswers.svelte';
-	import Slots from './Slots.svelte';
-	import StatedPeriods from './StatedPeriods.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
-	import UnlockName from './UnlockName.svelte';
 
 	/**
 	 * `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`.
@@ -90,42 +72,15 @@
 		return parts.filter(([, empty]) => empty).map(([title]) => title);
 	});
 	const titlesOf = (parts: [string, boolean][]) => parts.flatMap(([title, applies]) => (applies ? [title] : [])).join(m.search.between);
-	/**
-	 * What a quest does not show has two reasons, and they never share a sentence: the game files were read and
-	 * name none, or this release has no field for it, which says nothing about the quest.
-	 */
-	const noneInFiles = $derived(
-		entity.type === 'quest'
+	const noField = $derived(
+		entity.type === 'character'
 			? titlesOf([
-					[m.objectives, entity.objectives.length === 0],
-					[m.completion, !entity.connections.some((c) => c.kind === 'completion_requires' && c.direction === 'to')],
-					[m.rewards, entity.rewards.length === 0],
-					[m.people.speakers, entity.speakers?.length === 0]
+					[m.people.speaksIn, !entity.speakersRead],
+					[m.lore.nature, entity.nature === undefined],
+					[m.lore.relations, entity.relations === undefined]
 				])
 			: ''
 	);
-	const noField = $derived(
-		entity.type === 'quest'
-			? titlesOf([
-					[m.questKind, entity.questKind === 'not_given'],
-					[m.errandGroup, entity.errandGroup?.state === 'not_given'],
-					[m.questMap.guidance, entity.guideSteps === undefined],
-					[m.questMap.days, entity.calendarGuidance === undefined],
-					[m.people.speakers, entity.speakers === undefined],
-					[m.details.recipes, entity.recipeUnlocks === undefined],
-					[m.openings.quest, entity.opens === undefined],
-					[m.recorded.member, entity.memberGate === undefined],
-					[m.recorded.special, entity.specialActivity === undefined]
-				])
-			: entity.type === 'character'
-				? titlesOf([
-							[m.people.speaksIn, !entity.speakersRead],
-							[m.lore.nature, entity.nature === undefined],
-							[m.lore.relations, entity.relations === undefined]
-						])
-					: ''
-	);
-	const refOf = ({ type, id }: PageEntity): EntityRef => ({ type, id });
 </script>
 
 {#snippet heading(group: RelationGroup<string, unknown>, title: string)}
@@ -150,99 +105,7 @@
 	<p class="unknown">{m.unknown}</p>
 {/if}
 
-{#if entity.type === 'quest'}
-	<ul>
-		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
-		<li>{m.giver}: <TargetLink target={entity.giver} {page} /></li>
-		{#if entity.errandGroup && entity.errandGroup.state !== 'not_given'}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
-		<li>
-			{m.acceptance}:
-			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
-			{#if entity.acceptCandidate}<ClaimState claim={entity.acceptCandidate} {page} />{/if}
-			<SeenAnswers facts={seenOf(entity, ['offered', 'offered_right_after'])} {page} />
-		</li>
-		<li>
-			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
-			{#if entity.repeatWords}<QuestWords claim={entity.repeatWords} {page} />{/if}
-			<StatedPeriods periods={entity.statedPeriods} {page} />
-		</li>
-		{#if entity.memberGate}
-			<li>
-				{m.recorded.member}: {entity.memberGate.value ? m.recorded.memberGate[entity.memberGate.value] : ''}
-				<ClaimState claim={entity.memberGate} {page} />
-			</li>
-		{/if}
-		{#if seenOf(entity, ['other_song_counts', 'shown_in_game', 'usable_as_member']).length > 0}<li><SeenAnswers facts={seenOf(entity, ['other_song_counts', 'shown_in_game', 'usable_as_member'])} {page} /></li>{/if}
-		{#if entity.specialActivity?.value}
-			<li>
-				{m.recorded.special}: {m.recorded.specialSaid}
-				{#if entity.specialActivity.value.festival}
-					{m.recorded.likelyFestival}: <TargetLink target={entity.specialActivity.value.festival} {page} />
-					<ClaimState claim={entity.specialActivity} {page} />
-				{:else}
-					<!-- What was said is sure. Only what is open is left to say. -->
-					<span class="claim" data-state="unknown">{entity.specialActivity.reasons.map((r) => m.systems.reason[r]).join(m.systems.space)}</span>
-				{/if}
-			</li>
-		{/if}
-		{#if entity.refreshWords}
-			<li>{m.details.refresh}: <span class="unknown">{m.details.refreshOpen}</span> <QuestWords claim={entity.refreshWords} {page} /></li>
-		{/if}
-	</ul>
-	{#if entity.objectives.length > 0}<h2>{m.objectives}</h2>{/if}
-	<ObjectiveNotes objectives={entity.objectives} hints={entity.objectives.map((o) => page.hintOf(refOf(entity), o))} {page} />
-	{#each entity.objectives as o (o.position)}
-		<section class="card">
-			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
-			<HintText quest={entity} objective={o} {page} />
-			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
-			{#if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
-			<ObjectiveValues objective={o} {page} />
-			<SeenAnswers facts={seenOf(entity, ['target_number', 'shown_number'], [o.position])} {page} />
-			{#if o.matches && o.matches.total > 0}
-				<h4 id={o.matches.key}>{m.matches} <Digits text={`(${o.matches.total})`} {page} /></h4>
-				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
-				{@render pages(o.matches, `${m.stage} ${o.stage + 1} – ${m.objectiveKind[o.kind]}, ${m.matches}`)}
-			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
-		</section>
-	{/each}
-	{#if dialogues.includes(entity.id)}
-		<h2>{m.dialogue.title}</h2>
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by dialoguePath -->
-		<p class="links"><a href={dialoguePath(entity.id, page.locale)}>{m.dialogue.read}</a></p>
-		<p class="note">{m.dialogue.readNote}</p>
-	{/if}
-	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
-	<QuestConnections quest={entity} {pages} {heading} {page} />
-	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
-	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
-	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
-	{#if entity.opens?.value}
-		<h2>{m.openings.quest}</h2>
-		<ClaimState block claim={entity.opens} {page} />
-		<ul>
-			{#each entity.opens.value as { as, stage, unlock }, i (i)}
-				<li>
-					<UnlockName {unlock} {page} />
-					{#if as === 'reward'}<p class="note">{m.openings.reward}</p>{:else if stage !== null}<p class="note"><Digits text={`${m.openings.step} ${stage + 1}`} {page} /></p>{/if}
-				</li>
-			{/each}
-		</ul>
-	{/if}
-	{#if entity.recipeUnlocks}
-		<h2>{m.details.recipes}</h2>
-		<ClaimState block claim={entity.recipeUnlocks} {page} />
-		<ul>
-			{#each entity.recipeUnlocks.value ?? [] as { item, recipe }, i (i)}
-				<li>
-					<TargetLink target={item} {page} />
-					{#if recipe.state === 'resolved'}– <TargetLink target={recipe} {page} />{:else}(<span class="unknown">{m.details.recipeUnknown}</span>){/if}
-					<SeenAnswers facts={seenOf(entity, ['learned_recipe'], [i])} {page} />
-				</li>
-			{/each}
-		</ul>
-	{/if}
-{:else if entity.type === 'character'}
+{#if entity.type === 'character'}
 	{#if entity.nature}
 		<p>
 			{m.lore.nature}: {entity.nature.value ? m.lore.natureOf[entity.nature.value] : ''}
@@ -307,12 +170,10 @@
 	<CharacterRelations character={entity} {page} />
 {/if}
 {#snippet missing()}
-	{#if noneInFiles}<p>{m.questMap.noneInFiles(noneInFiles)}</p>{/if}
 	{#if noField}<p class="unknown">{m.questMap.notInRelease(noField)}</p>{/if}
 	{#if silent.length > 0}<p class="unknown">{m.nothingAbout(silent.join(m.search.between))}</p>{/if}
 {/snippet}
-{#if entity.type === 'quest' || entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
-<!-- Quests that name this one stand among its connections. -->
+{#if entity.type === 'recipe'}<InferredAnswers facts={entity.inferredFromGame} {page} />{/if}
 {#if 'backlinks' in entity}
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
 {/if}

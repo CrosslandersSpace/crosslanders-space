@@ -24,6 +24,9 @@ async function load(...changed: Row[]): Promise<WebProjection> {
 }
 /** What stands below the heading of the description. */
 function description(root: Element, locale: Locale) {
+	// A quest is told: its words are quoted in the bubble.
+	const quoted = elements(root, 'blockquote')[0];
+	if (quoted) return elements(quoted, 'p')[0]!;
 	const heading = elements(root, 'h2').find((h) => textOf(h) === messagesFor(locale).messages.description);
 	if (!heading) return null;
 	return afterHeading(heading)[0]!;
@@ -59,10 +62,13 @@ describe.each(PLACES)('the text about a thing: %s', (dataset, id, field, path) =
 			expect(description(open, 'en')).toBeNull();
 			expect(foldOf(open)).toContain(`${m.description}: ${m.unknown}`);
 			expect(foldOf(await openMain(`/en/${path}`, await load({ dataset, id, field, texts: { en: ' ' } })))).not.toContain(`${m.description}: ${m.unknown}`);
-		} else expect(said(description(open, 'en'))).toBe(m.unknown);
+		} else if (dataset === 'quests') expect(textOf(open)).toContain(m.talk.quest.unknown);
+		else expect(said(description(open, 'en'))).toBe(m.unknown);
 		const none = await load({ dataset, id, field, texts: { en: ' ' } });
 		expect(none.entities.find((e) => e.id === String(id))).not.toHaveProperty('withheld');
-		expect(description(await openMain(`/en/${path}`, none), 'en')).toBeNull();
+		const silent = await openMain(`/en/${path}`, none);
+		expect(description(silent, 'en')).toBeNull();
+		expect(textOf(silent)).not.toContain(m.talk.quest.unknown);
 	});
 	it('is there if one language can show it', async () => {
 		const projection = await load({ dataset, id, field, texts: { en: 'See /Game/Invented/Int_Reed.Int_Reed', ja: '葦。' } });

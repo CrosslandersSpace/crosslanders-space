@@ -60,7 +60,7 @@ describe.each(PLACES)('a store of articles %s', (_, open) => {
 		expect(await shown()).toEqual([]);
 		await place.decide(ID, await approval(ID, one, 'ja'));
 		const [article] = await shown();
-		expect(article).toMatchObject({ id: ID, view: 'G01', place: 'village', revision: 1, outdated: [] });
+		expect(article).toMatchObject({ id: ID, view: 'G01', subject: 'friendship', revision: 1, outdated: [] });
 		expect(sentencesOf(article!)).toEqual(['First (ja)']);
 		expect(await openArticles(place.store).articles('G14')).toEqual([]);
 	});
@@ -100,7 +100,7 @@ describe.each(PLACES)('a store of articles %s', (_, open) => {
 		expect(sentencesOf((await shown())[0]!)).toEqual(['First (ja)']);
 		for (const changed of [
 			{ ...one, words: [invented(1, 'Other').words[0]!, one.words[1]!] },
-			{ ...one, structure: { ...one.structure, place: 'station' } } as StoredRevision
+			{ ...one, structure: { ...one.structure, subject: 'together' } } as StoredRevision
 		]) {
 			await place.keep(ID, changed);
 			expect(await shown()).toEqual([]);
@@ -180,7 +180,7 @@ describe('an article that is kept', () => {
 			return copy;
 		};
 		for (const [problem, revision] of [
-			['unknown_place', over((r) => ((r.structure as GuideArticle).place = 'moon' as never))],
+			['unknown_place', over((r) => ((r.structure as GuideArticle).subject = 'moon' as never))],
 			['words_missing', over((r) => (r.words[0]!.title = ' '))],
 			['not_an_article', over((r) => delete (r.structure as { sections?: unknown }).sections)],
 			['not_an_article', over((r) => delete (r.structure.summary as { rests?: unknown }).rests)]
