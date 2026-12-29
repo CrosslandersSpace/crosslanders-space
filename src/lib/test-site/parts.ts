@@ -216,7 +216,9 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 		}
 		const there = [...wanted].filter((p) => file.lengths[p]! > 0);
 		if (there.length > 1 && there.reduce((sum, p) => sum + file.lengths[p]!, 0) > TOO_LONG) return everyRow();
-		return new Map((await Promise.all(there.map((p) => files.part(p)))).flat().map((row) => [row[0], row])).values();
+		// Without the network the parts are out of reach, but the file of all names can be here already.
+		const found = await Promise.all(there.map((p) => files.part(p))).catch(() => null);
+		return found === null ? everyRow() : new Map(found.flat().map((row) => [row[0], row])).values();
 	};
 	const namesIn = ([text, , ...rest]: PartRow, key: string) =>
 		Array.from({ length: rest.length / 2 }, (_, i) => ({ thing: rest[2 * i]!, names: LOCALES.flatMap((l, bit): Name[] => (rest[2 * i + 1]! & (1 << bit) ? [{ locale: l, text, key }] : [])) }));

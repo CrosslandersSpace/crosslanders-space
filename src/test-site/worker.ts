@@ -72,7 +72,12 @@ const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
 	return (await (await neededAt(address)).json()) as unknown;
-}, async (number) => (await (await neededAt(`${__VERSION__.parts}${number}.json`)).json()) as PartRow[]);
+}, async (number) => {
+	const address = `${__VERSION__.parts}${number}.json`;
+	// No long trying without a network: all names together can be here.
+	if (!navigator.onLine && !(await caches.match(address).catch(() => undefined))) throw new Error('no network');
+	return (await (await neededAt(address)).json()) as PartRow[];
+});
 env.SPACE_FILES = files;
 
 /** How much a reader waits for at the moment, and when the last of it was there. */

@@ -142,6 +142,16 @@ describe('the files of a release', () => {
 		expect(asked).toEqual(['release']);
 	});
 
+	it('answer a search also when the parts are out of reach', async () => {
+		const { files } = filesOf(sample, []);
+		const cut = openFiles(async (name) => files.get(name)!, async () => Promise.reject(new Error('no network')));
+		const { text } = sample.texts.find((t) => t.ref.type === 'item' && t.field === 'name' && t.part === null && t.locale === 'en')!;
+		const query = { text, types: ['item'], categories: [], method: null, locale: 'en', offset: 0, limit: 50 } as const;
+		const found = await cut.reader('en').read((source) => source.search.find({ ...query, types: [...query.types], categories: [] }));
+		expect(found.total).toBeGreaterThan(0);
+		expect(found).toEqual(await opened(sample).reader('en').read((source) => source.search.find({ ...query, types: [...query.types], categories: [] })));
+	});
+
 	it('have the index of the models too', async () => {
 		const index = await sampleAssets.index();
 		const { files } = filesOf(sample, [], index);
