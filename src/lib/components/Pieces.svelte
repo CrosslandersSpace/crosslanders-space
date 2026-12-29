@@ -64,7 +64,11 @@
 		height: 2rem;
 		object-fit: contain;
 	}
+	/* As high as a finger. */
 	span > :global(a) {
-		padding-block: 0.55rem;
+		display: inline-flex;
+		align-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
 	}
 </style>

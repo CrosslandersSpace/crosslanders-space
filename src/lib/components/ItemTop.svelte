@@ -75,6 +75,8 @@
 	.mark {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
 		min-height: 2.75rem;
 		font-size: 0.8125rem;
 		color: var(--quiet);

@@ -191,8 +191,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await screen(320, 640);
 			await open(address);
 			const all = await tab.run<number>(`(() => {
-				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
-				// Of several boxes with one name the keyboard stops at one.
+				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !(e.role === 'tab' && e.tabIndex < 0));
+				// Of several tabs the keyboard stops at the open one, and the arrows lead to the others. Of several boxes with one name it stops at one.
 				const stops = found.filter((e) => e.type !== 'radio' || e === found.find((o) => o.name === e.name));
 				stops.forEach((e, i) => (e.dataset.stop = i));
 				return stops.length;

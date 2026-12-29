@@ -266,13 +266,14 @@
 	}
 	#item-search {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.4rem;
 		max-width: none;
 		margin: 0;
 	}
 	.words {
 		position: relative;
-		flex: 1;
+		flex: 1 1 min(7rem, 100%);
 		min-width: 0;
 	}
 	.panel .words input {
