@@ -143,6 +143,35 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 		expect(await boxes('.sign small')).toHaveLength(1);
 	});
 
+	it('opens each menu of the header and the line at the foot with one press, by mouse and by keyboard, on a phone and on a PC', { timeout: PATIENCE }, async () => {
+		for (const [width, height] of [[390, 760], [1366, 650]] as const) {
+			await tab.open(`${site.origin}/ja`);
+			await screen(width, height);
+			const count = await tab.run<number>(`document.querySelectorAll('.shell > :is(header, footer) details').length`);
+			expect(count).toBeGreaterThan(2);
+			for (let i = 0; i < count; i++) {
+				const menu = `document.querySelectorAll('.shell > :is(header, footer) details')[${i}]`;
+				const inside = () => tab.run<boolean>(`(() => { const inner = ${menu}.querySelector(':scope > :not(summary)'); const { width, height } = inner.getBoundingClientRect(); return ${menu}.open && inner.checkVisibility() && width > 40 && height > 10; })()`);
+				// What lies in the foot can be reached only when that is open.
+				if (!(await tab.run<boolean>(`${menu}.querySelector('summary').checkVisibility()`))) continue;
+				expect(await inside()).toBe(false);
+				const press = async () => {
+					const [x, y] = await tab.run<[number, number]>(`(() => { const s = ${menu}.querySelector('summary'); s.scrollIntoView({ block: 'nearest' }); const { left, top, width, height } = s.getBoundingClientRect(); return [left + width / 2, top + height / 2]; })()`);
+					for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+				};
+				await press();
+				expect(await inside(), `${width}: menu ${i} by mouse`).toBe(true);
+				await press();
+				expect(await inside(), `${width}: menu ${i} closed`).toBe(false);
+				await tab.run(`${menu}.querySelector('summary').focus()`);
+				await tab.key('Enter');
+				expect(await inside(), `${width}: menu ${i} by keyboard`).toBe(true);
+				// The foot stays open for what lies in it.
+				if (await tab.run<boolean>(`${menu}.closest('header') !== null`)) await tab.key('Enter');
+			}
+		}
+	});
+
 	describe('the living scene, with somebody else in the place of the thread that draws', () => {
 		/** It writes down what it is told, and says at once that it is ready. */
 		const STAND_IN = `globalThis.told = []; globalThis.gone = 0; globalThis.Worker = class { constructor() { setTimeout(() => this.onmessage({ data: 'ready' }), 50); } postMessage(what) { told.push(what); } terminate() { gone++; } };`;
