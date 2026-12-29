@@ -40,11 +40,15 @@ export const openItem = async (tab: Tab, address: string) => {
 	await tab.run(`${tile}.click()`);
 	await tab.until(`location.pathname === '${address}' && Boolean(document.querySelector('#items [data-pane="facts"]')?.checkVisibility())`);
 };
-/** A machine with a graphics card, or without one, whatever this one has. */
-export const card = (there: boolean) => `(() => {
+/** A machine with a graphics card, or without one, whatever this one has. `named`: the browser has no caveat, and only the name tells that the processor draws. */
+export const card = (there: boolean | 'named') => `(() => {
+	const { getParameter } = WebGL2RenderingContext.prototype;
+	WebGL2RenderingContext.prototype.getParameter = function (what) {
+		return what === 0x9246 ? ${there === true ? "'a card'" : "'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'"} : getParameter.call(this, what);
+	};
 	const real = HTMLCanvasElement.prototype.getContext;
 	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
-		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+		return failIfMajorPerformanceCaveat && ${there === false} ? null : real.call(this, kind, how);
 	};
 })()`;
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */

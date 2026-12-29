@@ -4,7 +4,10 @@ import { problemsOf, QUESTION_TOPICS, type QuestionArticle } from '../../src/lib
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
@@ -57,6 +60,54 @@ describe.each(['en', 'ja'] as const)('the questions in %s', (locale) => {
 	});
 });
 
+describe('the questions about a thing', () => {
+	const m = MESSAGES.en.talk.questions;
+	const ASK = `/en/community/questions?ask=${question.id}`;
+	it('are found by its address, with the way back to it, and stand as answers of this site', async () => {
+		const { status, screen } = await open('?about=item:1');
+		expect(status).toBe(200);
+		expect(pathsIn(screen)).toEqual(expect.arrayContaining([ASK, '/en/items/1']));
+		expect(textOf(screen)).toContain(m.aboutFound(1));
+		expect(textOf((await open(`?ask=${question.id}`)).screen)).toContain(m.ours);
+	});
+	it('begin with the hint of the game if it is a quest', async () => {
+		const text = textOf((await open('?about=quest:81')).screen);
+		expect(text).toContain('Quest Hint');
+		expect(text.indexOf('Quest Hint')).toBeLessThan(text.indexOf(m.aboutFound(1)));
+		expect(textOf((await open('?about=item:1')).screen)).not.toContain('Quest Hint');
+	});
+	it('are found by its name in any language', async () => {
+		const named = sample.texts.filter((t) => t.ref.type === 'item' && t.ref.id === '1' && t.field === 'name' && t.part === null);
+		expect(named.length).toBeGreaterThan(1);
+		for (const { text } of named) expect(pathsIn((await open(`?q=${encodeURIComponent(text)}`)).screen), text).toContain(ASK);
+		// It is the name that finds it, and not a word of the question.
+		const without = createArticleSource([change((a) => (a.about = []))], true);
+		const other = named.find((t) => t.locale !== 'en')!.text;
+		expect(pathsIn((await open(`?q=${encodeURIComponent(other)}`, 'en', without)).screen)).not.toContain(ASK);
+	});
+	it.each(['quest:82', 'recipe:7', 'landmark:1', 'item:999999', 'tutorial:4'])('are none for %s, and that is no error', async (about) => {
+		const { status, screen } = await open(`?about=${about}`);
+		expect(status).toBe(200);
+		expect(textOf(screen)).toContain('There is no answer about it yet.');
+		expect(pathsIn(screen)).not.toContain(ASK);
+	});
+	it('tell nothing of a thing that is withdrawn, not even that it is', async () => {
+		const articles = createArticleSource([question], true);
+		const there = await openPage('/en/community/questions?about=item:999999', sampleReader, articles);
+		const without = createMemorySource({ ...sample, entities: sample.entities.filter((e) => e.type !== 'item' || e.id !== '1') });
+		const withdrawn: PageSource = { ...without, notShown: async () => true };
+		const gone = await openPage('/en/community/questions?about=item:1', { read: (use) => use(withdrawn), close: async () => {} }, articles);
+		expect(textOf(gone.body)).toBe(textOf(there.body));
+	});
+	it('have a way from the quest, with no word that promises an answer of players', async () => {
+		const { body } = await openPage('/en/guide/quests/81');
+		const [part] = elements(body, 'section').filter((s) => 'data-questions-about' in s.attributes);
+		expect(pathsIn(part!)).toEqual(['/en/community/questions?about=quest:81']);
+		expect(textOf(part!)).toContain('Quest Hint');
+		expect(elements(part!, 'form', 'button', 'textarea')).toEqual([]);
+	});
+});
+
 it('questions stand below their topic, in the decided order, each with an address', async () => {
 	const all = [...QUESTION_TOPICS].reverse().map((topic) =>
 		change((a) => {
@@ -76,15 +127,19 @@ it('questions stand below their topic, in the decided order, each with an addres
 it('a missing translation is said, with the language of the words', async () => {
 	const { screen } = await open(`?ask=${question.id}`, 'fr');
 	expect(textOf(screen)).toContain('English');
-	expect(elements(screen, 'h2')[0]!.attributes.lang).toBe('en');
+	// The question stands in the list, where it is marked, and not a second time above its answer.
+	expect(elements(screen, 'a').find((a) => a.attributes['aria-current'])!.attributes.lang).toBe('en');
 });
-it.each(['?page=2', '?ask=nothing', '?topic=other', '?show=all', '?ask=', '?topic=moving&show=topics'])('there is no page for %s', async (query) => {
+it.each(['?page=2', '?ask=nothing', '?topic=other', '?show=all', '?ask=', '?topic=moving&show=topics', '?about=', '?about=item', '?about=item:x', '?about=thing:1', '?about=item:1:2', '?about=item:1&q=a'])('there is no page for %s', async (query) => {
 	expect((await openPage(`/en/community/questions${query}`)).status).toBe(404);
 });
 it.each<[string, (a: QuestionArticle) => void]>([
 	['no_source', (a) => (a.sources = [])],
 	['no_source', (a) => delete (a as Partial<QuestionArticle>).sources],
 	['invalid_source', (a) => (a.sources = [{ type: 'quest', id: 'x' }])],
+	['invalid_about', (a) => (a.about = [{ type: 'quest', id: 'x' }])],
+	['invalid_about', (a) => (a.about = [{ type: 'quest', id: '1' }, { type: 'quest', id: '1' }])],
+	['invalid_about', (a) => (a.about = ['1', '2', '3', '4', '5', '6'].map((id) => ({ type: 'quest', id })))],
 	['unknown_place', (a) => (a.topic = 'other' as never)]
 ])('a question with a mistake is not shown (%s)', async (code, over) => {
 	const article = change(over);

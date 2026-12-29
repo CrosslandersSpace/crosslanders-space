@@ -34,15 +34,19 @@ const groupOf = (quest: string) => Number(quest) % GROUPS;
 export type FileName = 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'tiles' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 const isName = (t: TextRow) => t.field === 'name' && t.part === null;
-/** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
+/**
+ * Without what no reader sees and only the editors need: on what of the game the words rest. The site is of one release,
+ * and is not built when anything they rest on is another thing in it. To ask that again in the browser took the English
+ * words of labels, which are only in the files of the English pages: in the other languages good parts were withheld.
+ */
 const forReaders = (articles: Published<Article>[]) =>
 	articles.map((article) => ({
 		...article,
-		summary: withoutTexts(article.summary),
-		sections: article.sections.map((s) => ({ ...s, blocks: s.blocks.map(withoutTexts) }))
+		summary: withoutSources(article.summary),
+		sections: article.sections.map((s) => ({ ...s, blocks: s.blocks.map(withoutSources) }))
 	}));
-const withoutTexts = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
-	block.kind === 'text' ? { ...block, rests: block.rests.filter((r) => !('text' in r)) } : block;
+const withoutSources = <B extends Article['sections'][number]['blocks'][number]>(block: B): B =>
+	block.kind === 'text' ? { ...block, rests: [] } : block;
 
 /** These are short enough as they are, and read without another step. */
 const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-');

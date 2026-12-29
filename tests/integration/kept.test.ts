@@ -155,10 +155,10 @@ describe('a kept page', () => {
 		const { pages } = memoryPages();
 		const giver = sample.entities.find((e) => e.type === 'character')!.id;
 		for (const [path, choices] of [
-			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing', 'map=groups', 'map=groups&only=x']],
+			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing']],
 			['/en/guide/start', ['place=x', 'part=x', 'show=x', 'ask=x']],
 			['/en/guide/world', ['show=x', 'ask=x']],
-			['/en/community/questions', ['show=x', 'topic=x']]
+			['/en/community/questions', ['show=x', 'topic=x', 'about=x']]
 		] as const) {
 			await ask(path, { pages });
 			expect((await ask(path, { pages })).made).toBe(0);
@@ -174,9 +174,9 @@ describe('a kept page', () => {
 	it('of a step of a talk has an address of its own', async () => {
 		await publish(one);
 		for (const [path, steps] of [
-			['/en/guide/start', ['show=next', 'show=places', 'show=more', 'ask=storm']],
+			['/en/guide/start', ['show=lists', 'ask=wilds']],
 			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
-			['/en/community/questions', ['show=topics', 'topic=moving']]
+			['/en/community/questions', ['show=topics', 'topic=moving', 'about=quest:81']]
 		] as const) {
 			const { pages, kept } = memoryPages();
 			const first = await ask(path, { pages });
@@ -257,7 +257,7 @@ describe('a kept page', () => {
 	});
 
 	describe('with an article that is kept outside of the build', () => {
-		const GUIDE = '/en/guide/start?place=village';
+		const GUIDE = '/en/guide/start?ask=friendship';
 		let place: Place;
 		beforeEach(async () => void (place = await memoryPlace()));
 		const withArticles = (address: string, options: Visit = {}, from: ArticleStore = place.store) => ask(address, { articles: openArticles(from), ...options });

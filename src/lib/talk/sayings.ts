@@ -9,14 +9,14 @@ export type Spoken = string | { target: Target };
 /** `title`: of the part that begins here. `quote`: words of the game. `sure`: false if it is not confirmed. */
 export type Piece = { lang: Locale; title?: string | undefined } & ({ parts: Spoken[]; quote?: boolean; sure?: boolean; hint?: undefined; block?: undefined }
 	/** A line of the game with a gap in it, or with a name that this site has put into one. */
-	| { hint: Hint; block?: undefined; quote: true } | { /** No words, but data of the game. */ hint?: undefined; block: ShownBlock });
+	| { hint: Hint; /** The gaps are what the game fills in when it shows the text. */ filled?: boolean; block?: undefined; quote: true } | { /** No words, but data of the game. */ hint?: undefined; block: ShownBlock });
 
 export const say = (text: string, lang: Locale, more: { quote?: boolean } = {}): Piece[] => piecesOf<{ target: Target }>([text], lang).map((parts) => ({ lang, parts, ...more }));
 
-export function sayHint(hint: Hint, locale: Locale): Piece[] {
+export function sayHint(hint: Hint, locale: Locale, filled = false): Piece[] {
 	const words = hint.parts.flatMap((p) => ('text' in p && !p.inferred ? [p] : []));
 	const lang = words[0]?.fallback ?? locale;
-	return words.length === hint.parts.length ? say(words.map((w) => w.text).join(''), lang, { quote: true }) : [{ lang, hint, quote: true }];
+	return words.length === hint.parts.length ? say(words.map((w) => w.text).join(''), lang, { quote: true }) : [{ lang, hint, filled, quote: true }];
 }
 
 export function ofBlocks(blocks: ShownBlock[], lang: Locale, title?: string): Piece[] {

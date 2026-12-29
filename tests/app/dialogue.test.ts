@@ -15,6 +15,8 @@ const open = async (query = '', data?: Parameters<typeof openPage>[1], locale = 
 	return { ...page, main: elements(page.body, 'main')[0]!, text: flat(textOf(elements(page.body, 'main')[0]!)) };
 };
 const hrefs = (page: { body: Parameters<typeof elements>[0] }) => elements(page.body, 'a').map((a) => a.attributes.href);
+/** The conversations. The fold at the end is none. */
+const talksIn = (main: Parameters<typeof elements>[0]) => elements(main, 'details').filter((d) => !('data-about' in d.attributes));
 /** Every invented line, as far as it is only words. */
 const LINES = sampleDialogueTexts.flatMap((t) => t.texts.flatMap((text) => (typeof text === 'string' ? [text] : (text ?? []).flatMap((p) => (typeof p === 'string' && p.trim().length > 6 ? [p.trim()] : [])))));
 
@@ -23,7 +25,7 @@ describe('the dialogue of a quest', () => {
 		const { main, status, text, title } = await open();
 		expect(status).toBe(200);
 		expect(title).toContain(m.dialogue.title);
-		const talks = elements(main, 'details');
+		const talks = talksIn(main);
 		expect(talks).toHaveLength(2);
 		for (const talk of talks) expect(talk.attributes).not.toHaveProperty('open');
 		const lines = elements(talks[0]!, 'strong').map((s) => flat(textOf(s)));
@@ -51,12 +53,12 @@ describe('the dialogue of a quest', () => {
 	});
 	it('opens all at once on request, and nothing else', async () => {
 		const { main } = await open('?open=all');
-		for (const talk of elements(main, 'details')) expect(talk.attributes).toHaveProperty('open');
+		for (const talk of talksIn(main)) expect(talk.attributes).toHaveProperty('open');
 		expect((await open('?open=some')).status).toBe(404);
 	});
 	it('is searched by words, which opens and marks what has them without quoting it', async () => {
 		const page = await open('?q=PEBBLES');
-		const [first, second] = elements(page.main, 'details');
+		const [first, second] = talksIn(page.main);
 		expect(first!.attributes).toHaveProperty('open');
 		expect(second!.attributes).not.toHaveProperty('open');
 		expect(elements(page.main, 'mark').map((x) => flat(textOf(x)))).toEqual(['Shall we count the invented pebbles?']);

@@ -12,8 +12,6 @@ export const talkEn = {
 	world: {
 		ways: 'Where do I find …?',
 		waysHi: 'Where shall I take you?',
-		more: 'Ask something else',
-		moreHi: 'Of course. What is it about?',
 		deeper: 'Tell me more',
 		story: 'Read the story again',
 		spoilers: 'spoilers',
@@ -27,35 +25,31 @@ export const talkEn = {
 	},
 	questions: {
 		more: 'Other topics',
-		topicsHi: 'What is it about?',
 		topicHi: (topic: string) => `${topic}, then. What would you like to know?`,
-		all: 'All of this topic',
-		players: 'Ask other players',
 		playersHi: 'Players cannot ask each other here yet. When that opens, their words will stand apart from ours.',
 		search: 'Search the questions',
 		find: 'Search',
 		found: (n: number) => (n === 1 ? 'I know one answer about that.' : `I know ${n} answers about that.`),
-		nothing: 'I know no answer about that yet. Other words may help, or a topic.'
+		nothing: 'I know no answer about that yet. Other words may help, or a topic.',
+		ours: 'Answer of this site',
+		/** A small part on the page of a thing. */
+		title: 'Questions',
+		about: 'Questions about this',
+		aboutFound: (n: number) => (n === 1 ? 'This site has one answer about it.' : `This site has ${n} answers about it.`),
+		aboutNone: 'There is no answer about it yet. Other words may help, or a topic. Questions from players will come later.',
+		hintFirst: 'Stuck? First try the Quest Hint of the game: buy it at a vending machine, pin this quest, and use it.'
+	},
+	quest: {
+		/** Who speaks if the game names nobody. */
+		nobody: 'Quest',
+		nothing: 'The game has no words of its own about this quest. Here is what there is to do.',
+		little: 'I have little to tell about this quest yet.',
+		unknown: 'What the game says about this quest is not confirmed.',
+		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' }
 	},
 	start: {
-		next: 'What do I do next?',
-		done: 'Done! What next?',
-		before: 'One step back',
-		path: 'The whole path',
-		pathHi: 'This is the path of the first quests. How far have you come?',
-		quest: 'All about this quest',
-		end: 'That was the path of the guidance. Now the main quests show you the way.',
-		none: 'I have no path to show yet. Ask me something else.',
-		places: 'About the place where I am',
-		placesHi: 'Where are you now?',
-		open: 'How can I do more?',
-		openHi: 'These quests and levels open something new.',
-		besideHi: 'These belong to the first quests as well, beside the path.',
-		waitingHi: 'With these quests the game speaks of another day.',
 		lists: 'Look it up myself',
-		listsHi: 'Here are my signs. Where do you want to go?',
-		day: 'on the next day',
-		step: (n: number, all: number) => `Step ${n} of ${all}`
+		listsHi: 'Here are my signs. Where do you want to go?'
 	}
 };
 export const talkJa: typeof talkEn = {
@@ -70,8 +64,6 @@ export const talkJa: typeof talkEn = {
 	world: {
 		ways: 'どこに何がありますか？',
 		waysHi: 'どちらへご案内しましょう？',
-		more: 'ほかのことを聞く',
-		moreHi: 'もちろん。何のお話にしましょう？',
 		deeper: 'もっと詳しく',
 		story: '物語を読み返したい',
 		spoilers: 'ネタバレあり',
@@ -85,34 +77,28 @@ export const talkJa: typeof talkEn = {
 	},
 	questions: {
 		more: 'ほかの話題',
-		topicsHi: '何についてのご質問ですか？',
 		topicHi: (topic) => `「${topic}」ですね。何を知りたいですか？`,
-		all: 'この話題の質問',
-		players: 'ほかのプレイヤーに聞く',
 		playersHi: 'プレイヤー同士の質問と回答は、まだ開いていません。開いたら、わたしたちの答えとは分けて並べますね。',
 		search: '質問をさがす',
 		find: 'さがす',
 		found: (n) => `それなら、答えが${n}つありますよ。`,
-		nothing: 'その答えは、まだありません。別の言葉か、話題からさがしてみてください。'
+		nothing: 'その答えは、まだありません。別の言葉か、話題からさがしてみてください。',
+		ours: 'このサイトの答え',
+		title: '質問',
+		about: 'これについての質問',
+		aboutFound: (n) => `これについて、このサイトの答えが${n}つあります。`,
+		aboutNone: 'これについての答えは、まだありません。別の言葉か、話題からさがしてみてください。プレイヤー同士の質問は、あとで始まります。',
+		hintFirst: '迷ったら、まずゲーム内の「クエストのヒント」を。自販機で買い、このクエストをピン留めして使います。'
+	},
+	quest: {
+		nobody: 'クエスト',
+		nothing: 'このクエストには、ゲーム内の説明文がありません。やることをまとめました。',
+		little: 'このクエストについて、お話しできることはまだ少ないのです。',
+		unknown: 'このクエストの説明文は未確認です。',
+		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' }
 	},
 	start: {
-		next: '次は何をする？',
-		done: 'できた！ 次は？',
-		before: 'ひとつ前',
-		path: '道の全体',
-		pathHi: 'これが、はじめのクエストの道すじです。どこまで進みましたか？',
-		quest: 'このクエストをくわしく',
-		end: '案内の道は、ここまでです。この先は、メインクエストが道しるべになります。',
-		none: 'お見せできる道すじは、まだありません。ほかのことを聞いてください。',
-		places: '今いる場所のことを聞く',
-		placesHi: '今、どこにいますか？',
-		open: 'できることを増やすには？',
-		openHi: 'こちらのクエストやレベルで、新しいことができるようになります。',
-		besideHi: 'こちらも、はじめのクエストです。案内の道からは外れています。',
-		waitingHi: 'こちらのクエストでは、ゲームの文に別の日の話が出てきます。',
 		lists: '自分でさがす',
-		listsHi: '案内板はこちらです。どこへ行きますか？',
-		day: '日付が変わったら',
-		step: (n, all) => `${all}のうち${n}番目`
+		listsHi: '案内板はこちらです。どこへ行きますか？'
 	}
 };

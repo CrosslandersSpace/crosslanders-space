@@ -1,12 +1,13 @@
 import { resolveView, viewById, type View } from './contracts/views.ts';
 import type { Locale } from './contracts/locales.ts';
+import type { Messages } from './messages.ts';
 
 /*
  * The way back from a page to the list that led to it. The list is named in the address (`from`), because
  * pages have no script and remember nothing. It only ever leads to a list of this site.
  */
 
-const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'side', 'dye', 'order', 'type', 'page', 'release', 'giver', 'linked', 'goal', 'unlock', 'map', 'only', 'opens', 'songs'];
+const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'side', 'dye', 'order', 'type', 'page', 'release', 'giver', 'linked', 'goal', 'unlock', 'opens', 'songs'];
 const MAX = 1000;
 export type Back = { path: string; query: string; view: View | null };
 
@@ -32,3 +33,10 @@ export function readBack(params: Pick<URLSearchParams, 'get'>): Back | null {
 /** The list that a page of an entity belongs to, for a reader who came from elsewhere. */
 export const listOf = (view: View): View => (view.id === 'G03' ? viewById('G02') : view.id === 'I02V' ? viewById('I01V') : view);
 export const backHref = ({ path, query }: Pick<Back, 'path' | 'query'>, locale: Locale) => `/${locale}/${path}${query}`;
+
+/** The link to the list: as the reader left it, or the whole list for one who came from elsewhere. */
+export function wayBack(from: Back | null, view: View, page: { locale: Locale; m: Messages }): { href: string; words: string } {
+	const list = listOf(view);
+	const title = (v: View) => v.title[page.m.tag === 'ja' ? 'ja' : 'en'];
+	return { href: backHref(from ?? { path: list.path, query: '' }, page.locale), words: from ? page.m.filter.back(from.view ? title(from.view) : page.m.search.site) : page.m.filter.toList(title(list)) };
+}

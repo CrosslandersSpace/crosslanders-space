@@ -30,7 +30,8 @@ describe('G04 errands and bounties', () => {
 			expect(list).toContain(note);
 			expect(list.replace(note, '')).not.toMatch(PROMISES);
 			const one = words(await openMain(`/${locale}/guide/tasks/502`));
-			expect(one).toContain(`${MESSAGES[locale].repeat}: ${MESSAGES[locale].gap.unknown}`);
+			// Nothing is known of it, and a line without a value is not shown.
+			expect(one).not.toContain(`${MESSAGES[locale].repeat}:`);
 			expect(one).not.toMatch(PROMISES);
 		}
 	});

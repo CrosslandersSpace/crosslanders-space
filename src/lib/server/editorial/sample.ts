@@ -17,7 +17,7 @@ export const sampleArticles: Article[] = [
 	{
 		id: 'sample-garden',
 		view: 'G01',
-		place: 'village',
+		subject: 'friendship',
 		revision: 2,
 		summary: { id: 'sample-garden-summary', kind: 'text', confirmed: true, rests: [] },
 		sections: [
@@ -72,7 +72,7 @@ export const sampleArticles: Article[] = [
 	{
 		id: 'sample-draft',
 		view: 'G01',
-		place: 'wilderness',
+		subject: 'wilds',
 		revision: 2,
 		summary: { id: 'sample-draft-summary', kind: 'text', confirmed: true, rests: [] },
 		sections: [],
@@ -135,6 +135,7 @@ export const sampleArticles: Article[] = [
 		topic: 'people',
 		revision: 2,
 		sources: [quest('81'), quest('999')],
+		about: [quest('81'), { type: 'item', id: '1' }],
 		summary: { id: 'sample-question-answer', kind: 'text', confirmed: true, rests: [] },
 		sections: [],
 		words: [

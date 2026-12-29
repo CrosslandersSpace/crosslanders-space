@@ -57,8 +57,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('the ways in are on the list of quests and in the guide', async () => {
 		for (const path of ['quests', 'start?show=lists']) expect((await main(`/${locale}/guide/${path}`)).hrefs, path).toContain(list);
 	});
-	it('another choice, a page or the map with it is not there', async () => {
-		for (const query of ['?opens=some', '?opens=all&page=2', '?opens=all&map=groups']) expect((await main(`/${locale}/guide/quests${query}`)).status, query).toBe(404);
+	it('another choice or a page with it is not there', async () => {
+		for (const query of ['?opens=some', '?opens=all&page=2']) expect((await main(`/${locale}/guide/quests${query}`)).status, query).toBe(404);
 	});
 	it('without any of it the list says that nothing is known', async () => {
 		const none = changed((copy) => {
