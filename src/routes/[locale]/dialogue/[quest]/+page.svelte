@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
+	import AsideWords from '../../../../lib/components/Aside.svelte';
+	import DialogueScript from '../../../../lib/components/DialogueScript.svelte';
 	import DialogueSteps from '../../../../lib/components/DialogueSteps.svelte';
 	import Digits from '../../../../lib/components/Digits.svelte';
+	import GameScreen from '../../../../lib/components/GameScreen.svelte';
 	import HintText from '../../../../lib/components/HintText.svelte';
 	import ShownIn from '../../../../lib/components/ShownIn.svelte';
+	import Talk from '../../../../lib/components/Talk.svelte';
+	import TalkScripts from '../../../../lib/components/TalkScripts.svelte';
 	import WordText from '../../../../lib/components/WordText.svelte';
 	import type { DialogueSpeaker } from '../../../../lib/contracts/dialogue.ts';
 	import { findTexts, layOut, linesOf } from '../../../../lib/dialogue.ts';
@@ -12,6 +17,7 @@
 	import { messagesFor } from '../../../../lib/messages.ts';
 	import { pageContext } from '../../../../lib/page-context.ts';
 	import { MAX_TEXT } from '../../../../lib/search-address.ts';
+	import { say } from '../../../../lib/talk/sayings.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -68,42 +74,10 @@
 <svelte:head><title>{d.title}: {title}{searched ? ` (${d.found(matches.length, text)})` : ''} – {m.site}</title></svelte:head>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath, or an address inside of this page -->
-<article data-nosnippet>
-	<h1>{d.title}: {#if quest}<WordText word={quest} {page} />{:else}{title}{/if}</h1>
-	{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
-	<p class="links"><a href={page.pathOf(content.quest)}>{d.toQuest}</a></p>
-	<p>{d.spoiler}</p>
-	<p class="note">{d.original}</p>
-	<p class="note">{d.styles}</p>
-	{#if hasForms}<p class="note">{d.formsNote}</p>{/if}
+{#snippet below()}
 	{#if together && languages[0]}<p>{d.allIn}<ShownIn {languages} {page} /></p>{/if}
-	<h2>{d.speakers}</h2>
-	<ul class="links">
-		{#each speakers as { word, otherwise, href }, i (i)}
-			<li>
-				{#if !word}<span class="unknown">{otherwise}</span>{:else if href}<a {href}><WordText {word} {page} /></a>{:else}<WordText {word} {page} />{/if}
-				{#if word}<ShownIn languages={[word.fallback]} {page} />{/if}
-			</li>
-		{/each}
-	</ul>
-	<h2 id="find">{d.search}</h2>
-	<form class="search" role="search" aria-labelledby="find" action="{here}#found" method="get">
-		<label for="dialogue-search">{d.searchLabel}</label>
-		<input
-			id="dialogue-search"
-			type="search"
-			name="q"
-			value={text}
-			maxlength={MAX_TEXT}
-			autocomplete="off"
-			aria-describedby={data.sought.tooLong ? 'dialogue-problem dialogue-note' : 'dialogue-note'}
-			aria-invalid={data.sought.tooLong ? 'true' : undefined}
-		/>
-		<p class="note" id="dialogue-note">{d.searchNote}</p>
-		{#if data.sought.tooLong}<p id="dialogue-problem">{m.search.tooLong(MAX_TEXT)}</p>{/if}
-		<button type="submit">{d.submit}</button>
-	</form>
 	<div id="found" tabindex="-1">
+		{#if data.sought.tooLong}<p id="dialogue-problem">{m.search.tooLong(MAX_TEXT)}</p>{/if}
 		{#if searched}
 			<p><Digits text={d.found(matches.length, text)} {page} /></p>
 			{#if matches.length > 0}
@@ -114,22 +88,25 @@
 			{/if}
 		{/if}
 	</div>
-	<p class="links"><a href={data.all ? here : `${here}?open=all`}>{data.all ? d.closeAll : d.openAll}</a></p>
-
 	{#each conversations as talk, c (c)}
 		<h2>{talk.stage}{talk.objective ? ` – ${m.objectiveKind[talk.objective.kind]}` : ''}</h2>
 		{#if talk.objective}<HintText quest={content.quest} objective={{ ...talk.objective, target: { state: 'not_given' }, targetTags: null, quantity: { state: 'not_given' } }} {page} />{/if}
 		{#if !talk.ordered}<p class="note">{talk.stage === null ? d.whenOpen : d.notOrdered}</p>{/if}
 		{#if talk.versions.length > 1}<p class="note">{d.severalVersions(talk.versions.length)}</p>{/if}
+		{#each talk.versions as { at, layout }, v (v)}
+			<!-- The script shows it. The number of a variant only tells it apart. -->
+			{#if layout && layout.parts.length > 0}<button type="button" class="play" data-play={at} hidden>{d.play}{#if talk.versions.length > 1}: {d.version(v + 1)}{/if}</button>{/if}
+		{/each}
 		<details open={data.all || talk.matches.length > 0}>
 			<summary>{d.open}: {talk.stage} (<Digits text={d.lines(talk.lines)} {page} />)</summary>
 			{#each talk.versions as version, v (v)}
+				<div id={version.at}>
 				{#if talk.versions.length > 1}<h3>{d.version(v + 1)}</h3>{/if}
 				{#if !version.layout}
 					<p class="unknown">{d.noScript}</p>
 				{:else}
 					{#if version.start === null}<p class="note">{d.noStart}</p>{/if}
-					{#if version.layout.parts.length > 1}<p class="note">{d.partsNote}</p>{/if}
+					{#if version.layout.parts.length > 1}<AsideWords words={d.partsNote} about={d.title} />{/if}
 					{#each version.layout.parts as part (part.number)}
 						{#if version.layout.parts.length > 1}<svelte:element this={talk.versions.length > 1 ? 'h4' : 'h3'} id="{version.at}-part-{part.number}">{d.part(part.number)}</svelte:element>{/if}
 						{#if !part.reached && version.layout.parts.length > 1}<p class="note">{d.notReached}</p>{/if}
@@ -140,7 +117,128 @@
 						{#each version.layout.loose as steps, i (i)}<DialogueSteps {steps} at={version.at} {said} {names} {found} {together} {page} />{/each}
 					{/if}
 				{/if}
+				</div>
 			{/each}
 		</details>
 	{/each}
-</article>
+	<p class="links"><a href={data.all ? here : `${here}?open=all`}>{data.all ? d.closeAll : d.openAll}</a></p>
+	<h2>{d.speakers}</h2>
+	<ul class="links">
+		{#each speakers as { word, otherwise, href }, i (i)}
+			<li>
+				{#if !word}<span class="unknown">{otherwise}</span>{:else if href}<a {href}><WordText {word} {page} /></a>{:else}<WordText {word} {page} />{/if}
+				{#if word}<ShownIn languages={[word.fallback]} {page} />{/if}
+			</li>
+		{/each}
+	</ul>
+	<AsideWords words={d.original} about={d.title} />
+	<AsideWords words={d.styles} about={d.title} />
+	{#if hasForms}<AsideWords words={d.formsNote} about={d.title} />{/if}
+{/snippet}
+<TalkScripts />
+<DialogueScript />
+<div data-dialogue data-nosnippet>
+	<GameScreen form="talk" title="{d.title}: {title}" back={{ href: page.pathOf(content.quest) ?? `/${data.locale}`, words: m.talk.back }}>
+		<Talk
+			who={d.title}
+			heading={{ words: title, lang: quest && !quest.ours ? (quest.fallback ?? page.locale) : undefined }}
+			pieces={say(d.spoiler, m.tag === 'ja' ? 'ja' : 'en')}
+			doubts={data.release ? [] : [m.sampleData]}
+			{below}
+			{page}
+		>
+			{#snippet children(end)}
+				<div class="answers" role="group" data-answers aria-label={d.answers} hidden></div>
+				<form role="search" aria-label={d.search} action="{here}#found" method="get">
+					<label class="raw" for="dialogue-search">{d.searchLabel}</label>
+					<input
+						id="dialogue-search"
+						type="search"
+						name="q"
+						value={text}
+						maxlength={MAX_TEXT}
+						autocomplete="off"
+						placeholder={d.search}
+						aria-describedby={data.sought.tooLong ? 'dialogue-problem dialogue-note' : 'dialogue-note'}
+						aria-invalid={data.sought.tooLong ? 'true' : undefined}
+					/>
+					<span class="raw" id="dialogue-note">{d.searchNote}</span>
+					<button type="submit">{d.submit}</button>
+					{@render end()}
+				</form>
+			{/snippet}
+		</Talk>
+	</GameScreen>
+</div>
+
+<style>
+	form {
+		flex: none;
+		display: flex;
+		gap: 0.5rem;
+		width: min(28rem, 100%);
+	}
+	input,
+	button {
+		min-height: 2.75rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font: inherit;
+		font-weight: 700;
+	}
+	input {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: 0 1.1rem;
+		font-weight: 400;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+	}
+	button {
+		padding: 0.35rem 1.2rem;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.play {
+		margin: 0.25rem 0.5rem 0.5rem 0;
+	}
+	.answers {
+		flex: 0 1 auto;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		max-width: 100%;
+		max-height: 14rem;
+		margin: 0;
+		padding: 0 0 0.25rem;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		list-style-type: '';
+	}
+	.answers[hidden] {
+		display: none;
+	}
+	/* The script makes them. */
+	.answers :global(button) {
+		min-height: 2.75rem;
+		padding: 0.5rem 1.2rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font: inherit;
+		font-weight: 700;
+		text-align: start;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+	}
+	.answers :global(button:hover) {
+		background: var(--chosen);
+	}
+	/* While a conversation goes on there is nothing but its lines. */
+	:global([data-playing]) :global(:is(.below, [data-says] > h2)),
+	:global([data-playing]) form {
+		display: none;
+	}
+</style>

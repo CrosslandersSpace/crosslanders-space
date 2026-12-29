@@ -381,7 +381,7 @@ it('pages load no script but those for the island, for the records of the reader
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
 		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step.
-		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|DialogueScript|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

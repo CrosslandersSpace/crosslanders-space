@@ -149,12 +149,53 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?show=next"', '/en/community/questions?ask=']) expect(front).toContain(part);
 	});
 
+	it('a quest leads to its dialogue, which is read line by line with who speaks, and back ends it', { timeout: PATIENCE }, async () => {
+		for (const [width, height] of [[1366, 650], [390, 760]] as const) {
+			const tab = await visit('/en/guide/tasks/4', width, height);
+			await press(tab, '.choices a[href="/en/dialogue/4"]');
+			await now(tab, '/en/dialogue/4');
+			await tab.until(shown('[data-play]'));
+			const said = () => tab.run<[string, string, string[], boolean]>(`[document.querySelector('.who').textContent.trim(), document.querySelector('[data-says] .words').innerText.trim(), [...document.querySelectorAll('[data-answers] button')].map((b) => b.innerText), ${shown('.below')}]`);
+			const before = await said();
+			await press(tab, '[data-play]');
+			const greeting = await said();
+			expect(greeting[0]).toBe('Sample Neighbour');
+			expect(greeting[1]).toContain('Invented greeting');
+			expect(greeting.slice(2)).toEqual([[], false]);
+			await press(tab, '[data-turn-by="1"]');
+			expect(await said()).toEqual(['Sample Neighbour', 'Shall we count the invented pebbles?', ['Yes, one by one.', 'Only the round ones.', 'Another time.'], false]);
+			await press(tab, '[data-answers] button:nth-child(1)');
+			const answered = await said();
+			expect(answered[1]).toBe('Then let us begin with the smallest.');
+			// One line back, and on again with a press on the words themselves.
+			await press(tab, '[data-turn-by="-1"]');
+			expect((await said())[2]).toHaveLength(3);
+			await press(tab, '[data-answers] button:nth-child(1)');
+			await press(tab, '[data-says] .words');
+			await press(tab, '[data-turn-by="1"]');
+			expect((await said())[1]).toBe(m.dialogue.end);
+			// The way back ends the reading and not the page, also with the button of the screen.
+			await tab.run('history.back()');
+			await tab.until(shown('.below'));
+			expect(await said()).toEqual(before);
+			await press(tab, '[data-play]');
+			await press(tab, '[data-back]');
+			await tab.until(shown('.below'));
+			await now(tab, '/en/dialogue/4');
+			await press(tab, '[data-back]');
+			await now(tab, '/en/guide/tasks/4');
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		}
+	});
+
 	it.each([[1920, 960, 0], [1366, 650, 0], [1280, 620, 28], [390, 760, 0], [390, 760, 60], [320, 640, 0], [320, 640, 130]])('every kind of step fits into a window of %i by %i, with a mark of %i above the page', { timeout: PATIENCE }, async (width, height, mark) => {
 		const found: string[] = [];
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		const steps = ['?ask=crosslands', '?show=ways', '?show=more', '?show=people'].map((q) => WORLD + q);
 		for (const q of ['next', 'path', 'places', 'lists']) steps.push(`/en/guide/start?show=${q}`);
+		steps.push('/en/guide/quests/81', '/en/guide/tasks/4', '/en/dialogue/4', '/en/dialogue/4?q=pebbles');
 		for (const path of ['/en#world', '/en#start', '/en#questions', WORLD, '/en/guide/start', '/en/community/questions', '/en/community/questions?show=topics', ...steps]) {
 			await tab.open('about:blank');
 			await tab.open(site.origin + path);
