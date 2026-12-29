@@ -7,7 +7,8 @@
 
 	/** A title with its value and how sure that is. Without a value (`has`) it is no line of a screen of the game, but is said at its end. */
 	let { title, claim, has, as = 'p', said = [], page, children }: { title: string; claim: Sureness; has: boolean; as?: 'p' | 'li'; said?: Sureness[]; page: PageContext; children?: Snippet } = $props();
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const gone = !has && putAside(claimWords(claim, page.m), [title]);
 </script>
 

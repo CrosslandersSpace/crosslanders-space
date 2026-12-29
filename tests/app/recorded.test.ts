@@ -172,7 +172,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text.split(sampleItemTexts.find((l) => l.label === 31 && l.locale === locale)!.text)).toHaveLength(2);
 	});
 	it('an item without a mark is not called tradable or not', async () => {
-		const { text, lines } = await main(`/${locale}/items/2`);
+		const { text } = await main(`/${locale}/items/2`);
 		for (const mark of Object.values(r.tradeMark)) expect(text).not.toContain(mark);
 		expect(text).toContain(r.trade);
 		expect(text).toContain(reason.no_condition_field_in_purchase_options);
