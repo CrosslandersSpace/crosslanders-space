@@ -4,16 +4,16 @@ import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
 /** What lies over the picture is no part of it. */
-const SIGNS = `document.querySelector('[data-model] .steps')`;
+const SIGNS = `document.querySelectorAll('[data-model] .steps, [data-model] .window [data-part=size]')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab, canvas = CANVAS): Promise<Picture> => {
 	await tab.until(`'still' in ${canvas}.dataset`);
 	const clip = await tab.run<object>(`(${canvas}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width: Math.floor(width), height: Math.floor(height), scale: 1 }))(${canvas}.getBoundingClientRect()))`);
-	await tab.run(`void ${SIGNS}?.style.setProperty('visibility', 'hidden')`);
+	await tab.run(`${SIGNS}.forEach((e) => e.style.setProperty('visibility', 'hidden'))`);
 	await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 	const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
-	await tab.run(`void ${SIGNS}?.style.removeProperty('visibility')`);
+	await tab.run(`${SIGNS}.forEach((e) => e.style.removeProperty('visibility'))`);
 	const { width, height, points } = await tab.run<{ width: number; height: number; points: string }>(`(async () => {
 		const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data as string}'), (c) => c.charCodeAt(0))]));
 		const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
@@ -33,6 +33,13 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** A machine with a graphics card, or without one, whatever this one has. */
+export const card = (there: boolean) => `(() => {
+	const real = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
+		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+	};
+})()`;
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
 export const openModel = async (tab: Tab) => {
 	const open = `document.querySelector('[data-model] [data-part="open"]')`;
