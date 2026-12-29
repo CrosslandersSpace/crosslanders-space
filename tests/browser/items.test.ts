@@ -9,6 +9,7 @@ import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
+import { card } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -49,11 +50,13 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await site?.close();
 	}, PATIENCE);
 
-	const visit = async (path: string, [, width, height]: Size, script = true) => {
+	const visit = async (path: string, [, width, height]: Size, script = true, before = '') => {
 		const tab = await browser.tab({ apart: true, script });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
 		// What moves without the reader is counted from the first moment on.
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });` });
+		// The thing in the middle comes by itself there; starts.test.ts has the other machines.
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `${before};${card(true)}` });
 		await tab.open(site.origin + path);
 		await tab.until(`document.readyState === 'complete'`);
 		return tab;
@@ -193,6 +196,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			await tab.send('Input.insertText', { text: 'lantern' });
 			await press(tab, '#item-search .words button');
 			await tab.until(`location.search.includes('q=lantern') && ${seen(TILE)}`);
+			// While the browser shows a change from page to page it takes no press, and on a slow machine that lasts.
+			expect(await tab.run(`[...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => /@view-transition/.test(r.cssText)).length`)).toBe(0);
 			await press(tab, TILE);
 			await tab.until(seen(`${FACTS} .foot .price`));
 			expect(await tab.run(`((r) => r.top >= 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot .price`)}.getBoundingClientRect())`)).toBe(true);
@@ -224,6 +229,40 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			await press(tab, '[data-model] .rest summary');
 			await tab.until(`${q('[data-model] .rest')}.open`);
 			expect(await tab.run(lies)).toBe(false);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
+		it('the thing is put away when the reader goes on, and drawn again when they come back', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size, true, `(() => {
+				const real = HTMLCanvasElement.prototype.getContext;
+				window.drawn = new Set();
+				HTMLCanvasElement.prototype.getContext = function (...asked) {
+					const context = real.apply(this, asked);
+					if (context instanceof WebGL2RenderingContext) window.drawn.add(context);
+					return context;
+				};
+			})()`);
+			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;
+			const alive = '[...window.drawn].filter((c) => !c.isContextLost()).length';
+			const shown = `(${q('[data-model] canvas')}?.checkVisibility() && 'shown' in ${q('[data-model] canvas')}.dataset)`;
+			const around = `[...document.querySelectorAll('.shell > header a[href], .shell > footer a[href]')].filter((a) => !a.closest('ul')).map((a) => a.href)`;
+			const led = await tab.run<string[]>(around);
+			expect(led.length).toBeGreaterThan(2);
+			await press(tab, tile('2'));
+			for (let times = 0; times < 2; times++) {
+				await tab.until(shown);
+				expect(await tab.run(alive)).toBe(1);
+				if (size[1] === PHONE[1]) await press(tab, '[data-back]');
+				await press(tab, tile('1'));
+				await tab.until(`location.pathname === '/en/items/1' && !document.querySelector('[data-model]')`);
+				// Else it would go on drawing where nobody sees it.
+				await tab.until(`${alive} === 0`);
+				if (size[1] === PHONE[1]) await press(tab, '[data-back]');
+				await press(tab, tile('2'));
+			}
+			await tab.until(shown);
+			// The address has changed under the links around it, and they lead where they did.
+			expect(await tab.run(around)).toEqual(led);
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		});
