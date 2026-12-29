@@ -26,6 +26,7 @@
 	import PersonQuests from './PersonQuests.svelte';
 	import PersonSign from './PersonSign.svelte';
 	import PlaceIcon from './PlaceIcon.svelte';
+	import QuestionsAbout from './QuestionsAbout.svelte';
 
 	/**
 	 * The screen of a person: left everybody with a friendship, in the middle the person with what they like, right the levels
@@ -83,6 +84,7 @@
 	/** Of more than one friendship each needs its own table. */
 	const friendships = $derived(person.friendships);
 	const GOODS = 'goods';
+	const usable = $derived(friendships.some(({ levels }) => levels.some((l) => l.usable.length > 0)));
 	const byLevel = $derived(friendships.some(({ levels }) => levels.some((l) => l.quests.length > 0)));
 </script>
 
@@ -94,11 +96,16 @@
 	{/if}
 	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} goods={person.goods.length > 0 ? GOODS : null} page={personPage} />{/each}
 	{#if person.unnamed > 0}<Aside words={m.openings.allUnnamed(person.unnamed)} about={p.unlocks} />{/if}
+	{#if usable}<Aside words={p.usable} about={p.unlocks} />{/if}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
 		<h2 class="loose-title">{p.loose}</h2>
 		<div class="loose"><PersonQuests quests={person.loose} {small} page={personPage} /></div>
 	{/if}
+{/snippet}
+{#snippet about()}
+	{@render more()}
+	<div class="asks"><QuestionsAbout about={{ type: 'character', id: entity.id }} {page} /></div>
 {/snippet}
 
 <svelte:head><script type="module" src={screen}></script>{#if many}<script type="module" src={finder}></script>{/if}</svelte:head>
@@ -124,8 +131,8 @@
 	<GamePane name="facts" key={entity.id} label={p.facts}>
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}
 		{#if friendships.length > 0 || person.loose.length > 0}
-			<div class="tall"><GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} /></div>
-		{:else}{@render more()}{/if}
+			<div class="tall"><GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: about }]} /></div>
+		{:else}{@render about()}{/if}
 		<!-- Opened by the numbers in the levels. -->
 		{#if person.goods.length > 0}
 			<div id={GOODS} class="goods" popover role="dialog" aria-labelledby="goods-title"><div class="moves">
@@ -248,6 +255,36 @@
 	/* The levels need the height. */
 	.tall > :global([data-tabs] > nav) {
 		margin-block: 0 0.25rem;
+	}
+	/* A bubble that points to who is asked about: beside it, or above it on a narrow window. */
+	.asks {
+		position: relative;
+		width: fit-content;
+		max-width: 100%;
+		margin-block: 1.25rem 0.75rem;
+		margin-inline-start: 0.9rem;
+		border-radius: 1.4rem;
+		background: var(--button);
+	}
+	.asks::before {
+		content: '';
+		position: absolute;
+		inset: 0.9rem 100% auto auto;
+		width: 0.9rem;
+		height: 1.2rem;
+		background: inherit;
+		clip-path: polygon(0 50%, 100% 0, 100% 100%);
+	}
+	.asks > :global(section) {
+		margin: 0;
+		padding: 0.25rem 1.1rem;
+		border: 0;
+		background: none;
+	}
+	.asks :global(:is(p, ul)) {
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 	.rest {
 		display: inline-flex;

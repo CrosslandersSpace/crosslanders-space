@@ -1,7 +1,7 @@
 import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, type PictureLine } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
-import { dyesFor } from '../../models/dyes.ts';
+import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
 import { placeOf } from '../../models/footprint.ts';
 import { filesOf } from '../../models/outfit.ts';
 import type { Dyed, Model, ModelFile, Person, Shown, Wardrobe } from '../../models/scene.ts';
@@ -19,8 +19,11 @@ const modelOf = (line: ModelLine | BodyLine, dyesOf: (place: DyePlace) => string
 	});
 	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null, form: { stage: line.stage ?? null, rarity: line.rarity ?? null } };
 };
+/** What the figure is made of. */
+const FIGURE = ['poses', 'skins', 'fills'] as const;
+type Figure = Pick<AssetIndex, (typeof FIGURE)[number]>;
 /** The figure for something that is worn. null: it is not worn, or there is no figure with its skeleton. */
-function personFor(line: Pick<ModelLine, 'skeleton' | 'about'>, { poses, skins, fills }: AssetIndex): Person | null {
+function personFor(line: Pick<ModelLine, 'skeleton' | 'about'>, { poses, skins, fills }: Figure): Person | null {
 	const rest = poses.find((p) => p.id === 'rest');
 	const others = poses.filter((p) => p !== rest);
 	if (!rest || others.length === 0 || line.skeleton !== rest.file) return null;
@@ -38,12 +41,12 @@ const strip = (file: string) => assetPath({ file, media: 'image/png' });
 const dyedWith = ({ file, pattern, accent, glow }: AssetIndex['dyes'][number]): Dyed => ({ path: strip(file), pattern: pattern && strip(pattern), accent, ...(glow && { glow }) });
 
 /** The figure as it is without anything of the reader. */
-const besideFor = (index: AssetIndex) => personFor({ skeleton: index.poses.find((p) => p.id === 'rest')?.file ?? null, about: { type: 'item', id: '' } }, index);
+const besideFor = (index: Figure) => personFor({ skeleton: index.poses.find((p) => p.id === 'rest')?.file ?? null, about: { type: 'item', id: '' } }, index);
 /** All that is loaded for a figure in its first pose. */
-const bytesOf = (person: Person, { poses }: AssetIndex, files: ModelFile[]) =>
+const bytesOf = (person: Person, { poses }: Figure, files: ModelFile[]) =>
 	[...files, ...poses.filter((p) => p.id === 'rest' || assetPath({ file: p.file, media: 'model/gltf-binary' }) === person.poses[0]!.path)].reduce((sum, f) => sum + f.bytes, 0);
 
-export const hasFigure = async (assets: AssetSource) => (await assets.index()).poses.length > 1;
+export const hasFigure = async (assets: AssetSource) => (await assets.index('poses')).poses.length > 1;
 /** null: there is no figure. Which dye fits is not in here: the boards know it. */
 export async function readWardrobe(assets: AssetSource): Promise<Wardrobe | null> {
 	const index = await assets.index();
@@ -60,7 +63,7 @@ export async function readWardrobe(assets: AssetSource): Promise<Wardrobe | null
 
 /** What the page of an item says before anybody asks for the model. null: there is none, and the page says nothing. */
 export async function readModelFacts(assets: AssetSource, id: string) {
-	const index = await assets.index();
+	const index = await assets.index('models', 'lamps', ...FIGURE);
 	const line = index.models[`item|${id}`]?.[0];
 	if (!line) return null;
 	const model = modelOf(line, () => []);
@@ -82,12 +85,37 @@ export async function readModelFacts(assets: AssetSource, id: string) {
 }
 export type ModelFacts = NonNullable<Awaited<ReturnType<typeof readModelFacts>>>;
 
+/** The thing that a dye is shown on. null: it is no dye, nothing of `on` takes it, or it has several strips and nothing says which one is meant. */
+export async function readDyeSample(source: PageSource, assets: AssetSource, dye: string, on = SHOW_DYES): Promise<string | null> {
+	const index = await assets.index();
+	const strips = index.dyes.filter((d) => d.id === dye);
+	if (strips.length !== 1) return null;
+	const there = on.filter((id) => index.models[`item|${id}`]?.[0]!.dye.some((d) => d.place === 'item'));
+	const settings = new Map((await source.systemsOf('dye', there)).map(({ id, systems }) => [id, systems.dye ?? []]));
+	return there.find((id) => dyesFor('item', settings.get(id) ?? [], strips).length > 0) ?? null;
+}
+/** Its name, for the line below the picture. */
+export async function nameOfThing(source: PageSource, id: string, locale: Locale): Promise<string> {
+	const { texts } = await source.words({ own: [], named: [{ type: 'item', id }], labels: [], kinds: [] }, locale);
+	return texts.find((t) => t.ref.id === id && t.field === 'name' && t.part === null)?.text ?? `#${id}`;
+}
+/** A dye on its sample. Nothing else can be chosen there. */
+async function readDyed(source: PageSource, assets: AssetSource, dye: string, locale: Locale, showOn?: string[]): Promise<Shown | null> {
+	const on = await readDyeSample(source, assets, dye, showOn);
+	const shown = on && (await readShown(source, assets, on, locale));
+	if (!shown) return null;
+	const { places, ...model } = shown.models[0]!;
+	const own = shown.dyes[dye]!;
+	return { ...shown, name: `${shown.name} (${own.name})`, models: [{ ...model, places: places.map((p) => ({ ...p, dyes: [] })) }], dyes: { [dye]: own }, dyed: { item: dye } };
+}
+
 /** For the script of the viewer. null: no model of something that readers may see. */
-export async function readShown(source: PageSource, assets: AssetSource, id: string, locale: Locale): Promise<Shown | null> {
+export async function readShown(source: PageSource, assets: AssetSource, id: string, locale: Locale, showOn?: string[]): Promise<Shown | null> {
 	const index = await assets.index();
 	const models = index.models[`item|${id}`];
 	const thing: EntityRef = { type: 'item', id };
-	if (!models || (await source.entities([thing])).length === 0) return null;
+	if ((await source.entities([thing])).length === 0) return null;
+	if (!models) return readDyed(source, assets, id, locale, showOn);
 	const systems = await Promise.all((['placement', 'footprint'] as const).map(async (system) => (await source.systemsOf(system, [id]))[0]?.systems));
 	const settings = (await source.systemsOf('dye', [id])).flatMap(({ systems }) => systems.dye ?? []);
 	const fitting = new Map<DyePlace, string[]>();
@@ -119,7 +147,9 @@ export async function readSmallPictures(assets: AssetSource, ids: string[]): Pro
 export type Picture = { path: string; width: number; height: number };
 /** One picture for each of these items that has some: the smallest that is at least so wide, or else the widest. */
 export async function readPictures(assets: AssetSource, ids: string[], width: number): Promise<Record<string, Picture>> {
-	const { pictures } = await assets.index();
+	// Most pages show none.
+	if (ids.length === 0) return {};
+	const { pictures } = await assets.index('pictures');
 	return Object.fromEntries(
 		ids.flatMap((id) => {
 			const one = pictureOf(pictures, id, width);
@@ -142,7 +172,7 @@ const sized = (lines: PictureLine[], width: number): Picture | null => {
 export type Look = Form & { number: number; small: Picture; large: Picture; usual: boolean; model: number | null };
 /** The grades and stages of a thing, each with its own picture: none if all look the same. One alone is said only if it is not the usual one. */
 export async function readLooks(assets: AssetSource, id: string): Promise<Look[]> {
-	const { pictures, models } = await assets.index();
+	const { pictures, models } = await assets.index('pictures', 'models');
 	const [usual] = usualOf(pictures[`item|${id}`]);
 	const looks = [...Map.groupBy(pictures[`item|${id}`] ?? [], (p) => p.variant ?? 1)].sort(([a], [b]) => a - b).map(([number, lines]): Look => {
 		const { stage = null, rarity = null } = lines[0]!;

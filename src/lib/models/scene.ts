@@ -35,6 +35,8 @@ export type Shown = {
 	models: Model[];
 	/** Every dye that a place can take, once. */
 	dyes: Record<string, Dyed & { name: string }>;
+	/** With these from the start: a dye is shown on something that takes it. */
+	dyed?: Partial<Record<DyePlace, string>>;
 	/** null: it is not worn. */
 	person: Person | null;
 	/** Of a thing that is not worn: somebody to stand beside it, so that its size can be seen. */

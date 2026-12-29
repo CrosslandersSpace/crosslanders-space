@@ -84,6 +84,24 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 		await tab.close();
 	});
 
+	it.each(SIZES)('at %i by %i the questions about somebody stand at the end of the second tab, in a bubble that fits, and lead there and back', { timeout: PATIENCE }, async (width, height, mobile) => {
+		const tab = await visit(width, height, mobile);
+		const link = '[data-questions-about] a[href*="about="]';
+		// Nobody has opened the tab yet, so nothing is asked for.
+		expect(tab.sent.filter((r) => r.url.includes('about='))).toEqual([]);
+		await press(tab, '[data-tab=about]');
+		await tab.until(`document.querySelector('#tab-about').checkVisibility()`);
+		await tab.run(`document.querySelector('${link}').scrollIntoView({ block: 'center' })`);
+		const [box, high] = await tab.run<[boolean, number]>(`((b, l) => [b.left >= 0 && b.right <= innerWidth, l.height])(document.querySelector('.asks').getBoundingClientRect(), document.querySelector('${link}').getBoundingClientRect())`);
+		expect(box).toBe(true);
+		expect(high).toBeGreaterThanOrEqual(43.5);
+		await press(tab, link);
+		await tab.until(`location.pathname + location.search === '/en/community/questions?about=character:3' && document.querySelector('[data-screen] .says')`);
+		await tab.run('history.back()');
+		await tab.until(`location.pathname === '/en/guide/people/3' && document.querySelector('[data-pane=facts]')?.checkVisibility()`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
 	it('from the list to somebody and back to it stays one page, and nothing that belongs to them is missing', { timeout: PATIENCE }, async () => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });

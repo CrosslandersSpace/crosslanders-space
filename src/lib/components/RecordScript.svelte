@@ -30,7 +30,7 @@
 			inset: 0.15rem 0.15rem auto auto;
 			pointer-events: none;
 		}
-		.sign {
+		.signs > .sign {
 			display: grid;
 			place-items: center;
 			width: 1.35rem;
@@ -39,12 +39,12 @@
 			color: var(--on-dark);
 			background: var(--go);
 		}
-		.sign svg {
+		.signs > .sign svg {
 			width: 0.95rem;
 			fill: currentColor;
 		}
 		/* Crossed out, so that a no does not hang on the colour alone. */
-		.sign[data-noted='no'] {
+		.signs > .sign[data-noted='no'] {
 			color: var(--ink);
 			background: linear-gradient(135deg, var(--paper) 46%, var(--ink) 46% 54%, var(--paper) 54%);
 			box-shadow: inset 0 0 0 1px var(--ink);

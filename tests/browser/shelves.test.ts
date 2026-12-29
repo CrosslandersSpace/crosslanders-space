@@ -94,7 +94,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		expect(await tab.run(`[location.pathname, location.hash, window.same, made.length, document.querySelectorAll('[data-song]').length, player.isConnected && player.checkVisibility(), document.querySelector('#songs .tune').contains(player), ${shown('#songs [data-pane="facts"] .price')}]`)).toEqual(['/en/items/2', '#songs', true, 1, 1, true, true, true]);
 		expect(await tab.run(shown('#songs [data-songs] .results'))).toBe(width > 1000);
 		// The tune of the sample is over in seconds: from its beginning, and slowly.
-		for (const [name, value] of [['speed', 50], ['seek', 0]]) await tab.run(`((e) => { e.value = ${value}; e.dispatchEvent(new Event('input', { bubbles: true })); })(player.querySelector('[data-part=${name}]'))`);
+		for (const [name, value] of [['speed', 50], ['seek', 0]]) await tab.run(`((e) => { e.value = ${value}; e.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#songs :is([data-song], [data-fine]) [data-part=${name}]'))`);
 		// The large button is the same as the small one.
 		await press(tab, own);
 		await tab.until(`document.querySelector('${own}').dataset.playing === 'false'`);

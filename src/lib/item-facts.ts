@@ -3,7 +3,7 @@ import { LISTED_BY_CLIENT, linkSureness, NAMES_NOTHING, type ItemLink, type Link
 import { hasNameGap } from './contracts/name-gap.ts';
 import type { SeenFact, SeenWhat } from './contracts/seen.ts';
 import type { ClaimState, Gained, ItemSystems, Surface, Way } from './contracts/systems.ts';
-import type { Acquisition, AcquisitionMethod, Holder, ItemKind, LabelRef, Preference, Quantity, Slot, Target, WebItem, WithheldTexts } from './contracts/web.ts';
+import type { Acquisition, AcquisitionMethod, Gathering, Holder, ItemKind, LabelRef, Preference, Quantity, Slot, Target, WebItem, WithheldTexts } from './contracts/web.ts';
 import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
@@ -17,7 +17,7 @@ import type { ItemPage } from './server/read-model/read.ts';
  * The page of an item as data, in the order of what a reader came for, for any look. `first`: seen at once. `second`:
  * open below it. `folded`: behind its title and `count`. How sure all of it is stands once, in `certainty`.
  */
-export type ItemFactsPage = { first: Fact[]; second: Fact[]; folded: Fact[]; certainty: Line[] };
+export type ItemFactsPage = { first: Fact[]; second: Fact[]; folded: Fact[]; certainty: Line[]; gathering?: Gathering };
 type Place = 'first' | 'second' | 'folded';
 
 export type Shown = ItemPage & WithheldTexts;
@@ -119,7 +119,7 @@ const SEEN_ABOUT: Partial<Record<SeenWhat, FactKey>> = {
 	can_be_sold: 'trade'
 };
 /** These have a place of their own here, or none on the page. */
-const NOT_LEFT = ['kind', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems'];
+const NOT_LEFT = ['kind', 'gathering', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems'];
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -135,7 +135,7 @@ const firstOption = (options: Slot[][]) => orOpen(options.length > 0 ? [...slotP
 export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	const { m } = page;
 	const { systems = {} } = item;
-	const result: ItemFactsPage = { first: [], second: [], folded: [], certainty: [] };
+	const result: ItemFactsPage = { first: [], second: [], folded: [], certainty: [], ...(item.gathering && { gathering: item.gathering }) };
 	const all = new Map<FactKey, Fact>();
 	/** What no fact has taken yet. In the end it gets one of its own, so that a new field of the record is never lost. */
 	const left = new Map(Object.entries(item).filter(([key, value]) => !NOT_LEFT.includes(key) && isThere(value)));

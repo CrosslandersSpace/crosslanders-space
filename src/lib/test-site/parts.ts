@@ -1,7 +1,7 @@
 import { languagesFor, LOCALES, type Locale } from '../contracts/locales.ts';
 import { isUnspaced, searchKey } from '../contracts/search-key.ts';
 import type { Surface } from '../contracts/systems.ts';
-import type { EntityRef, KindRow, LabelRow, WebEntity, WebProjection } from '../contracts/web.ts';
+import type { EntityRef, KindRow, LabelRow, TextRow, WebEntity, WebProjection } from '../contracts/web.ts';
 import type { EntityFacts, PageSource, ResultFacts, WordsWanted } from '../server/read-model/source.ts';
 import { entityKey, inLocale } from '../server/read-model/lists.ts';
 import { candidatesIn, loose, nearest, nearRule } from '../server/read-model/near.ts';
@@ -151,6 +151,15 @@ export function partsOf(projection: WebProjection, entities: WebEntity[], most =
 	return { search, seen, parts };
 }
 const keyIn = ([text, key]: PartRow) => (key === 0 ? text.toLowerCase() : key);
+/** What has a name in the file of names that a reader sees, in its order. */
+export const namedIn = ({ things }: SearchFile): EntityRef[] => fromSteps(things.ids).map((id, i) => ({ type: things.types.values[things.types.rows[i]!]!, id: String(id) }));
+const nameIn = ({ names }: SeenFile, thing: number, locale: Locale) => {
+	const name = names[thing];
+	return name === undefined ? undefined : typeof name === 'string' ? { locale, text: name } : { locale: LOCALES[name[1]]!, text: name[0] };
+};
+/** The same names as rows of a release. */
+export const seenNames = (search: SearchFile, seen: SeenFile, locale: Locale): TextRow[] =>
+	namedIn(search).map((ref, thing) => ({ ref, part: null, field: 'name', ...nameIn(seen, thing, locale)! }));
 const labelsOf = ({ categories, groups }: SearchFile) => new Set([...categories.map((c) => c.label), ...groups.classes.values.flatMap((c) => c.labels.flatMap((l) => ('label' in l ? l.label : [])))]);
 /** Each text in the first language that has it, which stays in its row. */
 export const firstOf = <Row extends { locale: Locale }>(rows: Row[], locale: Locale, of: (row: Row) => string): Row[] =>
@@ -166,13 +175,14 @@ export type Parts = {
 	names(): Promise<[type: EntityRef['type'], id: string, texts: (string | null)[]][]>;
 };
 
+export type SearchSource = Pick<PageSource, 'search' | 'resultFacts' | 'facts' | 'words' | 'names'> & { /** Of what can be searched for, by `type|id`. */ lineOf(key: string): Line | undefined };
 /** What the pages of results ask of a source. Anything else, and anything about other things, is answered by `whole`. */
-export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>): Promise<Pick<PageSource, 'search' | 'resultFacts' | 'facts' | 'words' | 'names'>> {
+export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>, /** Asked before the whole. */ next: Pick<PageSource, 'facts' | 'words'> | null = null): Promise<SearchSource> {
 	const [file, seen] = await Promise.all([files.search(), files.seen(locale)]);
 	const nameOf = new Map<Entry, number>();
 	const lines = new Map<string, Line & { name: number }>();
-	const [ids, called, thingIds] = [file.ids, file.names, file.things.ids].map(fromSteps) as [number[], number[], number[]];
-	const things = thingIds.map((id, i): EntityRef => ({ type: file.things.types.values[file.things.types.rows[i]!]!, id: String(id) }));
+	const [ids, called] = [file.ids, file.names].map(fromSteps) as [number[], number[]];
+	const things = namedIn(file);
 	const { groups } = file;
 	// The same sets for all entries that have the same.
 	const classes = groups.classes.values.map((c) => ({ categories: new Set(c.categories), stated: new Set(c.stated) }));
@@ -187,10 +197,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 		lines.set(entityKey(entry.ref), { name: called[i]!, kind, errand, held, categories: at(groups.classes).labels, methods: at(groups.ways).methods, quest: at(groups.quest).quest, output: at(groups.output).output });
 		return entry;
 	});
-	const nameAt = (thing: number) => {
-		const name = seen.names[thing];
-		return name === undefined ? undefined : typeof name === 'string' ? { locale, text: name } : { locale: LOCALES[name[1]]!, text: name[0] };
-	};
+	const nameAt = (thing: number) => nameIn(seen, thing, locale);
 	const common = numbered(file.common);
 	const visible = shownOf(entries, (entry) => nameAt(nameOf.get(entry)!));
 
@@ -262,6 +269,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const areKnown = (refs: EntityRef[]) => refs.every((ref) => lines.has(entityKey(ref)));
 	return {
 		search,
+		lineOf: (key) => lines.get(key),
 		resultFacts: async (refs) => {
 			if (!areKnown(refs)) return (await whole()).resultFacts(refs);
 			return refs.map(({ type, id }) => {
@@ -270,14 +278,14 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			});
 		},
 		facts: async (refs) => {
-			if (!areKnown(refs)) return (await whole()).facts(refs);
+			if (!areKnown(refs)) return (next ?? (await whole())).facts(refs);
 			return refs.map(({ type, id }) => {
 				const { errand, output } = lines.get(entityKey({ type, id }))!;
 				return { ref: { type, id }, errand, output };
 			});
 		},
 		words: async (wanted: WordsWanted, its) => {
-			if (its !== locale || wanted.own.length > 0 || !areKnown(wanted.named) || !wanted.labels.every((l) => ownLabels.has(l))) return (await whole()).words(wanted, its);
+			if (its !== locale || wanted.own.length > 0 || !areKnown(wanted.named) || !wanted.labels.every((l) => ownLabels.has(l))) return (next ?? (await whole())).words(wanted, its);
 			return {
 				texts: wanted.named.flatMap(({ type, id }) => {
 					// A recipe has no name of its own.

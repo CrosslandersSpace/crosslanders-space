@@ -25,7 +25,8 @@
 	</div>
 	<label class="place"><span><span class={brief ? 'raw' : null}>{t.position}</span> <span data-part="now"></span></span><input type="range" min="0" step="0.1" value="0" data-part="seek" /></label>
 	{#if brief}
-		<details>
+		<!-- On the card of its own song the script moves it to the details of that. -->
+		<details class="fine" data-fine>
 			<summary title={t.fine}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9v2H3zM16 5h5v2h-5zM13 3h2v6h-2zM3 11h3v2H3zM10 11h11v2H10zM7 9h2v6H7zM3 17h11v2H3zM18 17h3v2h-3zM15 15h2v6h-2z" /></svg><span class="raw">{t.fine}</span></summary>
 			<div class="steps">{@render which()}</div>
 			{@render fine()}
@@ -37,27 +38,27 @@
 </div>
 
 <style>
-	.controls :is(button, select, input[type='range']) {
+	:is(.controls, .fine) :is(button, select, input[type='range']) {
 		min-height: 2.75rem;
 	}
-	.controls :is(button, select) {
+	:is(.controls, .fine) :is(button, select) {
 		padding: 0.25rem 1rem;
 		border: 1px solid var(--control);
 		border-radius: 1.5rem;
 		color: var(--text);
 		background: var(--button);
 	}
-	.controls input {
+	:is(.controls, .fine) input {
 		accent-color: var(--go);
 	}
 	/* Said by a sign too, not only by the colour. */
-	.controls button[aria-pressed='true'] {
+	:is(.controls, .fine) button[aria-pressed='true'] {
 		background: var(--chosen);
 	}
-	.controls button[aria-pressed='true']:not(:focus-visible) {
+	:is(.controls, .fine) button[aria-pressed='true']:not(:focus-visible) {
 		outline: none;
 	}
-	.controls button[aria-pressed='true']::before {
+	:is(.controls, .fine) button[aria-pressed='true']::before {
 		content: '✓ ';
 	}
 	/* The foot of a list: as low as it can be. */
