@@ -342,7 +342,7 @@
 	}
 	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
 	@media (min-aspect-ratio: 1001/1000) {
-		:is(#songs, #questions) .speech {
+		#songs .speech {
 			inset: var(--place-top) auto 0 clamp(0.75rem, 2vw, 1.5rem);
 			translate: none;
 			display: flex;
@@ -502,9 +502,6 @@
 		}
 		#songs .speech:has(:global([data-part='filled']:not([hidden]))) > .hi {
 			display: none;
-		}
-		#questions .speech > :global([data-shelf]) {
-			max-height: 42svh;
 		}
 	}
 	/* The names stand side by side also in the longest language. */
