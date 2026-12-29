@@ -309,11 +309,11 @@ const TILES = `jsonb_build_object(
 				'buy', (
 					select ${array(
 						`jsonb_build_object('via', a.value -> 'via', 'quantity', a.value -> 'quantity', 'costs', a.value -> 'costs')
-							|| case when a.value ? 'gives' then jsonb_build_object('gives', a.value -> 'gives') else '{}' end
-							|| case when a.value ? 'noShopOfKind' then jsonb_build_object('noShopOfKind', true) else '{}' end`,
+							|| case when a.value ? 'gives' then jsonb_build_object('gives', a.value -> 'gives') else '{}' end`,
 						'a.n'
 					)}
-					from jsonb_array_elements(e.payload -> 'acquisition') with ordinality a (value, n) where a.value ->> 'method' = 'buy'
+					from jsonb_array_elements(e.payload -> 'acquisition') with ordinality a (value, n)
+					where a.value ->> 'method' = 'buy' and not ((e.payload ->> 'kind') is not distinct from 'quest' and a.value ? 'anyShop') and not a.value ? 'noShopOfKind'
 				))`,
 			'e.position'
 		)}

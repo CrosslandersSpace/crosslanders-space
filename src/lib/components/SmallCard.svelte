@@ -17,7 +17,7 @@
 	const m = $derived(page.m);
 	const word = $derived(page.wordOf(item));
 	const own = $derived(page.pathOf({ type: 'item', id: item.id })!);
-	const ways = $derived(cardWays(itemFacts(item, page), m));
+	const ways = $derived(cardWays(itemFacts(item, page), item.kind, m));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->

@@ -394,6 +394,10 @@
 		#items .model p {
 			margin: 0.3rem 0;
 		}
+		/* The room of the dots that wait, so that no button moves when they come and go. */
+		#items .model > [data-part='status'] {
+			min-height: 1.7rem;
+		}
 		/* With the choices above it, it fits into the card. */
 		#items .model canvas {
 			height: min(26rem, 42svh);

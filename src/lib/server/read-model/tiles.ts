@@ -1,11 +1,12 @@
 import { RARITIES } from '../../contracts/assets.ts';
 import { languagesFor } from '../../contracts/locales.ts';
 import type { Acquisition, EntityRef, LabelRef, Quantity, Slot, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
+import { isStandIn } from '../../item-facts.ts';
 import type { ShopKey } from '../../search-address.ts';
 import { takesDye } from './search.ts';
 
 /** What the store gives of an item for its tile. `buy`: its offers, in the order of the export. */
-export type TileRow = { id: string; dyed: boolean; classes: { kind: 'rarity' | 'series'; label: LabelRef }[]; buy: Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives' | 'noShopOfKind'>[] };
+export type TileRow = { id: string; dyed: boolean; classes: { kind: 'rarity' | 'series'; label: LabelRef }[]; buy: Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives'>[] };
 /** `grades`: the English names of the labels of rarity. `merchants`: who sells, with the name that an English reader sees. */
 export type TileRows = { items: TileRow[]; grades: { label: number; text: string }[]; merchants: { ref: EntityRef; name: string | null }[] };
 
@@ -54,7 +55,7 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 						id: e.id,
 						dyed: takesDye(e),
 						classes: e.classification.flatMap(({ kind, label }) => (kind === 'rarity' || kind === 'series' ? { kind, label } : [])),
-						buy: e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs, gives, noShopOfKind }) => ({ via, quantity, costs, ...(gives && { gives }), ...(noShopOfKind && { noShopOfKind }) }))
+						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind) && !a.noShopOfKind).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
 					}
 				]
 	);
@@ -69,8 +70,7 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 }
 
 export function tilesOf({ items, grades, merchants }: TileRows): Tiles {
-	// A price that stands for any shop, of a kind that no shop is known to sell, is said where there is room for that doubt.
-	const offers = new Map(items.map(({ id, buy }) => [id, buy.filter((o) => !o.noShopOfKind).map((offer) => ({ ...offer, plain: costsOf(offer.costs) }))]));
+	const offers = new Map(items.map(({ id, buy }) => [id, buy.map((offer) => ({ ...offer, plain: costsOf(offer.costs) }))]));
 	// The coins of the game are not named in the release: they are what most things are sold for.
 	const uses = new Map<string, number>();
 	for (const all of offers.values()) for (const id of new Set(all.flatMap((o) => o.plain?.map((c) => c.target.ref.id) ?? []))) uses.set(id, (uses.get(id) ?? 0) + 1);

@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { NAME_GAP } from '../../src/lib/contracts/name-gap.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
 import { factTitle, itemFacts, pieceText, type Fact, type FactKey, type ItemFactsPage, type Shown } from '../../src/lib/item-facts.ts';
+import { cardWays, firstFacts, priceIn } from '../../src/lib/item-brief.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageContent } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { tileRowsIn, tilesOf } from '../../src/lib/server/read-model/tiles.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { joined, recordOf, unsaid } from '../fixtures/item-facts.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
@@ -146,4 +148,39 @@ it('gives a field that it does not know a fact of its own', async () => {
 	const { item, page } = await open('items/2', 'en');
 	const facts = itemFacts({ ...item, somethingNew: [1] } as Shown, page);
 	expect(factOf(facts, 'other')!.long).toEqual({ somethingNew: [1] });
+});
+it('puts no price on a tile where no shop is known to sell anything of the kind', () => {
+	const copy = structuredClone(sample);
+	const thing = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+	const price = (more: object) => {
+		thing.kind = 'furniture';
+		thing.acquisition = [{ method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' }, costs: [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: 37 } }], anyShop: true, ...more }];
+		return tilesOf(tileRowsIn(copy.entities, copy)).of.get('2')!.price?.costs[0]?.amount ?? null;
+	};
+	expect([price({}), price({ noShopOfKind: true })]).toEqual([37, null]);
+});
+it('says no price of a thing for a quest that no shop is known to ask, and keeps it in the tab with its doubt', async () => {
+	const m = MESSAGES.en;
+	const see = async (kind: WebItem['kind'], shops: number) => {
+		const offer = (more: Partial<WebItem['acquisition'][number]>): WebItem['acquisition'][number] => ({
+			method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' },
+			costs: [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: 37 } }], ...more
+		});
+		const change = (i: WebItem) => {
+			i.kind = kind!;
+			i.acquisition = [offer({ anyShop: true, shopReason: 'stock_sent_by_server' }), ...(shops > 0 ? [offer({ via: { state: 'resolved', ref: { type: 'character', id: '3' } } })] : [])];
+		};
+		const { facts, body } = await open('items/2', 'en', withItem('2', change));
+		const copy = structuredClone(sample);
+		change(copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!);
+		return {
+			foot: priceIn(firstFacts(facts, kind, m), m) !== null,
+			card: cardWays(facts, kind, m).some((l) => l.key === 'way-buy'),
+			tile: tilesOf(tileRowsIn(copy.entities, copy)).of.get('2')!.price?.costs.length ?? 0,
+			tab: textOf(body).includes('37') && textOf(body).includes(m.item.anyShop)
+		};
+	};
+	expect(await see('quest', 0)).toEqual({ foot: false, card: false, tile: 0, tab: true });
+	expect(await see('quest', 1)).toEqual({ foot: true, card: true, tile: 1, tab: true });
+	expect(await see('clothes', 0)).toEqual({ foot: true, card: true, tile: 1, tab: true });
 });
