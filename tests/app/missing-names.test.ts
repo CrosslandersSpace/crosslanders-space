@@ -7,7 +7,6 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const without = (keep: (id: string, field: string) => boolean): WebProjection => ({ ...world, texts: world.texts.filter((t) => keep(t.ref.id, t.field)) });
-const called = (_: string) => m.nameless;
 /** Others have no name either. */
 const namelessIn = (page: Awaited<ReturnType<typeof openMain>>) => words(page).split(m.nameless).length;
 /** Every language has a name for these, and none of them can be shown. */
@@ -29,7 +28,7 @@ describe('a thing without a name in any language', () => {
 		// A recipe is called by its product.
 		const nameless = without((other) => other !== (id === '201' ? '103' : id));
 		const page = await openMain(address, nameless);
-		expect(textOf(elements(page, 'h1')[0]!)).toBe(called(id));
+		expect(textOf(elements(page, 'h1')[0]!)).toBe(m.nameless);
 		const [before, after] = [await targets(address, world), await targets(address, nameless)];
 		// The lists that are asked by a name are the only links that can be missing.
 		expect([...before].filter((h) => !after.has(h) && /\/\d+$/.test(h))).toEqual([]);

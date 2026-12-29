@@ -4,7 +4,8 @@
 
 	/** A sentence about how sure something is or where it is from. On a screen of the game it stands at the end, elsewhere here. `state`: of a value that is missing. */
 	let { words, about, state }: { words: string; about?: string; state?: ClaimState } = $props();
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const there = putAside(words, about === undefined ? partAround() : [about]);
 </script>
 
