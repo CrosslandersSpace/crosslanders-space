@@ -115,6 +115,7 @@
 		margin: 0;
 		padding: 0;
 		overflow-y: auto;
+		scrollbar-width: thin;
 		overscroll-behavior: contain;
 		list-style: none;
 	}
@@ -160,6 +161,7 @@
 		flex: 0 1 auto;
 		min-height: 3.5rem;
 		overflow-y: auto;
+		scrollbar-width: thin;
 		padding-top: 0.4rem;
 		border-top: 2px solid var(--line);
 	}

@@ -343,7 +343,8 @@
 	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
 	@media (min-aspect-ratio: 1001/1000) {
 		#songs .speech {
-			inset: var(--place-top) auto 0 clamp(0.75rem, 2vw, 1.5rem);
+			/* The name on the greeting stands out above it. */
+			inset: calc(var(--place-top) + 1.2rem) auto 0 clamp(0.75rem, 2vw, 1.5rem);
 			translate: none;
 			display: flex;
 			flex-direction: column;
@@ -358,6 +359,14 @@
 		}
 		#songs .speech > :global([data-shelf]) {
 			max-height: none;
+		}
+		/* As wide as the words, below whoever says them: `ASIDE` again. */
+		:is(#furniture, #fashion, #photos) .says {
+			width: fit-content;
+		}
+		:is(#furniture, #fashion) .speech {
+			left: 38%;
+			width: min(50rem, 74%);
 		}
 	}
 	/* Where the places are in the picture. */
