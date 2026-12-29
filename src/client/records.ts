@@ -6,7 +6,7 @@ import { openOwnBoards, problemOf as boardProblemOf, type Boards } from './board
 import { connectBackup } from './backup.ts';
 import { connectList } from './list.ts';
 import { connectNarrow } from './narrow.ts';
-import { connectOpen, connectOpenOfCollection } from './open.ts';
+import { connectOpen } from './open.ts';
 import { connectFashion } from './fashion.ts';
 import { connectOutfit } from './outfit.ts';
 import { connectOverview } from './overview.ts';
@@ -29,8 +29,10 @@ const showParts = (place: HTMLElement) => {
 /** They stay hidden, and the page says why. */
 const sayWhy = (places: HTMLElement[], words: string) => {
 	for (const part of places.flatMap(partsOf)) {
-		if (part.dataset.when === 'off') part.textContent = words;
-		else if (part.dataset.when === 'on' && part.hidden) part.dataset.when = 'never';
+		if (part.dataset.when === 'off') {
+			part.textContent = words;
+			part.dataset.said = '';
+		} else if (part.dataset.when === 'on' && part.hidden) part.dataset.when = 'never';
 	}
 };
 
@@ -52,7 +54,6 @@ async function connectRecords(places: HTMLElement[]): Promise<void> {
 		if (place.dataset.records === 'list') connectList(place as HTMLDetailsElement, own);
 		if (place.dataset.records === 'backup') connectBackup(place, own);
 		if (place.dataset.records === 'open') connectOpen(place as HTMLDetailsElement, own);
-		if (place.dataset.records === 'collection') connectOpenOfCollection(place as HTMLDetailsElement, own);
 		if (place.dataset.records === 'overview') connectOverview(place, own);
 		showParts(place);
 	}

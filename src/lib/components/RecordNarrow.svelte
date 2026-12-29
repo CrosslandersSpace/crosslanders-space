@@ -25,7 +25,7 @@
 >
 	<p data-part="narrow-status" role="status"></p>
 	<div data-part="narrowed" hidden>
-		<h2 id="narrow-title" data-part="narrow-title">{t.results([])}</h2>
+		<div class="now"><h2 id="narrow-title" data-part="narrow-title">{t.results([])}</h2><button type="button" data-part="narrow-off">{page.m.search.clear}</button></div>
 		<p class="note" data-part="narrow-none" hidden>{t.noneNote}</p>
 		<RecordRows part="narrow-rows" label="narrow-title" tiles {page} />
 	</div>
@@ -35,8 +35,29 @@
 </div>
 
 <style>
+	.now {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
+	}
 	h2 {
-		margin-block-start: 0.5rem;
+		margin: 0;
 		font-size: 1rem;
+	}
+	button {
+		min-height: 2.75rem;
+		padding: 0 1rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--ink);
+		background: var(--button);
+		cursor: pointer;
+	}
+	button:hover {
+		background: var(--chosen);
 	}
 </style>
