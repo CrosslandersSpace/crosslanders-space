@@ -112,6 +112,7 @@
 		line-height: 1.25;
 		text-align: center;
 		word-break: auto-phrase;
+		overflow-wrap: anywhere;
 	}
 	.sign :global(svg) {
 		width: 2rem;
@@ -136,11 +137,11 @@
 		.sign {
 			padding-inline: 0.1rem;
 			font-size: 0.8125rem;
-			overflow-wrap: normal;
 		}
+		/* There a name would not fit into a quarter. */
 		@media (max-width: 22rem) {
-			.sign {
-				font-size: 0.75rem;
+			ul:has(.sign) {
+				grid-template-columns: repeat(auto-fill, minmax(min(5.5rem, 100%), 1fr));
 			}
 		}
 	}

@@ -18,7 +18,7 @@ function begin(room: HTMLElement): void {
 	const first = { lang: who!.getAttribute('lang'), words: [...words!.childNodes] };
 	const heading = [...who!.childNodes];
 	/** The look of what a resident says. */
-	const like = words!.querySelector('[data-piece]')!.className;
+	const like = words!.querySelector('.piece')!.className;
 	/** The lines that were shown, and the button that all began with. */
 	let way: Element[] = [];
 	let from: HTMLButtonElement | null = null;

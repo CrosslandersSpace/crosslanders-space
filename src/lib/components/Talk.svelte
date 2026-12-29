@@ -318,7 +318,7 @@
 		text-align: end;
 		color: var(--go);
 	}
-	.says:focus-visible {
+	:is(.says, .below):focus-visible {
 		outline: 3px solid var(--go);
 		outline-offset: -3px;
 		border-radius: 1.6rem;
@@ -330,8 +330,8 @@
 			display: flex;
 			flex-direction: column;
 			gap: 0.6rem;
-			/* At least the face stays in sight. */
-			max-height: min(54%, 100% - var(--place-top) - 2.5rem);
+			/* The face and the shoulders stay in sight: it begins below 45 % of the window. */
+			max-height: min(54.9% - 0.75rem, 100% - var(--place-top) - 2.5rem);
 		}
 		/* The answer comes first: the questions take what it leaves, and at least two rows. */
 		.bubble {
@@ -354,15 +354,18 @@
 			max-height: 34svh;
 		}
 		.full .side {
-			min-height: min(14rem, 60%);
-			grid-template-rows: minmax(5rem, 1fr) fit-content(6.25rem);
+			min-height: min(14rem, (100svh - var(--above)) * 0.265);
+			grid-template-rows: minmax(5rem, 1fr) fit-content(calc((100svh - var(--above)) * 0.1));
+		}
+		.below {
+			min-height: 5rem;
 		}
 		.says {
 			padding: 1.2rem 1.1rem 0.5rem;
 		}
 		.ways {
 			padding-inline: 1.1rem;
-			padding-block-end: 0.7rem;
+			padding-block-end: 0.6rem;
 		}
 		.piece :global(p) {
 			font-size: 1.125rem;

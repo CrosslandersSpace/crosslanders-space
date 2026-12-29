@@ -1,6 +1,6 @@
 import { viewById, type ViewId } from '../contracts/views.ts';
 import type { Messages } from '../messages.ts';
-import { ALL_QUESTS, OPENINGS, questQuery } from '../quest-address.ts';
+import { ALL_QUESTS, questQuery } from '../quest-address.ts';
 import type { Section } from '../server/read-model/systems.ts';
 import type { Choice } from './choices.ts';
 
@@ -16,7 +16,7 @@ const PAGES: Record<string, Page[]> = {
 	wilds: [{ view: 'G11', section: 'landmarks' }, { view: 'G10', section: 'tournaments' }, { view: 'G13', section: 'controls' }],
 	together: [{ view: 'G12', section: 'chat_expressions' }, { view: 'G12', section: 'emotes' }, { view: 'G10', section: 'bounties' }],
 	renewal: [{ view: 'G04' }],
-	stuck: [{ view: 'C01' }, { view: 'G02' }, { view: 'G02', query: OPENINGS, words: (m) => m.openings.find }]
+	stuck: [{ view: 'C01' }, { view: 'G02' }]
 };
 export const linksOf = (ask: string, locale: string, language: 'ja' | 'en', m: Messages): Choice[] =>
 	(PAGES[ask] ?? []).map(({ view, section, query, words }) => ({

@@ -45,7 +45,6 @@ export const talkEn = {
 		nothing: 'The game has no words of its own about this quest. Here is what there is to do.',
 		little: 'I have little to tell about this quest yet.',
 		unknown: 'What the game says about this quest is not confirmed.',
-		about: (name: string) => `Who is ${name}?`,
 		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' }
 	},
 	start: {
@@ -96,7 +95,6 @@ export const talkJa: typeof talkEn = {
 		nothing: 'このクエストには、ゲーム内の説明文がありません。やることをまとめました。',
 		little: 'このクエストについて、お話しできることはまだ少ないのです。',
 		unknown: 'このクエストの説明文は未確認です。',
-		about: (name) => `${name}について`,
 		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' }
 	},
 	start: {

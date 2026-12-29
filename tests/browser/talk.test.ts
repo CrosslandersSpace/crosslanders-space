@@ -116,7 +116,9 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		if (width < 1000) expect(was).toBeGreaterThan(0);
 		await press(tab, `${LIST} a[href*="ask=beginning"]`);
 		await now(tab, `${WORLD}?ask=beginning#world`);
-		expect(await tab.run(`[${place}, document.querySelectorAll('${LIST} a').length, document.querySelector('${LIST} a[aria-current]').getAttribute('href')]`)).toEqual([was, all, `${WORLD}?ask=beginning`]);
+		// The list keeps its place, or its end where a shorter answer leaves it more room.
+		const end = await tab.run<number>(`Math.round(((e) => e.scrollHeight - e.clientHeight)(document.querySelector('${LIST}')))`);
+		expect(await tab.run(`[${place}, document.querySelectorAll('${LIST} a').length, document.querySelector('${LIST} a[aria-current]').getAttribute('href')]`)).toEqual([Math.min(was, end), all, `${WORLD}?ask=beginning`]);
 		// The answer begins at its beginning, inside of the window; what is asked is in sight too.
 		const [says, asked] = await tab.run<[number, number, number][]>(`['.says', 'nav[data-key] a[aria-current]'].map((s) => { const e = document.querySelector('#world [data-screen] ' + s); const r = e.getBoundingClientRect(); return [r.top, r.bottom, e.scrollTop]; })`);
 		for (const [top, bottom, scrolled] of [says!, asked!]) expect([top > 0, bottom <= height, scrolled]).toEqual([true, true, 0]);
@@ -167,6 +169,9 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		for (const [width, height] of [[1366, 650], [390, 760]] as const) {
 			const tab = await visit('/en/guide/quests/81', width, height);
 			const PART = '[data-questions-about]';
+			// It stands behind a tab that nobody has pressed yet.
+			expect(tab.sent.filter((r) => r.url.includes('about='))).toEqual([]);
+			await press(tab, '[data-tab="about"]');
 			await tab.run(`document.querySelector('${PART}').scrollIntoView({ block: 'nearest' })`);
 			await tab.until(shown(`${PART} [data-titles] a`));
 			// It came by itself, after the page, and once.
@@ -201,7 +206,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.close();
 		const html = await (await fetch(`${site.origin}${WORLD}?ask=spirits`)).text();
 		expect(html).not.toMatch(/data-turn/);
-		expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+		expect(html.match(/<a [^>]*\?ask=[^>]*aria-current="page"/g)).toHaveLength(1);
 		for (const ask of ['crosslands', 'spirits', 'waystation', 'wilderness', 'beginning']) expect(html).toContain(`${WORLD}?ask=${ask}"`);
 		const front = await (await fetch(`${site.origin}/en`)).text();
 		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?ask=wilds"', '/en/community/questions?topic=']) expect(front).toContain(part);

@@ -71,8 +71,7 @@
 		return say(entity.withheld?.includes('description') ? q.unknown : entity.objectives.length > 0 ? q.nothing : q.little, language);
 	});
 	const links = $derived.by((): Choice[] => [
-		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers }] : []),
-		...(entity.giver.state === 'resolved' && giver && page.pathOf(entity.giver.ref) ? [{ href: page.pathOf(entity.giver.ref)!, words: q.about(giver.text) }] : [])
+		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers }] : [])
 	]);
 	const hasGet = $derived(givesSomething(entity));
 	/** Another quest that names this one explains nothing of what it gives. */
@@ -172,6 +171,7 @@
 {/snippet}
 {#snippet details()}
 	<ul>
+		{#if entity.giver.state === 'resolved'}<li>{m.giver}: <TargetLink target={entity.giver} {page} /></li>{/if}
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
 		{#if entity.errandGroup && entity.errandGroup.state !== 'not_given'}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
 		{#if entity.acceptCandidate || seenOf(entity, ['offered', 'offered_right_after']).length > 0}<li>
