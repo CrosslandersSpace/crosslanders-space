@@ -13,7 +13,7 @@
 	import WaySign from './WaySign.svelte';
 
 	/** The name, what it belongs to, the sentence of the game, and at most three facts. What it costs is at the foot of the card, and all else in the tabs below. */
-	let { item, title, facts, choices = [], small = {}, page }: { item: Shown; title: Snippet; facts: ItemFactsPage; /** What the list can be asked for. */ choices?: CategoryChoice[]; /** Of the things that are named here. */ small?: Record<string, Picture>; page: PageContext } = $props();
+	let { item, title, first, facts, choices = [], small = {}, page }: { item: Shown; title: Snippet; /** Below the name, before all that is said. */ first?: Snippet; facts: ItemFactsPage; /** What the list can be asked for. */ choices?: CategoryChoice[]; /** Of the things that are named here. */ small?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const lines = $derived(firstFacts(facts, item.kind, m));
 	const price = $derived(priceIn(lines, m));
@@ -22,6 +22,7 @@
 </script>
 
 {@render title()}
+{@render first?.()}
 <ItemTags {item} {choices} {page} />
 {#if about}<div class="said"><RecordText of={item} field={about} {page} /></div>{/if}
 <dl>
