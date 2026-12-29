@@ -2,7 +2,7 @@ import type { PlanId } from '../lib/waystation/garden.ts';
 import { isHosted } from '../lib/waystation/places.ts';
 import { HOST, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { fetchPack } from './fetch.ts';
-import { buildScene } from './scene.ts';
+import { askToDraw, buildScene } from './scene.ts';
 import { finest, sharpness } from './sharpness.ts';
 
 /**
@@ -34,6 +34,8 @@ const tell = (what: FromWorld) => postMessage(what);
 async function open({ canvas, file, plan, box: first, ratio: screen }: Extract<ToWorld, { is: 'open' }>) {
 	const wishes: ToWorld[] = [];
 	take = (wish) => void wishes.push(wish);
+	// Before the models are fetched, which would be for nothing.
+	askToDraw(canvas);
 	const scene = await buildScene(canvas, await fetchPack(file), plan);
 
 	let box = first;
