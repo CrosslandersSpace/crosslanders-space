@@ -117,6 +117,12 @@
 			width: 100%;
 			padding-inline: 0.1rem;
 			font-size: 0.8125rem;
+			overflow-wrap: normal;
+		}
+		@media (max-width: 22rem) {
+			.sign {
+				font-size: 0.75rem;
+			}
 		}
 	}
 	small {

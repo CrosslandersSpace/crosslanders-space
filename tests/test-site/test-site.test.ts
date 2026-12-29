@@ -85,7 +85,8 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);
 		expect(await tab.run(heading)).toBe(NAMES.old);
-		expect(await tab.run<string>(`${MARK}.textContent`)).toContain(TEST_WORDS.en.note);
+		expect(await tab.run<string>(`${MARK}.textContent`)).toContain(TEST_WORDS.en.brief);
+		expect(await tab.run<string>(`document.querySelector('footer').textContent`)).toContain(TEST_WORDS.en.note);
 		expect(await tab.run('document.body.textContent')).not.toContain('Internal development');
 		site.server.closeAllConnections();
 		put('nowhere');
@@ -95,6 +96,25 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		}
 		expect(tab.complaints.filter((c) => !/Failed to load|update/.test(c))).toEqual([]);
 		await tab.close();
+	});
+
+	it.each([
+		['ko-KR,ko', 'ko'],
+		['zh-TW,zh', 'zh-Hant'],
+		['sv-SE,sv', 'en']
+	])('opens in the language of a browser for %s, on the first visit and on the next: %s', { timeout: PATIENCE }, async (languages, locale) => {
+		const other = await openBrowser({ languages });
+		try {
+			const tab = await other.tab();
+			for (let visits = 0; visits < 2; visits++) {
+				await visit('/', tab);
+				await tab.until(MARK);
+				expect(await tab.run('[location.pathname, document.documentElement.lang]')).toEqual([`/${locale}`, locale]);
+			}
+			expect(tab.complaints.filter((c) => !/Failed to load|update/.test(c))).toEqual([]);
+		} finally {
+			await other.close();
+		}
 	});
 
 	it('takes a new version with its own data, throws the old one away, and goes back the same way', { timeout: PATIENCE }, async () => {

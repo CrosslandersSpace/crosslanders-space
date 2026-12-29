@@ -22,6 +22,8 @@ const seen = new Map<string, Seen>();
 const addressOf = ({ pathname, search }: URL | Location) => pathname + search;
 const front = document.querySelector('[data-waystation]') ? { address: addressOf(location), title: document.title } : null;
 let shown = addressOf(location);
+/** The shelves of the island write what is chosen behind the question mark: that is no step. */
+const onIsland = (address: string) => front !== null && address.split('?')[0] === front.address.split('?')[0];
 let asked: AbortController | null = null;
 
 const languageOf = (path: string) => path.split('/')[1];
@@ -119,7 +121,7 @@ function backToIsland(to: URL, push: boolean): void {
 		old.remove();
 	}
 	document.title = front!.title;
-	shown = front!.address;
+	shown = push ? front!.address : addressOf(to);
 	if (!push) return;
 	const hash = to.hash || '#island';
 	if (hash === location.hash) {
@@ -149,7 +151,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 	const own = (asked = new AbortController());
 	const root = document.documentElement;
 	root.removeAttribute('data-waiting');
-	if (front && addressOf(to) === front.address) return backToIsland(to, push);
+	if (onIsland(addressOf(to))) return backToIsland(to, push);
 	const place = placeAt(push ? location.hash : to.hash);
 	const slow = setTimeout(() => root.setAttribute('data-waiting', ''), SOON);
 	try {
@@ -200,7 +202,7 @@ function listen(): void {
 		if (!link || link.target || link.hasAttribute('download')) return;
 		// A link of the island to one of its parts, while the address is the one of a step.
 		const part = link.getAttribute('href')!;
-		if (front && shown !== front.address && part.startsWith('#') && link.closest('[data-waystation]') && !link.closest(SCREEN)) {
+		if (front && !onIsland(shown) && part.startsWith('#') && link.closest('[data-waystation]') && !link.closest(SCREEN)) {
 			event.preventDefault();
 			asked?.abort();
 			backToIsland(new URL(front.address + part, location.href), true);

@@ -16,10 +16,10 @@ const PATHS = [
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions', '/community/questions?show=topics', '/community/questions?show=players'],
 	...['/guide/people/999999', '/nowhere']
 ];
-const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
+const ADDRESSES = ['/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
 
 /** What a page looks like at the moment: everything that a reader could not see, tell apart or hit. */
 const LOOK = `((least) => {
@@ -78,13 +78,20 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const screen = (width: number, height = 800) => tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 	const media = (...features: [string, string][]) => tab.send('Emulation.setEmulatedMedia', { features: features.map(([name, value]) => ({ name, value })) });
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
-	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it. */
-	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length > 0 && there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
+	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it; elsewhere the steps in place. */
+	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length === 0 ? document.documentElement.dataset.steps !== undefined : there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
 	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
 		await settled();
 	};
+
+	it('asks nobody for a language: the address of the site leads to the one of the browser', async () => {
+		for (const [wanted, to] of [['ja,en;q=0.9', '/ja'], ['pt-PT', '/pt-BR'], ['sv', '/en']] as const) {
+			const answer = await fetch(`${site.origin}/`, { redirect: 'manual', headers: { 'accept-language': wanted } });
+			expect([answer.status, answer.headers.get('location'), answer.headers.get('cache-control')], wanted).toEqual([302, to, 'no-store']);
+		}
+	});
 
 	it.each(ADDRESSES)('%s can be read and used on the smallest phone, whatever colours the device is set to, with large letters, and with everything open', async (address) => {
 		await screen(320);
@@ -121,7 +128,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .talk, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .talk, .back, .ask' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
 		const answering = await tab.run<number>(`document.querySelectorAll('.place > .talking .choices a').length`);
@@ -136,12 +143,12 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
-				const steps = await tab.run<string[]>(`[...document.querySelectorAll('#${id} > .talking .choices a')].map((e) => e.getAttribute('href'))`);
-				for (const step of steps) {
-					await go(`#${id} > .talking .choices a[href="${step}"]`);
+				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
+				for (const [href, step] of steps) {
+					await go(`#${id} > .talking .choices a[href="${href}"]`);
 					await tab.until(`location.pathname + location.search === '${step}' && Boolean(document.querySelector('#${id} [data-screen]'))`);
 					expect(await shown()).toEqual([id]);
 					await look(`${width}: ${step}`);

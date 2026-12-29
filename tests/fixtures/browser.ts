@@ -81,8 +81,8 @@ const BLANK = `(async () => {
 
 const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39 };
 
-/** `software`: as on a machine without a graphics card. TEST_BROWSER_SOFTWARE=1 asks for it in all tests. */
-export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE === '1' } = {}): Promise<Browser> {
+/** `software`: as on a machine without a graphics card. TEST_BROWSER_SOFTWARE=1 asks for it in all tests. `languages`: those of its reader. */
+export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE === '1', languages = '' } = {}): Promise<Browser> {
 	const path = PLACES.find((p) => p && existsSync(p));
 	if (!path) throw new Error('no Chrome or Edge found: say where it is with TEST_BROWSER_PATH');
 	const home = await mkdtemp(join(tmpdir(), 'space-browser-'));
@@ -101,6 +101,7 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 		// A runner has no graphics card: then the processor draws.
 		'--enable-unsafe-swiftshader',
 		...(software ? ['--disable-gpu'] : []),
+		...(languages ? [`--accept-lang=${languages}`] : []),
 		'--window-size=320,800',
 		'about:blank'
 	]);
