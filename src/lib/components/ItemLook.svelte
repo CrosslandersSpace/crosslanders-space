@@ -107,8 +107,12 @@
 		.look:has([data-dye-open]:not([hidden])) .model [data-part='dyes'] {
 			display: none;
 		}
+		[data-dyeing] .look {
+			background: var(--paper);
+		}
 		[data-dyeing] .look .model.model {
 			height: 50%;
+			background: var(--stage);
 		}
 		.look .model:has(.rest[open]) .window {
 			flex: none;

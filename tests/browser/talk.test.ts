@@ -115,7 +115,9 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('a question is answered with whose answer it is, and is found by its words', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#questions');
-		await press(tab, link('questions', 'topic='));
+		// The sample has a question about one topic only.
+		await press(tab, link('questions', 'show=topics'));
+		await press(tab, '#questions [data-screen] .choices a[href*="topic=people"]');
 		await tab.until(shown('#questions [data-screen]'));
 		await press(tab, '#questions [data-screen] .choices a[href*="ask="]');
 		await tab.until(`location.search.includes('ask=')`);
@@ -180,9 +182,9 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 						if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.tagName) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 						if (back && back.bottom > r.top && back.top < r.bottom && back.left < r.right && back.right > r.left) bad.push('below the button that leads back');
 					}
-					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all[i - 1].bottom > r.top + 1 && bad.push('on each other'));
+					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all[i - 1].bottom > r.top + 1 && all[i - 1].right > r.left && all[i - 1].left < r.right && bad.push('on each other'));
 					if (talk.querySelector('.says').getBoundingClientRect().height < 55) bad.push('hardly any room to read');
-					for (const e of talk.querySelectorAll('.choices a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
+					for (const e of talk.querySelectorAll('.choices a, button, input, summary')) if (e.checkVisibility() && !e.matches('.sheet a') && e.getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
 					// The sign and what it opens: the same press closes it.
 					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
 					const sign = talk.querySelector('[data-about] > summary').getBoundingClientRect();

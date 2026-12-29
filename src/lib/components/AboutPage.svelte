@@ -50,7 +50,7 @@
 	}
 	.about :global(a),
 	.sheet :global(a) {
-		padding-block: 0.2rem;
+		padding-block: 0.35rem;
 	}
 	.mark summary {
 		display: grid;

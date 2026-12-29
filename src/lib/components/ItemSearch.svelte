@@ -226,7 +226,7 @@
 			{/if}
 		</div>
 		<button class="apply" type="submit" form="item-search">{m.search.submit}</button>
-		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
+		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a> <a href="/{page.locale}/{viewById('I04V').path}">{viewById('I04V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
 		{@render mine?.()}
 	</div>
 {/key}

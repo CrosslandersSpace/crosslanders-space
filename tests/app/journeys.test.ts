@@ -53,7 +53,7 @@ describe('the ways over several pages', () => {
 	});
 	it('F03: from the merchants over a currency to what it buys and how that is made', async () => {
 		const pages = await walk('/en/guide/economy', own, ['/en/items/108', '/en/items/103', '/en/guide/crafting/201', '/en/items/101']);
-		expect(textOf(pages[2]!.main)).toContain('×30');
+		expect(textOf(pages[2]!.main)).toContain('Tin coin 30');
 	});
 	it('F07: from the news to the activities and a reward, without a word that something is running', async () => {
 		const pages = await walk('/en/guide/news', own, ['/en/guide/activities', /\/guide\/activities(\?list=tournaments|\/60\d)/]);

@@ -64,6 +64,12 @@
 		gap: 0.35rem;
 		min-height: 2.75rem;
 	}
+	.quests > li > :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+	}
 	.level {
 		padding: 0.1rem 0.6rem;
 		border-radius: 1rem;
