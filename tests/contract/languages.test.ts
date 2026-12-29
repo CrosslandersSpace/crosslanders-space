@@ -8,6 +8,7 @@ import { GAME_WORDS } from '../../src/lib/languages/game-words.ts';
 import { INTERFACE, OPEN } from '../../src/lib/languages/index.ts';
 import { BEGIN, END, inLanguage, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
 import { said } from '../../src/lib/languages/plaza.ts';
+import { said as inScript } from '../../src/client/said.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
 import { say } from '../../src/lib/talk/sayings.ts';
@@ -62,6 +63,17 @@ describe('the words of the interface', () => {
 		const m = messagesFor(rest).messages;
 		expect([m.skip, m.search.count(3), m.footer.rights[0]]).toEqual([MESSAGES.en.skip, MESSAGES.en.search.count(3), MESSAGES.en.footer.rights[0]].map((w) => marked(w!)));
 		expect(said(TALK.start.hi, rest)).toBe(marked(TALK.start.hi.en));
+	});
+
+	it.each(LOCALES)('come to the script in one language only, that of the page: %s', async (l) => {
+		await import(`../../src/client/words/words-${l}.ts`);
+		const { records, boards, fashion } = messagesFor(l).messages;
+		expect(placesOf(inScript())).toEqual(placesOf({ records, boards, fashion }));
+		for (const place of placesOf(inScript())) {
+			const [script, page] = [at(inScript(), place), at({ records, boards, fashion }, place)];
+			// A page has them as they are, or as a function around them.
+			if (typeof script === 'string') expect(page, place).toBe(script);
+		}
 	});
 
 	it('take the words of the game where it has them', () => {

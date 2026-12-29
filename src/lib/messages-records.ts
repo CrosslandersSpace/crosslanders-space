@@ -1,4 +1,3 @@
-import type { Locale } from './contracts/locales.ts';
 import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { FileProblem } from './records/backup.ts';
 import type { Field, RecordAxis, RecordType } from './records/model.ts';
@@ -310,8 +309,3 @@ export const recordsJa: typeof recordsEn = {
 };
 
 export type RecordMessages = typeof recordsEn;
-/** In the script: the words of the interface as the page has it. */
-export const messagesOf = (document: Document): RecordMessages =>
-	document.getElementById('content')?.closest('[lang]')?.getAttribute('lang') === 'ja' ? recordsJa : recordsEn;
-/** The scripts know these two languages. What they fill says so on a page in another one. */
-export const scriptLang = (locale: Locale): 'en' | undefined => (locale === 'ja' || locale === 'en' ? undefined : 'en');

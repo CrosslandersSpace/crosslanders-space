@@ -1,5 +1,6 @@
+import { said } from './said.ts';
 import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
-import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
+import type { RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
 import { FIELDS, keyOf, type Field, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
 import { shareOf, type Answers, type Things } from '../lib/records/overview.ts';
@@ -133,5 +134,5 @@ export async function openOwn(): Promise<Own> {
 	store.watch(again);
 	// A page that the browser kept while the reader was on another one shows what was noted there.
 	addEventListener('pageshow', (event) => event.persisted && again());
-	return { m: messagesOf(document), store, records: () => known, show, onShow: (part, of) => (parts.add(part, of), part(known)), listed: () => lists.tell(), onListed: (part, of) => (lists.add(part, of), part()) };
+	return { m: said().records, store, records: () => known, show, onShow: (part, of) => (parts.add(part, of), part(known)), listed: () => lists.tell(), onListed: (part, of) => (lists.add(part, of), part()) };
 }

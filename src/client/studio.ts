@@ -3,7 +3,6 @@ import type { NameIndex } from '../lib/contracts/names.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
 import * as model from '../lib/boards/model.ts';
 import type { Board, Change, Mode, Piece } from '../lib/boards/model.ts';
-import { messagesOf } from '../lib/messages-records.ts';
 import { keyOf, type RecordRef } from '../lib/records/model.ts';
 import { thingsOf, type Things } from '../lib/records/overview.ts';
 import { newKey, problemOf, type Boards } from './boards.ts';
@@ -12,6 +11,7 @@ import { loadNames } from './names.ts';
 import { element, find, languageMark, nameIn, say, shownIn, wordsOf } from './page.ts';
 import { connectPaged } from './paged.ts';
 import { loadPieces } from './pieces.ts';
+import { said } from './said.ts';
 
 const refOf = (id: string): RecordRef => ({ type: 'item', id });
 
@@ -26,7 +26,7 @@ export type Studio = {
 /** The page of the boards: one of them is open, with everything that can be done to it. Every step is saved at once. */
 export function connectStudio(root: HTMLElement, shared: Boards): Studio {
 	const { m, store, boards, show, onShow, own } = shared;
-	const r = messagesOf(document);
+	const r = said().records;
 	const language = document.documentElement.lang;
 	const ways = JSON.parse(root.dataset.ways!) as Record<string, string>;
 	const chooser = find<HTMLSelectElement>(root, 'board');

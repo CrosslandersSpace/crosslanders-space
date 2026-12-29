@@ -1,10 +1,16 @@
 <script lang="ts">
 	// The bundler makes one finished file of it, as it does for a worker. It runs in the page.
 	import url from '../../client/records.ts?worker&url';
+	import type { Locale } from '../contracts/locales.ts';
+
+	let { locale }: { locale: Locale } = $props();
+	/** One small file for each language, so that nobody loads the words of the others. */
+	const WORDS = import.meta.glob<string>('../../client/words/words-*.ts', { query: '?worker&url', import: 'default', eager: true });
+	const words = $derived(WORDS[`../../client/words/words-${locale}.ts`]);
 </script>
 
-<!-- The only script of the site. src/lib/server/headers.ts names the pages that may load it. -->
-<svelte:head><script type="module" src={url}></script></svelte:head>
+<!-- What it says comes first. src/lib/server/headers.ts names the pages that may load it. -->
+<svelte:head><script type="module" src={words}></script><script type="module" src={url}></script></svelte:head>
 
 <!-- The signs of the reader's own marks, on whatever picture they stand. -->
 <style>

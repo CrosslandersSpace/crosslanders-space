@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { RecordAxis } from '../records/model.ts';
@@ -17,7 +16,7 @@
 	const pathOf = (view: 'I02V' | 'G07') => `/${page.locale}/${viewById(view).path}/`;
 </script>
 
-<details lang={scriptLang(page.locale)} class="card records" data-records="open" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} data-when="on" hidden>
+<details class="card records" data-records="open" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} data-when="on" hidden>
 	<summary>{t.title}</summary>
 	<p data-part="names" role="status"></p>
 	<div class="search" data-part="choice">

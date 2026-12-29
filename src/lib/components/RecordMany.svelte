@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 
@@ -13,7 +12,7 @@
 	const AXES = ['obtained', 'owned'] as const;
 </script>
 
-<details lang={scriptLang(page.locale)} class="card records" data-records="list" data-when={below ? 'on' : undefined} hidden={below}>
+<details class="card records" data-records="list" data-when={below ? 'on' : undefined} hidden={below}>
 	<summary>{r.many.title}</summary>
 	{#if !below}<p data-when="off">{r.off}</p>{/if}
 	<form class="search" data-when="on" data-part="form" aria-label={r.many.form} autocomplete="off" hidden>

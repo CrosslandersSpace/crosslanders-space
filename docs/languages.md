@@ -7,6 +7,7 @@ The site has English and Japanese words of its own, and translations of the inte
 ## Where they are
 
 - `src/lib/languages/<language>.ts`: the interface and the plaza. One file for each language.
+- `src/lib/languages/script/<language>.ts`: what the script of the records, the boards and the outfits says itself. All of it in each language: a reader loads only the words of the page's language (`src/client/words/`), so there is no English to fall back on.
 - `src/lib/languages/index.ts`: puts them together. `OPEN` names what may still be English.
 - `src/lib/languages/game-words.ts`: which of the words are the game's own.
 

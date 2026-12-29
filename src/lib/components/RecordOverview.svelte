@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { AXES_OF, type RecordAxis, type RecordType } from '../records/model.ts';
@@ -19,7 +18,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the path of a view -->
-<section lang={scriptLang(page.locale)} class="records" data-records="overview" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} aria-labelledby="records">
+<section class="records" data-records="overview" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} aria-labelledby="records">
 	<h2 class="raw" id="records">{r.own}</h2>
 	<p class="wide" data-when="off">{r.off}</p>
 	<p class="where note">{r.where}</p>

@@ -200,7 +200,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
 		const parts = [
 			...(/data-waystation=/.test(html) ? ['home', 'start'] : []),
-			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
+			...(/data-(records|boards)=/.test(html) ? [`words-${language}`, 'records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
 			...(/ data-people[ =>]/.test(html) ? ['people'] : []),

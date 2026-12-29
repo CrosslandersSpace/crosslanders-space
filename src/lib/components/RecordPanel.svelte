@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { RecordAxis, RecordRef } from '../records/model.ts';
@@ -10,7 +9,7 @@
 	const r = $derived(page.m.records);
 </script>
 
-<details lang={scriptLang(page.locale)} class={['card records', { small }]} data-records="panel" data-type={of.type} data-id={of.id}>
+<details class={['card records', { small }]} data-records="panel" data-type={of.type} data-id={of.id}>
 	<summary title={small ? r.title : undefined}>{#if small}<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h12v18l-6-4.500L6 21zm2.200 2.200v11.400l3.800-2.900 3.800 2.900V5.200z" /></svg>{/if}<span class="words">{r.title}<span data-part="summary"></span></span></summary>
 	<p data-when="off">{r.off}</p>
 	<form data-when="on" data-part="form" aria-label={r.title} autocomplete="off" hidden>

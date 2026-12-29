@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 
 	/** A file of everything the reader has noted, or of all boards, and the way back from it. Without the script it is not there. */
@@ -29,12 +28,12 @@
 {/snippet}
 
 {#if boards}
-	<section lang={scriptLang(page.locale)} class="records" data-boards="backup" aria-labelledby="backup" data-when="on" hidden>
+	<section class="records" data-boards="backup" aria-labelledby="backup" data-when="on" hidden>
 		<h2 id="backup">{t.title}</h2>
 		{@render content()}
 	</section>
 {:else}
-	<details lang={scriptLang(page.locale)} class="card records" data-records="backup" data-when="on" hidden>
+	<details class="card records" data-records="backup" data-when="on" hidden>
 		<summary id="backup">{t.title}</summary>
 		{@render content()}
 	</details>

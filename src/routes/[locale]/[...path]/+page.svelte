@@ -135,7 +135,7 @@
 {#snippet levels()}
 	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
 {/snippet}
-{#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
+{#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript locale={data.locale} />{/if}
 <!-- An item has it beside its picture. -->
 {#snippet heading()}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/snippet}
 <!-- What a list of names leaves out. -->
