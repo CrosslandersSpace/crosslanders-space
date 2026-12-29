@@ -123,7 +123,7 @@
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
 		<!-- What stands in a home and plays has its look in the place of the thing. -->
-		{#snippet tune()}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/snippet}
+		{#snippet tune()}<div class="player beside"><SongPlayer {item} low hearable={hearable !== null} page={itemPage} /></div>{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
@@ -183,7 +183,7 @@
 	}
 	.beside {
 		height: auto;
-		padding-inline: 0;
+		padding: 0;
 		box-shadow: none;
 	}
 	/* An empty card, where the first one will lie. */
