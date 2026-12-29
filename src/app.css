@@ -192,6 +192,8 @@ footer {
 }
 .shell > header > .site {
 	margin-inline-end: auto;
+	/* A name: a browser with a German dictionary would divide it, and need a third line. */
+	hyphens: manual;
 	font-size: 1.15rem;
 	font-weight: 800;
 }
@@ -308,6 +310,15 @@ footer {
 @media (max-width: 80rem) {
 	.shell:has([data-room]) > header > .search {
 		display: none;
+	}
+}
+/* "Português (Brasil)" would need a second line beside the rest, which lies over the page. */
+@media (max-width: 68rem) {
+	.shell > header .long {
+		display: none;
+	}
+	.shell > header .short {
+		display: inline;
 	}
 }
 @media (max-width: 60rem) {

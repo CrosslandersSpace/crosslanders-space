@@ -55,7 +55,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 			// What is worn is in no request but those for the models themselves.
 			for (const { url, method } of tab.sent.filter((s) => !/^(data|blob):/.test(s.url))) {
 				expect(method).toBe('GET');
-				expect(url.slice(site.origin.length)).toMatch(/^\/(?:en|ja|de|fr)\/(items\/studio\?for=outfit|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
+				expect(url.slice(site.origin.length)).toMatch(/^\/(?:en|ja|de|fr|pl|pt-BR)\/(items\/studio\?for=outfit|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
 			}
 			await tab.close();
 		}

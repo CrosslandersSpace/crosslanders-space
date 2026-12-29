@@ -142,6 +142,14 @@
 		min-height: 1.75rem;
 		font-size: 0.875rem;
 	}
+	@media (max-width: 30rem) {
+		:is(th, td) {
+			padding-inline: 0.1rem;
+		}
+		.thing {
+			font-size: 0.8125rem;
+		}
+	}
 	/* The eye goes to what is different. */
 	.same td {
 		font-weight: 400;
