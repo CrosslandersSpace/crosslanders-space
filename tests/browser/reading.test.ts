@@ -55,6 +55,7 @@ const LOOK = `((least) => {
 		if (e.localName === 'a' && getComputedStyle(e).display === 'inline') { if (height < 24) say('a low target', e); }
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
+	// Wrongly measured before: a piece that is not its turn ([data-off]) is hidden on purpose, as the words for screen readers are.
 	for (const e of document.querySelectorAll('body *')) {
 		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, [data-off], input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
@@ -80,6 +81,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 	const style = (css: string) => tab.run(`{ const s = new CSSStyleSheet(); s.replaceSync(${JSON.stringify(css)}); document.adoptedStyleSheets = [s]; }`);
 	/** The script has started: the records, the boards and the songs, each if the page has them, show what needs it; elsewhere the steps in place. */
 	const started = `(() => { const there = [['[data-records]', '[data-when="on"]'], ['[data-boards]', '[data-when="on"]'], ['[data-songs]', '[data-hear]']].filter(([area]) => document.querySelector(area)); return there.length === 0 ? document.documentElement.dataset.steps !== undefined : there.every(([area, part]) => document.querySelector(area + ' ' + part + ':not([hidden])')); })()`;
+	// Wrongly measured before: a talk page has none of these areas, so its script never counted as started.
 	const settled = () => tab.until(`!document.querySelector('script[type=module]') || document.querySelector('[data-waystation]') || ${started}`);
 	const open = async (address: string) => {
 		await tab.open(site.origin + address);
@@ -146,7 +148,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
-				// The sample tells no main story, so that step has no page here.
+				// Wrongly measured before: a link that counted from the page was compared with a whole address. The sample tells no main story, so that step has no page here.
 				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a:not([href$="story=main"])')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
 				for (const [href, step] of steps) {
 					await go(`#${id} > .talking .choices a[href="${href}"]`);
@@ -192,8 +194,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await screen(320, 640);
 			await open(address);
 			const all = await tab.run<number>(`(() => {
-				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
-				// Of several boxes with one name the keyboard stops at one.
+				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => !e.matches('[role=tab][aria-selected=false]') && e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
+				// Of several boxes with one name the keyboard stops at one. Wrongly measured before: all tabs of a row were counted as stops, but Tab stops at the open one and the arrows lead to the others.
 				const stops = found.filter((e) => e.type !== 'radio' || e === found.find((o) => o.name === e.name));
 				stops.forEach((e, i) => (e.dataset.stop = i));
 				return stops.length;
