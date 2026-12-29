@@ -100,7 +100,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 						// As long as the longest there could be.
 						await full.run(`document.querySelectorAll('#${id} [data-screen] [data-piece] p').forEach((p) => (p.textContent = 'A long answer of this site. '.repeat(24)))`);
 					}
-					await full.run(`Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))`);
+					// The dots of what still loads have no end.
+					await full.run(`Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))`);
 					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .choices a, #${id} .hi, #${id} [data-shelf] > *, #${id} [data-pane], #${id} [data-back], #${id} [data-shelf] button')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
 					for (const other of lying) if (meet(face, other)) bad.push(`${locale} ${width} ${id}${state}: ${other.name} lies on the face, ${Math.round(face.top)} to ${Math.round(face.bottom)} from ${Math.round(other.top)}`);
 					if (state) {
@@ -110,7 +111,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 				}
 			}
 		}
-		expect(bad).toEqual([]);
+		expect(bad.join('\n')).toBe('');
 		await full.close();
 	});
 

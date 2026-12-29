@@ -80,6 +80,7 @@
 		}
 		@media (min-width: 52.01rem) {
 			#items {
+				--list: min(36rem, 38vw);
 				--card: min(30rem, 35vw);
 				--side: clamp(0.75rem, 1.5vw, 1.5rem);
 			}
@@ -90,7 +91,7 @@
 			}
 			/* The resident is free between the tiles and the card. */
 			#items > [data-screen] {
-				grid-template-columns: min(36rem, 38vw) minmax(0, 1fr) var(--card);
+				grid-template-columns: var(--list) minmax(0, 1fr) var(--card);
 				gap: 0;
 			}
 			#items > [data-screen] > [data-pane='list'] {
@@ -105,7 +106,7 @@
 			}
 			#items > [data-screen] > .back {
 				display: inline-flex;
-				inset: calc(var(--place-top) + 0.25rem) calc(var(--card) + var(--side) + 0.75rem) auto auto;
+				inset: calc(var(--place-top) + 0.25rem) auto auto calc(var(--list) + var(--side) + 0.75rem);
 			}
 		}
 		/* Her face is free above the tiles and above the card. */

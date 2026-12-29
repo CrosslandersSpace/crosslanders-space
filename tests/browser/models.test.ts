@@ -11,7 +11,7 @@ import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { lit, SHADE } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { look, openModel, rgb } from '../fixtures/drawn.ts';
+import { click, look, openModel, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -290,7 +290,11 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await none.close();
 
 		const lost = await visit('/en/items/2', (tab) => tab.send('Network.setBlockedURLs', { urls: ['*/assets/*'] }));
-		await lost.until(`${part('status')}.textContent === ${JSON.stringify(m.failed)}`);
+		const failed = `${part('status')}.textContent === ${JSON.stringify(m.failed)}`;
+		// Without a graphics card it comes only after a press.
+		await lost.until(`${failed} || ${part('open')}.checkVisibility() && !${part('open')}.disabled`);
+		if (!(await lost.run<boolean>(failed))) await click(lost, part('open'), failed);
+		await lost.until(failed);
 		expect(await lost.run(`[${part('open')}.hidden, ${part('open')}.disabled]`)).toEqual([false, false]);
 		await lost.close();
 
