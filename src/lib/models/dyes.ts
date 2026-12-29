@@ -1,6 +1,9 @@
 import type { AssetIndex, DyePlace } from '../contracts/assets.ts';
 import type { Dye, DyeCondition } from '../contracts/details.ts';
 
+/** On what a dye is shown, which has no shape of its own: the first of these that takes it. A seat, a wall, a floor, a shirt, two heads of hair and a glider, chosen by how well one sees the colour. */
+export const SHOW_DYES = ['526', '3144', '3036', '406', '1560', '1553', '1533'];
+
 const labelOf = (tag: DyeCondition['tags'][number]) => ('label' in tag ? tag.label : null);
 
 /** Whether a dye meets a condition as the game files state it. A tag without a number can be met by nothing that is known. */

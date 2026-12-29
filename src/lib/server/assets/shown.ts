@@ -1,7 +1,7 @@
 import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type ModelLine } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
-import { dyesFor } from '../../models/dyes.ts';
+import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
 import { placeOf } from '../../models/footprint.ts';
 import { filesOf } from '../../models/outfit.ts';
 import type { Dyed, Model, ModelFile, Person, Shown, Wardrobe } from '../../models/scene.ts';
@@ -82,12 +82,37 @@ export async function readModelFacts(assets: AssetSource, id: string) {
 }
 export type ModelFacts = NonNullable<Awaited<ReturnType<typeof readModelFacts>>>;
 
+/** The thing that a dye is shown on. null: it is no dye, nothing of `on` takes it, or it has several strips and nothing says which one is meant. */
+export async function readDyeSample(source: PageSource, assets: AssetSource, dye: string, on = SHOW_DYES): Promise<string | null> {
+	const index = await assets.index();
+	const strips = index.dyes.filter((d) => d.id === dye);
+	if (strips.length !== 1) return null;
+	const there = on.filter((id) => index.models[`item|${id}`]?.[0]!.dye.some((d) => d.place === 'item'));
+	const settings = new Map((await source.systemsOf('dye', there)).map(({ id, systems }) => [id, systems.dye ?? []]));
+	return there.find((id) => dyesFor('item', settings.get(id) ?? [], strips).length > 0) ?? null;
+}
+/** Its name, for the line below the picture. */
+export async function nameOfThing(source: PageSource, id: string, locale: Locale): Promise<string> {
+	const { texts } = await source.words({ own: [], named: [{ type: 'item', id }], labels: [], kinds: [] }, locale);
+	return texts.find((t) => t.ref.id === id && t.field === 'name' && t.part === null)?.text ?? `#${id}`;
+}
+/** A dye on its sample. Nothing else can be chosen there. */
+async function readDyed(source: PageSource, assets: AssetSource, dye: string, locale: Locale, showOn?: string[]): Promise<Shown | null> {
+	const on = await readDyeSample(source, assets, dye, showOn);
+	const shown = on && (await readShown(source, assets, on, locale));
+	if (!shown) return null;
+	const { places, ...model } = shown.models[0]!;
+	const own = shown.dyes[dye]!;
+	return { ...shown, name: `${shown.name} (${own.name})`, models: [{ ...model, places: places.map((p) => ({ ...p, dyes: [] })) }], dyes: { [dye]: own }, dyed: { item: dye } };
+}
+
 /** For the script of the viewer. null: no model of something that readers may see. */
-export async function readShown(source: PageSource, assets: AssetSource, id: string, locale: Locale): Promise<Shown | null> {
+export async function readShown(source: PageSource, assets: AssetSource, id: string, locale: Locale, showOn?: string[]): Promise<Shown | null> {
 	const index = await assets.index();
 	const models = index.models[`item|${id}`];
 	const thing: EntityRef = { type: 'item', id };
-	if (!models || (await source.entities([thing])).length === 0) return null;
+	if ((await source.entities([thing])).length === 0) return null;
+	if (!models) return readDyed(source, assets, id, locale, showOn);
 	const systems = await Promise.all((['placement', 'footprint'] as const).map(async (system) => (await source.systemsOf(system, [id]))[0]?.systems));
 	const settings = (await source.systemsOf('dye', [id])).flatMap(({ systems }) => systems.dye ?? []);
 	const fitting = new Map<DyePlace, string[]>();

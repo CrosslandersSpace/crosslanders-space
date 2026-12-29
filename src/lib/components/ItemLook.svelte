@@ -8,7 +8,7 @@
 	import ModelView from './ModelView.svelte';
 
 	/** The thing itself, large, standing in the place: its picture at once, and over it the model as soon as the device has drawn it. */
-	let { id, kind, picture, model, systems, page }: { id: string; kind: ItemKind; picture: Picture | null; model: ModelFacts | null; systems?: ItemSystems; page: PageContext } = $props();
+	let { id, kind, picture, model, shownOn = null, systems, page }: { id: string; kind: ItemKind; picture: Picture | null; model: ModelFacts | null; shownOn?: string | null; systems?: ItemSystems; page: PageContext } = $props();
 </script>
 
 <svelte:head>{#if model}<script type="module" src={dyes}></script>{/if}</svelte:head>
@@ -22,6 +22,7 @@
 		<a class="dye" href="/{page.locale}/dyes/{id}" data-dye-open="/{page.locale}/dyes/{id}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500c3.500 4.500 6 7.700 6 11a6 6 0 0 1-12 0c0-3.300 2.500-6.500 6-11z" /></svg>{page.m.screen.dye}</a>
 			{/snippet}
 		</ModelView>
+		{#if shownOn}<p class="on">{page.m.models.shownOn(shownOn)}</p>{/if}
 		<div data-dye-cost hidden></div>
 		<div data-dye-box hidden></div>
 	{/if}
@@ -89,6 +90,21 @@
 	.sign :global(svg) {
 		width: 9rem;
 		fill: var(--paper);
+	}
+	/* In the corner where the size of a thing stands. Only while the thing is there. */
+	.on {
+		position: absolute;
+		inset: 0.6rem auto auto 0.6rem;
+		display: none;
+		max-width: 60%;
+		margin: 0;
+		padding: 0.15rem 0.9rem;
+		border-radius: 1.2rem;
+		background: var(--paper);
+		pointer-events: none;
+	}
+	.look:has(:global(canvas[data-shown])) .on {
+		display: block;
 	}
 	.look:has(:global(canvas[data-shown])) .still {
 		visibility: hidden;

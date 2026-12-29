@@ -305,6 +305,67 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		});
+		if (size === WIDE)
+			it('of three things chosen quickly only the last is drawn, and one that is on its way does not come over the next', { timeout: PATIENCE }, async () => {
+				// The sample has one model. Here three tiles have it, each with a file of its own, and the first answer takes long.
+				const tab = await visit('/en/items', size, true, `(() => {
+					const context = HTMLCanvasElement.prototype.getContext;
+					const all = new Set();
+					window.most = 0;
+					HTMLCanvasElement.prototype.getContext = function (...asked) {
+						const made = context.apply(this, asked);
+						if (made instanceof WebGL2RenderingContext) all.add(made);
+						window.most = Math.max(window.most, [...all].filter((c) => !c.isContextLost()).length);
+						return made;
+					};
+					const real = fetch;
+					window.models = [];
+					window.fetch = async (what, how) => {
+						const [, kind, id] = /\\/en\\/(items|models)\\/(\\d+)(?:\\?|$)/.exec(String(what)) ?? [];
+						if (!kind) return real(what, how);
+						if (kind === 'items') {
+							const answer = await real(String(what).replace(/items\\/\\d+/, 'items/2'), how);
+							const html = (await answer.text()).replaceAll('/models/2"', '/models/' + id + '"').replaceAll('data-look-of="2"', 'data-look-of="' + id + '"').replace(/(data-pane="(?:facts|thing)" data-key=")/g, '$1' + id + '-');
+							return Object.defineProperty(new Response(html, { headers: { 'content-type': 'text/html' } }), 'url', { value: new URL(String(what), location.href).href });
+						}
+						window.models.push(id);
+						const shown = await (await real('/en/models/2', how)).json();
+						for (const m of shown.models) m.path += '?of=' + id;
+						if (window.slow) await new Promise((done) => (window.go = done));
+						return new Response(JSON.stringify(shown));
+					};
+				})()`);
+				await tab.until(seen(`${FACTS} h2`));
+				const tiles = await tab.run<{ id: string; x: number; y: number }[]>(`[...document.querySelectorAll(${JSON.stringify(TILE)})].slice(1).map((a) => { const r = a.getClientRects()[0]; return { id: /items\\/(\\d+)/.exec(a.getAttribute('href'))[1], x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).filter(({ y }) => y < innerHeight - 60).slice(0, 4)`);
+				expect(tiles.length).toBe(4);
+				const choose = async ({ x, y }: { x: number; y: number }) => {
+					for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+				};
+				const canvas = q('[data-model] canvas');
+				const shows = (id: string) => `location.pathname === '/en/items/${id}' && ${q('[data-model]')}?.dataset.model === '/en/models/${id}' && ${canvas}?.checkVisibility() && 'shown' in ${canvas}.dataset`;
+				const files = () => [...new Set(tab.sent.flatMap((r) => new URL(r.url).searchParams.getAll('of')))];
+				await tab.until(`!${q('[data-model]')} || 'shown' in (${canvas}?.dataset ?? {})`);
+				await tab.run('window.models = []');
+				const before = files();
+				const [a, b, c, d] = tiles as [typeof tiles[0], typeof tiles[0], typeof tiles[0], typeof tiles[0]];
+				for (const one of [a, b, c]) await choose(one);
+				await tab.until(shows(c.id));
+				expect(await tab.run('window.models')).toEqual([c.id]);
+				expect(files().filter((f) => !before.includes(f))).toEqual([c.id]);
+				// The answer for one comes only when the reader has long gone on.
+				await tab.run('window.models = []; window.slow = true');
+				await choose(a);
+				await tab.until(`window.models.length === 1 && Boolean(window.go)`);
+				await tab.run('window.slow = false');
+				await choose(d);
+				await tab.until(shows(d.id));
+				await tab.run('window.go()');
+				await tab.run('new Promise((done) => setTimeout(done, 500))');
+				expect(await tab.run(`[${shows(d.id)}, window.models, window.most, document.querySelectorAll('canvas').length]`)).toEqual([true, [a.id, d.id], 1, 1]);
+				expect(files()).not.toContain(a.id);
+				expect(tab.complaints).toEqual([]);
+				await tab.close();
+			});
 		it('the next thing comes with its colours closed', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items', size);
 			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;

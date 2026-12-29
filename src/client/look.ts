@@ -20,8 +20,11 @@ function drawsFast(): boolean {
 	}
 	return fast;
 }
+/** Milliseconds. Who goes through the tiles quickly does not load all of them. */
+const RESTS = 200;
 const SEEN = new WeakSet<Element>();
-function connect(place: HTMLElement): void {
+/** `wait`: before it comes by itself. */
+function connect(place: HTMLElement, wait: number): void {
 	if (SEEN.has(place)) return;
 	SEEN.add(place);
 	const part = (name: string) => place.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
@@ -34,8 +37,15 @@ function connect(place: HTMLElement): void {
 		openViewer(place);
 	});
 	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.
-	if (place.closest('[data-look-of]') && place.checkVisibility() && !sparing()) open.click();
+	if (place.closest('[data-look-of]') && place.checkVisibility() && !sparing()) {
+		if (wait === 0) return open.click();
+		open.disabled = true;
+		setTimeout(() => {
+			open.disabled = false;
+			if (place.isConnected) open.click();
+		}, wait);
+	}
 }
-const all = () => document.querySelectorAll<HTMLElement>('[data-model]').forEach(connect);
-all();
-document.addEventListener('screen-in', all);
+const all = (wait: number) => document.querySelectorAll<HTMLElement>('[data-model]').forEach((place) => connect(place, wait));
+all(0);
+document.addEventListener('screen-in', () => all(RESTS));

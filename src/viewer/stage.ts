@@ -25,6 +25,9 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 	gl.deleteSync(done);
 }
 
+/** What a look is made of. */
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames'] };
+
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
@@ -33,7 +36,7 @@ const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice
  * Draws a `Look`. It knows nothing of the page around it. Several things stand in one scene, each with its own dyes;
  * what a person wears moves with one skeleton.
  */
-export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, figure: () => Person | null, flamesOf: () => Shown['flames'] = () => undefined) {
+export function openStage(canvas: HTMLCanvasElement) {
 	// Throws without WebGL.
 	const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
 	const scene = new Scene();
@@ -55,6 +58,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	let later = 0;
 	let frame = 0;
 	let now: Look | null = null;
+	/** Of what is shown. */
+	let made: Source | null = null;
 	/** All that has a shadow. */
 	const bounds = new Box3();
 	/** With the lines of the cells. */
@@ -212,13 +217,17 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			next();
 		},
 		/** Only the last one asked for is shown. */
-		async show(look: Look): Promise<void> {
+		async show(look: Look, from: Source): Promise<void> {
 			const mine = ++asked;
-			const person = look.person ? figure() : null;
+			const { find } = from;
+			const person = look.person ? from.person : null;
 			const posed = person?.poses.find((p) => p.id === look.person!.pose);
 			const [who, stands] = await Promise.all([person ? body(person.rest) : null, posed ? pose(posed.path) : null]);
+			// What nobody waits for any more is not loaded.
+			if (mine !== asked) return;
+			const parts = filesOf(look, find, person);
 			const all = await Promise.all(
-				filesOf(look, find, person).map(async ({ file, colours: pictures, shining }) => {
+				parts.map(async ({ file, colours: pictures, shining }) => {
 					const [thing, colours] = await Promise.all([
 						files.load(file.path, who?.skeleton ?? null),
 						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await files.picture(one) : null, pattern: one?.pattern })))
@@ -226,11 +235,13 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 					return { file, thing, colours, shining };
 				})
 			);
+			if (mine !== asked) return;
 			lamp = null;
 			const { held, cells, beside } = arrangement;
+			const guests = beside ? filesOf({ ...look, things: [] }, find, beside) : [];
 			const guest = beside && (await body(beside.rest));
 			const [stood, clothes] = guest
-				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(filesOf({ ...look, things: [] }, find, beside).map(({ file }) => files.load(file.path, guest.skeleton)))])
+				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(guests.map(({ file }) => files.load(file.path, guest.skeleton)))])
 				: [null, []];
 			if (mine !== asked) return;
 			for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
@@ -262,7 +273,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 				}
 			const own = all.find((a) => a.file.lamp)?.file.lamp;
 			// Only for what is seen in the dark.
-			await flames.set(room.dark ? (own?.flames ?? []) : [], flamesOf() ?? {}, up, () => mine === asked);
+			await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
 			if (mine !== asked) return;
 			lamp = own ? { of: own, up } : null;
 			bounds.translate(new Vector3(0, up, 0));
@@ -283,6 +294,19 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			}
 			now = look;
 			draw();
+			if (made === from) return;
+			made = from;
+			// The thing before is not seen again soon. The figure and its poses stay.
+			void files.keep(new Set([...parts, ...guests].flatMap(({ file, colours: pictures }) => [file.path, ...[...pictures.values()].flatMap((one) => one?.path ?? [])])));
+		},
+		/** Nothing is shown until the next `show`, and what is on its way does not come. */
+		empty(): void {
+			asked++;
+			now = null;
+			clearTimeout(later);
+			cancelAnimationFrame(frame);
+			renderer.setRenderTarget(null);
+			renderer.clear();
 		},
 		/** The same things from another side: at once, without waiting for anything. */
 		turnTo(look: Look): void {
@@ -299,7 +323,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			flames.clear();
 			marks.close();
 			for (const part of back.children) if (part instanceof Mesh) for (const one of [part.geometry, part.material]) one.dispose();
-			await files.close();
+			await files.keep(new Set());
 			for (const one of await Promise.allSettled(bodies.values())) if (one.status === 'fulfilled') one.value.skeleton.dispose();
 			for (const one of await Promise.allSettled(sheets.values())) if (one.status === 'fulfilled') one.value.dispose();
 			renderer.dispose();
