@@ -60,15 +60,19 @@
 	const p = $derived(m.person);
 	const view = viewById('G05');
 	const portrait = $derived(portraits[entity.id] ?? null);
-	const back = $derived(from && from.path !== view.path ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
+	const back = $derived(from ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
 	const named = $derived(people.filter((ref) => peoplePage.nameOf(ref) !== null).sort((a, b) => Number(!portraits[a.id]) - Number(!portraits[b.id]) || peoplePage.nameOf(a)!.localeCompare(peoplePage.nameOf(b)!, page.locale)));
 	const shop = $derived(entity.shops.length > 0);
 	/** Longer than three heights of the window: then one looks for a name. */
 	const many = $derived(named.length > 24);
+	/** Gifts that are named, and apart from them those that only meet a condition: a list of possibilities. */
 	const liked = $derived(
 		(['favorite', 'like'] satisfies Preference[]).flatMap((preference) => {
-			const things = new Map((entity.gifts ?? []).filter((r) => r.preference === preference).flatMap((r) => [...r.direct, ...r.candidates]).flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
-			return things.size > 0 ? [{ preference, things: [...things.values()] as Target[] }] : [];
+			const rules = (entity.gifts ?? []).filter((r) => r.preference === preference);
+			const idsOf = (targets: Target[]) => new Map(targets.flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
+			const direct = idsOf(rules.flatMap((r) => r.direct));
+			const possible = [...idsOf(rules.flatMap((r) => r.candidates))].flatMap(([id, t]) => (direct.has(id) ? [] : [t]));
+			return [{ preference, byCondition: false, things: [...direct.values()] }, { preference, byCondition: true, things: possible }].filter((row) => row.things.length > 0);
 		})
 	);
 	/** Of more than one friendship each needs its own table. */
@@ -91,7 +95,7 @@
 {/snippet}
 
 <svelte:head><script type="module" src={screen}></script>{#if many}<script type="module" src={finder}></script>{/if}</svelte:head>
-<GameScreen form="menu" chosen wide {back} away={from !== null && from.path !== view.path}>
+<GameScreen form="menu" chosen wide {back} away={from !== null}>
 	<GamePane name="facts" key={entity.id} label={p.facts}>
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}
 		{#if friendships.length > 0 || person.loose.length > 0}
@@ -103,13 +107,12 @@
 			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
 			<div class="card">
 				{@render heading()}
-				{#each liked as { preference, things } (preference)}
+				{#each liked as { preference, byCondition, things } (`${preference} ${byCondition}`)}
 					<div class="gifts">
-						<h2>{m.preference[preference]}</h2>
+						<h2>{m.preference[preference]}{#if byCondition}{' '}<small>{m.meetsCondition}</small>{/if}</h2>
 						<PersonGifts {things} {small} {page} />
 					</div>
 				{/each}
-				{#if entity.gifts?.some((r) => r.conditional)}<Aside words={m.meetsCondition} about={m.gifts} />{/if}
 			</div>
 		</div>
 	</GamePane>
@@ -169,6 +172,10 @@
 	.gifts h2 {
 		margin: 0.35rem 0 0;
 		font-size: 0.875rem;
+	}
+	small {
+		font-weight: 400;
+		color: var(--quiet);
 	}
 	.rest {
 		display: inline-flex;

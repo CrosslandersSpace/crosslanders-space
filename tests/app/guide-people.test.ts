@@ -34,7 +34,8 @@ describe('G05 people and gifts', () => {
 		expect(await people('q=reed&by=liked')).toEqual([]);
 		expect(await people('q=reed&by=liked_condition')).toEqual(['Olda']);
 		const page = await openMain('/en/guide/people/301');
-		const all = words(page);
+		// The tiles beside the person show some of it again: see person.test.ts.
+		const all = words(elements(page, 'section').find((e) => e.attributes.id === 'tab-about')!);
 		const [favorite, likes, dislikes] = [m.preference.favorite, m.preference.like, m.preference.dislike].map((h) => all.lastIndexOf(h));
 		expect(all.slice(favorite, likes)).toContain('Round lamp');
 		expect(all.slice(favorite, likes)).not.toContain(m.meetsCondition);
