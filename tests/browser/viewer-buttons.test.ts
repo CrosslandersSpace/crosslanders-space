@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click, openMoves } from '../fixtures/drawn.ts';
+import { openModel, openMoves } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -31,8 +31,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 		await tab.open(site.origin + path);
-		await tab.until(`${PLACE}?.checkVisibility() && !${part('open')}.hidden`);
-		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 		return tab;
 	};
 	/** A press where the thing is now. Nothing is moved into sight for it. */

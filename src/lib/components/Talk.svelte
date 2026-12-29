@@ -279,6 +279,9 @@
 	}
 	/* What is asked stays in sight; a very long answer moves in its bubble. Only on the lowest windows the choices move too. */
 	.talk > :global(.choices) {
+		flex: none;
+	}
+	.talk > :global(.choices:not(.end)) {
 		flex: 0 1 auto;
 		min-height: 5rem;
 	}

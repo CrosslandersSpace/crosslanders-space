@@ -9,7 +9,7 @@ import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../
 import { model, strip } from '../../src/lib/models/make.ts';
 import { type Shown, START } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click, eye, look, openMoves, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, openModel, openMoves, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -51,11 +51,10 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 			});
 		}
 		await tab.open(`${site.origin}/en/items/2`);
-		await tab.until(`${part('open')} && !${part('open')}.hidden`);
 		return tab;
 	};
 	const open = async (tab: Tab) => {
-		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 	};
 	/** How high the red thing stands in the picture. */
 	const heightOfRed = (picture: Picture) => {

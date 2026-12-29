@@ -11,7 +11,7 @@ import { modelsEn as m } from '../../src/lib/messages-models.ts';
 import { lit, SHADE } from '../../src/viewer/light.ts';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { look, rgb } from '../fixtures/drawn.ts';
+import { look, openModel, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -39,9 +39,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		return tab;
 	};
 	const show = async (tab: Tab) => {
-		await tab.until(`${part('open')} && !${part('open')}.hidden`);
-		await tab.run(`${part('open')}.click()`);
-		await tab.until(`'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 	};
 	/** The picture as it stands on the screen, inside its round corners: the browser smooths those a little differently after a change around them. `whole`: with them. */
 	const seen = async (tab: Tab, whole = false) => {

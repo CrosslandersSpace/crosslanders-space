@@ -65,16 +65,20 @@ async function connectBoards(places: HTMLElement[]) {
 	}
 	return { studio, boards };
 }
-const SEEN = new WeakSet<Element>();
-const fresh = (places: Iterable<HTMLElement>) =>
-	[...places].filter((place) => {
-		if (SEEN.has(place)) return false;
-		SEEN.add(place);
-		return true;
-	});
+/** What has not been connected yet. Each kind has its own note: one element can be a place for boards and for outfits. */
+const freshOf = () => {
+	const seen = new WeakSet<Element>();
+	return (places: Iterable<HTMLElement>) =>
+		[...places].filter((place) => {
+			if (seen.has(place)) return false;
+			seen.add(place);
+			return true;
+		});
+};
+const fresh = { records: freshOf(), boards: freshOf(), outfits: freshOf(), fashions: freshOf() };
 function connect(): void {
-	const [records, boards] = [fresh(placesOf('records')), fresh(placesOf('boards'))];
-	const [outfits, fashions] = [fresh(document.querySelectorAll<HTMLElement>('[data-outfit]')), fresh(document.querySelectorAll<HTMLElement>('[data-fashion]'))];
+	const [records, boards] = [fresh.records(placesOf('records')), fresh.boards(placesOf('boards'))];
+	const [outfits, fashions] = [fresh.outfits(document.querySelectorAll<HTMLElement>('[data-outfit]')), fresh.fashions(document.querySelectorAll<HTMLElement>('[data-fashion]'))];
 	// Each works without the other: they have a database of their own.
 	void (records.length > 0 ? connectRecords(records) : Promise.resolve())
 		.catch((error: unknown) => sayWhy(records, messagesOf(document).problem[problemOf(error)]))
