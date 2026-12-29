@@ -31,12 +31,12 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	}, PATIENCE);
 
 	/** The page of the sample's lamp, with a red block in its place. The button for the cells is shown, as the sample does not say where they lie. */
-	const visit = async ({ box, held = null, cells = null, width = 900 }: { box?: Box; held?: Surface | null; cells?: Cells | null; width?: number } = {}) => {
+	const visit = async ({ box, held = null, cells = null, width = 900, dyed, dye }: { box?: Box; /** Only this side takes the dye. */ dyed?: 'front' | 'back'; dye?: readonly [number, number, number]; held?: Surface | null; cells?: Cells | null; width?: number } = {}) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
 		if (box) {
-			const made = model([{ least: box[0], most: box[1], material: 0, colour: 0 }], [strip([[...RED]])]);
-			const change: Partial<Shown> = { held, cells, models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['1'] }], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 1: { name: 'A dye with a name that is longer than a phone is wide', colors: [], accent: null } } as never };
+			const made = model([{ least: box[0], most: box[1], material: 0, colour: 0, ...(dyed && { only: dyed }) }, ...(dyed ? [{ least: box[0], most: box[1], material: 1, colour: 0, only: dyed === 'front' ? ('back' as const) : ('front' as const) }] : [])], [strip([[...RED]]), strip([[...RED]])]);
+			const change: Partial<Shown> = { held, cells, models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['1'] }], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { 1: { name: 'A dye with a name that is longer than a phone is wide', colors: [], accent: null, ...(dye && { path: `data:image/png;base64,${Buffer.from(strip(Array.from({ length: 16 }, () => [...dye] as [number, number, number]))).toString('base64')}`, pattern: null }) } } as never };
 			await tab.send('Page.addScriptToEvaluateOnNewDocument', {
 				source: `(() => {
 					const real = fetch;
@@ -110,6 +110,31 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(near[0]! / near[1]!).toBeGreaterThan(0.7);
 	});
 
+	it('opens a wall from the side that takes the dye, and a chosen one is seen without turning', { timeout: PATIENCE }, async () => {
+		const GREEN = [40, 200, 40] as const;
+		/** One side of the wall takes the dye, the other keeps its colour. */
+		const greenOf = async (dyed: 'front' | 'back') => {
+			const tab = await visit({ box: [[-1.5, 0, -0.1], [1.5, 2, 0.1]], dyed, dye: GREEN });
+			await open(tab);
+			await tab.run(`((select) => { delete ${CANVAS}.dataset.still; select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); })(${PLACE}.querySelector('[data-part=places] select'))`);
+			const picture = await look(tab);
+			const turn = await tab.run<string>(`${PLACE}.dataset.look`);
+			let green = 0;
+			for (let y = 0; y < picture.height; y++) for (let x = 0; x < picture.width; x++) {
+				const [r, g, b] = rgb(picture, x, y);
+				if (g > 1.5 * r && g > 1.5 * b && g > 60) green++;
+			}
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return { share: green / picture.width / picture.height, turn: Number(/~(\d+),/.exec(turn)![1]) };
+		};
+		const front = await greenOf('front');
+		const behind = await greenOf('back');
+		expect([front.turn, behind.turn]).toEqual([START.turn, START.turn + 180]);
+		expect(front.share).toBeGreaterThan(0.15);
+		// As bright too: the sun comes with it.
+		expect(behind.share).toBeGreaterThan(front.share * 0.97);
+	});
 	it('gives a ceiling its light on the side that is seen, and a thing that hangs the usual one', { timeout: PATIENCE }, async () => {
 		const redOf = async (box: Box) => {
 			const tab = await visit({ box, held: 'ceiling' });
