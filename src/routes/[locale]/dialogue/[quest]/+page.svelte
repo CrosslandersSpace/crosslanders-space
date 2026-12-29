@@ -145,9 +145,9 @@
 			pieces={say(d.spoiler, m.tag === 'ja' ? 'ja' : 'en')}
 			doubts={data.release ? [] : [m.sampleData]}
 			{below}
+			lines
 			{page}
 		>
-			{#snippet children(end)}
 				<div class="answers" role="group" data-answers aria-label={d.answers} hidden></div>
 				<form role="search" aria-label={d.search} action="{here}#found" method="get">
 					<label class="raw" for="dialogue-search">{d.searchLabel}</label>
@@ -164,9 +164,7 @@
 					/>
 					<span class="raw" id="dialogue-note">{d.searchNote}</span>
 					<button type="submit">{d.submit}</button>
-					{@render end()}
 				</form>
-			{/snippet}
 		</Talk>
 	</GameScreen>
 </div>
@@ -239,12 +237,6 @@
 		background: var(--chosen);
 	}
 	/* While a conversation goes on there is nothing but its lines. */
-	:global([data-screen][data-playing] .talk.full) {
-		grid-template-columns: 1fr;
-	}
-	:global([data-screen][data-playing] .talk.full .bubble::before) {
-		left: 50%;
-	}
 	:global([data-playing]) :global(:is(.below, [data-says] > h2)),
 	:global([data-playing]) form {
 		display: none;

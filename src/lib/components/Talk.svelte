@@ -4,15 +4,18 @@
 	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Portrait } from '../server/editorial/stories.ts';
+	import type { Choice } from '../talk/choices.ts';
 	import type { Piece } from '../talk/sayings.ts';
 	import AboutPage from './AboutPage.svelte';
 	import ArticleBlock from './ArticleBlock.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/**
-	 * What a resident says, in a bubble, and below it what one can ask or do next. The script shows one piece at a time;
-	 * without it they stand one below the other. Lies in a GameScreen. `heading`: what was asked. `face`: of whom it is about.
-	 * `children`: the choices; they get the sign with the fold, for the end of their row. `doubts`: for that fold, and `about` what else belongs there. `below`: more than a few choices, which moves in itself.
+	 * What a resident says, whole, in a bubble; what one can ask stands beside the resident, and on a phone below the bubble.
+	 * What does not fit moves in itself, and the script marks that more follows. Lies in a GameScreen. `heading`: what it is
+	 * about. `face`: of whom it is about. `links`: where the thing itself is, only if such a page or list exists.
+	 * `children`: the choices. `doubts`: for the fold, and `about` what else belongs there. `below`: more than a few choices.
+	 * `lines`: a script shows line by line here, with buttons to go on.
 	 */
 	let {
 		who,
@@ -20,28 +23,29 @@
 		pieces,
 		heading = null,
 		face = null,
+		links = [],
 		doubts = [],
+		lines = false,
 		page,
 		about,
 		below,
 		children
-	}: { who: string; /** The language of that name, if it is a word of the game. */ whoIn?: Locale | undefined; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; doubts?: string[]; page: PageContext; about?: Snippet; below?: Snippet; children: Snippet<[Snippet]> } = $props();
+	}: { who: string; /** The language of that name, if it is a word of the game. */ whoIn?: Locale | undefined; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; links?: Choice[]; doubts?: string[]; lines?: boolean; page: PageContext; about?: Snippet; below?: Snippet; children?: Snippet } = $props();
 	const m = $derived(page.m.talk);
 	const quoted = (piece: Piece | undefined) => piece !== undefined && !piece.block && piece.quote === true;
 	const putAll = () => [page.m.talk.own, ...doubts, ...(pieces.some((p) => !p.block && !p.hint && p.sure === false) ? [page.m.articles.unconfirmed] : []), ...pieces.flatMap((piece) => (piece.hint ? [...(piece.hint.complete ? [] : [piece.filled ? page.m.systems.template : page.m.incompleteHint]), ...(piece.hint.parts.some((p) => 'text' in p && p.inferred) ? [page.m.inferredHint] : [])] : []))].forEach((words) => putAside(words, []));
 	putAll();
 </script>
 
-{#snippet fold()}<AboutPage mark {page}>{@render about?.()}</AboutPage>{/snippet}
 <div class={['talk', { full: below }]}>
 	<div class="bubble">
 		<p class="who" lang={whoIn}>{who}</p>
-		<div class="says" data-says>
+		<div class="says" data-says data-moves>
 			{#if face}<img src={face.path} width={face.width} height={face.height} alt="" />{/if}
 			{#if heading}<h2 lang={heading.lang}>{heading.words}</h2>{/if}
 			<div class="words">
 				{#each pieces as piece, i (i)}
-					<svelte:element this={quoted(piece) ? 'blockquote' : 'div'} class="piece" data-piece>
+					<svelte:element this={quoted(piece) ? 'blockquote' : 'div'} class="piece">
 						{#if piece.title}<h2 lang={piece.lang}>{piece.title}</h2>{/if}
 						{#if piece.block}<ArticleBlock block={piece.block} lang={piece.lang} {page} />
 						{:else}
@@ -53,54 +57,63 @@
 				{/each}
 			</div>
 		</div>
-		<!-- The script shows it, if there is more than one piece. -->
-		<div class="turn" data-turn hidden>
-			<button type="button" class="before" data-turn-by="-1" aria-label={m.before}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
-			<span data-at aria-hidden="true"></span>
-			<button type="button" data-turn-by="1">{m.next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
-		</div>
+		{#if links.length > 0}
+			<ul class="ways">
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
+				{#each links as { href, words, lang, small } (href)}<li><a {href} {lang}>{words}{#if small}<small>{small}</small>{/if}</a></li>{/each}
+			</ul>
+		{/if}
+		{#if lines}
+			<!-- The script shows it while it goes from line to line. -->
+			<div class="turn" data-turn hidden>
+				<button type="button" class="before" data-turn-by="-1" aria-label={m.before}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg></button>
+				<button type="button" data-turn-by="1">{m.next}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></button>
+			</div>
+		{/if}
 	</div>
-	{#if below}<div class="below">{@render below()}</div>{/if}
-	{@render children(fold)}
+	<div class="side">
+		{#if below}<div class="below" data-moves>{@render below()}</div>{/if}
+		<div class="asks">{@render children?.()}</div>
+		<AboutPage mark {page}>{@render about?.()}</AboutPage>
+	</div>
 </div>
 
 <style>
+	/* On a wide window the bubble lies below who speaks, as far as the face, and the questions stand to the right. */
 	.talk {
+		--side: clamp(18rem, 30%, 24rem);
 		position: absolute;
-		pointer-events: auto;
-		left: 50%;
-		bottom: 1.25rem;
-		translate: -50%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.75rem;
-		width: min(54rem, 100% - 1.5rem);
-		/* Who speaks stays in sight, down to the feet; with more to show, at least the face. */
-		max-height: min(42%, 100% - var(--place-top) - 2.5rem);
+		pointer-events: none;
+		inset: var(--place-top) clamp(0.75rem, 1.5vw, 1.5rem) var(--foot, 3.25rem);
+		display: grid;
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+		gap: 1.25rem;
 	}
-	.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
-		max-height: min(48%, 100% - var(--place-top) - 2.5rem);
+	.talk.full {
+		--side: clamp(20rem, 37%, 34rem);
+	}
+	.talk > * {
+		pointer-events: auto;
 	}
 	.bubble {
 		position: relative;
-		flex: 0 1000 auto;
+		place-self: end;
 		display: flex;
 		flex-direction: column;
-		width: 100%;
-		min-height: 6.5rem;
+		width: min(54rem, 100%);
+		min-height: 5.5rem;
+		max-height: calc(54svh - var(--foot, 3.25rem) - var(--above) / 2);
 		border-radius: 1.6rem;
 		color: var(--ink);
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
-	/* To who speaks. */
+	/* To who speaks, in the middle of the window: half of it, without the edge, the questions and the gap. */
 	.bubble::before {
 		content: '';
 		position: absolute;
 		top: -0.85rem;
-		left: 50%;
-		translate: -50%;
+		right: calc(50vw - clamp(0.75rem, 1.5vw, 1.5rem) - 1.25rem - 0.9rem - clamp(18rem, 30vw - 0.9rem, 24rem));
 		width: 1.8rem;
 		height: 1rem;
 		background: inherit;
@@ -144,15 +157,6 @@
 	}
 	.piece + .piece {
 		margin-block-start: 0.7rem;
-	}
-	/* Another piece is shown. A screen reader still finds this one in its place. */
-	.piece:global([data-off]) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
 	}
 	.piece :global(p) {
 		margin: 0;
@@ -229,10 +233,65 @@
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
+	.ways {
+		flex: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0.25rem 1.6rem 0.9rem;
+		list-style-type: '';
+	}
+	.ways li {
+		margin: 0;
+	}
+	.ways a {
+		display: grid;
+		align-content: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		padding: 0.3rem 1.1rem;
+		border-radius: 1.5rem;
+		font-weight: 700;
+		line-height: 1.3;
+		text-decoration: none;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.ways a:hover {
+		color: var(--ink);
+		background: var(--chosen);
+	}
+	.ways a small {
+		color: inherit;
+	}
+	/* The sign with the fold stands at the end, and what it opens lies above it. */
+	.side {
+		align-self: end;
+		display: grid;
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+		gap: 0.6rem 0.5rem;
+		/* The button that closes a place of the island stands above it. */
+		max-height: calc(100% - 4rem);
+		min-height: 0;
+	}
+	.full .side {
+		grid-template-rows: minmax(0, 1fr) fit-content(40%);
+	}
+	.asks {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		min-width: 0;
+		min-height: 0;
+	}
+	.side > :global([data-about]) {
+		grid-column: 2;
+		align-self: end;
+	}
 	.below {
-		flex: 1 1 auto;
-		width: 100%;
-		min-height: 9rem;
+		grid-column: 1 / -1;
+		min-height: 6rem;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
@@ -242,46 +301,22 @@
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
-	/* What is said keeps the larger part; beside it on a wide window, so that both can be read. */
-	.full .bubble {
-		min-height: 7.5rem;
-	}
-	.full .below {
-		flex: 1 5000 auto;
-		min-height: 6rem;
-	}
 	/* Nothing is known that belongs there. */
 	.below:not(:has(:global(* *))) {
 		display: none;
 	}
-	@media (min-width: 52.01rem) {
-		.talk.full {
-			display: grid;
-			grid-template: minmax(0, 1fr) / 1fr 1fr;
-			grid-auto-rows: auto;
-			justify-items: center;
-			align-items: stretch;
-			width: min(66rem, 100% - 1.5rem);
-			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
-		}
-		.talk.full > :global(:not(.bubble, .below)) {
-			grid-column: 1 / -1;
-		}
-		.full:not(:has(> .below :global(* *))) .bubble {
-			grid-column: 1 / -1;
-		}
-		/* Who speaks stands between the two. */
-		.full:has(> .below :global(* *)) .bubble::before {
-			left: calc(100% - 2.2rem);
-		}
-		.full :is(.bubble, .below) {
-			min-height: 0;
-		}
-	}
-	/* What is asked stays in sight; a very long answer moves in its bubble. */
-	.talk > :global(.choices) {
-		flex: 0 1 auto;
-		min-height: 7rem;
+	/* More follows. Its lower edge is where one sees the end of the box. */
+	:is(.says, .below):global([data-more])::before {
+		content: '\25BC' / '';
+		float: inline-end;
+		position: sticky;
+		z-index: 1;
+		top: calc(100% - 1.5rem);
+		width: 100%;
+		height: 0;
+		font-size: 0.875rem;
+		text-align: end;
+		color: var(--go);
 	}
 	.says:focus-visible {
 		outline: 3px solid var(--go);
@@ -289,19 +324,45 @@
 		border-radius: 1.6rem;
 	}
 	@media (max-width: 52rem) {
-		.talk {
-			bottom: 0.75rem;
+		.talk,
+		.talk.full {
+			inset: auto 0.75rem 0.75rem;
+			display: flex;
+			flex-direction: column;
 			gap: 0.6rem;
-			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
+			/* At least the face stays in sight. */
+			max-height: min(54%, 100% - var(--place-top) - 2.5rem);
 		}
-		.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
-			max-height: min(52%, 100% - var(--place-top) - 2.5rem);
-		}
+		/* The answer comes first: the questions take what it leaves, and at least two rows. */
 		.bubble {
-			min-height: 5.5rem;
+			flex: 0 1 auto;
+			width: 100%;
+			max-height: none;
+		}
+		.bubble::before {
+			right: auto;
+			left: 50%;
+			translate: -50%;
+		}
+		.side {
+			flex: 1 100000 auto;
+			align-self: stretch;
+			min-height: 6.25rem;
+			max-height: none;
+		}
+		.full .bubble {
+			max-height: 34svh;
+		}
+		.full .side {
+			min-height: min(14rem, 60%);
+			grid-template-rows: minmax(5rem, 1fr) fit-content(6.25rem);
 		}
 		.says {
 			padding: 1.2rem 1.1rem 0.5rem;
+		}
+		.ways {
+			padding-inline: 1.1rem;
+			padding-block-end: 0.7rem;
 		}
 		.piece :global(p) {
 			font-size: 1.125rem;
@@ -312,9 +373,14 @@
 	@media (max-height: 26rem) {
 		.talk:nth-child(n) {
 			position: static;
-			translate: none;
+			display: block;
 			max-height: none;
 			margin: 1.5rem auto 0;
+		}
+		.bubble,
+		.side:nth-child(n) {
+			max-height: none;
+			margin-block-end: 0.75rem;
 		}
 		.says,
 		.below {
@@ -324,7 +390,11 @@
 	@media print {
 		.talk:nth-child(n) {
 			position: static;
-			translate: none;
+			display: block;
+			max-height: none;
+		}
+		.bubble,
+		.side:nth-child(n) {
 			max-height: none;
 		}
 		.says,

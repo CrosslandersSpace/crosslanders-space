@@ -56,17 +56,19 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		expect(asked).not.toBe(home);
 		// The scene is still there, and the greeting is not beside the answer.
 		expect(await tab.run(`[document.querySelectorAll('[data-waystation]').length, ${shown('#world > .talking')}, document.querySelectorAll('[data-screen]').length]`)).toEqual([1, false, 1]);
-		expect(await tab.run(`/^H[12]$/.test(document.activeElement.tagName)`)).toBe(true);
-		// The last choice; behind it stands only the sign with the fold.
-		await press(tab, '#world [data-screen] .choices li:nth-last-child(2) a');
+		// The keyboard stands on the question, which stays in the list, and a screen reader says the answer with it.
+		const on = await tab.run<[string, string, string]>(`[document.activeElement.getAttribute('href'), document.activeElement.getAttribute('aria-current'), document.getElementById(document.activeElement.getAttribute('aria-describedby')).innerText.trim()]`);
+		expect(on.slice(0, 2)).toEqual([`${WORLD}?ask=crosslands`, 'page']);
+		expect(on[2]).toBe(await tab.run(`document.querySelector('#world [data-screen] .says').innerText.trim()`));
+		await press(tab, '#world [data-screen] .choices li:last-child a');
 		await tab.until(`location.search !== '?ask=crosslands'`);
 		await tab.run('history.back()');
 		await now(tab, `${WORLD}?ask=crosslands#world`);
 		await tab.until(`document.title === ${JSON.stringify(asked)}`);
 		await tab.run('history.back()');
 		await tab.until(`location.pathname === '/en' && !document.querySelector('[data-screen]') && ${shown('#world > .talking')}`);
-		// The button leads from the answer to the first questions, and from there to the plaza.
-		await press(tab, link('world', 'ask=crosslands'));
+		// All questions stand beside the answer, so the button leads to the plaza; from a step deeper to the questions first.
+		await press(tab, link('world', 'show=people'));
 		await press(tab, '#world [data-back]');
 		await now(tab, `${WORLD}#world`);
 		await press(tab, '#world [data-back]');
@@ -87,44 +89,70 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 	it('a page of its own is the same screen, goes on in place, and says the same after a reload', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/guide/start');
 		await tab.run('window.same = true');
-		await press(tab, '.choices a[href*="show=next"]');
-		await now(tab, '/en/guide/start?show=next');
+		await press(tab, '.choices a[href*="ask=storm"]');
+		await now(tab, '/en/guide/start?ask=storm');
 		expect(await tab.run('[window.same, document.querySelectorAll("[data-screen]").length]')).toEqual([true, 1]);
 		const said = `document.querySelector('[data-screen] .says').textContent`;
 		const before = await tab.run<string>(said);
-		await tab.open(`${site.origin}/en/guide/start?show=next`);
+		await tab.open(`${site.origin}/en/guide/start?ask=storm`);
 		expect(await tab.run<string>(said)).toBe(before);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
 
-	it('what is long is said piece by piece, and the keyboard goes through it too', { timeout: PATIENCE }, async () => {
-		const tab = await visit(`${WORLD}?ask=spirits`);
-		// Wrongly measured before: a piece that waits is one pixel large, which checkVisibility takes for visible.
-		const inSight = `[...document.querySelectorAll('[data-piece]')].flatMap((e, i) => e.getBoundingClientRect().height > 2 ? [i] : []).join()`;
-		expect(await tab.run<number>(`document.querySelectorAll('[data-piece]').length`)).toBeGreaterThan(1);
-		expect(await tab.run(inSight)).toBe('0');
-		await press(tab, '[data-turn-by="1"]');
-		await tab.until(`${inSight} === '1'`);
-		await press(tab, '[data-turn-by="-1"]');
-		await tab.until(`${inSight} === '0'`);
-		await tab.run(`document.querySelector('[data-turn-by="1"]').focus()`);
-		await tab.key('Enter');
-		await tab.until(`${inSight} === '1'`);
+	it.each([[1366, 650], [390, 760]])('at %i by %i an answer is in sight whole or says that more follows, and the questions stay where they are', { timeout: PATIENCE }, async (width, height) => {
+		const LIST = '#world [data-screen] nav[data-key]';
+		const tab = await visit('/en#world', width, height);
+		await press(tab, link('world', 'ask=crosslands'));
+		await tab.until(shown(LIST));
+		const all = await tab.run<number>(`document.querySelectorAll('${LIST} a').length`);
+		// Down to the end of the list with the wheel, and there another question.
+		const [x, y] = await tab.run<[number, number]>(`((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${LIST}').getBoundingClientRect())`);
+		await tab.until(STILL);
+		await tab.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 2000 });
+		await tab.until(`((e) => e.scrollHeight - e.clientHeight - e.scrollTop < 2 && !e.hasAttribute('data-more'))(document.querySelector('${LIST}'))`);
+		const place = `Math.round(document.querySelector('${LIST}').scrollTop)`;
+		const was = await tab.run<number>(place);
+		if (width < 1000) expect(was).toBeGreaterThan(0);
+		await press(tab, `${LIST} a[href*="ask=beginning"]`);
+		await now(tab, `${WORLD}?ask=beginning#world`);
+		expect(await tab.run(`[${place}, document.querySelectorAll('${LIST} a').length, document.querySelector('${LIST} a[aria-current]').getAttribute('href')]`)).toEqual([was, all, `${WORLD}?ask=beginning`]);
+		// The answer begins at its beginning, inside of the window; what is asked is in sight too.
+		const [says, asked] = await tab.run<[number, number, number][]>(`['.says', 'nav[data-key] a[aria-current]'].map((s) => { const e = document.querySelector('#world [data-screen] ' + s); const r = e.getBoundingClientRect(); return [r.top, r.bottom, e.scrollTop]; })`);
+		for (const [top, bottom, scrolled] of [says!, asked!]) expect([top > 0, bottom <= height, scrolled]).toEqual([true, true, 0]);
+		// The keyboard goes on in the list from there.
+		await tab.key('Tab');
+		expect(await tab.run(`document.activeElement === document.querySelector('${LIST} li:has(a[aria-current]) + li a')`)).toBe(true);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it.each([[1366, 650], [390, 760]])('at %i by %i a long answer moves inside its bubble, with a sign, and the keyboard reaches it', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await visit(`${WORLD}?ask=spirits`, width, height);
+		const says = `document.querySelector('.says')`;
+		expect(await tab.run(`[${says}.hasAttribute('data-more'), ${says}.tabIndex]`)).toEqual([false, -1]);
+		// Longer than any answer of the sample.
+		await tab.run(`${says}.querySelector('.words').insertAdjacentHTML('beforeend', '<p>More of the same.</p>'.repeat(30))`);
+		await tab.until(`${says}.hasAttribute('data-more') && ${says}.tabIndex === 0`);
+		expect(await tab.run(`document.querySelector('.choices').getBoundingClientRect().height > 90`)).toBe(true);
+		await tab.run(`document.querySelector('[data-back]').focus()`);
+		await tab.key('Tab');
+		expect(await tab.run(`document.activeElement === ${says}`)).toBe(true);
+		await tab.key('End');
+		await tab.until(`${says}.scrollTop > 0 && !${says}.hasAttribute('data-more')`);
 		await tab.close();
 	});
 
 	it('a question is answered with whose answer it is, and is found by its words', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#questions');
-		await press(tab, link('questions', 'show=topics'));
-		await tab.until(shown('#questions [data-screen]'));
 		// Wrongly measured before: the first topic has no question in the sample. This one has.
-		await press(tab, '#questions [data-screen] .choices a[href*="topic=people"]');
+		await press(tab, link('questions', 'topic=people'));
+		await tab.until(shown('#questions [data-screen]'));
 		await press(tab, '#questions [data-screen] .choices a[href*="ask="]');
 		await tab.until(`location.search.includes('ask=')`);
 		await tab.until(shown('#questions [data-screen]'));
 		expect(await tab.run<string>(`document.querySelector('#questions [data-screen]').textContent`)).toContain(m.talk.own);
-		const words = await tab.run<string>(`document.querySelector('#questions [data-screen] h2').textContent`);
+		const words = await tab.run<string>(`document.querySelector('#questions [data-screen] a[aria-current]').textContent`);
 		const part = JSON.stringify(words.slice(0, 8));
 		await tab.open(`${site.origin}/en/community/questions`);
 		await tab.run(`document.querySelector('[data-screen] input[name=q]').focus()`);
@@ -144,22 +172,22 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.close();
 	});
 
-	it('without the script every piece stands there, and the links lead on', { timeout: PATIENCE }, async () => {
+	it('without the script the whole answer and all questions stand there, and the links lead on', { timeout: PATIENCE }, async () => {
 		const tab = await browser.tab({ apart: true, script: false });
 		await tab.open(`${site.origin}${WORLD}?ask=spirits`);
 		await tab.close();
 		const html = await (await fetch(`${site.origin}${WORLD}?ask=spirits`)).text();
-		expect(html.match(/data-piece/g)!.length).toBeGreaterThan(1);
-		expect(html).not.toMatch(/data-off/);
-		expect(html).toMatch(/data-turn[^>]* hidden/);
+		expect(html).not.toMatch(/data-turn/);
+		expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+		for (const ask of ['crosslands', 'spirits', 'waystation', 'wilderness', 'beginning']) expect(html).toContain(`${WORLD}?ask=${ask}"`);
 		const front = await (await fetch(`${site.origin}/en`)).text();
-		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?show=next"', '/en/community/questions?topic=']) expect(front).toContain(part);
+		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?ask=storm"', '/en/community/questions?topic=']) expect(front).toContain(part);
 	});
 
 	it('a quest leads to its dialogue, which is read line by line with who speaks, and back ends it', { timeout: PATIENCE }, async () => {
 		for (const [width, height] of [[1366, 650], [390, 760]] as const) {
 			const tab = await visit('/en/guide/tasks/4', width, height);
-			await press(tab, '.choices a[href="/en/dialogue/4"]');
+			await press(tab, '.ways a[href="/en/dialogue/4"]');
 			await now(tab, '/en/dialogue/4');
 			await tab.until(shown('[data-play]'));
 			const said = () => tab.run<[string, string, string[], boolean]>(`[document.querySelector('.who').textContent.trim(), document.querySelector('[data-says] .words').innerText.trim(), [...document.querySelectorAll('[data-answers] button')].map((b) => b.innerText), ${shown('.below')}]`);
@@ -219,9 +247,12 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 					const back = [...document.querySelectorAll('.back')].find((e) => e.checkVisibility())?.getBoundingClientRect();
 					const bad = [];
-					const parts = [...talk.children].filter((e) => e.checkVisibility());
+					// The questions stand beside who speaks now, so the talk as a whole lies around the face, and its parts are measured.
+					const parts = [...talk.querySelectorAll('.bubble, .below, .asks')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0);
+					const asks = talk.querySelector('.side').getBoundingClientRect();
+					const top = Math.min(...[...talk.children].map((e) => e.getBoundingClientRect()).filter((r) => r.left < innerWidth * 0.6).map((r) => r.top));
 					// Wrongly measured before: lines of a dialogue have the class .turn too, and those move inside their box.
-					for (const e of [...parts, ...talk.querySelectorAll('.who, .says, .bubble > .turn')].filter((e) => e.checkVisibility())) {
+					for (const e of [...parts, ...talk.querySelectorAll('.who, .says, .ways, .choices, [data-about] > summary')].filter((e) => e.checkVisibility())) {
 						const r = e.getBoundingClientRect();
 						if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.tagName) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 						if (back && back.bottom > r.top && back.top < r.bottom && back.left < r.right && back.right > r.left) bad.push('below the button that leads back');
@@ -230,15 +261,18 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all.slice(0, i).some((o) => o.bottom > r.top + 1 && o.right > r.left + 1) && bad.push('on each other'));
 					if (talk.querySelector('.says').getBoundingClientRect().height < 55) bad.push('hardly any room to read');
 					// Wrongly measured before: a link inside a sentence is as high as its line, as in reading.test.ts.
-					for (const e of talk.querySelectorAll('.choices a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < (getComputedStyle(e).display === 'inline' ? 24 : 43.5)) bad.push('small ' + e.outerHTML.slice(0, 80));
+					for (const e of talk.querySelectorAll('.choices a, .ways a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < (getComputedStyle(e).display === 'inline' ? 24 : 43.5)) bad.push('small ' + e.outerHTML.slice(0, 80));
 					// The sign and what it opens: the same press closes it.
 					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
 					const sign = talk.querySelector('[data-about] > summary').getBoundingClientRect();
 					if (sheet && (sheet.top < head - 1 || sheet.bottom > sign.top || sheet.left < 0 || sheet.right > innerWidth)) bad.push('sheet ' + [head, sheet.top, sheet.bottom, sign.top].map(Math.round));
 					// Who speaks is seen down to the feet, and the bubble points there.
-					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && talk.getBoundingClientRect().top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.5)) bad.push('covers who speaks: ' + Math.round(talk.getBoundingClientRect().top));
+					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && top < innerHeight * 0.45) bad.push('covers who speaks: ' + Math.round(top));
 					// On every page the face is in sight.
-					if (${mark} === 0 && talk.getBoundingClientRect().top < innerHeight * 0.45) bad.push('covers the face: ' + Math.round(talk.getBoundingClientRect().top));
+					if (${mark} === 0 && top < innerHeight * 0.45) bad.push('covers the face: ' + Math.round(top));
+					if (innerWidth > 1000 && asks.left < innerWidth * 0.6) bad.push('the questions cover who speaks: ' + Math.round(asks.left));
+					// A box that moves says that more follows.
+					for (const e of talk.querySelectorAll('.says, .below, .choices')) if (e.checkVisibility() && e.scrollHeight - e.clientHeight - e.scrollTop > 4 && !e.hasAttribute('data-more')) bad.push('no sign for more: ' + e.className);
 					if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 					if (innerWidth > 1000 && document.documentElement.scrollHeight > innerHeight) bad.push('the page scrolls');
 					return [...new Set(bad)];

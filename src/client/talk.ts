@@ -1,50 +1,59 @@
 /**
- * A resident says one piece after the other. All pieces are in the page: the others are only out of sight, so that a
- * screen reader reads on, and a link in one of them brings it back when the keyboard comes to it.
+ * What a resident says and what can be asked stand there whole. This marks a box that moves in itself while more follows
+ * below its edge, lets the keyboard reach it, and keeps the place in the questions when an answer comes.
  */
-const PIECE = '[data-piece]';
+const BOX = '[data-moves]';
+const LIST = 'nav[data-key]';
 
-/** What moves in itself can be reached with the keyboard, and only then it is a stop. */
-const moves = new ResizeObserver((seen) => {
-	for (const { target } of seen) mark(target as HTMLElement);
+const seen = new ResizeObserver((changed) => {
+	for (const { target } of changed) mark(target.closest<HTMLElement>(BOX)!);
 });
-const mark = (says: HTMLElement) => (says.tabIndex = says.scrollHeight > says.clientHeight + 1 ? 0 : -1);
-
-function begin(says: HTMLElement): void {
-	moves.observe(says);
-	const pieces = [...says.querySelectorAll<HTMLElement>(PIECE)];
-	const turn = says.parentElement!.querySelector<HTMLElement>('[data-turn]');
-	if (!turn || pieces.length < 2) return;
-	const buttons = [...turn.querySelectorAll<HTMLButtonElement>('[data-turn-by]')];
-	const place = turn.querySelector('[data-at]')!;
-	let at = -1;
-	function show(next: number): void {
-		if (next === at || !pieces[next]) return;
-		at = next;
-		pieces.forEach((p, i) => p.toggleAttribute('data-off', i !== at));
-		place.textContent = `${at + 1} / ${pieces.length}`;
-		const had = document.activeElement;
-		for (const b of buttons) b.disabled = !pieces[at + Number(b.dataset['turnBy'])];
-		// A button that is gone must not take the keyboard with it.
-		if (had instanceof HTMLButtonElement && buttons.includes(had) && had.disabled) buttons.find((b) => !b.disabled)?.focus();
-		says.scrollTop = 0;
-		mark(says);
-	}
-	for (const b of buttons) b.addEventListener('click', () => show(at + Number(b.dataset['turnBy'])));
-	says.addEventListener('focusin', (event) => {
-		const piece = (event.target as Element).closest<HTMLElement>(PIECE);
-		if (piece) show(pieces.indexOf(piece));
-	});
-	// As in the game: a press on the words goes on. Not if they were marked or something else was pressed.
-	says.addEventListener('click', (event) => {
-		if (!(event.target as Element).closest('a, button, summary, details, input') && getSelection()?.isCollapsed !== false) show(at + 1);
-	});
-	turn.hidden = false;
-	show(0);
+function mark(box: HTMLElement): void {
+	box.toggleAttribute('data-more', box.scrollHeight - box.clientHeight - box.scrollTop > 4);
+	// The questions are stops themselves.
+	if (box.localName !== 'nav') box.tabIndex = box.scrollHeight > box.clientHeight + 1 ? 0 : -1;
 }
+/** How far each list was moved. The one of the island is hidden when its first answer comes. */
+const places = new Map<string, number>();
+const listen = () => document.addEventListener(
+	'scroll',
+	({ target }) => {
+		if (!(target instanceof HTMLElement) || !target.matches(BOX)) return;
+		mark(target);
+		// A list that is hidden moves to its beginning, which nobody did.
+		if (target.matches(LIST) && target.checkVisibility()) places.set(target.dataset['key']!, target.scrollTop);
+	},
+	{ capture: true, passive: true }
+);
 
-const all = (elements: Iterable<Element>) => {
-	for (const e of elements) for (const says of [...(e.matches('[data-says]') ? [e] : []), ...e.querySelectorAll('[data-says]')]) begin(says as HTMLElement);
-};
-all([document.body]);
-document.addEventListener('screen-in', (event) => all((event as CustomEvent<Element[]>).detail));
+function begin(root: ParentNode, isStep: boolean): void {
+	for (const box of root.querySelectorAll<HTMLElement>(BOX)) {
+		seen.observe(box);
+		// A box that is seen only in part grows by what a font or a picture brings.
+		for (const child of box.children) seen.observe(child);
+		const at = box.matches(LIST) ? places.get(box.dataset['key']!) : undefined;
+		if (at !== undefined) box.scrollTop = at;
+		const now = box.querySelector<HTMLElement>('a[aria-current]');
+		if (!now || box.localName !== 'nav') continue;
+		const [outer, inner] = [box.getBoundingClientRect(), now.getBoundingClientRect()];
+		if (inner.top < outer.top || inner.bottom > outer.bottom) box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+		if (!isStep) continue;
+		// The keyboard goes on from the question, and a screen reader says the answer with it.
+		const says = root.querySelector<HTMLElement>('[data-says]');
+		if (says) {
+			says.id = 'said-now';
+			now.setAttribute('aria-describedby', says.id);
+		}
+		now.focus({ preventScroll: true });
+	}
+}
+/** The island brings this too. It works once. */
+if (!('talks' in document.documentElement.dataset)) {
+	document.documentElement.dataset['talks'] = '';
+	listen();
+	begin(document, false);
+	document.addEventListener('screen-in', () => {
+		const screen = document.querySelector('[data-screen]');
+		if (screen) begin(screen, true);
+	});
+}

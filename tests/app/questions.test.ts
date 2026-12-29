@@ -76,7 +76,8 @@ it('questions stand below their topic, in the decided order, each with an addres
 it('a missing translation is said, with the language of the words', async () => {
 	const { screen } = await open(`?ask=${question.id}`, 'fr');
 	expect(textOf(screen)).toContain('English');
-	expect(elements(screen, 'h2')[0]!.attributes.lang).toBe('en');
+	// The question stands in the list, where it is marked, and not a second time above its answer.
+	expect(elements(screen, 'a').find((a) => a.attributes['aria-current'])!.attributes.lang).toBe('en');
 });
 it.each(['?page=2', '?ask=nothing', '?topic=other', '?show=all', '?ask=', '?topic=moving&show=topics'])('there is no page for %s', async (query) => {
 	expect((await openPage(`/en/community/questions${query}`)).status).toBe(404);

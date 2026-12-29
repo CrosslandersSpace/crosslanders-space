@@ -11,7 +11,7 @@
 	import type { GuideContent } from '../server/editorial/guide.ts';
 	import type { Portrait } from '../server/editorial/stories.ts';
 	import type { Choice } from '../talk/choices.ts';
-	import { asksOf, firstChoices } from '../talk/first.ts';
+	import { firstChoices, listOf } from '../talk/first.ts';
 	import { ofBlocks, say, sayArticle, sayHint, type Piece } from '../talk/sayings.ts';
 	import { TALK } from '../waystation/talk.ts';
 	import GameScreen from './GameScreen.svelte';
@@ -59,13 +59,10 @@
 		}))
 	]);
 
-	type Step = { pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; choices: Choice[]; back: string; doubts?: string[]; below?: 'step' | 'path' | 'open' | 'beside' | 'waiting' | 'lists'; stop?: Stop };
+	type Step = { pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; choices: Choice[]; /** The questions of the place, and not those of this step. */ asks?: boolean; back: string; doubts?: string[]; below?: 'step' | 'path' | 'open' | 'beside' | 'waiting' | 'lists'; stop?: Stop };
 	const step = $derived.by((): Step => {
 		const { ask, show, after } = content.at;
 		const asked = TALK.start.asks!;
-		const askOf = (id: string) => asksOf('start', [id], here, language);
-		const next: Choice[] = stops.length > 0 ? [{ href: `${here}?show=next`, words: m.next, go: true }] : [];
-		const more: Choice = { href: `${here}?show=more`, words: page.m.talk.world.more };
 		const map: Choice = { href: `${here}?show=path`, words: m.path };
 		const written = content.places.filter((p) => p.articles.length > 0);
 		if (content.place !== null) {
@@ -79,14 +76,16 @@
 				doubts: articles.map((a) => `${own.translation[a.translation](LOCALE_NAMES[a.lang])} · ${own.revision(a.revision)}`)
 			};
 		}
-		if (ask !== null) {
-			const at = asked.findIndex((a) => a.id === ask);
-			return { pieces: say(asked[at]!.answer[language], language), choices: [...next, ...[1, 2].flatMap((n) => askOf(asked[(at + n) % asked.length]!.id)), more], back: here };
-		}
+		const choices = [
+			...firstChoices('start', here, language, page.m, { lacks: written.length > 0 ? [] : ['places'], now: ask }),
+			...(path && path.features.length > 0 ? [{ href: `${here}?show=open`, words: m.open }] : []),
+			{ href: `${here}?show=lists`, words: m.lists }
+		];
+		if (ask !== null) return { pieces: say(asked.find((a) => a.id === ask)!.answer[language], language), choices, asks: true, back: `/${page.locale}#island` };
 		if (show === 'next' || after !== null) {
 			const at = stopAfter(stops, after);
 			const stop = stops[at];
-			if (!stop) return { pieces: say(stops.length > 0 ? m.end : m.none, language), choices: [...(stops.length > 0 ? [{ href: `${quests}${questQuery({ ...ALL_QUESTS, kind: 'campaign' })}`, words: words.onward, go: true }, map] : []), more], back: here };
+			if (!stop) return { pieces: say(stops.length > 0 ? m.end : m.none, language), choices: [...(stops.length > 0 ? [{ href: `${quests}${questQuery({ ...ALL_QUESTS, kind: 'campaign' })}`, words: words.onward, go: true }, map] : [])], back: here };
 			const name = stop.step && page.wordOf(stop.step.ref);
 			const hintOf = (line: Stop['line']) => (line ? page.hintOf(line.quest, line.goal) : null);
 			const line = hintOf(stop.line);
@@ -125,28 +124,12 @@
 		if (show === 'path') return { pieces: say(stops.length > 0 ? m.pathHi : m.none, language), choices: [], back: here, ...(stops.length > 0 && { below: 'path' as const }), doubts: [words.waitNote, words.sureAccept] };
 		if (show === 'places') return { pieces: say(m.placesHi, language), choices: written.map(({ place }): Choice => ({ href: `${here}?place=${place}`, words: own.places[place] })), back: here };
 		// An address that somebody kept, while the path of today has none of it.
-		if (show !== null && show !== 'lists' && show !== 'more' && !path?.[show === 'open' ? 'features' : show].length) return { pieces: say(own.none, language), choices: [more], back: here };
-		if (show === 'open') return { pieces: say(m.openHi, language), choices: [{ href: quests + OPENINGS, words: words.allFeatures, go: true }], back: `${here}?show=more`, below: 'open', doubts: [words.sureOpens] };
-		if (show === 'beside') return { pieces: say(m.besideHi, language), choices: [], back: `${here}?show=more`, below: 'beside', doubts: [words.besideNote] };
-		if (show === 'waiting') return { pieces: say(m.waitingHi, language), choices: [], back: `${here}?show=more`, below: 'waiting', doubts: [words.waitNote] };
-		if (show === 'lists') return { pieces: say(m.listsHi, language), choices: [], back: `${here}?show=more`, below: 'lists', doubts: [own.ways.note] };
-		if (show === 'more')
-			return {
-				pieces: say(page.m.talk.world.moreHi, language),
-				choices: [
-					...['recipes', 'furniture', 'residents', 'chat'].flatMap(askOf),
-					...(path && path.features.length > 0 ? [{ href: `${here}?show=open`, words: m.open }] : []),
-					...(path && path.beside.length > 0 ? [{ href: `${here}?show=beside`, words: words.beside(path.beside.length) }] : []),
-					...(path && path.waiting.length > 0 ? [{ href: `${here}?show=waiting`, words: words.waiting(path.waiting.length) }] : []),
-					{ href: `${here}?show=lists`, words: m.lists }
-				],
-				back: here
-			};
-		return {
-			pieces: say(TALK.start.hi[language], language),
-			choices: firstChoices('start', here, language, page.m, { lacks: [...(stops.length > 0 ? [] : ['path' as const]), ...(written.length > 0 ? [] : ['places' as const])] }),
-			back: `/${page.locale}#island`
-		};
+		if (show !== null && show !== 'lists' && show !== 'more' && !path?.[show === 'open' ? 'features' : show].length) return { pieces: say(own.none, language), choices: [], back: here };
+		if (show === 'open') return { pieces: say(m.openHi, language), choices: [{ href: quests + OPENINGS, words: words.allFeatures, go: true }], back: here, below: 'open', doubts: [words.sureOpens] };
+		if (show === 'beside') return { pieces: say(m.besideHi, language), choices: [], back: here, below: 'beside', doubts: [words.besideNote] };
+		if (show === 'waiting') return { pieces: say(m.waitingHi, language), choices: [], back: here, below: 'waiting', doubts: [words.waitNote] };
+		if (show === 'lists') return { pieces: say(m.listsHi, language), choices: [], back: here, below: 'lists', doubts: [own.ways.note] };
+		return { pieces: say(TALK.start.hi[language], language), choices, asks: true, back: `/${page.locale}#island` };
 	});
 	const back = $derived({ href: step.back, words: step.back.endsWith('#island') ? page.m.talk.plaza : page.m.talk.back });
 	const named = (id: string) => ({ state: 'resolved' as const, ref: { type: 'quest' as const, id } });
@@ -171,6 +154,6 @@
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
 	<Talk who={TALK.start.who[language]} pieces={step.pieces} heading={step.heading ?? null} doubts={[...(content.sample ? [own.sample] : []), ...(step.doubts ?? [])]} below={step.below ? below : undefined} {about} {page}>
-		{#snippet children(end)}<TalkChoices label={page.m.talk.choices} choices={step.choices} {end} />{/snippet}
+		<TalkChoices label={page.m.talk.choices} list={step.asks ? listOf('start') : undefined} choices={step.choices} />
 	</Talk>
 </GameScreen>

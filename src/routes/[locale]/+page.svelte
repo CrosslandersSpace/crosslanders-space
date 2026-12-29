@@ -11,7 +11,7 @@
 	import { messagesFor } from '../../lib/messages.ts';
 	import { pageContext } from '../../lib/page-context.ts';
 	import type { StillFile } from '../../lib/server/assets/waystation.ts';
-	import { firstChoices, isTalking } from '../../lib/talk/first.ts';
+	import { firstChoices, isTalking, listOf } from '../../lib/talk/first.ts';
 	import { say } from '../../lib/talk/sayings.ts';
 	import { PLACES } from '../../lib/waystation/places.ts';
 	import { SET_NAMES } from '../../lib/waystation/sets.ts';
@@ -79,7 +79,7 @@
 			{#if isTalking(id)}
 				<!-- The first step of the page of this place. Its links bring the next ones here. -->
 				<div class="talking" data-talk>
-					<Talk who={who[l]} pieces={say(hi[l], l)} {page}>{#snippet children(end)}<TalkChoices label={`${who[l]}: ${m.talk.choices}`} choices={firstChoices(id, to(path), l, m)} {end} />{/snippet}</Talk>
+					<Talk who={who[l]} pieces={say(hi[l], l)} {page}><TalkChoices label={`${who[l]}: ${m.talk.choices}`} list={listOf(id)} choices={firstChoices(id, to(path), l, m)} /></Talk>
 				</div>
 			{:else}
 			<div class="speech">
@@ -200,7 +200,7 @@
 	.place:has(> :global([data-screen])) > .talking {
 		display: none;
 	}
-	.place > :global([data-screen] > *) {
+	.place > :global([data-screen] > :not(.talk)) {
 		pointer-events: auto;
 	}
 	.speech {

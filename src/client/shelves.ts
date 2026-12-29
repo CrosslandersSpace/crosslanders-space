@@ -2,6 +2,7 @@ import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
 import { asked, itemBag } from './item-bag.ts';
 import './screen.ts';
 import { songList } from './song-list.ts';
+import './talk.ts';
 import { roomForMark } from './test-mark.ts';
 
 /**

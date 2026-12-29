@@ -186,7 +186,6 @@ describe('the path through the first quests', () => {
 		const beside = textOf(screenOf((await guide('?show=beside')).body));
 		expect([beside.includes('Path 906'), beside.includes('Path 901'), beside.includes(m.besideNote)]).toEqual([true, false, true]);
 		expect(textOf(screenOf((await guide('?show=waiting')).body))).toContain('Path 907');
-		expect(linksIn(screenOf((await guide('?show=more')).body))).toEqual(expect.arrayContaining(['/en/guide/start?show=beside', '/en/guide/start?show=waiting']));
 	});
 
 	it('begins anew for a quest that is not on the path, and has no page for what is no number', async () => {

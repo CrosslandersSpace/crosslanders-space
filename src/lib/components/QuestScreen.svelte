@@ -34,7 +34,6 @@
 	import Slots from './Slots.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
 	import Talk from './Talk.svelte';
-	import TalkChoices from './TalkChoices.svelte';
 	import TalkScripts from './TalkScripts.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import UnlockName from './UnlockName.svelte';
@@ -69,9 +68,9 @@
 		if (text) return say(text.text, text.fallback ?? page.locale, { quote: true });
 		return say(entity.withheld?.includes('description') ? q.unknown : entity.objectives.length > 0 ? q.nothing : q.little, language);
 	});
-	const choices = $derived.by((): Choice[] => [
-		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers, go: true }] : []),
-		...(entity.giver.state === 'resolved' && giver && page.pathOf(entity.giver.ref) ? [{ href: page.pathOf(entity.giver.ref)!, words: q.about(giver.text), go: true }] : [])
+	const links = $derived.by((): Choice[] => [
+		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers }] : []),
+		...(entity.giver.state === 'resolved' && giver && page.pathOf(entity.giver.ref) ? [{ href: page.pathOf(entity.giver.ref)!, words: q.about(giver.text) }] : [])
 	]);
 	const hasGet = $derived(entity.rewards.length > 0 || !!entity.opens?.value || !!entity.recipeUnlocks);
 	const hasLinks = $derived(entity.connections.length > 0 || entity.shops.length > 0 || entity.backlinks.length > 0 || !!entity.guideSteps || !!entity.calendarGuidance);
@@ -225,7 +224,5 @@
 {/snippet}
 <TalkScripts />
 <GameScreen form="talk" {title} titleIn={name && !name.ours ? (name.fallback ?? page.locale) : undefined} {back}>
-	<Talk who={giver?.text ?? q.nobody} whoIn={giver && !giver.ours ? (giver.fallback ?? page.locale) : undefined} heading={name && { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) }} {pieces} {face} {doubts} {below} {page}>
-		{#snippet children(end)}<TalkChoices label={m.talk.choices} {choices} {end} />{/snippet}
-	</Talk>
+	<Talk who={giver?.text ?? q.nobody} whoIn={giver && !giver.ours ? (giver.fallback ?? page.locale) : undefined} heading={name && { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) }} {pieces} {face} {links} {doubts} {below} {page} />
 </GameScreen>
