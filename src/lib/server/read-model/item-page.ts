@@ -6,6 +6,7 @@ import { textsOf } from './read.ts';
 import { readResults, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
 import type { PageSource } from './source.ts';
+import { tilesFrom, type ShopChoice, type Tile } from './tiles.ts';
 
 export type CategoryChoice = { key: string; kind: Category['kind']; name: LabelRef };
 export type SearchContent = ResultPage & {
@@ -19,6 +20,10 @@ export type SearchContent = ResultPage & {
 	sides: Surface[];
 	/** Whether one can ask for what takes a dye; likewise. */
 	dyes: boolean;
+	/** Who sells something. */
+	shops: ShopChoice[];
+	/** Of the results, by their numbers. */
+	tiles: Record<string, Tile>;
 	/** Items without a name, which come last; only counted while no condition is set. */
 	unnamed: number;
 	/** Items whose name is withdrawn; likewise. */
@@ -28,13 +33,20 @@ export type SearchContent = ResultPage & {
 };
 
 /** What is searched for: only by categories that there are. `query` null: the text is too long. */
-export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, order, tooLong }: Omit<ReadConditions, 'ignored'>) {
+export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, shop, order, tooLong }: Omit<ReadConditions, 'ignored'>) {
 	const known = await source.search.categories();
 	const kinds = await source.search.kinds();
 	const sides = await source.search.sides();
 	const dyes = await source.search.dyes();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(order && { order }) };
-	return { known, kinds, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
+	const { shops } = tilesFrom(await source.tiles());
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(shop && shops.some(({ key }) => key === shop) && { shop }), ...(order && { order }) };
+	return { known, kinds, sides, dyes, shops, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
+}
+
+/** What a tile says besides picture and name. */
+export async function readTiles(source: PageSource, items: { ref: { id: string } }[]): Promise<Record<string, Tile>> {
+	const { of } = tilesFrom(await source.tiles());
+	return Object.fromEntries(items.flatMap(({ ref: { id } }) => (of.has(id) ? [[id, of.get(id)!]] : [])));
 }
 
 /** null: there is no such page of results. */
@@ -44,7 +56,7 @@ export async function readItems(
 	locale: Locale,
 	place: Place
 ): Promise<SearchContent | null> {
-	const { known, kinds, sides, dyes, conditions, query } = await itemQuery(source, { ...read, tooLong });
+	const { known, kinds, sides, dyes, shops, conditions, query } = await itemQuery(source, { ...read, tooLong });
 	const found = await readResults(source, query, locale, place);
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
@@ -52,21 +64,24 @@ export async function readItems(
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed;
+	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.shop;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
+	const tiles = await readTiles(source, found.results);
 	return {
 		kind: 'search',
 		conditions,
 		tooLong,
-		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed,
+		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed || conditions.shop !== read.shop,
 		categories,
 		kinds,
 		sides,
 		dyes,
+		shops,
+		tiles,
 		...found,
 		unnamed: all ? all.total - all.named - all.notShown.length : 0,
 		notShown: all?.notShown.length ?? 0,
 		withheld: all?.withheld ?? 0,
-		texts: await textsOf(source, [found.results, categories], [], locale)
+		texts: await textsOf(source, [found.results, categories, shops, tiles], [], locale)
 	};
 }

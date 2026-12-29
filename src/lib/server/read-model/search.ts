@@ -17,7 +17,10 @@ import { namelessKeys } from './outline.ts';
 import { notStated, notStatedKind, SEARCH_TYPES, type Conditions, type SearchType } from '../../search-address.ts';
 
 /** Categories and the way to get something are conditions for items: nothing else meets them. */
-export type NameQuery = Conditions & {
+export type NameQuery = Omit<Conditions, 'shop' | 'order'> & {
+	order?: 'name';
+	/** Only these items. */
+	only?: readonly string[];
 	types: readonly SearchType[];
 	locale: Locale;
 	offset: number;
@@ -184,7 +187,7 @@ const sidesOf = (e: WebEntity) =>
 	(e.type === 'item' ? (e.systems?.placement?.value ?? []) : []).flatMap((p) => (p.surfaceState === 'read_in_client' && p.surface ? p.surface : []));
 
 /** Some setting has a place for a dye. What only is a dye takes none. */
-const takesDye = (e: WebEntity) =>
+export const takesDye = (e: WebEntity) =>
 	e.type === 'item' &&
 	(e.systems?.dye ?? []).some(({ dyeing: { value } }) => value && (value.accepts.length > 0 || value.accent.length > 0 || value.parts.some((p) => p.accepts.length > 0)));
 
@@ -270,12 +273,14 @@ export function findIn(
 	entries: Entry[],
 	visible: Map<Entry, Shown>,
 	ownOf: (entry: Entry) => Own | undefined,
-	{ text, types, categories: wanted, method, kind, use, side, dyed, order, offset, limit, bare = false }: NameQuery
+	{ text, types, categories: wanted, method, kind, use, side, dyed, only, order, offset, limit, bare = false }: NameQuery
 ): Found {
 	const key = searchKey(text);
 	const ranked: { entry: Entry; name: Name | null }[][] = Array.from({ length: BY_NUMBER + 1 }, () => []);
+	const these = only && new Set(only);
 	for (const entry of entries) {
 		if (!types.includes(entry.ref.type)) continue;
+		if (these && !(entry.ref.type === 'item' && these.has(entry.ref.id))) continue;
 		if (method && !entry.methods.has(method)) continue;
 		if (kind && entry.kind !== kind) continue;
 		if (use && !entry.uses.has(use)) continue;

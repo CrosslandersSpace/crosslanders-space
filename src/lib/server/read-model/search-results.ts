@@ -7,13 +7,14 @@ import {
 	type Target,
 	type WebQuest
 } from '../../contracts/web.ts';
-import { MAX_RESULTS, type Place, type ReadConditions } from '../../search-address.ts';
+import { MAX_RESULTS, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import type { Surface } from '../../contracts/systems.ts';
 import { entityKey } from './lists.ts';
 import type { PageTexts, Paging } from './read.ts';
 import type { NearName } from './near.ts';
 import type { Found, NameHit, NameQuery } from './search.ts';
 import type { PageSource, ResultFacts } from './source.ts';
+import { tilesFrom } from './tiles.ts';
 
 /** One line of a result, with what tells it apart from others of the same name. */
 export type SearchResult = NameHit & {
@@ -61,15 +62,32 @@ const onSide = (source: PageSource, side: Surface, locale: Locale) => async () =
 	return new Set(hits.map((h) => h.ref.id));
 };
 
+/** With the conditions and orders that only the tiles know. */
+export type ResultQuery = Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'only' | 'order'> & Pick<Conditions, 'shop' | 'order'>;
+async function findArranged(source: PageSource, { shop, order, ...query }: ResultQuery, locale: Locale, offset: number, limit: number): Promise<Found> {
+	const byName = order === 'name' && { order };
+	if (!shop && (!order || byName)) return source.search.find({ ...query, ...byName, locale, offset, limit });
+	const tiles = tilesFrom(await source.tiles());
+	const only = shop && [...tiles.of].flatMap(([id, tile]) => (tile.shops.includes(shop) ? id : []));
+	const asked = { ...query, ...(only && { only }), locale };
+	if (!order || byName) return source.search.find({ ...asked, ...byName, offset, limit });
+	const all = await source.search.find({ ...asked, offset: 0, limit: MAX_RESULTS, bare: true });
+	const ids = all.hits.map((h) => h.ref.id).sort(order === 'rarity' ? tiles.byRarity : (a, b) => tiles.byPrice(a, b, order === 'price-down'));
+	const page = ids.slice(offset, offset + limit);
+	const { hits } = await source.search.find({ ...asked, only: page, offset: 0, limit: page.length });
+	const place = new Map(page.map((id, i) => [id, i]));
+	return { total: all.total, hits: hits.sort((a, b) => place.get(a.ref.id)! - place.get(b.ref.id)!) };
+}
+
 /** `query` null: nothing is searched for. Returns null when there is no such page of results. */
 export async function readResults(
 	source: PageSource,
-	query: Omit<NameQuery, 'locale' | 'offset' | 'limit'> | null,
+	query: ResultQuery | null,
 	locale: Locale,
 	place: Place,
 	size = RESULTS_PER_PAGE,
 	/** For another order than that of the search. */
-	find = (offset: number, limit: number): Promise<Found> => source.search.find({ ...query!, locale, offset, limit })
+	find = (offset: number, limit: number): Promise<Found> => findArranged(source, query!, locale, offset, limit)
 ): Promise<Pick<ResultPage, 'total' | 'results' | 'near' | 'paging' | 'release' | 'restarted'> | null> {
 	const { release } = source.search;
 	// In another release everything can be on another page: going on would repeat or skip results.

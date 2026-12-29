@@ -12,6 +12,7 @@ import { createMemorySource } from '../server/read-model/memory.ts';
 import { labelsIn, rawRows } from '../server/read-model/outline.ts';
 import type { Reader } from '../server/read-model/reader.ts';
 import { SourceUnavailable, type PageSource } from '../server/read-model/source.ts';
+import { tileRowsIn, type TileRows } from '../server/read-model/tiles.ts';
 import { compact, whole, type Compact } from './compact.ts';
 import { firstOf, partsOf, searchSource, type PartRow, type SearchFile, type SeenFile } from './parts.ts';
 
@@ -30,7 +31,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'tiles' | 'articles' | 'assets' | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 const isName = (t: TextRow) => t.field === 'name' && t.part === null;
 /** Without what no reader sees and only the editors need: from which texts of the game the words were written. */
@@ -68,6 +69,7 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 		['search', search],
 		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
 		['names', compact({ names: [...names.values()], labels: projection.labels.filter((l) => inLists.has(l.label)) } satisfies Names)],
+		['tiles', compact(tileRowsIn(entities, { labels: projection.labels, texts }))],
 		['articles', compact(forReaders(articles))],
 		['assets', compact(assets)]
 	]);
@@ -149,7 +151,7 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 				return (from[name] as (...asked: unknown[]) => Promise<unknown>)(...asked);
 			};
 		const search = Object.fromEntries((['find', 'near', 'categories', 'kinds', 'sides', 'dyes'] as const).map((name) => [name, async (asked: never) => (await small(locale).catch(unavailable)).search[name](asked)]));
-		return new Proxy({ release, search: { release: 'sample', ...search }, then: undefined } as unknown as PageSource, {
+		return new Proxy({ release, search: { release: 'sample', ...search }, tiles: () => file<TileRows>('tiles').catch(unavailable), then: undefined } as unknown as PageSource, {
 			get: (known, name) =>
 				name in known || typeof name === 'symbol'
 					? Reflect.get(known, name)
