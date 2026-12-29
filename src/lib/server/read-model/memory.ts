@@ -157,6 +157,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				return e ? { ref: { type, id }, ...resultFactsOf(e) } : [];
 			}),
 		detail: async (ref, window) => detailOf(ref, window),
+		items: async (ids, window) => ids.flatMap((id) => (detailOf({ type: 'item', id }, window) as ItemDetail | undefined) ?? []),
 		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
 		facts: async (refs) => facts(refs),
 		words: async (wanted, locale) => words(wanted, locale),

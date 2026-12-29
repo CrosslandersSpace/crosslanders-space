@@ -131,7 +131,7 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 }
 
 /** What `searchSource` and `itemSource` answer. */
-const SMALL = new Set<string>(['resultFacts', 'facts', 'words', 'names', 'detail', 'progressions', 'collectionOutline', 'notShown'] satisfies (keyof SearchSource | keyof ItemSource)[]);
+const SMALL = new Set<string>(['resultFacts', 'facts', 'words', 'names', 'detail', 'items', 'progressions', 'collectionOutline', 'notShown'] satisfies (keyof SearchSource | keyof ItemSource)[]);
 
 const unavailable = (cause: unknown): never => {
 	throw new SourceUnavailable('failed', cause);

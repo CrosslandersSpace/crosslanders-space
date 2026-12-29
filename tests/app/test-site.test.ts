@@ -190,12 +190,16 @@ describe('the files of a release', () => {
 		asked.push('release', 'search', 'seen-ja');
 		await openPage('/ja/items/1', files.reader('ja'));
 		expect(asked.splice(3).sort()).toEqual(['around', 'items-1', 'texts-ja']);
+		// Two beside each other need no more than each by itself.
+		await openPage('/ja/items?compare=1,2', files.reader('ja'));
+		expect(asked.splice(3)).toEqual(['items-2']);
 		const first = ['release', 'assets-place', 'search', 'seen-ja'];
 		const list = [...first, 'tiles', 'assets-pictures'];
 		for (const [path, names] of [
 			['/', first],
 			['/ja', first],
 			['/ja/items?q=a', list],
+			['/ja/items?compare=1,65,2', [...list, 'around', 'items-1', 'items-2', 'texts-ja']],
 			['/ja/search?q=a', first],
 			['/ja/items/1', [...list, 'assets-models', 'assets-songs', 'around', 'items-1', 'texts-ja']],
 			['/ja/items/65', [...list, 'assets-models', 'assets-songs', 'around', 'items-1', 'texts-ja']],

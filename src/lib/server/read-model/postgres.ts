@@ -505,6 +505,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			);
 			return found && remembered(found);
 		},
+		items: async (ids, { list: named, page, size }) =>
+			ids.length > 0 ? (await list<ItemDetail>(DETAIL.item, 'w.n', WANTED, [ids.map(() => 'item'), ids, named ?? '', page, size, hides])).map(remembered) : [],
 		entities: async (refs) => (refs.length > 0 ? list('e.payload', 'w.n', WANTED, typesAndIds(refs)) : []),
 		facts: async (refs) => {
 			// Of the other types there is nothing to know.

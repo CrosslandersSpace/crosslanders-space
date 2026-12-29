@@ -15,9 +15,13 @@ import { openPooler, type Pooler } from '../fixtures/pooler.ts';
 import { memoryPages, visit } from '../fixtures/visit.ts';
 
 let db: TestDatabase;
+const THIRD = '900';
 beforeAll(async () => {
 	db = await openDatabase();
-	const projection: WebProjection = { ...sample, release: { gameVersion: '1.0' } };
+	/** One item more, so that three can stand beside each other. */
+	const third = { ...sample.entities.find((e) => e.type === 'item' && e.id === '2')!, id: THIRD };
+	const named = sample.texts.flatMap((t) => (t.ref.type === 'item' && t.ref.id === '2' && t.part === null ? [{ ...t, ref: { ...t.ref, id: THIRD } }] : []));
+	const projection: WebProjection = { ...sample, release: { gameVersion: '1.0' }, entities: [...sample.entities, third], texts: [...sample.texts, ...named] };
 	const projectedRecords: Record<string, number> = {};
 	for (const { type } of [...projection.entities, ...projection.shops]) projectedRecords[type] = (projectedRecords[type] ?? 0) + 1;
 	const sha256 = '1'.padStart(64, '0');
@@ -46,7 +50,7 @@ const ADDRESSES = [
 	'/en/guide/crafting?q=zzzzqq',
 	'/en/guide/people?q=a&by=liked',
 	'/en/items/999999',
-	'/en/items?compare=1,2',
+	`/en/items?compare=1,2,${THIRD}`,
 	'/en/found',
 	'/en/found?q=a&method=craft',
 	'/en/found?category=rarity%3Asample-grade',
