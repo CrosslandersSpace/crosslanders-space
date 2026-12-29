@@ -14,7 +14,7 @@
 	import Themes from './Themes.svelte';
 
 	/** A list of the guide on one card: its parts as buttons, what is asked for, and at the end the ways on and what is not known. */
-	let { view, sections, selected, themes, filter, end, heading, title, sample, here, page, children }: {
+	let { view, sections, selected, themes, filter, end, heading, title, sample, here, query, page, children }: {
 		view: View;
 		sections: SectionLink[];
 		selected: SectionLink['key'];
@@ -26,6 +26,8 @@
 		title: string;
 		sample: boolean;
 		here: string;
+		/** What was asked for, with the page of the list: another one is another list. */
+		query: string;
 		page: PageContext;
 		children: Snippet;
 	} = $props();
@@ -37,7 +39,7 @@
 <!-- From one list to the next, and to a thing in it, without a new page. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
 <GameScreen form="menu">
-	<GamePane name="list" key="{view.id} {selected}" label={title}>
+	<GamePane name="list" key="{view.id} {selected} {query}" label={title}>
 		{@render heading()}
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}
 		{#if offered.length > 1}<Sections sections={offered} {selected} view={view.id} {here} chips {page} />{/if}

@@ -55,9 +55,10 @@ const LOOK = `((least) => {
 		if (e.localName === 'a' && getComputedStyle(e).display === 'inline') { if (height < 24) say('a low target', e); }
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
+	// The currencies of the merchants are one line that is moved sideways, as the drawings are.
 	// Wrongly measured before: a piece that is not its turn ([data-off]) is hidden on purpose, as the words for screen readers are.
 	for (const e of document.querySelectorAll('body *')) {
-		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, [data-off], input, select, .waystation')) continue;
+		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .coins, .skip, .raw, [data-off], input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
 	}
 	return bad;

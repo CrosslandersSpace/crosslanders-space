@@ -218,6 +218,8 @@ footer {
 }
 .shell > header .menu .rest > summary {
 	width: fit-content;
+	/* With large letters a line that cannot break would make the whole menu wider than the window. */
+	white-space: normal;
 	padding-inline: 0.5rem;
 	font-size: 0.875rem;
 	font-weight: 400;
