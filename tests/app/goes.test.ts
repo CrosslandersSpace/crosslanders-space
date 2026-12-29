@@ -54,12 +54,20 @@ describe('from a thing to others', () => {
 		const { body } = await openPage(`/${locale}/items/901`, withSet);
 		const set = part(body, 'part-set')!;
 		expect(textOf(set)).toContain(s.sameSet);
-		expect(textOf(set)).toContain('Invented Garden');
 		expect(elements(set, 'a').filter((a) => a.attributes['data-mention'] !== undefined)).toHaveLength(SHOWN);
 		const all = elements(set, 'a').at(-1)!;
 		expect(textOf(all)).toBe(s.seeAll(14));
 		const { data } = await openPage(all.attributes.href!, withSet);
 		expect(data.content).toMatchObject({ kind: 'search', total: 14 });
+	});
+
+	it('has no link to a list that would only add the thing itself', async () => {
+		const few = changed((copy) => {
+			addSet(copy);
+			copy.entities = copy.entities.filter((e) => e.type !== 'item' || Number(e.id) < 905);
+		});
+		const set = part((await openPage('/en/items/901', few)).body, 'part-set')!;
+		expect(elements(set, 'a').map((a) => a.attributes['data-mention'])).toEqual(['/en/card/902', '/en/card/903', '/en/card/904']);
 	});
 
 	it.each(['en', 'ja'] as const)('%s: from a dye to what takes it, and back out of the list', async (locale) => {

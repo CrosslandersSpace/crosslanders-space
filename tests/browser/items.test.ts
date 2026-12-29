@@ -124,6 +124,18 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		slow.closeAllConnections();
 		await new Promise((done) => slow.close(done));
 	});
+	it.each([WIDE, PHONE])('from a dye to what takes it, in the small card and in the list, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items/1', size);
+		await press(tab, `${FACTS} [href='#tab-use']`);
+		await press(tab, '#part-takers-all [data-mention]');
+		await tab.until(seen(`${CARD} [data-card]`));
+		expect(await tab.run('location.pathname')).toBe('/en/items/1');
+		await tab.open(`${site.origin}/en/items?dye=1`);
+		await tab.until(seen(TILE));
+		expect(await tab.run(`[...document.querySelectorAll(${JSON.stringify(TILE)})].map((a) => a.pathname)`)).toEqual(['/en/items/2']);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
 	it('on a phone nothing is open at first, and nothing of an item is asked for', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items', PHONE);
 		await new Promise((done) => setTimeout(done, 3000));
@@ -205,6 +217,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 				const mention = `${FACTS} .foot a[data-mention]`;
 				await tab.until(seen(mention));
 				expect(await tab.run(`[!!${q(`${mention} img`)}, getComputedStyle(${q(mention)}).textDecorationLine, ${q(mention)}.textContent.replace(/\\s+/g, ' ').trim().endsWith(' 20')]`)).toEqual([pictured, 'none', true]);
+				// What joins two prices is a plain word: another part of the page once made a small round field of it.
+				expect(await tab.run(`((s) => [s.backgroundColor, s.borderRadius])(getComputedStyle(${q(`${FACTS} .foot .joint`)}))`)).toEqual(['rgba(0, 0, 0, 0)', '0px']);
 				// The name is there for a mouse and for the keyboard; without a picture always.
 				const named = `getComputedStyle(${q(`${mention} .name`)}).clipPath === 'none'`;
 				expect(await tab.run(named)).toBe(!pictured);

@@ -25,13 +25,13 @@
 	const shown = $derived(pieces.filter((p) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer))));
 </script>
 
-<!-- `more`: all parts of a price are needed. The sign stays with what it adds. -->
+<!-- `more`: all parts of a price are needed. The plus stays with what it adds. -->
 {#snippet slot(s: Slot, more: boolean)}
-	<span class="thing">{#if more}<span class="sign">+</span>{/if}{#if s.kind === 'target'}<Mention target={s.target} picture={smallOf(s.target)} amount={amountOf(s.quantity)} {page} />{:else}<GroupOf slot={s} {small} amount={amountOf(s.quantity)} {page} />{/if}</span>
+	<span class="thing">{#if more}<span class="joint">+</span>{/if}{#if s.kind === 'target'}<Mention target={s.target} picture={smallOf(s.target)} amount={amountOf(s.quantity)} {page} />{:else}<GroupOf slot={s} {small} amount={amountOf(s.quantity)} {page} />{/if}</span>
 {/snippet}
 {#each shown as p, i (i)}
 	<!-- Of two offers one is enough. -->
-	{#if i > 0 && p.kind === 'offer' && shown[i - 1]!.kind === 'offer'}<span class="sign">{m.screen.or}</span>{/if}
+	{#if i > 0 && p.kind === 'offer' && shown[i - 1]!.kind === 'offer'}<span class="joint">{m.screen.or}</span>{/if}
 	{#if p.kind === 'offer'}
 		<span class="offer">
 			<!-- All of them stand in the tab. -->
@@ -43,7 +43,7 @@
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
 			{#each p.offer.costs ?? [] as s, j (j)}{@render slot(s, j > 0)}{/each}
 			<!-- What one gets for it comes after what one gives. -->
-			{#if p.offer.quantity.state === 'given' && p.offer.quantity.value !== 1}<span>{#if p.offer.costs?.length}<span class="sign" aria-hidden="true">→ </span><span class="raw">{m.item.gets(String(p.offer.quantity.value))}</span><b aria-hidden="true"><Digits text={String(p.offer.quantity.value)} {page} /></b>{:else}<Digits text={quantityText(p.offer.quantity, m)} {page} />{/if}</span>{/if}
+			{#if p.offer.quantity.state === 'given' && p.offer.quantity.value !== 1}<span>{#if p.offer.costs?.length}<span class="joint" aria-hidden="true">→ </span><span class="raw">{m.item.gets(String(p.offer.quantity.value))}</span><b aria-hidden="true"><Digits text={String(p.offer.quantity.value)} {page} /></b>{:else}<Digits text={quantityText(p.offer.quantity, m)} {page} />{/if}</span>{/if}
 		</span>
 	{:else if p.kind === 'slot'}{@render slot(p.slot, shown[i - 1]?.kind === 'slot')}
 	{:else if p.kind === 'thing'}
@@ -66,7 +66,7 @@
 		flex-wrap: wrap;
 		gap: 0 0.3rem;
 	}
-	.sign {
+	.joint {
 		align-self: center;
 		font-weight: 700;
 		color: var(--quiet);

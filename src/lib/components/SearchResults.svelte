@@ -12,6 +12,7 @@
 	import ItemIcon from './ItemIcon.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import type { SearchContent } from '../server/read-model/item-page.ts';
 	import type { Tile } from '../server/read-model/tiles.ts';
 	import TargetLink from './TargetLink.svelte';
 	import TileFoot from './TileFoot.svelte';
@@ -24,6 +25,7 @@
 		own = false,
 		pictures,
 		icons = {},
+		parts = [],
 		tiles = {},
 		shades = {},
 		small = {},
@@ -42,6 +44,8 @@
 		pictures?: Record<string, Picture>;
 		/** Where there is none: what kind of thing it is. */
 		icons?: Record<string, ItemKind>;
+		/** Headings between the results. */
+		parts?: SearchContent['parts'];
 		/** What a tile says of the thing besides. */
 		tiles?: Record<string, Tile>;
 		/** The colour of a dye. */
@@ -60,20 +64,9 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-<!-- The forms and the steps of the list lead here, past the form that is above it on every page. -->
-<h2 id="found">{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
-{#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
-{#if content.ignored}<p>{m.search.ignored}</p>{/if}
-{#if content.tooLong}
-	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
-{:else if content.total === 0}
-	<p>{m.search.nothing}</p>
-	<NearNames names={content.near} hrefOf={nearHref} {page} />
-	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
-{:else if list}{@render list()}
-{:else}
+{#snippet lines(results: ResultPage['results'])}
 	<ul class="results" data-look={pictures && 'tiles'}>
-		{#each content.results as { ref, match, twin, categories, methods } (ref.id)}
+		{#each results as { ref, match, twin, categories, methods } (ref.id)}
 			<li>
 				<!-- The name stands below it. -->
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures && shades[ref.id]}<svg class="kind-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill={shades[ref.id]} stroke="currentColor" /></svg>{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
@@ -92,12 +85,33 @@
 			</li>
 		{/each}
 	</ul>
+{/snippet}
+<!-- The forms and the steps of the list lead here, past the form that is above it on every page. -->
+<h2 id="found">{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
+{#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
+{#if content.ignored}<p>{m.search.ignored}</p>{/if}
+{#if content.tooLong}
+	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
+{:else if content.total === 0}
+	<p>{m.search.nothing}</p>
+	<NearNames names={content.near} hrefOf={nearHref} {page} />
+	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
+{:else if list}{@render list()}
+{:else}
+	{#each parts.length > 0 ? parts : [{ from: 0, kind: null, name: null }] as { from, kind, name }, i (from)}
+		{#if parts.length > 0}<h3 class="part">{#if name}<GameText word={page.labelOf(name)} {page} />{:else}{m.item.kinds[kind ?? 'other']}{/if}</h3>{/if}
+		{@render lines(content.results.slice(from, parts[i + 1]?.from))}
+	{/each}
 {/if}
 {#if conditional}<p class="links"><a href={clear}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} {hrefOf} {m} />
 
 <!-- For all: a class of this file alone would tell these lists from those that the script makes. -->
 <style>
+	.part {
+		margin: 0.6rem 0 0.2rem;
+		font-size: 1rem;
+	}
 	:global {
 		[data-look='tiles'] {
 			display: grid;

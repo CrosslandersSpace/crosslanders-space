@@ -149,7 +149,7 @@
 		<div>
 			<label for="search-order">{m.search.order}</label>
 			<select form="item-search" id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
-				<option value="">{conditions.text || conditions.shop || conditions.colour ? m.search.orders.usual : m.search.picturedFirst}</option>
+				<option value="">{conditions.text || conditions.shop || conditions.colour ? m.search.orders.usual : content.parted ? m.search.byPart : m.search.picturedFirst}</option>
 				{#each orders as order (order)}<option value={order} selected={order === conditions.order}>{m.search.orders[order]}</option>{/each}
 			</select>
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
@@ -274,7 +274,7 @@
 </div>
 {/snippet}
 {#snippet results()}
-	<SearchResults {content} own chosen={open} {pictures} {icons} tiles={content.tiles} shades={content.shades} {small} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	<SearchResults {content} own chosen={open} {pictures} {icons} parts={content.parts} tiles={content.tiles} shades={content.shades} {small} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
 	{#if content.unnamed > 0}<Aside words={m.unnamed(content.unnamed)} />{/if}
 	{#if content.notShown > 0}<Aside words={m.notShown.names(content.notShown)} />{/if}
 {/snippet}

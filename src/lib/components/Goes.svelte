@@ -5,7 +5,6 @@
 	import { searchQuery } from '../search-address.ts';
 	import type { Goes } from '../server/read-model/goes.ts';
 	import Fold from './Fold.svelte';
-	import GameText from './GameText.svelte';
 	import Mention from './Mention.svelte';
 
 	/** The others of its set, or what takes this dye: a few pictures, and the way to the list of all. `page` has the names of these. */
@@ -20,22 +19,22 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the path of a view -->
-{#snippet things(all: Goes['takers'][number]['things'], total: number, query: string)}
+{#snippet things(all: Goes['takers'][number]['things'], total: number, others: number, query: string)}
 	<div class="things">
 		{#each all as { target }, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}
-		{#if total > all.length}<a class="all" href="{list}{query}">{s.seeAll(total)}</a>{/if}
+		{#if others > all.length}<a class="all" href="{list}{query}">{s.seeAll(total)}</a>{/if}
 	</div>
 {/snippet}
 {#if set && word && 'text' in word}
 	<Fold id="part-set" title={s.sameSet}>
-		<h3><GameText {word} {page} /></h3>
-		{@render things(set.things, set.total, searchQuery({ ...none, categories: [set.key] }))}
+		<!-- Its name stands above, among what the thing belongs to. -->
+		{@render things(set.things, set.total, set.total - 1, searchQuery({ ...none, categories: [set.key] }))}
 	</Fold>
 {:else if dye !== null && goes.takers.length > 0}
 	<Fold id="part-takers" title={s.takers}>
 		{#each goes.takers as { kind, total, things: all } (kind)}
 			<h3>{m.item.kinds[kind]} <small>({total})</small></h3>
-			{@render things(all, total, searchQuery({ ...none, kind, takes: dye }))}
+			{@render things(all, total, total, searchQuery({ ...none, kind, takes: dye }))}
 		{/each}
 	</Fold>
 {/if}

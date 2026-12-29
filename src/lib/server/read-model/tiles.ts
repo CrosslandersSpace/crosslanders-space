@@ -9,7 +9,9 @@ import { takesDye } from './search.ts';
 
 type DyeSetting = NonNullable<Dye['dyeing']['value']>;
 /** The classes that tiles and their neighbours are told by. */
-export const TILE_CLASSES = ['rarity', 'series', 'clothing_part', 'decor_category'] as const;
+export const TILE_CLASSES = ['rarity', 'series', 'clothing_part', 'decor_category', 'resource_family'] as const;
+/** Of these a thing has one: they stand as headings in a list. */
+const PARTS: readonly string[] = ['clothing_part', 'decor_category', 'resource_family'];
 /** What the store gives of an item for its tile. `buy`: its offers, in the order of the export. `dyeing`: the settings for dyes that have a value. */
 export type TileRow = { id: string; kind: ItemKind | null; dyed: boolean; dyeing: DyeSetting[]; classes: { kind: (typeof TILE_CLASSES)[number]; label: LabelRef }[]; buy: Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives'>[] };
 /** `grades`: the English names of the labels of rarity. `merchants`: who sells, with the name that an English reader sees. */
@@ -37,7 +39,7 @@ export type Tile = {
 export type ShopChoice = { key: ShopKey; merchant: Target; total: number };
 export type Tiles = {
 	of: Map<string, Tile>;
-	/** What it is, and what part of an outfit or of a room, as the number of the label. */
+	/** What it is, and what part of an outfit, of a room or of the harvest, as the number of the label. */
 	sorts: Map<string, { kind: ItemKind | null; part: number | null }>;
 	/** The things that take this dye by some setting of theirs, in the order of the export. Several conditions: any one is enough, as `dyesFor` has it. */
 	takers(dye: string): string[];
@@ -149,7 +151,7 @@ export function tilesOf({ items, grades, merchants }: TileRows): Tiles {
 	const takers = new Map<string, string[]>();
 	return {
 		of,
-		sorts: new Map(items.map(({ id, kind, classes }) => [id, { kind, part: classes.flatMap((c) => (c.kind === 'clothing_part' || c.kind === 'decor_category' ? (labelOf(c.label) ?? []) : []))[0] ?? null }])),
+		sorts: new Map(items.map(({ id, kind, classes }) => [id, { kind, part: classes.flatMap((c) => (PARTS.includes(c.kind) ? (labelOf(c.label) ?? []) : []))[0] ?? null }])),
 		takers: (dye) => {
 			if (!takers.has(dye)) {
 				const own = items.find((i) => i.id === dye)?.dyeing.flatMap((d) => d.dye ?? []) ?? null;
