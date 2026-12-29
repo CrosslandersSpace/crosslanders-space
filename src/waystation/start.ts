@@ -114,9 +114,8 @@ function begin(): void {
 addEventListener('hashchange', () => show(LONG));
 addEventListener('popstate', () => show(LONG));
 show(0);
-// After the page itself is there. The scene has a thread of its own, so nothing else has to wait for it.
-if (document.readyState === 'complete') begin();
-else addEventListener('load', begin, { once: true });
+// At once: the scene has a thread of its own, and its large file gives way to all that the page itself needs.
+begin();
 // The page may be kept for the way back, and the scene is not.
 addEventListener('pagehide', close);
 addEventListener('pageshow', (event) => event.persisted && begin());

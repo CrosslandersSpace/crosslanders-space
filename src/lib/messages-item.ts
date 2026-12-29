@@ -61,6 +61,8 @@ export const itemEn = {
 	forRecipe: 'Recipe',
 	forRecipeOpen: 'A price marked “Recipe” buys the recipe that makes this item, not the item itself.',
 	anyShop: 'A price without a merchant is the one that the game files give for any shop without a price of its own. Whether a shop sells it, and which one, is not confirmed.',
+	shopOpen: 'shop not confirmed',
+	standIn: 'The game files also have the price that is the same for every shop without one of its own. That any shop sells this at that price is not confirmed, so it does not count as a way to get it.',
 	shopNotFound: 'For a price without a merchant the shop was not found.',
 	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game counts ${n}. That one gets as many is not confirmed.`,
 	/** What is needed of this item. */
@@ -137,6 +139,8 @@ export const itemJa: typeof itemEn = {
 	forRecipe: 'レシピ',
 	forRecipeOpen: '「レシピ」と付いた価格で買えるのは、このアイテムを作るレシピです。アイテムそのものの価格ではありません。',
 	anyShop: '商人を示していない価格は、独自の価格を持たない店に共通するものとしてゲームデータにある価格です。売っている店があるか、どの店かは未確認です。',
+	shopOpen: '店は未確認',
+	standIn: 'ゲームデータには、独自の価格を持たない店に共通する価格もあります。その価格で売っている店があるかどうかは未確認なので、入手方法には数えていません。',
 	shopNotFound: '商人を示していない価格には、店が見つかっていないものがあります。',
 	countedInClient: (n) => `入手数の記載がない場合、ゲームは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },

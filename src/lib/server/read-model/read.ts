@@ -139,6 +139,8 @@ export type BacklinkGroups = {
 export type CharacterPage = WebCharacter & BacklinkGroups;
 export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & {
 	acquisition: RelationGroup<Acquisition['method'], Acquisition>[];
+	/** The files have a price that nobody is known to ask (`isStandIn`). It is not among the ways. */
+	standInPrice?: true;
 	uses: RelationGroup<ItemUse['use'], ItemUse>[];
 	/**
 	 * What its uses for crafting are made with. `recipes` and `buildings` count all of them, `rows` has those of the

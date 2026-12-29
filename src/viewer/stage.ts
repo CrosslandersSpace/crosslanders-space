@@ -5,6 +5,7 @@ import type { Surface } from '../lib/contracts/systems.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
 import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
+import { dyedSide, type Face } from '../lib/models/side.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
 import { MOVING, openLight, RESTING, SUN } from './light.ts';
@@ -26,7 +27,26 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 }
 
 /** What a look is made of. */
-export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames'] };
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180 };
+/** Where the sun of the usual first view stands. */
+const HOME = SUN.clone();
+const UP = new Vector3(0, 1, 0);
+
+/** The faces of a file that is not worn, and whether they take a dye. */
+function facesOf({ group, materials }: Loaded, { places, pattern }: ModelFile): { face: Face; dyed: boolean }[] {
+	const takes = new Set([...places.map((p) => p.material), ...pattern].map((n) => materials.get(n)?.material));
+	group.updateMatrixWorld(true);
+	const faces: { face: Face; dyed: boolean }[] = [];
+	group.traverse((part) => {
+		if (!(part instanceof Mesh)) return;
+		const { geometry, material, matrixWorld } = part as Mesh;
+		const { position } = geometry.attributes;
+		const count = geometry.index?.count ?? position!.count;
+		const corner = (i: number) => new Vector3().fromBufferAttribute(position!, geometry.index?.getX(i) ?? i).applyMatrix4(matrixWorld).toArray() as Point;
+		for (let i = 0; i + 2 < count; i += 3) faces.push({ face: [corner(i), corner(i + 1), corner(i + 2)], dyed: takes.has(material as MeshStandardMaterial) });
+	});
+	return faces;
+}
 
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
@@ -68,6 +88,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
 	let arrangement: Arrangement = { held: null, cells: null, beside: null, below: false };
+	/** The first view is turned so far, and the sun and the figure with it. */
+	let side: 0 | 180 = 0;
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
 	const pose = (path: string) => kept(poses, path, async () => (await new GLTFLoader().loadAsync(path)).scene);
@@ -92,7 +114,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 	/** Of a flat thing on a ceiling the side that is seen has the light. The sun belongs to all drawings, so each one sets it. */
 	function setSun(): void {
 		const low = arrangement.below && !arrangement.beside && now !== null && now.lift < 0 && isFlat(boxed(bounds));
-		SUN.y = Math.abs(SUN.y) * (low ? -1 : 1);
+		SUN.copy(HOME).applyAxisAngle(UP, (side * Math.PI) / 180);
+		if (low) SUN.y *= -1;
 	}
 	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
@@ -201,6 +224,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		arrange(to: Arrangement): void {
 			arrangement = to;
 		},
+		/** Before the first `show` of a thing that is not worn: how far its first view is turned from the usual one. */
+		async face(look: Look, { find }: Source, usual: Pick<Look, 'turn' | 'lift'>): Promise<0 | 180> {
+			const { file } = filesOf(look, find, null)[0]!;
+			return dyedSide(facesOf(await files.load(file.path, null), file), usual);
+		},
 		/** Without `show` nothing changes but the light. */
 		enter(to: Room): void {
 			const before = lit;
@@ -276,6 +304,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
 			if (mine !== asked) return;
 			lamp = own ? { of: own, up } : null;
+			side = from.side ?? 0;
 			bounds.translate(new Vector3(0, up, 0));
 			if (behind) {
 				back.position.set(...behind.middle).y += up;
@@ -288,7 +317,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			if (lines.length > 0) inView.union(drawn.translate(new Vector3(0, up, 0)));
 			if (guest) {
 				for (const { group } of clothes) scene.add(group);
-				const around = stand(guest, stood, clothes, besideAt(boxed(inView), START.turn));
+				const around = stand(guest, stood, clothes, besideAt(boxed(inView), START.turn + side));
 				bounds.union(around);
 				inView.union(around);
 			}

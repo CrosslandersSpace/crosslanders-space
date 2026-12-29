@@ -330,6 +330,16 @@
 		line-height: 1.35;
 		color: var(--ink-quiet);
 	}
+	@media (min-aspect-ratio: 1001/1000) {
+		/* As wide as the words, below whoever says them, who stands beside the middle of a wide window: `ASIDE` in views.ts. */
+		:is(#furniture, #fashion, #photos) .says {
+			width: fit-content;
+		}
+		:is(#furniture, #fashion) .speech {
+			left: 38%;
+			width: min(50rem, 74%);
+		}
+	}
 	/* Where the places are in the picture. */
 	.world {
 		left: 39.35%;

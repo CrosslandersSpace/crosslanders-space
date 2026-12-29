@@ -1,6 +1,7 @@
 import { NO_TEXT, type Deal, type FilteredList } from '../../filters.ts';
 import { ACTIVITY_PARTS } from '../../contracts/recorded.ts';
 import type { Relation } from './outline.ts';
+import { WAYS } from './store-ways.ts';
 
 /*
  * The marks and the names of `outline.ts`, asked from the store. $1 is always the release. The marks of a
@@ -37,7 +38,7 @@ const unmarked = (type: string) => ({
 
 /** What a thing is in trade, and where its record says so. */
 const DEALT: [Deal, string][] = [
-	['buy', `jsonb_path_exists(e.payload, '$.acquisition[*] ? (@.method == "buy")')`],
+	['buy', `exists (select 1 from ${WAYS} where a.value ->> 'method' = 'buy')`],
 	['sell', `e.payload -> 'sell' <> '[]'`],
 	['exchange', `jsonb_path_exists(e.payload, '$.uses[*] ? (@.use == "buy" && @.match != "tags")')`],
 	['exchange_condition', `jsonb_path_exists(e.payload, '$.uses[*] ? (@.use == "buy" && @.match == "tags")')`]
@@ -111,7 +112,7 @@ export const OUTLINES: Record<FilteredList, { row: string; from: string; order: 
 	goods: {
 		row: row('e.entity_id', [
 			...DEALT.map(([deal, where]) => `select ${word('deal', `'${deal}'`)} as mark where ${where}`),
-			`select distinct ${word('method', `a.value -> 'method'`)} from jsonb_array_elements(e.payload -> 'acquisition') a (value)`
+			`select distinct ${word('method', `a.value -> 'method'`)} from ${WAYS}`
 		]),
 		from: `from game.entity e where e.release_id = $1 and e.entity_type = 'item' and (${DEALT.map(([, where]) => where).join(' or ')})`,
 		order: 'e.position'

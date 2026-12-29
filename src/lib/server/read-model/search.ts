@@ -11,6 +11,7 @@ import {
 	type WebItem,
 	type WebProjection
 } from '../../contracts/web.ts';
+import { methodsOf } from '../../item-facts.ts';
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import { candidatesIn, nearest, nearRule, type NearName, type NearQuery } from './near.ts';
 import { namelessKeys } from './outline.ts';
@@ -234,7 +235,7 @@ export function entriesOf(projection: Pick<WebProjection, 'entities' | 'labels'>
 			),
 			stated: new Set((e.type === 'item' ? e.classification : []).map((c) => c.kind)),
 			withheld: withheld.has(e.type === 'recipe' && e.output.state === 'resolved' ? e.output.ref.id : e.id),
-			methods: new Set((e.type === 'item' ? e.acquisition : []).map((a) => a.method)),
+			methods: new Set(e.type === 'item' ? methodsOf(e) : []),
 			uses: new Set((e.type === 'item' ? e.uses : []).map((u) => u.use)),
 			kind: (e.type === 'item' && e.kind) || null,
 			sides: new Set(sidesOf(e)),

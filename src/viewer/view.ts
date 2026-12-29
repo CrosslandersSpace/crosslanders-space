@@ -126,7 +126,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
-		const start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
+		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
 		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
@@ -154,6 +154,13 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+		if (!given && !person && start === START && shown.held !== 'wall') {
+			// A wall takes its dye on one side only. Who chooses one sees it at once.
+			from.side = await stage.face(look, from, START);
+			start = { ...START, turn: START.turn + from.side };
+			look = { ...look, ...start };
+			if (signal.aborted) return;
+		}
 		await stage.show(look, from);
 		if (signal.aborted) return;
 		enter();

@@ -3,6 +3,7 @@ import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
 import { ITEM_KINDS, type ItemKind, type LabelRow } from '../../contracts/web.ts';
 import { notStatedKind } from '../../search-address.ts';
+import { WAYS } from './store-ways.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
 import type { OpeningRecords } from './openings.ts';
@@ -174,7 +175,8 @@ allowed as materialized (
 	select e.entity_id::text as id
 	from game.entity e
 	where e.${OF_RELEASE} and e.entity_type = 'item' and ${ITEMS_ONLY}
-		and ($9::text is null or e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text)))
+		and ($9::text is null or (e.payload -> 'acquisition' @> jsonb_build_array(jsonb_build_object('method', $9::text))
+			and exists (select 1 from ${WAYS} where a.value ->> 'method' = $9::text)))
 		and ($10::text is null or e.payload #> '{systems,placement,value}' @> jsonb_build_array(jsonb_build_object('surface', $10::text, 'surfaceState', 'read_in_client')))
 		and (not $11::boolean or ${TAKES_DYE})
 		and ($12::text is null or e.payload -> 'uses' @> jsonb_build_array(jsonb_build_object('use', $12::text)))
