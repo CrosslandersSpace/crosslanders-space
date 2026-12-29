@@ -141,7 +141,7 @@ export const words: ScriptWords = {
 		recipe: '레시피',
 		nameless: '이름 미확인',
 		namelessLabel: '이름 미확인',
-		alikeLabels: (n) => `이름이 확인되지 않아 구별할 수 없어서 고를 수 없는 것: ${n}`,
+		alikeLabels: (n) => `이름이 미확인이라 서로 구별할 수 없어 선택지에서 뺀 것: ${n}개`,
 		shownIn: '표시 언어:',
 		withheldThing: (id) => `번호 ${id} (이름을 표시하지 않음)`,
 		number: (id) => `번호 ${id}`,

@@ -74,6 +74,9 @@ describe('the words of the interface', () => {
 			// A page has them as they are, or as a function around them.
 			if (typeof script === 'string') expect(page, place).toBe(script);
 		}
+		// What both a page and the script say is the same.
+		const m = messagesFor(l).messages;
+		expect([m.nameless, m.namelessLabel, m.shownIn, m.alikeLabels(2)]).toEqual([records.nameless, records.namelessLabel, records.shownIn, records.alikeLabels(2)]);
 	});
 
 	it('take the words of the game where it has them', () => {
@@ -143,6 +146,7 @@ describe('a very long German name', () => {
 		expect(name).toBe('Alter Beobachtungs\u00adfensterrahmen');
 		expect(searchKey(name)).toBe(searchKey('Alter Beobachtungsfensterrahmen'));
 		expect(softBreaks('Alter Beobachtungsfensterrahmen', 'en')).toBe('Alter Beobachtungsfensterrahmen');
+		expect(softBreaks('Allzweckjacke', 'de', 12)).toBe('Allzweck\u00adjacke');
 		// Short enough for a line of a phone.
 		expect(softBreaks('Leitungsrohr', 'de')).toBe('Leitungsrohr');
 	});

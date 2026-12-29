@@ -141,7 +141,7 @@ export const words: ScriptWords = {
 		recipe: 'Tarif',
 		nameless: 'Adı doğrulanmadı',
 		namelessLabel: 'Adı doğrulanmadı',
-		alikeLabels: (n) => `Doğrulanmış adları olmadan ayırt edilemedikleri için sunulmayanlar: ${n}`,
+		alikeLabels: (n) => `Seçeneklerde yok, çünkü doğrulanmış adları olmadan ayırt edilemiyorlar: ${n}`,
 		shownIn: 'gösterildiği dil:',
 		withheldThing: (id) => `Numara ${id} (adı gösterilmiyor)`,
 		number: (id) => `Numara ${id}`,

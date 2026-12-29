@@ -47,7 +47,7 @@ export function connectStudio(root: HTMLElement, shared: Boards): Studio {
 	const others: (() => void)[] = [];
 
 	const current = () => boards().find((b) => b.key === open) ?? null;
-	const nameOf = (id: string) => nameIn(r, things, refOf(id)).textContent!;
+	const nameOf = (id: string) => nameIn(r, things, refOf(id)).textContent!.replaceAll('\u00ad', '');
 	const thingOf = (id: string) => things?.get(keyOf(refOf(id)));
 	const linkTo = (id: string, words: Node | string = nameIn(r, things, refOf(id))) => {
 		const thing = thingOf(id);

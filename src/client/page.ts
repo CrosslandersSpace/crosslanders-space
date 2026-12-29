@@ -1,3 +1,4 @@
+import { softBreaks } from '../lib/languages/breaks.ts';
 import { said } from './said.ts';
 import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
 import type { RecordMessages } from '../lib/messages-records.ts';
@@ -76,7 +77,7 @@ export function signsOf(m: RecordMessages, notes: Notes | undefined, but?: Field
 export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {
 	const thing = things?.get(keyOf(ref));
 	const words = () => (!things ? m.number(ref.id) : !thing ? m.goneThing(ref.id) : thing.withheld ? m.withheldThing(ref.id) : m.nameless);
-	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : words();
+	const name = thing?.name ? element('span', { lang: thing.name.language }, softBreaks(thing.name.text, thing.name.language, 12)) : words();
 	// A recipe has the name of what it makes, and an item can have the same number.
 	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);
 }

@@ -141,7 +141,7 @@ export const words: ScriptWords = {
 		recipe: '配方',
 		nameless: '名称未确认',
 		namelessLabel: '名称未确认',
-		alikeLabels: (n) => `没有确认的名称、无法区分，因此不提供选择：${n}`,
+		alikeLabels: (n) => `不在选项里，因为没有确认的名称就无法区分：${n}`,
 		shownIn: '显示语言：',
 		withheldThing: (id) => `编号${id}（名称不显示）`,
 		number: (id) => `编号${id}`,

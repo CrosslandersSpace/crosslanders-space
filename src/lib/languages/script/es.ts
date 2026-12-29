@@ -142,8 +142,8 @@ export const words: ScriptWords = {
 		recipe: 'Receta',
 		nameless: 'Nombre sin confirmar',
 		namelessLabel: 'Nombre sin confirmar',
-		alikeLabels: (n) => `No se ofrecen, porque sin nombre confirmado no se distinguen: ${n}`,
-		shownIn: 'mostrado en',
+		alikeLabels: (n) => `Fuera de las opciones, porque sin nombre confirmado no se distinguen: ${n}`,
+		shownIn: 'se muestra en',
 		withheldThing: (id) => `Número ${id} (el nombre no se muestra)`,
 		number: (id) => `Número ${id}`,
 		goneThing: (id) => `Número ${id} (ausente de los datos actuales del juego o sin mostrar por ahora)`

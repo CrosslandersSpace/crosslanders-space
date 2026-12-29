@@ -146,6 +146,8 @@
 		font-size: 0.875rem;
 		line-height: 1.25;
 		overflow-wrap: anywhere;
+		hyphens: auto;
+		hyphenate-limit-chars: 10 4 3;
 		text-wrap: balance;
 	}
 	.rewards {

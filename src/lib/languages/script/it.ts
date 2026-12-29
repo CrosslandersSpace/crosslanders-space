@@ -142,7 +142,7 @@ export const words: ScriptWords = {
 		recipe: 'Schema',
 		nameless: 'Nome non confermato',
 		namelessLabel: 'Nome non confermato',
-		alikeLabels: (n) => `Non proposti, perché senza un nome confermato non si distinguono: ${n}`,
+		alikeLabels: (n) => `Fuori dalla scelta, perché senza un nome confermato non si distinguono: ${n}`,
 		shownIn: 'mostrato in',
 		withheldThing: (id) => `Numero ${id} (il nome non è mostrato)`,
 		number: (id) => `Numero ${id}`,
