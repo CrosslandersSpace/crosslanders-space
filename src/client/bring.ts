@@ -1,3 +1,5 @@
+/** Milliseconds. What has not come by then is not waited for any longer. */
+export const TOO_LONG = 15_000;
 /** A style that does not come must not hold the page. */
 const STYLE = 3000;
 /** Where a page was read from that is not the one in the window. */

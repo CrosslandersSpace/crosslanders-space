@@ -1,13 +1,9 @@
 /** Who holds a reward, what a price buys, and what the texts say about days, as a reader sees it. */
 import { describe, expect, it } from 'vitest';
-import type { ItemCard } from '../../src/lib/contracts/shelves.ts';
-import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import type { WebEntity } from '../../src/lib/contracts/web.ts';
-import { GET } from '../../src/routes/[locale]/shelf/[place]/+server.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 import { elements, textOf } from '../fixtures/html.ts';
-import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
 type Reader = Parameters<typeof openPage>[1];
 const flat = (words: string) => words.replace(/\s+/g, ' ').trim();
@@ -23,35 +19,21 @@ const without = (type: 'item', id: string, field: string) =>
 
 describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const m = MESSAGES[locale];
-	const card = async (id: string, data = sampleReader) => {
-		const url = new URL(`http://localhost/${locale}/shelf/items?item=${id}`);
-		const got = (await (await GET({ params: { locale, place: 'items' }, url, locals: { data, assets: sampleAssets } } as never)).json()) as ItemCard;
-		return got.rows.map((r) => ({ title: r.title, lines: r.lines.map((l) => l.map((w) => w.text).join('')) }));
-	};
-	it('the holder of a reward stands at once on the page and on the card, each once', async () => {
-		const reward = (await card('2')).find((r) => r.title === m.method.reward_table)!;
-		expect(reward.lines).toHaveLength(1);
-		const [line] = reward.lines;
-		for (const kind of ['quest_step', 'bounty'] as const) expect(line!.split(`${m.item.holder[kind]}: `)).toHaveLength(2);
+	it('the holder of a reward stands at once on the page', async () => {
 		const page = await textAt(`/${locale}/items/2`);
 		expect(page).toContain(`${m.method.reward_table} ${m.item.holder.quest_step}: `);
 		expect(page).toContain(m.item.holderOpen);
 	});
 	it('without a holder it stays not confirmed, and nothing says more', async () => {
 		const reader = without('item', '2', 'holders');
-		const reward = (await card('2', reader)).find((r) => r.title === m.method.reward_table)!;
-		expect(reward.lines.join()).not.toMatch(new RegExp(Object.values(m.item.holder).join('|')));
 		const page = await textAt(`/${locale}/items/2`, reader);
 		expect(page).not.toContain(m.item.holderOpen);
+		expect(page).not.toContain(`${m.method.reward_table} ${m.item.holder.quest_step}: `);
 		expect(page).toContain(m.method.reward_table);
 	});
 	it('the price of a recipe never stands as the price of the thing', async () => {
-		const buy = (await card('2')).find((r) => r.title === m.method.buy)!;
-		expect(buy.lines).toHaveLength(2);
-		expect(buy.lines[0]).not.toContain(`${m.item.forRecipe}: `);
-		expect(buy.lines[1]).toContain(`${m.item.forRecipe}: `);
 		const page = await textAt(`/${locale}/items/2`);
-		for (const words of [m.item.forRecipeOpen, m.item.anyShop, m.item.countedInClient(1), m.quantityUnknown]) expect(page).toContain(words);
+		for (const words of [`${m.item.forRecipe}: `, m.item.forRecipeOpen, m.item.anyShop, m.item.countedInClient(1), m.quantityUnknown]) expect(page).toContain(words);
 		expect(await textAt(`/${locale}/items/2`, without('item', '2', 'gives'))).not.toContain(m.item.forRecipeOpen);
 	});
 	it('the list of what one can buy tells them apart too', async () => {

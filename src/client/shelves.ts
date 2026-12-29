@@ -1,12 +1,12 @@
 import type { ShelfWord, Shelves } from '../lib/contracts/shelves.ts';
-import { asked, itemBag } from './item-bag.ts';
+import { TOO_LONG } from './bring.ts';
 import './screen.ts';
 import { songList } from './song-list.ts';
 import { roomForMark } from './test-mark.ts';
 
 /**
- * The places of the island where one can hear a song or look at an item at once. What stands on a shelf is asked for
- * when its place is opened, never before. Without this the links to the full pages are there.
+ * The place of the island where one can hear a song at once. What stands on the shelf is asked for when the place is
+ * opened, never before. Without this the links to the full pages are there.
  */
 const part = <E extends HTMLElement>(name: string, within: ParentNode) => within.querySelector<E>(`[data-part="${name}"]`)!;
 const copy = (template: string, within: ParentNode) => part<HTMLTemplateElement>(template, within).content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -43,8 +43,7 @@ const fill: Fill = {
 		);
 		part('found', shelf).textContent = shelf.dataset.found!.replace('{n}', String(songs.length));
 		return songList(shelf);
-	},
-	items: (shelf, leaf) => itemBag(shelf, leaf, words)
+	}
 };
 
 /** The room below the header, and below the button that leads back where that is in the way. The header has more rows in some languages. */
@@ -73,7 +72,7 @@ function connect<P extends keyof Shelves>(place: P): void {
 		const status = part('state', shelf);
 		status.textContent = shelf.dataset.loading!;
 		try {
-			const answer = await fetch(shelf.dataset.from! + (place === 'items' ? asked() : ''));
+			const answer = await fetch(shelf.dataset.from!, { signal: AbortSignal.timeout(TOO_LONG) });
 			if (!answer.ok) throw new Error();
 			const all = (await answer.json()) as Shelves[P];
 			state = fill[place](shelf, all);
@@ -97,4 +96,3 @@ function connect<P extends keyof Shelves>(place: P): void {
 }
 roomForMark();
 connect('songs');
-connect('items');

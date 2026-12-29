@@ -12,8 +12,8 @@ import type { AssetSource } from './assets/source.ts';
 import { readSongs } from './read-model/songs.ts';
 import type { PageSource } from './read-model/source.ts';
 
-export const said = (word: Word | null, m: PageContext['m']): ShelfWord => (word ? { text: word.text, ...(word.fallback && { lang: word.fallback }) } : { text: m.unknown });
-export const wordOfTarget = (target: Target, page: PageContext) => said(target.state === 'resolved' ? page.wordOf(target.ref) : null, page.m);
+const said = (word: Word | null, m: PageContext['m']): ShelfWord => (word ? { text: word.text, ...(word.fallback && { lang: word.fallback }) } : { text: m.unknown });
+const wordOfTarget = (target: Target, page: PageContext) => said(target.state === 'resolved' ? page.wordOf(target.ref) : null, page.m);
 
 /** The first price in a few words, else how one gets it. All prices and sellers are on the page of the song. */
 function inBrief(ways: Way[], page: PageContext): ShelfWord[] {

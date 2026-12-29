@@ -25,22 +25,10 @@ export const itemEn = {
 		quest: 'For quests',
 		other: 'Other'
 	} satisfies Record<ItemKind, string>,
-	/** The bag of items on the front page. */
+	/** The choices above the tiles. */
 	bag: {
-		title: 'Items',
 		search: 'Search by name',
 		all: 'All',
-		leaves: 'Leaves',
-		before: 'Leaf before',
-		next: 'Next leaf',
-		/** Of all: the place of the first and of the last that are shown. */
-		shown: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
-		pictured: 'With a picture first, by kind',
-		nothing: 'Nothing found',
-		loading: 'Loading the items…',
-		failed: 'The items could not be loaded. The catalog has them too.',
-		wait: 'Many searches in a short time. Please wait a few seconds.',
-		page: 'All about it',
 		close: 'Close'
 	},
 	/** Ways that are not listed. */
@@ -123,19 +111,8 @@ export const itemJa: typeof itemEn = {
 		other: 'その他'
 	},
 	bag: {
-		title: 'アイテム',
 		search: '名前でさがす',
 		all: 'すべて',
-		leaves: 'めくる',
-		before: '前へ',
-		next: '次へ',
-		shown: (from, to, total) => `${from}〜${to} / ${total}件`,
-		pictured: '画像のあるものから種類順',
-		nothing: '見つかりません',
-		loading: 'アイテムを読み込んでいます…',
-		failed: 'アイテムを読み込めませんでした。図鑑からも見られます。',
-		wait: '短い時間に検索が続きました。数秒待ってください。',
-		page: 'くわしく見る',
 		close: '閉じる'
 	},
 	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
