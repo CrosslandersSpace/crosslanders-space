@@ -14,7 +14,7 @@ describe('the page about rights', () => {
 		for (const [path, data] of [['', undefined], ['/items', undefined], ['/items/1', undefined], ['/search', undefined], ['/items/999999', undefined], ['/items', withoutData('none')]] as const) {
 			const { body } = await openPage(`/${locale}${path}`, data);
 			const links = elements(elements(body, 'footer')[0]!, 'a');
-			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/rights`, m.rights.title]]);
+			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/about`, m.aboutSite.title], [`/${locale}/rights`, m.rights.title]]);
 		}
 	});
 	it('says in Japanese on a Japanese page whose site it is, and in English where the words are not translated', async () => {

@@ -27,6 +27,7 @@
 		<summary>{f.about}</summary>
 		<p>{f.aboutText}</p>
 	</details>
+	<p class="links"><a href={resolve('/[locale]/about', { locale })}>{m.aboutSite.title}</a></p>
 	<p class="links"><a href={resolve('/[locale]/rights', { locale })}>{m.rights.title}</a></p>
 	{#each f.rights as line (line)}<p>{line}</p>{/each}
 {/snippet}
