@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { partsOf } from '../collection-parts.ts';
 	import { collectionAnchor } from '../contracts/links.ts';
 	import type { Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -15,9 +16,9 @@
 
 	/**
 	 * A collection of the game with those that stand inside it: the groups folded, and the sets of a group beside each other,
-	 * as pictures with the reader's own marks. `within`: what this stands in, from the outside.
+	 * as pictures with the reader's own marks. `within`: what this stands in, from the outside. `opened`: the group that is open at first.
 	 */
-	let { record, small, within = [], page }: { record: ListedCollection; small: Record<string, Picture>; within?: ListedCollection[]; page: PageContext } = $props();
+	let { record, small, opened = null, within = [], page }: { record: ListedCollection; small: Record<string, Picture>; opened?: string | null; within?: ListedCollection[]; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const top = $derived(within.length === 0);
 	const word = $derived(page.wordOf(record));
@@ -25,15 +26,9 @@
 	const items = $derived(itemsIn(record));
 	/** Nothing can be noted here about a member whose name is not for readers. */
 	const uncounted = $derived(new Set(items.flatMap((t) => (t.state === 'resolved' && !page.wordOf(t.ref) ? [t.ref.id] : []))).size);
-	/** In the order of the game, with those that it does not name at the end. */
-	const listed = $derived(
-		(record.items ?? record.members ?? []).map((target) => ({
-			target,
-			part: target.state === 'resolved' && target.ref.type === 'collection' ? record.parts.find((p) => p.id === target.ref.id) : undefined
-		}))
-	);
-	const lines = $derived(listed.filter((l) => !l.part).map((l) => l.target));
-	const parts = $derived([...new Set([...listed.flatMap((l) => l.part ?? []), ...record.parts])]);
+	const parts = $derived(partsOf(record));
+	/** Those that have no card in here. */
+	const lines = $derived((record.items ?? record.members ?? []).filter((t) => !(t.state === 'resolved' && t.ref.type === 'collection' && parts.some((p) => p.id === t.ref.id))));
 </script>
 
 {#snippet content()}
@@ -60,13 +55,13 @@
 		</div>
 		{#each record.rewards.keys() as i (i)}<SeenAnswers facts={seenOf(record, ['reward_quantity'], [i])} {page} />{/each}
 	{/if}
-	{#if parts.length > 0}<div class="parts">{#each parts as part (part.id)}<Self record={part} {small} within={[...within, record]} {page} />{/each}</div>{/if}
+	{#if parts.length > 0}<div class="parts">{#each parts as part (part.id)}<Self record={part} {small} {opened} within={[...within, record]} {page} />{/each}</div>{/if}
 {/snippet}
 <!-- What the reader has of it. The whole is known only if every member is. Those whose name is not shown are left out. -->
 {#snippet share()}{#if items.length > 0}<span class="share" data-share={items.every((t) => t.state === 'resolved') ? 'whole' : 'part'} data-uncounted={uncounted} hidden></span>{/if}{/snippet}
 
 {#if record.kind === 'group' && !top}
-	<details class="group" open={record.open}>
+	<details class="group" open={record.id === opened}>
 		<summary id={collectionAnchor(record.id)}><GameText {word} {page} /> <small>({(record.members ?? record.parts).length})</small> {@render share()}</summary>
 		{@render content()}
 	</details>
@@ -137,10 +132,20 @@
 		align-content: start;
 		margin: 0;
 	}
-	/* A name and its stamp are one line. */
+	/* A name and its stamp are one line, and the stamps stand below each other. */
+	.things:has(:global(.mention:not(.pictured))) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+	}
 	.things > li:has(> :global(.mention:not(.pictured))) {
-		grid-template-columns: auto auto;
+		grid-template-columns: minmax(0, 1fr) auto;
+		justify-items: stretch;
 		align-items: center;
+	}
+	.things :global(.mention:not(.pictured)) {
+		font-size: 0.875rem;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
 	}
 	.rewards {
 		display: flex;

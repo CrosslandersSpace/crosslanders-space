@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import screen from '../../client/screen.ts?worker&url';
+	import { partsOf } from '../collection-parts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ListedCollection } from '../server/read-model/read.ts';
@@ -26,6 +27,10 @@
 	const m = $derived(page.m);
 	const hasItems = (c: ListedCollection): boolean => (c.items ?? []).some((t) => t.state === 'resolved') || c.parts.some(hasItems);
 	const marked = $derived(records.some(hasItems));
+	const groupsIn = (c: ListedCollection): ListedCollection[] => partsOf(c).flatMap((p) => [...(p.kind === 'group' ? [p] : []), ...groupsIn(p)]);
+	const groups = $derived(records.flatMap(groupsIn));
+	/** The first group lies open, so that there is something to press at once, unless the address asks for another. */
+	const opened = $derived((groups.find((g) => g.open) ?? groups[0])?.id ?? null);
 </script>
 
 <!-- To a thing, and to the list of all of them, without a new page. -->
@@ -41,7 +46,7 @@
 			{#if marked}<RecordMany below {page} />{/if}
 		</div>
 		<p data-part="stamped" role="status"></p>
-		{#each records as record (record.id)}<CollectionCard {record} {small} {page} />{/each}
+		{#each records as record (record.id)}<CollectionCard {record} {small} {opened} {page} />{/each}
 		{@render end()}
 		<AboutPage {page} />
 	</GamePane>

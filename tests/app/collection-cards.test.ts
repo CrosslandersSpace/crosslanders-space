@@ -23,7 +23,8 @@ describe('I03V the collections of the game', () => {
 		const card = cards(page, 'h2').get('Shore finds')!;
 		expect(headings(card, 'summary').filter((s) => s.includes('months'))).toEqual(['Warm months (2)', 'Cold months (1)']);
 		const [warm] = elements(card, 'details');
-		expect(warm!.attributes).not.toHaveProperty('open');
+		// The first lies open, the others are folded.
+		expect(elements(page, 'details').filter((d) => 'open' in d.attributes)).toEqual([warm]);
 		// The second is not named by the group, but says that it belongs there.
 		expect(headings(warm!, 'h3')).toEqual(['Clays', 'Benches']);
 		expect(hrefs(warm!)).toEqual(['/en/items/102', '/en/items/103', '/en/items/108', '/en/items/104', '/en/items/108']);
@@ -59,6 +60,8 @@ describe('I03V the collections of the game', () => {
 		const page = await openMain(link.split('#')[0]!, reading);
 		expect(elements(page, 'details').filter((d) => 'open' in d.attributes).map((d) => headings(d, 'summary')[0])).toEqual(['Warm months (2)']);
 		expect(elements(page, 'h3').filter((h) => h.attributes.id === 'collection-922')).toHaveLength(1);
+		const other = await openMain(`${list}?list=collection-901`, reading);
+		expect(elements(other, 'details').filter((d) => 'open' in d.attributes).map((d) => headings(d, 'summary')[0])).toEqual(['Cold months (1)']);
 		expect(hrefs(await openMain('/en/items/106', reading))).toContain(`${list}#collection-923`);
 		for (const wrong of ['collection-900', 'collection-922', 'collection-9', 'nothing'])
 			expect((await openPage(`${list}?list=${wrong}`, readerOf(reading))).status, wrong).toBe(404);
