@@ -81,6 +81,8 @@
 		padding: 0.9rem 1.4rem;
 		border-radius: 1.6rem;
 		font-size: 0.875rem;
+		/* A link in it is as high as its line. */
+		line-height: 1.75;
 		color: var(--ink);
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);

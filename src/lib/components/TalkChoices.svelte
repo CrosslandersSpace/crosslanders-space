@@ -51,6 +51,10 @@
 	li {
 		margin: 0;
 	}
+	/* The sheet opens above it, so it keeps its place at the lower edge. */
+	li:has(> :global([data-about])) {
+		align-self: end;
+	}
 	a {
 		display: grid;
 		align-content: center;
