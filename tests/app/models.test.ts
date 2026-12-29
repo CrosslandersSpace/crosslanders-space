@@ -285,6 +285,12 @@ describe('the folder of the makers', () => {
 		expect(await problem(lineOf(text), [[lineOf(text).file, text]])).toEqual(['kind']);
 		expect((await read([{ ...one, use: 'x' }], new Map())).problems).toEqual(['line 1: use']);
 	});
+	it('is refused if the light was made for models of another release', async () => {
+		const one = lineOf(made.bytes);
+		const light = (model: string) => ({ about: one.about, use: 'light', model, switch: false, fade: null, glow: [{ material: 0, slot: 0, on: 5, off: 5 }] });
+		expect((await read([one, light(one.file)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
+		expect((await read([one, light(one.file), light(FILE)], new Map([[one.file, made.bytes]]))).problems).toEqual([`light for models of another release: 1 of 2, the first ${FILE}`]);
+	});
 });
 
 describe('the light of the 3D view', () => {
