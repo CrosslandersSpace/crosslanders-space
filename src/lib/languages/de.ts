@@ -133,7 +133,7 @@ export const de = {
 		missing: 'Was auf dieser Seite fehlt',
 		kinds: {
 			furniture: 'Deko',
-			clothes: 'Kleidung und Haare',
+			clothes: 'Bekleidung und Haare',
 			dye: 'Farbstoffe und Muster',
 			building: 'Bauteile',
 			material: 'Materialien',
@@ -619,7 +619,7 @@ export const de = {
 		kinds: {
 			rarity: 'Seltenheit',
 			clothing_part: 'Teil eines Outfits',
-			clothing_style: 'Kleidungsstil',
+			clothing_style: 'Bekleidungsstil',
 			craft_or_sell: 'Herstellen oder verkaufen',
 			series: 'Serie',
 			decor_category: 'Art der Deko',
@@ -953,7 +953,7 @@ export const dePlaza = {
 		Kasu: { who: 'Kasu', about: 'Hilft den Herzen im Dorf weiter und gehört zu den wenigen Menschen, die mit Seelenwesen fühlen können.' },
 		Joule: { who: 'Joule', about: 'Leitet die Technik im Dorf. Es gibt nichts, was Joule nicht reparieren kann.' },
 		Amano: { who: 'Amano', about: 'Lebt zurückgezogen, reist mit einem Flüffel und sammelt seit über zehn Jahren Daten über den Sturm.' },
-		Hardtack: { who: 'Zwiebärk', about: 'Ein Piratenbär, der sich am Steg herumtreibt. Jede Geschichte wird beim Erzählen größer.' },
+		Hardtack: { who: 'Zwiebärk', about: 'Piratenbär, der sich am Wolkensteg herumtreibt. Jede Geschichte wird beim Erzählen größer.' },
 		Tanice: { who: 'Tanice', about: 'Macht Musik und kam gerade erst aus der Welt unter den Wolken. Die Seelenwesen haben die Musik gehört.' },
 		'DJ Fuzz E': { who: 'DJ Fuz EE', about: 'Ein Bär mit einer Mission: Leute zusammenbringen und alle zum Tanzen kriegen.' },
 		Rudi: { who: 'Rudi', about: 'Hat eine Gilde für Abenteurer gegründet.' },

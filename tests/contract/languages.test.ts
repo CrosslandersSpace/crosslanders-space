@@ -4,6 +4,7 @@ import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { searchKey } from '../../src/lib/contracts/search-key.ts';
 import { softBreaks } from '../../src/lib/languages/breaks.ts';
 import { filled, placesOf } from '../../src/lib/languages/fill.ts';
+import { GAME_WORDS } from '../../src/lib/languages/game-words.ts';
 import { INTERFACE, OPEN } from '../../src/lib/languages/index.ts';
 import { BEGIN, END, inLanguage, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
 import { said } from '../../src/lib/languages/plaza.ts';
@@ -61,6 +62,19 @@ describe('the words of the interface', () => {
 		const m = messagesFor(rest).messages;
 		expect([m.skip, m.search.count(3), m.footer.rights[0]]).toEqual([MESSAGES.en.skip, MESSAGES.en.search.count(3), MESSAGES.en.footer.rights[0]].map((w) => marked(w!)));
 		expect(said(TALK.start.hi, rest)).toBe(marked(TALK.start.hi.en));
+	});
+
+	it('take the words of the game where it has them', () => {
+		// The interface inflects them: the beginning of each part is enough. A script without spaces has no such parts.
+		const start = (part: string) => (/[\u3040-\ud7af]/.test(part) || part.length < 4 ? part : part.slice(0, part.length > 7 ? -3 : part.length > 5 ? -2 : -1));
+		for (const l of BEGUN) {
+			const plain = (words: string) => words.toLocaleLowerCase(l === 'tr' ? 'tr' : undefined);
+			const source = placesOf(INTERFACE[l]!).map((p) => at(INTERFACE[l]!, p)).map((w) => (typeof w === 'function' ? w.toString() : String(w)));
+			const all = plain([...source, ...PLAZA_WORDS.map((w) => said(w, l))].join('\n'));
+			// A name of three letters is no beginning to look for.
+			const missing = Object.entries(GAME_WORDS).filter(([, own]) => own[l] && !plain(own[l]).split(/[\s’]+/).filter((p) => p.length > 2 || start(p) === p).every((p) => all.includes(start(p))));
+			expect(missing.map(([word]) => word), l).toEqual([]);
+		}
 	});
 
 	it('are taken one by one', () => {

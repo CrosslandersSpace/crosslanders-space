@@ -326,7 +326,7 @@ export const zhHant = {
 		refresh: '更新',
 		refreshOpen: '時間未確認',
 		namedAs: '遊戲檔案裡的說法',
-		period: { one_time: '「一次」', daily: '「每日」', weekly: '「每周」', unknown },
+		period: { one_time: '「一次」', daily: '「每日」', weekly: '「每週」', unknown },
 		calledInText: '文字裡提到的名稱',
 		calledNote: '名稱來自文字。它們的設定沒有寫指的是誰或什麼。',
 		speakerUnknown: '說話者未確認'
@@ -909,7 +909,7 @@ export const zhHantPlaza = {
 			who: '尤朵拉',
 			hi: '很高興在我們的驛站見到你！我可以帶你去想去的地方，也很樂意講講這個世界。',
 			asks: {
-				crosslands: { ask: '交界之地是什麼？', answer: '云上的一片土地，人類的世界和靈魂的世界在這裡相接。下面是云海，甚至可以在裡面釣魚。也有人是從下面的世界上來的。' },
+				crosslands: { ask: '交界之地是什麼？', answer: '雲上的一片土地，人類的世界和靈魂的世界在這裡相接。下面是雲海，甚至可以在裡面釣魚。也有人是從下面的世界上來的。' },
 				spirits: { ask: '靈魂是什麼？', answer: '在這片土地上徘徊的神秘存在。藥水、音樂或舞蹈可以幫助陷入困境的靈魂。狂暴靈魂只是在生氣：音樂最多能分散它的注意。' },
 				waystation: { ask: '驛站是什麼？', answer: '幾位玩家共同的家。中間的燈塔靠大家的能量擋住風暴。想加入的話，就到那裡和我談談。' },
 				wilderness: { ask: '荒野是什麼？', answer: '坐電車就能到。風暴會改變目的地，遊戲裡的地圖會寫時間。在那裡可以結識主要靈魂。' },
@@ -951,7 +951,7 @@ export const zhHantPlaza = {
 		Kasu: { who: '卡蘇', about: '用心帶領村莊，是少數與靈魂有羈絆的人之一。' },
 		Joule: { who: '焦耳', about: '主管村莊的工程。沒有修不好的東西。' },
 		Amano: { who: '天野', about: '過著隱居生活，帶著一頭茸茸牛旅行。十多年來一直在收集風暴的資料。' },
-		Hardtack: { who: '硬圖釘', about: '幾乎從不離開云海碼頭的海盜。故事每講一次都會變得更夸張。' },
+		Hardtack: { who: '硬圖釘', about: '幾乎從不離開雲海碼頭的海盜。故事每講一次都會變得更誇張。' },
 		Tanice: { who: '鐵妮絲', about: '剛從下面的世界上來做音樂，打動了靈魂們。' },
 		'DJ Fuzz E': { who: 'DJ 毛茸茸', about: '把大家聚在一起跳舞，就是使命。' },
 		Rudi: { who: '魯迪', about: '創立了冒險者公會。' },
