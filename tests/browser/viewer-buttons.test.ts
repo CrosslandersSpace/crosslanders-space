@@ -41,12 +41,12 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 	};
 	/** Which of these a finger would not meet in all four corners and in the middle. */
 	const outOfSight = (tab: Tab, elements: string) =>
-		tab.run<string[]>(`[...${elements}].filter((b) => b.checkVisibility()).filter((b) => {
+		tab.run<string[]>(`[...${elements}].filter((b) => b.checkVisibility({ visibilityProperty: true })).filter((b) => {
 			const { left, top, right, bottom } = b.getBoundingClientRect();
 			const [w, h] = [(right - left) / 4, (bottom - top) / 4];
 			return [[left + w, top + h], [right - w, top + h], [left + w, bottom - h], [right - w, bottom - h], [(left + right) / 2, (top + bottom) / 2]].some(([x, y]) => !b.contains(document.elementFromPoint(x, y)));
 		}).map((b) => b.outerHTML)`);
-	const names = (tab: Tab) => tab.run<string[]>(`[...${part('views')}.children].filter((b) => b.checkVisibility()).map((b) => b.dataset.part)`);
+	const names = (tab: Tab) => tab.run<string[]>(`[...${part('views')}.children].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.dataset.part)`);
 
 	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja?item=2#items']] as const)
 		for (const size of [[1366, 650], [390, 760]] as const)
@@ -57,7 +57,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 				expect(await names(tab)).toEqual(['same', 'cells', 'dark']);
 				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
 				await press(tab, part('dark'));
-				await tab.until(`${part('lamp')}.checkVisibility()`);
+				await tab.until(`${part('lamp')}.checkVisibility({ visibilityProperty: true })`);
 				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
 				// The thing alone at first, so that it is large. How many cells it takes stands under it only with them.
 				const line = `[${part('cells')}.ariaPressed, ${part('size')}.checkVisibility()]`;
@@ -72,6 +72,24 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 					expect(await tab.run(`${part(name)}.ariaPressed`), name).not.toBe(before);
 				}
 				expect(tab.complaints).toEqual([]);
+				await tab.close();
+			});
+
+	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja?item=2#items']] as const)
+		for (const size of [[1366, 650], [390, 760]] as const)
+			it(`leaves each button where it is while another one works ${where} at ${size.join(' x ')}: a second press must not go past it`, { timeout: PATIENCE }, async () => {
+				const tab = await visit(path, size);
+				await tab.run(`void (${part('cells')}.hidden = false)`);
+				const at = `[...${part('views')}.children].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => (({ x, y, width, height }) => [b.dataset.part, x, y, width, height].join(' '))(b.getBoundingClientRect()))`;
+				const first = await tab.run<string[]>(at);
+				for (const name of ['same', 'cells', 'dark', 'lamp', 'cells', 'same', 'lamp', 'dark']) {
+					// In one step with the press, and so before anything has come that it asks for.
+					const during = await tab.run<string[]>(`(${part(name)}.click(), ${at})`);
+					expect(first.filter((b) => !during.includes(b)), `${name}, while it works`).toEqual([]);
+					await tab.until(`!${part('status')}.classList.contains('waits')`);
+					const after = await tab.run<string[]>(at);
+					expect(first.filter((b) => !after.includes(b)), `${name}, when it is done`).toEqual([]);
+				}
 				await tab.close();
 			});
 

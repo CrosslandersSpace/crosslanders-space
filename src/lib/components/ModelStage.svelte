@@ -29,7 +29,7 @@
 	<!-- It takes the arrow keys itself, which screen readers pass on only to an application. -->
 	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 	<canvas tabindex="0" role="application" aria-describedby="model-how"></canvas>
-	{#if !quiet}{@render moves()}{/if}
+	{#if quiet}{@render size?.()}{:else}{@render moves()}{/if}
 	<div id="model-about" popover>
 		<p id="model-how">{t.how}</p>
 		{@render notes?.()}
@@ -42,7 +42,7 @@
 			<details class="rest"><summary aria-label={t.controls} title={t.controls}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z" /></svg></summary>{@render moves()}</details>
 		</div>
 	{/if}
-	{@render size?.()}
+	{#if !quiet}{@render size?.()}{/if}
 	{@render children()}
 	<fieldset data-part="person" hidden>
 		<legend>{t.person}</legend>
@@ -194,6 +194,18 @@
 		margin-block: 0.4rem;
 		font-weight: 700;
 		text-align: center;
+	}
+	/* On the picture: a line of its own would move the buttons away from a hand that presses twice. */
+	.quiet .window > :global([data-part='size']) {
+		position: absolute;
+		inset: auto 0 0.25rem;
+		width: fit-content;
+		max-width: calc(100% - 1rem);
+		margin: 0 auto;
+		padding: 0.15rem 0.9rem;
+		border-radius: 1.2rem;
+		background: var(--paper);
+		pointer-events: none;
 	}
 	/* While it waits: three dots, and words only for who does not see them. */
 	:global([data-viewer] [data-part='status'].waits)::before {

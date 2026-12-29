@@ -113,6 +113,10 @@ export async function readAssets(directories: string[], projection: WebProjectio
 		const [strip, pattern] = [await read(dye.file), dye.pattern && (await read(dye.pattern))];
 		if (strip) dye.colour = colourOf(strip, pattern || null, made.get(dye.file)?.for === 'clothing');
 	}
+	// The light of a thing holds for one file of its model. With another release it would be lost without a word.
+	const models = new Set(fine.flatMap(({ line }) => (line.use === 'model' ? [line.file] : [])));
+	const strange = Object.keys(index.lamps).filter((file) => !models.has(file));
+	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
 	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)
