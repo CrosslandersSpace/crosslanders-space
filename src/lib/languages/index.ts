@@ -1,8 +1,17 @@
 import type { Locale } from '../contracts/locales.ts';
 import type { MESSAGES } from '../messages.ts';
 import { de, dePlaza } from './de.ts';
-import type { Missing, Partly } from './fill.ts';
+import { es, esPlaza } from './es.ts';
+import { esES, esESPlaza } from './es-ES.ts';
+import { fr, frPlaza } from './fr.ts';
+import { it, itPlaza } from './it.ts';
 import { ko, koPlaza } from './ko.ts';
+import { pl, plPlaza } from './pl.ts';
+import { ptBR, ptBRPlaza } from './pt-BR.ts';
+import { tr, trPlaza } from './tr.ts';
+import { zhHans, zhHansPlaza } from './zh-Hans.ts';
+import { zhHant, zhHantPlaza } from './zh-Hant.ts';
+import type { Missing, Partly } from './fill.ts';
 import type { Plaza, PlazaWords } from './plaza.ts';
 
 /*
@@ -31,5 +40,9 @@ type Checked<All, Own, But> = [Exclude<Missing<All, Own>, But>] extends [never] 
 const words = <Own extends InterfaceWords>(own: Own & Checked<English, Own, Open>): InterfaceWords => own;
 const plaza = <Own extends PlazaWords>(own: Own & Checked<Plaza, Own, never>): PlazaWords => own;
 
-export const INTERFACE: Partial<Record<Locale, InterfaceWords>> = { de: words(de), ko: words(ko) };
-export const PLAZA: Partial<Record<Locale, PlazaWords>> = { de: plaza(dePlaza), ko: plaza(koPlaza) };
+export const INTERFACE: Partial<Record<Locale, InterfaceWords>> = {
+	de: words(de), es: words(es), 'es-ES': words(esES), fr: words(fr), it: words(it), ko: words(ko), pl: words(pl), 'pt-BR': words(ptBR), tr: words(tr), 'zh-Hans': words(zhHans), 'zh-Hant': words(zhHant)
+};
+export const PLAZA: Partial<Record<Locale, PlazaWords>> = {
+	de: plaza(dePlaza), es: plaza(esPlaza), 'es-ES': plaza(esESPlaza), fr: plaza(frPlaza), it: plaza(itPlaza), ko: plaza(koPlaza), pl: plaza(plPlaza), 'pt-BR': plaza(ptBRPlaza), tr: plaza(trPlaza), 'zh-Hans': plaza(zhHansPlaza), 'zh-Hant': plaza(zhHantPlaza)
+};
