@@ -47,8 +47,8 @@ export const LAID: Record<PlaceId, Place> = {
 		things: [at('beacon-guild', 0, -3, 0, { scale: 0.5, up: -1 }), at('stone-lantern', -4.6, 1.2, 25, { scale: 1 }), at('stone-lantern', 4.6, 1.2, -25, { scale: 1 })],
 		host: { x: -1.6, z: 2.7, turn: 10, scale: 2 },
 		eyes: 1.66,
-		sign: [-4.4, 2.1, 1.4],
-		signHigh: [4.4, 2.1, 1.4],
+		sign: [-4.2, 2.1, 1.6],
+		signHigh: [3.8, 0.25, 5],
 		beds: [[-3.6, 2.6, 1.2, 0.6, '#ffffff', '#c7a7ff'], [3.4, 2.7, 1.3, 0.6, '#ffffff', '#c7a7ff']]
 	},
 	// The stop, with the train behind it.
@@ -70,7 +70,8 @@ export const LAID: Record<PlaceId, Place> = {
 		],
 		host: { x: -0.7, z: 0.6, turn: 6, scale: 1.08, up: FLOOR },
 		eyes: 2.05,
-		sign: [0, 3.6, 1],
+		sign: [-0.2, 2.65, 1],
+		signHigh: [0.3, 3.6, 1],
 		beds: [[-2.6, 1.9, 1.3, 0.45, '#7fa8ff', '#ffffff'], [2.7, 1.9, 1.2, 0.45, '#7fa8ff', '#ffffff']]
 	},
 	// The workshop: a room without walls, half set up.
@@ -84,6 +85,7 @@ export const LAID: Record<PlaceId, Place> = {
 		host: { x: 0.8, z: 0.5, turn: -4, scale: 2, up: FLOOR },
 		eyes: 1.65,
 		sign: [0, 3.4, -1],
+		signHigh: [1.4, 3.4, -1],
 		beds: [[-2.8, 2, 1.2, 0.45, '#ff9f5a', '#ffd94f'], [2.8, 2, 1.1, 0.45, '#ff9f5a', '#ffd94f']]
 	},
 	// The atelier: cloth and awning, dress forms, a mirror.
@@ -131,7 +133,8 @@ export const LAID: Record<PlaceId, Place> = {
 		],
 		host: { x: 0, z: 0.3, turn: 0, scale: 1.5, up: 0.52 },
 		eyes: 1.95,
-		sign: [0, 4.1, -0.6],
+		sign: [0, 3.7, 0],
+		signHigh: [0, 2.2, 0],
 		beds: [[-2.8, 1.9, 1.1, 0.45, '#b48cff', '#ff8fb8'], [2.8, 1.9, 1.1, 0.45, '#b48cff', '#ff8fb8']]
 	},
 	// A desk with a book in it, for whoever comes in. Nobody lives there.
@@ -139,7 +142,8 @@ export const LAID: Record<PlaceId, Place> = {
 		things: [at('973', 0, 0, 0, { scale: 1.15 }), at('555', -0.1, 0.05, 0, { up: 1.12, scale: 0.95 }), at('552', 0.8, -0.1, 0, { up: 1.12, scale: 0.9 }), at('1419', -0.2, 1.1)],
 		host: { x: 0, z: 0 },
 		eyes: 1.3,
-		sign: [0, 2.2, 0],
+		sign: [-0.6, 1.9, 0],
+		signHigh: [0, 2.2, 0],
 		beds: [[1.9, 0.3, 0.5, 0.6, '#ffd94f', '#ffffff']]
 	}
 };

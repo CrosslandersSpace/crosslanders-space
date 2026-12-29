@@ -327,6 +327,12 @@
 	.sign small {
 		position: absolute;
 		top: 100%;
+		/* On a phone in lines: the places are near its edges. */
+		width: max-content;
+		max-width: 44cqw;
+		white-space: normal;
+		text-align: center;
+		word-break: auto-phrase;
 		padding: 0.15rem 0.7rem 0.2rem;
 		border-radius: 0.7rem;
 		background: var(--paper);
@@ -352,16 +358,16 @@
 	}
 	/* Where the places are in the picture. */
 	.world {
-		left: 38.88%;
-		top: 27.07%;
+		left: 39.35%;
+		top: 27.57%;
 	}
 	.start {
 		left: 72.62%;
 		top: 19.09%;
 	}
 	.items {
-		left: 22.38%;
-		top: 21.38%;
+		left: 22.16%;
+		top: 25.72%;
 	}
 	.furniture {
 		left: 16.78%;
@@ -380,12 +386,12 @@
 		top: 69.59%;
 	}
 	.songs {
-		left: 85.37%;
-		top: 36.42%;
+		left: 85.10%;
+		top: 39.80%;
 	}
 	.records {
-		left: 66.34%;
-		top: 36.32%;
+		left: 64.71%;
+		top: 37.28%;
 	}
 	@media (max-aspect-ratio: 19/10) {
 		.garden {
@@ -401,20 +407,20 @@
 			--down: 1;
 		}
 		.world {
-			left: 53.34%;
-			top: 22.19%;
+			left: 52.42%;
+			top: 30.68%;
 		}
 		.start {
 			left: 74.30%;
 			top: 17.15%;
 		}
 		.items {
-			left: 25.34%;
-			top: 39.23%;
+			left: 26.68%;
+			top: 39.17%;
 		}
 		.furniture {
-			left: 22.23%;
-			top: 64.58%;
+			left: 29.06%;
+			top: 64.22%;
 		}
 		.fashion {
 			left: 77.08%;
@@ -429,8 +435,8 @@
 			top: 82.38%;
 		}
 		.songs {
-			left: 75.25%;
-			top: 34.22%;
+			left: 74.70%;
+			top: 38.52%;
 		}
 		.records {
 			left: 82.09%;
@@ -477,6 +483,17 @@
 			padding-inline: 0.5rem;
 			font-size: 0.85rem;
 		}
+	}
+	/* The names stand side by side also in the longest language. */
+	@media (max-width: 24rem) {
+		.sign b {
+			padding-inline: 0.4rem;
+			font-size: 0.8rem;
+		}
+	}
+	/* The switch of the scene, in the menu. */
+	:global(.shell > header .menu button[data-scene]) {
+		min-height: 2.75rem;
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.waystation:global([data-alive]) .frame img {

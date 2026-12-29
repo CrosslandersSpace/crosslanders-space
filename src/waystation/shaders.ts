@@ -94,16 +94,22 @@ void main() {
 }`;
 /** Thin lines where a surface ends or folds. One divided by the distance is straight on every flat face, so only edges have a second difference. */
 export const LINES = `uniform sampler2D picture, depth;
-uniform vec2 step, range;
+uniform vec2 step, range, part;
 varying vec2 place;
-float near(vec2 to) { return mix(1. / range.x, 1. / range.y, texture2D(depth, place + to * step).r); }
-float bend(vec2 to, float here) { return abs(near(to) + near(-to) - 2. * here); }
-void main() {
-	vec3 colour = texture2D(picture, place).rgb;
-	float here = near(vec2(0));
+float near(vec2 at) { return mix(1. / range.x, 1. / range.y, texture2D(depth, at).r); }
+float bend(vec2 at, vec2 to, float here) { return abs(near(at + to * step) + near(at - to * step) - 2. * here); }
+vec3 lined(vec2 at) {
+	vec3 colour = texture2D(picture, at).rgb;
+	float here = near(at);
 	float far = 1. / here;
-	float most = max(max(bend(vec2(1, 0), here), bend(vec2(0, 1), here)), max(bend(vec2(.7, .7), here), bend(vec2(.7, -.7), here)));
-	float line = smoothstep(.006, .022, most * far) * smoothstep(95., 45., far);
-	gl_FragColor = vec4(mix(colour, colour * vec3(.26, .23, .29), line * .8), 1.);
+	float most = max(max(bend(at, vec2(1, 0), here), bend(at, vec2(0, 1), here)), max(bend(at, vec2(.7, .7), here), bend(at, vec2(.7, -.7), here)));
+	// Far away a line is wide for what it goes around, so it is weaker there.
+	float line = smoothstep(.006, .022, most * far) * smoothstep(95., 45., far) * mix(.8, .5, smoothstep(16., 40., far));
+	return mix(colour, colour * vec3(.26, .23, .29), line);
+}
+void main() {
+	// Where more is drawn than the screen has: the mean of four points for each of its own.
+	gl_FragColor = vec4(lined(place + part), 1.);
+	if (part.x > 0.) gl_FragColor.rgb = (gl_FragColor.rgb + lined(place - part) + lined(place + part * vec2(1, -1)) + lined(place + part * vec2(-1, 1))) / 4.;
 	#include <colorspace_fragment>
 }`;

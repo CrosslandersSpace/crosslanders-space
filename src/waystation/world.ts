@@ -3,6 +3,7 @@ import { isHosted } from '../lib/waystation/places.ts';
 import { HOST, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { fetchPack } from './fetch.ts';
 import { buildScene } from './scene.ts';
+import { finest, sharpness } from './sharpness.ts';
 
 /**
  * The living scene, in a thread of its own: building it and telling the graphics card about it takes seconds on a weak
@@ -12,6 +13,7 @@ import { buildScene } from './scene.ts';
 /** In points of the page: the whole picture, and the window onto it. */
 export type Box = { wide: number; high: number; left: number; top: number; seenWide: number; seenHigh: number };
 export type ToWorld =
+	/** `ratio`: points of the screen for each point of the page. */
 	| { is: 'open'; canvas: OffscreenCanvas; file: string; plan: PlanId; box: Box; ratio: number }
 	| { is: 'box'; box: Box }
 	/** Goes near a place, or back to the whole garden. A new wish on the way takes the place of the old one. */
@@ -24,40 +26,35 @@ export type ToWorld =
 export type FromWorld = 'ready' | 'over';
 
 const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-/** Milliseconds from one picture to the next. On a slow device twice as many, as long as the camera stands still. */
-const FRAME = 1000 / 30;
-/** So much longer than wished: fewer points, then fewer pictures. And from here on none of it at all. */
-const SLOW = 1.45;
-const STILL = 160;
-/** Of the points of the page, along each side. */
-const LEAST = 0.6;
 /** So many pictures of the scene are drawn before the still goes away. */
 const READY = 3;
 
 const tell = (what: FromWorld) => postMessage(what);
 
-async function open({ canvas, file, plan, box: first, ratio: most }: Extract<ToWorld, { is: 'open' }>) {
+async function open({ canvas, file, plan, box: first, ratio: screen }: Extract<ToWorld, { is: 'open' }>) {
 	const wishes: ToWorld[] = [];
 	take = (wish) => void wishes.push(wish);
 	const scene = await buildScene(canvas, await fetchPack(file), plan);
 
 	let box = first;
-	let ratio = most;
+	/** At rest little is drawn anew, so it can be finer there than on the way. */
+	const paces = () => {
+		const most = finest(box.seenWide, box.seenHigh);
+		return { rest: sharpness(most, true), way: sharpness(most, false) };
+	};
+	let pace = paces();
 	/** Where the camera stands, what it looks at, and where the window lies on the whole picture. */
 	type Stand = { stand: Point; at: Point; left: number; top: number };
 	let view: ViewName = 'home';
 	let now: Stand | null = null;
 	let flight: { from: Stand; since: number; long: number } | null = null;
 	let isSeen = true;
-	let frame = FRAME;
 	let last = 0;
-	let late = 1;
-	let count = 0;
 	let asked = 0;
 	let drawn = 0;
 
 	const fit = () => {
-		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, ratio);
+		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, (flight ? pace.way : pace.rest).ratio, screen);
 	};
 	const standOf = (name: ViewName): Stand => {
 		const framing = viewOf(plan, name);
@@ -87,11 +84,12 @@ async function open({ canvas, file, plan, box: first, ratio: most }: Extract<ToW
 	};
 	const step = (time: number) => {
 		asked = requestAnimationFrame(step);
-		const pause = flight ? FRAME : frame;
-		if (time - last < pause - 3) return;
+		const mine = flight ? pace.way : pace.rest;
+		if (time - last < mine.pause - 3) return;
 		const passed = Math.min(time - last, 200);
 		last = time;
 		aim(time);
+		if (mine === pace.way && !flight && pace.way.ratio !== pace.rest.ratio) fit();
 		// After the camera: whoever is spoken to looks at it.
 		scene.drift(time);
 		scene.draw();
@@ -101,19 +99,9 @@ async function open({ canvas, file, plan, box: first, ratio: most }: Extract<ToW
 			void scene.finished().then(() => (tell('ready'), run()));
 			return;
 		}
-		late = late * 0.9 + (passed / pause) * 0.1;
-		if (++count < 30 || late < SLOW) return;
-		if (ratio > LEAST) {
-			ratio = Math.max(LEAST, ratio * 0.8);
-			drawAgain();
-		} else if (frame === FRAME) frame = 2 * FRAME;
-		// Other programs can make a good computer slow for a while: the scene goes only where it hardly moves for long.
-		else if (late * pause > STILL) {
-			if (count > 90) tell('over');
-			return;
-		}
-		count = 0;
-		late = 1;
+		const said = mine.after(passed);
+		if (said === 'other') drawAgain();
+		else if (said === 'too slow') tell('over');
 	};
 	const run = () => {
 		cancelAnimationFrame(asked);
@@ -125,12 +113,15 @@ async function open({ canvas, file, plan, box: first, ratio: most }: Extract<ToW
 		if (wish.is === 'box') {
 			const isSame = wish.box.seenWide === box.seenWide && wish.box.seenHigh === box.seenHigh;
 			box = wish.box;
-			if (!isSame) drawAgain();
+			if (isSame) return;
+			pace = paces();
+			drawAgain();
 		} else if (wish.is === 'fly') {
 			const { to, long } = wish;
 			if (to === view) return;
 			flight = now && long > 0 ? { from: now, since: performance.now(), long } : null;
 			view = to;
+			if (flight && pace.way.ratio !== pace.rest.ratio) drawAgain();
 			const { stand, at } = standOf(to);
 			scene.clear(to === 'home' ? null : stand, at);
 			scene.meet(isHosted(to) ? HOST[to] : null);

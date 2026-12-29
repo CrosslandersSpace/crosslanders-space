@@ -394,7 +394,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	const lines = new ShaderMaterial({
 		depthTest: false,
 		depthWrite: false,
-		uniforms: { picture: { value: drawn.texture }, depth: { value: drawn.depthTexture }, step: { value: new Vector2() }, range: { value: new Vector2(camera.near, camera.far) } },
+		uniforms: { picture: { value: drawn.texture }, depth: { value: drawn.depthTexture }, step: { value: new Vector2() }, part: { value: new Vector2() }, range: { value: new Vector2(camera.near, camera.far) } },
 		vertexShader: COPY,
 		fragmentShader: LINES
 	});
@@ -402,13 +402,20 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 
 	return {
 		camera,
-		size(width: number, height: number, ratio: number): void {
-			renderer.setPixelRatio(ratio);
-			renderer.setSize(width, height, false);
+		/** In points of the page. `ratio`: so many are drawn for each of them, along each side. `screen`: so many the screen has. */
+		size(width: number, height: number, ratio: number, screen: number): void {
+			const shown = Math.max(1, Math.min(ratio, screen));
+			// A canvas that gets another size is empty at first.
+			const [across, down] = [Math.floor(width * shown), Math.floor(height * shown)];
+			if (renderer.domElement.width !== across || renderer.domElement.height !== down) {
+				renderer.setPixelRatio(1);
+				renderer.setSize(across, down, false);
+			}
+			const isFiner = ratio > shown * 1.2;
 			const x = Math.max(1, Math.round(width * ratio));
 			const y = Math.max(1, Math.round(height * ratio));
-			// Small points hide the steps of an edge already.
-			drawn.samples = ratio < 1.5 ? 4 : 2;
+			// Several points for each one of the screen are smooth already, also in their lines. Small points hide a part of the steps.
+			drawn.samples = isFiner ? 0 : ratio < 1.5 ? 4 : 2;
 			drawn.setSize(x, y);
 			kept.setSize(x, y);
 			stale(false);
@@ -416,6 +423,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 			// A line is as thick on every screen.
 			const thick = Math.max(1, y / 900);
 			(lines.uniforms.step!.value as Vector2).set(thick / x, thick / y);
+			(lines.uniforms.part!.value as Vector2).set(isFiner ? 0.25 / across : 0, isFiner ? 0.25 / down : 0);
 		},
 		/** `time` in milliseconds: who lives here, the fire, the train and the clouds. After the camera has its place. */
 		drift(time: number): void {

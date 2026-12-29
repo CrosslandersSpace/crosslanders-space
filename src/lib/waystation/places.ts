@@ -7,7 +7,7 @@ import { SONGS } from '../search-address.ts';
  */
 export const PLACES = [
 	{ id: 'world', path: 'guide/world', title: { ja: '世界と物語', en: 'World and stories' }, line: { ja: '世界観・住人・ストーリー', en: 'Lore, residents, tales' } },
-	{ id: 'start', path: 'guide/start', title: { ja: 'はじめてガイド', en: 'First steps' }, line: { ja: '最初の道すじ・解放条件', en: 'Where to begin, what opens what' } },
+	{ id: 'start', path: 'guide/start', title: { ja: 'はじめてガイド', en: 'First steps' }, line: { ja: '遊びのしくみ', en: 'How the game works' } },
 	{ id: 'items', path: 'items', title: { ja: 'アイテム図鑑', en: 'Item catalog' }, line: { ja: '手に入れ方・作り方・使い道', en: 'How to get, make and use' } },
 	{ id: 'furniture', path: 'guide/living', title: { ja: '家具と飾りつけ', en: 'Furniture and homes' }, line: { ja: '置き方・組み合わせ', en: 'Placing and combining' } },
 	{ id: 'fashion', path: 'items/studio?for=outfit', title: { ja: 'ファッション', en: 'Fashion' }, line: { ja: '着せかえて見る', en: 'Try outfits on' } },

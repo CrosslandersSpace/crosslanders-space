@@ -63,10 +63,10 @@ export const TALK: Record<HostedId, Talk> = {
 		hi: { ja: '困りごとは、ワタクシの案内板へ！', en: 'Lost? My signpost and I are at your service!' },
 		asks: [
 			{
-				ask: { ja: '毎日、何をすればいい？', en: 'What do I do each day?' },
+				ask: { ja: '毎日、何がある？', en: 'What is there each day?' },
 				answer: {
-					ja: 'ふだんは1日に3つ、ルーミーや住民を助けるクエストが用意されます。まずはそれから。荒野には、ほかの発見も待っています。',
-					en: 'On most days three quests to help Roomie or the residents are waiting. Begin with those. There is more to discover in the Wilderness.'
+					ja: 'ふだんは1日に3つ、ルーミーや住民を助けるクエストが用意されます。荒野には、ほかの発見も待っています。',
+					en: 'On most days three quests to help Roomie or the residents are waiting. There is more to discover in the Wilderness.'
 				}
 			},
 			{
@@ -106,7 +106,10 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			}
 		],
-		doors: [{ path: 'guide/start', words: { ja: 'はじめてガイドを開く', en: 'Open the first steps' } }]
+		doors: [
+			{ path: 'guide/start', words: { ja: 'はじめてガイドを開く', en: 'Open the guide' } },
+			{ path: 'community/questions', words: { ja: '質問広場できく', en: 'Ask the others' } }
+		]
 	},
 	items: {
 		who: { ja: 'キャンドルウィック', en: 'Candlewic' },

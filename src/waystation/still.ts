@@ -20,7 +20,7 @@ Object.assign(window, {
 		const shape = SHAPE[plan];
 		const height = Math.round((width / across / shape) * down);
 		// Drawn twice as large, for clean edges.
-		scene.size(width, height, 2);
+		scene.size(width, height, 2, 2);
 		const view = viewOf(plan, name);
 		const stand = standFor(pitch ? { ...view, from: [0, Math.tan((pitch * Math.PI) / 180), 1] } : view, shape);
 		scene.camera.fov = FIELD;
