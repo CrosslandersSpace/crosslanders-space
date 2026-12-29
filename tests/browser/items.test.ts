@@ -2,6 +2,9 @@
  * The screen of the items in a real browser: the list first, one card beside it, what is mentioned in a small card over it.
  * Presses are those of a real mouse. Runs only with TEST_BROWSER, because it needs the build and Chrome or Edge.
  */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
@@ -50,14 +53,14 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await site?.close();
 	}, PATIENCE);
 
-	const visit = async (path: string, [, width, height]: Size, script = true, before = '') => {
+	const visit = async (path: string, [, width, height]: Size, script = true, before = '', origin = site.origin) => {
 		const tab = await browser.tab({ apart: true, script });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
 		// What moves without the reader is counted from the first moment on.
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });` });
 		// The thing in the middle comes by itself there; starts.test.ts has the other machines.
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `${before};${card(true)}` });
-		await tab.open(site.origin + path);
+		await tab.open(origin + path);
 		await tab.until(`document.readyState === 'complete'`);
 		return tab;
 	};
@@ -82,6 +85,30 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		expect(await tab.run(`${q(`${TILE}[aria-current]`)}.getAttribute('href')`)).toBe(await tab.run(`${q(TILE)}.getAttribute('href')`));
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
+	});
+	it.each([['/en/items', '<div class="later'], ['/en/items/2', `data-pane="list"`]])('%s: nothing moves when the page comes in two parts', { timeout: PATIENCE }, async (path, cut) => {
+		let halves = 0;
+		// The same site, which stops for a while in the middle of the page.
+		const slow = createServer(async (request, response) => {
+			const answer = await fetch(site.origin + request.url, { headers: { accept: request.headers.accept ?? '*/*' } });
+			const body = Buffer.from(await answer.arrayBuffer());
+			response.writeHead(answer.status, Object.fromEntries([...answer.headers].filter(([name]) => !/^(content-(length|encoding)|transfer-encoding|connection)$/.test(name))));
+			const found = request.url === path && request.headers.accept?.includes('text/html') ? body.indexOf(cut) : -1;
+			const at = body.lastIndexOf('<', found);
+			if (found < 0) return void response.end(body);
+			response.write(body.subarray(0, at));
+			await sleep(1500);
+			halves++;
+			response.end(body.subarray(at));
+		});
+		await new Promise<void>((ready) => slow.listen(0, '127.0.0.1', ready));
+		const tab = await visit(path, WIDE, true, '', `http://127.0.0.1:${(slow.address() as AddressInfo).port}`);
+		await tab.until(`!!${q(FACTS)} && ${still}`);
+		expect(halves).toBeGreaterThan(0);
+		expect(await tab.run<number>('moved')).toBeLessThan(0.01);
+		await tab.close();
+		slow.closeAllConnections();
+		await new Promise((done) => slow.close(done));
 	});
 	it('on a phone nothing is open at first, and nothing of an item is asked for', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items', PHONE);

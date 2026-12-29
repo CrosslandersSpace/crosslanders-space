@@ -8,6 +8,7 @@
 	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
 	 * `wide`: what is said of the thing is a table, and stands beside it with half of a wide window. Without a thing the list begins at the top on a narrow one too.
+	 * `beside`: of a menu, what stands beside the list: a card, one that the script brings, or nothing.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
@@ -15,16 +16,17 @@
 		title,
 		back = null,
 		chosen = false,
+		beside = chosen ? 'card' : null,
 		away = false,
 		wide = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; wide?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | null; away?: boolean; wide?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
 <!-- What is mentioned in a screen opens as a small card over it. -->
 <svelte:head><script type="module" src={card}></script></svelte:head>
-<div class={['screen', form, { chosen, wide }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
+<div class={['screen', form, { chosen, wide }]} data-screen={form} data-room data-beside={beside} data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw">{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
@@ -97,13 +99,13 @@
 			grid-column: 3;
 			border-radius: 1.6rem;
 		}
-		/* Nothing is chosen yet: the tray has the room. */
-		.menu:not(:has(> :global(:is([data-pane='thing'], [data-later])))) > :global([data-pane='list']) {
+		/* Nothing is beside it: the tray has the room. The frame says so, because a page comes in parts and the list can be there before the rest. */
+		.menu:not([data-beside]) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
 		}
 		/* Nobody will bring what the room is kept for. */
 		@media (scripting: none) {
-			.menu:has(> :global([data-later])) > :global([data-pane='list']) {
+			.menu[data-beside='later'] > :global([data-pane='list']) {
 				grid-column: 1 / -1;
 			}
 		}
