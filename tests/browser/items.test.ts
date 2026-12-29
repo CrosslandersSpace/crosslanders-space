@@ -126,6 +126,13 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 	});
 	it.each([WIDE, PHONE])('from a dye to what takes it, in the small card and in the list, on %s', { timeout: PATIENCE }, async (...size) => {
 		const tab = await visit('/en/items/1', size);
+		// On what it is shown stands below the picture, on one line, and over no button.
+		await tab.until(`!!document.querySelector('.look canvas[data-shown]')`);
+		const [on, others] = await tab.run<[DOMRect, DOMRect[]]>(`((box) => [box(document.querySelector('.look .on')), [...document.querySelectorAll('.look canvas, .look .bar button, .look .bar summary')].filter((e) => e.checkVisibility()).map(box)])((e) => e.getBoundingClientRect().toJSON())`);
+		expect(on.height).toBeGreaterThan(10);
+		expect(on.height).toBeLessThan(35);
+		expect(others.length).toBeGreaterThan(1);
+		expect(others.filter((o) => o.left < on.right && o.right > on.left && o.top < on.bottom && o.bottom > on.top)).toEqual([]);
 		await press(tab, `${FACTS} [href='#tab-use']`);
 		await press(tab, '#part-takers-all [data-mention]');
 		await tab.until(seen(`${CARD} [data-card]`));
