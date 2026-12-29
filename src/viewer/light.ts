@@ -13,19 +13,25 @@ import type { Shining } from '../lib/models/outfit.ts';
  *   far from the brightness of the colour, so what is dark in one channel gets darker there. Near white it bends.
  * - There are two tones with a clear edge between them. The shade has 0.26, 0.30 and 0.36 of the light.
  * - What a person wears adds 0.6 of its own colour to all light (1.6 in the sun). This is read from its shader, and the pictures agree.
+ * - A resident of the world takes 1.25 instead of 1.37, and none of the 0.6. This is FITTED to two pictures of two bears,
+ *   not read from the game: 14 colours, mean error 0.039 (0 to 1); 0.050 with 1.37, 0.077 with the tone before. One bear, in
+ *   shade, alone asks for 1.31; the other, too bright in its picture, for 1.10. Another resident in plain daylight, or the
+ *   second bear in shade, would test it.
  * - Lines go around things and along their edges, in a dark tone of their own colour.
  * Corners that see little of the sky are a little darker. This and the width of the lines are not measured.
  * The light turns with the camera, as if the thing stood on a turntable.
  */
-type Tone = { bright: number; strong: number; knee: number; shade: readonly [number, number, number]; own: number; linear: boolean };
+type Tone = { bright: number; strong: number; resident: number; knee: number; shade: readonly [number, number, number]; own: number; linear: boolean };
 const TONES = {
-	menus: { bright: 1.82, strong: 1.37, knee: 0.857, shade: [0.26, 0.3, 0.36], own: 0.6, linear: true },
+	menus: { bright: 1.82, strong: 1.37, resident: 1.25, knee: 0.857, shade: [0.26, 0.3, 0.36], own: 0.6, linear: true },
 	/** The tone before: measured in the drawings that the game has of some things, which are flatter than the things. */
-	drawings: { bright: 1.5, strong: 1, knee: 0.7, shade: [0.71, 0.77, 0.83], own: 0, linear: false }
+	drawings: { bright: 1.5, strong: 1, resident: 1, knee: 0.7, shade: [0.71, 0.77, 0.83], own: 0, linear: false }
 } satisfies Record<string, Tone>;
 /** The one switch between them. */
 const TONE: Tone = TONES.menus;
 export const SHADE = TONE.shade;
+/** How far a colour is spread from its brightness: that of a thing, and that of a resident. The only place for both. */
+export const STRONG = { thing: TONE.strong, resident: TONE.resident } as const;
 /** What a thing that a person wears has of its colour without any light. */
 export const OWN = TONE.own;
 /** The part of its colour with which a thing glows at night. */
@@ -42,7 +48,7 @@ const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) 
 const coded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const bent = (c: number) => (c < TONE.knee ? c : 1 - (1 - TONE.knee) * Math.exp((TONE.knee - c) / (1 - TONE.knee)));
 /** A colour in sRGB, 0 to 1, as it is shown in the sun, or in so much `light`. The same as `toned` below. */
-export function lit(colour: Three, light: Three = [1, 1, 1], strong = TONE.strong): Three {
+export function lit(colour: Three, light: Three = [1, 1, 1], strong: number = STRONG.thing): Three {
 	if (!TONE.linear) return colour.map((c, i) => bent(c * TONE.bright) * light[i]!) as unknown as Three;
 	const seen = colour.map((c, i) => linear(c) * light[i]! * TONE.bright);
 	const grey = seen.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
@@ -94,6 +100,7 @@ uniform int shineSlots;
 uniform float shineTimes;
 uniform bool shineInPattern;
 uniform float own;
+uniform float strongHere;
 /** The light of the lamps that comes to this point. */
 vec3 lampsHere(vec3 facing) {
 	vec3 all = vec3(0.0);
@@ -125,7 +132,7 @@ vec3 toned(vec3 colour, vec3 light, float strong) {
 			: `return bent(sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(TONE.bright)}) * light;`
 	}
 }
-vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, ${n(TONE.strong)}); }
+vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
 `;
 const BODY = `
 if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
@@ -241,9 +248,10 @@ export type Night = { on: number; lamps: { at: Vector3; colour: Color; radius: n
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
-/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. */
-export function openLight(renderer: WebGLRenderer, scene: Scene) {
+/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. `who`: what the scene shows. */
+export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof typeof STRONG = 'thing') {
 	const uniforms = {
+		strongHere: { value: STRONG[who] },
 		phase: { value: 0 },
 		toBeam: { value: new Matrix4() },
 		beamFrom: { value: new Vector3() },
@@ -317,8 +325,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		scene.traverseVisible((mesh) => {
 			if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
 			const { material } = mesh;
-			// Only what a person wears is bent by a body.
-			shineOf(material).own.value = mesh.geometry.hasAttribute('skinIndex') ? OWN : 0;
+			// Only what a person wears is bent by a body, and a resident, who has no light of their own.
+			shineOf(material).own.value = mesh.geometry.hasAttribute('skinIndex') && who === 'thing' ? OWN : 0;
 			if (!ready.has(material)) {
 				ready.add(material);
 				material.onBeforeCompile = (shader) => patch(shader, material);

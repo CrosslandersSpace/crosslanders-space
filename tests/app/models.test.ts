@@ -13,7 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { lit, OWN, SHADE } from '../../src/viewer/light.ts';
+import { lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -316,6 +316,12 @@ describe('the light of the 3D view', () => {
 		[[193, 192, 174], [135, 147, 145]]
 	])('has a shade like that of the game, %j out of the sun as %j', (dye, shady) => {
 		for (const [i, off] of away(dye, shady, [...SHADE]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+	});
+	it('spreads the colours of a resident less than those of a thing', () => {
+		const spread = (strong: number) => { const c = lit([0.3, 0.4, 0.5], [1, 1, 1], strong); return c[2] - c[0]; };
+		expect(spread(STRONG.resident)).toBeLessThan(spread(STRONG.thing));
+		expect(spread(STRONG.resident)).toBeGreaterThan(spread(1));
+		expect(lit([0.4, 0.4, 0.4], [1, 1, 1], STRONG.resident)).toEqual(lit([0.4, 0.4, 0.4]));
 	});
 	it('shows what glows as the lamp of the game', () => {
 		for (const off of away([249, 213, 77], [255, 255, 125], SHADE.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
