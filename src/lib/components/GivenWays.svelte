@@ -1,8 +1,8 @@
-<script lang="ts" generics="Row extends Offer">
+<script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { Acquisition } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import { giverOf } from '../givers.ts';
-	import type { Offer } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Digits from './Digits.svelte';
 	import Giver from './Giver.svelte';
@@ -12,7 +12,7 @@
 	 * What people give: under each person their quests or levels, with the level and the number where they are known. Many quests can
 	 * give the same thing, so they stand behind each other and not below each other. `after`: what else is to be said of one.
 	 */
-	let { rows, after, page }: { rows: Row[]; after?: Snippet<[Row]>; page: PageContext } = $props();
+	let { rows, after, page }: { rows: Acquisition[]; after?: Snippet<[Acquisition]>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	// Pages are made once, on the server.
 	// svelte-ignore state_referenced_locally

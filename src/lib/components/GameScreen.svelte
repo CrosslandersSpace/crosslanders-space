@@ -74,8 +74,14 @@
 			gap: 0 1rem;
 		}
 		/* Nothing is chosen yet: the tray has the room. */
-		.menu:not(:has(> :global([data-pane='thing']))) > :global([data-pane='list']) {
+		.menu:not(:has(> :global(:is([data-pane='thing'], [data-later])))) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
+		}
+		/* Nobody will bring what the room is kept for. */
+		@media (scripting: none) {
+			.menu:has(> :global([data-later])) > :global([data-pane='list']) {
+				grid-column: 1 / -1;
+			}
 		}
 		/* While dyes are tried the whole card is the thing and its colours. */
 		.menu:global([data-dyeing]) {

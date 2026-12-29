@@ -14,8 +14,8 @@ function part(root: Element, id: string): string {
 	expect(heading, id).toBeDefined();
 	return textOf(heading!.parent!);
 }
-/** The few lines beside the name. */
-const top = (root: Element) => textOf(elements(root, 'dl')[0]!);
+/** The price, which stays in sight at the foot of the card. */
+const foot = (root: Element) => textOf(elements(root, 'div').find((d) => d.attributes.class?.split(' ').includes('price'))!);
 
 describe('I02V one item', () => {
 	it('I02V-T: a direct use, a use through a condition and the condition itself look different', async () => {
@@ -31,8 +31,8 @@ describe('I02V one item', () => {
 	});
 	it('I02V-T: the price to buy it and what selling it gives stand apart, each in its own words', async () => {
 		const reed = await openMain('/en/items/101');
-		const [buy, sell] = [top(reed), part(reed, 'part-sell')];
-		expect(buy).toMatch(new RegExp(`${m.method.buy} ?Tin coin ?×1`));
+		const [buy, sell] = [foot(reed), part(reed, 'part-sell')];
+		expect(buy).toMatch(new RegExp(`^${m.method.buy} ?Tin coin ?1\\b`));
 		expect(buy).not.toContain('×3');
 		expect(sell).toContain('Tin coin ×3');
 		expect(sell).not.toContain(m.costs);

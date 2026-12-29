@@ -120,7 +120,7 @@ describe('the page of an item', () => {
 		const mini = async (width: number) => {
 			const assets: AssetSource = { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(sample.entities.flatMap((e) => (e.type === 'item' ? [[`item|${e.id}`, [line(e.id, width, 3)]]] : []))) }) };
 			const { body } = await openPage('/en/items/1', sampleReader, sampleArticleSource, assets);
-			return elements(body, 'img').filter((i) => i.attributes.class?.includes('mini')).length;
+			return elements(body, 'img').filter((i) => within(i, 'a') && i.parent?.attributes['data-mention'] !== undefined).length;
 		};
 		expect(await mini(160)).toBeGreaterThan(0);
 		expect(await mini(512)).toBe(0);

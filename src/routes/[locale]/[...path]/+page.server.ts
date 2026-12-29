@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { isLocale } from '../../../lib/contracts/locales.ts';
 import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
-import { resolveView, viewById } from '../../../lib/contracts/views.ts';
+import { resolveView } from '../../../lib/contracts/views.ts';
 import { readMapPlace, readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
 import { hasFigure, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
@@ -43,9 +43,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
 	if (asking === null || (asking && place.page !== 1)) error(404);
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index()).pictures : null;
-	const { release, owner, content, sections, themes, dialogues, notShown, beside, first } = await readContent(data, async (source) => {
+	const { release, owner, content, sections, themes, dialogues, notShown, beside } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
-		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, first: null };
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null };
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
@@ -72,25 +72,21 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const notShown = !content && asked !== null && (await isNotShown(source, view.id, asked));
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured) : null;
-		/** The first of the list lies open beside it, so that the screen is never half empty. */
-		const firstOf = content?.kind === 'search' ? content.results[0] : undefined;
-		const open = firstOf ? await readPage(source, viewById('I02V'), firstOf.ref.id, locale) : null;
-		const first = open?.kind === 'entity' && open.entity.type === 'item' ? { ...open, entity: open.entity } : null;
-		return { release: source.release, owner, content, sections, themes, dialogues: await dialoguesFor(source, first ?? content), notShown, beside, first };
+		return { release: source.release, owner, content, sections, themes, dialogues: await dialoguesFor(source, content), notShown, beside };
 	});
 	if (entityId !== null && owner !== view.id)
 		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
 	// 404 also says that a server does not want to tell whether there is something; the page says more.
 	if (notShown) error(404, { message: 'not shown', notShown });
 	if (!content) error(404);
-	/** The item that is open: that of the address, or the first of the list. */
-	const opened = first?.entity.id ?? (view.id === 'I02V' ? entityId : null);
+	/** The item that is open. The list alone asks for none: what belongs to one is many times as large as what finds them all. */
+	const opened = view.id === 'I02V' ? entityId : null;
 	const model = opened !== null ? await readModelFacts(assets, opened) : null;
 	/** Large on the page of an item. */
 	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : {};
 	const list = content.kind === 'search' ? content : beside;
 	const listPictures = list ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
-	const shownItem = first ?? (opened !== null && content.kind === 'entity' ? content : null);
+	const shownItem = opened !== null && content.kind === 'entity' ? content : null;
 	const named = shownItem?.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) ?? [];
 	const path = content.kind === 'guide' ? content.path : null;
 	const stops = path ? stopsOf(path) : [];
@@ -105,5 +101,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, model, pictures, beside, first, listPictures, small, faces, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, model, pictures, beside, listPictures, small, faces, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

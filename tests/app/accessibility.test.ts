@@ -384,9 +384,9 @@ it('pages load no script but those for the island, for the records of the reader
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab.
-		const own = /(RecordScript|GameTabs|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' ? 'screen' : 'starter'}}>`] : []);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab. A screen opens what it mentions, and the dyes stand beside a model.
+		const own = /(RecordScript|GameScreen|GameTabs|ItemLook|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

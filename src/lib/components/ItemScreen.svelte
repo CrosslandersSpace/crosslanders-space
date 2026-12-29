@@ -26,18 +26,16 @@
 	import ItemTop from './ItemTop.svelte';
 	import RecordPanel from './RecordPanel.svelte';
 	import SongPlayer from './SongPlayer.svelte';
-	import WordText from './WordText.svelte';
 	import type { ItemPage } from '../server/read-model/read.ts';
 
 	/**
 	 * The one screen of the items: left what one chooses from, right one card with the thing and what is said of it. Without a
-	 * chosen item it is the list alone, before the place. `list`: the leaf that the reader came from, or that of its kind.
+	 * chosen item it is the list, and room for its first. `list`: the leaf that the reader came from, or that of its kind.
 	 */
 	let {
 		list,
 		listPictures,
 		content = null,
-		preview = false,
 		itemPage,
 		heading,
 		picture = null,
@@ -55,8 +53,6 @@
 		list: SearchContent;
 		listPictures: Record<string, Picture>;
 		content?: (Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage }) | null;
-		/** The item was not asked for: it is the first of the list, and lies open beside it on a wide window. */
-		preview?: boolean;
 		/** The names of what the item leads to. */
 		itemPage: PageContext;
 		heading: Snippet;
@@ -84,7 +80,7 @@
 	const item = $derived(content?.entity ?? null);
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(
-		!item || preview ? null
+		!item ? null
 		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
 		: { href: `/${page.locale}/${items}${query}`, words: s.toList }
 	);
@@ -95,12 +91,10 @@
 	const place = $derived(viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
 </script>
 
-{#snippet name()}<h2>{#if word}<WordText {word} page={itemPage} />{:else}{m.unknown}{/if}</h2>{/snippet}
-
 {#snippet listPane()}
 	<GamePane name="list" key={query || 'all'} label={s.list}>
 		<div class="head">
-			{#if item && !preview}<p>{place}</p>{:else}{@render heading()}{/if}
+			{#if item}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
 		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
 		<ItemSearch content={list} pictures={listPictures} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
@@ -108,8 +102,8 @@
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item && !preview} {back} away={away !== null}>
-	{#if preview}{@render listPane()}{/if}
+<GameScreen form="menu" chosen={!!item} {back} away={away !== null}>
+	{#if !item}{@render listPane()}{/if}
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
@@ -117,10 +111,10 @@
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
 			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
-			<ItemTop {item} title={preview ? name : heading} {facts} choices={list.categories} {small} page={itemPage} />
+			<ItemTop {item} title={heading} {facts} choices={list.categories} {small} page={itemPage} />
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
-			<ItemTabs {item} {facts} here={preview ? itemPage.pathOf({ type: 'item', id: item.id })! : here} {keep} {dialogues} page={itemPage}>
+			<ItemTabs {item} {facts} {here} {keep} {dialogues} page={itemPage}>
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>
 		</GamePane>
@@ -130,7 +124,9 @@
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
-	{#if !preview}{@render listPane()}{/if}
+	{#if item}{@render listPane()}
+	<!-- Kept free for the first of the list. The script brings it on a wide window, when the list is there. -->
+	{:else if list.results[0]}<div class="later" data-later={listPage.pathOf(list.results[0].ref)}></div>{/if}
 </GameScreen>
 
 <style>
@@ -170,5 +166,25 @@
 		margin: 0;
 		border: 0;
 		padding: 0;
+	}
+	/* An empty card, where the first one will lie. */
+	.later {
+		border-radius: 1.6rem;
+		background: color-mix(in srgb, var(--paper) 45%, transparent);
+	}
+	@media (min-width: 52.01rem) {
+		.later {
+			grid-area: 1 / 2 / span 2;
+		}
+	}
+	@media (max-width: 52rem) {
+		.later {
+			display: none;
+		}
+	}
+	@media (scripting: none) {
+		.later {
+			display: none;
+		}
 	}
 </style>
