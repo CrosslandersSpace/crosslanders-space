@@ -2,14 +2,14 @@
 	import type { Messages } from '../messages.ts';
 	import { NO_VIEWS, type ModelViews } from '../models/views.ts';
 
-	/** The buttons for the other ways to see a thing. Without `views` they wait for a script that knows the thing (client/model-views.ts). */
+	/** The buttons for the other ways to see a thing. Without `views` they wait for a script that knows the thing. Signs, so that all of them have room in one row in every language. */
 	let { views = NO_VIEWS, m }: { views?: ModelViews; m: Messages } = $props();
 	const t = $derived(m.models);
 </script>
 
 <div class="choices" role="group" aria-label={t.views} data-part="views">
-	<button type="button" data-part="same" aria-pressed="false" hidden={!views.same}>{t.same}</button>
-	<button type="button" data-part="cells" aria-pressed="false" hidden={!views.cells}>{t.showCells}</button>
+	<button type="button" data-part="same" aria-pressed="false" hidden={!views.same} title={t.same}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4 8.500h6V15H9v7H5v-7H4zM13 12h8v10h-8z" /></svg><span class="raw">{t.same}</span></button>
+	<button type="button" data-part="cells" aria-pressed="false" hidden={!views.cells} title={t.showCells}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M3 3h18v18H3zm2 2v6h6V5zm8 0v6h6V5zm-8 8v6h6v-6zm8 0v6h6v-6z" /></svg><span class="raw">{t.showCells}</span></button>
 	<button type="button" data-part="dark" data-lamp={views.lamp ?? ''} aria-pressed="false" hidden={!views.lamp} title={t.dark}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" /></svg><span class="raw">{t.dark}</span></button>
 	<button type="button" data-part="lamp" aria-pressed="true" hidden title={t.lamp}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-4 12.700V17h8v-2.300A7 7 0 0 0 12 2zM8.500 18.500h7V20h-7zM10 21h4v1.500h-4z" /></svg><span class="raw">{t.lamp}</span></button>
 </div>
@@ -25,21 +25,13 @@
 	button {
 		display: grid;
 		place-content: center;
-		padding: 0 0.8rem;
+		width: 2.75rem;
+		padding: 0;
 		border: 1px solid var(--control);
-		border-radius: 1.4rem;
-		font-size: 0.875rem;
-		font-weight: 700;
-		line-height: 1.25;
+		border-radius: 50%;
 		color: var(--ink);
 		background: var(--paper);
 		cursor: pointer;
-	}
-	/* Signs, so that all of them have room in one row. */
-	button:has(svg) {
-		width: 2.75rem;
-		padding: 0;
-		border-radius: 50%;
 	}
 	svg {
 		width: 1.5rem;

@@ -75,7 +75,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			const plan = width > height ? 'wide' : 'high';
 			for (const { id } of PLACES.filter(({ id }) => isHosted(id))) {
 				await full.run(`location.hash = '${id}'`);
-				const rows = id === 'items' ? `document.querySelector('#items [data-pane="list"] .results')` : `document.querySelector('#${id} [data-shelf] [data-part="rows"]')`;
+				const rows = id === 'items' ? `document.querySelector('#items [data-part="every"] .results')` : `document.querySelector('#${id} [data-shelf] [data-part="rows"]')`;
 				await full.until(`document.querySelector('#${id}').checkVisibility() && (${id !== 'items'} && !${rows} || ${rows}?.childElementCount > 4)`);
 				const [seen, picture] = await full.run<[number[], number[]]>(`['frame', 'picture'].map((p) => { const { left, top, width, height } = document.querySelector('[data-part="' + p + '"]').getBoundingClientRect(); return [left, top, width, height]; })`);
 				const { x, z } = inGarden(plan, id, LAID[id].host);

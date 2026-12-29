@@ -134,7 +134,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		expect([await at(tab), asked(tab), await tab.run(shown('#items [data-pane="thing"], #items [data-later]')), await tab.run(shown('#items .hi'))]).toEqual(['/en#items', ['/en/items'], false, true]);
 		await tab.run('window.same = true');
 		const title = await tab.run('document.title');
-		const around = `[...document.querySelectorAll('.sign a:not([href^="#"]), a.door, a.site, a.records-link, a.find, .links a')].map((a) => a.href)`;
+		const around = `[...document.querySelectorAll('.sign a:not([href^="#"]), a.door, a.site, a.records-link, a.find, footer .links a')].map((a) => a.href)`;
 		const led = await tab.run<string[]>(around);
 		expect(led.length).toBeGreaterThan(5);
 

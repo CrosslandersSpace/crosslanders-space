@@ -117,7 +117,7 @@
 			gap: 0.2rem;
 			padding-inline: 0.25rem;
 		}
-		.bar :global(:is(button, a):not([data-step], .about)) {
+		.bar :global(a) {
 			padding-inline: 0.6rem;
 			font-size: 0.8125rem;
 		}
