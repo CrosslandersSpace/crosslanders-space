@@ -1,10 +1,9 @@
 <script lang="ts">
-	import type { WebProgression } from '../contracts/web.ts';
+	import type { WebCollection, WebProgression } from '../contracts/web.ts';
 	import type { ListRecord } from '../server/read-model/read.ts';
 	import { shopAnchor } from '../contracts/links.ts';
 	import { listMarks, quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
-	import CollectionCard from './CollectionCard.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
 	import RecipeOptions from './RecipeOptions.svelte';
@@ -12,10 +11,9 @@
 	import TargetLink from './TargetLink.svelte';
 
 	/**
-	 * `own`: with places for the reader's own records of what a collection has.
 	 * `places`: of all merchants for which this one stands, itself first. `noted`: the page has the note about what is offered.
 	 */
-	let { record, own = false, places = [], noted = false, page }: { record: Exclude<ListRecord, WebProgression>; own?: boolean; places?: number[]; noted?: boolean; page: PageContext } = $props();
+	let { record, places = [], noted = false, page }: { record: Exclude<ListRecord, WebProgression | WebCollection>; places?: number[]; noted?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const OPEN_LIMIT = 5;
 	const counted = $derived(record.type === 'shop' ? [...new Set(record.stock.flatMap((offer) => offer.countedInClient ?? []))] : []);
@@ -26,7 +24,7 @@
 	{#if record.type === 'recipe'}
 		<h2><TargetLink target={{ state: 'resolved', ref: { type: 'recipe', id: record.id } }} {page} /></h2>
 		<RecipeOptions recipe={record} level={3} {page} />
-	{:else if record.type === 'shop'}
+	{:else}
 		<!-- A bare "not confirmed" would be a heading that says nothing. -->
 		<h2 id={shopAnchor(record.position)}>{#if record.name?.state === 'resolved'}<GameText word={page.labelOf(record.name)} {page} />{:else}{#if record.merchant.state !== 'resolved'}{m.item.merchant}:{/if} <TargetLink target={record.merchant} {page} />{/if}</h2>
 		{#if record.name?.state === 'resolved'}<p>{m.item.merchant}: <TargetLink target={record.merchant} {page} /></p>{/if}
@@ -59,7 +57,5 @@
 		{:else}
 			<p class="unknown">{m.noInformation}</p>
 		{/if}
-	{:else}
-		<CollectionCard {record} {own} {page} />
 	{/if}
 </section>

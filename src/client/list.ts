@@ -1,6 +1,6 @@
 import { keyOf, type Field, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
 import { answersOf } from '../lib/records/overview.ts';
-import { element, find, problemOf, say, shareWords, takeBack, wordsOf, type Own } from './page.ts';
+import { element, find, problemOf, say, shareWords, signsOf, takeBack, type Own } from './page.ts';
 
 /** The questions that make sense for every item. */
 const AXES: RecordAxis[] = ['obtained', 'owned'];
@@ -9,15 +9,33 @@ const AXES: RecordAxis[] = ['obtained', 'owned'];
 export function connectList(root: HTMLDetailsElement, own: Own) {
 	const { m, store, records, show, onShow, onListed } = own;
 	let number = 0;
+	/** On the picture itself: obtained, or nothing noted. */
+	const press = async (ref: RecordRef) => {
+		const has = records().find((r) => keyOf(r) === keyOf(ref))?.obtained === true;
+		const status = find(document, 'stamped');
+		try {
+			show((await store.change([{ ref, set: { obtained: has ? undefined : true } }])).records);
+			status.textContent = '';
+		} catch (error) {
+			show(records());
+			say(status, m.problem[problemOf(error)]);
+		}
+	};
 	const rowOf = (place: HTMLElement) => {
 		const [type, id] = place.dataset.record!.split(':') as [RecordRef['type'], string];
 		const box = element('input', { type: 'checkbox', id: `select-${number++}` });
 		const name = place.closest('li')?.querySelector('a')?.textContent?.trim() || m.number(id);
 		box.setAttribute('aria-label', m.many.selectOne(name));
 		const choice = element('label', { htmlFor: box.id, className: 'choice', hidden: true }, box, m.many.select);
-		const words = element('span');
+		const words = element('span', { className: 'signs' });
 		place.append(words, choice);
-		return { place, ref: { type, id } as RecordRef, box, choice, words };
+		const ref = { type, id } as RecordRef;
+		const stamp = place.parentElement!.querySelector<HTMLButtonElement>('[data-stamp]');
+		if (stamp) {
+			stamp.setAttribute('aria-label', m.stamp(name));
+			stamp.addEventListener('click', () => void press(ref));
+		}
+		return { place, ref, box, choice, words, stamp };
 	};
 	const made = new Map<HTMLElement, ReturnType<typeof rowOf>>();
 	/** Of the list that is shown: the search has one of all results and one that is narrowed. */
@@ -39,18 +57,27 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 		place,
 		whole: place.dataset.share === 'whole',
 		uncounted: Number(place.dataset.uncounted),
-		things: rows.filter((r) => place.parentElement!.contains(r.place)).map((r) => r.ref)
+		things: rows.filter((r) => place.closest('[data-set], details')!.contains(r.place)).map((r) => r.ref)
 	}));
 	const describe = (all: OwnRecord[]) => {
 		const known = new Map(all.map((r) => [keyOf(r), r]));
-		for (const { ref, words } of rows) words.textContent = wordsOf(m, known.get(keyOf(ref)));
+		for (const { ref, words, stamp } of rows) {
+			const notes = known.get(keyOf(ref));
+			words.replaceChildren(...signsOf(m, notes, stamp ? 'obtained' : undefined));
+			stamp?.setAttribute('aria-pressed', String(notes?.obtained === true));
+		}
 	};
 	onShow((all) => {
 		describe(all);
 		for (const { place, things, whole, uncounted } of shares) {
 			const answers = AXES.map((axis) => ({ axis, answers: answersOf(all, axis, things) })).filter((a) => a.answers.yes + a.answers.no > 0);
-			const lines = [...answers.map((a) => shareWords(m, a.axis, a.answers, whole)), ...(uncounted > 0 ? [m.notCounted(uncounted)] : [])];
-			place.replaceChildren(...lines.map((line) => element('li', {}, line)));
+			const lines = answers.map(({ axis, answers: a }) => {
+				const total = a.yes + a.no + a.none;
+				const words = [shareWords(m, axis, a, whole), ...(uncounted > 0 ? [m.notCounted(uncounted)] : [])].join(m.stop);
+				const seen = element('span', { ariaHidden: 'true', title: words }, `${m.yes[axis]} `, ...(whole ? [element('progress', { max: total, value: a.yes }), ' ', element('b', {}, m.of(a.yes, total))] : [element('b', {}, String(a.yes))]));
+				return element('span', {}, seen, element('span', { className: 'raw' }, words));
+			});
+			place.replaceChildren(...lines);
 			place.hidden = answers.length === 0;
 		}
 	}, root);
