@@ -245,6 +245,9 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;
 			const alive = '[...window.drawn].filter((c) => !c.isContextLost()).length';
 			const shown = `(${q('[data-model] canvas')}?.checkVisibility() && 'shown' in ${q('[data-model] canvas')}.dataset)`;
+			const around = `[...document.querySelectorAll('.shell > header a[href], .shell > footer a[href]')].filter((a) => !a.closest('ul')).map((a) => a.href)`;
+			const led = await tab.run<string[]>(around);
+			expect(led.length).toBeGreaterThan(2);
 			await press(tab, tile('2'));
 			for (let times = 0; times < 2; times++) {
 				await tab.until(shown);
@@ -258,6 +261,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 				await press(tab, tile('2'));
 			}
 			await tab.until(shown);
+			// The address has changed under the links around it, and they lead where they did.
+			expect(await tab.run(around)).toEqual(led);
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		});
