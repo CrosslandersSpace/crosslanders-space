@@ -21,7 +21,6 @@
 	import Questions from '../../../lib/components/Questions.svelte';
 	import QuestList from '../../../lib/components/QuestList.svelte';
 	import QuestScreen from '../../../lib/components/QuestScreen.svelte';
-	import QuestMap from '../../../lib/components/QuestMap.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
 	import RecordMany from '../../../lib/components/RecordMany.svelte';
@@ -40,7 +39,7 @@
 	import { backTo, readBack, wayBack } from '../../../lib/back.ts';
 	import { axesFor, isRecordType } from '../../../lib/records/model.ts';
 	import { filterQuery } from '../../../lib/filters.ts';
-	import { mapQuery, OPENINGS, questQuery } from '../../../lib/quest-address.ts';
+	import { OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
@@ -70,7 +69,6 @@
 	const queryOf = (n: number) => {
 		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
 		if (content.kind === 'quests') return questQuery(content.conditions, n);
-		if (content.kind === 'quest_map') return mapQuery(content.chosen?.ref.id ?? null, content.only);
 		if (content.kind === 'openings') return OPENINGS;
 		if (content.kind === 'songs') return SONGS;
 		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
@@ -115,7 +113,6 @@
 			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
 			(content.kind === 'questions' && content.place.topic ? `: ${m.questions.topic[content.place.topic]}` : '') +
 			(content.kind === 'questions' && content.place.text ? `: ${content.place.text}` : '') +
-			(content.kind === 'quest_map' ? `: ${m.questMap.map}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
 			(content.kind === 'search' && content.conditions.text ? `: ${content.conditions.text}` : '') +
 			(content.kind === 'quests' && content.conditions.text ? `: ${content.conditions.text}` : '') +
@@ -191,7 +188,7 @@
 	{:else if content.kind === 'world'}
 		<World {content} dialogues={data.dialogues} {here} title={title + part} language={text.language} {page} />
 	{:else if content.kind === 'guide'}
-		<Guide {content} small={data.small} faces={data.faces} {here} title={title + part} language={text.language} {page} />
+		<Guide {content} {here} title={title + part} language={text.language} {page} />
 	{:else if content.kind === 'questions'}
 		<Questions {content} {here} title={title + part} language={text.language} {page} />
 	{:else}
@@ -212,8 +209,6 @@
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
-		{:else if content.kind === 'quest_map'}
-			<QuestMap {content} {here} {page} />
 		{:else if content.kind === 'openings'}
 			<OpeningsList {content} {here} {page} />
 		{:else}

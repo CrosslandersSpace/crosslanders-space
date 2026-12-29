@@ -11,8 +11,8 @@ const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
 	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
-	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/start?show=next', '/guide/start?show=path', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
-	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/quests?map=groups', '/guide/quests?map=83', '/guide/tasks', '/guide/tasks/4'],
+	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?place=arrival', '/guide/start?show=places', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
+	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
@@ -188,7 +188,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		expect(found).toEqual({});
 	}, PATIENCE);
 
-	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/guide/quests?map=83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(
+	it.each(['/ja', '/en/items', '/en/items/1', '/ja/items/collection', '/en/guide/quests/83', '/en/search?q=a', '/ja/guide/help', '/en/nowhere'])(
 		'the keyboard gets to everything on %s in its order, and shows where it is',
 		async (address) => {
 			await screen(320, 640);
@@ -273,19 +273,6 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await tab.run(`document.querySelector('.shell > header .search input').value = 'a'`);
 		await press(...(await middle('.shell > header .search button')));
 		await tab.until(`location.pathname === '/en/search' && location.search.includes('q=a')`);
-	}, PATIENCE);
-
-	it('the drawing of the quests can be seen as a whole and larger, by the keyboard alone', async () => {
-		await screen(320);
-		await open('/en/guide/quests?map=83');
-		const widths = () => tab.run<[number, number]>(`[document.querySelector('.drawing').clientWidth, Math.round(document.querySelector('.drawing svg').getBoundingClientRect().width)]`);
-		const [room, usual] = await widths();
-		expect(usual).toBeGreaterThan(room);
-		await tab.run(`document.querySelector('.size input').focus()`);
-		await tab.key('ArrowDown');
-		expect(await widths()).toEqual([room, room]);
-		await tab.key('ArrowDown');
-		expect((await widths())[1]).toBeGreaterThan(usual * 1.4);
 	}, PATIENCE);
 
 	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio'])('nothing on %s moves when the script starts', async (address) => {

@@ -42,7 +42,7 @@ const ADDRESSES = [
 	'/en/search?q=zzzzqq',
 	'/en/items?q=a',
 	'/en/items?q=zzzzqq',
-	'/en/guide/quests?map=groups',
+	'/en/guide/quests?linked=quest',
 	'/en/guide/crafting?q=zzzzqq',
 	'/en/guide/people?q=a&by=liked',
 	'/en/items/999999',

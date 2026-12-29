@@ -13,7 +13,6 @@ import type {
 	WebQuest
 } from '../../src/lib/contracts/web.ts';
 import { readFilter, WAYS, type FilteredList, type Way } from '../../src/lib/filters.ts';
-import { EDGE_KINDS } from '../../src/lib/contracts/quest-relations.ts';
 import { ALL_QUESTS, LINK_CHOICES, QUEST_WAYS, UNLOCK_CHOICES } from '../../src/lib/quest-address.ts';
 import { readConditions, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
@@ -33,7 +32,7 @@ import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editor
 import { createArticleSource, noArticles } from '../../src/lib/server/editorial/source.ts';
 import { readOpenings } from '../../src/lib/server/read-model/openings.ts';
 import { readSongs } from '../../src/lib/server/read-model/songs.ts';
-import { readQuestMap, readQuests } from '../../src/lib/server/read-model/quest-list.ts';
+import { readQuests } from '../../src/lib/server/read-model/quest-list.ts';
 import { readPage, viewOf } from '../../src/lib/server/read-model/read.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
@@ -295,11 +294,6 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					const read = { ...ALL_QUESTS, ...c, ignored: false, tooLong: false } as Parameters<typeof readQuests>[1];
 					if (!(await both(`${JSON.stringify(c)} ${locale} ${n}`, (s) => readQuests(s, read, locale, n)))) break;
 					pages++;
-				}
-			for (const quest of [null, ...quests.slice(0, 8), '999999'])
-				for (const only of [null, ...EDGE_KINDS]) {
-					const map = await both(`map ${quest} ${only} ${locale}`, (s) => readQuestMap(s, { quest, only, ignored: false }, locale));
-					expect(map === null).toBe(quest === '999999' || withdrawn.some((s) => !s.field && s.ref.type === 'quest' && s.ref.id === quest));
 				}
 			const openings = await both(`openings ${locale}`, (s) => readOpenings(s, locale));
 			if (withdrawn.length === 0 && projection.entities.some((e) => (e.type === 'item' || e.type === 'character') && e.openedBy?.length)) expect(openings.features.length).toBeGreaterThan(0);

@@ -12,7 +12,7 @@ type ArticleMessages = {
 	around: string;
 	topics: string;
 	/** To lists that are narrowed already. */
-	ways: Record<'title' | 'note' | 'main' | 'completion' | 'recipe' | 'map', string> & { controls: (input: string) => string };
+	ways: Record<'title' | 'note' | 'main' | 'completion' | 'recipe', string> & { controls: (input: string) => string };
 	none: string;
 	sample: string;
 	revision: (n: number) => string;
@@ -56,7 +56,6 @@ export const articlesEn: ArticleMessages = {
 		main: 'Main quests',
 		completion: 'Quests that others need to be completed',
 		recipe: 'Quests that may unlock a recipe',
-		map: 'How quests are connected, as a drawing and a list',
 		controls: (input) => `Tutorials: ${input}`
 	},
 	none: 'There is nothing to read here yet.',
@@ -114,7 +113,6 @@ export const articlesJa: ArticleMessages = {
 		main: 'メインクエスト',
 		completion: 'ほかのクエストの完了に必要なクエスト',
 		recipe: 'レシピの解放につながるクエスト',
-		map: 'クエストのつながり (図と一覧)',
 		controls: (input) => `チュートリアル: ${input}`
 	},
 	none: 'ここで読める記事は、まだありません。',

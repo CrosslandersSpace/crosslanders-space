@@ -124,7 +124,6 @@ describe('the page of a quest', () => {
 		...sample.entities.find((e): e is WebQuest => e.type === 'quest')!,
 		objectives: objectives.map((goal) => ({ ...goal, matches: null })),
 		connections: [],
-		onMap: false,
 		rewards,
 		backlinks: [],
 		shops: []

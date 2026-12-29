@@ -82,11 +82,11 @@ describe('a thing with a name that every language withholds', () => {
 	const NAMING: Record<string, string[]> = {
 		'103': ['/en/items', '/en/items/101', '/en/items/104', '/en/items/108', '/en/guide/people/301', '/en/guide/tasks', '/en/guide/economy', '/en/guide/crafting', '/en/guide/living', '/en/guide/activities'],
 		'301': ['/en/items/101', '/en/items/103', '/en/guide/people', '/en/guide/people?kind=role:gifts'],
-		'501': ['/en/guide/people/301', '/en/guide/people/302', '/en/guide/quests', '/en/guide/quests?map=501'],
+		'501': ['/en/guide/people/301', '/en/guide/people/302', '/en/guide/quests'],
 		'601': ['/en/items/103', '/en/guide/activities?list=tournaments'],
 		'701': ['/en/guide/explore']
 	};
-	it.each(Object.entries(NAMING))('%s gets no link from the lists, the drawing and the pages that name it', async (id, addresses) => {
+	it.each(Object.entries(NAMING))('%s gets no link from the lists and the pages that name it', async (id, addresses) => {
 		const leads = async (address: string, projection: WebProjection) => hrefs(await openMain(address, projection)).filter((h) => h.split(/[?#]/)[0]!.endsWith(`/${id}`)).length;
 		for (const address of addresses) {
 			expect(await leads(address, without((other) => other !== id)), address).toBeGreaterThan(0);

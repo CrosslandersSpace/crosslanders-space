@@ -7,6 +7,7 @@
 	import { shownTemplate } from '../gaps.ts';
 	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { conditionsOf, givesSomething } from '../quest-conditions.ts';
 	import { seenOf } from '../seen.ts';
 	import type { Portrait } from '../server/editorial/stories.ts';
 	import type { QuestPage, RelationGroup } from '../server/read-model/read.ts';
@@ -72,8 +73,10 @@
 		...(dialogues.includes(entity.id) ? [{ href: dialoguePath(entity.id, page.locale), words: m.dialogue.read, small: m.talk.world.spoilers }] : []),
 		...(entity.giver.state === 'resolved' && giver && page.pathOf(entity.giver.ref) ? [{ href: page.pathOf(entity.giver.ref)!, words: q.about(giver.text) }] : [])
 	]);
-	const hasGet = $derived(entity.rewards.length > 0 || !!entity.opens?.value || !!entity.recipeUnlocks);
-	const hasLinks = $derived(entity.connections.length > 0 || entity.shops.length > 0 || entity.backlinks.length > 0 || !!entity.guideSteps || !!entity.calendarGuidance);
+	const hasGet = $derived(givesSomething(entity));
+	/** Another quest that names this one explains nothing of what it gives. */
+	const backlinks = $derived(entity.backlinks.filter((b) => !isQuestLink(b.kind)));
+	const hasLinks = $derived(conditionsOf(entity).length > 0 || entity.shops.length > 0 || backlinks.length > 0);
 	const titlesOf = (parts: [string, boolean][]) => parts.flatMap(([words, applies]) => (applies ? [words] : [])).join(m.search.between);
 	/**
 	 * What a quest does not show has two reasons, and they never share a sentence: the game files were read and
@@ -91,8 +94,6 @@
 		titlesOf([
 					[m.questKind, entity.questKind === 'not_given'],
 					[m.errandGroup, entity.errandGroup?.state === 'not_given'],
-					[m.questMap.guidance, entity.guideSteps === undefined],
-					[m.questMap.days, entity.calendarGuidance === undefined],
 					[m.people.speakers, entity.speakers === undefined],
 					[m.details.recipes, entity.recipeUnlocks === undefined],
 					[m.openings.quest, entity.opens === undefined],
@@ -164,9 +165,8 @@
 	{/if}
 {/snippet}
 {#snippet linked()}
-	<QuestConnections quest={entity} {pages} {heading} {page} />
-	<!-- Quests that name this one stand among its connections. -->
-	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
+	<QuestConnections quest={entity} {page} />
+	<Backlinks entity={{ shops: entity.shops, backlinks }} {pages} {heading} {dialogues} {page} />
 {/snippet}
 {#snippet details()}
 	<ul>

@@ -21,9 +21,6 @@ export const QUEST_RELATION_KINDS = [
 ] as const;
 export type QuestRelationKind = (typeof QUEST_RELATION_KINDS)[number];
 
-/** Those that join two quests, and can be drawn. */
-export const EDGE_KINDS = QUEST_RELATION_KINDS.filter((k) => k !== 'listed_at_level');
-
 /** One stage of a guidance. Without quests: the stage names none, which stays in view. Those of one stage have no order. */
 export type GuideStage = { stage: number; quests: Target[] };
 export type GuideSteps = Claim<GuideStage[]>;
@@ -90,21 +87,7 @@ export function linkedQuest({
 }
 
 /** A connection of two quests with an ID. One of each kind and stage of a guidance, however often it is stated. */
-export type QuestEdge = { kind: (typeof EDGE_KINDS)[number]; from: string; to: string; /** Of the guidance. */ stage: number | null };
-const questId = (target: Target) => (target.state === 'resolved' && target.ref.type === 'quest' ? target.ref.id : null);
-
-export function edgesOf(linked: LinkedQuest[]): QuestEdge[] {
-	const edges = new Map<string, QuestEdge>();
-	const add = (kind: QuestEdge['kind'], from: string | null, to: string | null, stage: number | null = null) => {
-		if (from !== null && to !== null) edges.set(`${kind}|${from}|${to}|${stage}`, { kind, from, to, stage });
-	};
-	for (const { id, completionRequires, guide, relations } of linked) {
-		for (const { target } of completionRequires) add('completion_requires', questId(target), id);
-		for (const { stage, quests } of guide) for (const target of quests) add('guide_step', questId(target), id, stage);
-		for (const { kind, target } of relations) add(kind, id, questId(target));
-	}
-	return [...edges.values()];
-}
+export type QuestEdge = { kind: Exclude<QuestRelationKind, 'listed_at_level'>; from: string; to: string; /** Of the guidance. */ stage: number | null };
 
 /** One line on the page of a quest. */
 export type Connection = {

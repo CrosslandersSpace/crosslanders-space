@@ -1,4 +1,4 @@
-import { isHttpError } from '@sveltejs/kit';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
 import { isLocale } from '../../src/lib/contracts/locales.ts';
@@ -111,4 +111,15 @@ export async function openPage(
 	}
 	const children = createRawSnippet(() => ({ render: () => `<div>${inner.body}</div>` }));
 	return finish({ head: inner.head, body: show(Frame, { data: outer, children }).body });
+}
+
+/** Where an address that is no page any more leads to. null: it leads nowhere. */
+export async function leadsTo(address: string): Promise<[number, string] | null> {
+	try {
+		await openPage(address);
+	} catch (problem) {
+		if (isRedirect(problem)) return [problem.status, problem.location];
+		throw problem;
+	}
+	return null;
 }

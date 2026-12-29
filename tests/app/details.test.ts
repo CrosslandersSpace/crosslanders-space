@@ -93,11 +93,10 @@ describe('without the fields', () => {
 				if (e.type === 'quest') for (const f of ['recipeUnlocks', 'acceptCandidate', 'repeatWords', 'refreshWords'] as const) delete e[f];
 			}
 		});
-		const { details, systems, questMap, search } = MESSAGES.en;
-		const list = [questMap.guidance, questMap.days, details.recipes].join(search.between);
+		const { details, systems, questMap } = MESSAGES.en;
 		for (const path of ['items/1', 'guide/people/3', 'guide/guild', 'guide/tasks/4']) {
 			// A quest names its recipes only as something that this release does not say.
-			const text = textOf((await openPage(`/en/${path}`, reader)).body).replace(questMap.notInRelease(list), '');
+			const text = textOf((await openPage(`/en/${path}`, reader)).body).replace(questMap.notInRelease(details.recipes), '');
 			for (const title of [`${systems.titles.dye} `, details.giftXp, details.stateTexts, details.recipes, details.refreshOpen]) expect(text).not.toContain(title);
 		}
 	});

@@ -143,17 +143,12 @@ const ADDRESSES = [
 			'/guide/world?story=3&part=0',
 			'/guide/world?ask=crosslands',
 			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
-			...['next', 'path', 'more', 'places', 'open', 'beside', 'waiting', 'lists'].map((show) => `/guide/start?show=${show}`),
+			...['places', 'lists'].map((show) => `/guide/start?show=${show}`),
 			'/guide/start?ask=storm',
 			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
 			'/community/questions?topic=moving',
 			'/community/questions?q=nothing-has-this-name',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
-			'/guide/quests?map=groups',
-			'/guide/quests?map=83',
-			'/guide/quests?map=88',
-			'/guide/quests?map=83&only=unknown',
-			'/guide/quests?map=86&only=guide_step',
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/rights',
@@ -191,7 +186,7 @@ const LONG = [
 ];
 /** With texts in some languages only, and names in none. */
 const PATCHY = [
-	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?map=83', 'guide/quests?opens=all', 'guide/crafting'],
+	...['items', 'items/1', 'items/2', 'items/collection', 'guide/people', 'guide/people/3', 'guide/quests', 'guide/quests?opens=all', 'guide/crafting'],
 	...['guide/crafting?list=resources', 'guide/tasks/4', 'guide/festivals', 'guide/economy', 'search?q=1']
 ].map((path) => `patchy /de/${path}`);
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];

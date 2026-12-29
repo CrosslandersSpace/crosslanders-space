@@ -71,7 +71,7 @@ describe('the beginner guide', () => {
 		const w = MESSAGES[locale].articles.ways;
 		const below = elements(body, 'div').find((d) => /\bbelow\b/.test(d.attributes.class ?? ''))!;
 		const listed = elements(below, 'a').map((a) => a.attributes.href!);
-		expect(listed).toHaveLength(15);
+		expect(listed).toHaveLength(14);
 		// The first six are whole lists.
 		const links = listed.slice(6);
 		expect(links.filter((h) => h.endsWith('/quests?opens=all'))).toHaveLength(1);

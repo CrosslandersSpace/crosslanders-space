@@ -12,7 +12,6 @@ export const talkEn = {
 	world: {
 		ways: 'Where do I find …?',
 		waysHi: 'Where shall I take you?',
-		more: 'Ask something else',
 		deeper: 'Tell me more',
 		story: 'Read the story again',
 		spoilers: 'spoilers',
@@ -75,7 +74,6 @@ export const talkJa: typeof talkEn = {
 	world: {
 		ways: 'どこに何がありますか？',
 		waysHi: 'どちらへご案内しましょう？',
-		more: 'ほかのことを聞く',
 		deeper: 'もっと詳しく',
 		story: '物語を読み返したい',
 		spoilers: 'ネタバレあり',
