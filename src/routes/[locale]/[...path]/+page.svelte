@@ -158,6 +158,7 @@
 			listPictures={data.listPictures}
 			{heading}
 			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
+			looks={data.looks}
 			small={data.small}
 			faces={data.faces}
 			model={data.model}

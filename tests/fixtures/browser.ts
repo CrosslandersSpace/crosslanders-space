@@ -23,7 +23,7 @@ export type Tab = {
 	run<T>(expression: string): Promise<T>;
 	until(expression: string): Promise<void>;
 	send(method: string, params?: Record<string, unknown>): Promise<Answer>;
-	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight' | 'End' | 'Backspace'): Promise<void>;
+	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight' | 'ArrowLeft' | 'End' | 'Backspace'): Promise<void>;
 	/** Everything the page asked for, since the tab was opened. */
 	sent: Sent[];
 	/** What the browser complained about, such as a script that the policy forbids, and each time that a page waits for its graphics (`WAITS`). */
@@ -100,7 +100,7 @@ const BLANK = `(async () => {
 	}
 })()`;
 
-const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39, End: 35, Backspace: 8 };
+const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39, ArrowLeft: 37, End: 35, Backspace: 8 };
 
 /** `software`: as on a machine without a graphics card. TEST_BROWSER_SOFTWARE=1 asks for it in all tests. `languages`: those of its reader. */
 export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE === '1', languages = '' } = {}): Promise<Browser> {
