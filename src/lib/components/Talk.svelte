@@ -78,7 +78,7 @@
 		/* Who speaks stays in sight, down to the feet. */
 		max-height: min(42%, 100% - var(--place-top) - 2.5rem);
 	}
-	.talk:is(.full, :has(> :global(.choices ~ :is(.choices, form)))) {
+	.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
 		max-height: min(54%, 100% - var(--place-top) - 2.5rem);
 	}
 	.bubble {
@@ -241,6 +241,42 @@
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
+	/* What is said keeps the larger part; beside it on a wide window, so that both can be read. */
+	.full .bubble {
+		min-height: 7.5rem;
+	}
+	.full .below {
+		flex: 1 5 auto;
+		min-height: 6rem;
+	}
+	/* Nothing is known that belongs there. */
+	.below:not(:has(:global(* *))) {
+		display: none;
+	}
+	@media (min-width: 52.01rem) {
+		.talk.full {
+			display: grid;
+			grid-template: minmax(0, 1fr) / 1fr 1fr;
+			grid-auto-rows: auto;
+			justify-items: center;
+			align-items: stretch;
+			width: min(66rem, 100% - 1.5rem);
+			max-height: min(46%, 100% - var(--place-top) - 2.5rem);
+		}
+		.talk.full > :global(:not(.bubble, .below)) {
+			grid-column: 1 / -1;
+		}
+		.full:not(:has(> .below :global(* *))) .bubble {
+			grid-column: 1 / -1;
+		}
+		/* Who speaks stands between the two. */
+		.full:has(> .below :global(* *)) .bubble::before {
+			left: calc(100% - 2.2rem);
+		}
+		.full :is(.bubble, .below) {
+			min-height: 0;
+		}
+	}
 	/* What is asked stays in sight; a very long answer moves in its bubble. */
 	.talk > :global(.choices) {
 		flex: none;
@@ -251,7 +287,7 @@
 			gap: 0.6rem;
 			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
 		}
-		.talk:is(.full, :has(> :global(.choices ~ :is(.choices, form)))) {
+		.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
 			max-height: min(64%, 100% - var(--place-top) - 2.5rem);
 		}
 		.says {
