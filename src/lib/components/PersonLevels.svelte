@@ -19,6 +19,9 @@
 	/** The thing that a recipe makes says more than the recipe. */
 	const madeBy = (recipe: Target) => (recipe.state === 'resolved' && products.find((r) => r.recipe === recipe.ref.id && r.output.type === 'item')?.output.id) || null;
 	const kindsOf = (l: PersonLevel) => KINDS.filter((kind) => l[kind].length > 0);
+	/** A kind that no level has leaves its room to the others, and a level without any says nothing. */
+	const kinds = $derived(KINDS.filter((kind) => levels.some((l) => l[kind].length > 0)));
+	const shown = $derived(levels.filter((l) => kindsOf(l).length > 0));
 </script>
 
 {#snippet given(l: PersonLevel)}<PersonRewards slots={l.given} {small} {page} />{/snippet}
@@ -40,17 +43,17 @@
 	{/each}
 {/snippet}
 
-<div class="box">
-	<div class="head" aria-hidden="true"><span></span>{#each KINDS as kind (kind)}<span><PersonSign of={kind} />{p[kind]}</span>{/each}</div>
+<div class="box"><div class={['table', ...kinds.map((kind) => `with-${kind}`)]}>
+	<div class="head" aria-hidden="true"><span></span>{#each kinds as kind (kind)}<span class={kind}><PersonSign of={kind} />{p[kind]}</span>{/each}</div>
 	<ol>
-		{#each levels as l (l.level)}
-			<li class={{ empty: kindsOf(l).length === 0 }}>
-				<p class="level"><span class="heard">{m.level} </span><strong>{l.level}</strong>{#if l.points.state === 'given' && l.points.value}<span class="points"><span class="heard">{p.points('')}</span><Digits text={String(l.points.value)} {page} /></span>{/if}</p>
-				{#if kindsOf(l).length > 0}<dl>{#each kindsOf(l) as kind (kind)}<div class={kind}><dt><PersonSign of={kind} /><span>{p[kind]}</span></dt><dd>{#if kind === 'given'}{@render given(l)}{:else if kind === 'quests'}{@render quests(l)}{:else if kind === 'buys'}{@render buys(l)}{:else}{@render unlocks(l)}{/if}</dd></div>{/each}</dl>{/if}
+		{#each shown as l (l.level)}
+			<li>
+				<p class="level"><span class="heard">{m.level} </span><strong>{l.level}</strong></p>
+				<dl>{#each kindsOf(l) as kind (kind)}<div class={kind}><dt><PersonSign of={kind} /><span>{p[kind]}</span></dt><dd>{#if kind === 'given'}{@render given(l)}{:else if kind === 'quests'}{@render quests(l)}{:else if kind === 'buys'}{@render buys(l)}{:else}{@render unlocks(l)}{/if}</dd></div>{/each}</dl>
 			</li>
 		{/each}
 	</ol>
-</div>
+</div></div>
 
 <style>
 	.box {
@@ -68,59 +71,41 @@
 	}
 	li {
 		display: grid;
-		grid-template-columns: 3.4rem minmax(0, 1fr);
+		grid-template-columns: 2.25rem minmax(0, 1fr);
 		gap: 0 0.5rem;
-		padding-block: 0.3rem;
+		padding-block: 0.1rem;
 		border-block-start: 1px solid var(--line);
 	}
 	.level {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		margin: 0.25rem 0;
-		line-height: 1.2;
+		margin: 0.45rem 0 0;
 	}
 	strong {
 		display: grid;
 		place-items: center;
-		min-width: 2.2rem;
-		height: 2.2rem;
-		border-radius: 1.1rem;
-		font-size: 1.125rem;
+		min-width: 1.9rem;
+		height: 1.9rem;
+		border-radius: 0.95rem;
 		color: var(--on-dark);
 		background: var(--ink);
 	}
-	.empty .level {
-		flex-direction: row;
-		gap: 0.3rem;
-		margin-block: 0;
-	}
-	.empty strong {
-		height: 1.5rem;
-		color: var(--quiet);
-		background: none;
-	}
-	.points {
-		font-size: 0.75rem;
-		color: var(--quiet);
-	}
 	dl,
 	dd {
+		min-width: 0;
 		margin: 0;
 	}
 	dl > div {
 		display: grid;
 		grid-template-columns: 1.75rem minmax(0, 1fr);
-		align-items: center;
 	}
 	dt {
+		padding-block-start: 0.75rem;
 		color: var(--quiet);
 	}
 	dd {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 0.5rem;
+		gap: 0 0.6rem;
 		min-height: 2.75rem;
 		font-size: 0.9375rem;
 	}
@@ -133,17 +118,36 @@
 		display: none;
 	}
 	@container (min-width: 34rem) {
+		/* A kind without a column takes no width. */
+		.table {
+			--given: 0;
+			--quests: 0;
+			--buys: 0;
+			--unlocks: 0;
+		}
+		.with-given {
+			--given: minmax(0, 0.9fr);
+		}
+		.with-quests {
+			--quests: minmax(0, 1.9fr);
+		}
+		.with-buys {
+			--buys: minmax(0, 0.8fr);
+		}
+		.with-unlocks {
+			--unlocks: minmax(0, 1.1fr);
+		}
 		.head,
 		dl {
 			display: grid;
-			grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
-			gap: 0 0.6rem;
+			grid-template-columns: var(--given) var(--quests) var(--buys) var(--unlocks);
 		}
 		.head {
-			grid-template-columns: 3.4rem minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
-			padding-block: 0.4rem;
+			grid-template-columns: 2.75rem var(--given) var(--quests) var(--buys) var(--unlocks);
+			padding-block: 0.2rem;
 			font-size: 0.8125rem;
 			font-weight: 700;
+			line-height: 1.25;
 		}
 		.head > span {
 			display: flex;
@@ -153,22 +157,35 @@
 		dl > div {
 			display: block;
 			grid-row: 1;
+			padding-inline-end: 0.6rem;
 		}
 		dt {
 			position: absolute;
 			clip-path: inset(50%);
 		}
-		.given {
+		dl > .given {
 			grid-column: 1;
 		}
-		.quests {
+		dl > .quests {
 			grid-column: 2;
 		}
-		.buys {
+		dl > .buys {
 			grid-column: 3;
 		}
-		.unlocks {
+		dl > .unlocks {
 			grid-column: 4;
+		}
+		.head > .given {
+			grid-column: 2;
+		}
+		.head > .quests {
+			grid-column: 3;
+		}
+		.head > .buys {
+			grid-column: 4;
+		}
+		.head > .unlocks {
+			grid-column: 5;
 		}
 	}
 </style>

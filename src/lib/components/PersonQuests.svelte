@@ -23,10 +23,17 @@
 <style>
 	ul {
 		display: grid;
-		gap: 0.4rem;
+		width: 100%;
 		margin: 0;
 		padding: 0;
 		list-style-type: '';
+	}
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
+		min-width: 0;
 	}
 	.heard {
 		position: absolute;
@@ -34,6 +41,7 @@
 	}
 	.name {
 		display: flex;
+		min-width: 0;
 		align-items: center;
 		gap: 0.3rem;
 	}

@@ -100,6 +100,10 @@
 			z-index: 1;
 			inset: calc(var(--place-top) + 0.25rem) auto auto 0.75rem;
 		}
+		/* Somebody and what they like need more than a thing does. */
+		.wide.chosen {
+			grid-template-rows: calc(54svh - var(--place-top)) minmax(0, 1fr);
+		}
 		/* One of the two at a time: what lies open beside a list on a wide window was not chosen here. */
 		.menu.chosen > :global([data-pane='list']),
 		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {

@@ -1,11 +1,14 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import finder from '../../client/people.ts?worker&url';
 	import screen from '../../client/screen.ts?worker&url';
 	import type { Back } from '../back.ts';
 	import { backHref } from '../back.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Preference, Target } from '../contracts/web.ts';
+	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { MAX_TEXT } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { Person } from '../server/read-model/person.ts';
 	import type { CharacterPage } from '../server/read-model/read.ts';
@@ -14,6 +17,7 @@
 	import GameScreen from './GameScreen.svelte';
 	import GameTabs from './GameTabs.svelte';
 	import Mention from './Mention.svelte';
+	import PersonGifts from './PersonGifts.svelte';
 	import PersonLevels from './PersonLevels.svelte';
 	import PersonQuests from './PersonQuests.svelte';
 	import PersonSign from './PersonSign.svelte';
@@ -58,8 +62,9 @@
 	const portrait = $derived(portraits[entity.id] ?? null);
 	const back = $derived(from && from.path !== view.path ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
 	const named = $derived(people.filter((ref) => peoplePage.nameOf(ref) !== null).sort((a, b) => Number(!portraits[a.id]) - Number(!portraits[b.id]) || peoplePage.nameOf(a)!.localeCompare(peoplePage.nameOf(b)!, page.locale)));
-	/** As many as fit under the person; all of them are behind the second tab. */
-	const LIMIT = 12;
+	const shop = $derived(entity.shops.length > 0);
+	/** Longer than three heights of the window: then one looks for a name. */
+	const many = $derived(named.length > 24);
 	const liked = $derived(
 		(['favorite', 'like'] satisfies Preference[]).flatMap((preference) => {
 			const things = new Map((entity.gifts ?? []).filter((r) => r.preference === preference).flatMap((r) => [...r.direct, ...r.candidates]).flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
@@ -74,6 +79,9 @@
 {#snippet levelSign()}<PersonSign of="quests" />{/snippet}
 {#snippet aboutSign()}<PersonSign of="unlocks" />{/snippet}
 {#snippet levels()}
+	{#if person.always.length > 0}
+		<p class="always"><PersonSign of="quests" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
+	{/if}
 	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
@@ -82,12 +90,12 @@
 	{/if}
 {/snippet}
 
-<svelte:head><script type="module" src={screen}></script></svelte:head>
+<svelte:head><script type="module" src={screen}></script>{#if many}<script type="module" src={finder}></script>{/if}</svelte:head>
 <GameScreen form="menu" chosen wide {back} away={from !== null && from.path !== view.path}>
 	<GamePane name="facts" key={entity.id} label={p.facts}>
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}
 		{#if friendships.length > 0 || person.loose.length > 0}
-			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: p.tabs.about, sign: aboutSign, body: more }]} />
+			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} />
 		{:else}{@render more()}{/if}
 	</GamePane>
 	<GamePane name="thing" key={entity.id} label={p.look}>
@@ -98,10 +106,7 @@
 				{#each liked as { preference, things } (preference)}
 					<div class="gifts">
 						<h2>{m.preference[preference]}</h2>
-						<div>
-							{#each things.slice(0, LIMIT) as target, i (i)}<Mention {target} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} {page} />{/each}
-							{#if things.length > LIMIT}<a class="rest" href="#tab-about">{p.more(things.length - LIMIT)}</a>{/if}
-						</div>
+						<PersonGifts {things} {small} {page} />
 					</div>
 				{/each}
 				{#if entity.gifts?.some((r) => r.conditional)}<Aside words={m.meetsCondition} about={m.gifts} />{/if}
@@ -110,7 +115,14 @@
 	</GamePane>
 	<GamePane name="list" key="people" label={p.choose}>
 		<div class="head"><PlaceIcon id="world" /><p>{view.title[page.locale === 'ja' ? 'ja' : 'en']}</p></div>
-		<ul>
+		{#if many}
+			<form role="search" action="/{page.locale}/search" method="get" data-people>
+				<input type="hidden" name="type" value="character" />
+				<input type="search" name="q" maxlength={MAX_TEXT} autocomplete="off" placeholder={p.find} aria-label={p.find} />
+			</form>
+			<p class="nobody" role="status" data-nobody={p.nobody}></p>
+		{/if}
+		<ul class="people">
 			{#each named as ref (ref.id)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
 				<li><a href={peoplePage.pathOf(ref)} aria-current={ref.id === entity.id ? 'page' : undefined}>{#if portraits[ref.id]}<img src={portraits[ref.id]!.path} width={portraits[ref.id]!.width} height={portraits[ref.id]!.height} alt="" loading="lazy" />{/if}<span><WordText word={peoplePage.wordOf(ref)!} page={peoplePage} /></span></a></li>
@@ -128,18 +140,20 @@
 		justify-content: flex-end;
 		height: 100%;
 	}
+	/* Never larger than the picture is. The card covers its lower edge, so that nobody ends in the air. */
 	.person > img {
 		display: block;
-		width: 100%;
+		flex: none;
+		align-self: center;
+		max-width: 100%;
 		height: auto;
-		min-height: 0;
-		object-fit: contain;
-		object-position: bottom;
+		margin-block-end: -1.25rem;
 		filter: drop-shadow(0 0.6rem 0.4rem var(--shadow));
 	}
 	.card {
+		position: relative;
 		flex: 0 1 auto;
-		min-height: 9rem;
+		min-height: 0;
 		overflow-y: auto;
 		padding: 0.75rem 1rem;
 		border-radius: 1.6rem;
@@ -156,11 +170,6 @@
 		margin: 0.35rem 0 0;
 		font-size: 0.875rem;
 	}
-	.gifts > div {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-	}
 	.rest {
 		display: inline-flex;
 		align-items: center;
@@ -174,6 +183,27 @@
 	.loose > :global(ul) {
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 		gap: 0.4rem 1rem;
+	}
+	.always {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.6rem;
+		margin: 0;
+		font-size: 0.875rem;
+	}
+	input[type='search'] {
+		width: 100%;
+		min-height: 2.75rem;
+		margin-block-end: 0.5rem;
+		padding-inline: 1rem;
+		border: 1px solid var(--quiet);
+		border-radius: 1.4rem;
+		color: var(--ink);
+		background: var(--paper);
+	}
+	.nobody:empty {
+		display: none;
 	}
 	.head {
 		display: flex;
@@ -190,7 +220,7 @@
 		width: 1.4rem;
 		fill: currentColor;
 	}
-	ul {
+	.people {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
 		gap: 0.5rem;
@@ -234,9 +264,6 @@
 	@media (max-width: 52rem) {
 		.person {
 			padding-inline: 0.75rem;
-		}
-		.person > img {
-			flex: 0 1 auto;
 		}
 	}
 </style>

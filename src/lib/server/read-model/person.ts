@@ -1,18 +1,16 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Feature, OpenedPart } from '../../contracts/openings.ts';
-import type { EntityRef, Quantity, Slot, Target } from '../../contracts/web.ts';
-import { pointsUpTo } from '../../progressions.ts';
+import type { EntityRef, Slot, Target } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
 
 /** `rewards`: one list for each table, as the quest has them. */
 export type PersonQuest = { ref: EntityRef; friend: boolean; rewards: Slot[][] };
+/** `from` and `to`: how many, where the quests differ. */
+export type AlwaysGiven = { target: Target; from: number; to: number };
 /** What comes with one level of a friendship, each kind for itself. Nothing here says that one kind is another. */
 export type PersonLevel = {
 	level: number;
-	points: Quantity;
-	/** Together with all levels before. null: one of them is not stated. */
-	sum: number | null;
 	/** Given when the level is reached. */
 	given: Slot[];
 	/** Listed at the level, with what finishing them gives. */
@@ -26,8 +24,21 @@ export type Person = {
 	friendships: { id: string; levels: PersonLevel[] }[];
 	/** Friend quests of this person that no level lists. */
 	loose: PersonQuest[];
+	/** What each friend quest here gives. It is said once, and the quests above only have what is different. */
+	always: AlwaysGiven[];
 	texts: PageTexts;
 };
+const itemOf = (s: Slot) => (s.kind === 'target' && !s.conditional && s.target.state === 'resolved' && s.target.ref.type === 'item' && s.quantity.state === 'given' ? { target: s.target, id: s.target.ref.id, number: s.quantity.value } : null);
+/** Of one quest nothing can be said to be the same as in the others. */
+function alwaysIn(quests: PersonQuest[]): AlwaysGiven[] {
+	if (quests.length < 2) return [];
+	const each = quests.map(({ rewards }) => rewards.flat().flatMap((s) => itemOf(s) ?? []));
+	return [...new Map(each[0]!.map((r) => [r.id, r.target])).entries()].flatMap(([id, target]) => {
+		// Twice in one quest would be a sum that nobody states.
+		const numbers = each.map((rows) => rows.filter((r) => r.id === id).map((r) => r.number));
+		return numbers.every((n) => n.length === 1) ? [{ target, from: Math.min(...numbers.flat()), to: Math.max(...numbers.flat()) }] : [];
+	});
+}
 /** Those with a friendship, in the order of the release. */
 export type People = { people: EntityRef[]; texts: PageTexts };
 
@@ -51,17 +62,18 @@ export async function readPerson(source: PageSource, person: string, progression
 			e.type === 'quest' ? [[e.id, { ref: { type: 'quest', id: e.id }, friend: e.questKind === 'friendship_arc', rewards: e.rewards } satisfies PersonQuest] as const] : []
 		)
 	);
+	const always = alwaysIn([...quests.values()].filter((q) => q.friend));
+	const said = new Set(always.flatMap(({ target }) => (target.state === 'resolved' ? [target.ref.id] : [])));
+	for (const [id, q] of quests)
+		if (q.friend) quests.set(id, { ...q, rewards: q.rewards.map((slots) => slots.filter((s) => !said.has(itemOf(s)?.id ?? ''))).filter((slots) => slots.length > 0) });
 	const questsOf = (ids: string[]) => [...new Set(ids)].flatMap((id) => quests.get(id) ?? []);
 	const friendships = records.map(({ id, levels }) => {
-		const sums = pointsUpTo(levels);
 		return {
 			id,
-			levels: levels.map((l, i): PersonLevel => {
+			levels: levels.map((l): PersonLevel => {
 				const features = l.unlocks.map((unlock) => ({ target: unlock, feature: unlock.feature ?? null, parts: unlock.feature?.opens ?? [] }));
 				return {
 					level: l.level,
-					points: l.points,
-					sum: sums[i]!,
 					given: l.rewards ?? [],
 					quests: questsOf(l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []))),
 					buys: features.flatMap((f) => f.parts.filter(isBought)),
@@ -76,5 +88,5 @@ export async function readPerson(source: PageSource, person: string, progression
 		};
 	});
 	const loose = questsOf(own.ids.filter((id) => !listed.has(id)));
-	return { friendships, loose, texts: await textsOf(source, [friendships, loose], [], locale) };
+	return { friendships, loose, always, texts: await textsOf(source, [friendships, loose, always], [], locale) };
 }
