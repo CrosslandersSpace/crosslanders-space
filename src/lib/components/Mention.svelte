@@ -73,6 +73,10 @@
 		pointer-events: none;
 	}
 	.pictured:not(:hover, :focus-visible) .name {
+		/* As small as the picture: what is out of sight must not make the part around it wider. */
+		inset: 0;
+		width: auto;
+		overflow: hidden;
 		clip-path: inset(50%);
 	}
 	.plain {

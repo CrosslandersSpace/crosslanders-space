@@ -53,6 +53,11 @@ describe('the tiles of the items', () => {
 		expect(amounts(of(9).price?.costs)).toEqual([[COINS, 500], [GEMS, 1]]);
 	});
 
+	it('have what a known shop asks before the price that no known shop asks', () => {
+		const { price } = made([row(1, [offer([cost(COINS, 1)]), offer([cost(COINS, 70)], 7), offer([cost(COINS, 80)], 12)])]).of.get('1')!;
+		expect(amounts(price?.costs)).toEqual([[COINS, 70]]);
+		expect(price!.others).toBe(true);
+	});
 	it('never take the price of a recipe, a missing one or one to choose for a number', () => {
 		expect(of(5)).toMatchObject({ price: null, recipe: null });
 		expect(of(7).price).toBeNull();

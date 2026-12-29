@@ -55,6 +55,14 @@ async function fileAt(address: string, more?: RequestInit): Promise<Response> {
 	if (!coming.has(address)) coming.set(address, bring(address, more).finally(() => coming.delete(address)));
 	return (await coming.get(address)!).clone();
 }
+/** What the page that is asked for will need. Once for each file: after that it is read already. */
+const hastened = new Set<FileName>();
+function hasten(name: FileName): void {
+	const file = __VERSION__.data[name];
+	if (file === undefined || hastened.has(name)) return;
+	hastened.add(name);
+	fileAt(file).catch(() => hastened.delete(name));
+}
 /** The same for a reader who waits for it: nothing else is loaded meanwhile. */
 const neededAt = (address: string) => waited(fileAt(address));
 async function bring(address: string, more?: RequestInit): Promise<Response> {
@@ -152,6 +160,8 @@ worker.addEventListener('fetch', (event) => {
 	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(waited(ask(pathname)));
 	// The way out when this worker is broken must not lead through it.
 	if (pathname === '/sw.js' || pathname.startsWith('/_test/') || pathname.startsWith('/assets/') || pathname.startsWith('/_app/')) return;
+	// All at once: the page itself asks for one after another.
+	if (request.headers.get('accept')?.includes('text/html')) for (const name of filesFor(address, navigator.languages)) hasten(name);
 	const answer = waited(page(request));
 	event.respondWith(answer);
 	event.waitUntil(answer.then(() => searchAhead(address)).then(() => restAhead(address), () => {}));
