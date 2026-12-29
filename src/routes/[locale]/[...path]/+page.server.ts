@@ -4,7 +4,7 @@ import { entityPath } from '../../../lib/contracts/links.ts';
 import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
-import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
+import { readConditions, readPlace, readShopPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
 import { hasFigure, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
@@ -27,6 +27,10 @@ import { portraitsOf, type Portrait } from '../../../lib/server/editorial/storie
 import type { EntityRef } from '../../../lib/contracts/web.ts';
 import type { PageServerLoad } from './$types';
 
+/** Contents whose things all have their small pictures. */
+const PICTURED = ['records', 'merchants', 'section', 'errands'] as const;
+const isPictured = <C extends { kind: string }>(content: C): content is Extract<C, { kind: (typeof PICTURED)[number] }> => (PICTURED as readonly string[]).includes(content.kind);
+
 export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
 	const found = resolveView(params.path);
 	const place = readPlace(url.searchParams);
@@ -46,6 +50,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index('pictures')).pictures : null;
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
+	const shop = readShopPlace(url.searchParams);
+	if (shop === undefined || (shop !== null && view.id !== 'G06')) error(404);
 	const { release, owner, content, sections, themes, dialogues, notShown, beside, person, people } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
 		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, person: null, people: null };
@@ -68,7 +74,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 						}
 				: entityId !== null
 					? { content: await readPage(source, view, entityId, locale, place.page, list), sections: [] }
-					: await readWithSections(source, view, locale, place.page, list, undefined, readFilter(url.searchParams));
+					: await readWithSections(source, view, locale, place.page, list, undefined, readFilter(url.searchParams), shop);
 		const notShown = !content && entityId !== null && (await isNotShown(source, view.id, entityId));
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
@@ -96,13 +102,13 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const inWords = content.kind === 'entity' && content.entity.type === 'quest' ? itemsOfQuest(content.entity) : ['guide', 'world', 'questions'].includes(content.kind) ? itemsInWords(content) : [];
 	/** What the screen of a person names: gifts, rewards, goods with what they cost, and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
-	/** The things of the game's sets, and what one gets for them. */
-	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	/** The things of the game's sets, what merchants sell and take, and what the lists of the guide name. */
+	const collected = isPictured(content) ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
 	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : [])];
-	const portraits = people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
-	const faces = Object.fromEntries(people ? portraits : givers.flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
+	const portraits = people || givers.length > 0 || content.kind === 'merchants' ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const faces = Object.fromEntries(people || content.kind === 'merchants' ? portraits : givers.flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
 	const giverFace = (giver?.state === 'resolved' && faces[giver.ref.id]) || null;
 	const hearable = opened !== null ? await readHearable(assets, opened) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));

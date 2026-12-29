@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { legendOf, sameSureness, saysNoWay, type Sureness } from '../claims.ts';
 	import { hasGaps, roleArgs } from '../gaps.ts';
+	import type { Picture } from '../server/assets/shown.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { SectionContent } from '../server/read-model/systems.ts';
+	import Aside from './Aside.svelte';
 	import EventList from './EventList.svelte';
 	import ListedList from './ListedList.svelte';
 	import CurrencyRow from './CurrencyRow.svelte';
@@ -10,12 +12,13 @@
 	import GuidanceList from './GuidanceList.svelte';
 	import ItemSystems from './ItemSystems.svelte';
 	import Legend from './Legend.svelte';
+	import OfferingTiles from './OfferingTiles.svelte';
 	import RoleCard from './RoleCard.svelte';
-	import Slots from './Slots.svelte';
+	import SaleTiles from './SaleTiles.svelte';
 	import SystemRow from './SystemRow.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	let { content, page }: { content: SectionContent; page: PageContext } = $props();
+	let { content, small = {}, page }: { content: SectionContent; small?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const NOTES = {
 		goods: null,
@@ -111,12 +114,12 @@
 	});
 </script>
 
-<h2>{m.sections[content.section]}</h2>
-<p class="note">{m.basis}</p>
-{#if note}<p class="note">{m.notes[note]}</p>{/if}
-{#each more.filter((w) => w !== '') as words (words)}<p class="note">{words}</p>{/each}
+<h2 class="raw">{m.sections[content.section]}</h2>
+<Aside words={m.basis} />
+{#if note}<Aside words={m.notes[note]} />{/if}
+{#each more.filter((w) => w !== '') as words (words)}<Aside {words} />{/each}
 {#each lines as line, i (i)}<Legend {...line} {page} />{/each}
-{#if leftOut}<p class="note">{m.withoutLine(m.acquisition)}</p>{/if}
+{#if leftOut}<Aside words={m.withoutLine(m.acquisition)} />{/if}
 {#if 'records' in content}
 	<GuidanceList records={content.records} {page} />
 {:else if content.section === 'events'}
@@ -126,30 +129,17 @@
 {:else if content.section === 'goods'}
 	<GoodsList goods={content.goods} filter={content.filter!} {page} />
 {:else if content.section === 'currencies'}
-	<p class="note">{page.m.filter.currency.note}</p>
+	<Aside words={page.m.filter.currency.note} />
 	<ul>
 		{#each content.currencies as entry (entry.ref.id)}<CurrencyRow {entry} twin={twins.has(page.nameOf(entry.ref))} {page} />{/each}
 	</ul>
 {:else if content.section === 'sales'}
-	<p class="note">{[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)}</p>
-	<ul>
-		{#each content.sales as s (s.ref.id)}
-			<li>
-				<TargetLink target={{ state: 'resolved', ref: s.ref }} {page} />
-				{#if page.wordOf(s.ref) === null || twins.has(page.nameOf(s.ref))}<span class="unknown">{m.numberHere(s.ref.id)}</span>{/if}
-				{#each s.sell as slots, i (i)}
-					{#if s.sell.length > 1}<p class="part">{m.option(i + 1)}</p>{/if}
-					<Slots {slots} {page} />
-				{/each}
-			</li>
-		{/each}
-	</ul>
+	<Aside words={[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)} />
+	<SaleTiles sales={content.sales} {small} {page} />
 {:else if content.section === 'roles'}
 	{#each content.roles as role (role.id)}<RoleCard {role} {said} {page} />{/each}
 {:else if content.section === 'offerings'}
-	<ul class="links">
-		{#each content.offerings as o (o.ref.id)}<SystemRow of={o.ref} twin={twins.has(page.nameOf(o.ref))} offering={o.variants} {said} {page} />{/each}
-	</ul>
+	<OfferingTiles offerings={content.offerings} {small} {page} />
 {:else if content.section === 'buildings' || content.section === 'houses'}
 	{#each content.rows as row (row.ref.id)}
 		<section class="card">

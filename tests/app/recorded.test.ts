@@ -65,9 +65,9 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('tells the steps of a tool by what the game client does with a lower one', async () => {
 		const { toolStep, program } = m.systems;
 		const list = await main(`/${locale}/guide/crafting?list=harvest`);
-		for (const title of [toolStep.required, toolStep.better_with]) expect(line(list.lines, title)).toContain(program);
-		expect(line(list.lines, toolStep.named)).not.toContain(program);
-		expect(list.text).toContain(reason.tool_step_lists_no_lower_step);
+		for (const title of [toolStep.required, toolStep.better_with]) expect(line(list.lines, title)).not.toBe('');
+		expect(list.end).toContain(m.about.works);
+		expect(list.end).toContain(reason.tool_step_lists_no_lower_step);
 		// On the screen of an item where that is from stands at the end, and a step without a name is no line.
 		const { body } = await openPage(`/${locale}/items/1`);
 		const before = beforeDetails(body);
@@ -222,7 +222,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { text, lines, hrefs } = await main(`/${locale}/guide/quests/5`);
 		const slot = m.valueSlot;
 		expect(line(lines, slot.players)).toBe(`${slot.players}: 5`);
-		expect(line(lines, slot.object)).toBe(`${slot.object}: ${m.withoutPage}`);
+		expect(line(lines, slot.object)).toBe('');
 		expect(line(lines, `${slot.dye} (${m.role.any})`)).not.toBe('');
 		expect(line(lines, slot.station)).not.toBe('');
 		expect(line(lines, `${slot.use} (${m.oneOf})`)).toContain(' / ');
@@ -230,9 +230,10 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(m.objectiveOpen);
 	});
 	it('a festival has a length from texts, and no dates', async () => {
-		const { text, lines } = await main(`/${locale}/guide/activities`);
+		const { text, lines, end } = await main(`/${locale}/guide/activities`);
 		const said = line(lines, r.period);
-		for (const words of [r.days(14), r.statedBy.announcement, r.statedBy.progression, reason.length_from_text_only, reason.single_run_not_stated]) expect(said).toContain(words);
+		for (const words of [r.days(14), r.statedBy.announcement, r.statedBy.progression, m.about.perhaps]) expect(said).toContain(words);
+		for (const words of [reason.length_from_text_only, reason.single_run_not_stated]) expect(end).toContain(words);
 		expect(text).toContain(m.systems.festivalNote);
 		expect(text).toContain(m.systems.silent(r.periodOpen));
 	});
@@ -298,7 +299,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect((await main(`/${locale}/guide/help/18`, older)).text).not.toContain(r.activity);
 		const landmark = await main(`/${locale}/guide/explore/15`, older);
 		expect(landmark.text).toContain(m.guidance.notRead([m.guidance.location, m.guidance.discovery, m.guidance.facilities].join(m.search.between)));
-		expect((await main(`/${locale}/guide/explore`, older)).text).toContain(m.guidance.landmarks);
+		expect((await main(`/${locale}/guide/explore?list=landmarks`, older)).text).toContain(m.guidance.landmarks);
 	});
 });
 

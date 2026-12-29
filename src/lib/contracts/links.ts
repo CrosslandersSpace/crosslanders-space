@@ -32,6 +32,8 @@ export const progressionAnchor = (id: string) => `progression-${id}`;
 /** The headings of records that have no page of their own, on the page of their list. */
 export const collectionAnchor = (id: string) => `collection-${id}`;
 export const shopAnchor = (position: number) => `shop-${position}`;
+/** The merchant, open beside the list of all. */
+export const shopPath = (position: number, locale: Locale) => `/${locale}/${viewById('G06').path}?shop=${position}`;
 /** `page`: of the list of the roles. */
 export const roleAnchor = (id: string) => `role-${id}`;
 export const rolePath = (page: number, id: string, locale: Locale) =>

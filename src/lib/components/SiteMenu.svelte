@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Locale } from '../contracts/locales.ts';
-	import { AXES, VIEWS } from '../contracts/views.ts';
+	import { isInMenu, OFF_MENU } from '../contracts/menu.ts';
+	import { AXES, viewById, VIEWS } from '../contracts/views.ts';
 	import type { Messages } from '../messages.ts';
 
-	/** All pages in one place, whatever stands on the island. It opens without a script. */
+	/** The pages in one place, whatever stands on the island. It opens without a script. At its end is what few look for. */
 	let { locale, language, m, here }: { locale: Locale; language: 'en' | 'ja'; m: Messages; here: string } = $props();
 </script>
 
@@ -19,11 +20,20 @@
 			<nav aria-labelledby="menu-{axis}">
 				<p id="menu-{axis}">{m.axes[axis]}</p>
 				<ul>
-					{#each VIEWS.filter((v) => v.axis === axis && v.entityId !== 'required') as view (view.id)}
+					{#each VIEWS.filter((v) => v.axis === axis && v.entityId !== 'required' && isInMenu(v)) as view (view.id)}
 						<li><a href={resolve('/[locale]/[...path]', { locale, path: view.path })} aria-current={here === view.path ? 'page' : undefined}>{view.title[language]}</a></li>
 					{/each}
 				</ul>
 			</nav>
 		{/each}
+		<details class="rest">
+			<summary>{m.places.rest}</summary>
+			<ul>
+				{#each OFF_MENU as { view, list } (`${view} ${list}`)}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the list -->
+					<li><a href={resolve('/[locale]/[...path]', { locale, path: viewById(view).path }) + (list ? `?list=${list}` : '')}>{list ? m.systems.sections[list] : viewById(view).title[language]}</a></li>
+				{/each}
+			</ul>
+		</details>
 	</div>
 </details>

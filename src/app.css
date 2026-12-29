@@ -212,6 +212,33 @@ footer {
 	border-radius: 1.25rem;
 	box-shadow: 0 0.3rem 0 var(--shadow), 0 0 0 1px var(--line);
 }
+.shell > header .menu .rest {
+	grid-column: 1 / -1;
+	order: 2;
+}
+.shell > header .menu .rest > summary {
+	width: fit-content;
+	padding-inline: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 400;
+	color: var(--quiet);
+	background: none;
+	box-shadow: none;
+}
+.shell > header .menu .rest a {
+	color: var(--link);
+	text-decoration: none;
+	padding-inline: 0.5rem;
+}
+/* Not over the page like the menu itself. */
+.shell > header .menu .rest > ul {
+	position: static;
+	width: auto;
+	max-height: none;
+	padding: 0;
+	box-shadow: none;
+	background: none;
+}
 .shell > header details > ul {
 	width: 13rem;
 	grid-template-columns: 1fr;

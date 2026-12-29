@@ -3,6 +3,7 @@
 	import { listsTwice } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
+	import Aside from './Aside.svelte';
 	import Aim from './Aim.svelte';
 	import GameText from './GameText.svelte';
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
@@ -20,7 +21,7 @@
 
 <p>{m.errandNote}</p>
 <ObjectiveNotes {objectives} {page} />
-{#if lists.some((l) => l.errands.some((e) => e.rewards.some(listsTwice)))}<p class="note">{m.listedTwice}</p>{/if}
+{#if lists.some((l) => l.errands.some((e) => e.rewards.some(listsTwice)))}<Aside words={m.listedTwice} />{/if}
 {#each lists as { list, errands }, i (i)}
 	<h2><GameText word={page.labelOf(list)} {page} /></h2>
 	{#each errands as errand (errand.ref.id)}

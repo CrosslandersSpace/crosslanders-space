@@ -70,13 +70,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(rows).toHaveLength(3);
 		expect(rows[1]).toContain(`${m.listed.devices.keyboard}: ${m.listed.keys.space} / G`);
 		expect(rows[1]).toContain(`${m.listed.devices.gamepad}: ${m.listed.keys.face_bottom}`);
-		expect(rows[2]).toContain(m.systems.reason.no_default_key);
+		expect(text).toContain(m.systems.reason.no_default_key);
 	});
 	it('settings stand under their page of the menu with their options', async () => {
-		const { text, cards } = await main(at('help?list=settings'));
+		const { text, cards: all } = await main(at('help?list=settings'));
+		// The first is the screen around them.
+		const cards = all.slice(1);
 		expect(text).toContain(locale === 'en' ? 'Sample Display' : 'サンプルの表示');
 		expect(cards[0]).toContain(locale === 'en' ? 'Soft / Sharp' : 'やわらかい / くっきり');
-		expect(cards[1]).toContain(m.systems.reason.option_without_text_key);
+		expect(text).toContain(m.systems.reason.option_without_text_key);
 	});
 	it('signs and phrases have their texts, in another language if there is no other', async () => {
 		const signs = await main(at('explore?list=signs'));

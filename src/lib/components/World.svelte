@@ -103,7 +103,7 @@
 		const { ask, show, topics, stories } = c;
 		const named = stories.tellers.filter((t) => page.wordOf(t.ref)).sort(byName);
 		const doubts = c.sample ? [own.sample] : [];
-		const listed = (id: (typeof LISTS)[number]['id']): Choice[] => LISTS.flatMap((v) => (v.id === id ? [{ href: `/${page.locale}/${v.path}`, words: v.title[language] }] : []));
+		const listed = (id: (typeof LISTS)[number]['id']): Choice[] => LISTS.flatMap((v) => (v.id === id ? [{ href: `/${page.locale}/${v.path}${id === 'G11' ? '?list=landmarks' : ''}`, words: id === 'G11' ? page.m.systems.sections.landmarks : v.title[language] }] : []));
 		/** An article that no question leads to is a question of its own. */
 		const asked = new Set(world.asks!.map((a) => a.topic));
 		const choices = [

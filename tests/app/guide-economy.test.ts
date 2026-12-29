@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { to, use, way, world } from '../fixtures/guide.ts';
+import { newAddress } from '../../src/lib/server/old-address.ts';
+import { readerOf, to, use, way, world } from '../fixtures/guide.ts';
 import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
-import { elements, textOf } from '../fixtures/html.ts';
+import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
-const merchants = async (query: string) => [...cards(await openMain(`/en/guide/economy?${query}`), 'h2').keys()];
+/** The names on the tiles of the merchants. */
+const tilesIn = (root: Element) => elements(root, 'a').filter((a) => a.attributes.href?.startsWith('/en/guide/economy?shop=')).map((a) => textOf(a).trim());
+const merchants = async (query: string) => tilesIn(await openMain(`/en/guide/economy?${query}`));
+const paneOf = (root: Element, name: string) => elements(root, 'section').find((s) => s.attributes['data-pane'] === name)!;
+const NAMELESS = m.places.merchants.nameless;
 
 const changed = (change: (world: WebProjection) => void) => {
 	const all = structuredClone(world);
@@ -19,33 +25,46 @@ describe('G06 merchants and currencies', () => {
 	it('finds a merchant by name, by what is offered and by what an offer costs', async () => {
 		expect(await merchants('q=merla')).toEqual(['Merla']);
 		expect(await merchants('q=lamp&by=offer')).toEqual(['Merla']);
-		expect(await merchants('q=reed&by=offer')).toEqual([`${m.item.merchant}: ${m.gap.unresolved}`]);
+		expect(await merchants('q=reed&by=offer')).toEqual([NAMELESS]);
 		expect(await merchants('q=glass&by=cost')).toEqual(['Merla']);
 		expect(await merchants('q=clay&by=cost')).toEqual([]);
 		expect(await merchants('q=clay&by=cost_condition')).toEqual(['Merla']);
 	});
-	it('keeps the currency while a text narrows the list, and the text while the currency changes', async () => {
-		expect(await merchants('list=109&q=reed&by=offer')).toEqual([]);
-		const page = await openMain('/en/guide/economy?list=108&q=lamp&by=offer');
-		expect([...cards(page, 'h2').keys()]).toEqual(['Merla']);
-		expect(follow(page, 'Glass coin')).toBe('/en/guide/economy?list=109&q=lamp&by=offer');
-		expect(elements(page, 'input').find((i) => i.attributes.name === 'list')?.attributes.value).toBe('108');
+	it('has a currency or a merchant beside the list, and the list stays as it was asked for', async () => {
+		const coin = await openMain('/en/guide/economy?list=109');
+		expect(tilesIn(paneOf(coin, 'list'))).toEqual(['Merla', NAMELESS]);
+		// Only those who take it.
+		expect(tilesIn(paneOf(coin, 'facts'))).toEqual(['Merla']);
+		expect(elements(paneOf(coin, 'list'), 'a').find((a) => a.attributes['aria-current'] === 'page')?.attributes.href).toBe('/en/guide/economy?list=109');
+		const narrowed = await openMain('/en/guide/economy?list=108&q=lamp&by=offer');
+		expect(tilesIn(paneOf(narrowed, 'list'))).toEqual(['Merla']);
+		expect(tilesIn(paneOf(narrowed, 'facts'))).toEqual(['Merla', NAMELESS]);
+		const all = await openMain('/en/guide/economy');
+		expect(paneOf(all, 'facts')).toBeUndefined();
+		expect(follow(all, 'Glass coin')).toBe('/en/guide/economy?list=109');
+		for (const address of ['/en/guide/economy?shop=2', '/en/guide/economy?shop=x', '/en/guide/guild?shop=0']) expect((await openPage(address, readerOf(world))).status, address).toBe(404);
+	});
+	it('leads from an address of the list when it had pages to the merchant in the list of all', () => {
+		expect(newAddress('G06', new URLSearchParams('page=2'))).toBe('guide/economy');
+		expect(newAddress('G06', new URLSearchParams('list=108&page=2'))).toBe('guide/economy?list=108');
+		expect(newAddress('G06', new URLSearchParams('list=sales&page=2'))).toBeNull();
 	});
 
 	it('G06-T: every currency and every condition of a price stands for itself', async () => {
-		const shop = cards(await openMain('/en/guide/economy?q=merla'), 'h2').get('Merla')!;
+		const shop = paneOf(await openMain('/en/guide/economy?shop=0'), 'facts');
 		const lines = elements(shop, 'li').map(textOf);
-		expect(lines).toEqual(expect.arrayContaining(['Tin coin ×30', 'Glass coin ×2']));
+		// What pictures and numbers can say is on the tile of the thing. A condition needs its words.
+		expect(lines.some((l) => l.startsWith('Round lamp') && l.includes('Tin coin 30 + Glass coin 2'))).toBe(true);
 		expect(lines.some((l) => l.startsWith(`${m.condition} ×3`) && l.includes('Earths'))).toBe(true);
 		expect(words(shop)).not.toMatch(/×(32|33|35)\b/);
 	});
 	it('G06-T: what selling gives and what buying costs are never in one place', async () => {
 		const sales = await openMain('/en/guide/economy?list=sales');
 		expect(words(sales)).toContain(m.filter.salesNote);
-		expect(words(sales)).toContain('Tin coin ×3');
+		expect(words(sales)).toContain('Tin coin 3');
 		// Two currencies are two ways to sell, and nobody adds them.
 		expect(words(sales)).toContain(m.filter.salesOptions);
-		expect(words(sales)).not.toMatch(/×4\b/);
+		expect(words(sales)).not.toMatch(/coin 4\b|×4\b/);
 		expect(words(sales)).not.toContain(m.costs);
 		const reed = words(await openMain('/en/items/101'));
 		expect(reed.slice(reed.lastIndexOf(m.sell))).toContain('Tin coin ×3');
@@ -53,15 +72,16 @@ describe('G06 merchants and currencies', () => {
 	});
 	it('G06-T: nobody says that something can be bought now', async () => {
 		for (const locale of ['en', 'ja'] as const) {
-			const page = words(await openMain(`/${locale}/guide/economy`));
+			const page = words(paneOf(await openMain(`/${locale}/guide/economy?shop=0`), 'facts'));
 			expect(page).toContain(MESSAGES[locale].stockNote);
 			expect(page.replaceAll(MESSAGES[locale].stockNote, '')).not.toMatch(PROMISES);
 		}
 	});
 	it('G06-T: a merchant that is not known has no link', async () => {
-		const page = await openMain('/en/guide/economy');
-		const headings = elements(page, 'h2').filter((h) => /^shop-/.test(h.attributes.id ?? ''));
-		expect(headings.map((h) => [textOf(h), elements(h, 'a').length])).toEqual([['Merla', 1], [`${m.item.merchant}: ${m.gap.unresolved}`, 0]]);
+		const linksOf = async (shop: number) => hrefs(paneOf(await openMain(`/en/guide/economy?shop=${shop}`), 'facts')).filter((h) => h.includes('/people/'));
+		expect(await linksOf(0)).toHaveLength(1);
+		expect(await linksOf(1)).toEqual([]);
+		expect(words(paneOf(await openMain('/en/guide/economy?shop=1'), 'facts'))).toContain(NAMELESS);
 	});
 
 	it('G06-T: buying, selling and exchanging are a choice, and never stand side by side', async () => {
@@ -136,8 +156,6 @@ describe('G06 merchants and currencies', () => {
 		expect(words(pays)).toContain(m.filter.currency.pays);
 		expect(words(pays)).not.toContain('Round lamp –');
 		expect(words(page).replaceAll(m.stockNote, '').replaceAll(m.filter.currency.some(6), '')).not.toMatch(PROMISES);
-		// A list that is narrowed is about the merchants only.
-		expect(words(await openMain('/en/guide/economy?list=108&q=lamp&by=offer'))).not.toContain(m.filter.currency.some(6));
 	});
 	it('shows some different entries of a kind, and says so where none is known', async () => {
 		const page = await openMain('/en/guide/economy?list=109', changed((all) => {

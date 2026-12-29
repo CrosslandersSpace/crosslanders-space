@@ -6,6 +6,7 @@
 	import { isUnplaced, rewardsOf } from '../progressions.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { FestivalQuest } from '../server/read-model/source.ts';
+	import Aside from './Aside.svelte';
 	import GameText from './GameText.svelte';
 	import Legend from './Legend.svelte';
 	import Progression from './Progression.svelte';
@@ -60,7 +61,7 @@
 	</nav>
 {/if}
 <!-- The ways to them come first: what holds for all of them is long. -->
-{#if listed && notes}<p class="note">{notes}</p>{/if}
+{#if listed && notes}<Aside words={notes} />{/if}
 {#each said as claim, i (i)}<Legend titles={[m.recorded.period]} {claim} {page} />{/each}
 {#each progressions as progression, i (progression.id)}
 	<Progression {progression} {listed} closed={listed && progressions.length > 1} note={!listed && i === 0 ? notes : null} {said} {page} />

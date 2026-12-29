@@ -155,11 +155,11 @@ describe('G10 activities, festivals and tournaments', () => {
 
 describe('G11 exploring and travel', () => {
 	it('finds a place by its name in any language, and has the ways to travel beside it', async () => {
-		expect(await entries('/en/guide/explore?q=pier')).toEqual(['Heron pier']);
-		expect(await entries('/en/guide/explore?q=桟橋')).toEqual(['Heron pier']);
+		expect(await entries('/en/guide/explore?list=landmarks&q=pier')).toEqual(['Heron pier']);
+		expect(await entries('/en/guide/explore?list=landmarks&q=桟橋')).toEqual(['Heron pier']);
 		// Why it is there: the page shows another name.
-		expect(words(await openMain('/en/guide/explore?q=桟橋'))).toContain(m.search.foundAs('日本語'));
-		expect(words(await openMain('/en/guide/explore?q=pier'))).not.toContain(m.filter.foreign(1));
+		expect(words(await openMain('/en/guide/explore?list=landmarks&q=桟橋'))).toContain(m.search.foundAs('日本語'));
+		expect(words(await openMain('/en/guide/explore?list=landmarks&q=pier'))).not.toContain(m.filter.foreign(1));
 		expect(await entries('/en/guide/explore?list=mounts')).toEqual(['Dapple goat']);
 		expect(follow(await openMain('/en/items/114'), m.filter.toList(m.systems.sections.mounts))).toBe('/en/guide/explore?list=mounts');
 	});
@@ -211,11 +211,11 @@ describe('G12 social and emotes', () => {
 
 describe('G13 controls and settings', () => {
 	it('finds tutorials by what the game is played with, and has no field for a name they do not have', async () => {
-		expect(await entries('/en/guide/help?kind=input:touch')).toEqual([m.guidance.tutorialNamed('Tilt the stick to walk.', '801')]);
-		expect(await entries('/en/guide/help?kind=input:default')).toEqual([m.guidance.tutorialNamed('Rest when you are tired.', '802')]);
-		const page = await openMain('/en/guide/help');
+		expect(await entries('/en/guide/help?list=tutorials&kind=input:touch')).toEqual([m.guidance.tutorialNamed('Tilt the stick to walk.', '801')]);
+		expect(await entries('/en/guide/help?list=tutorials&kind=input:default')).toEqual([m.guidance.tutorialNamed('Rest when you are tired.', '802')]);
+		const page = await openMain('/en/guide/help?list=tutorials');
 		expect(elements(page, 'input').filter((i) => i.attributes.name === 'q')).toEqual([]);
-		expect(words(await openMain('/en/guide/help?q=walk'))).toContain(m.search.ignored);
+		expect(words(await openMain('/en/guide/help?list=tutorials&q=walk'))).toContain(m.search.ignored);
 	});
 	it('G13-T: without a known device no button is claimed', async () => {
 		for (const locale of ['en', 'ja'] as const) {
@@ -262,7 +262,7 @@ describe('the narrowed lists', () => {
 			texts: [...world.texts, ...names('landmark', Object.fromEntries(ids.map((id) => [id, `Bay ${id}`])))]
 		};
 		const seen = [];
-		for (const page of [1, 2, 3]) seen.push(...(await entries(`/en/guide/explore?q=bay&page=${page}`, many)).filter((n) => n.startsWith('Bay')));
+		for (const page of [1, 2, 3]) seen.push(...(await entries(`/en/guide/explore?list=landmarks&q=bay&page=${page}`, many)).filter((n) => n.startsWith('Bay')));
 		expect(seen).toHaveLength(120);
 		expect(new Set(seen).size).toBe(120);
 	});

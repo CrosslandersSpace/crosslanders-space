@@ -133,9 +133,9 @@ const ADDRESSES = [
 			'/guide/guild?list=offerings&kind=recipient_kind:npc',
 			'/guide/activities?list=tournaments&by=reward&q=a',
 			'/guide/activities?list=events&kind=event_part:rules',
-			'/guide/explore?q=a',
+			'/guide/explore?list=landmarks&q=a',
 			'/guide/social?kind=method:level_unlock',
-			'/guide/help?kind=input:touch&q=a',
+			'/guide/help?list=tutorials&kind=input:touch&q=a',
 			`/guide/crafting/7?from=${encodeURIComponent('guide/crafting?q=a')}`,
 			'/items?q=a&method=craft',
 			'/items?dye=stated&order=name',
@@ -170,7 +170,7 @@ const ADDRESSES = [
 			'/search?q=a',
 			'/search?q=lantren',
 			'/items?q=lantren&method=craft',
-			'/guide/explore?q=nothing-has-this-name',
+			'/guide/explore?list=landmarks&q=nothing-has-this-name',
 			`/search?q=${'x'.repeat(101)}`,
 			'/guide/people/999999'
 		].map((path) => `/${locale}${path}`)
@@ -397,8 +397,8 @@ it('pages load no script but those for the island, for the records of the reader
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
 		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its places until a place is opened. Questions about a thing bring their titles when one comes to them. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, and the people beside a person can be found by name.
-		const own = /(RecordScript|CollectionScreen|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|DialogueScript|QuestionsAbout|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'CollectionScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
+		const own = /(RecordScript|CollectionScreen|GameScreen|GameTabs|ListScreen|MerchantScreen|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|DialogueScript|QuestionsAbout|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'CollectionScreen' || own[1] === 'PeopleScreen' || own[1] === 'ListScreen' || own[1] === 'MerchantScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

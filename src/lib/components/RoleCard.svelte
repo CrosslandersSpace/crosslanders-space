@@ -5,18 +5,20 @@
 	import { SEEN } from '../contracts/seen.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { roleArgs } from '../gaps.ts';
+	import { pictures } from '../pictured.ts';
 	import { seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
+	import Mention from './Mention.svelte';
 	import RecordText from './RecordText.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
-	import TargetLink from './TargetLink.svelte';
 
 	/** `said`: what the list has explained above its cards. */
 	let { role, said = [], page }: { role: WebGuildRole; said?: Sureness[]; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const named = $derived(role.role.value);
+	const pictureOf = pictures();
 	const args = $derived(roleArgs(role));
 </script>
 
@@ -30,12 +32,39 @@
 	{/if}
 	{#if role.limits}
 		<p class="part">{m.roleLimits}</p>
-		<ul>{#each ROLE_LIMITS as limit (limit)}<li>{m.roleLimit[limit]}: <Digits text={String(role.limits[limit])} {page} /></li>{/each}</ul>
+		<ul class="limits">{#each ROLE_LIMITS as limit (limit)}<li>{m.roleLimit[limit]}: <b><Digits text={String(role.limits[limit])} {page} /></b></li>{/each}</ul>
 	{:else if role.limits === null}<p class="unknown">{m.roleLimitsNotRead}</p>{/if}
 	<SeenAnswers facts={seenOf(role, SEEN.guild_role)} {page} />
 	{#if role.items}
 		<p class="part">{page.m.recorded.roleItems}</p>
-		<ul class="links">{#each role.items.value?.items ?? [] as target, i (i)}<li><TargetLink {target} {page} /></li>{/each}</ul>
+		<p class="things">{#each role.items.value?.items ?? [] as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}</p>
 		<ClaimState block claim={role.items} {said} {page} />
 	{:else if role.items === null}<p class="unknown">{page.m.nothingAbout(page.m.recorded.roleItems)}</p>{/if}
 </section>
+
+<style>
+	.limits {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+		margin: 0.25rem 0 0.5rem;
+		padding: 0;
+		list-style-type: '';
+	}
+	.limits li {
+		margin: 0;
+		padding: 0.3rem 0.9rem;
+		border-radius: 1rem;
+		background: var(--button);
+	}
+	.things {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+		position: relative;
+	}
+	/* The name stands above the row from its beginning. */
+	.things > :global(a) {
+		position: static;
+	}
+</style>

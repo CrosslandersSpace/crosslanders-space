@@ -191,7 +191,7 @@ async function bringFirst(): Promise<void> {
 		if (panes.length === 0) return;
 		// The list has the title of this page.
 		panes.forEach(lowerTitles);
-		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] .results a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
+		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] :is(.results, [data-tiles]) a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
 		room.replaceWith(...panes);
 		bringScripts(page);
 		say('screen-in', panes);

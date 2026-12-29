@@ -1,4 +1,4 @@
-import { NAMED_AS, type NamedItem, type Objective, type ObjectiveNumber, type ObjectiveThing, type Quantity, type Slot, type Target, type WebShop } from './contracts/web.ts';
+import { NAMED_AS, type EntityRef, type NamedItem, type Objective, type ObjectiveNumber, type ObjectiveThing, type Quantity, type Slot, type Target, type WebShop } from './contracts/web.ts';
 import type { Messages } from './messages.ts';
 import type { PageContext } from './page-context.ts';
 
@@ -62,13 +62,14 @@ export function countSame<T>(all: T[]): { one: T; count: number }[] {
 	return [...Map.groupBy(all, (one) => JSON.stringify(one)).values()].map((same) => ({ one: same[0]!, count: same.length }));
 }
 
-/** Shops of unknown merchants that have one name and offer exactly the same, as one with the places of all of them. The order stays. */
-export function joinShops<Shop extends WebShop & { position: number }>(shops: Shop[]): { shop: Shop; places: number[] }[] {
+/** Shops that a reader cannot tell apart, as one with the places of all of them: the same name, or a merchant who is not known, and exactly the same offers. The order stays. */
+export function joinShops<Shop extends WebShop & { position: number }>(shops: Shop[], nameOf: (ref: EntityRef) => string | null = () => null): { shop: Shop; places: number[] }[] {
 	const cards = Map.groupBy(shops, (shop) => {
 		const { position, merchant, name, currencies, stock } = shop;
 		// `option` only numbers the offers of the whole release.
 		const offers = stock.map(({ target, quantity, costs }) => [target, quantity, costs]);
-		return merchant.state === 'resolved' ? String(position) : JSON.stringify([merchant.state, name, currencies, offers]);
+		const who = merchant.state === 'resolved' ? nameOf(merchant.ref) : null;
+		return merchant.state === 'resolved' && who === null ? String(position) : JSON.stringify([merchant.state, who, name, currencies, offers]);
 	});
 	return [...cards.values()].map((same) => ({ shop: same[0]!, places: same.map((s) => s.position) }));
 }

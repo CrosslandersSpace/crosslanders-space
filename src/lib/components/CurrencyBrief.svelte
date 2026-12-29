@@ -6,6 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { CurrencyBrief, CurrencyGroup, CurrencyRow } from '../server/read-model/currency.ts';
+	import Aside from './Aside.svelte';
 	import Digits from './Digits.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -51,7 +52,7 @@
 {/snippet}
 
 <h2 id="currency-ways">{m.acquisition}</h2>
-{#if brief.ways.length + brief.uses.length > 0}<p class="note">{words.some(SHOWN)}</p>{/if}
+{#if brief.ways.length + brief.uses.length > 0}<Aside words={words.some(SHOWN)} />{/if}
 {#each brief.ways as group (group.key)}
 	<section>
 		{@render entries(group, m.method[group.kind], m.item.gets)}

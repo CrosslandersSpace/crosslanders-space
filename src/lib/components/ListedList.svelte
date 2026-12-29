@@ -4,6 +4,7 @@
 	import type { LabelRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ListedSection } from '../server/read-model/systems.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -52,9 +53,9 @@
 {#snippet text(label: LabelRef)}<GameText word={page.labelOf(label)} {page} />{/snippet}
 {#snippet described(setting: WebSetting)}{#if setting.described}<RecordText of={setting} field="description" {page} />{/if}{/snippet}
 
-<p class="note">{m[NOTES[section]]}</p>
+<Aside words={m[NOTES[section]]} />
 {#each counts as claim (claim.state)}<Legend titles={[section === 'bounties' ? m.goal : m.contribution]} {claim} {page} />{/each}
-{#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
+{#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#each goals as record (record.id)}
 	<section class="card">
 		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>

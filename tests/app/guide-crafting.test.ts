@@ -9,7 +9,7 @@ const reader = readerOf(world);
 const open = async (address: string) => (await openPage(address, reader)).body;
 const main = (body: Element) => elements(body, 'main')[0]!;
 /** The titles of the recipes of a list. */
-const listed = (body: Element) => elements(main(body), 'section').map((s) => textOf(elements(s, 'h2')[0]!));
+const listed = (body: Element) => elements(main(body), 'section').filter((s) => !('data-pane' in s.attributes)).map((s) => textOf(elements(s, 'h2')[0]!));
 const hrefs = (body: Element) => elements(main(body), 'a').map((a) => a.attributes.href!);
 const follow = (body: Element, words: string) => {
 	const link = elements(main(body), 'a').find((a) => textOf(a).includes(words));

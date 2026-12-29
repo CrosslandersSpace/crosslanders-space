@@ -14,8 +14,10 @@
 	 * The form that narrows a list: a plain form, so it works without scripts and its result is an address.
 	 * `list`: the part of the view that is open, which stays open. `open`: the word in the field for the name, which then is in sight, and only the other choices are folded.
 	 */
-	let { filter, list, here, open = '', page }: { filter: Filter; list: string | null; here: string; open?: string; page: PageContext } = $props();
+	let { filter, list, here, open: asked = '', page }: { filter: Filter; list: string | null; here: string; open?: string; page: PageContext } = $props();
 	const m = $derived(page.m);
+	/** Nothing to type where the things have no name. */
+	const open = $derived(WAYS[filter.list].length > 0 ? asked : '');
 	const f = $derived(m.filter);
 	const now = $derived<FilterConditions>({ text: filter.text, way: filter.way, marks: filter.chosen.map((k) => k.key) });
 	const hrefWith = (change: Partial<FilterConditions>) => here + filterQuery(list, { ...now, ...change });

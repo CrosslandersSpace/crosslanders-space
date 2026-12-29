@@ -15,6 +15,7 @@ import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
 import { personEn, personJa } from './messages-person.ts';
+import { placesEn, placesJa } from './messages-places.ts';
 import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
@@ -83,6 +84,7 @@ const en = {
 	item: itemEn,
 	about: aboutEn,
 	screen: screenEn,
+	places: placesEn,
 	person: personEn,
 	seen: seenEn,
 	people: peopleEn,
@@ -320,7 +322,6 @@ const en = {
 		quality: 'Quality',
 		players: 'Players, oneself included'
 	},
-	withoutPage: 'names a thing that has no page on this site',
 	oneOf: 'One of',
 	photoSubject: (n: number) => `Photo subject ${n}`,
 	unitUnknown: 'unit not confirmed',
@@ -491,6 +492,7 @@ const ja: Messages = {
 	item: itemJa,
 	about: aboutJa,
 	screen: screenJa,
+	places: placesJa,
 	person: personJa,
 	seen: seenJa,
 	people: peopleJa,
@@ -709,7 +711,6 @@ const ja: Messages = {
 		quality: '品質',
 		players: 'プレイヤーの人数 (自分を含む)'
 	},
-	withoutPage: 'このサイトにページがないものが指定されています',
 	oneOf: 'いずれか',
 	photoSubject: (n) => `被写体${n}`,
 	unitUnknown: '単位は未確認',

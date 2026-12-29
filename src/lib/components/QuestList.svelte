@@ -5,6 +5,7 @@
 	import { ALL_QUESTS, LINK_CHOICES, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { QuestListContent } from '../server/read-model/quest-list.ts';
+	import Aside from './Aside.svelte';
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
@@ -147,7 +148,7 @@
 			<li><a href={without({ text: '', way: ALL_QUESTS.way })}>{m.search.remove}: {wayWord(conditions.way)} – {conditions.text}</a></li>
 		{/if}
 	</ul>
-	{#each notes as note (note)}<p class="note">{note}</p>{/each}
+	{#each notes as note (note)}<Aside words={note} />{/each}
 {/if}
 
 <h2 id="found">{m.search.results}: <Digits text={m.search.count(content.total)} {page} /></h2>
@@ -163,8 +164,8 @@
 	<p>{m.search.nothing}</p>
 	<NearNames names={content.near} hrefOf={(text) => here + questQuery({ ...ALL_QUESTS, text, way: conditions.way }) + '#found'} {page} />
 {:else}
-	<p class="note">{m.questMap.inOrder}</p>
-	{#if openGivers}<p class="note">{m.questMap.noGiver}</p>{/if}
+	<Aside words={m.questMap.inOrder} />
+	{#if openGivers}<Aside words={m.questMap.noGiver} />{/if}
 	<ul class="results">
 		{#each rows as row (row.ref.id)}
 			<li>
@@ -179,8 +180,8 @@
 		{/each}
 	</ul>
 {/if}
-{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
-{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
-{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
+{#if content.unnamed > 0}<Aside words={m.unnamed(content.unnamed)} />{/if}
+{#if content.notShown > 0}<Aside words={m.notShown.names(content.notShown)} />{/if}
+{#if content.withheld > 0}<Aside words={m.notListed(content.withheld)} />{/if}
 {#if any}<p class="links"><a href={here}>{m.search.clear}</a></p>{/if}
 <PageLinks paging={content.paging} label={m.search.results} hrefOf={(n) => here + questQuery(conditions, n) + '#found'} {m} />

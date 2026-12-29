@@ -72,14 +72,13 @@ describe('R01 what is made with an item stands once', () => {
 });
 
 describe('R02 merchants', () => {
-	it('with a name come first over all pages, and everything leads to the right page', async () => {
-		const pages = await Promise.all(['', '?page=2'].map((q) => open(`/en/guide/economy${q}`)));
-		const titles = pages.map((p) => elements(p, 'h2').filter((h) => h.attributes.id?.startsWith('shop-')).map((h) => h.attributes.id));
+	it('with a name come first, and everything leads to the right one', async () => {
+		const titles = elements(await open('/en/guide/economy'), 'span').flatMap((h) => (h.attributes.id?.startsWith('shop-') ? [h.attributes.id] : []));
 		// 304 has no name in any language, so it stands with the others without one, in the order of the export.
-		expect(titles).toEqual([['shop-2', 'shop-4'], ['shop-0', 'shop-1', 'shop-3']]);
-		const own = hrefs(await open('/en/guide/people/304')).filter((h) => h.includes('#shop-'));
-		expect(own).toEqual(['/en/guide/economy?page=2#shop-1']);
-		expect(hrefs(await open('/en/guide/people/301')).filter((h) => h.includes('#shop-'))).toEqual(['/en/guide/economy#shop-4']);
+		expect(titles).toEqual(['shop-2', 'shop-4', 'shop-0', 'shop-1', 'shop-3']);
+		const own = hrefs(await open('/en/guide/people/304')).filter((h) => h.includes('?shop='));
+		expect(own).toEqual(['/en/guide/economy?shop=1']);
+		expect(hrefs(await open('/en/guide/people/301')).filter((h) => h.includes('?shop='))).toEqual(['/en/guide/economy?shop=4']);
 	});
 });
 
@@ -168,11 +167,12 @@ describe('an item that an objective names beside its target', () => {
 		expect(first).toContain(`${m.namedAs.handed_out}: Odd box / Net (${m.meetsCondition})`);
 		// What it is done with is what it is about.
 		for (const words of [m.systems.aimUnknown, m.objectiveNothingMark]) expect(first).not.toContain(words);
-		expect(second).toContain(`${m.namedAs.counterpart}: ${m.withoutPage}`);
+		// A line that says only that something is not known is of no use.
+		expect(second).not.toContain(m.namedAs.counterpart);
 		expect(second).toContain(`${m.namedAs.handed_out}: Fish tray`);
 		expect(third).toContain(`${m.target}: Olda`);
 		// Nobody learns that something is not published.
-		expect(third).toContain(`${m.namedAs.handed_out}: ${m.withoutPage}`);
+		expect(third).not.toContain(m.namedAs.handed_out);
 		// Named once already, as what is used.
 		expect(fourth).toContain(`${m.valueSlot.item}: Slow nod`);
 		expect(fourth).not.toContain(m.namedAs.counterpart);

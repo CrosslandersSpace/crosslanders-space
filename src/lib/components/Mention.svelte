@@ -10,9 +10,10 @@
 	/**
 	 * A thing beside the one that a screen is about: its picture and how many. The name comes with the mouse or the focus, and
 	 * the script opens a small card with the ways to it. Without a picture the name stands there in words; without a script it is a link.
+	 * `to`: where it leads instead, on the same screen; then it opens no card. `current`: it is what the screen shows.
 	 * `inline`: inside a sentence, where the name is one of its words and the picture stands small before it.
 	 */
-	let { target, amount = '', picture, inline = false, page }: { target: Target; amount?: string; picture?: Picture | undefined; inline?: boolean; page: PageContext } = $props();
+	let { target, amount = '', picture, inline = false, to, current = false, page }: { target: Target; amount?: string; picture?: Picture | undefined; inline?: boolean; to?: string; current?: boolean; page: PageContext } = $props();
 	const item = $derived(target.state === 'resolved' && target.ref.type === 'item' ? target.ref : null);
 	const word = $derived(item && page.wordOf(item));
 	const href = $derived(item && page.pathOf(item));
@@ -22,7 +23,7 @@
 {#if item && word && href && inline}
 	<a class="inline" {href} data-mention="/{page.locale}/card/{item.id}">{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{/if}<WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
 {:else if item && word && href}
-	<a class={['mention', { pictured: picture }]} {href} data-mention="/{page.locale}/card/{item.id}">
+	<a class={['mention', { pictured: picture }]} href={to ?? href} data-mention={to ? undefined : `/${page.locale}/card/${item.id}`} aria-current={current ? 'page' : undefined}>
 		{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{/if}
 		<span class="name"><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span>
 		{#if amount}<b><Digits text={amount} {page} /></b>{/if}
@@ -51,7 +52,7 @@
 	.mention:not(.pictured) {
 		background: var(--button);
 	}
-	.mention:is(:hover, :focus-visible) {
+	.mention:is(:hover, :focus-visible, [aria-current]) {
 		background: var(--chosen);
 	}
 	img {

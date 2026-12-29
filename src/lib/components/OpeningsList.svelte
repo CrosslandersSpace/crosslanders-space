@@ -2,6 +2,7 @@
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { OpenedFeature, OpeningsContent } from '../server/read-model/openings.ts';
+	import Aside from './Aside.svelte';
 	import FeatureFacts from './FeatureFacts.svelte';
 	import FeatureName from './FeatureName.svelte';
 	import Openers from './Openers.svelte';
@@ -58,7 +59,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <p class="links"><a href={here}>{page.m.questMap.list}</a></p>
-<p class="note">{m.note}</p>
+<Aside words={m.note} />
 <PageParts
 	parts={[
 		['features', m.features, features.length > 0],
@@ -70,7 +71,7 @@
 />
 {#if features.length > 0}
 	<h2 id="features">{m.features} ({features.length})</h2>
-	{#if hasNumbers}<p class="note">{m.partNote}</p>{/if}
+	{#if hasNumbers}<Aside words={m.partNote} />{/if}
 	{#each named as all, i (i)}{@render card(all)}{/each}
 	{#if nameless.length > 0}
 		<details>

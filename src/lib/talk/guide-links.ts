@@ -14,7 +14,7 @@ const PAGES: Record<string, Page[]> = {
 	fashion: [{ view: 'I04V', query: '?for=outfit', words: (m) => m.fashion.enter }, { view: 'I01V', query: '?type=clothes', words: (m) => m.item.kinds.clothes }, { view: 'I01V', query: '?type=dye', words: (m) => m.item.kinds.dye }],
 	money: [{ view: 'G06', section: 'currencies' }, { view: 'G06', section: 'sales' }, { view: 'G06' }],
 	wilds: [{ view: 'G11', section: 'landmarks' }, { view: 'G10', section: 'tournaments' }, { view: 'G13', section: 'controls' }],
-	together: [{ view: 'G12', section: 'chat_expressions' }, { view: 'G12', section: 'emotes' }, { view: 'G10', section: 'bounties' }],
+	together: [{ view: 'G12', section: 'emotes' }, { view: 'G10', section: 'bounties' }],
 	renewal: [{ view: 'G04' }],
 	stuck: [{ view: 'C01' }, { view: 'G02' }]
 };

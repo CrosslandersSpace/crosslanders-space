@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { namedLines, nothingProven, numberText, objectiveLines, type ObjectiveLine } from '../display.ts';
-	import type { Objective } from '../contracts/web.ts';
+	import type { Objective, Target } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -23,19 +23,24 @@
 	const required = $derived(
 		objective.required && !(objective.quantity?.state === 'given' && objective.quantity.value === objective.required.value) ? objective.required : null
 	);
+	/** Nobody can use a line that only says that something is not known. */
+	const isKnown = (target: Target) => target.state === 'resolved' || target.state === 'not_shown';
+	const says = (line: ObjectiveLine) => 'number' in line || line.things.some((t) => t.slot !== 'object');
+	const named = $derived(namedLines(objective).filter(({ items }) => items.some((i) => isKnown(i.target))));
 	/** That the files state no number for a thing is said behind the number that the client takes. */
-	const groups = $derived(
+	const all = $derived(
 		objectiveLines(
 			required?.basis === 'client' && (objective.numbers ?? []).every((n) => n.slot !== 'quantity' || n.quantity.state !== 'given')
 				? { ...objective, numbers: (objective.numbers ?? []).filter((n) => n.slot !== 'quantity') }
 				: objective
 		)
 	);
+	const groups = $derived(all.map((g) => ({ ...g, lines: g.lines.filter(says) })).filter((g) => g.lines.length > 0));
 </script>
 
 {#each groups as { subject, lines } (subject)}
 	<!-- A single subject needs no number. -->
-	{#if subject !== null && groups.length > 1}
+	{#if subject !== null && all.length > 1}
 		{#if listed}<p class="part">{m.photoSubject(subject + 1)}</p>{:else}<h4>{m.photoSubject(subject + 1)}</h4>{/if}
 	{/if}
 	{#each lines as line, i (i)}
@@ -45,7 +50,7 @@
 				<Digits text={numberText(line.number, m)} {page} />
 			{:else}
 				{#each line.things as thing, k (k)}
-					{k > 0 ? ' / ' : ''}{#if 'label' in thing}<GameText word={page.labelOf(thing.label)} {page} />{:else if thing.slot === 'object'}<span class="unknown">{m.withoutPage}</span>{:else}<TargetLink
+					{k > 0 ? ' / ' : ''}{#if 'label' in thing}<GameText word={page.labelOf(thing.label)} {page} />{:else if thing.slot === 'object'}<span class="unknown">{m.gap.unknown}</span>{:else}<TargetLink
 							target={thing.target}
 							{page}
 						/>{/if}
@@ -54,11 +59,11 @@
 		</p>
 	{/each}
 {/each}
-{#each namedLines(objective) as { as, items } (as)}
+{#each named as { as, items } (as)}
 	<p>
 		{m.namedAs[as]}:
 		{#each items as { target, listed: byTags }, i (i)}
-			{i > 0 ? ' / ' : ''}{#if target.state === 'resolved' || target.state === 'not_shown'}<TargetLink {target} {page} />{:else}<span class="unknown">{m.withoutPage}</span>{/if}
+			{i > 0 ? ' / ' : ''}{#if isKnown(target)}<TargetLink {target} {page} />{:else}<span class="unknown">{m.gap.unknown}</span>{/if}
 			{#if byTags}({m.meetsCondition}){/if}
 		{/each}
 	</p>

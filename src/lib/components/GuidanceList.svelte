@@ -3,6 +3,7 @@
 	import { hasGaps, textsShown } from '../gaps.ts';
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
@@ -28,16 +29,16 @@
 	});
 </script>
 
-{#if type}<p class="note">{records.some((r) => r.type === 'landmark' && r.found) ? page.m.recorded.landmarks : m[`${type}s`]}</p>{/if}
+{#if type}<Aside words={records.some((r) => r.type === 'landmark' && r.found) ? page.m.recorded.landmarks : m[`${type}s`]} />{/if}
 {#if type === 'tutorial'}
-	<p class="note">{m.untitled}</p>
-	<p class="note">{m.button}</p>
+	<Aside words={m.untitled} />
+	<Aside words={m.button} />
 	{#if texts}<Legend titles={[m.texts]} claim={texts} {page} />{/if}
 {/if}
-{#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<p class="note">{page.m.systems.template}</p>{/if}
+{#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<Aside words={page.m.systems.template} />{/if}
 {#each entry as claim (claim.state)}<Legend titles={[m.entry]} {claim} {page} />{/each}
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
-{#if tournaments.some((r) => r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
+{#if tournaments.some((r) => r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#if type === 'landmark'}
 	<ul class="links">
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}

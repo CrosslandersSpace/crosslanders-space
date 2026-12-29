@@ -308,11 +308,11 @@ describe('on the page', () => {
 		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		const own = { ...offering!, recipients };
 		const offerings = [{ ref: { type: 'item' as const, id: '101' }, variants: [offeringRow(own)] }];
-		for (const { text } of [
-			await words('OfferingFacts', { offering: own, page }),
-			await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page })
-		])
-			for (const said of [m.statedFor.friend(6), m.minLevel(4), m.reason.stated_level_differs_from_setting]) expect(text).toContain(said);
+		const alone = (await words('OfferingFacts', { offering: own, page })).text;
+		const list = (await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page })).text;
+		for (const said of [m.statedFor.friend(6), m.minLevel(4)]) for (const text of [alone, list]) expect(text).toContain(said);
+		// Which one holds is a matter of the page of the thing.
+		expect(alone).toContain(m.reason.stated_level_differs_from_setting);
 	});
 
 	it('an offering to nobody that is stated has no count of 0', async () => {
@@ -321,8 +321,7 @@ describe('on the page', () => {
 		const offerings = [{ ref: { type: 'item' as const, id: '101' }, variants: [{ ...offeringRow(offering!), recipients: none }] }];
 		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		const { text } = await words('SectionList', { content: { kind: 'section', section: 'offerings', offerings, paging: { page: 1, pages: 1 } }, page });
-		expect(text).toContain(m.recipientKinds.player);
-		expect(text).toContain(m.reason.no_recipient_in_config);
+		expect(text).toContain(MESSAGES.en.places.guild.players);
 		expect(text).not.toContain(m.recipientCount(0));
 	});
 
@@ -395,7 +394,8 @@ describe('on the page', () => {
 		expect(html).not.toMatch(/<h4/);
 		// The title of the list, and the names of cards; long lists of short rows have the first alone.
 		const cards = list === 'buildings' || list === 'houses';
-		expect(html.match(/<h\d/g)).toHaveLength(cards ? rows.length + 1 : 1);
+		// Offerings stand in groups by whom they are for.
+		if (list !== 'offerings') expect(html.match(/<h\d/g)).toHaveLength(cards ? rows.length + 1 : 1);
 		const levels = [...html.matchAll(/<h(\d)/g)].map((h) => Number(h[1]));
 		// The page itself has the first level.
 		levels.reduce((above, level) => (expect(level).toBeLessThanOrEqual(above + 1), level), 1);
@@ -422,7 +422,7 @@ describe('on the page', () => {
 		const { sections } = await read('G07');
 		const page = contextOf({ texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		const { html } = await words('Sections', { sections, selected: 'harvest', view: 'G07', here: '/en/guide/crafting', page });
-		expect(html).toMatch(/<nav aria-label="[^"]+">/);
+		expect(html).toMatch(/<nav aria-label="[^"]+"/);
 		expect(html).toContain('href="/en/guide/crafting"');
 		expect(html.match(/aria-current="page"/g)).toHaveLength(1);
 		expect(html).toMatch(/href="\/en\/guide\/crafting\?list=harvest" aria-current="page"/);

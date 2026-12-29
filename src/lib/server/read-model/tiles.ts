@@ -1,7 +1,8 @@
 import { RARITIES } from '../../contracts/assets.ts';
 import { languagesFor } from '../../contracts/locales.ts';
-import type { Acquisition, EntityRef, LabelRef, Quantity, Slot, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
+import type { Acquisition, EntityRef, LabelRef, Quantity, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
 import { isStandIn } from '../../item-facts.ts';
+import { costsOf, type Cost } from '../../prices.ts';
 import type { ShopKey } from '../../search-address.ts';
 import { takesDye } from './search.ts';
 
@@ -10,7 +11,6 @@ export type TileRow = { id: string; dyed: boolean; classes: { kind: 'rarity' | '
 /** `grades`: the English names of the labels of rarity. `merchants`: who sells, with the name that an English reader sees. */
 export type TileRows = { items: TileRow[]; grades: { label: number; text: string }[]; merchants: { ref: EntityRef; name: string | null }[] };
 
-type Cost = { target: Extract<Target, { state: 'resolved' }>; amount: number };
 /**
  * What one offer asks for. `costs` empty: only for something that one chooses, or that meets a condition, so no amount can stand
  * on a tile. `others`: other offers ask for something else.
@@ -40,11 +40,6 @@ export type Tiles = {
 };
 
 const keyOf = ({ type, id }: EntityRef) => `${type}.${id}` as ShopKey;
-/** null: something is asked for that one chooses, or that meets a condition. */
-export const costsOf = (costs: Slot[] | null): Cost[] | null => {
-	const plain = (costs ?? []).flatMap((c) => (c.kind === 'target' && c.target.state === 'resolved' && c.quantity.state === 'given' ? [{ target: c.target, amount: c.quantity.value }] : []));
-	return costs !== null && costs.length > 0 && plain.length === costs.length ? plain : null;
-};
 const byNumber = (a: string, b: string) => Number(a) - Number(b);
 
 export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebProjection, 'labels' | 'texts'>): TileRows {
