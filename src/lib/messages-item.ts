@@ -28,7 +28,8 @@ export const itemEn = {
 	/** The choices above the tiles. */
 	bag: {
 		search: 'Search by name',
-		all: 'All'
+		all: 'All',
+		close: 'Close'
 	},
 	/** Ways that are not listed. */
 	testWays: (n: number) => `The game files have ${n === 1 ? 'one more way' : `${n} more ways`} to get it in tables whose names look like tests of the developers. ${n === 1 ? 'It is' : 'They are'} not listed, and whether ${n === 1 ? 'it exists' : 'they exist'} in the game is not confirmed.`,
@@ -111,7 +112,8 @@ export const itemJa: typeof itemEn = {
 	},
 	bag: {
 		search: '名前でさがす',
-		all: 'すべて'
+		all: 'すべて',
+		close: '閉じる'
 	},
 	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
 	limitTitle: '上限',
