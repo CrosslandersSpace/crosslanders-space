@@ -147,7 +147,8 @@ export function projectSystems(
 			}
 			for (const w of gain?.ways ?? []) {
 				if (w.relation === 'level_opens' && (w.target_kind !== 'progression' || !w.level)) throw new Rejected('value_contradicts_its_state', at);
-				if (w.relation === 'available_from_the_start' && (w.target_kind !== 'none' || w.level !== null || w.quantity !== null)) throw new Rejected('value_contradicts_its_state', at);
+				if ((w.target_kind === null) !== (w.relation === 'available_from_the_start')) throw new Rejected('value_contradicts_its_state', at);
+				if (w.relation === 'available_from_the_start' && (w.target_id !== null || w.reference_state !== null || w.level !== null || w.quantity !== null)) throw new Rejected('value_contradicts_its_state', at);
 			}
 			return {
 				settings: config_items,
@@ -166,8 +167,8 @@ export function projectSystems(
 										: w.relation === 'gate_asks_for_the_level' || w.relation === 'level_opens'
 										? ('level_unlock' as const)
 										: (w.relation.slice('acquire_'.length) as AcquisitionMethod),
-								viaKind: w.target_kind === 'none' ? ('not_given' as const) : w.target_kind,
-								via: target(w.reference_state, w.target_id, at, ...(VIA_TYPE[w.target_kind] ?? [])),
+								viaKind: w.target_kind ?? ('not_given' as const),
+								via: target(w.reference_state, w.target_id, at, ...((w.target_kind && VIA_TYPE[w.target_kind]) ?? [])),
 								quantity: w.quantity === null ? { state: 'not_given' } : { state: 'given', value: w.quantity },
 								level: w.level
 							}))
