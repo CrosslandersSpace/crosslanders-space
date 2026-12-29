@@ -33,19 +33,19 @@ const backOf = (main: Element, title: string, m = MESSAGES.en) =>
 
 describe('the ways over several pages', () => {
 	it('F01: from the start page over the guide to a quest, to what it needs and how that is made, and back to the list as it was', async () => {
-		const [, guide, place, quest] = await walk('/en', sampleReader, ['/en/guide/start', /\?place=/, /\/guide\/quests\/\d+/]);
-		expect(guide!.address).toBe('/en/guide/start');
+		const [, places, place, quest] = await walk('/en', sampleReader, [/^\/en\/guide\/start\?show=places/, /\?place=/, /\/guide\/quests\/\d+/]);
+		expect(places!.address).toBe('/en/guide/start?show=places');
 		// The list, limited; then a quest of it that names a thing.
 		const list = '/en/guide/quests?linked=quest';
 		const pages = await walk(list, sampleReader, ['/en/guide/quests/5', '/en/items/1', '/en/guide/crafting/7']);
 		expect(backOf(pages[1]!.main, 'Quests')).toContain(list);
 		// No quest and no guide asks how far the reader is.
 		for (const { main } of [place!, quest!, pages[1]!])
-			expect(elements(main, 'input', 'textarea').filter((e) => e.attributes.type !== 'hidden')).toEqual([]);
+			expect(elements(main, 'input', 'textarea').filter((e) => !['hidden', 'search'].includes(e.attributes.type!))).toEqual([]);
 	});
 	it('F02: from the search to an item, to who likes it, to what a level gives and to the quest, and back again', async () => {
 		const pages = await walk('/en/items?q=lamp', own, ['/en/items/103', '/en/guide/people/301', '/en/items/104']);
-		expect(backOf(pages[1]!.main, 'Item catalog')).toContain('/en/items?q=lamp');
+		expect(elements(pages[1]!.main, 'a').find((a) => textOf(a) === MESSAGES.en.screen.toList)?.attributes.href).toBe('/en/items?q=lamp');
 		const [person] = await walk('/en/guide/people/301', own, ['/en/guide/quests/501']);
 		// What is not known about the points is still there at the end of the way.
 		expect(textOf(person!.main)).toContain(`Points: ${MESSAGES.en.gap.unknown}`);
@@ -53,7 +53,7 @@ describe('the ways over several pages', () => {
 	});
 	it('F03: from the merchants over a currency to what it buys and how that is made', async () => {
 		const pages = await walk('/en/guide/economy', own, ['/en/items/108', '/en/items/103', '/en/guide/crafting/201', '/en/items/101']);
-		expect(textOf(pages[2]!.main)).toContain('×30');
+		expect(textOf(pages[2]!.main)).toContain('Tin coin 30');
 	});
 	it('F07: from the news to the activities and a reward, without a word that something is running', async () => {
 		const pages = await walk('/en/guide/news', own, ['/en/guide/activities', /\/guide\/activities(\?list=tournaments|\/60\d)/]);

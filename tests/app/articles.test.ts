@@ -33,9 +33,8 @@ const village = (articles: Article[], locale = 'en', reader = sampleReader) =>
 
 describe('the beginner guide', () => {
 	it('has its places in the decided order, and says nothing of those without an article', async () => {
-		const { body } = await openPage('/en/guide/start');
-		const list = elements(body, 'ol').find((l) => l.attributes['aria-labelledby'] === 'places')!;
-		const links = elements(list, 'a').map((a) => a.attributes.href).filter((h) => h?.includes('place='));
+		const { body } = await openPage('/en/guide/start?show=places');
+		const links = elements(body, 'nav').flatMap((n) => elements(n, 'a')).map((a) => a.attributes.href).filter((h) => h?.includes('place='));
 		const written = GUIDE_PLACES.filter((p) => links.includes(`/en/guide/start?place=${p}`));
 		expect(written.length).toBeGreaterThan(0);
 		expect(links).toEqual(written.map((p) => `/en/guide/start?place=${p}`));
@@ -44,9 +43,11 @@ describe('the beginner guide', () => {
 		// Their addresses are there all the same.
 		expect(textOf((await openPage(`/en/guide/start?place=${GUIDE_PLACES.find((p) => !written.includes(p))}`)).body)).toContain(m.none);
 	});
-	it('begins with the summary, and keeps the rest for the page of the place', async () => {
+	it('begins a place with the summary, and tells nothing of it before', async () => {
 		const start = await openPage('/en/guide/start');
-		expect(textOf(start.body)).toContain('This is a sample of an article. You can begin with Invented Seeds.');
+		const told = textOf((await openPage('/en/guide/start?place=village')).body);
+		expect(told).toContain('This is a sample of an article. You can begin with Invented Seeds.');
+		expect(told.indexOf('This is a sample of an article.')).toBeLessThan(told.indexOf('A sample text.'));
 		expect(JSON.stringify(start.data)).not.toContain('A sample text.');
 		expect(textOf((await openPage('/en/guide/start?place=village')).body)).toContain('A sample text.');
 	});
@@ -58,7 +59,7 @@ describe('the beginner guide', () => {
 		const real = await openPage('/en/guide/start', readerOf(sample));
 		expect(textOf(real.body)).not.toContain('sample of an article');
 		expect(textOf(real.body)).not.toContain(m.none);
-		expect(textOf(real.body)).not.toContain(m.choose);
+		expect(elements(real.body, 'a').map((a) => a.attributes.href)).not.toContain('/en/guide/start?show=places');
 		expect(await noArticles.articles('G01')).toEqual([]);
 	});
 	it.each(['en', 'ja'] as const)('leads to lists that are narrowed already, also without an article (%s)', async (locale) => {
@@ -66,11 +67,13 @@ describe('the beginner guide', () => {
 		const release = JSON.stringify(withQuest('5', { questKind: 'campaign' }));
 		expect(release).toContain('"inputs":["gamepad","keyboard"]');
 		const reader = readerOf(JSON.parse(release.replace('"inputs":["gamepad","keyboard"]', '"inputs":["gamepad","keyboard","touch"]')) as WebProjection);
-		const { body } = await openPage(`/${locale}/guide/start`, reader);
+		const { body } = await openPage(`/${locale}/guide/start?show=lists`, reader);
 		const w = MESSAGES[locale].articles.ways;
-		const nav = elements(body, 'nav').find((n) => n.attributes['aria-labelledby'] === 'ways')!;
-		const links = elements(nav, 'a').map((a) => a.attributes.href!);
-		expect(links).toHaveLength(9);
+		const below = elements(body, 'div').find((d) => /\bbelow\b/.test(d.attributes.class ?? ''))!;
+		const listed = elements(below, 'a').map((a) => a.attributes.href!);
+		expect(listed).toHaveLength(15);
+		// The first six are whole lists.
+		const links = listed.slice(6);
 		expect(links.filter((h) => h.endsWith('/quests?opens=all'))).toHaveLength(1);
 		// What it says about the order is no claim about the game.
 		expect(textOf(body)).toContain(w.note);
@@ -430,8 +433,11 @@ describe('the world and the story', () => {
 		}
 	});
 	it('asks how far to go before anything of the story, and says that a step has the ones before it', async () => {
+		// The story is not there before somebody has said how far.
+		const before = textOf((await openPage(at())).body);
+		expect([before.includes(w.howFar), before.includes('The middle of the sample')]).toEqual([true, false]);
 		const text = textOf((await openPage(at('sample-tale-two'))).body);
-		const order = [w.howFar, 'Everybody can read this far.', 'The middle of the sample', 'The end of the sample'].map((part) => text.indexOf(part));
+		const order = ['Everybody can read this far.', 'The middle of the sample', 'The end of the sample'].map((part) => text.indexOf(part));
 		expect(order.every((n, i) => n > (order[i - 1] ?? 0))).toBe(true);
 		expect(text).toContain(w.howFarNote);
 	});
@@ -473,7 +479,8 @@ describe('the world and the story', () => {
 	});
 	it('says what is not confirmed, and that no order comes from the game', async () => {
 		const text = textOf((await openPage(at('sample-tale-one'))).body);
-		expect(text).toContain(`is in it. ${w.unconfirmed}`);
+		expect(text).toContain(`is in it.${MESSAGES.en.talk.maybe}`);
+		expect(text).toContain(w.unconfirmed);
 		expect(text).toContain(w.storyNote);
 		expect(text).toContain(w.orderUnconfirmed);
 		expect(text).toContain(w.worldNote);

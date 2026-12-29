@@ -74,13 +74,12 @@ export const itemEn = {
 	forRecipeOpen: 'A price marked “Recipe” buys the recipe that makes this item, not the item itself.',
 	anyShop: 'A price without a merchant is the one that the game files give for any shop without a price of its own. Whether a shop sells it, and which one, is not confirmed.',
 	shopNotFound: 'For a price without a merchant the shop was not found.',
-	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game client counts ${n}. That one gets as many is not confirmed.`,
+	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game counts ${n}. That one gets as many is not confirmed.`,
 	/** What is needed of this item. */
 	needs: { quest: (amount: string) => `asks for ${amount}`, craft: (amount: string) => `takes ${amount}`, buy: (amount: string) => `costs ${amount}` },
 	/** Above entries that all have it. */
 	allByCondition: 'All entries shown here are listed as meeting a condition.',
 	/** Before their numbers. */
-	sameNamed: (n: number) => `${n} with this name, by their number on this site`,
 	forPieces: (amount: string) => `for ${amount} of it`,
 	merchant: 'Merchant',
 	/** A link behind what is made. */
@@ -152,7 +151,7 @@ export const itemJa: typeof itemEn = {
 	limitDiffers: {
 		observed_value_differs: `${statesJa.conflict}: ゲームデータの数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
 		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`,
-		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、ゲームクライアントから読み取った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
+		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、ゲームの仕組みから読み取った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
 	},
 	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
@@ -162,10 +161,9 @@ export const itemJa: typeof itemEn = {
 	forRecipeOpen: '「レシピ」と付いた価格で買えるのは、このアイテムを作るレシピです。アイテムそのものの価格ではありません。',
 	anyShop: '商人を示していない価格は、独自の価格を持たない店に共通するものとしてゲームデータにある価格です。売っている店があるか、どの店かは未確認です。',
 	shopNotFound: '商人を示していない価格には、店が見つかっていないものがあります。',
-	countedInClient: (n) => `入手数の記載がない場合、ゲームクライアントは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
+	countedInClient: (n) => `入手数の記載がない場合、ゲームは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
 	allByCondition: 'ここに示す項目は、すべて条件に合うものとして掲載しています。',
-	sameNamed: (n) => `同じ名称のもの${n}件(このサイトでの番号)`,
 	forPieces: (amount) => `受け取る数 ${amount}`,
 	merchant: '商人',
 	recipe: 'レシピ',

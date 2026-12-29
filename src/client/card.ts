@@ -1,0 +1,127 @@
+import { bringStyles } from './bring.ts';
+
+/**
+ * The small card of a thing that is mentioned beside another one. It opens over the same screen, so what is chosen there stays.
+ * There is only one: a thing in it changes what it shows, with a way back.
+ */
+const GAP = 8;
+const cards = new Map<string, Promise<HTMLElement>>();
+let box: HTMLElement | null = null;
+/** What the card has shown, the last one now. */
+let steps: string[] = [];
+let from: HTMLElement | null = null;
+let turn = 0;
+
+function read(address: string): Promise<HTMLElement> {
+	const known = cards.get(address);
+	if (known) return known;
+	const asked = (async () => {
+		const answer = await fetch(address, { headers: { accept: 'text/html' } });
+		if (!answer.ok) throw new Error(String(answer.status));
+		const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+		const card = page.querySelector<HTMLElement>('[data-card]');
+		if (!card) throw new Error('no card');
+		await bringStyles(page);
+		return card;
+	})();
+	cards.set(address, asked);
+	asked.catch(() => cards.delete(address));
+	return asked;
+}
+
+const isWide = () => matchMedia('(min-width: 52.01rem)').matches;
+/** Beside what was pressed, and all of it in the window. On a narrow window the style puts it at the lower edge. */
+function place(card: HTMLElement, at: HTMLElement): void {
+	card.style.inset = '';
+	if (!isWide()) return;
+	const [own, mark] = [card.getBoundingClientRect(), at.getBoundingClientRect()];
+	const below = mark.bottom + GAP + own.height <= innerHeight;
+	const top = below ? mark.bottom + GAP : Math.max(GAP, mark.top - GAP - own.height);
+	const left = Math.min(Math.max(GAP, mark.left), innerWidth - own.width - GAP);
+	card.style.inset = `${top}px auto auto ${left}px`;
+}
+
+function open(at: HTMLElement): HTMLElement {
+	const home = at.closest('[data-screen]') ?? document.body;
+	const made = document.createElement('div');
+	made.popover = 'auto';
+	made.dataset.smallCard = '';
+	made.role = 'dialog';
+	made.addEventListener('toggle', (event) => {
+		if (event.newState !== 'closed') return;
+		made.remove();
+		if (box !== made) return;
+		box = null;
+		steps = [];
+		turn++;
+		// Closed by its cross or by Escape: back to where the reader was. A press elsewhere has its own aim.
+		if (document.activeElement === document.body) from?.focus({ preventScroll: true });
+	});
+	home.append(made);
+	return made;
+}
+
+const groups = new WeakMap<Element, string>();
+let count = 0;
+/** The things of a group stand in the page already. */
+function groupAt(mark: HTMLElement): string {
+	const known = groups.get(mark);
+	if (known) return known;
+	const name = `group ${++count}`;
+	groups.set(mark, name);
+	cards.set(name, Promise.resolve(mark.parentElement!.querySelector<HTMLElement>('[data-card]')!));
+	return name;
+}
+
+async function show(address: string, at: HTMLElement | null, whole: string): Promise<void> {
+	const own = ++turn;
+	try {
+		const card = document.importNode(await read(address), true);
+		if (own !== turn) return;
+		if (at) {
+			box?.hidePopover();
+			turn = own;
+			from = at;
+			box = open(at);
+			steps = [];
+		}
+		if (!box) return;
+		if (steps.at(-1) !== address) steps.push(address);
+		card.querySelector<HTMLElement>('[data-card-close]')!.hidden = false;
+		card.querySelector<HTMLElement>('[data-card-back]')!.hidden = steps.length < 2;
+		box.replaceChildren(card);
+		if (at) box.showPopover();
+		if (from) place(box, from);
+		const name = card.querySelector<HTMLElement>('[data-card-name]')!;
+		box.setAttribute('aria-label', name.textContent.trim());
+		name.focus({ preventScroll: true });
+	} catch {
+		if (own === turn) location.assign(whole);
+	}
+}
+
+document.addEventListener(
+	'click',
+	(event) => {
+		const target = event.target as Element;
+		if (box && target.closest('[data-card-close]')) return box.hidePopover();
+		if (box && target.closest('[data-card-back]')) {
+			steps.pop();
+			const before = steps.at(-1);
+			if (before) void show(before, null, location.href);
+			return;
+		}
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		const group = target.closest<HTMLElement>('summary[data-group]');
+		if (group) {
+			event.preventDefault();
+			return void show(groupAt(group), box?.contains(group) ? null : group, location.href);
+		}
+		const link = target.closest<HTMLAnchorElement>('a[data-mention]');
+		if (!link) return;
+		// Before the script of the screen, for which it would be a step to another item.
+		event.preventDefault();
+		void show(link.dataset.mention!, box?.contains(link) ? null : link, link.href);
+	},
+	{ capture: true }
+);

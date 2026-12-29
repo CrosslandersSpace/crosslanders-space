@@ -80,6 +80,10 @@ describe('styles', () => {
 	});
 });
 
+it('no sentence that a script writes names the size of a file', () => {
+	for (const m of [MESSAGES.en, MESSAGES.ja]) expect(JSON.stringify(m)).not.toMatch(/\b[KMG]i?B\b|bytes|バイト/);
+});
+
 /** One of every kind of page, in a language with and one without its own interface. */
 const LISTS: Record<Section, string> = {
 	goods: 'guide/economy',
@@ -140,6 +144,14 @@ const ADDRESSES = [
 			'/guide/world?article=sample-tale',
 			'/guide/world?story=main',
 			'/guide/world?story=3',
+			'/guide/world?story=3&part=0',
+			'/guide/world?ask=crosslands',
+			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
+			...['next', 'path', 'more', 'places', 'open', 'beside', 'waiting', 'lists'].map((show) => `/guide/start?show=${show}`),
+			'/guide/start?ask=storm',
+			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
+			'/community/questions?topic=moving',
+			'/community/questions?q=nothing-has-this-name',
 			'/guide/world?article=sample-tale&step=sample-tale-two',
 			'/guide/quests?map=groups',
 			'/guide/quests?map=83',
@@ -188,6 +200,8 @@ const PATCHY = [
 ].map((path) => `patchy /de/${path}`);
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 const FIELDS = ['input', 'select', 'textarea'];
+/** Sizes of files, parts of a computer, names of files. Nobody who plays needs them. */
+const BUILT = /\d\s?([KMG]i?B|bytes?)\b|\b(client|server|program|webgl|database|sqlite|json|javascript file|bundle file)s?\b|\d\s?(キロ|メガ)?バイト|クライアント|サーバ|プログラム|データベース/i;
 
 describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /de/search?q=a', 'failed /ja', 'failed /', 'refused /de/search?q=a', 'refused /ja/items?q=a'])('the page %s', (address) => {
 	it('has a title, one main heading, and headings in order that are not repeated in lists', async () => {
@@ -202,6 +216,12 @@ describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /d
 			expect(textOf(h)).toMatch(/\p{L}/u);
 			expect(within(h, 'li'), textOf(h)).toBe(false);
 		}
+	});
+	it('says nothing about how the site or the game is built', async () => {
+		const { body } = await open(address);
+		const spoken = elements(body).flatMap((e) => ['alt', 'title', 'aria-label', 'placeholder'].flatMap((name) => e.attributes[name] ?? []));
+		const found = [...textNodes(body).filter(({ parent }) => !within(parent, 'script', 'template', 'noscript')).map(({ text }) => text), ...spoken].flatMap((text) => (BUILT.test(text) ? [text.trim().slice(0, 120)] : []));
+		expect([...new Set(found)]).toEqual([]);
 	});
 	it('has its landmarks, and those of one kind have different names', async () => {
 		const { at, body } = await open(address);
@@ -317,9 +337,13 @@ describe('a list of several pages', () => {
 	it.each(LONG.slice(0, -1))('has named steps and says where the reader is: %s', async (address) => {
 		const { body, title } = await open(address);
 		const paging = elements(body, 'nav').filter((n) => n.attributes.class === 'paging');
-		expect(paging).toHaveLength(1);
-		const here = elements(paging[0]!).filter((e) => e.attributes['aria-current'] === 'page');
-		expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		// Beside a thing stands the list that it is from, which has steps of its own.
+		expect(paging).toHaveLength(address.includes('/items/') ? 2 : 1);
+		expect(new Set(paging.map((n) => n.attributes['aria-label'])).size).toBe(paging.length);
+		for (const nav of paging) {
+			const here = elements(nav).filter((e) => e.attributes['aria-current'] === 'page');
+			expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		}
 		const [, number] = /[?&]page=(\d)/.exec(address) ?? [];
 		if (number) expect(title).toContain(number);
 	});
@@ -367,14 +391,14 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but those for the island, for the records of the reader, for a model and for a song', () => {
+it('pages load no script but those for the island, for the records of the reader, for a model, for a song and for a talk', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened.
-		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|\[locale\][\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab. A screen opens what it mentions, and the dyes stand beside a model.
+		const own = /(RecordScript|GameScreen|GameTabs|ItemLook|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

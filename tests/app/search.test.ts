@@ -314,7 +314,7 @@ describe('the conditions in an address', () => {
 		expect(query).toBe('?q=a&dye=stated&order=name&page=2');
 		expect(read(query)).toMatchObject({ dyed: true, order: 'name', ignored: false });
 		expect(readBack(new URLSearchParams({ from: `items${query}` }))).toMatchObject({ path: 'items', query });
-		for (const wrong of ['dye=yes', 'order=price', 'order=constructor']) {
+		for (const wrong of ['dye=yes', 'order=size', 'order=constructor']) {
 			expect(read(wrong), wrong).toMatchObject({ ignored: true });
 			for (const field of ['dyed', 'order']) expect(read(wrong), wrong).not.toHaveProperty(field);
 		}

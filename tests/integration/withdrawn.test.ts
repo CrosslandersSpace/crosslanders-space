@@ -378,7 +378,7 @@ describe('the pages', () => {
 					expect(ids).not.toContain(ITEM);
 					expect(ids.includes('9001'), query).toBe(query === '' || query === '?q=9001');
 					const { notShown } = messagesFor(locale).messages;
-					for (const i of index.items) if (i.id === '9001') expect(i.name).toEqual({ text: notShown.name('9001'), language: null });
+					for (const i of index.items) if (i.id === '9001') expect(i.name).toEqual({ text: notShown.name, language: null });
 					if (query === '') expect(ids).toHaveLength(before.index.items.length - 1);
 				}
 		}, 60_000);
@@ -500,24 +500,26 @@ describe('the pages', () => {
 		await withdraw(textOf('item', named.id, 'name'));
 		const page = await ask(PAGE);
 		expect(page.status).toBe(200);
-		expect(page.html).toContain(m.notShown.name(named.id));
+		expect(page.html).toContain(m.notShown.name);
 		expect(page.html).toContain(m.notShown.texts);
 		// Another text of it is still there.
 		expect(page.html).toContain(`${SECRET} description en`);
 		expect(page.html).not.toContain(`${SECRET} name`);
 		const other = await ask(`/en/items/${nameless.id}`);
-		expect(other.html).toContain(m.nameless(nameless.id));
+		expect(other.html).toContain(m.nameless);
 		expect(other.html).not.toContain(m.notShown.texts);
 		const list = await ask('/en/items');
-		expect(list.html).toContain(m.notShown.name(named.id));
-		expect(list.html).toContain(m.nameless(nameless.id));
+		expect(list.html).toContain(m.notShown.name);
+		expect(list.html).toContain(m.nameless);
 		expect(list.html).toContain(m.notShown.names(1));
 		expect(list.html).toContain(m.unnamed(1));
 		expect(list.html).toContain(m.notListed(1));
-		// The three words are different ones, in both languages of the interface.
+		// These words are different ones, in both languages of the interface. A name that is not confirmed is called the same
+		// wherever it is missing: of a thing itself (`nameless`) and of what is named elsewhere (`no_text`).
 		for (const language of ['en', 'ja'] as const) {
 			const { messages } = messagesFor(language);
-			expect(new Set([messages.notShown.name('1'), messages.nameless('1'), messages.gap.not_shown, messages.gap.no_text, messages.gap.unresolved]).size).toBe(5);
+			expect(messages.nameless.toLowerCase()).toBe(messages.gap.no_text.toLowerCase());
+			expect(new Set([messages.notShown.name, messages.gap.not_shown, messages.gap.no_text, messages.gap.unresolved]).size).toBe(4);
 		}
 	});
 

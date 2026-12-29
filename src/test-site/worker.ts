@@ -11,7 +11,7 @@ import { env } from './workers.ts';
 declare const __VERSION__: {
 	id: string;
 	/** Address of each file of the release. Its name has the digest of its content. */
-	data: Record<'release' | 'search' | 'records' | 'names' | 'articles' | 'assets', string> & Partial<Record<FileName, string>>;
+	data: Record<'release' | 'search' | 'tiles' | 'records' | 'names' | 'articles' | 'assets', string> & Partial<Record<FileName, string>>;
 	/** The folder of the parts of the names. Its name has the digest of them all. */
 	parts: string;
 	/** The styles and scripts of the pages, and the large ones that no page needs to be read. */
@@ -110,7 +110,7 @@ function restAhead(address: URL): Promise<void> {
 	return (ahead ??= (async () => {
 		const { data, large } = __VERSION__;
 		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
-		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.records, data.names, data.articles, data.assets, ...large]) {
+		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data.records, data.names, data.articles, data.assets, ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}

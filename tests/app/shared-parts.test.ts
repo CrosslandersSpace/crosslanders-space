@@ -20,7 +20,8 @@ import { groupRelations } from '../../src/lib/server/read-model/lists.ts';
 import type { PageTexts, QuestPage } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { readWithSections } from '../../src/lib/server/read-model/systems.ts';
-import { elements, readHtml, textOf } from '../fixtures/html.ts';
+import { beforeDetails, elements, foldOf, readHtml, tabOf, textOf } from '../fixtures/html.ts';
+import ItemParts from '../fixtures/ItemParts.svelte';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const m = MESSAGES.en;
@@ -151,7 +152,7 @@ describe('the page of a quest', () => {
 	it('explains nothing that is not there', () => {
 		const text = words(quest([{ ...all[3]!, kind: 'talk', things: null, numbers: null, target: item('1') }]));
 		for (const never of [m.inferredHint, m.incompleteHint, m.objectiveNothing, m.objectiveOpen]) expect(text).not.toContain(never);
-		expect(text).toContain(`${m.target}: ${m.nameless('1')}`);
+		expect(text).toContain(`${m.target}: ${m.nameless}`);
 	});
 	it('says in one sentence what has no confirmed information, and what a reward listed twice is', () => {
 		const none = words(quest([]));
@@ -167,7 +168,7 @@ describe('the page of a quest', () => {
 describe('the page of an item', () => {
 	const lamp = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
 	const words = (change: Partial<WebItem>) =>
-		show(EntityDetail, { entity: groupRelations({ ...lamp, systems: undefined, ...change }, null, 1), given: null, dialogues: [], here: '/en/items/1', page });
+		show(ItemParts, { entity: groupRelations({ ...lamp, systems: undefined, ...change }, null, 1), page });
 	const claim = (state: string, value: unknown, reasons: string[] = []) => ({ state, value, reasons });
 	const mount = (acquisition: unknown) => ({ mount: [{ settings: 1, nameState: 'confirmed_source', appearance: null, acquisition }] }) as ItemSystems;
 
@@ -177,13 +178,14 @@ describe('the page of an item', () => {
 		expect(none).not.toContain(m.nothingAbout(m.acquisition));
 		const way = { method: 'level_unlock', viaKind: 'progression', via: item('9'), quantity: { state: 'not_given' }, level: 4 } as const;
 		const row = { ...way, match: 'not_given', costs: null } as const;
-		const known = textOf(words({ acquisition: [row], systems: mount(claim('candidate', [way], ['reward_table_grantor_not_found'])) }));
-		expect(times(known, `(${m.level} 4)`)).toBe(1);
-		expect(known).toContain(m.systems.state.candidate);
+		const known = words({ acquisition: [row], systems: mount(claim('candidate', [way], ['reward_table_grantor_not_found'])) });
+		expect(times(beforeDetails(known), `${m.level} 4`)).toBe(1);
+		expect(textOf(known)).not.toContain(`(${m.level} 4)`);
+		expect(foldOf(known)).toContain(m.systems.state.candidate);
 		// A way that the list does not have stays with the mount.
 		const other = textOf(words({ acquisition: [{ ...row, level: 5 }], systems: mount(claim('candidate', [way])) }));
 		expect(other).toContain(`(${m.level} 4)`);
-		expect(other).toContain(`(${m.level} 5)`);
+		expect(other).toContain(`${m.level} 5`);
 	});
 	it('says once that no movement is stated, however many settings the mount has', () => {
 		const movement = claim('not_observed', null, ['no_movement_value_per_mount_in_files']);
@@ -202,7 +204,7 @@ describe('the page of an item', () => {
 		for (const uses of [[gift('dislike')], [gift('like', 'tags')], [gift('like'), gift('dislike')], []]) expect(linksOf(uses)).toHaveLength(0);
 	});
 	it('gives each kind of classification its title', () => {
-		expect(textOf(words({ classification: [{ kind: 'rarity', label: { state: 'no_text' } }] }))).toContain(`${m.search.kinds.rarity}: ${m.gap.no_text}`);
+		expect(foldOf(words({ classification: [{ kind: 'rarity', label: { state: 'no_text' } }] }))).toContain(m.search.namelessCategories(1));
 	});
 });
 
@@ -299,12 +301,12 @@ describe('a list of things that several entries share', () => {
 		const via = (id: string) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(1), costs: costs(long!) }) as const;
 		const named = { ...page, nameOf: (ref: { id: string }) => `Name ${ref.id}`, wordOf: (ref: { id: string }) => ({ text: `Name ${ref.id}`, fallback: null }) };
 		const entity = groupRelations({ ...lamp, systems: undefined, seenInGame: undefined, moreSources: null, moreUses: null, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
-		const html = show(EntityDetail, { entity, given: null, dialogues: [], here: '/en/items/1', page: named });
+		const html = show(ItemParts, { entity, page: named });
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '/en/items/2')).toHaveLength(1);
 		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map(textOf)).toEqual([m.asList(1, 3), m.asList(1, 3)]);
 		// What each of them costs stays with it.
-		expect(times(textOf(html), '×2')).toBe(3);
+		expect(times(textOf(tabOf(html, 'get')!), '×2')).toBe(3);
 	});
 });
 
@@ -397,7 +399,7 @@ describe('what names a thing on another page', () => {
 		};
 		const shown = (some: typeof rows) => {
 			const backlinks = [{ key: 'in-recipe', kind: 'recipe' as const, total: some.length, rows: some, paging: { page: 1, pages: 1 } }];
-			return show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, dialogues: [], here: '/en/items/1', page: known });
+			return show(ItemParts, { entity: { ...lamp, backlinks }, page: known });
 		};
 		const html = shown(rows);
 		expect(times(textOf(html), m.recipeConditions)).toBe(1);
@@ -437,11 +439,13 @@ describe('what names a thing on another page', () => {
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
 		const wordOf = ({ id }: { id: string }) => (id === '12' ? page.wordOf({ type: 'tournament', id }) : { text: 'Cup', fallback: null });
 		const known = { ...page, wordOf };
-		const text = textOf(show(EntityDetail, { entity: { ...lamp, backlinks }, given: null, dialogues: [], here: '/en/items/1', page: known }));
-		expect(times(text, m.systems.state.candidate)).toBe(1);
-		expect(times(text, m.nameless('12'))).toBe(1);
+		const html = show(ItemParts, { entity: { ...lamp, backlinks }, page: known });
+		const text = textOf(html);
+		// For all three together, in the list.
+		expect(elements(html, 'p', 'span').filter((e) => e.attributes['data-state'] === 'candidate').map(textOf).filter((t) => t === m.systems.state.candidate)).toHaveLength(1);
+		expect(times(text, m.nameless)).toBe(1);
 		// Two with one name do not look like one listed twice.
-		for (const id of ['10', '11']) expect(times(text, `Cup ${m.systems.numberHere(id)}`)).toBe(1);
+		expect(times(text, `Cup (${m.screen.other(2)})`)).toBe(1);
 	});
 });
 

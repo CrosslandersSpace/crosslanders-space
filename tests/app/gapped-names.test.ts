@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
-import { hasNameGap, NAME_GAP } from '../../src/lib/contracts/name-gap.ts';
+import { hasNameGap, NAME_GAP, withoutGap } from '../../src/lib/contracts/name-gap.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
@@ -67,14 +67,16 @@ describe.each([
 		projection = await named(raw);
 	});
 	it.each(['en', 'ja', 'pl'] as const)('is an ordinary name in the list, the search and the links in %s', async (locale) => {
+		// What the game fills in is not a part of the name. The page of the item says that something is missing.
+		const name = withoutGap(shown[locale]);
 		const linked = async (address: string) =>
 			elements(await openMain(address, projection), 'a').filter((a) => a.attributes.href!.split('?')[0] === `/${locale}/items/12`).map(textOf);
-		expect(await linked(`/${locale}/items`)).toContain(shown[locale]);
-		expect(await linked(`/${locale}/items?q=${encodeURIComponent(wanted[locale])}`)).toContain(shown[locale]);
+		expect(await linked(`/${locale}/items`)).toContain(name);
+		expect(await linked(`/${locale}/items?q=${encodeURIComponent(wanted[locale])}`)).toContain(name);
 		// The quest that asks for it.
-		expect(await linked(`/${locale}/guide/quests/31`)).toContain(shown[locale]);
+		expect(await linked(`/${locale}/guide/quests/31`)).toContain(name);
 		const page = await openMain(`/${locale}/items/12`, projection);
-		expect(textOf(elements(page, 'h1')[0]!)).toBe(shown[locale]);
+		expect(textOf(elements(page, 'h1')[0]!)).toBe(name);
 		expect(words(page).includes(messagesFor(locale).messages.systems.template)).toBe(hasNameGap(shown[locale]));
 	});
 	it('leaves nothing of its format in the projection', () => {

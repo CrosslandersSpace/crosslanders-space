@@ -20,6 +20,8 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]/models/[id]') return 'model';
 	if (route === '/[locale]/songs/[id]') return 'song';
 	if (route === '/[locale]/shelf/[place]') return 'shelf';
+	if (route === '/[locale]/card/[id]') return 'card';
+	if (route === '/[locale]/dyes/[id]') return 'dyes';
 	return resolveView(params.path ?? '')?.view.id ?? 'unknown';
 }
 
@@ -40,12 +42,12 @@ const CONDITIONS = ['q', 'category', 'method', 'side', 'dye', 'order', 'type'];
  * search in it, and the conditions of the lists, which ignore a value they do not know.
  */
 const CHOICES: Partial<Record<ViewId, string[]>> = {
-	G01: ['place', 'after'],
+	G01: ['place', 'after', 'ask', 'show'],
 	G02: [],
 	// The step says how much of the story is told.
-	G14: ['article', 'step', 'story'],
+	G14: ['article', 'step', 'story', 'part', 'ask', 'show'],
 	I01V: [],
-	C01: []
+	C01: ['ask', 'topic', 'show']
 };
 
 /** The views that show articles. A page of another one that reads any is not kept, unless they are part of the build. */

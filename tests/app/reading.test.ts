@@ -6,7 +6,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { follow, hrefs, openMain } from '../fixtures/guide-pages.ts';
 import { reading, twineLike } from '../fixtures/reading.ts';
 import { holdersIn } from '../../src/lib/server/read-model/outline.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { elements, foldOf, tabOf, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const open = (address: string, projection: WebProjection = reading) => openMain(address, projection);
@@ -32,7 +32,7 @@ describe('R01 what is made with an item stands once', () => {
 	it('has every recipe that is in no use in a list of its own', async () => {
 		const page = await open('/en/items/120');
 		const heading = elements(page, 'h3').find((h) => flat(h).startsWith(m.backlinks.recipe))!;
-		expect(flat(heading)).toBe(`${m.backlinks.recipe} (1)`);
+		expect(flat(heading)).toBe(m.backlinks.recipe);
 		expect(follow(page, 'Bowstring')).toBe('/en/guide/crafting/227');
 		const without = await open('/en/items/120', change((p) => { p.entities = p.entities.filter((e) => e.type !== 'recipe' || e.id !== '227'); }));
 		expect(flat(without)).not.toContain(m.backlinks.recipe);
@@ -53,7 +53,8 @@ describe('R01 what is made with an item stands once', () => {
 	it('says of a building how sure it is', async () => {
 		const bridge = flat(await line('Rope bridge'));
 		expect(bridge).toContain(m.item.building);
-		expect(bridge).toContain(m.systems.state.candidate);
+		expect(bridge).toContain(m.about.perhaps);
+		expect(foldOf(await open('/en/items/120'))).toContain(m.systems.state.candidate);
 	});
 	it('keeps the recipes of things with one name apart, and invents none', async () => {
 		const rug = await line('Woven rug');
@@ -65,7 +66,8 @@ describe('R01 what is made with an item stands once', () => {
 			const uses = itemOf(p, '120').uses;
 			uses.push({ ...uses[3]!, merchant: { state: 'unresolved' } });
 		});
-		expect(flat(await line('Kite', twice))).toContain(m.sameEntries(2));
+		expect(elements(tabOf(await open('/en/items/120', twice), 'use')!, 'li').filter((li) => flat(li).startsWith('Kite'))).toHaveLength(1);
+		expect(foldOf(await open('/en/items/120', twice))).toContain(`Kite ${m.sameEntries(2)}`);
 	});
 });
 
@@ -105,19 +107,18 @@ describe('R03 a tutorial', () => {
 });
 
 describe('R04 and R12 tags in a line', () => {
-	it('have a name once, and count those without one, which can be opened', async () => {
+	it('have a name once, and those without one are counted at the end of the screen', async () => {
 		const page = await open('/en/items/132');
-		const line = elements(page, 'div').find((d) => d.attributes.class === 'line' && flat(d).startsWith(m.search.kinds.decor_category))!;
-		expect(flat(line)).toContain(`Gift ${m.sameTags(2)} / Lights`);
-		const details = elements(line, 'details')[0]!;
+		const line = elements(page, 'li').find((d) => flat(d).startsWith(`${m.search.kinds.decor_category}:`))!;
+		expect(flat(line)).toBe(`${m.search.kinds.decor_category}: Gift ${m.sameTags(2)} / Lights`);
+		expect(foldOf(page)).toContain(m.search.namelessCategories(2));
 		// A mark that follows stands apart from it.
 		expect(flat(await open('/en/items/120'))).not.toMatch(/\S·/);
-		expect(all(details, 'summary')).toEqual([m.namelessLabels(2, true)]);
-		expect(flat(details)).toContain(m.labelNumbers('73, 74'));
 	});
-	it('call a single one by its number', async () => {
+	it('have no number, which would help nobody', async () => {
 		const page = await open('/en/items/132', change((p) => itemOf(p, '132').classification.splice(2, 1)));
-		expect(flat(page)).toContain(`Gift ${m.sameTags(2)} / ${m.unnamedLabel(74)} / Lights`);
+		expect(foldOf(page)).toContain(m.search.namelessCategories(1));
+		expect(flat(page)).not.toMatch(/\b7[34]\b/);
 	});
 });
 
@@ -183,9 +184,9 @@ describe('an item that an objective names beside its target', () => {
 			return elements(page, 'h3').map(flat).filter((h) => h.startsWith(m.backlinks.quest_counterpart) || h.startsWith(m.backlinks.quest_handed_out));
 		};
 		expect(await back(131)).toEqual([]);
-		expect(await back(133)).toEqual([`${m.backlinks.quest_counterpart} (1)`]);
-		expect(await back(132)).toEqual([`${m.backlinks.quest_handed_out} (1)`]);
-		expect(await back(122)).toEqual([`${m.backlinks.quest_handed_out} (1)`]);
+		expect(await back(133)).toEqual([m.backlinks.quest_counterpart]);
+		expect(await back(132)).toEqual([m.backlinks.quest_handed_out]);
+		expect(await back(122)).toEqual([m.backlinks.quest_handed_out]);
 		const net = await open('/en/items/121');
 		expect(follow(net, 'Door and key')).toBe('/en/guide/quests/530');
 		expect(flat(elements(net, 'li').find((li) => flat(li).startsWith('Door and key'))!)).toBe(`Door and key (${m.meetsCondition})`);
@@ -207,7 +208,7 @@ describe('R13 quests of a festival with one name', () => {
 		const rows = all(group, 'li');
 		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).toContain(t.systems.numberHere(id));
 		expect(rows[0]).toContain(`${t.giver}: ${locale === 'ja' ? 'オルダ' : 'Olda'}`);
-		expect(rows[1]).toContain(`${t.giver}: ${t.nameless('304')}`);
+		expect(rows[1]).toContain(`${t.giver}: ${t.nameless}`);
 		expect(rows[2]).not.toContain(t.giver);
 		const text = flat(page);
 		expect(text.split(t.recorded.sameNameNote)).toHaveLength(2);

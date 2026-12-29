@@ -1,3 +1,4 @@
+import type { WorldTopic } from '../contracts/articles.ts';
 import type { HostedId } from './places.ts';
 
 type Words = { ja: string; en: string };
@@ -5,7 +6,7 @@ type Words = { ja: string; en: string };
 type Talk = {
 	who: Words;
 	hi: Words;
-	asks?: { ask: Words; answer: Words }[];
+	asks?: { /** In the address. */ id: string; ask: Words; answer: Words; /** Articles say more about it. */ topic?: WorldTopic }[];
 	folk?: { ask: Words; answer: Words };
 	doors: { path: string; words: Words }[];
 };
@@ -17,16 +18,20 @@ type Talk = {
 export const TALK: Record<HostedId, Talk> = {
 	world: {
 		who: { ja: 'ユードラ', en: 'Eudora' },
-		hi: { ja: 'ようこそ。この世界のこと、何でもお話ししますよ。', en: 'Welcome! Ask me anything about this world.' },
+		hi: { ja: 'ようこそ、わたしたちのウェイステーションへ。どこへでもご案内しますし、この世界のお話もできますよ。', en: 'Welcome to our Waystation! I can show you around, or tell you about this world.' },
 		asks: [
 			{
-				ask: { ja: 'クロスランドってどんな所？', en: 'What are the Crosslands?' },
+				id: 'crosslands',
+				topic: 'overview',
+				ask: { ja: 'クロスランドって？', en: 'What are the Crosslands?' },
 				answer: {
 					ja: '雲の上に広がる、人間と精霊の世界の境目です。足もとは雲の海で、釣りもできます。下の世界（下界）からやって来た人も暮らしています。',
 					en: 'A place above the clouds, where the world of people meets the world of spirits. Below you is the Cloud Sea, and you can even fish in it. Some of us came up from the Lowlands, the world below.'
 				}
 			},
 			{
+				id: 'spirits',
+				topic: 'spirits',
 				ask: { ja: '精霊って何者？', en: 'What are spirits?' },
 				answer: {
 					ja: 'この地をさまよう、不思議な存在です。困っている精霊は、薬・音楽・ダンスなどで助けられます。怒りをぶつけたいだけの「荒ぶる精霊」もいて、できるのは音楽で気をそらすことくらいです。',
@@ -34,6 +39,7 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'waystation',
 				ask: { ja: 'ウェイステーションって？', en: 'What is a Waystation?' },
 				answer: {
 					ja: 'プレイヤーが集まって暮らす、共同の拠点です。真ん中のビーコンが、みんなのエネルギーで嵐から守っています。メンバーになる手続きは、わたしが受けつけます。',
@@ -41,6 +47,7 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'wilderness',
 				ask: { ja: '荒野ってどんな所？', en: 'What is the Wilderness?' },
 				answer: {
 					ja: 'トラムで行く場所です。嵐の影響で行き先が入れ替わり、次に変わる日はゲームの地図に出ています。大精霊にも会えます。',
@@ -48,6 +55,7 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'beginning',
 				ask: { ja: '物語はどう始まる？（ネタバレなし）', en: 'How does the story begin? (no spoilers)' },
 				answer: {
 					ja: 'あなたは、クロスランドに着いたばかりの新入り。落ちてきて傷ついた精霊「マヤ」に出会い、治す方法を探すうちに、住人たちと知り合っていきます。',
@@ -63,6 +71,7 @@ export const TALK: Record<HostedId, Talk> = {
 		hi: { ja: '困りごとは、ワタクシの案内板へ！', en: 'Lost? My signpost and I are at your service!' },
 		asks: [
 			{
+				id: 'daily',
 				ask: { ja: '毎日、何がある？', en: 'What is there each day?' },
 				answer: {
 					ja: 'ふだんは1日に3つ、ルーミーや住民を助けるクエストが用意されます。荒野には、ほかの発見も待っています。',
@@ -70,10 +79,12 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'storm',
 				ask: { ja: '嵐が来たら？', en: 'What if a storm comes?' },
 				answer: { ja: '焚き火のそばか、屋根の下へ。嵐の悪い影響を防げます。', en: 'Go near a bonfire or under a roof. That keeps the harm of the storm away.' }
 			},
 			{
+				id: 'energy',
 				ask: { ja: 'ビーコンエネルギーって？', en: 'What is Beacon Energy?' },
 				answer: {
 					ja: '住民や精霊を助けると手に入ります。ウェイステーションのビーコンに捧げると「ビーコンの光片」がもらえ、レアアイテムの買い物に使えます。',
@@ -81,10 +92,12 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'recipes',
 				ask: { ja: 'レシピはどう覚える？', en: 'How do I learn recipes?' },
 				answer: { ja: 'レシピのかけらを集めて、ウェイステーションの作業台に出します。', en: 'Collect Recipe Fragments and hand them in at the crafting stations of the Waystation.' }
 			},
 			{
+				id: 'furniture',
 				ask: { ja: '家具はどう置く？', en: 'How do I place furniture?' },
 				answer: {
 					ja: '「建築モード」に入って置きます。インベントリや保管庫、作業台からも直接置けます。動かすと、上に乗っている物も一緒に動きます。',
@@ -92,6 +105,7 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'residents',
 				ask: { ja: '住民と仲良くなるには？', en: 'How do I befriend residents?' },
 				answer: {
 					ja: 'クエストで助けたり、ギフトを渡したりします。親密度が上がると、報酬をもらえ、新しいクエストも受けられます。',
@@ -99,6 +113,7 @@ export const TALK: Record<HostedId, Talk> = {
 				}
 			},
 			{
+				id: 'chat',
 				ask: { ja: 'ほかの人と話すには？', en: 'How do I talk to others?' },
 				answer: {
 					ja: '知らない人とは、おしゃべりエリアに一緒に座っている間か、フラッファローの列に乗っている間に話せます。',

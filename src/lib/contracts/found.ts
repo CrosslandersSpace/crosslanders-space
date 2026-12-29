@@ -7,7 +7,9 @@ export type FoundItem = {
 	id: string;
 	/** Missing: there is no name in any language. */
 	name?: FoundWord;
-	/** Places in the list of all categories. */
+	/** The address of its picture, if there is one. */
+	picture?: string;
+	/** Places in the list of all categories. Only of one that shares its name: of the others the picture says it. */
 	categories: number[];
 	/** Found by a name in another language. */
 	match?: FoundWord & { words: string };

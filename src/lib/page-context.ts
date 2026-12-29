@@ -1,5 +1,6 @@
 import { withBack } from './back.ts';
 import { collectionPath, entityPath, placePath } from './contracts/links.ts';
+import { hasNameGap, withoutGap } from './contracts/name-gap.ts';
 import { INPUTS, messageField } from './contracts/guidance.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
@@ -55,8 +56,8 @@ export function pageContext(
 	const byKey = new Map(texts.map((t) => [keyOf(t.ref, t.field, t.part), t]));
 	const textOf: PageContext['textOf'] = (ref, field, part = null) =>
 		byKey.get(keyOf(ref, field, part)) ?? null;
-	const nameless = ({ id }: EntityRef): Word => ({ text: m.nameless(id), fallback: null, ours: true, nameless: true });
-	const unshown = ({ id }: EntityRef): Word => ({ text: m.notShown.name(id), fallback: null, ours: true, nameless: true });
+	const nameless: Word = { text: m.nameless, fallback: null, ours: true, nameless: true };
+	const unshown: Word = { text: m.notShown.name, fallback: null, ours: true, nameless: true };
 	/** Its first text, whatever input that is for. A gap in it stays one. */
 	const tutorialWord = (ref: EntityRef): Word => {
 		const isMessage = ({ ref: of, part }: { ref: EntityRef; part: TextRow['part'] }) => of.type === ref.type && of.id === ref.id && part?.kind === 'message';
@@ -75,18 +76,18 @@ export function pageContext(
 	};
 	const wordOf: PageContext['wordOf'] = (ref) => {
 		const own = textOf(ref, 'name');
-		if (own) return own;
+		if (own) return hasNameGap(own.text) ? { ...own, text: withoutGap(own.text), gap: true } : own;
 		if (ref.type === 'announcement')
-			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown(ref) : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
+			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
 		if (ref.type === 'tutorial') return tutorialWord(ref);
 		if (withheld.includes(ref.id)) return null;
-		if (notShown.names.includes(ref.id)) return unshown(ref);
-		if (ref.type !== 'recipe') return nameless(ref);
+		if (notShown.names.includes(ref.id)) return unshown;
+		if (ref.type !== 'recipe') return nameless;
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
 		if (!word && product && withheld.includes(product.output.id)) return null;
-		if (!word && product && notShown.names.includes(product.output.id)) return unshown(ref);
-		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : nameless(ref);
+		if (!word && product && notShown.names.includes(product.output.id)) return unshown;
+		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : nameless;
 	};
 	const labelOf: PageContext['labelOf'] = (l) => {
 		if (!('label' in l)) return { gap: l.state };

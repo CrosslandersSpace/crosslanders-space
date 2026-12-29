@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { claimWords } from '../claims.ts';
 	import type { Dye } from '../contracts/details.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import DyeConditions from './DyeConditions.svelte';
 	import Labels from './Labels.svelte';
@@ -11,7 +13,6 @@
 	const m = $derived(page.m.details);
 	const s = $derived(page.m.systems);
 	const value = $derived(dye.dyeing.value);
-	const takes = $derived(!!value && value.accepts.length + value.accent.length + value.parts.length > 0);
 </script>
 
 {#if value}
@@ -26,7 +27,7 @@
 		<DyeConditions conditions={p.accepts} {page} />
 		{#if p.first}<p>{m.first}: <TargetLink target={p.first} {page} /></p>{/if}
 	{/each}
-	{#if value.parts.length > 0}<p class="note">{m.partNote}</p>{/if}
+	{#if value.parts.length > 0}<Aside words={m.partNote} />{/if}
 	{#if value.dye}
 		<div class="line">{#if value.dye.length > 0}{m.dyeTags}: <Labels labels={value.dye} {page} />{:else}{m.noDyeTags}{/if}</div>
 	{/if}
@@ -38,6 +39,6 @@
 {/if}
 {#if dye.first?.value}
 	<p>{m.first}: <TargetLink target={dye.first.value} {page} /> <ClaimState claim={dye.first} {page} /></p>
-{:else if dye.first && takes}
-	<p>{m.first}: <span class="claim" data-state={dye.first.state}>{dye.first.state === 'not_observed' ? s.notStated : s.state[dye.first.state]}</span></p>
+{:else if dye.first}
+	<Aside about={m.first} state={dye.first.state} words={claimWords(dye.first, page.m)} />
 {/if}

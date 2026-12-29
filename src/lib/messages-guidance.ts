@@ -31,7 +31,7 @@ export const guidanceEn = {
 	noDifference: 'nothing that was read tells them apart',
 	entry: 'What is handed in',
 	/** Above what the client compares before a thing can be handed in. */
-	checks: 'What the game client checks before it offers something to hand in:',
+	checks: 'What the game checks before it offers something to hand in:',
 	checkStart: (length: string) => `It was obtained after the start of the tournament. The start is ${length} before the end.`,
 	checkBetter: {
 		lower: 'It is better than what the player has already handed in. The lower value is the better one.',
@@ -39,9 +39,9 @@ export const guidanceEn = {
 	},
 	length: (seconds: number) =>
 		seconds % 3600 === 0 ? plural(seconds / 3600, 'hour') : seconds % 60 === 0 ? plural(seconds / 60, 'minute') : plural(seconds, 'second'),
-	checksTitle: 'what the game client checks before something can be handed in',
-	checksNote: 'These are checks of the client and not rules of the server. There may be others that were not read.',
-	checksNotRead: `What the game client checks before something can be handed in was not read. ${statesEn.notNone}`,
+	checksTitle: 'what the game checks before something can be handed in',
+	checksNote: 'The game can check more when it is handed in. There may be others that were not read.',
+	checksNotRead: `What the game checks before something can be handed in was not read. ${statesEn.notNone}`,
 	rewards: 'Rewards by rank',
 	places: (n: number) => `Different rewards by rank: ${n}`,
 	placeKind: {
@@ -64,9 +64,9 @@ export const guidanceEn = {
 	conditions: 'When it is shown',
 	conditionsRead: {
 		tests_read:
-			'All conditions that the game client tests for this tutorial have been read. They are not listed here, and they do not say whether a player sees the tutorial now.',
+			'All conditions that the game tests for this tutorial have been read. They are not listed here, and they do not say whether a player sees the tutorial now.',
 		tests_partly_read:
-			'Only a part of the conditions that the game client tests for this tutorial has been read. When it is shown is therefore not confirmed.'
+			'Only a part of the conditions that the game tests for this tutorial has been read. When it is shown is therefore not confirmed.'
 	},
 	playerGroup: 'which players it is for',
 	feature: 'which function of the game it explains',
@@ -101,16 +101,16 @@ export const guidanceJa: GuidanceMessages = {
 	differsIn: '違い:',
 	noDifference: '読み取った範囲では違いがありません',
 	entry: '提出するもの',
-	checks: '提出できるものとして示す前にゲームクライアントが調べること:',
+	checks: '提出できるものとして示す前にゲームが調べること:',
 	checkStart: (length) => `大会の開始より後に入手したものであること。開始は終了の${length}前です。`,
 	checkBetter: {
 		lower: 'プレイヤーがすでに提出したものより良いこと。値が小さいほうを良いものとして扱います。',
 		higher: 'プレイヤーがすでに提出したものより良いこと。値が大きいほうを良いものとして扱います。'
 	},
 	length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}時間` : seconds % 60 === 0 ? `${seconds / 60}分` : `${seconds}秒`),
-	checksTitle: '提出の前にゲームクライアントが調べること',
-	checksNote: 'クライアントが行う確認であり、サーバーの規則ではありません。ほかに読み取っていない確認がある可能性があります。',
-	checksNotRead: `提出の前にゲームクライアントが調べることは読み取っていません。${statesJa.notNone}`,
+	checksTitle: '提出の前にゲームが調べること',
+	checksNote: '実際に提出するときに、ゲームがさらに確認することもありえます。ほかに読み取っていない確認がある可能性があります。',
+	checksNotRead: `提出の前にゲームが調べることは読み取っていません。${statesJa.notNone}`,
 	rewards: '順位ごとの報酬',
 	places: (n) => `順位による報酬の区分: ${n}`,
 	placeKind: { rank: (n) => `${n}位`, top_percent: (n) => `上位${n}%` },
@@ -130,9 +130,9 @@ export const guidanceJa: GuidanceMessages = {
 	conditions: '表示される条件',
 	conditionsRead: {
 		tests_read:
-			'このチュートリアルについてゲームクライアントが調べる条件は、すべて読み取っています。ここには掲載していません。現在プレイヤーに表示されるかどうかを示すものでもありません。',
+			'このチュートリアルについてゲームが調べる条件は、すべて読み取っています。ここには掲載していません。現在プレイヤーに表示されるかどうかを示すものでもありません。',
 		tests_partly_read:
-			'このチュートリアルについてゲームクライアントが調べる条件は、一部だけを読み取っています。そのため、いつ表示されるかは未確認です。'
+			'このチュートリアルについてゲームが調べる条件は、一部だけを読み取っています。そのため、いつ表示されるかは未確認です。'
 	},
 	playerGroup: '対象のプレイヤー',
 	feature: '説明している機能',

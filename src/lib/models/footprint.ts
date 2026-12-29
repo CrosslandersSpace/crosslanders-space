@@ -72,6 +72,18 @@ export function hang(held: Surface | null, least: number): number {
 	const usual = { ground: 0, wall: 1.4, ceiling: 2.6, air: 2.2, corner: 0 }[held ?? 'ground'];
 	return usual === 0 ? 0 : Math.max(usual, -least);
 }
+/**
+ * The plain piece of wall or ceiling to which a thing is held in the view: where its middle is, and its size. It
+ * touches the thing, which may reach a little past its own origin. null: it stands on the ground, or nobody knows.
+ */
+export function backOf(held: Surface | null, [least, most]: Box): { middle: Point; size: [across: number, along: number] } | null {
+	if (held !== 'wall' && held !== 'ceiling') return null;
+	const size = [0, 1, 2].map((i) => most[i]! - least[i]!) as Point;
+	const more = 0.25 + Math.max(...size) * 0.35;
+	const middle = [0, 1, 2].map((i) => (least[i]! + most[i]!) / 2) as Point;
+	if (held === 'wall') return { middle: [middle[0], middle[1], least[2] - 0.002], size: [size[0] + more, size[1] + more] };
+	return { middle: [middle[0], most[1] + 0.002, middle[2]], size: [size[0] + more, size[2] + more] };
+}
 /** Where the figure stands: from the start as far away as the thing, on its left. `half`: of the figure. */
 export function besideAt([least, most]: Box, turn: number, half = 0.55, gap = 0.2): [x: number, z: number] {
 	const angle = (turn * Math.PI) / 180;

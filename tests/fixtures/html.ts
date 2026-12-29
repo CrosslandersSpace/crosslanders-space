@@ -52,3 +52,14 @@ export function afterHeading(heading: Element): Element[] {
 	const after = at.parent!.children.slice(at.parent!.children.indexOf(at) + 1).filter(isElement);
 	return at === heading ? after : after.flatMap((e) => e.children.filter(isElement));
 }
+
+/** What a screen says at its end about where it has things from and what is not known: its one fold, and nothing else of it. */
+export const foldOf = (root: Element): string =>
+	elements(root).filter((e) => 'data-about' in e.attributes).map(textOf).join(' ');
+/** The part behind a tab, or null if there is no such tab. */
+export const tabOf = (root: Element, id: string): Element | null => elements(root, 'section').find((s) => s.attributes['data-tab-body'] === id) ?? null;
+/** All that a reader sees before opening the details. */
+export const beforeDetails = (root: Element): string => {
+	const isIn = (e: Element | null): boolean => e !== null && ('data-about' in e.attributes || e.attributes['data-tab-body'] === 'about' || isIn(e.parent));
+	return textNodes(root).filter((t) => !isIn(t.parent)).map((t) => t.text).join('').replace(/\s+/g, ' ').trim();
+};

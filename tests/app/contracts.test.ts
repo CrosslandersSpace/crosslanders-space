@@ -75,7 +75,7 @@ describe('display', () => {
 		const none = pageContext('en', m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		expect(targetDisplay({ state: 'resolved', ref }, none.wordOf, path)).toEqual({
 			known: true,
-			word: { text: m.nameless('12'), fallback: null, ours: true, nameless: true },
+			word: { text: m.nameless, fallback: null, ours: true, nameless: true },
 			href: '/en/items/12'
 		});
 		for (const state of ['unresolved', 'unavailable', 'not_given'] as const)
