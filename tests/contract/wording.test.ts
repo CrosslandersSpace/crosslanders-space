@@ -67,10 +67,10 @@ describe('one state has one wording', () => {
 
 	it.each([
 		['not confirmed', /分かっていません|分かりません|不明/, /not known|does not know/, [
-			// What the reader has, or what cannot be loaded now, is no state of the game data. The last names a thing without a number here.
-			'records.narrow.noneNote', 'records.open.noneNote', 'records.overview.noNames', 'sameEntries',
+			// What the reader has, or what cannot be loaded now, is no state of the game data. The last names a thing without a number here. The first is about the server of the game.
+			'person.goodsNote', 'records.narrow.noneNote', 'records.open.noneNote', 'records.overview.noNames', 'sameEntries',
 			// The missing thing is the answer itself: it is said once, in the words of a player.
-			'person.goodsNote', 'screen.noUse', 'screen.noWay', 'screen.onlyKind', 'systems.reason.target_without_crosslanders_id'
+			'screen.noUse', 'screen.noWay', 'screen.onlyKind', 'systems.reason.target_without_crosslanders_id'
 		]],
 		['not interpreted', /解釈できない/, /not understood|worked out|could not be interpreted/, []],
 		['conflict', /矛盾/, /contradictory/, []],
