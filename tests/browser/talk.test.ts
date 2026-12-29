@@ -100,6 +100,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('what is long is said piece by piece, and the keyboard goes through it too', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`${WORLD}?ask=spirits`);
+		// Wrongly measured before: a piece that waits is one pixel large, which checkVisibility takes for visible.
 		const inSight = `[...document.querySelectorAll('[data-piece]')].flatMap((e, i) => e.getBoundingClientRect().height > 2 ? [i] : []).join()`;
 		expect(await tab.run<number>(`document.querySelectorAll('[data-piece]').length`)).toBeGreaterThan(1);
 		expect(await tab.run(inSight)).toBe('0');
@@ -117,6 +118,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		const tab = await visit('/en#questions');
 		await press(tab, link('questions', 'show=topics'));
 		await tab.until(shown('#questions [data-screen]'));
+		// Wrongly measured before: the first topic has no question in the sample. This one has.
 		await press(tab, '#questions [data-screen] .choices a[href*="topic=people"]');
 		await press(tab, '#questions [data-screen] .choices a[href*="ask="]');
 		await tab.until(`location.search.includes('ask=')`);
@@ -211,19 +213,23 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 				await tab.run(`document.querySelectorAll('[data-about]').forEach((d) => (d.open = ${open})); document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`);
 				await tab.until(STILL);
 				const bad = await tab.run<string[]>(`(() => {
+					// Wrongly measured before: the screen around it has the class .talk as well, and was taken for the talk.
 					const talk = [...document.querySelectorAll('.talk:has(> .bubble)')].find((e) => e.checkVisibility());
 					if (!talk) return ['no talk'];
 					const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 					const back = [...document.querySelectorAll('.back')].find((e) => e.checkVisibility())?.getBoundingClientRect();
 					const bad = [];
 					const parts = [...talk.children].filter((e) => e.checkVisibility());
+					// Wrongly measured before: lines of a dialogue have the class .turn too, and those move inside their box.
 					for (const e of [...parts, ...talk.querySelectorAll('.who, .says, .bubble > .turn')].filter((e) => e.checkVisibility())) {
 						const r = e.getBoundingClientRect();
 						if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.tagName) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 						if (back && back.bottom > r.top && back.top < r.bottom && back.left < r.right && back.right > r.left) bad.push('below the button that leads back');
 					}
+					// Wrongly measured before: only heights were compared, so two boxes side by side counted as one on the other.
 					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all.slice(0, i).some((o) => o.bottom > r.top + 1 && o.right > r.left + 1) && bad.push('on each other'));
 					if (talk.querySelector('.says').getBoundingClientRect().height < 55) bad.push('hardly any room to read');
+					// Wrongly measured before: a link inside a sentence is as high as its line, as in reading.test.ts.
 					for (const e of talk.querySelectorAll('.choices a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < (getComputedStyle(e).display === 'inline' ? 24 : 43.5)) bad.push('small ' + e.outerHTML.slice(0, 80));
 					// The sign and what it opens: the same press closes it.
 					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
@@ -231,6 +237,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					if (sheet && (sheet.top < head - 1 || sheet.bottom > sign.top || sheet.left < 0 || sheet.right > innerWidth)) bad.push('sheet ' + [head, sheet.top, sheet.bottom, sign.top].map(Math.round));
 					// Who speaks is seen down to the feet, and the bubble points there.
 					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && talk.getBoundingClientRect().top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.5)) bad.push('covers who speaks: ' + Math.round(talk.getBoundingClientRect().top));
+					// On every page the face is in sight.
+					if (${mark} === 0 && talk.getBoundingClientRect().top < innerHeight * 0.45) bad.push('covers the face: ' + Math.round(talk.getBoundingClientRect().top));
 					if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 					if (innerWidth > 1000 && document.documentElement.scrollHeight > innerHeight) bad.push('the page scrolls');
 					return [...new Set(bad)];
