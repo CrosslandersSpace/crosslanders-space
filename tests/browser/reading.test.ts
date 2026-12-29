@@ -141,7 +141,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask a')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
 				for (const ask of asks) {
@@ -206,7 +206,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		PATIENCE
 	);
 
-	it.each([['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
+	it.each([['/en', '#site-search'], ['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
 		'a search from %s leads to what was found, and the keyboard goes on from there',
 		async (address, field) => {
 			await screen(320);
@@ -232,7 +232,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		};
 		const middle = (what: string) => tab.run<[number, number]>(`(() => { const r = document.querySelector('${what}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 		for (const width of [320, 390])
-			for (const address of ['/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
+			for (const address of ['/ja', '/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
 				await screen(width);
 				await open(address);
 				const at = `${address} ${width}`;

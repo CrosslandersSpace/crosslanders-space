@@ -5,7 +5,6 @@
 	import ItemShelf from '../../lib/components/ItemShelf.svelte';
 	import PlaceIcon from '../../lib/components/PlaceIcon.svelte';
 	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
-	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { StillFile } from '../../lib/server/assets/waystation.ts';
@@ -54,7 +53,6 @@
 	<h1 class="raw">{m.site}</h1>
 	<div class="ask">
 		{#if data.outage}<p class="note">{m.outage[data.outage]}</p>{/if}
-		<SiteSearch locale={data.locale} {m} compact />
 		<nav class="quick" aria-label={m.waystation.quick}>
 			<ul>
 				{#each PLACES as { id, title } (id)}
