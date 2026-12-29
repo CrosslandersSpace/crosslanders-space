@@ -45,6 +45,12 @@
 	.about {
 		border-block-start: 1px solid var(--line);
 		font-size: 0.875rem;
+		/* A link in it is as high as its line. */
+		line-height: 1.75;
+	}
+	.about :global(a),
+	.sheet :global(a) {
+		padding-block: 0.35rem;
 	}
 	.mark summary {
 		display: grid;

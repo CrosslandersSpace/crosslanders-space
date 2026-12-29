@@ -142,10 +142,10 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await look(`${width}: whole`);
 			if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width}`).toEqual([0, 0]);
 			for (const id of places) {
-				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
+				await go(`.sign a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask a')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
 				// Wrongly measured before: a link that counted from the page was compared with a whole address. The sample tells no main story, so that step has no page here.
@@ -180,7 +180,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await shown()).toEqual([]);
 			}
 		}
-		await go('.quick a[href="#world"]');
+		await go('.sign a[href="#world"]');
 		await tab.until(`location.hash === '#world'`);
 		await tab.run('history.back()');
 		await tab.until(`location.hash === '#island'`);
@@ -221,7 +221,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		PATIENCE
 	);
 
-	it.each([['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
+	it.each([['/en', '#site-search'], ['/en/items', '#search-text'], ['/en/search', '#site-search'], ['/en/guide/quests', '#quest-text'], ['/en/guide/crafting', '#filter-text'], ['/en/nowhere', '#site-search']])(
 		'a search from %s leads to what was found, and the keyboard goes on from there',
 		async (address, field) => {
 			await screen(320);
@@ -247,7 +247,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		};
 		const middle = (what: string) => tab.run<[number, number]>(`(() => { const r = document.querySelector('${what}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 		for (const width of [320, 390])
-			for (const address of ['/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
+			for (const address of ['/ja', '/ja/items', '/en/items/1', '/de/guide/start', '/ja/items?songs=all', '/en/community/questions', '/zh-Hant/items', '/es-ES/items', '/pt-BR/items', '/en/nowhere']) {
 				await screen(width);
 				await open(address);
 				const at = `${address} ${width}`;

@@ -66,7 +66,7 @@ export const changed = (change: (copy: WebProjection) => void): Reader => {
 	return { read: (use) => use(source), close: async () => {} };
 };
 
-export type Rendered = { title: string; body: Element; data: Record<string, unknown>; status: number };
+export type Rendered = { title: string; html: string; body: Element; data: Record<string, unknown>; status: number };
 
 /** Runs the loaders and components of one address as the site does. Redirects are not followed. */
 export async function openPage(
@@ -85,6 +85,7 @@ export async function openPage(
 	const show = (component: unknown, props: Record<string, unknown>) => render(component as Component, { props });
 	const finish = (output: { head: string; body: string }): Rendered => ({
 		title: /<title>(.*?)<\/title>/s.exec(output.head)?.[1] ?? '',
+		html: output.body,
 		body: readHtml(output.body),
 		data: page.data,
 		status: page.status

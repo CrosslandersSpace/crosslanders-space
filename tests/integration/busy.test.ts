@@ -85,7 +85,7 @@ describe('a page', () => {
 			expect(connections, address).toBe(1);
 			found[address] = statements;
 		}
-		expect(Math.max(...Object.values(found))).toBeLessThanOrEqual(16);
+		expect(Object.entries(found).filter(([, statements]) => statements > 16)).toEqual([]);
 	}, 60_000);
 
 	it('says so when any of its statements gets no answer, and never that there is nothing', async () => {

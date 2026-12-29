@@ -112,7 +112,7 @@ describe('a kept page', () => {
 	it('has what has no name, and nothing of what has a name that is not for readers', async () => {
 		await publish({ ...patchy, release: { gameVersion: '1.0' } });
 		const { pages, kept } = memoryPages();
-		for (const [address, nameless, withheld] of [['/en/items', '/en/items/1"', '/en/items/40'], ['/en/guide/quests', '/en/guide/quests/88', '/en/guide/quests/41']] as const) {
+		for (const [address, nameless, withheld] of [['/en/items', '/en/items/1?from=', '/en/items/40'], ['/en/guide/quests', '/en/guide/quests/88', '/en/guide/quests/41']] as const) {
 			const first = await ask(address, { pages });
 			const second = await ask(address, { pages });
 			expect([first.made, second.made], address).toEqual([1, 0]);
@@ -154,26 +154,42 @@ describe('a kept page', () => {
 		await publish(one);
 		const { pages } = memoryPages();
 		const giver = sample.entities.find((e) => e.type === 'character')!.id;
-		// `own`: an address of its own, kept as that one. The others are not kept at all.
-		for (const { path, choices, own } of [
-			{ path: '/en/guide/quests', choices: ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing'], own: [] },
-			{ path: '/en/guide/start', choices: ['place=x', 'part=x'], own: ['show=lists', 'ask=wilds'] },
-			{ path: '/en/guide/world', choices: [], own: ['ask=crosslands', 'show=people', 'show=ways'] },
-			{ path: '/en/community/questions', choices: [], own: ['show=topics', 'topic=moving', 'about=quest:81'] }
-		]) {
-			const plain = (await ask(path, { pages })).html;
+		for (const [path, choices] of [
+			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing']],
+			['/en/guide/start', ['place=x', 'part=x', 'show=x', 'ask=x']],
+			['/en/guide/world', ['show=x', 'ask=x']],
+			['/en/community/questions', ['show=x', 'topic=x', 'about=x']]
+		] as const) {
+			await ask(path, { pages });
 			expect((await ask(path, { pages })).made).toBe(0);
-			for (const choice of [...choices, ...own]) {
+			for (const choice of choices) {
 				const address = `${path}?${choice}`;
 				const got = await ask(address, { pages });
-				expect([got.made, got.tag === null], address).toEqual([1, !own.includes(choice)]);
+				expect([got.made, got.tag], address).toEqual([1, null]);
 				expect(got.html, address).toBe((await ask(address)).html);
-				if (!own.includes(choice)) continue;
-				expect(got.html, address).not.toBe(plain);
-				expect(await ask(address, { pages }), address).toMatchObject({ made: 0, html: got.html, tag: got.tag });
 			}
-			// Nor has any of them taken the place of the page itself.
-			expect(await ask(path, { pages }), path).toMatchObject({ made: 0, html: plain });
+		}
+	});
+
+	it('of a step of a talk has an address of its own', async () => {
+		await publish(one);
+		for (const [path, steps] of [
+			['/en/guide/start', ['show=lists', 'ask=wilds']],
+			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
+			['/en/community/questions', ['show=topics', 'topic=moving', 'about=quest:81']]
+		] as const) {
+			const { pages, kept } = memoryPages();
+			const first = await ask(path, { pages });
+			for (const step of steps) {
+				const address = `${path}?${step}`;
+				const got = await ask(address, { pages });
+				expect([got.status, got.made], address).toEqual([200, 1]);
+				expect(got.html, address).toBe((await ask(address)).html);
+				expect(got.html, address).not.toBe(first.html);
+				expect(await ask(address, { pages }), address).toMatchObject({ made: 0, html: got.html });
+			}
+			expect(await ask(path, { pages })).toMatchObject({ made: 0, html: first.html });
+			expect(kept.size, path).toBe(steps.length + 1);
 		}
 	});
 

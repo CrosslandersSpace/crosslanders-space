@@ -6,7 +6,8 @@ import type { EntityRef, HintArg, LabelGap, Objective, TemplateRow } from './con
  * `ours`: words of the interface only, in its language, because the game has none.
  * `nameless`: of these, for a record whose name is not known in any language.
  */
-export type Word = { text: string; fallback: Locale | null; name?: string; ours?: boolean; nameless?: boolean };
+/** `gap`: the game fills something into it, which is left out here. */
+export type Word = { text: string; fallback: Locale | null; name?: string; ours?: boolean; nameless?: boolean; gap?: boolean };
 /** The language of a word, for `lang`. Words of the interface need none: it is the one around them. */
 export const languageOf = (word: Word, locale: Locale) => (word.ours ? undefined : (word.fallback ?? locale));
 /** For a choice in a form, which can have no element inside. */

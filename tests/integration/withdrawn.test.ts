@@ -514,10 +514,12 @@ describe('the pages', () => {
 		expect(list.html).toContain(m.notShown.names(1));
 		expect(list.html).toContain(m.unnamed(1));
 		expect(list.html).toContain(m.notListed(1));
-		// The three words are different ones, in both languages of the interface.
+		// These words are different ones, in both languages of the interface. A name that is not confirmed is called the same
+		// wherever it is missing: of a thing itself (`nameless`) and of what is named elsewhere (`no_text`).
 		for (const language of ['en', 'ja'] as const) {
 			const { messages } = messagesFor(language);
-			expect(new Set([messages.notShown.name, messages.nameless, messages.gap.not_shown, messages.gap.no_text, messages.gap.unresolved]).size).toBe(5);
+			expect(messages.nameless.toLowerCase()).toBe(messages.gap.no_text.toLowerCase());
+			expect(new Set([messages.notShown.name, messages.gap.not_shown, messages.gap.no_text, messages.gap.unresolved]).size).toBe(4);
 		}
 	});
 

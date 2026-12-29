@@ -45,7 +45,6 @@
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
-	import { hasNameGap } from '../../../lib/contracts/name-gap.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
@@ -98,7 +97,7 @@
 	const keep = $derived(from ? `&${new URLSearchParams({ from: from.path + from.query })}` : '');
 	/** The screen of the items: the list alone, or an item beside it. */
 	const items = $derived(
-		content.kind === 'search' ? { list: content, content: data.first, preview: true, itemPage: data.first ? pageContext(data.locale, m, data.first.texts, back) : page }
+		content.kind === 'search' ? { list: content, itemPage: page }
 		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity }, itemPage: page }
 		: null
 	);
@@ -148,6 +147,7 @@
 			{heading}
 			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
 			small={data.small}
+			faces={data.faces}
 			model={data.model}
 			hearable={data.hearable}
 			dialogues={data.dialogues}
@@ -167,7 +167,7 @@
 			doubts={[
 				...(data.release ? [] : [m.sampleData]),
 				...(quest.texts.notShown.texts ? [m.notShown.texts] : []),
-				...((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(quest.entity, false, page), ...levelTexts(quest.progressions)]) ? [m.systems.template] : [])
+				...(word?.gap || hasGaps(page, [...textsShown(quest.entity, false, page), ...levelTexts(quest.progressions)]) ? [m.systems.template] : [])
 			]}
 			{here}
 			{keep}
@@ -196,7 +196,7 @@
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
 		{#if content.texts.notShown.texts}<p class="note">{m.notShown.texts}</p>{/if}
-		{#if content.kind === 'entity' && ((word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
+		{#if content.kind === 'entity' && (word?.gap || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
 		{#if content.kind === 'entity' && isGuidance(content.entity)}
 			<GuidanceRecord record={content.entity} {page} />
 		{:else if content.kind === 'entity' && isGoal(content.entity)}

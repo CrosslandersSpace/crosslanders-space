@@ -1,5 +1,5 @@
 import type { WorldTopic } from '../contracts/articles.ts';
-import type { PlaceId } from './places.ts';
+import type { HostedId } from './places.ts';
 
 type Words = { ja: string; en: string };
 /** `asks`: what the reader can ask, with the answer. `folk`: asked about the residents. `doors`: pages of the site, after the language. */
@@ -15,7 +15,7 @@ type Talk = {
  * What the residents say on the island. It is written for this site; what it says about the game rests on the texts of
  * the game (16.0.2). The names are the official ones.
  */
-export const TALK: Record<PlaceId, Talk> = {
+export const TALK: Record<HostedId, Talk> = {
 	world: {
 		who: { ja: 'ユードラ', en: 'Eudora' },
 		hi: { ja: 'ようこそ、わたしたちのウェイステーションへ。どこへでもご案内しますし、この世界のお話もできますよ。', en: 'Welcome to our Waystation! I can show you around, or tell you about this world.' },
@@ -151,7 +151,10 @@ export const TALK: Record<PlaceId, Talk> = {
 				}
 			}
 		],
-		doors: [{ path: 'guide/start', words: { ja: 'はじめてガイドを開く', en: 'Open the first steps' } }]
+		doors: [
+			{ path: 'guide/start', words: { ja: 'はじめてガイドを開く', en: 'Open the guide' } },
+			{ path: 'community/questions', words: { ja: '質問広場できく', en: 'Ask the others' } }
+		]
 	},
 	items: {
 		who: { ja: 'キャンドルウィック', en: 'Candlewic' },
@@ -160,8 +163,11 @@ export const TALK: Record<PlaceId, Talk> = {
 	},
 	furniture: {
 		who: { ja: 'ルーミー', en: 'Roomie' },
-		hi: { ja: 'セットを入れかえて、部屋づくりの参考に。', en: 'Swap the sets and see what suits your home.' },
-		doors: [{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }]
+		hi: { ja: '家具はひとつずつ、3Dで回して見られるよ。', en: 'Turn each piece around in 3D before you buy.' },
+		doors: [
+			{ path: 'items?kind=furniture', words: { ja: '家具をえらぶ', en: 'Pick a piece' } },
+			{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }
+		]
 	},
 	fashion: {
 		who: { ja: '洋服のクマ', en: 'Clothing Bear' },

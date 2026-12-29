@@ -34,7 +34,7 @@ describe('the list of the items', () => {
 		expect(buttons.at(-1)).toBe('narrow');
 		for (const id of buttons) expect(elements(page).filter((e) => e.attributes.id === id && 'popover' in e.attributes)).toHaveLength(1);
 		const fields = elements(elements(page, 'div').find((e) => e.attributes.id === 'narrow')!, 'select').filter((s) => !s.attributes['data-axis']);
-		expect(fields.slice(0, 2).map((f) => f.attributes.id)).toEqual(['search-method', 'search-use']);
+		expect(fields.slice(0, 3).map((f) => f.attributes.id)).toEqual(['search-order', 'search-method', 'search-use']);
 		// They stand elsewhere, and are sent with it all the same.
 		for (const field of fields) expect(field.attributes.form).toBe(form.attributes.id);
 		// A release that does not say what the items are has their categories instead.
@@ -44,7 +44,7 @@ describe('the list of the items', () => {
 				if (e.classification[0]) e.classification = [{ ...e.classification[0], kind: 'clothing_part' }, { ...e.classification[0], kind: 'resource_family' }];
 			}
 		});
-		expect(elements(await open('items', silent), 'select').map((s) => s.attributes.id).slice(0, 3)).toEqual(['search-kind', 'search-method', 'search-use']);
+		expect(elements(await open('items', silent), 'select').map((s) => s.attributes.id).slice(0, 4)).toEqual(['search-order', 'search-kind', 'search-method', 'search-use']);
 	});
 	it('leads to each kind with its number of items, and then has the conditions that split it', async () => {
 		const kinds = elements(elements(await open('items'), 'nav').find((n) => n.attributes['aria-label'] === m.search.type && within(n, 'main'))!, 'a');
@@ -120,7 +120,7 @@ describe('the page of an item', () => {
 		const mini = async (width: number) => {
 			const assets: AssetSource = { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(sample.entities.flatMap((e) => (e.type === 'item' ? [[`item|${e.id}`, [line(e.id, width, 3)]]] : []))) }) };
 			const { body } = await openPage('/en/items/1', sampleReader, sampleArticleSource, assets);
-			return elements(body, 'img').filter((i) => i.attributes.class?.includes('mini')).length;
+			return elements(body, 'img').filter((i) => within(i, 'a') && i.parent?.attributes['data-mention'] !== undefined).length;
 		};
 		expect(await mini(160)).toBeGreaterThan(0);
 		expect(await mini(512)).toBe(0);

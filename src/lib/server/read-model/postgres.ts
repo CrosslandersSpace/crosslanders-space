@@ -22,9 +22,10 @@ import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
+import type { TileRows } from './tiles.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
-import { createStoreNameSearch, type Ask, type CategoryCache } from './store-search.ts';
+import { createStoreNameSearch, TAKES_DYE, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
 export type Connection = {
@@ -297,6 +298,50 @@ const QUEST_OUTLINE = `jsonb_build_object(
 	)
 )`;
 
+const TILES = `jsonb_build_object(
+	'items', (
+		select ${array(
+			`jsonb_build_object('id', e.entity_id, 'dyed', ${TAKES_DYE},
+				'classes', (
+					select ${array(`jsonb_build_object('kind', c.value -> 'kind', 'label', c.value -> 'label')`, 'c.n')}
+					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n) where c.value ->> 'kind' in ('rarity', 'series')
+				),
+				'buy', (
+					select ${array(
+						`jsonb_build_object('via', a.value -> 'via', 'quantity', a.value -> 'quantity', 'costs', a.value -> 'costs')
+							|| case when a.value ? 'gives' then jsonb_build_object('gives', a.value -> 'gives') else '{}' end`,
+						'a.n'
+					)}
+					from jsonb_array_elements(e.payload -> 'acquisition') with ordinality a (value, n) where a.value ->> 'method' = 'buy'
+				))`,
+			'e.position'
+		)}
+		from game.entity e where e.release_id = $1 and e.entity_type = 'item'
+	),
+	'grades', (
+		select ${array(`jsonb_build_object('label', l.label, 'text', l.text)`, 'l.label')}
+		from game.label l
+		where l.release_id = $1 and l.locale = 'en' and l.label in (
+			select (c.value #>> '{label,label}')::integer
+			from game.entity e cross join lateral jsonb_array_elements(e.payload -> 'classification') c (value)
+			where e.release_id = $1 and e.entity_type = 'item' and c.value ->> 'kind' = 'rarity'
+		)
+	),
+	'merchants', (
+		select ${array(
+			`jsonb_build_object('ref', s.ref, 'name', (
+				select n.name from game.search_entry n
+				where n.release_id = $1 and n.locale = 'en' and n.entity_type = s.ref ->> 'type' and n.entity_id = s.ref ->> 'id'
+			))`,
+			's.ref'
+		)}
+		from (
+			select distinct a.value #> '{via,ref}' as ref
+			from game.entity e cross join lateral jsonb_array_elements(e.payload -> 'acquisition') a (value)
+			where e.release_id = $1 and e.entity_type = 'item' and a.value ->> 'method' = 'buy' and a.value #>> '{via,state}' = 'resolved'
+		) s
+	)
+)`;
 const OPENINGS = `jsonb_build_object(
 	'levels', (
 		select ${array(`jsonb_build_object('id', e.entity_id, 'level', l.value -> 'level', 'unlocks', l.value -> 'unlocks')`, 'e.position, l.n')}
@@ -658,6 +703,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item' and jsonb_typeof(e.payload -> 'song') = 'object'`
 			)),
+		tiles: async () => (outlines().tiles ??= (await ask<TileRows>(TILES))!),
 		openings: async () => (outlines().openings ??= (await ask<OpeningRecords>(OPENINGS))!),
 		shops: (positions) =>
 			list(

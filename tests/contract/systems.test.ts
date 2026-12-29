@@ -184,6 +184,30 @@ describe('game systems', () => {
 		expect(own.mount![0]!.acquisition).toEqual({ state: 'not_observed', value: null, reasons: ['no_acquisition_in_client_config'] });
 	});
 
+	it('a gesture that is there from the start names nothing that gives it, and nothing else may name nothing', async () => {
+		const start = { relation: 'available_from_the_start', target_kind: null, target_id: null, reference_state: null, quantity: null, level: null, option: null };
+		const way = (change: object) => (f: Fixture) => (at(f, 'items', 3).emote[0].acquisition = claim('confirmed_source', { ways: [{ ...start, ...change }] }, [], 'not_applicable'));
+		const { report, systemsOf } = await load(way({}));
+		expect(report.status).toBe('accepted');
+		expect(systemsOf('14')!.emote![0]!.acquisition).toEqual({
+			state: 'confirmed_source',
+			value: [{ method: 'available_from_the_start', viaKind: 'not_given', via: { state: 'not_given' }, quantity: { state: 'not_given' }, level: null }],
+			reasons: []
+		});
+		for (const change of [
+			{ target_kind: 'progression' },
+			{ target_id: 51, reference_state: 'resolved' },
+			{ reference_state: 'unresolved' },
+			{ level: 2 },
+			{ quantity: 1 },
+			{ relation: 'acquire_quest_reward' },
+			{ relation: 'acquire_reward_table' }
+		])
+			expect((await load(way(change))).report.status, JSON.stringify(change)).toBe('rejected');
+		// A word that nobody has documented holds the package.
+		expect((await load(way({ target_kind: 'none' }))).report.status).toBe('held');
+	});
+
 	it('keep that no file states how a mount moves, and invent nothing for an export without the field', async () => {
 		const movement = { state: 'not_observed', value: null, reasons: ['no_movement_value_per_mount_in_files'] };
 		const { systemsOf, codes } = await load();

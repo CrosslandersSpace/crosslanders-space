@@ -1,3 +1,5 @@
+import { bringScripts, bringStyles } from './bring.ts';
+
 /**
  * From one screen of the site to the next without a new page: what stands in `[data-screen]` is taken from the page
  * that a link leads to. The address follows each step, so going back and opening it anew work as without this. If
@@ -14,8 +16,6 @@ const PANE = '[data-pane]';
 const KEPT = 12;
 /** Milliseconds. So long nothing says that it is waiting. */
 const SOON = 250;
-/** A style that does not come must not hold the page. */
-const STYLE = 3000;
 
 type Seen = { html: string; address: string };
 const seen = new Map<string, Seen>();
@@ -74,37 +74,6 @@ function merge(old: Element, made: Element, come: Element[]): void {
 	}
 }
 
-/** The build writes these from the root, so they mean the same at each address. */
-const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, location.href).href;
-/** What the page of the new screen has in its head and this one does not. */
-function missing(page: Document, what: string, name: string): Element[] {
-	const have = new Set([...document.head.querySelectorAll(what)].map((e) => absolute(e, name)));
-	return [...page.head.querySelectorAll(what)].filter((e) => !have.has(absolute(e, name)));
-}
-const bringStyles = (page: Document) =>
-	Promise.all(
-		missing(page, 'link[rel="stylesheet"][href]', 'href').map(
-			(link) =>
-				new Promise<void>((done) => {
-					const own = document.createElement('link');
-					own.rel = 'stylesheet';
-					own.href = absolute(link, 'href');
-					own.onload = own.onerror = () => done();
-					setTimeout(done, STYLE);
-					document.head.append(own);
-				})
-		)
-	);
-/** After the screen, so that they find it. */
-function bringScripts(page: Document): void {
-	for (const script of missing(page, 'script[type="module"][src]', 'src')) {
-		const own = document.createElement('script');
-		own.type = 'module';
-		own.src = absolute(script, 'src');
-		document.head.append(own);
-	}
-}
-
 const screenNow = () => document.querySelector<HTMLElement>(SCREEN);
 /** The place of the island whose name the address ends with. */
 const placeAt = (hash: string) => (front ? document.getElementById(hash.slice(1).split('-')[0]!) : null);
@@ -146,6 +115,44 @@ async function read(address: string, signal: AbortSignal): Promise<Seen> {
 	return page;
 }
 
+const WIDE = matchMedia('(min-width: 52.01rem)');
+/** Milliseconds. A busy page gets the first of the list all the same. */
+const LATEST = 2000;
+/**
+ * The first of a list lies open beside it on a wide window, so that the screen is not half empty. It is brought when the list
+ * is there, into the room that is kept for it: nobody asked for it, so the address and the focus stay.
+ */
+async function bringFirst(): Promise<void> {
+	const room = document.querySelector<HTMLElement>(`${SCREEN} > [data-later]`);
+	if (!room || !WIDE.matches || room.hasAttribute('aria-busy')) return;
+	room.setAttribute('aria-busy', 'true');
+	const address = room.dataset['later']!;
+	const own = !asked || asked.signal.aborted ? (asked = new AbortController()) : asked;
+	try {
+		const page = new DOMParser().parseFromString((await read(address, own.signal)).html, 'text/html');
+		await bringStyles(page);
+		// The reader has gone on.
+		if (own.signal.aborted || !room.isConnected) return;
+		const panes = [...page.querySelectorAll(`${SCREEN} > :is([data-pane='facts'], [data-pane='thing'])`)].map((p) => document.importNode(p, true));
+		if (panes.length === 0) return;
+		// The list has the title of this page.
+		for (const title of panes.flatMap((p) => [...p.querySelectorAll('h1')])) {
+			const lower = document.createElement('h2');
+			for (const { name, value } of title.attributes) lower.setAttribute(name, value);
+			lower.append(...title.childNodes);
+			title.replaceWith(lower);
+		}
+		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] .results a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
+		room.replaceWith(...panes);
+		bringScripts(page);
+		say('screen-in', panes);
+	} catch {
+		// The list is all that was asked for.
+		room.removeAttribute('aria-busy');
+	}
+}
+const whenQuiet = () => ('requestIdleCallback' in window ? requestIdleCallback(() => void bringFirst(), { timeout: LATEST }) : setTimeout(() => void bringFirst(), LATEST / 4));
+
 /** `push`: a new step. Otherwise the browser has already changed the address. */
 async function go(to: URL, push: boolean): Promise<void> {
 	asked?.abort();
@@ -184,6 +191,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 		bringScripts(page);
 		focusOn(old ?? made);
 		say('screen-in', come);
+		whenQuiet();
 	} catch {
 		if (own.signal.aborted) return;
 		if (push) location.assign(to);
@@ -233,7 +241,8 @@ function listen(): void {
 	addEventListener(
 		'keydown',
 		(event) => {
-			if (event.key !== 'Escape' || !front || !screenNow()) return;
+			// What lies open over the screen closes first, which the browser does itself.
+			if (event.key !== 'Escape' || !front || !screenNow() || document.querySelector(':popover-open')) return;
 			event.preventDefault();
 			backToIsland(new URL(`${front.address}#island`, location.href), true);
 		},
@@ -244,4 +253,6 @@ function listen(): void {
 if (!('steps' in document.documentElement.dataset)) {
 	document.documentElement.dataset['steps'] = '';
 	listen();
+	whenQuiet();
+	WIDE.addEventListener('change', whenQuiet);
 }

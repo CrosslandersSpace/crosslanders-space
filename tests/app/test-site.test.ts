@@ -15,6 +15,8 @@ import { sampleReader, type Reader } from '../../src/lib/server/read-model/reade
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { compact, whole, type Compact } from '../../src/lib/test-site/compact.ts';
 import { filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
+import { filesFor } from '../../src/lib/test-site/needed.ts';
+import type { PartRow } from '../../src/lib/test-site/parts.ts';
 import { patiently, PAUSES, Refused, unlessRefused } from '../../src/test-site/again.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { internalWords, leaksIn } from '../../tools/test-site/leaks.ts';
@@ -24,11 +26,16 @@ import { reading } from '../fixtures/reading.ts';
 
 /** As a browser gets them: through the text of the file. */
 const opened = (projection: WebProjection, asked: FileName[] = []) => {
-	const files = new Map([...filesOf(projection, sampleArticles.flatMap((a) => publishedOf(a) ?? []))].map(([name, content]) => [name, JSON.stringify(content)]));
-	return openFiles(async (name) => {
-		asked.push(name);
-		return JSON.parse(files.get(name)!) as Compact;
-	});
+	const made = filesOf(projection, sampleArticles.flatMap((a) => publishedOf(a) ?? []));
+	const files = new Map([...made.files].map(([name, content]) => [name, JSON.stringify(content)]));
+	const parts = made.parts.map((rows) => JSON.stringify(rows));
+	return openFiles(
+		async (name) => {
+			asked.push(name);
+			return JSON.parse(files.get(name)!) as Compact;
+		},
+		async (number) => JSON.parse(parts[number]!) as PartRow[]
+	);
 };
 
 /** The parts of a page know the one they are in, which would go round in circles. */
@@ -100,14 +107,14 @@ describe('the files of a release', () => {
 		copy.texts.push({ ref: { type: 'item', id: '987654321' }, part: null, field: 'name', locale: 'en', text: 'Of nothing at all' });
 		copy.entities.push({ ...held, id: '987654322', state: 'unavailable' } as unknown as typeof held);
 		const [entity] = conceal({ e: [copy.entities.at(-1)!] }).e;
-		const records = whole<{ entities: typeof copy.entities }>(filesOf(copy, []).get('records')!);
+		const records = whole<{ entities: typeof copy.entities }>(filesOf(copy, []).files.get('records') as Compact);
 		expect(records.entities.at(-1)).toEqual(entity);
-		expect(JSON.stringify([...filesOf(copy, [])])).not.toContain('Of nothing at all');
+		expect(JSON.stringify([[...filesOf(copy, []).files], filesOf(copy, []).parts])).not.toContain('Of nothing at all');
 	});
 
 	it('have a label in every language only if a list can be narrowed by it, and else in the first language that has it', () => {
-		const files = filesOf(sample, []);
-		const languages = (file: FileName, label: number) => whole<{ labels: LabelRow[] }>(files.get(file)!).labels.flatMap((l) => (l.label === label ? l.locale : []));
+		const { files } = filesOf(sample, []);
+		const languages = (file: FileName, label: number) => whole<{ labels: LabelRow[] }>(files.get(file) as Compact).labels.flatMap((l) => (l.label === label ? l.locale : []));
 		const [tag, sign] = [2, 66];
 		expect(languages('names', tag).length).toBeGreaterThan(1);
 		expect(languages('texts-ja', tag)).toEqual([]);
@@ -127,28 +134,53 @@ describe('the files of a release', () => {
 		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]/);
 	});
 
+	it('can make a search ready before anybody searches', async () => {
+		const asked: FileName[] = [];
+		const files = opened(sample, asked);
+		await files.prepare('ja');
+		expect(asked.splice(0).sort()).toEqual(['search', 'seen-ja']);
+		await openPage('/ja/search?q=lamp', files.reader('ja'));
+		expect(asked).toEqual(['release']);
+	});
+
+	it('answer a search also when the parts are out of reach', async () => {
+		const { files } = filesOf(sample, []);
+		const cut = openFiles(async (name) => files.get(name)!, async () => Promise.reject(new Error('no network')));
+		const { text } = sample.texts.find((t) => t.ref.type === 'item' && t.field === 'name' && t.part === null && t.locale === 'en')!;
+		const query = { text, types: ['item'], categories: [], method: null, locale: 'en', offset: 0, limit: 50 } as const;
+		const found = await cut.reader('en').read((source) => source.search.find({ ...query, types: [...query.types], categories: [] }));
+		expect(found.total).toBeGreaterThan(0);
+		expect(found).toEqual(await opened(sample).reader('en').read((source) => source.search.find({ ...query, types: [...query.types], categories: [] })));
+	});
+
 	it('have the index of the models too', async () => {
 		const index = await sampleAssets.index();
-		const files = filesOf(sample, [], index);
-		expect(await openFiles(async (name) => files.get(name)!).assets.index()).toEqual(index);
+		const { files } = filesOf(sample, [], index);
+		expect(await openFiles(async (name) => files.get(name)!, async () => []).assets.index()).toEqual(index);
 	});
 
 	it('are asked for once, those of other languages only with a page in them, and again after a failure', async () => {
 		const asked: FileName[] = [];
 		const files = opened(sample, asked);
-		await Promise.all(['/ja/items', '/ja/items/1'].map((a) => openPage(a, files.reader('ja'))));
-		expect(asked.sort()).toEqual(['names', 'records', 'texts-ja']);
+		// Results need little, and nothing that only other pages have.
+		await Promise.all(['/ja/items', '/ja/items?q=lamp', '/ja/search?q=lamp', '/ja/search?q=none-has-this'].map((a) => openPage(a, files.reader('ja'))));
+		expect(asked.splice(0).sort()).toEqual(['release', 'search', 'seen-ja', 'tiles']);
+		asked.push('release', 'search', 'seen-ja');
+		await openPage('/ja/items/1', files.reader('ja'));
+		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
+		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'records', 'names', 'texts-ja']]] as const)
+			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;
 		await openPage(dialoguePath(quest, 'ja'), files.reader('ja'));
 		expect(asked.slice(3)).toEqual([`dialogue-ja-${Number(quest) % 16}`]);
 
 		let fine = false;
-		const all = filesOf(sample, []);
+		const all = filesOf(sample, []).files;
 		const broken = openFiles(async (name) => {
 			if (!fine) throw new Error('no network');
 			return all.get(name)!;
-		});
+		}, async () => []);
 		await expect(broken.reader('en').read(async () => 1)).rejects.toThrow();
 		fine = true;
 		expect(await broken.reader('en').read(async () => 1)).toBe(1);

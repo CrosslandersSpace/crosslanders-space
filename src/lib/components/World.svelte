@@ -9,7 +9,7 @@
 	import type { Choice } from '../talk/choices.ts';
 	import { firstChoices, listOf } from '../talk/first.ts';
 	import { say, sayArticle, type Piece } from '../talk/sayings.ts';
-	import { PLACES } from '../waystation/places.ts';
+	import { isHosted, PLACES } from '../waystation/places.ts';
 	import { FOLK, TALK } from '../waystation/talk.ts';
 	import GameScreen from './GameScreen.svelte';
 	import Residents from './Residents.svelte';
@@ -139,7 +139,7 @@
 		if (show === 'ways')
 			return {
 				pieces: say(m.world.waysHi, language),
-				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], sign: p.id })),
+				choices: PLACES.flatMap(({ id, path, title }): Choice[] => (isHosted(id) && id !== 'world' ? [{ href: `/${page.locale}/${path}`, words: title[language], sign: id }] : [])),
 				back: here
 			};
 		return { pieces: tell(world.hi), choices, asks: true, back: `/${page.locale}#island`, doubts };

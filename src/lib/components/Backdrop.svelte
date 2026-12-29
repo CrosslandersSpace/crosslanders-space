@@ -1,13 +1,17 @@
 <script lang="ts">
-	import type { StillFile } from '../server/assets/waystation.ts';
+	import type { Stills } from '../server/assets/waystation.ts';
 
 	/** The place behind a page. It tells nothing that the page does not say. */
-	let { stills }: { stills: StillFile[] } = $props();
-	const last = $derived(stills.at(-1));
+	let { stills }: { stills: Stills } = $props();
+	const last = $derived(stills.wide.at(-1));
+	const srcset = (files: Stills['wide']) => files.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
 {#if last}
-	<img class="backdrop" src={last.path} srcset={stills.map((s) => `${s.path} ${s.width}w`).join(', ')} sizes="max(100vw, 178vh)" width={last.width} height={last.height} alt="" decoding="async" />
+	<picture>
+		{#if stills.high.length > 0}<source media="(max-aspect-ratio: 2/3)" srcset={srcset(stills.high)} sizes="max(100vw, 66vh)" />{/if}
+		<img class="backdrop" src={last.path} srcset={srcset(stills.wide)} sizes="max(100vw, 220vh)" width={last.width} height={last.height} alt="" decoding="async" />
+	</picture>
 {/if}
 
 <style>

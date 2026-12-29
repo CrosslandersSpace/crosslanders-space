@@ -3,7 +3,7 @@
 	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { MAX_TEXT, notStated, searchQuery, SONGS, type Conditions } from '../search-address.ts';
+	import { MAX_TEXT, notStated, ORDERS, searchQuery, SONGS, type Conditions } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
 	import { viewById } from '../contracts/views.ts';
@@ -18,7 +18,7 @@
 	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
-	let { content, pictures, here, chosen: open = null, page }: { content: SearchContent; pictures: Record<string, Picture>; here: string; /** The item that is open beside the list. */ chosen?: string | null; page: PageContext } = $props();
+	let { content, pictures, small = {}, here, chosen: open = null, page }: { content: SearchContent; pictures: Record<string, Picture>; /** Of what things cost. */ small?: Record<string, Picture>; here: string; /** The item that is open beside the list. */ chosen?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m);
 	// What is said of the list stands at its own end, not at that of the item beside it.
 	collectDoubts();
@@ -72,13 +72,17 @@
 		})
 	);
 	/** A choice there must not be out of sight. */
-	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
+	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
 	/** A condition that is set must not be out of sight. */
 	const isNarrow = $derived(more || conditions.categories.length > 0 || conditions.method !== null || conditions.use !== undefined);
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || content.tooLong
 	);
+	/** By colour only dyes can stand. */
+	const orders = $derived(ORDERS.filter((o) => o !== 'colour' || content.colours.length > 0 || conditions.order === 'colour'));
+	const shops = $derived(content.shops.map(({ key, merchant, total }) => ({ key, total, word: merchant.state === 'resolved' ? page.wordOf(merchant.ref) : null })).sort((a, b) => (a.word?.text ?? '').localeCompare(b.word?.text ?? '', page.locale)));
+	const shop = $derived(shops.find((s) => s.key === conditions.shop));
 	/** Their characters say nothing about how a name is read. */
 	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
@@ -140,6 +144,32 @@
 	<!-- All that narrows the list, also by what the reader has noted. The fields belong to the search above. -->
 	<div id="narrow" class="search" popover role="group" aria-label={m.screen.narrow}>
 		<div class="few">
+		<div>
+			<label for="search-order">{m.search.order}</label>
+			<select form="item-search" id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
+				<option value="">{m.search.orders.usual}</option>
+				{#each orders as order (order)}<option value={order} selected={order === conditions.order}>{m.search.orders[order]}</option>{/each}
+			</select>
+			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
+		</div>
+		{#if content.colours.length > 0}
+			<div>
+			<label for="search-colour">{m.search.colour}</label>
+			<select form="item-search" id="search-colour" name="colour">
+				<option value="">{m.search.noChoice}</option>
+				{#each content.colours as { colour, total } (colour)}<option value={colour} selected={colour === conditions.colour}>{m.search.colours[colour]} ({total})</option>{/each}
+			</select>
+			</div>
+		{/if}
+		{#if content.shops.length > 0}
+			<div>
+			<label for="search-shop">{m.search.shop}</label>
+			<select form="item-search" id="search-shop" name="shop">
+				<option value="">{m.search.noChoice}</option>
+				{#each shops as { key, word, total } (key)}<option value={key} lang={word?.fallback ?? page.locale} selected={key === conditions.shop}>{word ? optionText(word) : m.unknown} ({total})</option>{/each}
+			</select>
+			</div>
+		{/if}
 		{#each own as group (group.kind)}<div>{@render classes(group)}</div>{/each}
 		{#if main.length > 0}
 			<div>
@@ -194,20 +224,14 @@
 					<option value="stated" selected={conditions.dyed}>{m.search.dyeStated}</option>
 				</select>
 			{/if}
-			<label for="search-order">{m.search.order}</label>
-			<select form="item-search" id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
-				<option value="">{m.search.orders.usual}</option>
-				<option value="name" selected={conditions.order === 'name'}>{m.search.orders.name}</option>
-			</select>
-			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
 		</div>
 		<button class="apply" type="submit" form="item-search">{m.search.submit}</button>
-		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
+		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a> <a href="/{page.locale}/{viewById('I04V').path}">{viewById('I04V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
 		{@render mine?.()}
 	</div>
 {/key}
 
-{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use}
+{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use || conditions.colour || shop}
 	<h2 class="raw">{m.search.chosen}</h2>
 	<ul class="links taken">
 		{#each chosen as c (c.key)}
@@ -234,6 +258,8 @@
 				>
 			</li>
 		{/if}
+		{#if conditions.colour}<li><a href={without({ colour: undefined })}>{m.search.remove}: {m.search.colour} – {m.search.colours[conditions.colour]}</a></li>{/if}
+		{#if shop}<li><a href={without({ shop: undefined })}>{m.search.remove}: {m.search.shop} – <GameText word={shop.word} {page} /></a></li>{/if}
 		{#if conditions.dyed}
 			<li><a href={without({ dyed: undefined })}>{m.search.remove}: {m.search.dye} – {m.search.dyeStated}</a></li>
 		{/if}
@@ -243,7 +269,7 @@
 </div>
 {/snippet}
 {#snippet results()}
-	<SearchResults {content} own chosen={open} {pictures} {icons} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	<SearchResults {content} own chosen={open} {pictures} {icons} tiles={content.tiles} shades={content.shades} {small} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
 	{#if content.unnamed > 0}<Aside words={m.unnamed(content.unnamed)} />{/if}
 	{#if content.notShown > 0}<Aside words={m.notShown.names(content.notShown)} />{/if}
 {/snippet}
@@ -391,7 +417,7 @@
 	}
 	/* A tray of pictures. The one that is open has an edge. */
 	:global([data-screen] .results[data-look='tiles']) {
-		grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
 		gap: 0.4rem;
 		margin: 0;
 	}
@@ -417,8 +443,23 @@
 		font-size: 0.75rem;
 		line-height: 1.3;
 		word-break: auto-phrase;
+		overflow-wrap: anywhere;
 		text-decoration: none;
 		color: var(--ink);
+	}
+	/* Two lines. The whole name is there on hover and for screen readers. */
+	:global([data-screen] [data-look='tiles'] > li > a) {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		box-sizing: content-box;
+		min-height: 2.6em;
+		max-height: 2.6em;
+		/* It reaches into the picture above it, so that the name alone is high enough for a finger too. */
+		margin-block-start: -0.85rem;
+		padding-block: 0.85rem 0;
 	}
 	:global([data-screen] [data-look='tiles'] .note) {
 		margin: 0;

@@ -1,3 +1,4 @@
+import { giverKey, type Givers } from '../../givers.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { ConnectionGroup } from '../../contracts/quest-relations.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
@@ -114,6 +115,8 @@ export type PageContent =
 			entity: PageEntity;
 			progressions: ShownProgression[];
 			given: GivenQuests | null;
+			/** Of an item: the people behind its ways. */
+			givers?: Givers;
 			texts: PageTexts;
 	  };
 /** Relations of one kind, one page of them. `key` names the list in the address. */
@@ -241,6 +244,18 @@ export async function namesPage(
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
 	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
+/** Who gives the quests that reward an item, whose friendship its levels are of, and who sells it. */
+async function giversOf(source: PageSource, { acquisition }: ItemPage): Promise<Givers> {
+	const vias = new Map(acquisition.flatMap((g) => g.rows.flatMap(({ via }) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : []))));
+	const quests = [...vias.values()].filter((r) => r.type === 'quest');
+	const given = quests.length > 0 ? (await source.resultFacts(quests)).flatMap((f): [string, Target][] => (f.quest?.giver.state === 'resolved' ? [[giverKey(f.ref), f.quest.giver]] : [])) : [];
+	const levels = [...vias.values()].some((r) => r.type === 'progression')
+		? (await source.progressions()).flatMap(({ id, character }): [string, Target][] => (character.state === 'resolved' && vias.has(giverKey({ type: 'progression', id })) ? [[giverKey({ type: 'progression', id }), character]] : []))
+		: [];
+	const merchants = [...vias.values()].filter((r) => r.type === 'character').map((ref): [string, Target] => [giverKey(ref), { state: 'resolved', ref }]);
+	return Object.fromEntries([...given, ...levels, ...merchants]);
+}
+
 /** `types`: what the ID can stand for. No two types share one. */
 async function readEntity(
 	source: PageSource,
@@ -287,13 +302,15 @@ async function readEntity(
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
+	const givers = entity.type === 'item' ? await giversOf(source, entity) : null;
 	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
 	return {
 		kind: 'entity',
 		entity,
 		progressions,
 		given,
-		texts: await textsOf(source, [entity, progressions, given?.rows.map((ref) => ({ ref }))], own, locale)
+		...(givers && { givers }),
+		texts: await textsOf(source, [entity, progressions, given?.rows.map((ref) => ({ ref })), Object.values(givers ?? {})], own, locale)
 	};
 }
 
