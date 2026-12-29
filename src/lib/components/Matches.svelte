@@ -9,7 +9,8 @@
 		$props();
 	const LIMIT = 10;
 	/** On a screen of the game what has no name is counted at its end. */
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const missing = targets.filter((t) => t.state !== 'resolved').length;
 	// svelte-ignore state_referenced_locally
 	const shown = missing > 0 && (missing < targets.length || about !== undefined) && putAside(page.m.namelessLabels(missing, missing < targets.length), about === undefined ? undefined : [about]) ? targets.filter((t) => t.state === 'resolved') : targets;
