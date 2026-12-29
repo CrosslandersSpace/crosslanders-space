@@ -142,7 +142,8 @@
 		}
 		.menu > .back {
 			position: absolute;
-			z-index: 1;
+			/* Above a thing that reaches up to it. */
+			z-index: 2;
 			inset: var(--place-top) auto auto 0.75rem;
 		}
 		/* Somebody and what they like need more than a thing does. */
