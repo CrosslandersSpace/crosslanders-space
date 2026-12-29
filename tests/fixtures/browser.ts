@@ -23,7 +23,7 @@ export type Tab = {
 	run<T>(expression: string): Promise<T>;
 	until(expression: string): Promise<void>;
 	send(method: string, params?: Record<string, unknown>): Promise<Answer>;
-	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight' | 'End' | 'Backspace'): Promise<void>;
+	key(key: 'Tab' | 'Enter' | 'Escape' | ' ' | 'ArrowDown' | 'ArrowRight' | 'ArrowLeft' | 'End' | 'Backspace'): Promise<void>;
 	/** Everything the page asked for, since the tab was opened. */
 	sent: Sent[];
 	/** What the browser complained about, such as a script that the policy forbids, and each time that a page waits for its graphics (`WAITS`). */
@@ -100,7 +100,7 @@ const BLANK = `(async () => {
 	}
 })()`;
 
-const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39, End: 35, Backspace: 8 };
+const CODES = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, ArrowDown: 40, ArrowRight: 39, ArrowLeft: 37, End: 35, Backspace: 8 };
 
 /** `software`: as on a machine without a graphics card. TEST_BROWSER_SOFTWARE=1 asks for it in all tests. `languages`: those of its reader. */
 export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE === '1', languages = '' } = {}): Promise<Browser> {
@@ -197,6 +197,8 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 			for (const domain of ['Page', 'Network', 'Log', 'Runtime']) await own(`${domain}.enable`);
 			await own('Runtime.addBinding', { name: 'reportWait' });
 			await own('Page.addScriptToEvaluateOnNewDocument', { source: REPORT_WAITS });
+			// Chrome measures the line, and on a full machine calls it 3g; the site does less by itself then.
+			await own('Page.addScriptToEvaluateOnNewDocument', { source: `globalThis.NetworkInformation && Object.defineProperty(NetworkInformation.prototype, 'effectiveType', { get: () => '4g' })` });
 			await own('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'worker' }] });
 			await own('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
 			if (!script) await own('Emulation.setScriptExecutionDisabled', { value: true });

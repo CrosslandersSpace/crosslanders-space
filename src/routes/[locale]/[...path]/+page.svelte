@@ -3,6 +3,7 @@
 	import { page as address } from '$app/state';
 	import Aside from '../../../lib/components/Aside.svelte';
 	import BackLink from '../../../lib/components/BackLink.svelte';
+	import CollectionScreen from '../../../lib/components/CollectionScreen.svelte';
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
@@ -25,10 +26,6 @@
 	import QuestScreen from '../../../lib/components/QuestScreen.svelte';
 	import RecordBackup from '../../../lib/components/RecordBackup.svelte';
 	import RecordCard from '../../../lib/components/RecordCard.svelte';
-	import RecordMany from '../../../lib/components/RecordMany.svelte';
-	import RecordOpen from '../../../lib/components/RecordOpen.svelte';
-	import RecordOpenTemplates from '../../../lib/components/RecordOpenTemplates.svelte';
-	import RecordOverview from '../../../lib/components/RecordOverview.svelte';
 	import RecordPanel from '../../../lib/components/RecordPanel.svelte';
 	import RecordScript from '../../../lib/components/RecordScript.svelte';
 	import RelatedPages from '../../../lib/components/RelatedPages.svelte';
@@ -53,7 +50,6 @@
 	import { said } from '../../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
-	import type { ListedCollection } from '../../../lib/server/read-model/read.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -82,8 +78,8 @@
 	/** What the reader can note something about here. */
 	const noted = $derived(content.kind === 'entity' && isRecordType(content.entity.type) ? { type: content.entity.type, id: content.entity.id } : null);
 	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
-	const hasItems = (c: ListedCollection): boolean => (c.items ?? []).some((t) => t.state === 'resolved') || c.parts.some(hasItems);
-	const marked = $derived(content.kind === 'records' && content.records.some((r) => r.type === 'collection' && hasItems(r)));
+	/** The screen of what the reader has. */
+	const sets = $derived(content.kind === 'records' && data.view.id === 'I03V' ? { records: content.records.filter((r) => r.type === 'collection'), paging: content.paging } : null);
 	const shops = $derived(content.kind === 'records' ? joinShops(content.records.filter((r) => r.type === 'shop')) : []);
 	const from = $derived(readBack(address.url.searchParams));
 	const levelLinks = $derived(
@@ -151,7 +147,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !data.people && !quest && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
+	{#if !data.fashion && !items && !sets && !data.people && !quest && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -160,6 +156,7 @@
 			listPictures={data.listPictures}
 			{heading}
 			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
+			looks={data.looks}
 			small={data.small}
 			faces={data.faces}
 			model={data.model}
@@ -203,6 +200,9 @@
 		{#snippet narrow()}{#if filter}<ListFilter {filter} {list} {here} open={m.person.find} {page} />{/if}{/snippet}
 		{#snippet end()}{@render left()}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/snippet}
 		<PeopleScreen refs={content.refs} friends={data.people.people} portraits={data.faces} first={!filter?.active && content.paging.page === 1} filter={narrow} {end} {heading} sample={!data.release} peoplePage={pageContext(data.locale, m, data.people.texts)} {page} />
+	{:else if sets}
+		{#snippet others()}<PageLinks paging={sets.paging} label={title} hrefOf={(n) => here + queryOf(n)} {m} /><Themes groups={data.themes} {page} /><RelatedPages view={data.view} {page} />{/snippet}
+		<CollectionScreen records={sets.records} small={data.small} {heading} end={others} sample={!data.release} {page} />
 	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->
@@ -239,13 +239,6 @@
 		{:else if content.kind === 'openings'}
 			<OpeningsList {content} {here} {page} />
 		{:else}
-			{#if data.view.id === 'I03V'}
-				<RecordOverview {page} />
-				<RecordOpen {page} />
-				<RecordBackup {page} />
-				<h2>{m.collections}</h2>
-				{#if marked}<RecordMany below {page} /><RecordOpenTemplates {page} />{/if}
-			{/if}
 			{#if data.sections.length > 1}
 				<Sections
 					sections={data.sections}
@@ -278,8 +271,8 @@
 				<ProgressionList progressions={content.records.filter((r) => r.type === 'progression')} listed {page} />
 				{#if shops.length > 1}<p class="note">{m.stockNote}</p>{/if}
 				{#each shops as { shop, places } (shop.position)}<RecordCard record={shop} {places} noted={shops.length > 1} {page} />{/each}
-				{#each content.records.filter((r) => r.type !== 'progression' && r.type !== 'shop') as record, i (`${content.paging.page}/${i}`)}
-					<RecordCard {record} own={data.view.id === 'I03V'} {page} />
+				{#each content.records.filter((r) => r.type === 'recipe') as record, i (`${content.paging.page}/${i}`)}
+					<RecordCard {record} {page} />
 				{/each}
 			{/if}
 			{#if content.kind !== 'songs'}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/if}

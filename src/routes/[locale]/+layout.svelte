@@ -22,9 +22,11 @@
 	/** The front page: the place itself fills the window. */
 	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
 	/** A page that is a screen of the game fills it too. */
-	const room = $derived(page.status === 200 && (searching || page.data.beside || page.data.people || ['search', 'songs', 'world', 'guide', 'questions'].includes(page.data.content?.kind) || page.data.content?.entity?.type === 'quest' || page.route.id === '/[locale]/dialogue/[quest]'));
+	const room = $derived(page.status === 200 && (searching || page.data.beside || page.data.people || page.data.view?.id === 'I03V' || ['search', 'songs', 'world', 'guide', 'questions'].includes(page.data.content?.kind) || page.data.content?.entity?.type === 'quest' || page.route.id === '/[locale]/dialogue/[quest]'));
 	/** The search page has the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || !searching);
+	/** Between a word and what belongs to it, as the language writes it. A space at the end of a tag would be lost. */
+	const colon = $derived(/^(ja|zh)/.test(text.language) ? '：' : text.language === 'fr' ? '\u00a0: ' : ': ');
 	/** What was looked for is not typed again after an error. */
 	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>
@@ -41,7 +43,7 @@
 		<SiteMenu locale={data.locale} {m} here={path} />
 		<nav aria-label={m.language}>
 		<details>
-			<summary><span class="word">{m.language}: </span><span class="long" lang={data.locale}>{LOCALE_NAMES[data.locale]}</span><span class="short" lang={data.locale}>{data.locale.startsWith('zh') ? LOCALE_NAMES[data.locale].slice(0, 2) : data.locale.toUpperCase()}</span></summary>
+			<summary><span class="word">{m.language + colon}</span><span class="long" lang={data.locale}>{LOCALE_NAMES[data.locale]}</span><span class="short" lang={data.locale}>{data.locale.startsWith('zh') ? LOCALE_NAMES[data.locale].slice(0, 2) : data.locale.toUpperCase()}</span></summary>
 			<ul>
 				{#each LOCALES as locale (locale)}
 					<li>

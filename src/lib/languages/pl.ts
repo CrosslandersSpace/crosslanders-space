@@ -560,7 +560,7 @@ export const pl = {
 		form: 'Forma',
 		formNumber: 'Forma 0',
 		stages: { sprout: 'kiełek', young: 'młoda', growing: 'rośnie', grown: 'wyrośnięta', young_dry: 'młoda, sucha', dry: 'sucha' },
-		rarities: { common: 'zwykłe', uncommon: 'niezwykłe', rare: 'rzadkie', epic: 'epickie', legendary: 'legendarne', mythic: 'mityczne' },
+		rarities: { common: 'zwykłe', uncommon: 'niezwykłe', rare: 'rzadkie', epic: 'epickie', legendary: 'legendarne', mythic: 'mityczne', lunker: 'gruba ryba' },
 		differs: {
 			surface_marks: 'znaki na powierzchni',
 			pattern: 'wzór',
@@ -665,7 +665,7 @@ export const pl = {
 	giftAccept: 'Warunki przyjęcia prezentu',
 	giftAcceptNote: 'Ustawienie z plików gry. Nie potwierdzono, jak często prezent jest przyjmowany ani co daje.',
 	collections: 'Kolekcje w grze',
-	collection: { kind: { set: 'Zestaw', group: 'Grupa zestawów', category: 'Kategoria grup' }, group: 'Grupa', category: 'Kategoria', grant: 'Nie potwierdzono, kiedy daje się nagrody.' },
+	collection: { group: 'Grupa', category: 'Kategoria', grant: 'Nie potwierdzono, kiedy daje się nagrody.' },
 	contents: 'Zawartość',
 	incompleteMark: 'niepełne',
 	inferredMark: 'wywnioskowane',

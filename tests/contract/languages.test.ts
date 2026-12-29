@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { searchKey } from '../../src/lib/contracts/search-key.ts';
+import { softBreaks } from '../../src/lib/languages/breaks.ts';
 import { filled, placesOf } from '../../src/lib/languages/fill.ts';
 import { INTERFACE, OPEN } from '../../src/lib/languages/index.ts';
 import { BEGIN, END, inLanguage, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
@@ -106,5 +108,16 @@ describe('a page with words that are still English', () => {
 		const words = pieces.flatMap((p) => ('parts' in p ? p.parts : [])).filter((p) => typeof p === 'string');
 		for (const part of words) expect(isMarked(part)).toBe(true);
 		expect(words.map(unmarked).join('')).toBe(long);
+	});
+});
+
+describe('a very long German name', () => {
+	it('can break where two words meet, and is found all the same', () => {
+		const name = softBreaks('Alter Beobachtungsfensterrahmen', 'de');
+		expect(name).toBe('Alter Beobachtungs\u00adfensterrahmen');
+		expect(searchKey(name)).toBe(searchKey('Alter Beobachtungsfensterrahmen'));
+		expect(softBreaks('Alter Beobachtungsfensterrahmen', 'en')).toBe('Alter Beobachtungsfensterrahmen');
+		// Short enough for a line of a phone.
+		expect(softBreaks('Leitungsrohr', 'de')).toBe('Leitungsrohr');
 	});
 });

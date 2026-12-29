@@ -554,7 +554,7 @@ export const ko = {
 		form: '형태',
 		formNumber: '형태 0',
 		stages: { sprout: '새싹', young: '어림', growing: '자라는 중', grown: '다 자람', young_dry: '어림, 마름', dry: '마름' },
-		rarities: { common: '일반', uncommon: '고급', rare: '희귀', epic: '특급', legendary: '전설', mythic: '신화' },
+		rarities: { common: '일반', uncommon: '고급', rare: '희귀', epic: '특급', legendary: '전설', mythic: '신화', lunker: '대어' },
 		differs: {
 			surface_marks: '표면의 무늬',
 			pattern: '패턴',
@@ -659,7 +659,7 @@ export const ko = {
 	giftAccept: '선물을 받는 조건',
 	giftAcceptNote: '게임 파일의 설정입니다. 선물을 얼마나 자주 받고 무엇을 주는지는 미확인입니다.',
 	collections: '게임의 컬렉션',
-	collection: { kind: { set: '세트', group: '세트 그룹', category: '그룹 분류' }, group: '그룹', category: '분류', grant: '보상을 언제 받는지는 미확인입니다.' },
+	collection: { group: '그룹', category: '분류', grant: '보상을 언제 받는지는 미확인입니다.' },
 	contents: '내용',
 	incompleteMark: '불완전',
 	inferredMark: '추정',

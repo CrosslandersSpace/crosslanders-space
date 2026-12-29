@@ -59,8 +59,8 @@ function policyOf(path: string): string {
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
 	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
-	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
+	if (home || ['I01V', 'I02V', 'I03V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	return `${POLICY}; script-src 'self'`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */

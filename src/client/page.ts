@@ -1,7 +1,7 @@
 import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
 import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
-import { FIELDS, keyOf, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
+import { FIELDS, keyOf, type Field, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
 import { shareOf, type Answers, type Things } from '../lib/records/overview.ts';
 
 /** What the parts of a page share. */
@@ -46,6 +46,30 @@ export const wordsOf = (m: RecordMessages, notes: Notes | undefined): string =>
 	FIELDS
 		.flatMap((f) => (notes?.[f] === undefined ? [] : [notes[f] ? m.yes[f] : m.no[f]]))
 		.join(' · ');
+
+const SIGNS: Partial<Record<Field, string>> = {
+	obtained: 'M9.500 18.500 3.500 12.500l2.200-2.200 3.800 3.800 8.800-8.800 2.200 2.200z',
+	owned: 'M8 8a4 4 0 0 1 8 0h3l1 12H4L5 8zm2 0h4a2 2 0 0 0-4 0z',
+	favorite: 'M12 20.500 4.200 12.700a5 5 0 0 1 7.800-6.200 5 5 0 0 1 7.800 6.200z'
+};
+/** The same as small signs on a picture. The words are there for who does not see them, and with the mouse. `but`: is said beside them. */
+export function signsOf(m: RecordMessages, notes: Notes | undefined, but?: Field): (HTMLElement | string)[] {
+	return FIELDS.flatMap((f) => {
+		if (notes?.[f] === undefined || (f === but && notes[f])) return [];
+		const words = notes[f] ? m.yes[f] : m.no[f];
+		const path = SIGNS[f];
+		if (!path) return [element('span', {}, words)];
+		const drawn = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		drawn.setAttribute('viewBox', '0 0 24 24');
+		drawn.setAttribute('aria-hidden', 'true');
+		const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		line.setAttribute('d', path);
+		drawn.append(line);
+		const sign = element('span', { className: 'sign', title: words }, drawn, element('span', { className: 'raw' }, words));
+		sign.dataset.noted = notes[f] ? 'yes' : 'no';
+		return [sign, ' '];
+	});
+}
 
 /** `things`: null if the names could not be loaded, so that nobody can say what is gone. */
 export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {

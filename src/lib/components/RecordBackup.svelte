@@ -7,8 +7,7 @@
 	const t = $derived((boards ? page.m.boards : page.m.records).backup);
 </script>
 
-<section lang={scriptLang(page.locale)} class="records" data-records={boards ? undefined : 'backup'} data-boards={boards ? 'backup' : undefined} aria-labelledby="backup" data-when="on" hidden>
-	<h2 id="backup">{t.title}</h2>
+{#snippet content()}
 	<p class="note">{t.note}</p>
 	<div class="search"><button type="button" data-part="save">{t.save}</button></div>
 	<p data-part="saved" role="status"></p>
@@ -27,4 +26,16 @@
 		</div>
 	</form>
 	<p data-part="status" role="status"></p>
-</section>
+{/snippet}
+
+{#if boards}
+	<section lang={scriptLang(page.locale)} class="records" data-boards="backup" aria-labelledby="backup" data-when="on" hidden>
+		<h2 id="backup">{t.title}</h2>
+		{@render content()}
+	</section>
+{:else}
+	<details lang={scriptLang(page.locale)} class="card records" data-records="backup" data-when="on" hidden>
+		<summary id="backup">{t.title}</summary>
+		{@render content()}
+	</details>
+{/if}

@@ -12,7 +12,7 @@
 	import { pageContext, type PageContext } from '../page-context.ts';
 	import { axesFor } from '../records/model.ts';
 	import { searchQuery, SONGS } from '../search-address.ts';
-	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
+	import type { Look, ModelFacts, Picture } from '../server/assets/shown.ts';
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
@@ -45,6 +45,7 @@
 		itemPage,
 		heading,
 		picture = null,
+		looks = [],
 		small = {},
 		faces = {},
 		model = null,
@@ -65,6 +66,7 @@
 		itemPage: PageContext;
 		heading: Snippet;
 		picture?: Picture | null;
+		looks?: Look[];
 		small?: Record<string, Picture>;
 		/** Of the people from whom it comes. */
 		faces?: Record<string, Picture>;
@@ -121,7 +123,7 @@
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
 		<!-- What stands in a home and plays has its look in the place of the thing. -->
-		{#snippet tune()}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/snippet}
+		{#snippet tune()}<div class="player beside"><SongPlayer {item} low hearable={hearable !== null} page={itemPage} /></div>{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
@@ -137,7 +139,7 @@
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song && !model}<div class="player"><SongPlayer {item} hearable={hearable !== null} {picture} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
@@ -181,7 +183,7 @@
 	}
 	.beside {
 		height: auto;
-		padding-inline: 0;
+		padding: 0;
 		box-shadow: none;
 	}
 	/* An empty card, where the first one will lie. */
