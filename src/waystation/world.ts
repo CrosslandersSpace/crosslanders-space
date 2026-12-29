@@ -36,7 +36,10 @@ async function open({ canvas, file, plan, box: first, ratio: screen }: Extract<T
 	take = (wish) => void wishes.push(wish);
 	// Before the models are fetched, which would be for nothing.
 	askToDraw(canvas);
-	const scene = await buildScene(canvas, await fetchPack(file), plan);
+	const models = fetchPack(file);
+	// If the scene is not possible here, nobody waits for them any more.
+	models.catch(() => {});
+	const scene = await buildScene(canvas, models, plan);
 
 	let box = first;
 	/** At rest only what moves is drawn anew, so it can be finer than the screen there. On the way all is, thirty times a second. */
