@@ -75,7 +75,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await press(tab, 'dark');
 		expect(await tab.run(`[${part('dark')}.ariaPressed, ${part('lamp')}.checkVisibility(), ${part('lamp')}.ariaPressed]`)).toEqual(['true', true, 'true']);
 		const on = await look(tab);
-		expect(rgb(on, 3, 3)).toEqual(ROOM);
+		expect(rgb(on, on.width >> 1, 3)).toEqual(ROOM);
 		expect(brightness(on)).toBeLessThan(brightness(day) / 2);
 		await tab.run(`${part('lamp')}.focus()`);
 		await tab.key(' ');

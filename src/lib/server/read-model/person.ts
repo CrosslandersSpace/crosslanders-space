@@ -3,6 +3,7 @@ import type { Feature, OpenedPart } from '../../contracts/openings.ts';
 import type { EntityRef, Slot, Target } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
+import { costsOf, type TilePrice } from './tiles.ts';
 
 /** `rewards`: one list for each table, as the quest has them. */
 export type PersonQuest = { ref: EntityRef; friend: boolean; rewards: Slot[][] };
@@ -15,17 +16,21 @@ export type PersonLevel = {
 	given: Slot[];
 	/** Listed at the level, with what finishing them gives. */
 	quests: PersonQuest[];
-	/** What can be bought or traded from then on: how much, and which things if the release says it. */
+	/** What can be bought or traded from then on: how much. Which things they are is not in the release. */
 	buys: OpenedPart[];
 	/** Recipes, functions and all else that is unlocked. `parts`: without what is in `buys`. */
 	unlocks: { target: Target; feature: Pick<Feature, 'name' | 'use'> | null; parts: OpenedPart[] }[];
 };
+/** One offer of the person's own shop. `price`: null as in `costsOf`. */
+export type Good = { target: Target; price: TilePrice | null };
 export type Person = {
 	friendships: { id: string; levels: PersonLevel[] }[];
 	/** Friend quests of this person that no level lists. */
 	loose: PersonQuest[];
 	/** What each friend quest here gives. It is said once, and the quests above only have what is different. */
 	always: AlwaysGiven[];
+	/** What the person's shop is known to sell. From which level on is not known of any of it. */
+	goods: Good[];
 	texts: PageTexts;
 };
 const itemOf = (s: Slot) => (s.kind === 'target' && !s.conditional && s.target.state === 'resolved' && s.target.ref.type === 'item' && s.quantity.state === 'given' ? { target: s.target, id: s.target.ref.id, number: s.quantity.value } : null);
@@ -52,8 +57,8 @@ export async function readPeopleWithLevels(source: PageSource, locale: Locale): 
 	return { people, texts: await textsOf(source, people.map((ref) => ({ ref })), [], locale) };
 }
 
-/** `progressions`: those that the person names. */
-export async function readPerson(source: PageSource, person: string, progressions: Target[], locale: Locale): Promise<Person> {
+/** `progressions`: those that the person names. `shops`: the positions of the person's own. */
+export async function readPerson(source: PageSource, person: string, progressions: Target[], shops: number[], locale: Locale): Promise<Person> {
 	const records = (await source.progressionRecords(progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))).map((r) => r.record).filter((r) => r.progressionKind === 'character');
 	const listed = new Set(records.flatMap((r) => r.levels.flatMap((l) => l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))));
 	const own = await source.names({ type: 'quest', questKind: 'friendship_arc', giver: person }, locale, 0, ALL);
@@ -88,5 +93,13 @@ export async function readPerson(source: PageSource, person: string, progression
 		};
 	});
 	const loose = questsOf(own.ids.filter((id) => !listed.has(id)));
-	return { friendships, loose, always, texts: await textsOf(source, [friendships, loose, always], [], locale) };
+	// Only where a level opens more of it: else the tab about the person has it.
+	const sold = friendships.some((f) => f.levels.some((l) => l.buys.length > 0)) ? await source.shops(shops) : [];
+	const goods = sold.flatMap(({ stock }) =>
+		stock.map(({ target, quantity, costs }): Good => {
+			const plain = costsOf(costs);
+			return { target, price: plain && { costs: plain, quantity, others: false } };
+		})
+	);
+	return { friendships, loose, always, goods, texts: await textsOf(source, [friendships, loose, always, goods], [], locale) };
 }

@@ -62,6 +62,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 	pattern?: { file: string; bytes: number };
 	/** It has a second colour, which is not in the strip. */
 	accent?: boolean;
+	/** What it is made for, in a word of the makers. */
+	for?: string;
 };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
@@ -247,8 +249,8 @@ export type AssetIndex = {
 	scores: Record<string, ScoreLine>;
 	/** In the order of the makers. */
 	instruments: InstrumentLine[];
-	/** `labels`: the numbers of the tags that the dye has, in the release of the index. */
-	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean }[];
+	/** `labels`: the numbers of the tags that the dye has, in the release of the index. `colour`: the one that it is known by, `#rrggbb`; null: not read. */
+	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean; colour: string | null }[];
 	/** What clothing is shown on. Of the poses `rest` is the one that all clothing is made in. */
 	poses: { id: string; file: string; bytes: number }[];
 	skins: { id: string; rgb: Point }[];
@@ -303,7 +305,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
-		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false });
+		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);
 			(index.models[key] ??= []).push(line);

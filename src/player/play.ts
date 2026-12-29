@@ -84,7 +84,7 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 			one.asked = id;
 			if (!one.row.on) return;
 			const bytes = instrument(id).sounds.slice(0, files).reduce((sum, s) => sum + s.bytes, 0);
-			one.note.textContent = sounds.has(id) || bytes === 0 ? '' : words.getting!.replace('{size}', () => (bytes / 1e6).toFixed(1));
+			one.note.textContent = sounds.has(id) || bytes === 0 ? '' : words.getting!;
 			try {
 				const made = await soundOf(id);
 				// Another one can be chosen by now.

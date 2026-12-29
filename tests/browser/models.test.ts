@@ -52,8 +52,8 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		return (await tab.send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } })).data as string;
 	};
 
-	it('loads nothing of itself before the reader asks, and names no size', { timeout: PATIENCE }, async () => {
-		const tab = await visit();
+	it('loads nothing of itself where bytes are saved before the reader asks, and names no size', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'connection', { value: { saveData: true } })` }));
 		await tab.until(`${part('open')} && !${part('open')}.hidden`);
 		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
 		expect(await tab.run(`${part('open')}.textContent`)).toBe(m.open);
@@ -287,14 +287,11 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 
 	it('says so without WebGL, without scripts, and when the model does not come', { timeout: PATIENCE }, async () => {
 		const none = await visit('/en/items/2', (tab) => tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'HTMLCanvasElement.prototype.getContext = () => null;' }));
-		await none.until(`${part('open')} && !${part('open')}.hidden`);
-		await none.run(`${part('open')}.click()`);
+		// It comes by itself, so nobody has to ask to be told.
 		await none.until(`${part('status')}.textContent === ${JSON.stringify(m.noWebgl)}`);
 		await none.close();
 
 		const lost = await visit('/en/items/2', (tab) => tab.send('Network.setBlockedURLs', { urls: ['*/assets/*'] }));
-		await lost.until(`${part('open')} && !${part('open')}.hidden`);
-		await lost.run(`${part('open')}.click()`);
 		await lost.until(`${part('status')}.textContent === ${JSON.stringify(m.failed)}`);
 		expect(await lost.run(`[${part('open')}.hidden, ${part('open')}.disabled]`)).toEqual([false, false]);
 		await lost.close();

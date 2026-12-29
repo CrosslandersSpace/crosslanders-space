@@ -26,6 +26,7 @@ import type {
 import type { FilteredList } from '../../filters.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
+import type { TileRows } from './tiles.ts';
 import type { Held, Holder, OutlineRow, Relation } from './outline.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ErrandList, PageTexts } from './read.ts';
@@ -189,6 +190,8 @@ export interface PageSource {
 	openings(): Promise<OpeningRecords>;
 	/** All songs. The same object for all requests of a release: never change it. */
 	songs(): Promise<SongRecord[]>;
+	/** What the tiles of all items are made from: see `tilesFrom`. The same object for all requests of a release. */
+	tiles(): Promise<TileRows>;
 	shops(positions: number[]): Promise<WebShop[]>;
 	/** Those of these quests with a dialogue that can be read. */
 	withDialogue(quests: string[]): Promise<string[]>;

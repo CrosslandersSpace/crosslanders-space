@@ -75,11 +75,13 @@
 			const idsOf = (targets: Target[]) => new Map(targets.flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
 			const direct = idsOf(rules.flatMap((r) => r.direct));
 			const possible = [...idsOf(rules.flatMap((r) => r.candidates))].flatMap(([id, t]) => (direct.has(id) || (preference === 'like' && loved.has(id)) ? [] : [t]));
-			return [{ preference, byCondition: false, things: [...direct.values()] }, { preference, byCondition: true, things: possible }].filter((row) => row.things.length > 0);
+			const rows = [{ byCondition: false, things: [...direct.values()] }, { byCondition: true, things: possible }].filter((row) => row.things.length > 0);
+			return rows.length > 0 ? [{ preference, rows }] : [];
 		})
 	);
 	/** Of more than one friendship each needs its own table. */
 	const friendships = $derived(person.friendships);
+	const GOODS = 'goods';
 	const byLevel = $derived(friendships.some(({ levels }) => levels.some((l) => l.quests.length > 0)));
 </script>
 
@@ -89,7 +91,7 @@
 	{#if person.always.length > 0}
 		<p class="always"><PersonSign of="friend" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
 	{/if}
-	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
+	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} goods={person.goods.length > 0 ? GOODS : null} page={personPage} />{/each}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
 		<h2 class="loose-title">{p.loose}</h2>
@@ -105,10 +107,13 @@
 			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
 			<div class="card">
 				{@render heading()}
-				{#each liked as { preference, byCondition, things } (`${preference} ${byCondition}`)}
+				{#each liked as { preference, rows } (preference)}
 					<div class="gifts">
-						<h2>{m.preference[preference]} {#if byCondition}<small>{m.meetsCondition}</small>{/if}</h2>
-						<PersonGifts {things} {small} {page} />
+						<h2>{m.preference[preference]}</h2>
+						{#each rows as { byCondition, things } (byCondition)}
+							{#if byCondition}<Aside words={m.meetsCondition} about={m.preference[preference]} />{/if}
+							<PersonGifts things={things.map((target) => ({ target }))} remark={byCondition ? m.meetsCondition : undefined} {small} {page} />
+						{/each}
 					</div>
 				{/each}
 			</div>
@@ -119,6 +124,13 @@
 		{#if friendships.length > 0 || person.loose.length > 0}
 			<div class="tall"><GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} /></div>
 		{:else}{@render more()}{/if}
+		{#if person.goods.length > 0}
+			<div id={GOODS} class="goods" popover role="dialog" aria-labelledby="goods-title">
+				<div class="goods-head"><h2 id="goods-title">{p.goods}</h2><button type="button" popovertarget={GOODS} popovertargetaction="hide" aria-label={m.item.bag.close}>×</button></div>
+				<p class="note">{p.goodsNote}</p>
+				<PersonGifts things={person.goods} {small} page={personPage} />
+			</div>
+		{/if}
 		<AboutPage {page} />
 	</GamePane>
 	<GamePane name="list" key="people" label={p.choose}>
@@ -158,6 +170,8 @@
 		flex: 0 1 auto;
 		min-height: 0;
 		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
 		padding: 0.75rem 1rem;
 		border-radius: 1.6rem;
 		background: var(--paper);
@@ -173,9 +187,50 @@
 		margin: 0.35rem 0 0;
 		font-size: 0.875rem;
 	}
-	small {
-		font-weight: 400;
-		color: var(--quiet);
+	.goods {
+		width: min(40rem, 100% - 1.5rem);
+		max-height: 80svh;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		margin: auto;
+		padding: 0 1rem 1rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	.goods::backdrop {
+		background: var(--veil);
+	}
+	.goods-head {
+		position: sticky;
+		z-index: 1;
+		inset-block-start: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding-block: 0.5rem 0.25rem;
+		background: var(--paper);
+	}
+	.goods h2 {
+		margin: 0;
+		font-size: 1.0625rem;
+	}
+	.goods-head button {
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 0;
+		border-radius: 50%;
+		font-size: 1.4rem;
+		line-height: 1;
+		color: var(--ink);
+		background: var(--button);
+		cursor: pointer;
+	}
+	.goods-head button:hover {
+		background: var(--chosen);
 	}
 	/* The levels need the height. */
 	.tall > :global([data-tabs] > nav) {
@@ -234,6 +289,11 @@
 	@media (max-width: 52rem) {
 		.person {
 			padding-inline: 0.75rem;
+		}
+		/* The face stands above, so the names of the first row need the room of larger pictures. */
+		.card :global([data-look='tiles'] > li > img) {
+			width: 3.5rem;
+			height: 3.5rem;
 		}
 	}
 </style>

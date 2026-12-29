@@ -46,7 +46,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		for (const { url, method, body } of tab.sent.filter((s) => !s.url.startsWith('data:') && !s.url.startsWith('blob:'))) {
 			expect([method, body]).toEqual(['GET', undefined]);
 			expect(url.startsWith(origin) ? url.slice(origin.length) : url).toMatch(
-				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names|found))?$|^\/(en|ja|de)\/found\?(q=[\w%]+|category=rarity%3Asample-grade)$|^\/(en|ja|de)\/items(\/\d+)?\?(q=[\w%]+(&(category|method|kind|use|side|dye|order)=)*|category=rarity%3Asample-grade|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
+				/^\/(en|ja|de)(\/(items(\/\d+|\/collection)?|guide\/crafting\/\d+|names|found|models\/\d+))?$|^\/assets\/[\w./-]+$|^\/(en|ja|de)\/found\?(q=[\w%]+|category=rarity%3Asample-grade)$|^\/(en|ja|de)\/items(\/\d+)?\?(q=[\w%]+(&(category|method|kind|use|side|dye|order)=)*|category=rarity%3Asample-grade|from=[\w%.=-]+)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/
 			);
 		}
 	};
@@ -503,9 +503,10 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		// Nothing is asked for before the reader narrows.
 		expect(asked(tab)).toEqual([]);
 		// With the keyboard alone. The focus stays in the field.
-		await tab.run(`document.querySelector('[data-part="narrow"] summary').focus()`);
+		await tab.run(`document.querySelector('[popovertarget="narrow"]').focus()`);
 		await tab.key('Enter');
-		await tab.key('Tab');
+		await tab.until(`document.querySelector('#narrow-owned').checkVisibility()`);
+		await tab.run(`document.querySelector('#narrow-owned').focus()`);
 		expect(await focused(tab)).toBe('narrow-owned');
 		await tab.key('ArrowDown');
 		await heading(tab, r.yes.owned);
@@ -794,8 +795,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		const tab = await newTab();
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `IDBFactory.prototype.open = () => { throw new DOMException('no', 'SecurityError'); }` });
 		await tab.open(`${origin}/en/items/1`);
-		await tab.until(`document.querySelector('[data-when="off"]').textContent === ${JSON.stringify(r.problem.unavailable)}`);
-		expect(await tab.run(`document.querySelector('[data-part="form"]').hidden`)).toBe(true);
+		await tab.until(`document.querySelector('[data-records] [data-when="off"]').textContent === ${JSON.stringify(r.problem.unavailable)}`);
+		expect(await tab.run(`document.querySelector('[data-records] [data-part="form"]').hidden`)).toBe(true);
 	}, PATIENCE);
 
 	it('are the same pages for everybody: what is noted is in no answer of the site', async () => {

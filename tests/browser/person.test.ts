@@ -46,6 +46,25 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 		await tab.close();
 	});
 
+	it.each(SIZES)('at %i by %i the number of things in shops opens them on the same screen, and one of them opens its card over them', { timeout: PATIENCE }, async (width, height, mobile) => {
+		const tab = await visit(width, height, mobile);
+		const at = await tab.run('location.href');
+		await tab.run(`document.querySelector('.buys button').scrollIntoView({ block: 'center' })`);
+		await press(tab, '.buys button');
+		await tab.until(`document.querySelector('#goods:popover-open')`);
+		expect(await tab.run(`((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight)(document.querySelector('#goods').getBoundingClientRect())`)).toBe(true);
+		await press(tab, '#goods [data-mention]');
+		await tab.until(`document.querySelector('[data-small-card]:popover-open')`);
+		expect(await tab.run(`document.querySelector('#goods').matches(':popover-open')`)).toBe(true);
+		await tab.key('Escape');
+		await tab.until(`!document.querySelector('[data-small-card]')`);
+		await press(tab, '.goods-head button');
+		await tab.until(`!document.querySelector('#goods:popover-open')`);
+		expect(await tab.run('location.href')).toBe(at);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('typing a name leaves those who have it, and says when nobody does', { timeout: PATIENCE }, async () => {
 		const tab = await visit(1366, 650, false);
 		// The sample has one person: here are as many as a real release has.

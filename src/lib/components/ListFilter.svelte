@@ -12,9 +12,9 @@
 
 	/**
 	 * The form that narrows a list: a plain form, so it works without scripts and its result is an address.
-	 * `list`: the part of the view that is open, which stays open.
+	 * `list`: the part of the view that is open, which stays open. `open`: the word in the field for the name, which then is in sight, and only the other choices are folded.
 	 */
-	let { filter, list, here, page }: { filter: Filter; list: string | null; here: string; page: PageContext } = $props();
+	let { filter, list, here, open = '', page }: { filter: Filter; list: string | null; here: string; open?: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const f = $derived(m.filter);
 	const now = $derived<FilterConditions>({ text: filter.text, way: filter.way, marks: filter.chosen.map((k) => k.key) });
@@ -64,49 +64,70 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-<details open={filter.active || filter.ignored}>
-	<summary>{f.title}</summary>
+{#snippet field()}
+	<input
+		id="filter-text"
+		type="search"
+		name="q"
+		placeholder={open || undefined}
+		value={filter.text}
+		maxlength={MAX_TEXT}
+		autocomplete="off"
+		aria-describedby={filter.tooLong ? 'filter-problem' : undefined}
+		aria-invalid={filter.tooLong ? 'true' : undefined}
+	/>
+{/snippet}
+{#snippet choices()}
+	{#if ways.length > 1}
+		<label for="filter-by">{f.by}</label>
+		<select id="filter-by" name="by">
+			{#each ways as way (way)}<option value={way} selected={way === filter.way}>{f.ways[way]}</option>{/each}
+		</select>
+	{/if}
+	{#if groups.length > 0}
+		<label for="filter-kind">{f.kind}</label>
+		<select id="filter-kind" name="kind" aria-describedby="filter-kind-note">
+			<option value="">{m.search.noChoice}</option>
+			{#each groups as { group, options } (group)}
+				<optgroup label={titles[group]}>
+					{#each options as o (o.key)}<option value={o.key} lang={o.language ?? undefined}>{o.text} ({o.count})</option>{/each}
+				</optgroup>
+			{/each}
+		</select>
+		<p class="note" id="filter-kind-note">{m.search.categoryNote} {#if filter.unnamed > 0}{m.alikeLabels(filter.unnamed)}{/if}</p>
+	{/if}
+{/snippet}
+{#snippet form()}
 	<!-- Made anew for every address: a choice that was taken back must not stay in a field. -->
 	{#key hrefWith({})}
 		<!-- What was found is below the form: the address leads there. -->
 		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
-			{#if ways.length > 0}
-				<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
-				<input
-					id="filter-text"
-					type="search"
-					name="q"
-					value={filter.text}
-					maxlength={MAX_TEXT}
-					autocomplete="off"
-					aria-describedby={filter.tooLong ? 'filter-problem' : undefined}
-					aria-invalid={filter.tooLong ? 'true' : undefined}
-				/>
-			{/if}
-			{#if ways.length > 1}
-				<label for="filter-by">{f.by}</label>
-				<select id="filter-by" name="by">
-					{#each ways as way (way)}<option value={way} selected={way === filter.way}>{f.ways[way]}</option>{/each}
-				</select>
-			{/if}
 			{#each filter.chosen as k (k.key)}<input type="hidden" name="kind" value={k.key} />{/each}
-			{#if groups.length > 0}
-				<label for="filter-kind">{f.kind}</label>
-				<select id="filter-kind" name="kind" aria-describedby="filter-kind-note">
-					<option value="">{m.search.noChoice}</option>
-					{#each groups as { group, options } (group)}
-						<optgroup label={titles[group]}>
-							{#each options as o (o.key)}<option value={o.key} lang={o.language ?? undefined}>{o.text} ({o.count})</option>{/each}
-						</optgroup>
-					{/each}
-				</select>
-				<p class="note" id="filter-kind-note">{m.search.categoryNote} {#if filter.unnamed > 0}{m.alikeLabels(filter.unnamed)}{/if}</p>
+			{#if open}
+				<div class="line">
+					<label class="raw" for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
+					{@render field()}
+					<button type="submit">{f.submit}</button>
+				</div>
+				<details open={filter.chosen.length > 0 || (filter.way !== null && filter.way !== ways[0])}>
+					<summary>{f.title}</summary>
+					{@render choices()}
+				</details>
+			{:else}
+				{#if ways.length > 0}
+					<label for="filter-text">{ways.length > 1 ? f.text : f.name}</label>
+					{@render field()}
+				{/if}
+				{@render choices()}
+				<button type="submit">{f.submit}</button>
 			{/if}
-			<button type="submit">{f.submit}</button>
 		</form>
 	{/key}
-</details>
+{/snippet}
+{#if open}{@render form()}{:else}
+	<details open={filter.active || filter.ignored}><summary>{f.title}</summary>{@render form()}</details>
+{/if}
 {#if filter.active || filter.ignored}
 	{#if filter.ignored}<p>{m.search.ignored}</p>{/if}
 	{#if filter.tooLong}
@@ -148,3 +169,32 @@
 		</ul>
 	{/if}
 {/if}
+
+<style>
+	/* The field and its button are one thing. */
+	.line {
+		display: flex;
+		max-width: 30rem;
+		border: 1px solid var(--quiet);
+		border-radius: 1.4rem;
+		background: var(--paper);
+	}
+	.line :is(input, button) {
+		margin: 0;
+		border: 0;
+		border-radius: 1.4rem;
+		color: var(--ink);
+	}
+	.line input {
+		flex: 1;
+		padding-inline: 1rem;
+		background: none;
+	}
+	.line button {
+		width: auto;
+		padding-inline: 1.1rem;
+		font-weight: 700;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+</style>

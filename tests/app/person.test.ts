@@ -76,7 +76,11 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('what somebody loves and likes are tiles of their own', async () => {
 		const { body } = await open();
 		const rows = elements(body, 'div').filter((e) => has(e, 'gifts'));
-		expect(rows.map((r) => words(elements(r, 'h2')[0]!))).toEqual([m.preference.favorite, `${m.preference.like} ${m.meetsCondition}`]);
+		expect(rows.map((r) => words(elements(r, 'h2')[0]!))).toEqual([m.preference.favorite, m.preference.like]);
+		// That one of them only meets a condition is said to who listens, on the tiles, and in the fold at the end.
+		expect(rows.map((r) => elements(r, 'ul').map((ul) => ul.attributes.title))).toEqual([[undefined], [m.meetsCondition]]);
+		expect(rows.map((r) => words(r).includes(m.meetsCondition))).toEqual([false, true]);
+		expect(words(elements(body, 'details').find((e) => 'data-about' in e.attributes)!)).toContain(m.meetsCondition);
 		expect(rows.map((r) => elements(r, 'a').map((a) => a.attributes.href))).toEqual([[`/${locale}/items/2`], [`/${locale}/items/1`]]);
 	});
 	it('what somebody loves is not said again to be liked', async () => {
@@ -88,6 +92,35 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		);
 		const rows = elements(body, 'div').filter((e) => has(e, 'gifts'));
 		expect(rows.map((r) => elements(r, 'a').map((a) => a.attributes.href))).toEqual([[`/${locale}/items/2`], [`/${locale}/items/1`]]);
+	});
+	it('a number of things in shops opens what the shop of this person sells, with its price, and says what is not known', async () => {
+		const { body, levels, cell } = await open();
+		const button = elements(cell(levels[0]!, 'buys')!, 'button')[0]!;
+		const goods = elements(body, 'div').find((e) => e.attributes.id === button.attributes.popovertarget)!;
+		expect('popover' in goods.attributes).toBe(true);
+		expect(words(goods)).toContain(p.goodsNote);
+		expect(elements(goods, 'li').length).toBeGreaterThan(0);
+		expect(elements(goods, 'p').filter((e) => has(e, 'foot')).length).toBeGreaterThan(0);
+	});
+	it('without a known shop the number is only a number', async () => {
+		const { body, levels, cell } = await open(
+			changed((copy) => {
+				copy.shops = copy.shops.filter(({ merchant }) => merchant.state !== 'resolved' || merchant.ref.id !== '3');
+			})
+		);
+		expect(words(cell(levels[0]!, 'buys')!)).not.toBe('');
+		expect(elements(cell(levels[0]!, 'buys')!, 'button')).toEqual([]);
+		expect(elements(body, 'div').some((e) => e.attributes.id === 'goods')).toBe(false);
+	});
+	it('no row of a level is there without anything to read in it', async () => {
+		const { levels } = await open(friends());
+		for (const level of levels) for (const cell of elements(level, 'dd')) expect(words(cell)).not.toBe('');
+	});
+	it('the list of people begins with an open field for a name', async () => {
+		const { body } = await openPage(`/${locale}/guide/people`);
+		const field = elements(body, 'input').find((e) => e.attributes.id === 'filter-text')!;
+		expect(field.attributes.placeholder).toBe(p.find);
+		for (const fold of elements(body, 'details')) expect(elements(fold, 'input')).not.toContain(field);
 	});
 	it('the second tab says what is in it', async () => {
 		const { body } = await open();

@@ -1,3 +1,4 @@
+import { COLOURS, type Colour } from './colours.ts';
 import { SURFACES, type Surface } from './contracts/systems.ts';
 import { ACQUISITION_METHODS, CLASSIFICATION_KINDS, ITEM_KINDS, USES, type AcquisitionMethod, type EntityType, type ItemKind, type ItemUse } from './contracts/web.ts';
 
@@ -19,9 +20,16 @@ export type Conditions = {
 	side?: Surface;
 	/** Only what takes a dye by the settings that the release has. */
 	dyed?: true;
-	/** Missing: the best match first, and without a text by number. */
-	order?: 'name';
+	/** Of a dye: the family of the colour that it is known by. */
+	colour?: Colour;
+	/** Who sells it: the first of the merchants of this name. */
+	shop?: ShopKey;
+	/** Missing: the best match first, and without a text by number. `price`: see `tilesOf`. `rarity`: the rarest first. `colour`: dyes by their colour, then what has none. */
+	order?: (typeof ORDERS)[number];
 };
+export const ORDERS = ['name', 'price', 'price-down', 'rarity', 'colour'] as const;
+export type ShopKey = `${'item' | 'character'}.${number}`;
+const isShopKey = (text: string): text is ShopKey => /^(item|character)\.[1-9][0-9]{0,11}$/.test(text);
 export type ReadConditions = Conditions & {
 	/** Too long to search for. `text` has only its beginning, to be shown in the field. */
 	tooLong: boolean;
@@ -104,7 +112,12 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	const on = params.get('side') || undefined;
 	const side = SURFACES.find((known) => known === on);
 	const dye = params.get('dye') || undefined;
-	const order = params.get('order') || undefined;
+	const shade = params.get('colour') || undefined;
+	const colour = COLOURS.find((known) => known === shade);
+	const seller = params.get('shop') || undefined;
+	const shop = seller !== undefined && isShopKey(seller) ? seller : undefined;
+	const sorted = params.get('order') || undefined;
+	const order = ORDERS.find((known) => known === sorted);
 	return {
 		...readText(params),
 		categories: oneOfEachKind(categories),
@@ -113,13 +126,15 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 		...(use && { use }),
 		...(side && { side }),
 		...(dye === 'stated' && { dyed: true as const }),
-		...(order === 'name' && { order }),
-		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || (order ?? 'name') !== 'name'
+		...(colour && { colour }),
+		...(shop && { shop }),
+		...(order && { order }),
+		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || colour !== shade || shop !== seller || order !== sorted
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method, kind, use, side, dyed, order }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, kind, use, side, dyed, colour, shop, order }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	if (kind) params.set('kind', kind);
@@ -128,6 +143,8 @@ export function searchQuery({ text, categories, method, kind, use, side, dyed, o
 	if (use) params.set('use', use);
 	if (side) params.set('side', side);
 	if (dyed) params.set('dye', 'stated');
+	if (colour) params.set('colour', colour);
+	if (shop) params.set('shop', shop);
 	if (order) params.set('order', order);
 	return withPlace(params, page, release);
 }

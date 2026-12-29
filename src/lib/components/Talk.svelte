@@ -83,7 +83,7 @@
 	}
 	.bubble {
 		position: relative;
-		flex: 0 1 auto;
+		flex: 0 100 auto;
 		display: flex;
 		flex-direction: column;
 		width: 100%;
@@ -277,9 +277,10 @@
 			min-height: 0;
 		}
 	}
-	/* What is asked stays in sight; a very long answer moves in its bubble. */
+	/* What is asked stays in sight; a very long answer moves in its bubble. Only on the lowest windows the choices move too. */
 	.talk > :global(.choices) {
-		flex: none;
+		flex: 0 1 auto;
+		min-height: 5rem;
 	}
 	@media (max-width: 52rem) {
 		.talk {

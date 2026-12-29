@@ -41,7 +41,7 @@
 	const others = $derived(refs.filter((ref) => !above.has(ref.id)));
 </script>
 
-<GameScreen form="menu">
+<GameScreen form="menu" wide>
 	<GamePane name="list" key="people" label={m.person.choose}>
 		{@render heading()}
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}

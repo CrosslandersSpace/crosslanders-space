@@ -10,6 +10,7 @@ import { viewsOf } from '../models/views.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext, type PageContext } from '../page-context.ts';
 import { type Conditions, type Place, type ReadConditions } from '../search-address.ts';
+import { dyeColours } from './assets/dye-colours.ts';
 import { readModelFacts, readPictures, readSmallPictures } from './assets/shown.ts';
 import type { AssetSource } from './assets/source.ts';
 import { itemQuery } from './read-model/item-page.ts';
@@ -31,11 +32,11 @@ const onShelf = ({ id, kind, classes }: Known, pictures: Awaited<ReturnType<type
 	return { id, name: said(page.wordOf(ref), page.m), page: page.pathOf(ref)!, kind: iconOf(kind, classes), ...(picture && { picture }) };
 };
 
-const isFree = ({ text, categories, method, kind, use, side, dyed, order }: Conditions) => !text && categories.length === 0 && !method && !kind && !use && !side && !dyed && !order;
+const isFree = ({ text, categories, method, kind, use, side, dyed, colour, shop, order }: Conditions) => !text && categories.length === 0 && !method && !kind && !use && !side && !dyed && !colour && !shop && !order;
 
 /** The same search as on the page of the items. The order is the same too, but for all items. null: there is no such leaf. */
 export async function readItemLeaf(source: PageSource, assets: AssetSource, conditions: ReadConditions, place: Place, locale: Locale): Promise<ItemLeaf | null> {
-	const { known, query, conditions: applied } = await itemQuery(source, conditions);
+	const { known, query, conditions: applied } = await itemQuery(source, conditions, () => dyeColours(assets));
 	const pictured = query !== null && isFree(applied);
 	const found = await readResults(source, query, locale, place, LEAF, pictured ? picturedFirst(source, query, locale, (await assets.index()).pictures) : undefined);
 	if (!found) return null;

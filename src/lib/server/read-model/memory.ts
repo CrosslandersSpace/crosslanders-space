@@ -17,6 +17,7 @@ import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKe
 import type { FilteredList } from '../../filters.ts';
 import { openingsIn, type OpeningRecords } from './openings.ts';
 import { songsIn, type SongRecord } from './songs.ts';
+import { tileRowsIn, type TileRows } from './tiles.ts';
 import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
@@ -119,6 +120,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 	const outlines = new Map<FilteredList, OutlineRow[]>();
 	let openings: OpeningRecords | undefined;
 	let songs: SongRecord[] | undefined;
+	let tiles: TileRows | undefined;
 	let search: NameSearch | undefined;
 	return {
 		release: projection.release,
@@ -284,6 +286,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		collectionOutline: async () => published.entities.flatMap((e) => (e.type === 'collection' ? { id: e.id, kind: e.kind, categories: e.categories, groups: e.groups } : [])),
 		openings: async () => (openings ??= openingsIn(published.entities)),
 		songs: async () => (songs ??= songsIn(published.entities, projection.texts)),
+		tiles: async () => (tiles ??= tileRowsIn(published.entities, projection)),
 		shops: async (positions) => positions.flatMap((position) => published.shops[position] ?? []),
 		withDialogue: async (ids) => ids.filter((id) => published.dialogues.some((d) => d.quest === id)),
 		dialogue: async (id, locale) => {
