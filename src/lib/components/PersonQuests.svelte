@@ -66,4 +66,17 @@
 			inset-inline: auto 0;
 		}
 	}
+	/* On a narrow one it lies over its row, which is as wide as there is room. */
+	@media (max-width: 52rem) {
+		.rewards {
+			position: relative;
+		}
+		.rewards :global(.mention.pictured) {
+			position: static;
+		}
+		.rewards :global(.mention.pictured .name) {
+			inset-inline: 0 auto;
+			max-width: 100%;
+		}
+	}
 </style>

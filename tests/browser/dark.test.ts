@@ -8,7 +8,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import type { Shown } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click, eye, look, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, openItem, openModel, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -195,9 +195,10 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-		await tab.open(`${site.origin}/en?item=2#items`);
+		await tab.open(`${site.origin}/en#items`);
+		await openItem(tab, '/en/items/2');
 		await tab.until(`${PLACE}?.checkVisibility()`);
-		await click(tab, part('open'), `'shown' in ${CANVAS}.dataset`);
+		await openModel(tab);
 		const seen = () => tab.run(`[...${PLACE}.querySelectorAll('[data-part=views] button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.dataset.part)`);
 		expect(await seen()).toEqual(['same', 'dark']);
 		expect(await tab.run(`${part('size')}.textContent`)).toBe(MESSAGES.en.models.likely(MESSAGES.en.models.cells(3, 0, 2)));
@@ -208,9 +209,8 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await press(tab, 'lamp');
 		expect(brightness(await look(tab))).toBeLessThan(brightness(on));
 		// The next card is of a thing without a model.
-		await tab.run(`(history.replaceState(null, '', '?item=1#items'), dispatchEvent(new PopStateEvent('popstate')))`);
-		await tab.until(`!${PLACE}.checkVisibility()`);
-		expect(await tab.run(`${part('stage')}.hidden`)).toBe(true);
+		await openItem(tab, '/en/items/1');
+		expect(await tab.run(`${PLACE}?.checkVisibility() ?? false`)).toBe(false);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

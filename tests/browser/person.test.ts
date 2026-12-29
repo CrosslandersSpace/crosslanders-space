@@ -40,6 +40,24 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 		expect(await tab.run(sideways)).toEqual([]);
 		// The page itself does not move: only the panes do.
 		if (!mobile) expect(await tab.run(`document.documentElement.scrollHeight <= innerHeight`)).toBe(true);
+		// The sample has few rewards: here every row has many, with pictures and long names, and one name is shown.
+		await tab.run(`(() => {
+			const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+			const one = document.querySelector('[data-pane=facts] .mention');
+			const made = one.cloneNode(true);
+			made.classList.add('pictured');
+			if (!made.querySelector('img')) made.insertAdjacentHTML('afterbegin', '<img width="36" height="36" alt="" src="' + picture + '">');
+			made.querySelector('.name').textContent = 'A very long name of a reward that goes on and on';
+			const rows = [...document.querySelectorAll('[data-pane=facts] :is(dd, .rewards)')].filter((r) => !r.querySelector('.rewards'));
+			for (const row of rows) row.append(...Array.from({ length: 14 }, () => made.cloneNode(true)));
+			window.rows = rows.length;
+		})()`);
+		expect(await tab.run<number>('rows')).toBeGreaterThan(0);
+		expect(await tab.run(sideways)).toEqual([]);
+		for (const at of [0, 3, 6, 13]) {
+			await tab.run(`((all) => { all.at(-1 - ${at}).focus({ focusVisible: true }); })([...document.querySelectorAll('[data-pane=facts] .mention.pictured')])`);
+			if (mobile) expect(await tab.run(sideways)).toEqual([]);
+		}
 		await press(tab, '[data-tab=about]');
 		await tab.until(`document.querySelector('#tab-about').checkVisibility() && !document.querySelector('#tab-levels').checkVisibility()`);
 		expect(await tab.run(sideways)).toEqual([]);

@@ -3,6 +3,7 @@ import { conceal } from '../../contracts/conceal.ts';
 import { referencesOf, type ReferenceRow } from '../../contracts/references.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import { isQuestLink } from '../../contracts/quest-relations.ts';
+import { methodsOf } from '../../item-facts.ts';
 import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
@@ -24,7 +25,8 @@ import { createNameSearch, type NameSearch } from './search.ts';
 import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, ResultFacts, Words, WordsWanted } from './source.ts';
 
 type Index = {
-	texts: Map<string, PageText[]>;
+	/** Of one thing. Chosen when it is asked for: a page shows a few of many thousand. */
+	textsOf: (key: string) => PageText[] | undefined;
 	templates: Map<string, InLocale<TemplateRow>[]>;
 	labels: Map<string, InLocale<LabelRow>>;
 	kinds: Map<string, InLocale<KindRow>>;
@@ -42,7 +44,7 @@ export function resultFactsOf(e: WebEntity): Omit<ResultFacts, 'ref'> {
 	return {
 		kind: item?.kind ?? null,
 		categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
-		methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
+		methods: item ? methodsOf(item) : [],
 		quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
 	};
 }
@@ -55,12 +57,17 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 	const progressions = published.entities.filter((e) => e.type === 'progression');
 	const quests = published.entities.filter((e) => e.type === 'quest');
 
+	const textsBy = Map.groupBy(projection.texts, (t) => entityKey(t.ref));
 	const indexes = new Map<Locale, Index>();
 	const indexOf = (locale: Locale): Index => {
 		let index = indexes.get(locale);
 		if (!index) {
+			const chosen = new Map<string, PageText[]>();
 			index = {
-				texts: Map.groupBy(inLocale(projection.texts, locale, textKey).values(), (t) => entityKey(t.ref)),
+				textsOf: (key) => {
+					if (!chosen.has(key) && textsBy.has(key)) chosen.set(key, [...inLocale(textsBy.get(key)!, locale, textKey).values()]);
+					return chosen.get(key);
+				},
 				templates: Map.groupBy(inLocale(projection.templates, locale, textKey).values(), (t) => entityKey(t.ref)),
 				labels: inLocale(projection.labels, locale, (row) => String(row.label)),
 				kinds: inLocale(projection.kinds, locale, (row) => row.questKind)
@@ -78,8 +85,8 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		const index = indexOf(locale);
 		return {
 			texts: [
-				...own.flatMap((ref) => index.texts.get(entityKey(ref)) ?? []),
-				...named.flatMap((ref) => index.texts.get(entityKey(ref))?.filter(isName) ?? [])
+				...own.flatMap((ref) => index.textsOf(entityKey(ref)) ?? []),
+				...named.flatMap((ref) => index.textsOf(entityKey(ref))?.filter(isName) ?? [])
 			],
 			templates: own.flatMap((ref) => index.templates.get(entityKey(ref)) ?? []),
 			labels: labels.flatMap((label) => index.labels.get(String(label)) ?? []),
@@ -154,9 +161,9 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 					(giver === undefined || (e.type === 'quest' && e.giver.state === 'resolved' && e.giver.ref.id === giver)) &&
 					(ids === undefined || ids.includes(e.id))
 			);
-			const { texts } = indexOf(locale);
+			const { textsOf } = indexOf(locale);
 			const { named = [], nameless = [], withheld = [] } = Object.groupBy(all, (e) =>
-				e.nameWithheld ? 'withheld' : texts.get(entityKey(e))?.some(isName) ? 'named' : 'nameless'
+				e.nameWithheld ? 'withheld' : textsOf(entityKey(e))?.some(isName) ? 'named' : 'nameless'
 			);
 			const listed = [...named, ...nameless].map((e) => e.id);
 			return { total: listed.length, named: named.length, withheld: withheld.length, ids: listed.slice(offset, offset + limit), notShown: [] };
@@ -170,9 +177,9 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
 				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
 			}),
-		itemMethods: async () => published.entities.flatMap((e) => (e.type === 'item' ? [{ id: e.id, methods: e.acquisition.map((a) => a.method) }] : [])),
+		itemMethods: async () => published.entities.flatMap((e) => (e.type === 'item' ? [{ id: e.id, methods: methodsOf(e) }] : [])),
 		allNames: async (type, locale) =>
-			[...indexOf(locale).texts.values()].flat().flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
+			[...textsBy.keys()].flatMap((key) => indexOf(locale).textsOf(key)!).flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};

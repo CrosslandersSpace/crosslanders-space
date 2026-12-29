@@ -33,11 +33,22 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
-/** A machine with a graphics card, or without one, whatever this one has. */
-export const card = (there: boolean) => `(() => {
+/** From the tiles in the scene of the front page. */
+export const openItem = async (tab: Tab, address: string) => {
+	const tile = `document.querySelector('#items [data-pane="list"] a[href^="${address}?"]')`;
+	await tab.until(`Boolean(${tile})`);
+	await tab.run(`${tile}.click()`);
+	await tab.until(`location.pathname === '${address}' && Boolean(document.querySelector('#items [data-pane="facts"]')?.checkVisibility())`);
+};
+/** A machine with a graphics card, or without one, whatever this one has. `named`: the browser has no caveat, and only the name tells that the processor draws. */
+export const card = (there: boolean | 'named') => `(() => {
+	const { getParameter } = WebGL2RenderingContext.prototype;
+	WebGL2RenderingContext.prototype.getParameter = function (what) {
+		return what === 0x9246 ? ${there === true ? "'a card'" : "'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)'"} : getParameter.call(this, what);
+	};
 	const real = HTMLCanvasElement.prototype.getContext;
 	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
-		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+		return failIfMajorPerformanceCaveat && ${there === false} ? null : real.call(this, kind, how);
 	};
 })()`;
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */

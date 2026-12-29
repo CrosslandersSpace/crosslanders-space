@@ -56,7 +56,7 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 						id: e.id,
 						dyed: takesDye(e),
 						classes: e.classification.flatMap(({ kind, label }) => (kind === 'rarity' || kind === 'series' ? { kind, label } : [])),
-						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind) && !a.noShopOfKind).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
+						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind)).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
 					}
 				]
 	);
@@ -91,7 +91,9 @@ export function tilesOf({ items, grades, merchants }: TileRows): Tiles {
 	type Offer = NonNullable<ReturnType<typeof offers.get>>[number];
 	const priceOf = (all: Offer[]): TilePrice | null => {
 		if (all.length === 0) return null;
-		const best = all.filter((o) => o.plain).sort((a, b) => compare(a.plain!, b.plain!))[0];
+		// What a known shop asks. The price for any shop is another one, and no known shop asks it.
+		const named = all.filter((o) => o.via.state === 'resolved' && o.plain);
+		const best = (named.length > 0 ? named : all).filter((o) => o.plain).sort((a, b) => compare(a.plain!, b.plain!))[0];
 		const asked = new Set(all.map((o) => JSON.stringify([o.costs, o.quantity])));
 		return { costs: best?.plain ?? [], quantity: (best ?? all[0]!).quantity, others: asked.size > 1 };
 	};

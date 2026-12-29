@@ -1,4 +1,4 @@
-import { bringScripts, bringStyles, pageFrom } from './bring.ts';
+import { bringScripts, bringStyles, pageFrom, TOO_LONG } from './bring.ts';
 
 /**
  * From one screen of the site to the next without a new page: what stands in `[data-screen]` is taken from the page
@@ -6,7 +6,8 @@ import { bringScripts, bringStyles, pageFrom } from './bring.ts';
  * anything is not as expected, the browser goes there itself.
  *
  * On the front page the screen is laid into the place that is open, and the living scene stays behind it. Its address
- * then ends with the name of the place, which the scene follows.
+ * then ends with the name of the place, which the scene follows. A place with `data-lay` has its list from the start: it
+ * is laid there when the place is opened, and nothing is chosen until the reader chooses.
  *
  * `screen-out` and `screen-in` on the document name the elements that go and that have come, for scripts that belong to them.
  */
@@ -20,10 +21,11 @@ const SOON = 250;
 type Seen = { html: string; address: string };
 const seen = new Map<string, Seen>();
 const addressOf = ({ pathname, search }: URL | Location) => pathname + search;
-const front = document.querySelector('[data-waystation]') ? { address: addressOf(location), title: document.title } : null;
+const LANGUAGES = '.shell > header summary:has(.short) + ul';
+const languagesOf = (page: Document) => [...(page.querySelector(LANGUAGES)?.childNodes ?? [])].map((n) => document.importNode(n, true));
+const front = document.querySelector('[data-waystation]') ? { address: location.pathname, title: document.title, languages: languagesOf(document) } : null;
 let shown = addressOf(location);
-/** The shelves of the island write what is chosen behind the question mark: that is no step. */
-const onIsland = (address: string) => front !== null && address.split('?')[0] === front.address.split('?')[0];
+const onIsland = (address: string) => front !== null && address.split('?')[0] === front.address;
 let asked: AbortController | null = null;
 
 const languageOf = (path: string) => path.split('/')[1];
@@ -98,8 +100,10 @@ const wayTo = (field: Element) => {
 const screenNow = () => document.querySelector<HTMLElement>(SCREEN);
 /** The place of the island whose name the address ends with. */
 const placeAt = (hash: string) => (front ? document.getElementById(hash.slice(1).split('-')[0]!) : null);
-/** `part`: what the end of the address names, if it is in the screen. */
-function focusOn(screen: HTMLElement, part = ''): void {
+/** `part`: what the end of the address names, if it is in the screen. `from`: what was open. Back on the list the reader is where they left it. */
+function focusOn(screen: HTMLElement, part = '', from = ''): void {
+	const left = from !== '' && !screen.querySelector("[data-pane='facts']") && [...screen.querySelectorAll<HTMLElement>("[data-pane='list'] a[href]")].find((a) => a.getAttribute('href') === from);
+	if (left) return left.focus();
 	const named = part.length > 1 ? screen.querySelector<HTMLElement>(`#${CSS.escape(part.slice(1))}`) : null;
 	const title = named ?? screen.querySelector<HTMLElement>('h1, h2') ?? screen;
 	title.tabIndex = -1;
@@ -107,25 +111,41 @@ function focusOn(screen: HTMLElement, part = ''): void {
 	named?.scrollIntoView({ block: 'nearest' });
 }
 
+/** The title and the languages that the header leads to are those of what is shown. */
+function nameAs(title: string, languages: Node[]): void {
+	document.title = title;
+	if (languages.length > 0) document.querySelector(LANGUAGES)?.replaceChildren(...languages.map((n) => n.cloneNode(true)));
+}
+function clear(): void {
+	const old = screenNow();
+	if (!old) return;
+	say('screen-out', [old]);
+	old.remove();
+}
+
 /** The island itself again, without what lay over it. */
 function backToIsland(to: URL, push: boolean): void {
-	const old = screenNow();
-	if (old) {
-		say('screen-out', [old]);
-		old.remove();
-	}
-	document.title = front!.title;
+	clear();
+	nameAs(front!.title, front!.languages);
 	shown = push ? front!.address : addressOf(to);
 	if (!push) return;
 	const hash = to.hash || '#island';
 	if (hash === location.hash) {
 		history.pushState(null, '', front!.address + hash);
 		placeAt(hash)?.focus({ preventScroll: true });
+		settle();
 		return;
 	}
 	history.pushState(null, '', front!.address);
 	// Only this tells the scene and the styles which place is open.
 	location.replace(hash);
+}
+/** The place that is open has its list, and what lay in another one is gone. */
+function settle(): void {
+	if (!front || !onIsland(addressOf(location))) return;
+	const place = placeAt(location.hash);
+	if (screenNow() && !place?.contains(screenNow())) clear();
+	if (place?.dataset['lay'] && !screenNow()) void go(new URL(location.href), false);
 }
 
 async function read(address: string, signal: AbortSignal): Promise<Seen> {
@@ -137,6 +157,16 @@ async function read(address: string, signal: AbortSignal): Promise<Seen> {
 	seen.set(address, page);
 	if (seen.size > KEPT) seen.delete(seen.keys().next().value!);
 	return page;
+}
+
+/** The page itself has a title already. */
+function lowerTitles(within: Element): void {
+	for (const title of within.querySelectorAll('h1')) {
+		const lower = document.createElement('h2');
+		for (const { name, value } of title.attributes) lower.setAttribute(name, value);
+		lower.append(...title.childNodes);
+		title.replaceWith(lower);
+	}
 }
 
 const WIDE = matchMedia('(min-width: 52.01rem)');
@@ -160,12 +190,7 @@ async function bringFirst(): Promise<void> {
 		const panes = [...page.querySelectorAll(`${SCREEN} > :is([data-pane='facts'], [data-pane='thing'])`)].map((p) => document.importNode(p, true));
 		if (panes.length === 0) return;
 		// The list has the title of this page.
-		for (const title of panes.flatMap((p) => [...p.querySelectorAll('h1')])) {
-			const lower = document.createElement('h2');
-			for (const { name, value } of title.attributes) lower.setAttribute(name, value);
-			lower.append(...title.childNodes);
-			title.replaceWith(lower);
-		}
+		panes.forEach(lowerTitles);
 		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] .results a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
 		room.replaceWith(...panes);
 		bringScripts(page);
@@ -202,11 +227,17 @@ async function go(to: URL, push: boolean, field: HTMLInputElement | null = null)
 	const own = (asked = new AbortController());
 	const root = document.documentElement;
 	root.removeAttribute('data-waiting');
-	if (onIsland(addressOf(to))) return backToIsland(to, push);
 	const place = placeAt(push ? location.hash : to.hash);
+	const list = place?.dataset['lay'];
+	const island = onIsland(addressOf(to));
+	if (island && (push || !list)) return backToIsland(to, push);
+	/** The list of the place, which has the address of the island. */
+	const isHome = island || addressOf(to) === list;
 	const slow = setTimeout(() => root.setAttribute('data-waiting', ''), SOON);
+	// A line can be cut without an end. Then the browser goes there itself, and says what is wrong.
+	const late = setTimeout(() => own.abort(TOO_LONG), TOO_LONG);
 	try {
-		const { html, address } = await read(addressOf(to), own.signal);
+		const { html, address } = await read(isHome ? list! : addressOf(to), own.signal);
 		const page = pageFrom(html, address);
 		const found = page.querySelector<HTMLElement>(SCREEN);
 		const old = screenNow();
@@ -214,6 +245,11 @@ async function go(to: URL, push: boolean, field: HTMLInputElement | null = null)
 		await bringStyles(page);
 		if (own.signal.aborted) return;
 		const made = document.importNode(found, true);
+		if (list) {
+			// The resident stands where the first of the list would lie.
+			made.querySelector('[data-later]')?.remove();
+			lowerTitles(made);
+		}
 		const come: Element[] = [];
 		const theirs = field && made.querySelector(`#${CSS.escape(field.id)}`);
 		if (field) {
@@ -233,28 +269,31 @@ async function go(to: URL, push: boolean, field: HTMLInputElement | null = null)
 			place!.append(made);
 			come.push(made);
 		}
-		document.title = page.title;
-		const languages = '.shell > header summary:has(.short) + ul';
-		const [ours, others] = [document.querySelector(languages), page.querySelector(languages)];
-		if (ours && others) ours.replaceChildren(...document.importNode(others, true).childNodes);
-		const end = address + (place ? `#${place.id}` : field ? '' : to.hash);
+		if (isHome) nameAs(front!.title, front!.languages);
+		else nameAs(page.title, languagesOf(page));
+		const from = shown;
+		shown = isHome ? front!.address : address;
+		const end = shown + (place ? `#${place.id}` : field ? '' : to.hash);
 		// One search is one step back, however many letters it had.
 		if (field && (history.state as { typed?: true } | null)?.typed) history.replaceState({ typed: true }, '', end);
 		else if (push) history.pushState(field && { typed: true }, '', end);
-		shown = address;
 		bringScripts(page);
 		if (field) tell(document.getElementById('found')?.textContent ?? '');
-		else focusOn(old ?? made, to.hash);
+		// Nobody has pressed anything in a list that is laid with its place.
+		else if (old || !isHome) focusOn(old ?? made, to.hash, from);
 		say('screen-in', come);
 		if (field) pause = setTimeout(whenQuiet, SETTLED);
 		else whenQuiet();
 	} catch {
 		// While one types nothing is lost without an answer.
-		if (own.signal.aborted || field) return;
-		if (push) location.assign(to);
+		if ((own.signal.aborted && own.signal.reason !== TOO_LONG) || field) return;
+		// What stands in the place leads there too.
+		if (isHome && !push) backToIsland(to, false);
+		else if (push) location.assign(to);
 		else location.reload();
 	} finally {
 		clearTimeout(slow);
+		clearTimeout(late);
 		if (asked === own) root.removeAttribute('data-waiting');
 	}
 }
@@ -323,6 +362,7 @@ function listen(): void {
 		if (addressOf(location) !== shown) void go(new URL(location.href), false);
 		else asked?.abort();
 	});
+	addEventListener('hashchange', settle);
 	/** Before the scene hears it, which would only change the end of an address that is not its own. */
 	addEventListener(
 		'keydown',
@@ -330,15 +370,19 @@ function listen(): void {
 			// What lies open over the screen closes first, which the browser does itself.
 			if (event.key !== 'Escape' || !front || !screenNow() || document.querySelector(':popover-open')) return;
 			event.preventDefault();
-			backToIsland(new URL(`${front.address}#island`, location.href), true);
+			// First the card closes, then the place.
+			const back = placeAt(location.hash)?.dataset['lay'] && screenNow()!.querySelector<HTMLElement>('[data-back]');
+			if (back) back.click();
+			else backToIsland(new URL(`${front.address}#island`, location.href), true);
 		},
 		{ capture: true }
 	);
 }
-/** The shelves of the front page bring this too. It works once. */
+/** The front page brings this too. It works once. */
 if (!('steps' in document.documentElement.dataset)) {
 	document.documentElement.dataset['steps'] = '';
 	listen();
+	settle();
 	whenQuiet();
 	WIDE.addEventListener('change', whenQuiet);
 }

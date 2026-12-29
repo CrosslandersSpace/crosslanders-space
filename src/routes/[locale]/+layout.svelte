@@ -21,7 +21,7 @@
 	/** The front page: the place itself fills the window. */
 	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
 	/** A page that is a screen of the game fills it too. */
-	const room = $derived(page.status === 200 && (searching || page.data.beside || page.data.people || ['search', 'world', 'guide', 'questions'].includes(page.data.content?.kind)));
+	const room = $derived(page.status === 200 && (searching || page.data.beside || page.data.people || ['search', 'songs', 'world', 'guide', 'questions'].includes(page.data.content?.kind)));
 	/** The search page has the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || !searching);
 	/** What was looked for is not typed again after an error. */

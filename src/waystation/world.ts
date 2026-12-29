@@ -36,7 +36,7 @@ async function open({ canvas, file, plan, box: first, ratio: screen }: Extract<T
 	take = (wish) => void wishes.push(wish);
 	// Before the models are fetched, which would be for nothing.
 	askToDraw(canvas);
-	const models = fetchPack(file);
+	const models = fetchPack(file, 'low');
 	// If the scene is not possible here, nobody waits for them any more.
 	models.catch(() => {});
 	const scene = await buildScene(canvas, models, plan);

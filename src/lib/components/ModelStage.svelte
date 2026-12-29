@@ -117,7 +117,7 @@
 			gap: 0.2rem;
 			padding-inline: 0.25rem;
 		}
-		.bar :global(:is(button, a):not([data-step], .about)) {
+		.bar :global(a) {
 			padding-inline: 0.6rem;
 			font-size: 0.8125rem;
 		}
@@ -195,14 +195,15 @@
 		font-weight: 700;
 		text-align: center;
 	}
-	/* On the picture: a line of its own would move the buttons away from a hand that presses twice. */
+	/* On the picture: a line of its own would move the buttons away from a hand that presses twice. In a corner, where no cells lie. */
 	.quiet .window > :global([data-part='size']) {
 		position: absolute;
-		inset: auto 0 0.25rem;
+		inset: 0.6rem auto auto 0.6rem;
 		width: fit-content;
-		max-width: calc(100% - 1rem);
-		margin: 0 auto;
+		max-width: 45%;
+		margin: 0;
 		padding: 0.15rem 0.9rem;
+		text-align: start;
 		border-radius: 1.2rem;
 		background: var(--paper);
 		pointer-events: none;
