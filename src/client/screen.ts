@@ -77,10 +77,13 @@ function merge(old: Element, made: Element, come: Element[]): void {
 const screenNow = () => document.querySelector<HTMLElement>(SCREEN);
 /** The place of the island whose name the address ends with. */
 const placeAt = (hash: string) => (front ? document.getElementById(hash.slice(1).split('-')[0]!) : null);
-function focusOn(screen: HTMLElement): void {
-	const title = screen.querySelector<HTMLElement>('h1, h2') ?? screen;
+/** `part`: what the end of the address names, if it is in the screen. */
+function focusOn(screen: HTMLElement, part = ''): void {
+	const named = part.length > 1 ? screen.querySelector<HTMLElement>(`#${CSS.escape(part.slice(1))}`) : null;
+	const title = named ?? screen.querySelector<HTMLElement>('h1, h2') ?? screen;
 	title.tabIndex = -1;
 	title.focus({ preventScroll: true });
+	named?.scrollIntoView({ block: 'nearest' });
 }
 
 /** The island itself again, without what lay over it. */
@@ -189,7 +192,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 		if (push) history.pushState(null, '', address + (place ? `#${place.id}` : to.hash));
 		shown = address;
 		bringScripts(page);
-		focusOn(old ?? made);
+		focusOn(old ?? made, to.hash);
 		say('screen-in', come);
 		whenQuiet();
 	} catch {
