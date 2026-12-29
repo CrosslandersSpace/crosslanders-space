@@ -16,10 +16,10 @@ const PATHS = [
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
 	...['/guide/activities', '/guide/activities?list=tournaments', '/guide/explore', '/guide/explore?list=mounts', '/guide/social', '/guide/help', '/guide/news'],
-	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/community/questions'],
+	...['/dialogue/4', '/dialogue/4?q=invented', '/dialogue/5', '/rights', '/about', '/community/questions'],
 	...['/guide/people/999999', '/nowhere']
 ];
-const ADDRESSES = ['/', '/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
+const ADDRESSES = ['/xx', ...['/ja', '/en'].flatMap((locale) => PATHS.map((path) => locale + path)), '/de/items/1'];
 
 /** What a page looks like at the moment: everything that a reader could not see, tell apart or hit. */
 const LOOK = `((least) => {
@@ -86,6 +86,13 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await settled();
 	};
 
+	it('asks nobody for a language: the address of the site leads to the one of the browser', async () => {
+		for (const [wanted, to] of [['ja,en;q=0.9', '/ja'], ['pt-PT', '/pt-BR'], ['sv', '/en']] as const) {
+			const answer = await fetch(`${site.origin}/`, { redirect: 'manual', headers: { 'accept-language': wanted } });
+			expect([answer.status, answer.headers.get('location'), answer.headers.get('cache-control')], wanted).toEqual([302, to, 'no-store']);
+		}
+	});
+
 	it.each(ADDRESSES)('%s can be read and used on the smallest phone, whatever colours the device is set to, with large letters, and with everything open', async (address) => {
 		await screen(320);
 		await media(['prefers-color-scheme', 'light']);
@@ -121,7 +128,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		/** Nothing to scroll, everything to read and to hit, and the words within the window. On a phone the footer is below it. */
 		const look = async (name: string) => {
 			const bad = await tab.run<string[]>(`${LOOK}(43.5)`);
-			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask, .hello' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
+			const out = await tab.run<string[]>(`[...document.querySelectorAll('.speech, .back, .ask' + (innerWidth > 1000 ? ', .island > footer' : ''))].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => { const r = e.getBoundingClientRect(); return r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight ? [e.className] : []; })`);
 			if (bad.length + out.length > 0) found[name] = [...bad, ...out];
 		};
 		const places = await tab.run<string[]>(`[...document.querySelectorAll('.place')].map((e) => e.id)`);
@@ -134,7 +141,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
-				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
+				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				const asks = await tab.run<string[]>(`[...document.querySelectorAll('#${id} .asks:not(.folk) [data-ask]')].map((e) => e.hash)`);
 				for (const ask of asks) {

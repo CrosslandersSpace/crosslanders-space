@@ -3,6 +3,8 @@ import type { Locale } from '../contracts/locales.ts';
 type Words = {
 	mark: string;
 	/** Beside the mark on every page. */
+	brief: string;
+	/** On the page that starts the site, and with the notices at the end of every page. */
 	note: string;
 	/** On the page that starts the site. */
 	loading: string;
@@ -21,6 +23,7 @@ type Words = {
 export const TEST_WORDS: Record<Locale, Words> = {
 	ja: {
 		mark: 'テスト版',
+		brief: '非公式のファンサイト',
 		note: '開発中の公開テストページです。内容には誤りや抜けがあり、予告なく変わります。Spry Foxとは関係のない非公式のファンプロジェクトです。',
 		loading: 'サイトを読み込んでいます…',
 		trying: '接続が途切れました。続けて読み込んでいます…',
@@ -33,6 +36,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	en: {
 		mark: 'Test version',
+		brief: 'Unofficial fan site',
 		note: 'A public test page that is still being built. Contents can be wrong or missing and change without notice. An unofficial fan project, not affiliated with Spry Fox.',
 		loading: 'Loading the site…',
 		trying: 'The connection was interrupted. Still trying…',
@@ -45,8 +49,9 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	de: {
 		mark: 'Testversion',
+		brief: 'Inoffizielle Fanseite',
 		note: 'Eine öffentliche Testseite, an der noch gebaut wird. Inhalte können falsch sein oder fehlen und ändern sich ohne Ankündigung. Ein inoffizielles Fanprojekt ohne Verbindung zu Spry Fox.',
-		loading: 'Die Website wird geladen…',
+		loading: 'Die Website wird geladen …',
 		trying: 'Die Verbindung wurde unterbrochen. Es wird weiter versucht …',
 		unsupported: 'Diese Testversion funktioniert in diesem Browser oder Fenster nicht. Nimm statt eines privaten Fensters ein normales, sonst einen aktuellen Safari, Chrome, Edge oder Firefox.',
 		noScript: 'Diese Testversion braucht JavaScript. Bitte schalte es im Browser ein.',
@@ -57,6 +62,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	es: {
 		mark: 'Versión de prueba',
+		brief: 'Sitio de fans no oficial',
 		note: 'Página de prueba pública todavía en construcción. El contenido puede tener errores o faltar y cambia sin aviso. Proyecto de fans no oficial, sin relación con Spry Fox.',
 		loading: 'Cargando el sitio…',
 		trying: 'Se interrumpió la conexión. Seguimos intentándolo…',
@@ -69,6 +75,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	'es-ES': {
 		mark: 'Versión de prueba',
+		brief: 'Web de fans no oficial',
 		note: 'Página de prueba pública todavía en construcción. El contenido puede tener errores o faltar y cambia sin previo aviso. Proyecto de fans no oficial, sin relación con Spry Fox.',
 		loading: 'Cargando el sitio…',
 		trying: 'Se ha interrumpido la conexión. Seguimos intentándolo…',
@@ -81,6 +88,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	fr: {
 		mark: 'Version de test',
+		brief: 'Site de fans non officiel',
 		note: 'Page de test publique encore en construction. Le contenu peut être faux ou incomplet et change sans préavis. Projet de fans non officiel, sans lien avec Spry Fox.',
 		loading: 'Chargement du site…',
 		trying: 'La connexion a été interrompue. Nouvel essai en cours…',
@@ -93,6 +101,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	it: {
 		mark: 'Versione di prova',
+		brief: 'Sito di fan non ufficiale',
 		note: 'Pagina di prova pubblica ancora in costruzione. I contenuti possono essere errati o mancare e cambiano senza preavviso. Progetto di fan non ufficiale, non legato a Spry Fox.',
 		loading: 'Caricamento del sito…',
 		trying: 'La connessione si è interrotta. Nuovo tentativo in corso…',
@@ -105,6 +114,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	ko: {
 		mark: '테스트 버전',
+		brief: '비공식 팬 사이트',
 		note: '아직 만들고 있는 공개 테스트 페이지입니다. 내용이 틀리거나 빠져 있을 수 있으며 예고 없이 바뀝니다. Spry Fox와 관련 없는 비공식 팬 프로젝트입니다.',
 		loading: '사이트를 불러오는 중입니다…',
 		trying: '연결이 끊어졌습니다. 계속 시도하고 있습니다…',
@@ -117,6 +127,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	pl: {
 		mark: 'Wersja testowa',
+		brief: 'Nieoficjalna strona fanowska',
 		note: 'Publiczna strona testowa, nadal w budowie. Treści mogą być błędne lub niepełne i zmieniają się bez zapowiedzi. Nieoficjalny projekt fanowski, niezwiązany ze Spry Fox.',
 		loading: 'Wczytywanie strony…',
 		trying: 'Połączenie zostało przerwane. Trwają kolejne próby…',
@@ -129,6 +140,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	'pt-BR': {
 		mark: 'Versão de teste',
+		brief: 'Site de fãs não oficial',
 		note: 'Página de teste pública ainda em construção. O conteúdo pode ter erros ou faltar e muda sem aviso. Projeto de fãs não oficial, sem ligação com a Spry Fox.',
 		loading: 'Carregando o site…',
 		trying: 'A conexão foi interrompida. Ainda tentando…',
@@ -141,6 +153,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	tr: {
 		mark: 'Test sürümü',
+		brief: 'Resmî olmayan hayran sitesi',
 		note: 'Hâlâ yapım aşamasında olan herkese açık bir test sayfası. İçerik yanlış ya da eksik olabilir ve haber verilmeden değişir. Spry Fox ile bağlantısı olmayan, resmî olmayan bir hayran projesidir.',
 		loading: 'Site yükleniyor…',
 		trying: 'Bağlantı kesildi. Denemeye devam ediliyor…',
@@ -153,6 +166,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	'zh-Hans': {
 		mark: '测试版',
+		brief: '非官方粉丝网站',
 		note: '这是仍在制作中的公开测试页面。内容可能有错误或缺失，并会随时更改。本站是与 Spry Fox 无关的非官方粉丝项目。',
 		loading: '正在加载网站……',
 		trying: '连接中断，正在继续尝试……',
@@ -165,6 +179,7 @@ export const TEST_WORDS: Record<Locale, Words> = {
 	},
 	'zh-Hant': {
 		mark: '測試版',
+		brief: '非官方粉絲網站',
 		note: '這是仍在製作中的公開測試頁面。內容可能有錯誤或缺漏，並會隨時變更。本站是與 Spry Fox 無關的非官方粉絲專案。',
 		loading: '正在載入網站……',
 		trying: '連線中斷，正在繼續嘗試……',

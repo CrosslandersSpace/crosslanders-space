@@ -106,7 +106,6 @@ const LISTS: Record<Section, string> = {
 	announcements: 'guide/news'
 };
 const ADDRESSES = [
-	'/',
 	'/xx',
 	...['ja', 'de'].flatMap((locale) =>
 		[
@@ -150,6 +149,7 @@ const ADDRESSES = [
 			`/items?q=${'x'.repeat(101)}`,
 			'/items?q=nothing-has-this-name',
 			'/rights',
+			'/about',
 			'/dialogue/4',
 			'/dialogue/4?open=all',
 			'/dialogue/4?q=invented',
@@ -214,7 +214,7 @@ describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /d
 			const target = elements(body).find((e) => `#${e.attributes.id}` === skip.attributes.href);
 			expect(target).toMatchObject({ name: 'main', attributes: { tabindex: '-1' } });
 			// What the reader has noted, and its backup, are reached from everywhere.
-			if (at !== '/') expect(elements(elements(body, 'header')[0]!, 'a').filter((a) => /^\/[\w-]+\/items\/collection$/.test(a.attributes.href ?? ''))).not.toHaveLength(0);
+			expect(elements(elements(body, 'header')[0]!, 'a').filter((a) => /^\/[\w-]+\/items\/collection$/.test(a.attributes.href ?? ''))).not.toHaveLength(0);
 		}
 		const ids = new Map(elements(body).map((e) => [e.attributes.id, e]));
 		for (const kind of ['nav', 'form']) {

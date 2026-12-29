@@ -18,6 +18,7 @@ import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
+import { siteEn, siteJa } from './messages-about.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { periodsEn, periodsJa } from './messages-periods.ts';
@@ -32,11 +33,8 @@ const en = {
 	site: "Crosslanders' Space",
 	unofficial: 'Unofficial fan project. Internal development shell.',
 	language: 'Language',
-	chooseLanguage: 'Choose a language',
 	home: 'Home',
 	waystation: {
-		hello: 'Where your journey opens wider.',
-		what: 'Get to know Spirit Crossing, create, share. A special Waystation on the internet.',
 		places: 'Places of the Waystation',
 		quick: 'All places in a row',
 		menu: 'All pages',
@@ -87,6 +85,7 @@ const en = {
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
+	aboutSite: siteEn,
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	listed: listedEn,
@@ -445,11 +444,8 @@ const ja: Messages = {
 	site: 'Crosslanders’ Space',
 	unofficial: '非公式のファンプロジェクトです。内部開発用の画面です。',
 	language: '言語',
-	chooseLanguage: '言語を選ぶ',
 	home: 'ホーム',
 	waystation: {
-		hello: 'あなたの旅が、もっと広がる場所。',
-		what: 'Spirit Crossingを知り、楽しみ、創り、分かち合う。インターネット上の特別なウェイステーション。',
 		places: 'ウェイステーションの行き先',
 		quick: '行き先の一覧',
 		menu: 'すべてのページ',
@@ -496,6 +492,7 @@ const ja: Messages = {
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
+	aboutSite: siteJa,
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	listed: listedJa,

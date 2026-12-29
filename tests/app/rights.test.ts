@@ -14,7 +14,7 @@ describe('the page about rights', () => {
 		for (const [path, data] of [['', undefined], ['/items', undefined], ['/items/1', undefined], ['/search', undefined], ['/items/999999', undefined], ['/items', withoutData('none')]] as const) {
 			const { body } = await openPage(`/${locale}${path}`, data);
 			const links = elements(elements(body, 'footer')[0]!, 'a');
-			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/rights`, m.rights.title]]);
+			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/about`, m.aboutSite.title], [`/${locale}/rights`, m.rights.title]]);
 		}
 	});
 	it('says in Japanese on a Japanese page whose site it is, and in English where the words are not translated', async () => {
@@ -29,7 +29,7 @@ describe('the page about rights', () => {
 		}
 	});
 	it('is reached without a language as well', async () => {
-		for (const at of ['/', '/xx']) expect(elements((await openPage(at)).body, 'a').map((a) => a.attributes.href), at).toContain('/en/rights');
+		expect(elements((await openPage('/xx')).body, 'a').map((a) => a.attributes.href)).toContain('/en/rights');
 	});
 	it.each(['en', 'ja'] as const)('says in %s that the site is unofficial and has no licence, and where to write', async (locale) => {
 		const m = MESSAGES[locale];

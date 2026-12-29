@@ -1,5 +1,6 @@
 import type { ItemCard, ItemLeaf, ItemOnShelf, ShelfWord } from '../lib/contracts/shelves.ts';
 import { fillViews } from './model-views.ts';
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
 /** On a line where every byte counts the tray has signs instead of pictures; the card has its picture. */
@@ -121,7 +122,7 @@ export function itemBag(shelf: HTMLElement, first: ItemLeaf, words: (all: ShelfW
 	};
 	openModel.addEventListener('click', () => {
 		openModel.disabled = true;
-		part('status', model).textContent = model.dataset.loading!;
+		tell(part('status', model), model.dataset.loading, true);
 		model.dataset.of = shown.item;
 		openViewer(model);
 	});
@@ -149,7 +150,6 @@ export function itemBag(shelf: HTMLElement, first: ItemLeaf, words: (all: ShelfW
 		model.hidden = !view;
 		if (!view) return;
 		model.dataset.model = `${shelf.dataset.models}/${item.id}`;
-		openModel.textContent = view.open;
 		part('note', model).textContent = view.note;
 		fillViews(model, view.views);
 	};

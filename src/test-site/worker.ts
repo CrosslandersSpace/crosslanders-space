@@ -103,12 +103,14 @@ async function searchAhead(address: URL): Promise<void> {
 }
 /** Everything else, so that the next pages are there without the network. It waits until nobody needs the line. Who saves data gets it page by page. */
 function restAhead(address: URL): Promise<void> {
+	const locale = address.pathname.split('/')[1];
+	// The way from `/` to a language is no page yet.
+	if (!isLocale(locale)) return Promise.resolve();
 	if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve();
 	return (ahead ??= (async () => {
-		const locale = address.pathname.split('/')[1] ?? '';
 		const { data, large } = __VERSION__;
-		const texts = data[`texts-${locale}` as FileName] ? ([`texts-${locale}`, `seen-${locale}`] as FileName[]) : [];
-		for (const file of [data.search, ...texts.map((name) => data[name]!), data.records, data.names, data.articles, data.assets, ...large]) {
+		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
+		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.records, data.names, data.articles, data.assets, ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}
@@ -122,7 +124,7 @@ worker.addEventListener('install', (event) => {
 	// With all that the page needs that waits for it. A version that does not have this never takes over.
 	const all = async () => {
 		const pages = await worker.clients.matchAll({ includeUncontrolled: true });
-		const needed = new Set(pages.flatMap(({ url }) => filesFor(new URL(url))));
+		const needed = new Set(pages.flatMap(({ url }) => filesFor(new URL(url), navigator.languages)));
 		const first = worker.registration.active ? undefined : pages[0]?.url;
 		if (first !== undefined) made.set(first, answerTo(new Request(first, { headers: { accept: 'text/html' } })));
 		// Each to its end also when one fails: what is stored by then stays, and the next try asks only for the rest.
@@ -158,7 +160,10 @@ worker.addEventListener('fetch', (event) => {
 /** Null if the site has no answer. */
 async function answerTo(request: Request): Promise<Response | null> {
 	try {
-		const answer = await site.fetch(new Request(request.url, { method: request.method, headers: request.headers }), env);
+		const headers = new Headers(request.headers);
+		// The browser adds it only on the way to the network, behind this worker.
+		if (!headers.has('accept-language')) headers.set('accept-language', navigator.languages.join(','));
+		const answer = await site.fetch(new Request(request.url, { method: request.method, headers }), env);
 		return answer.status < 500 ? answer : null;
 	} catch {
 		// The same as an answer that says so.
