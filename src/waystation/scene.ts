@@ -99,8 +99,8 @@ const paintedAll = ({ map, hasHoles, side, isColoured, tone }: Kind) => {
 	material.color.setScalar(STRONG);
 	return material;
 };
-/** What grows keeps the tone that it was compared in with pictures of the game, together with the ground around it. */
-const toneOf = (model: string): Tone | null => (/^(tree|shrub)-/.test(model) ? null : 'thing');
+/** What grows, also the hedges and bushes among the items, keeps the tone that it was compared in with pictures of the game, together with the ground around it. */
+const toneOf = (model: string): Tone | null => (/^((tree|shrub)-|(3039|3047|3048|3061|3062)$)/.test(model) ? null : 'thing');
 
 const breathe = () => new Promise<void>((done) => setTimeout(done));
 const meshesOf = (root: Object3D) => {
