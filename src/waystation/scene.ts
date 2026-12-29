@@ -12,6 +12,7 @@ import type { HostedId, PlaceId } from '../lib/waystation/places.ts';
 import { FIELD, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { flameMaterial } from '../viewer/flames.ts';
 import { AGAIN, ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
+import { FIRELIGHT, giveTone, SUNSHINE, type Tone } from './tone.ts';
 import { type Bundle, bodyOf, bundled, joined, type Kind, likeBatch, Palette, Standing } from './merge.ts';
 import { texturesFromHere } from './textures.ts';
 
@@ -92,7 +93,14 @@ const painted = (own: MeshStandardMaterial) =>
 		emissiveIntensity: own.emissiveIntensity
 	});
 
-const paintedAll = ({ map, hasHoles, side, isColoured }: Kind) => paint({ map, color: new Color(STRONG, STRONG, STRONG), alphaTest: hasHoles ? 0.5 : 0, side, vertexColors: isColoured });
+const paintedAll = ({ map, hasHoles, side, isColoured, tone }: Kind) => {
+	const material = paint({ map, alphaTest: hasHoles ? 0.5 : 0, side, vertexColors: isColoured });
+	if (tone) return giveTone(material, tone);
+	material.color.setScalar(STRONG);
+	return material;
+};
+/** What grows keeps the tone that it was compared in with pictures of the game, together with the ground around it. */
+const toneOf = (model: string): Tone | null => (/^(tree|shrub)-/.test(model) ? null : 'thing');
 
 const breathe = () => new Promise<void>((done) => setTimeout(done));
 const meshesOf = (root: Object3D) => {
@@ -169,7 +177,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 	const shade = new AmbientLight(0xffffff, bright);
 	shade.color.setRGB(0.47, 0.56, 0.66);
 	const sun = new DirectionalLight(0xffffff, bright);
-	sun.color.setRGB(0.55, 0.44, 0.31);
+	sun.color.copy(SUNSHINE).multiplyScalar(Math.PI / bright);
 	sun.position.set(-26, 40, 24);
 	sun.castShadow = true;
 	Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -24, near: 1, far: 110 });
@@ -225,7 +233,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 		if (!group) return [];
 		let bundles = finer.get(model)?.map(({ bundle }) => bundle);
 		if (!bundles) {
-			bundles = bundled(group, meshesOf(group), palette, STRONG);
+			bundles = bundled(group, meshesOf(group), palette, STRONG, toneOf(model));
 			finer.set(model, bundles.map((bundle) => ({ bundle, exchange: (shape) => still.refine(bundle, shape) })));
 		}
 		return still.add(bundles, where, tint);
@@ -274,7 +282,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 			if (!car) return;
 			car.position.set(x, 0, z);
 			const root = new Group().add(car);
-			const parts = bundled(root, meshesOf(car), palette, STRONG).map((bundle) => {
+			const parts = bundled(root, meshesOf(car), palette, STRONG, 'thing').map((bundle) => {
 				const mesh = new Mesh(joined(bundle), paintedAll(bundle.kind));
 				// It moves, and shadows are drawn once: its own would stay behind.
 				mesh.receiveShadow = true;
@@ -718,7 +726,7 @@ async function makeFire(models: Pack) {
 	const glow = new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: { value: 0 }, size: { value: 1 } }, vertexShader: SPARKS_RISE, fragmentShader: SPARKS_GLOW });
 	const sparks = new Points(new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(Array.from({ length: count * 3 }, part)), 3)), glow);
 	sparks.frustumCulled = false;
-	const light = new PointLight('#ff9a3c', 9, 8, 1);
+	const light = new PointLight(FIRELIGHT, 9, 8, 1);
 	light.position.set(0, 2.2, 0);
 	things.add(sparks);
 	return {
