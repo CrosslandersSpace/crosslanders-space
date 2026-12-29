@@ -96,7 +96,9 @@
 		position: absolute;
 		inset: 0.6rem auto auto 0.6rem;
 		display: none;
-		max-width: 60%;
+		max-width: 38%;
+		text-align: start;
+		line-height: 1.35;
 		margin: 0;
 		padding: 0.15rem 0.9rem;
 		border-radius: 1.2rem;
