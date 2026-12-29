@@ -1,27 +1,33 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { doubtMark } from '../claims.ts';
-	import { viewById } from '../contracts/views.ts';
-	import { firstFacts } from '../item-brief.ts';
+	import { aboutField } from '../gaps.ts';
+	import { firstFacts, priceIn } from '../item-brief.ts';
 	import type { ItemFactsPage, Shown } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import Pieces from './Pieces.svelte';
-	import { searchQuery } from '../search-address.ts';
+	import type { CategoryChoice } from '../server/read-model/item-page.ts';
+	import ItemTags from './ItemTags.svelte';
+	import RecordText from './RecordText.svelte';
+	import WaySign from './WaySign.svelte';
 
-	/** The name and at most three facts: how to get the thing, what that takes, what it is for. All else is in the tabs below. */
-	let { item, title, facts, small = {}, page }: { item: Shown; title: Snippet; facts: ItemFactsPage; /** Of the things that are named here. */ small?: Record<string, Picture>; page: PageContext } = $props();
+	/** The name, what it belongs to, the sentence of the game, and at most three facts. What it costs is at the foot of the card, and all else in the tabs below. */
+	let { item, title, facts, choices = [], small = {}, page }: { item: Shown; title: Snippet; facts: ItemFactsPage; /** What the list can be asked for. */ choices?: CategoryChoice[]; /** Of the things that are named here. */ small?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
-	const rows = $derived(firstFacts(facts, item.kind, m));
+	const lines = $derived(firstFacts(facts, item.kind, m));
+	const price = $derived(priceIn(lines, m));
+	const rows = $derived(lines.filter((l) => l !== price));
+	const about = $derived(aboutField(item, page));
 </script>
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-{#if item.kind}<p class="kind"><a href="/{page.locale}/{viewById('I01V').path}{searchQuery({ text: '', categories: [], method: null, kind: item.kind })}">{m.item.kinds[item.kind]}</a></p>{/if}
 {@render title()}
+<ItemTags {item} {choices} {page} />
+{#if about}<div class="said"><RecordText of={item} field={about} {page} /></div>{/if}
 <dl>
 	{#each rows as { key, title: name, pieces, words, mark, tab } (key)}
 		<div>
-			<dt>{name}</dt>
+			<dt><WaySign of={key} words={name} /></dt>
 			<dd>
 				{#if words}<span>{words}</span>{:else}<Pieces {pieces} {small} more="#tab-{tab}" {page} />{/if}
 				{#if mark && doubtMark(mark, m)}<a class="mark" href="#tab-about">{doubtMark(mark, m)}</a>{/if}
@@ -31,16 +37,16 @@
 </dl>
 
 <style>
-	.kind {
-		margin: 0;
+	.said {
 		font-size: 0.875rem;
+		color: var(--quiet);
 	}
-	.kind a {
-		padding-block: 0.7rem;
+	.said :global(p) {
+		margin: 0.1rem 0 0.4rem;
 	}
 	:global([data-pane='facts'] > .moves > :is(h1, h2)) {
-		margin: 0 0 0.4rem;
-		font-size: 1.5rem;
+		margin: 0;
+		font-size: 1.3125rem;
 		line-height: 1.25;
 		word-break: auto-phrase;
 	}
@@ -51,18 +57,15 @@
 	}
 	dl > div {
 		display: grid;
-		grid-template-columns: 4.75rem minmax(0, 1fr);
+		grid-template-columns: auto minmax(0, 1fr);
 		align-items: start;
 		gap: 0 0.75rem;
 	}
 	dt {
-		margin-block: 0.45rem;
-		padding: 0.15rem 0.3rem;
-		text-align: center;
-		border-radius: 1rem;
-		font-size: 0.8125rem;
-		color: var(--on-dark);
-		background: var(--ink);
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-weight: 400;
 	}
 	dd {
 		display: flex;

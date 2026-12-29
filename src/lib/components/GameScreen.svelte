@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import card from '../../client/card.ts?worker&url';
 	import { collectDoubts } from '../doubts.ts';
 
 	/**
 	 * One screen of the game: it fills the window, the place stands behind it, and only what lies in it moves.
-	 * `form`: a menu (list, thing, facts) or a talk. `title`: a heading for screen readers, if the content has none that all see.
-	 * `back`: one step back. `chosen`: of a menu, a thing stands in the middle.
+	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
+	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
@@ -19,6 +20,8 @@
 	collectDoubts();
 </script>
 
+<!-- What is mentioned in a screen opens as a small card over it. -->
+<svelte:head><script type="module" src={card}></script></svelte:head>
 <div class={['screen', form, { chosen }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw">{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
@@ -54,16 +57,20 @@
 	.back svg {
 		width: 1.4rem;
 	}
-	/* Left what one chooses from, in the middle the thing, right what is said of it. */
+	/* Left what one chooses from, right one card: the thing, and below it what is said of it. */
 	@media (min-width: 52.01rem) {
 		.menu {
 			display: grid;
-			grid-template: minmax(0, 1fr) / minmax(0, min(32rem, 32%)) minmax(0, 1fr) minmax(0, min(32rem, 32%));
+			grid-template: minmax(0, 40%) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, max(24rem, 37%));
 			gap: 0 1rem;
 		}
 		/* Nothing is chosen yet: the tray has the room. */
 		.menu:not(:has(> :global([data-pane='thing']))) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
+		}
+		/* While dyes are tried the whole card is the thing and its colours. */
+		.menu:global([data-dyeing]) {
+			grid-template-rows: minmax(0, 1fr) 0;
 		}
 		/* The list itself stands beside it. */
 		.menu:not([data-away]):has(> :global([data-pane='list'])) > .back {
@@ -72,10 +79,10 @@
 		.menu > .back {
 			position: absolute;
 			z-index: 1;
-			inset: calc(var(--place-top) + 0.25rem) auto auto calc(min(32rem, 32%) + 1.5rem);
+			inset: calc(var(--place-top) + 0.5rem) auto auto clamp(1.25rem, 2vw, 2rem);
 		}
 	}
-	/* The thing above, and a sheet below it. */
+	/* The list, and over its lower two thirds the card of what was chosen. */
 	@media (max-width: 52rem) {
 		.screen {
 			--foot: 0rem;
@@ -87,16 +94,18 @@
 			padding-block-start: calc(var(--place-top) + 14svh);
 		}
 		.menu.chosen {
-			grid-template: calc(45svh - var(--place-top)) minmax(0, 1fr) / minmax(0, 1fr);
+			grid-template: minmax(0, 24fr) minmax(0, 28fr) minmax(0, 48fr) / minmax(0, 1fr);
 			padding-block-start: var(--place-top);
+		}
+		.menu.chosen:global([data-dyeing]) {
+			grid-template-rows: minmax(0, 12fr) minmax(0, 88fr) 0;
 		}
 		.menu > .back {
 			position: absolute;
 			z-index: 1;
-			inset: calc(var(--place-top) + 0.25rem) auto auto 0.75rem;
+			inset: auto auto calc(76% - var(--place-top) * 0.24 + 0.4rem) 0.75rem;
 		}
-		/* One of the two at a time: what lies open beside a list on a wide window was not chosen here. */
-		.menu.chosen > :global([data-pane='list']),
+		/* What lies open beside a list on a wide window was not chosen here. */
 		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {
 			display: none;
 		}

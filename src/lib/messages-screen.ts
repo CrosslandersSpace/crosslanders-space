@@ -44,7 +44,17 @@ export const screenEn = {
 	twins: (n: number) => (n === 1 ? 'One more has the same name' : `${n} more have the same name`),
 	series: 'Belongs to',
 	aboutList: 'About this list',
-	board: 'Plan with it'
+	board: 'Plan with it',
+	cardBack: 'Back',
+	cardClose: 'Close',
+	cardWhole: 'See all about it',
+	/** Opens the dyes beside the model. */
+	dye: 'Dye it',
+	dyeFind: 'Find a dye',
+	/** Of dyes that fit: none has the letters that were typed. */
+	dyeNone: 'No dye with this name fits here.',
+	/** Anything of a group will do. */
+	anyOf: (group: string) => `Any of these will do: ${group}`
 };
 export const screenJa: typeof screenEn = {
 	list: 'アイテムを選ぶ',
@@ -65,7 +75,14 @@ export const screenJa: typeof screenEn = {
 	twins: (n) => `同じ名前のものがほかに${n}つあります`,
 	series: '仲間',
 	aboutList: 'この一覧について',
-	board: 'これで計画する'
+	board: 'これで計画する',
+	cardBack: '戻る',
+	cardClose: '閉じる',
+	cardWhole: 'もっと見る',
+	dye: '染める',
+	dyeFind: '染料をさがす',
+	dyeNone: 'この名前で使える染料はありません。',
+	anyOf: (group) => `どれでもよい: ${group}`
 };
 /** Things that one puts somewhere, and things that one wears: the third tab has their word. */
 export const PLACED: readonly ItemKind[] = ['furniture', 'building', 'dye'];

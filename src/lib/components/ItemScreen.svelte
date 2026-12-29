@@ -5,6 +5,7 @@
 	import { backHref, backTo, type Back } from '../back.ts';
 	import { hasNameGap } from '../contracts/name-gap.ts';
 	import { hasGaps, textsShown } from '../gaps.ts';
+	import { firstFacts, priceIn } from '../item-brief.ts';
 	import { itemFacts } from '../item-facts.ts';
 	import { iconOf } from '../item-icon.ts';
 	import { pageContext, type PageContext } from '../page-context.ts';
@@ -18,6 +19,7 @@
 	import BoardPanel from './BoardPanel.svelte';
 	import GamePane from './GamePane.svelte';
 	import GameScreen from './GameScreen.svelte';
+	import ItemPrice from './ItemPrice.svelte';
 	import ItemLook from './ItemLook.svelte';
 	import ItemSearch from './ItemSearch.svelte';
 	import ItemTabs from './ItemTabs.svelte';
@@ -29,7 +31,7 @@
 	import type { ItemPage } from '../server/read-model/read.ts';
 
 	/**
-	 * The one screen of the items: left what one chooses from, in the middle the thing, right what is said of it. Without a
+	 * The one screen of the items: left what one chooses from, right one card with the thing and what is said of it. Without a
 	 * chosen item it is the list alone, before the place. `list`: the leaf that the reader came from, or that of its kind.
 	 */
 	let {
@@ -84,6 +86,7 @@
 		: { href: `/${page.locale}/${items}${query}`, words: s.toList }
 	);
 	const facts = $derived(item && itemFacts(item, itemPage));
+	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
 	const word = $derived(item && itemPage.wordOf(item));
 	const hasGap = $derived(!!item && ((!!word && hasNameGap(word.text)) || hasGaps(itemPage, textsShown(item, false, itemPage))));
 	const place = $derived(viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
@@ -106,13 +109,13 @@
 <GameScreen form="menu" chosen={!!item && !preview} {back} away={away !== null}>
 	{#if preview}{@render listPane()}{/if}
 	{#if item && facts && content}
-		{#snippet mine()}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
+		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
 			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
-			<ItemTop {item} title={preview ? name : heading} {facts} {small} page={itemPage} />
+			<ItemTop {item} title={preview ? name : heading} {facts} choices={list.categories} {small} page={itemPage} />
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
 			<ItemTabs {item} {facts} here={preview ? itemPage.pathOf({ type: 'item', id: item.id })! : here} {keep} {dialogues} page={itemPage}>

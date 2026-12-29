@@ -73,6 +73,9 @@ export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | nu
 	];
 }
 
+/** What it costs: to buy it, and otherwise to make it. It has a place of its own at the foot of the card. */
+export const priceIn = (lines: FirstFact[], m: Messages): FirstFact | null => lines.find((l) => l.key === 'way-buy' && l.title !== m.item.recipe && l.pieces.length > 0) ?? lines.find((l) => l.key === 'way-craft' && l.pieces.length > 0) ?? null;
+
 /** Whether the lines beside the name say all of an offer already. What fits a condition, and where the recipe is, stands only in the tab. */
 export const saidFirst = (lines: FirstFact[]) => {
 	const said = new Set(lines.flatMap((l) => l.pieces.flatMap((p) => (p.kind === 'offer' ? [JSON.stringify(p.offer)] : []))));

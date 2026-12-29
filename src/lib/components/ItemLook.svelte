@@ -3,6 +3,7 @@
 	import type { ItemSystems } from '../contracts/systems.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
+	import dyes from '../../client/dyes.ts?worker&url';
 	import ItemIcon from './ItemIcon.svelte';
 	import ModelView from './ModelView.svelte';
 
@@ -10,10 +11,17 @@
 	let { id, kind, picture, model, systems, page }: { id: string; kind: ItemKind; picture: Picture | null; model: ModelFacts | null; systems?: ItemSystems; page: PageContext } = $props();
 </script>
 
+<svelte:head>{#if model}<script type="module" src={dyes}></script>{/if}</svelte:head>
 <div class="look" data-look-of={id}>
 	<!-- The name stands beside it. -->
 	{#if picture}<img class="still" src={picture.path} width={picture.width} height={picture.height} alt="" fetchpriority="high" />{:else if !model}<span class="sign"><ItemIcon {kind} /></span>{/if}
-	{#if model}<ModelView {id} facts={model} {systems} {page} />{/if}
+	{#if model}
+		<ModelView {id} facts={model} {systems} {page} />
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a page of this site -->
+		<a class="dye" href="/{page.locale}/dyes/{id}" data-dye-open="/{page.locale}/dyes/{id}" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500c3.500 4.500 6 7.700 6 11a6 6 0 0 1-12 0c0-3.300 2.500-6.500 6-11z" /></svg>{page.m.screen.dye}</a>
+		<div data-dye-cost hidden></div>
+		<div data-dye-box hidden></div>
+	{/if}
 </div>
 
 <style>
@@ -23,22 +31,60 @@
 		overflow: hidden auto;
 		overscroll-behavior: contain;
 		scrollbar-width: none;
-		/* A round floor, so that the thing stands somewhere. */
-		background: radial-gradient(ellipse 38% 11% at 50% 78%, var(--shadow) 0 60%, transparent 100%) no-repeat;
 	}
 	.still,
 	.sign {
 		position: absolute;
-		inset: 6% 0 auto;
+		inset: 4% 0 auto;
 		display: block;
 		width: 100%;
-		height: min(66%, 32rem);
+		height: 92%;
 		object-fit: contain;
 		filter: drop-shadow(0 0.6rem 0.4rem var(--shadow));
 	}
 	.sign {
 		display: grid;
 		place-items: center;
+	}
+	.dye {
+		position: absolute;
+		z-index: 2;
+		inset: auto 0.6rem 0.6rem auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-height: 2.75rem;
+		padding: 0 1rem 0 0.7rem;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+	}
+	.dye:is(:hover, [aria-expanded='true']) {
+		background: var(--chosen);
+	}
+	.dye svg {
+		width: 1.3rem;
+		fill: currentColor;
+	}
+	[hidden] {
+		display: none;
+	}
+	[data-dye-cost]:not(:empty) {
+		padding: 0.5rem 1rem;
+		text-align: start;
+		background: var(--paper);
+	}
+	[data-dye-cost] :global(img) {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+	[data-dye-box] {
+		min-height: 45%;
+		background: var(--paper);
 	}
 	.sign :global(svg) {
 		width: 9rem;
@@ -56,6 +102,13 @@
 			border: 0;
 			background: none;
 			text-align: center;
+		}
+		/* The tiles below it have the same dyes. */
+		.look:has([data-dye-open]:not([hidden])) .model [data-part='dyes'] {
+			display: none;
+		}
+		[data-dyeing] .look .model.model {
+			height: 50%;
 		}
 		.look .model > h2 {
 			position: absolute;

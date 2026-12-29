@@ -33,7 +33,6 @@
 	import OpenedBy from './OpenedBy.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import Pieces from './Pieces.svelte';
-	import RecordText from './RecordText.svelte';
 	import SayAll from './SayAll.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import SellMenu from './SellMenu.svelte';
@@ -313,7 +312,6 @@
 
 {#snippet details()}
 	<SayAll>
-		{#if about}<Fold title={m.description}><RecordText of={item} field={about} {page} /></Fold>{/if}
 		<ItemTexts {item} only="look" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
 		<Fold id="part-limit" title={[...(looks.length > 0 ? [m.search.categories] : []), m.item.limitTitle].join(m.search.between)}>
 			{#if looks.length > 0}

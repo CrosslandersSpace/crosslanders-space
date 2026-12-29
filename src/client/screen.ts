@@ -1,3 +1,5 @@
+import { bringScripts, bringStyles } from './bring.ts';
+
 /**
  * From one screen of the site to the next without a new page: what stands in `[data-screen]` is taken from the page
  * that a link leads to. The address follows each step, so going back and opening it anew work as without this. If
@@ -14,8 +16,6 @@ const PANE = '[data-pane]';
 const KEPT = 12;
 /** Milliseconds. So long nothing says that it is waiting. */
 const SOON = 250;
-/** A style that does not come must not hold the page. */
-const STYLE = 3000;
 
 type Seen = { html: string; address: string };
 const seen = new Map<string, Seen>();
@@ -71,36 +71,6 @@ function merge(old: Element, made: Element, come: Element[]): void {
 			if (current) a.setAttribute('aria-current', current);
 			else a.removeAttribute('aria-current');
 		}
-	}
-}
-
-const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, location.href).href;
-/** What the page of the new screen has in its head and this one does not. */
-function missing(page: Document, what: string, name: string): Element[] {
-	const have = new Set([...document.head.querySelectorAll(what)].map((e) => absolute(e, name)));
-	return [...page.head.querySelectorAll(what)].filter((e) => !have.has(absolute(e, name)));
-}
-const bringStyles = (page: Document) =>
-	Promise.all(
-		missing(page, 'link[rel="stylesheet"][href]', 'href').map(
-			(link) =>
-				new Promise<void>((done) => {
-					const own = document.createElement('link');
-					own.rel = 'stylesheet';
-					own.href = absolute(link, 'href');
-					own.onload = own.onerror = () => done();
-					setTimeout(done, STYLE);
-					document.head.append(own);
-				})
-		)
-	);
-/** After the screen, so that they find it. */
-function bringScripts(page: Document): void {
-	for (const script of missing(page, 'script[type="module"][src]', 'src')) {
-		const own = document.createElement('script');
-		own.type = 'module';
-		own.src = absolute(script, 'src');
-		document.head.append(own);
 	}
 }
 
@@ -232,7 +202,8 @@ function listen(): void {
 	addEventListener(
 		'keydown',
 		(event) => {
-			if (event.key !== 'Escape' || !front || !screenNow()) return;
+			// What lies open over the screen closes first, which the browser does itself.
+			if (event.key !== 'Escape' || !front || !screenNow() || document.querySelector(':popover-open')) return;
 			event.preventDefault();
 			backToIsland(new URL(`${front.address}#island`, location.href), true);
 		},
