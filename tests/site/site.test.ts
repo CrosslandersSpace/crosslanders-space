@@ -56,9 +56,9 @@ const fetch = (address: string | URL, { headers, ...init }: RequestInit & { head
 function policyOf(path: string): string {
 	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
-	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G14', 'C01'].includes(view))) return POLICY;
+	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G05', 'G14', 'C01'].includes(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G14', 'C01'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G05', 'G14', 'C01'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
 	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
 }
 
@@ -202,6 +202,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
+			...(/ data-people[ =>]/.test(html) ? ['people'] : []),
 			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : [])
 		];
 		expect(scripts.map((script) => /\/workers\/([\w-]+)-[\w-]{8}\.js"/.exec(script)?.[1]).sort(), path).toEqual(parts.sort());
