@@ -33,7 +33,7 @@ import { kindOfItem } from './item-kind.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
 import { itemLinksReader } from './item-links.ts';
-import { itemNeedsReader, numbersOfText } from './item-needs.ts';
+import { itemNeedsReader, numbersOfText, toldAt, withoutNumbers, type Told } from './item-needs.ts';
 import { openingsReader } from './openings.ts';
 import { songsReader } from './songs.ts';
 import { addLore } from './lore.ts';
@@ -334,14 +334,18 @@ export function project(
 	const loose = new Set<string>();
 	/** Of the glossary only what an item here has as a text of its own. Many items share one, so it is stored once. */
 	const itemTexts = new Set(
-		source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(i.inspect_texts ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
+		source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(withoutNumbers(i.inspect_texts, i.inspect_numbers) ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
 	);
+	/** The same with numbers: one text for each set of numbers, since a label has one text in a language. */
+	const told = new Map<string, Map<string, Told>>();
+	for (const one of source.items.flatMap((i) => toldAt(i.inspect_numbers))) told.set(one.key, (told.get(one.key) ?? new Map<string, Told>()).set(one.word, one));
 	const itemText = (t: SourceText) => (t.dataset === 'glossary' && t.field === 'text' && itemTexts.has(t.id) ? `item|${t.id}` : null);
 	for (const list of texts.values())
 		for (const t of list) {
 			available.add(`${t.dataset}|${t.id}|${t.field}`);
 			const word = looseText(t) ?? itemText(t);
 			if (word) loose.add(word);
+			if (t.dataset === 'glossary' && t.field === 'text') for (const one of told.get(t.id)?.keys() ?? []) loose.add(one);
 		}
 
 	/** Internal tag → number of its label in this release. */
@@ -541,6 +545,10 @@ export function project(
 	};
 	const links = itemLinksReader(resolver);
 	const needsOf = itemNeedsReader(resolver);
+	const saidAt = (item: Source['items'][number]) => {
+		const said = toldAt(item.inspect_numbers).map(({ word }) => wordRef(word));
+		return said.length > 0 ? { said } : {};
+	};
 	const knownOfLinks = { sources: fieldOf(source.items, 'sources'), uses: fieldOf(source.items, 'uses') };
 	const knowsStations = fieldOf(source.recipes, 'stations');
 	// Which one it is stays known without a name: the same feature can stand at a level, in a quest and at a thing.
@@ -662,9 +670,10 @@ export function project(
 				};
 			}),
 			...(own && { systems: own }),
-			...recorded.item(item, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
+			...recorded.item({ ...item, inspect_texts: withoutNumbers(item.inspect_texts, item.inspect_numbers) }, resources.has(item.id) ? { raw: resources.get(item.id)!.respawn } : null, knownOfItems, (key) => wordRef(`item|${key}`)),
 			...links.item(item.id, item, knownOfLinks),
 			...needsOf(item),
+			...saidAt(item),
 			...seen.inferred(item.inferred_from_game, 'items[]'),
 			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
 			...later('song', knowsSongs.song, item.song, songs.song),
@@ -1060,6 +1069,12 @@ export function project(
 			// Only of kinds that a quest here has: a name alone could tell of something not published.
 			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
 			const ofItems = itemText(t);
+			if (t.dataset === 'glossary' && t.field === 'text' && !t.text_state && !t.display_state)
+				for (const { word, numbers } of told.get(t.id)?.values() ?? []) {
+					const text = showGaps(fillGaps(plainText(t.text, locale), numbers), locale);
+					const label = labelNumbers.get(word);
+					if (label !== undefined && textProblem(wordsOf(text)) === null) labels.push({ label, locale, text });
+				}
 			if (t.dataset === 'glossary' && !questKind && !ofItems) {
 				withhold('glossary_has_no_public_id');
 				continue;

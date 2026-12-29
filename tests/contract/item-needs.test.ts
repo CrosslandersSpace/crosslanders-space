@@ -97,3 +97,45 @@ describe('a number in a description', () => {
 		expect(textOf((await load12(all)).projection, 'ja')).toEqual(['葦を', null, '本。']);
 	});
 });
+
+describe('what the game says at a thing with a number', () => {
+	const texts = (...all: [string, [string, number][]][]) => [{ config_items: 1, texts: all.map(([text_key, numbers]) => ({ text_key, numbers: numbers.map(([name, value]) => ({ name, value })) })) }];
+	/** Things 11 and 12 rest for so many days. */
+	const rest = (first: unknown, second?: unknown) =>
+		load((d) => {
+			d.items!.find((i) => i.id === 11)!.inspect_numbers = first;
+			d.items!.find((i) => i.id === 11)!.inspect_texts = [{ config_items: 1, texts: ['IntRest', 'IntHum'].map((text_key) => ({ text_key, reference_state: 'resolved' })) }];
+			d.items!.find((i) => i.id === 12)!.inspect_numbers = second;
+			d.glossary!.push(...['IntRest', 'IntHum'].map((key) => ({ key, group: 'IntGroup' })));
+			for (const [locale, ...words] of [['en', 'It rests {IntDays} days, {IntOther}.', 'It hums.'], ['ja', '{IntDays}日休む。{IntOther}', 'うなる。']] as const)
+				d[`localization/${locale}`]!.push(...['IntRest', 'IntHum'].map((id, i) => ({ dataset: 'glossary', id, field: 'text', key: id, text: words[i] })));
+		});
+	const said = (p: WebProjection | null, id: string, locale: string) =>
+		(itemOf(p, id).said ?? []).map((l) => (l.state === 'resolved' ? p!.labels.find((x) => x.label === l.label && x.locale === locale)?.text : l.state));
+	it('has the number of that very thing in every language, and another gap stays one', async () => {
+		const { report, projection: p } = await rest(texts(['IntRest', [['IntDays', 6]]]), texts(['IntRest', [['IntDays', 14]]]));
+		expect(report.status, JSON.stringify(report.issues)).toBe('accepted');
+		expect(report.issues.map((i) => i.code)).not.toContain('unknown_field');
+		expect([said(p, '11', 'en'), said(p, '12', 'en')]).toEqual([[expect.stringMatching(/^It rests 6 days, /)], [expect.stringMatching(/^It rests 14 days, /)]]);
+		expect(said(p, '11', 'ja')[0]).toMatch(/^6日休む。/);
+		expect(JSON.stringify(p)).not.toMatch(/IntDays|IntOther|IntRest/);
+		expect(() => assertPublic(p!)).not.toThrow();
+	});
+	it('is not said a second time without it', async () => {
+		const { projection: p } = await rest(texts(['IntRest', [['IntDays', 6]]]));
+		const words = itemOf(p, '11').inspectTexts!.map((l) => (l.state === 'resolved' ? p!.labels.find((x) => x.label === l.label && x.locale === 'en')?.text : l.state));
+		expect(words).toEqual(['It hums.']);
+	});
+	it('is left out if it only counts to nothing, and kept if one number is more', async () => {
+		expect(said((await rest(texts(['IntRest', [['IntDays', 0]]]))).projection, '11', 'en')).toEqual([]);
+		expect(said((await rest(texts(['IntRest', [['IntDays', 0], ['IntOther', 2]]]))).projection, '11', 'en')).toEqual(['It rests 0 days, 2.']);
+	});
+	it('is absent where the export says nothing, and what one reads there stays', async () => {
+		const { projection: p } = await rest(undefined);
+		expect(itemOf(p, '11')).not.toHaveProperty('said');
+		expect(itemOf(p, '11').inspectTexts).toHaveLength(2);
+	});
+	it('is not taken without a number', async () => {
+		expect((await rest(texts(['IntRest', []]))).report.status).not.toBe('accepted');
+	});
+});

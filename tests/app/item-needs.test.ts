@@ -45,6 +45,17 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('nothing is said where the release says nothing', async () => {
 		for (const id of ['1', '2']) expect((await needsOf(`/${locale}/items/${id}`)).words).toEqual([]);
 	});
+	it('a sentence of the game stands there with its number', async () => {
+		const label = 987001;
+		const { body } = await openPage(
+			`/${locale}/items/2`,
+			changed((copy) => {
+				item(copy, '2').said = [{ state: 'resolved', label }];
+				(copy as unknown as { labels: object[] }).labels.push({ label, locale, text: 'IntRest 6.' });
+			})
+		);
+		expect(elements(body, 'p').filter((p) => (p.attributes.class ?? '').split(' ').includes('said')).map((p) => textOf(p).trim())).toEqual(['IntRest 6.']);
+	});
 	it('no word says that something is still needed', () => {
 		expect(JSON.stringify([m.needs.goal, m.needs.repair, m.needs.care])).not.toMatch(/still|まだ|あと\d/i);
 	});

@@ -1,8 +1,8 @@
 /** What a thing takes after it is there, and the numbers that the game puts into its text. */
 import type { ItemNeed, ItemNeeds } from '../../src/lib/contracts/item-needs.ts';
-import { claimReader } from './claims.ts';
+import { claimReader, type Resolver } from './claims.ts';
 import type { ItemNeedsSource } from './item-needs-source.ts';
-import { Rejected, type Resolver } from './problems.ts';
+import { Rejected } from './problems.ts';
 
 export function itemNeedsReader(resolver: Resolver) {
 	const { slot } = claimReader(resolver);
@@ -34,4 +34,24 @@ export function numbersOfText(all: ItemNeedsSource['text_numbers']): Map<string,
 	const known = new Map<string, Set<number>>();
 	for (const { name, value, in_text } of (all ?? []).flatMap((s) => s.numbers)) if (in_text) known.set(name, (known.get(name) ?? new Set()).add(value));
 	return new Map([...known].flatMap(([name, values]) => (values.size === 1 ? [[name, String([...values][0])] as const] : [])));
+}
+
+/** A text of the glossary with the numbers of a thing. `word`: the same for the same text with the same numbers. */
+export type Told = { key: string; word: string; numbers: Map<string, string> };
+/** Each once. A text that only counts to 0 says nothing: a young tree does not rest "for 0 days". */
+export function toldAt(all: ItemNeedsSource['inspect_numbers']): Told[] {
+	const found = new Map<string, Told>();
+	for (const { text_key: key, numbers } of (all ?? []).flatMap((s) => s.texts)) {
+		if (numbers.length === 0) throw new Rejected('value_contradicts_its_state', 'items[].inspect_numbers[]');
+		if (numbers.every((n) => n.value === 0)) continue;
+		const pairs = numbers.map(({ name, value }) => [name, String(value)] as const);
+		const word = `item|${key}|${JSON.stringify(pairs)}`;
+		found.set(word, { key, word, numbers: new Map(pairs) });
+	}
+	return [...found.values()];
+}
+/** What one reads at a thing, without the texts that have numbers: they are said with them. */
+export function withoutNumbers<T extends { texts: { text_key: string | null }[] }>(texts: T[] | null | undefined, numbers: ItemNeedsSource['inspect_numbers']) {
+	const said = new Set((numbers ?? []).flatMap((s) => s.texts.map((t) => t.text_key)));
+	return said.size === 0 ? texts : texts?.map((s) => ({ ...s, texts: s.texts.filter((t) => t.text_key === null || !said.has(t.text_key)) }));
 }

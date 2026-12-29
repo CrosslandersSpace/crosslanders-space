@@ -4,15 +4,17 @@
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ItemPage } from '../server/read-model/read.ts';
 	import Digits from './Digits.svelte';
+	import GameText from './GameText.svelte';
 	import Pieces from './Pieces.svelte';
 
-	/** `own`: what the thing takes, as pictures. `for`: the things that take it; of many only how many, and where their list is. */
+	/** `own`: what the thing takes, as pictures, and what the game says there with a number. `for`: the things that take it; of many only how many, and where their list is. */
 	let { item, side, small, page }: { item: ItemPage; side: 'own' | 'for'; small: Record<string, Picture>; page: PageContext } = $props();
 	/** So many can be seen at once. */
 	const FEW = 6;
 	const m = $derived(page.m);
 	const goals = $derived(side === 'for' ? [] : NEED_GOALS.map((goal) => ({ goal, lists: (item.needs ?? []).filter((n) => n.goal === goal) })).filter((g) => g.lists.length > 0));
 	const things = $derived(side === 'own' ? [] : item.backlinks.filter((b) => b.kind === 'repair' || b.kind === 'care'));
+	const said = $derived(side === 'own' ? (item.said ?? []) : []);
 </script>
 
 {#if goals.length + things.length > 0}
@@ -40,6 +42,7 @@
 		{/each}
 	</dl>
 {/if}
+{#each said as label, i (i)}<p class="said"><GameText word={page.labelOf(label)} {page} /></p>{/each}
 
 <style>
 	.needs {
@@ -71,6 +74,9 @@
 		align-items: center;
 		min-width: 2.75rem;
 		min-height: 2.75rem;
+	}
+	.said {
+		margin: 0.25rem 0;
 	}
 	.or {
 		font-weight: 700;
