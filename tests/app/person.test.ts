@@ -102,6 +102,24 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(elements(goods, 'li').length).toBeGreaterThan(0);
 		expect(elements(goods, 'p').filter((e) => has(e, 'foot')).length).toBeGreaterThan(0);
 	});
+	it('what levels unlock without a name or anything known is in no row, and is counted at the end', async () => {
+		const { body, levels } = await open(
+			changed((copy) => {
+				const [two] = copy.entities.find((e): e is WebProgression => e.type === 'progression' && e.id === '8')!.levels.slice(1);
+				Object.assign(two!, { rewards: null, quests: [], unlocks: [{ state: 'unresolved', feature: { name: { state: 'no_text', label: 999 }, opens: null, use: null } }] });
+			})
+		);
+		expect(levels.map(words).join(' ')).not.toContain('999');
+		expect(levels).toEqual([]);
+		expect(words(elements(body, 'details').find((e) => 'data-about' in e.attributes)!)).toContain(m.openings.allUnnamed(1));
+	});
+	it('one thing for one price stands once among what a shop sells', async () => {
+		const goodsOf = async (reader?: Parameters<typeof openPage>[1]) => elements(elements((await open(reader)).body, 'div').find((e) => has(e, 'goods'))!, 'li').length;
+		const twice = changed((copy) => {
+			for (const shop of copy.shops) if (shop.merchant.state === 'resolved' && shop.merchant.ref.id === '3') shop.stock.push(...structuredClone(shop.stock));
+		});
+		expect(await goodsOf(twice)).toBe(await goodsOf());
+	});
 	it('without a known shop the number is only a number', async () => {
 		const { body, levels, cell } = await open(
 			changed((copy) => {

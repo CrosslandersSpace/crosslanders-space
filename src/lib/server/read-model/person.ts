@@ -31,6 +31,8 @@ export type Person = {
 	always: AlwaysGiven[];
 	/** All that the person's shop is known to sell. Empty too where no level opens more of it. */
 	goods: Good[];
+	/** What the levels unlock without a name and without anything known of it. */
+	unnamed: number;
 	texts: PageTexts;
 };
 const itemOf = (s: Slot) => (s.kind === 'target' && !s.conditional && s.target.state === 'resolved' && s.target.ref.type === 'item' && s.quantity.state === 'given' ? { target: s.target, id: s.target.ref.id, number: s.quantity.value } : null);
@@ -74,12 +76,15 @@ export async function readPerson(source: PageSource, person: string, progression
 	const questsOf = (ids: string[]) => [...new Set(ids)].flatMap((id) => quests.get(id) ?? []);
 	// Only where a level opens more of it: else the tab about the person has it.
 	const opensGoods = records.some((r) => r.levels.some((l) => l.unlocks.some((u) => u.feature?.opens?.some(isBought))));
-	const goods = (opensGoods ? await source.shops(shops) : []).flatMap(({ stock }) =>
+	const offers = (opensGoods ? await source.shops(shops) : []).flatMap(({ stock }) =>
 		stock.map(({ target, quantity, costs }): Good => {
 			const plain = costsOf(costs);
 			return { target, price: plain && { costs: plain, quantity, others: false } };
 		})
 	);
+	// The same thing for the same price is one, in however many places of the shop it stands.
+	const goods = [...new Map(offers.map((good) => [JSON.stringify(good), good])).values()];
+	let unnamed = 0;
 	const friendships = records.map(({ id, levels }) => {
 		return {
 			id,
@@ -94,6 +99,11 @@ export async function readPerson(source: PageSource, person: string, progression
 						const others = parts.filter((p) => !isBought(p));
 						// Its name says no more than what can be bought.
 						if (others.length === 0 && parts.length > 0 && !feature?.use) return [];
+						// Without a name, a use or a part nobody learns anything from it. How many there are is said once.
+						if (feature && !feature.use && parts.length === 0 && feature.name.state !== 'resolved') {
+							unnamed++;
+							return [];
+						}
 						return [{ target: feature ? { state: 'not_given' as const } : target, feature: feature && { name: feature.name, use: feature.use }, parts: others }];
 					})
 				};
@@ -101,5 +111,5 @@ export async function readPerson(source: PageSource, person: string, progression
 		};
 	});
 	const loose = questsOf(own.ids.filter((id) => !listed.has(id)));
-	return { friendships, loose, always, goods, texts: await textsOf(source, [friendships, loose, always, goods], [], locale) };
+	return { friendships, loose, always, goods, unnamed, texts: await textsOf(source, [friendships, loose, always, goods], [], locale) };
 }

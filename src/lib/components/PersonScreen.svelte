@@ -92,6 +92,7 @@
 		<p class="always"><PersonSign of="friend" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
 	{/if}
 	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} goods={person.goods.length > 0 ? GOODS : null} page={personPage} />{/each}
+	{#if person.unnamed > 0}<Aside words={m.openings.allUnnamed(person.unnamed)} about={p.unlocks} />{/if}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
 		<h2 class="loose-title">{p.loose}</h2>
@@ -105,7 +106,7 @@
 	<GamePane name="thing" key={entity.id} label={p.look}>
 		<div class="person">
 			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
-			<div class="card">
+			<div class="card"><div class="moves">
 				{@render heading()}
 				{#each liked as { preference, rows } (preference)}
 					<div class="gifts">
@@ -116,7 +117,7 @@
 						{/each}
 					</div>
 				{/each}
-			</div>
+			</div></div>
 		</div>
 	</GamePane>
 	<GamePane name="facts" key={entity.id} label={p.facts}>
@@ -126,11 +127,11 @@
 		{:else}{@render more()}{/if}
 		<!-- Opened by the numbers in the levels. -->
 		{#if person.goods.length > 0}
-			<div id={GOODS} class="goods" popover role="dialog" aria-labelledby="goods-title">
+			<div id={GOODS} class="goods" popover role="dialog" aria-labelledby="goods-title"><div class="moves">
 				<div class="goods-head"><h2 id="goods-title">{p.goods}</h2><button type="button" popovertarget={GOODS} popovertargetaction="hide" aria-label={m.item.bag.close}>×</button></div>
 				<p class="note">{p.goodsNote}</p>
 				<PersonGifts things={person.goods} {small} page={personPage} />
-			</div>
+			</div></div>
 		{/if}
 		<AboutPage {page} />
 	</GamePane>
@@ -168,17 +169,25 @@
 	}
 	.card {
 		position: relative;
+		display: flex;
 		flex: 0 1 auto;
 		min-height: 0;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		scrollbar-width: thin;
-		padding: 0.75rem 1rem;
+		overflow: hidden;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
-	.card > :global(h1) {
+	/* Inside the round corners, so that the bar does not stand in them. */
+	.moves {
+		position: relative;
+		flex: 1;
+		min-width: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		padding: 0.75rem 1rem;
+	}
+	.moves > :global(h1) {
 		margin: 0 0 0.25rem;
 		font-size: 1.5rem;
 		line-height: 1.25;
@@ -190,17 +199,18 @@
 	}
 	.goods {
 		width: min(40rem, 100% - 1.5rem);
-		max-height: 80svh;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		scrollbar-width: thin;
+		overflow: hidden;
 		margin: auto;
-		padding: 0 1rem 1rem;
+		padding: 0;
 		border: 0;
 		border-radius: 1.6rem;
 		color: var(--ink);
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	.goods > .moves {
+		max-height: 80svh;
+		padding-block: 0 1rem;
 	}
 	.goods::backdrop {
 		background: var(--veil);
