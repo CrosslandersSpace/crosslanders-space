@@ -202,8 +202,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
-	it('has the two tones that were measured in the drawings of the game, and shadows', { timeout: PATIENCE }, async () => {
-		const colour = [77, 97, 145] as const;
+	it.each([[77, 97, 145], [102, 242, 109]] as const)('has the two tones that were measured in pictures of the game, and shadows, with the colour %i %i %i', { timeout: PATIENCE }, async (...colour) => {
 		const block = (least: Block['least'], most: Block['most']): Block => ({ least, most, material: 0, colour: 0 });
 		/** The colours that are drawn in more than some points of the picture. */
 		const drawn = async (blocks: Block[]) => {

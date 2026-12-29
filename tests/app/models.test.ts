@@ -13,7 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
+import { held, lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -325,6 +325,19 @@ describe('the light of the 3D view', () => {
 	});
 	it('shows what glows as the lamp of the game', () => {
 		for (const off of away([249, 213, 77], [255, 255, 125], SHADE.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
+	});
+	it('takes a weak channel away as the game does, but not from a colour stronger than the measured ones', () => {
+		const shown = (...c: Colour) => lit(c.map((v) => v / 255) as Colour).map((v) => Math.round(v * 255));
+		expect(shown(207, 149, 55)[2]).toBe(0);
+		for (const strong of [[102, 242, 109], [235, 53, 40], [255, 131, 54]] as Colour[]) {
+			for (const [i, c] of shown(...strong).entries()) expect(c, strong.join()).toBeGreaterThanOrEqual(Math.min(strong[i]!, 250));
+		}
+		for (const c of [[0.6, 0.3, 0.04], [0.9, 0.8, 0.6], [0.2, 0.2, 0.2]] as Colour[]) expect(held(c, STRONG.thing)).toBe(STRONG.thing);
+	});
+	it('fades that out without a jump', () => {
+		// Just above black the numbers of sRGB are steep: one step of the dye is up to 0.08 there.
+		const all = Array.from({ length: 256 }, (_, i) => lit([(0.42 * i) / 255, i / 255, (0.45 * i) / 255]));
+		for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(Math.abs(all[i]![c]! - all[i - 1]![c]!), `${i}`).toBeLessThan(0.08);
 	});
 	it('gets brighter without a step and never reaches full white', () => {
 		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);

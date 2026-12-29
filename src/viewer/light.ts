@@ -10,7 +10,10 @@ import type { Shining } from '../lib/models/outfit.ts';
  * is known; it is not read from the game's files, and where the 1.37 comes from is open. The menus' light is a little
  * green and blue; that is left out, so greens and woods are a little warmer here:
  * - The colour of the dye strip counts as light (linear). It is 1.82 times as bright, and every channel is 1.37 times as
- *   far from the brightness of the colour, so what is dark in one channel gets darker there. Near white it bends.
+ *   far from the brightness of the colour, so what is dark in one channel gets darker there, down to nothing: the game
+ *   does that too, seen on six of the 19. Near white it bends.
+ * - No strong colour was measured whose brightest channel is above 207 of 255. There the 1.37 fades out until, from 235 on,
+ *   no channel is lost that the colour has. This is NOT measured. All 19 colours stay as they were.
  * - There are two tones with a clear edge between them. The shade has 0.26, 0.30 and 0.36 of the light.
  * - What a person wears adds 0.6 of its own colour to all light (1.6 in the sun). This is read from its shader, and the pictures agree.
  * - A resident of the world takes 1.25 instead of 1.37, and none of the 0.6. This is FITTED to two pictures of two bears,
@@ -47,12 +50,24 @@ type Three = readonly [number, number, number];
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const coded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const bent = (c: number) => (c < TONE.knee ? c : 1 - (1 - TONE.knee) * Math.exp((TONE.knee - c) / (1 - TONE.knee)));
+/** Where the measured strong colours end, and from where on nothing of `strong` may take a channel away. */
+const MEASURED = { until: linear(207 / 255), none: linear(235 / 255), weak: 0.5 } as const;
+/** How far a (linear) colour is spread: `strong` as far as it was measured. The same as `held` below. */
+export function held(colour: Three, strong: number): number {
+	const grey = colour.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
+	const weak = 1 - Math.min(...colour) / Math.max(grey, 1e-6);
+	if (weak <= MEASURED.weak) return strong;
+	const least = (strong * MEASURED.weak + ((1 - strong * MEASURED.weak) * (weak - MEASURED.weak)) / (1 - MEASURED.weak)) / weak;
+	const past = Math.min(Math.max((Math.max(...colour) - MEASURED.until) / (MEASURED.none - MEASURED.until), 0), 1);
+	return strong + (least - strong) * past;
+}
 /** A colour in sRGB, 0 to 1, as it is shown in the sun, or in so much `light`. The same as `toned` below. */
 export function lit(colour: Three, light: Three = [1, 1, 1], strong: number = STRONG.thing): Three {
 	if (!TONE.linear) return colour.map((c, i) => bent(c * TONE.bright) * light[i]!) as unknown as Three;
 	const seen = colour.map((c, i) => linear(c) * light[i]! * TONE.bright);
 	const grey = seen.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
-	return seen.map((c) => bent(coded(Math.max(grey + strong * (c - grey), 0)))) as unknown as Three;
+	const spread = held(colour.map(linear) as unknown as Three, strong);
+	return seen.map((c) => bent(coded(Math.max(grey + spread * (c - grey), 0)))) as unknown as Three;
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -123,12 +138,19 @@ vec3 bent(vec3 c) {
 	vec3 soft = 1.0 - ${n(1 - TONE.knee)} * exp((${n(TONE.knee)} - max(c, ${n(TONE.knee)})) / ${n(1 - TONE.knee)});
 	return mix(soft, c, vec3(lessThan(c, vec3(${n(TONE.knee)}))));
 }
+/** How far a (linear) colour is spread. */
+float held(vec3 colour, float strong) {
+	float weak = 1.0 - min(min(colour.r, colour.g), colour.b) / max(dot(colour, ${vec(PARTS)}), 0.000001);
+	if (weak <= ${n(MEASURED.weak)}) return strong;
+	float least = mix(strong * ${n(MEASURED.weak)}, 1.0, (weak - ${n(MEASURED.weak)}) / ${n(1 - MEASURED.weak)}) / weak;
+	return mix(strong, least, clamp((max(max(colour.r, colour.g), colour.b) - ${n(MEASURED.until)}) / ${n(MEASURED.none - MEASURED.until)}, 0.0, 1.0));
+}
 /** What is shown of a (linear) colour in this light, in sRGB. */
 vec3 toned(vec3 colour, vec3 light, float strong) {
 	${
 		TONE.linear
 			? `vec3 seen = colour * light * ${n(TONE.bright)};
-	return bent(sRGBTransferOETF(vec4(max(mix(vec3(dot(seen, ${vec(PARTS)})), seen, strong), 0.0), 1.0)).rgb);`
+	return bent(sRGBTransferOETF(vec4(max(mix(vec3(dot(seen, ${vec(PARTS)})), seen, held(colour, strong)), 0.0), 1.0)).rgb);`
 			: `return bent(sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(TONE.bright)}) * light;`
 	}
 }
