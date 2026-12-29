@@ -5,6 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { card } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -18,14 +19,6 @@ const GARMENT = `(() => {
 		const { person } = await (await real('/en/models')).json();
 		const torso = person.fills.find((f) => f.covers.includes('torso'));
 		return new Response(JSON.stringify({ ...(await answer.json()), person, models: [{ ...torso, places: [], pattern: [], differs: [], withHat: null, form: { stage: null, rarity: null } }] }));
-	};
-})()`;
-
-/** A machine with a graphics card, or without one, whatever this one has. */
-const card = (there: boolean) => `(() => {
-	const real = HTMLCanvasElement.prototype.getContext;
-	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
-		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
 	};
 })()`;
 

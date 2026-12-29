@@ -33,6 +33,13 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** A machine with a graphics card, or without one, whatever this one has. */
+export const card = (there: boolean) => `(() => {
+	const real = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
+		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+	};
+})()`;
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
 export const openModel = async (tab: Tab) => {
 	const open = `document.querySelector('[data-model] [data-part="open"]')`;

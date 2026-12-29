@@ -64,6 +64,13 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		button.hidden = true;
 		return;
 	}
+	const close = () => {
+		if (signal.aborted) return;
+		end('');
+		void stage.close();
+	};
+	// The reader goes on to another thing: this one would go on drawing where nobody sees it, and keep its memory.
+	document.addEventListener('screen-out', (event) => (event as CustomEvent<Element[]>).detail.some((e) => e.contains(place)) && close(), { signal });
 	try {
 		if (given) shown = { models: [], dyes: {}, person: given.wardrobe.person };
 		else {
@@ -76,6 +83,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				darkButton.hidden = false;
 			}
 		}
+		if (signal.aborted) return;
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		const start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
@@ -107,6 +115,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		part('stage').hidden = false;
 		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 		await stage.show(look);
+		if (signal.aborted) return;
 		enter();
 		button.hidden = true;
 		say(place.dataset.ready);
@@ -262,8 +271,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		place.querySelector('[data-part="close"]')?.addEventListener(
 			'click',
 			() => {
-				end('');
-				void stage.close();
+				close();
 				button.focus();
 			},
 			{ signal }
@@ -286,9 +294,11 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			signal.addEventListener('abort', halt);
 		}
 	} catch {
+		if (signal.aborted) return;
 		end(place.dataset.failed);
 		void stage.close();
 	}
 }
 
-for (const place of document.querySelectorAll<HTMLElement>('[data-viewer]')) place.addEventListener('model-open', (event) => void open(place, (event as CustomEvent<Outfit | null>).detail ?? null));
+// Also of a place that comes with a later step.
+document.addEventListener('model-open', (event) => void open(event.target as HTMLElement, (event as CustomEvent<Outfit | null>).detail ?? null), { capture: true });
