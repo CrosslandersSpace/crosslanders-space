@@ -7,10 +7,9 @@ import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
-const SIZES = [
-	['a wide window', 1366, 650],
-	['a phone', 390, 760]
-] as const;
+type Size = readonly [string, number, number];
+const WIDE: Size = ['a wide window', 1366, 650];
+const PHONE: Size = ['a phone', 390, 760];
 const FACTS = `[data-screen] > [data-pane='facts']`;
 const LIST = `[data-screen] > [data-pane='list']`;
 const TILE = `${LIST} [data-part='every'] .results > li > a`;
@@ -30,7 +29,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await site?.close();
 	}, PATIENCE);
 
-	const visit = async (path: string, [, width, height]: (typeof SIZES)[number], script = true) => {
+	const visit = async (path: string, [, width, height]: Size, script = true) => {
 		const tab = await browser.tab({ apart: true, script });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
 		// What moves without the reader is counted from the first moment on.
@@ -48,7 +47,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 	const asked = (tab: Tab, part: RegExp) => tab.sent.map((r) => new URL(r.url).pathname).filter((p) => part.test(p));
 
 	it('brings the first of the list on a wide window, into the room kept for it, and changes nothing else', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en/items', SIZES[0]);
+		const tab = await visit('/en/items', WIDE);
 		await tab.until(`!!${q(FACTS)}`);
 		await tab.until(still);
 		expect(await tab.run(`[location.pathname, history.length, document.querySelectorAll('h1').length, document.activeElement === document.body, !!${q('[data-later]')}, ${seen(LIST)}]`)).toEqual(['/en/items', 2, 1, true, false, true]);
@@ -58,21 +57,21 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await tab.close();
 	});
 	it('on a phone nothing is open at first, and nothing of an item is asked for', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en/items', SIZES[1]);
+		const tab = await visit('/en/items', PHONE);
 		await new Promise((done) => setTimeout(done, 3000));
 		expect(await tab.run(`[!!${q(FACTS)}, ${seen('[data-later]')}, ${seen(LIST)}]`)).toEqual([false, false, true]);
 		expect(asked(tab, /\/(items|card)\/\d/)).toEqual([]);
 		await tab.close();
 	});
 	it('without a script the list has the whole width, and its tiles are links', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en/items', SIZES[0], false);
+		const tab = await visit('/en/items', WIDE, false);
 		const [list, window, tiles] = await tab.run<[number, number, number]>(`[${q(LIST)}.getBoundingClientRect().width, innerWidth, document.querySelectorAll(${JSON.stringify(TILE)}).length]`);
 		expect(list).toBeGreaterThan(window * 0.8);
 		expect(tiles).toBeGreaterThan(0);
 		await tab.close();
 	});
 
-	describe.each(SIZES)('on %s', (...size) => {
+	describe.each([WIDE, PHONE])('on %s', (...size) => {
 		it('a tile opens beside the list with one press, and the back of the browser leads to the same place', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items', size);
 			if (size[1] > 800) await tab.until(`!!${q(FACTS)}`);
@@ -149,7 +148,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		});
 	});
 	it('without a script a thing that is mentioned is a link to its page', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en/items/2', SIZES[0], false);
+		const tab = await visit('/en/items/2', WIDE, false);
 		const mention = `${FACTS} a[data-mention]`;
 		const href = await tab.run<string>(`${q(mention)}.getAttribute('href')`);
 		expect(href).toMatch(/^\/en\/items\/\d+$/);
