@@ -100,7 +100,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('what is long is said piece by piece, and the keyboard goes through it too', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`${WORLD}?ask=spirits`);
-		const inSight = `[...document.querySelectorAll('[data-piece]')].flatMap((e, i) => e.checkVisibility() ? [i] : []).join()`;
+		const inSight = `[...document.querySelectorAll('[data-piece]')].flatMap((e, i) => e.getBoundingClientRect().height > 2 ? [i] : []).join()`;
 		expect(await tab.run<number>(`document.querySelectorAll('[data-piece]').length`)).toBeGreaterThan(1);
 		expect(await tab.run(inSight)).toBe('0');
 		await press(tab, '[data-turn-by="1"]');
@@ -115,7 +115,10 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('a question is answered with whose answer it is, and is found by its words', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#questions');
-		await press(tab, link('questions', 'ask='));
+		await press(tab, link('questions', 'topic='));
+		await tab.until(shown('#questions [data-screen]'));
+		await press(tab, '#questions [data-screen] .choices a[href*="ask="]');
+		await tab.until(`location.search.includes('ask=')`);
 		await tab.until(shown('#questions [data-screen]'));
 		expect(await tab.run<string>(`document.querySelector('#questions [data-screen]').textContent`)).toContain(m.talk.own);
 		const words = await tab.run<string>(`document.querySelector('#questions [data-screen] h2').textContent`);
@@ -147,7 +150,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		expect(html).not.toMatch(/data-off/);
 		expect(html).toMatch(/data-turn[^>]* hidden/);
 		const front = await (await fetch(`${site.origin}/en`)).text();
-		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?show=next"', '/en/community/questions?ask=']) expect(front).toContain(part);
+		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?show=next"', '/en/community/questions?topic=']) expect(front).toContain(part);
 	});
 
 	it.each([[1920, 960, 0], [1366, 650, 0], [1280, 620, 28], [390, 760, 0], [390, 760, 60], [320, 640, 0], [320, 640, 130]])('every kind of step fits into a window of %i by %i, with a mark of %i above the page', { timeout: PATIENCE }, async (width, height, mark) => {
@@ -166,7 +169,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 				await tab.run(`document.querySelectorAll('[data-about]').forEach((d) => (d.open = ${open})); document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))`);
 				await tab.until(STILL);
 				const bad = await tab.run<string[]>(`(() => {
-					const talk = [...document.querySelectorAll('.talk')].find((e) => e.checkVisibility());
+					const talk = [...document.querySelectorAll('.talk:has(> .bubble)')].find((e) => e.checkVisibility());
 					if (!talk) return ['no talk'];
 					const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 					const back = [...document.querySelectorAll('.back')].find((e) => e.checkVisibility())?.getBoundingClientRect();

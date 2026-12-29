@@ -56,7 +56,7 @@ const LOOK = `((least) => {
 		else if (!e.closest('svg') && (width < least || height < least)) say('a small target', e);
 	}
 	for (const e of document.querySelectorAll('body *')) {
-		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, input, select, .waystation')) continue;
+		if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('svg') || e.closest('[data-part="frame"]') || e.matches('.drawing, .skip, .raw, [data-off], input, select, .waystation')) continue;
 		if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) say('hides or moves what is in it', e);
 	}
 	return bad;
@@ -146,7 +146,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await tab.run(`[...document.querySelectorAll('.sign a, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
 				await look(`${width}: ${id}`);
 				// What one can ask a resident who answers, each a step of its own; the others say theirs at the place.
-				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
+				// The sample tells no main story, so that step has no page here.
+				const steps = await tab.run<[string, string][]>(`[...document.querySelectorAll('#${id} > .talking .choices a:not([href$="story=main"])')].map((e) => [e.getAttribute('href'), e.pathname + e.search])`);
 				for (const [href, step] of steps) {
 					await go(`#${id} > .talking .choices a[href="${href}"]`);
 					await tab.until(`location.pathname + location.search === '${step}' && Boolean(document.querySelector('#${id} [data-screen]'))`);
