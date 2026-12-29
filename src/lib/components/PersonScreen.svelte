@@ -94,7 +94,7 @@
 	{/if}
 {/snippet}
 
-<svelte:head><script type="module" src={screen}></script>{#if many}<script type="module" src={finder}></script>{/if}</svelte:head>
+<svelte:head><script type="module" src={screen}></script><script type="module" src={finder}></script></svelte:head>
 <GameScreen form="menu" chosen wide {back} away={from !== null}>
 	<GamePane name="facts" key={entity.id} label={p.facts}>
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}

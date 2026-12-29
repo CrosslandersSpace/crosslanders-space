@@ -1,0 +1,70 @@
+/**
+ * The screen of a person in a real browser, with the invented records of the sample (`npm run build`).
+ * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { openPreview } from '../fixtures/preview.ts';
+
+const PATIENCE = 120_000;
+const SIZES = [[1366, 650, false], [390, 760, true], [320, 640, true]] as const;
+
+describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
+	let site: Awaited<ReturnType<typeof openPreview>>;
+	let browser: Browser;
+	beforeAll(async () => {
+		[site, browser] = await Promise.all([openPreview(), openBrowser()]);
+	}, PATIENCE);
+	afterAll(async () => {
+		await browser?.close();
+		await site?.close();
+	}, PATIENCE);
+
+	const visit = async (width: number, height: number, mobile: boolean) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+		await tab.open(`${site.origin}/en/guide/people/3`);
+		await tab.until(`document.readyState === 'complete' && document.querySelector('[data-tabs][data-live]')`);
+		return tab;
+	};
+	/** With a real mouse. */
+	const press = async (tab: Tab, what: string) => {
+		const [x, y] = await tab.run<[number, number]>(`((r) => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${what}').getBoundingClientRect())`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+	};
+
+	it.each(SIZES)('at %i by %i nothing moves sideways, and the second tab opens with the mouse', { timeout: PATIENCE }, async (width, height, mobile) => {
+		const tab = await visit(width, height, mobile);
+		const sideways = `[document.documentElement, ...document.querySelectorAll('[data-pane], [data-pane] *')].filter((e) => (e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)) || (e === document.documentElement && e.scrollWidth > innerWidth)).map((e) => e.tagName + '.' + e.className)`;
+		expect(await tab.run(sideways)).toEqual([]);
+		await press(tab, '[data-tab=about]');
+		await tab.until(`document.querySelector('#tab-about').checkVisibility() && !document.querySelector('#tab-levels').checkVisibility()`);
+		expect(await tab.run(sideways)).toEqual([]);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('typing a name leaves those who have it, and says when nobody does', { timeout: PATIENCE }, async () => {
+		const tab = await visit(1366, 650, false);
+		// The sample has one person: here are as many as a real release has.
+		await tab.run(`(() => {
+			const people = document.querySelector('.people');
+			people.insertAdjacentHTML('beforebegin', '<form data-people><input id="find" type="search"></form><p data-nobody="Nobody"></p>');
+			people.innerHTML = ['Olda', 'Birk', 'Oldric'].map((n) => '<li><a href="#x">' + n + '</a></li>').join('');
+		})()`);
+		const left = `[...document.querySelectorAll('.people > li')].filter((e) => e.checkVisibility()).map((e) => e.textContent)`;
+		const said = `document.querySelector('[data-nobody]').textContent`;
+		await press(tab, '#find');
+		await tab.send('Input.insertText', { text: 'OLD' });
+		await tab.until(`(${left}).length < 3`);
+		expect(await tab.run(left)).toEqual(['Olda', 'Oldric']);
+		expect(await tab.run(said)).toBe('');
+		await tab.send('Input.insertText', { text: 'zz' });
+		await tab.until(`(${left}).length === 0`);
+		expect(await tab.run(said)).toBe('Nobody');
+		for (let n = 0; n < 5; n++) await tab.key('Backspace');
+		await tab.until(`(${left}).length === 3 && ${said} === ''`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+});
