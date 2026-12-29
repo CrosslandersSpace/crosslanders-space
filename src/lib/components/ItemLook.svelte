@@ -156,6 +156,10 @@
 			border-radius: 1.6rem;
 			background: #1d2336;
 		}
+		/* It is coming already. */
+		.look .model > [data-part='open']:disabled {
+			display: none;
+		}
 		.look .model > [data-part='open'] {
 			position: absolute;
 			inset: auto 0 4%;
