@@ -15,7 +15,7 @@ describe.runIf(process.env.TEST_BROWSER)('the search of the whole site', () => {
 		await site?.close();
 	}, PATIENCE);
 
-	it.each([[1366, 650, false, true], [390, 760, true, true], [390, 760, true, false]] as const)('at %i by %i the kind is chosen with the mouse beside the field, and keeps the words (scripts: %4$s)', { timeout: PATIENCE }, async (width, height, mobile, script) => {
+	it.each([[1366, 650, false, true], [390, 760, true, true], [390, 760, true, false]] as const)('at %i by %i (mobile: %s, scripts: %s) the kind is chosen with the mouse beside the field, and keeps the words', { timeout: PATIENCE }, async (width, height, mobile, script) => {
 		const tab = await browser.tab({ apart: true, script });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
 		const press = async (what: string) => {
@@ -29,7 +29,9 @@ describe.runIf(process.env.TEST_BROWSER)('the search of the whole site', () => {
 		expect(await tab.run(`[document.documentElement, ...document.querySelectorAll('[data-pane] *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)).map((e) => e.className)`)).toEqual([]);
 		// The results that are whole in sight.
 		const inSight = await tab.run<number>(`[...document.querySelectorAll('[aria-labelledby^="found-"] > li')].filter((e) => { const r = e.getBoundingClientRect(), p = e.closest('[data-moves]').getBoundingClientRect(); return r.top >= p.top && r.bottom <= Math.min(p.bottom, innerHeight); }).length`);
-		expect(inSight).toBeGreaterThanOrEqual(mobile ? 6 : 10);
+		const total = await tab.run<number>(`document.querySelectorAll('[aria-labelledby^="found-"] > li').length`);
+		// The sample has fewer than a wide window can show.
+		expect(inSight).toBeGreaterThanOrEqual(Math.min(total, mobile ? 6 : 10));
 		await press('.now');
 		await tab.until(`document.querySelector('#site-kinds').matches(':popover-open')`);
 		await press('#site-kinds a[href*="type=quest"]');

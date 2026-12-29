@@ -10,11 +10,17 @@ export const groupsOf = ({ results, texts }: Pick<ResultPage, 'results' | 'texts
 	[...Map.groupBy(results, (r) => groupOf(r.ref, texts.errands))].map(([group, all]) => ({ group, all }));
 
 /**
- * What tells things of one name apart, as short as it can be said: the first of these that is there and different for each of
- * them. If none is, all that is known. `same`: what each of the same name has, `of` is one of them. It answers with the places in `of`.
+ * What tells things of one name apart, as short as it can be said: the first word that none of the others has, or else what
+ * is different as a whole. If nothing is, all that is known. `of` and each of `others` have the same lists in the same places.
+ * It answers with the places: which list, and which words of it.
  */
-export function apart(of: string[], same: string[][]): number[] {
-	const said = of.flatMap((words, i) => (words === '' ? [] : [i]));
-	const alone = said.find((i) => new Set(same.map((s) => s[i])).size === same.length);
-	return alone === undefined ? said : [alone];
+export function apart(of: string[][], others: string[][][]): [list: number, words: number[]][] {
+	const all = (i: number): [number, number[]] => [i, of[i]!.map((_, j) => j)];
+	const said = of.flatMap((words, i) => (words.length === 0 ? [] : [i]));
+	for (const i of said) {
+		const alone = of[i]!.findIndex((word) => others.every((o) => !o[i]!.includes(word)));
+		if (alone !== -1) return [[i, [alone]]];
+		if (others.every((o) => o[i]!.join('\n') !== of[i]!.join('\n'))) return [all(i)];
+	}
+	return said.map(all);
 }

@@ -61,10 +61,12 @@ it('of choices without a name only one that is alone in its group is offered', (
 });
 
 it('says of things with one name only what tells them apart', () => {
-	// The first that differs, and nothing that is the same for both.
-	expect(apart(['Lamps', 'Crafting'], [['Lamps', 'Crafting'], ['Lamps', 'Shop']])).toEqual([1]);
-	expect(apart(['Lamps', 'Crafting'], [['Lamps', 'Crafting'], ['Chairs', 'Shop']])).toEqual([0]);
+	// One word that the other has not, and nothing that both have.
+	expect(apart([['Tables', 'Small'], ['Crafting']], [[['Tables', 'Large'], ['Crafting']]])).toEqual([[0, [1]]]);
+	expect(apart([['Tables'], ['Crafting']], [[['Tables'], ['Shop']]])).toEqual([[1, [0]]]);
+	// Among three each word of it is also with another one: then all of them.
+	expect(apart([['Red', 'Small']], [[['Red', 'Large']], [['Blue', 'Small']]])).toEqual([[0, [0, 1]]]);
 	// Nothing does: all that is known.
-	expect(apart(['Lamps', '', 'Crafting'], [['Lamps', '', 'Crafting'], ['Lamps', '', 'Crafting']])).toEqual([0, 2]);
-	expect(apart(['', ''], [['', ''], ['Lamps', '']])).toEqual([]);
+	expect(apart([['Tables'], [], ['Crafting']], [[['Tables'], [], ['Crafting']]])).toEqual([[0, [0]], [2, [0]]]);
+	expect(apart([[], []], [[['Tables'], []]])).toEqual([]);
 });

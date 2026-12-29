@@ -1,4 +1,5 @@
 <script lang="ts">
+	import screen from '../../../client/screen.ts?worker&url';
 	import { resolve } from '$app/paths';
 	import { backTo } from '../../../lib/back.ts';
 	import AboutPage from '../../../lib/components/AboutPage.svelte';
@@ -28,7 +29,8 @@
 	);
 </script>
 
-<svelte:head><title>{m.search.site}{part} – {m.site}</title></svelte:head>
+<!-- From here to a result and back without a new page. Without it each link is one. -->
+<svelte:head><title>{m.search.site}{part} – {m.site}</title><script type="module" src={screen}></script></svelte:head>
 
 {#snippet list()}<SearchGroups {content} pictures={data.pictures} faces={data.faces} {page} />{/snippet}
 <GameScreen form="menu">
