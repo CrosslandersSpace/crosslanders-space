@@ -49,6 +49,7 @@
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
+	import { inLanguage } from '../../../lib/languages/mark.ts';
 	import { said } from '../../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
@@ -115,9 +116,9 @@
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
 			(content.kind === 'guide' && content.at.ask !== null ? `: ${said(TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask, data.locale)}` : '') +
-			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
-			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
-			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
+			(content.kind === 'world' && content.article ? `: ${inLanguage(content.article.title, content.article.lang)}` : '') +
+			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.spokenOf(content.story.of)) ?? m.stories.main}` : '') +
+			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).filter((q) => q.id === content.place.ask).map((q) => inLanguage(q.title, q.lang)).join('')}` : '') +
 			(content.kind === 'questions' && content.place.topic ? `: ${m.questions.topic[content.place.topic]}` : '') +
 			(content.kind === 'questions' && content.place.text ? `: ${content.place.text}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { filled, placesOf } from '../../src/lib/languages/fill.ts';
-import { INTERFACE, OPEN, PLAZA } from '../../src/lib/languages/index.ts';
-import { BEGIN, END, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
+import { INTERFACE, OPEN } from '../../src/lib/languages/index.ts';
+import { BEGIN, END, inLanguage, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
 import { said } from '../../src/lib/languages/plaza.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
@@ -91,11 +91,19 @@ describe('a page with words that are still English', () => {
 		expect(page(`<header>${notice}</header><p>Alles</p><footer>${notice}<p>${en('Law')}</p></footer>`)).toBe('<header></header><p>Alles</p><footer><p lang="en">Law</p></footer>');
 		expect(page(`<header>${notice}</header><p>${en('Some')}</p>`)).toBe(`<header>${notice}</header><p lang="en">Some</p>`);
 	});
+	it('says the language of a name of the game that is put together with our words, and has no notice for it', () => {
+		const notice = '<p data-partly>Einiges ist Englisch.</p>';
+		expect(page(`${notice}<h1>Lied: ${inLanguage('Lamp', 'en')}</h1><p title="${inLanguage('灯', 'ja')} 2">${inLanguage('灯', 'ja')}</p>`)).toBe('<h1>Lied: <span lang="en">Lamp</span></h1><p title="灯 2" lang="ja">灯</p>');
+		expect(page(`<p>${en(`Meet ${inLanguage('灯', 'ja')} here`)}</p>`)).toBe('<p><span lang="en">Meet </span><span lang="ja">灯</span><span lang="en"> here</span></p>');
+		expect(inLanguage('Lampe', null)).toBe('Lampe');
+		expect(LOCALES.map((l) => unmarked(inLanguage('x', l)))).toEqual(LOCALES.map(() => 'x'));
+	});
 	it('keeps every piece of a long saying marked', () => {
 		const long = 'A long sentence that goes on for a while and says nothing at all of any use to anybody here. '.repeat(4).trim();
 		const pieces = say(marked(long), 'de' as Locale);
 		expect(pieces.length).toBeGreaterThan(1);
-		for (const piece of pieces) for (const part of piece.parts ?? []) expect(isMarked(part as string)).toBe(true);
-		expect(pieces.flatMap((p) => p.parts ?? []).map((p) => unmarked(p as string)).join('')).toBe(long);
+		const words = pieces.flatMap((p) => ('parts' in p ? p.parts : [])).filter((p) => typeof p === 'string');
+		for (const part of words) expect(isMarked(part)).toBe(true);
+		expect(words.map(unmarked).join('')).toBe(long);
 	});
 });

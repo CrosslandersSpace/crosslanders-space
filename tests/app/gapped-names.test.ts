@@ -3,6 +3,7 @@ import type { Locale } from '../../src/lib/contracts/locales.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { hasNameGap, NAME_GAP, withoutGap } from '../../src/lib/contracts/name-gap.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import { assertPublic } from '../../tools/importer/guard.ts';
 import { importPackage } from '../../tools/importer/import.ts';
@@ -77,7 +78,7 @@ describe.each([
 		expect(await linked(`/${locale}/guide/quests/31`)).toContain(name);
 		const page = await openMain(`/${locale}/items/12`, projection);
 		expect(textOf(elements(page, 'h1')[0]!)).toBe(name);
-		expect(words(page).includes(messagesFor(locale).messages.systems.template)).toBe(hasNameGap(shown[locale]));
+		expect(words(page).includes(unmarked(messagesFor(locale).messages.systems.template))).toBe(hasNameGap(shown[locale]));
 	});
 	it('leaves nothing of its format in the projection', () => {
 		expect(projection.entities.some((e) => e.nameWithheld)).toBe(false);

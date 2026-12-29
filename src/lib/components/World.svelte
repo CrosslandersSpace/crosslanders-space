@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { spoken } from '../hints.ts';
 	import { said } from '../languages/plaza.ts';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
@@ -48,7 +49,7 @@
 			const { of, parts, portrait } = c.story;
 			const name = of ? (page.nameOf(of) ?? page.m.unknown) : page.m.stories.main;
 			const self = `${here}?story=${of?.id ?? 'main'}`;
-			const titleOf = (p: (typeof parts)[number]) => (of ? page.m.stories.story : [page.m.stories.from[p.from], ...(p.whose ? [page.nameOf(p.whose.ref) ?? page.m.unknown] : [])].join(' '));
+			const titleOf = (p: (typeof parts)[number]) => (of ? page.m.stories.story : [page.m.stories.from[p.from], ...(p.whose ? [page.spokenOf(p.whose.ref) ?? page.m.unknown] : [])].join(' '));
 			if (c.part !== null)
 				return {
 					pieces: say(m.world.chaptersHi, language),
@@ -67,7 +68,7 @@
 				pieces: [
 					...(about ? tell(about) : []),
 					...(bio ? say(bio.text, bio.fallback ?? page.locale, { quote: true }) : []),
-					...(about || bio ? [] : say(m.world.nobody(name), language))
+					...(about || bio ? [] : say(m.world.nobody((of && page.spokenOf(of)) ?? name), language))
 				],
 				links: [
 					...(record ? [{ href: record, words: page.m.stories.record }] : []),
@@ -82,7 +83,7 @@
 			const self = `${here}?article=${article.id}`;
 			const told = dialogues.flatMap((id): Choice[] => {
 				const word = page.wordOf({ type: 'quest', id });
-				return word ? [{ href: dialoguePath(id, page.locale), words: `${page.m.dialogue.title}: ${word.text}`, small: m.world.spoilers, go: true }] : [];
+				return word ? [{ href: dialoguePath(id, page.locale), words: `${page.m.dialogue.title}: ${spoken(word)}`, small: m.world.spoilers, go: true }] : [];
 			});
 			return {
 				heading: { words: article.title, lang: article.lang },

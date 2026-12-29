@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { spoken } from '../hints.ts';
 	import { said } from '../languages/plaza.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 	import { searchKey } from '../contracts/search-key.ts';
@@ -55,7 +56,7 @@
 				pieces: [...(thing?.type === 'quest' ? say(m.questions.hintFirst, language) : []), ...say(found.length > 0 ? m.questions.aboutFound(found.length) : m.questions.aboutNone, language)],
 				choices: [...found.map(toQuestion), { href: here, words: m.questions.more }],
 				back: path ?? here,
-				...(word && { heading: { words: word.text, lang: word.ours ? undefined : (word.fallback ?? page.locale) }, ...(path && { toThing: word.text }) })
+				...(word && { heading: { words: word.text, lang: word.ours ? undefined : (word.fallback ?? page.locale) }, ...(path && { toThing: spoken(word) }) })
 			};
 		}
 		if (text) {

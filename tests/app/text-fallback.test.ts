@@ -49,7 +49,10 @@ describe('a text that is not there in the language of the reader', () => {
 		expect(text(english)).not.toContain('Raccogli');
 		const italian = await open('/it/guide/tasks/4');
 		expect(languageOf(italian, 'Raccogli le canne.')).toBe('it');
-		expect(languageOf(italian, 'Gather')).toBeUndefined();
+		// Nothing of the English hint. Outside it `Gather` can be a word of ours that is not translated.
+		const hints = elements(italian).filter((e) => /(^| )hint( |$)/.test(e.attributes.class ?? ''));
+		expect(hints.length).toBeGreaterThan(0);
+		expect(hints.map(textOf).join(' ')).not.toContain('Gather');
 	});
 	it('is the description of a level or the hint about gifts', async () => {
 		const page = await open('/ja/guide/people/3');

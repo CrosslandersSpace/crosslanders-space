@@ -365,8 +365,8 @@ describe('the names of the game', () => {
 		const { body } = await open('/de/guide/crafting/7');
 		const [title] = elements(body, 'h1');
 		const [name] = elements(title!, 'span');
-		expect(textOf(title!)).toBe(`Recipe: ${textOf(name!)}`);
-		expect([languageOf(title!), languageOf(name!)]).toEqual(['en', name!.attributes.lang]);
+		expect(textOf(title!)).toBe(`Anleitung: ${textOf(name!)}`);
+		expect([languageOf(title!), languageOf(name!)]).toEqual(['de', name!.attributes.lang]);
 		expect(name!.attributes.lang).toMatch(/^(ja|en)$/);
 	});
 	it('keep their own language in every part of a hint', () => {
