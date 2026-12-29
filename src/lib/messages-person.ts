@@ -21,7 +21,7 @@ export const personEn = {
 	loose: 'Friend quests, level not confirmed',
 	finished: 'For finishing it',
 	/** Of badges, in the fold for what is not certain. */
-	usable: 'A badge at a level can probably be used from that level on. How to get it is not known from this.',
+	usable: 'A badge at a level can probably be used from that level on. How to get it is not confirmed.',
 	more: (n: number) => `${n} more`,
 	others: 'Everybody else'
 };
@@ -42,7 +42,7 @@ export const personJa: typeof personEn = {
 	nobody: 'この名前の人物はいません。',
 	loose: 'フレンドクエスト（レベル未確認）',
 	finished: '終えるともらえる',
-	usable: 'レベルにあるバッジは、そのレベルから使えるようになると考えられます。手に入れ方は、ここからは分かりません。',
+	usable: 'レベルにあるバッジは、そのレベルから使えるようになると考えられます。手に入れ方は未確認です。',
 	more: (n) => `ほか${n}`,
 	others: 'そのほかの人物'
 };
