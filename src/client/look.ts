@@ -1,3 +1,4 @@
+import { drawnByProcessor } from '../lib/graphics-card.ts';
 import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
@@ -12,8 +13,9 @@ function drawsFast(): boolean {
 	if (fast === undefined) {
 		const draws = (failIfMajorPerformanceCaveat: boolean) => {
 			const context = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat });
+			const can = context !== null && !(failIfMajorPerformanceCaveat && drawnByProcessor(context));
 			context?.getExtension('WEBGL_lose_context')?.loseContext();
-			return context !== null;
+			return can;
 		};
 		// Where nothing can be drawn at all, the viewer says so at once.
 		fast = draws(true) || !draws(false);

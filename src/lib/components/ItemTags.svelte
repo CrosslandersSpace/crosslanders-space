@@ -10,7 +10,7 @@
 	/** What a thing belongs to, in one line. Each is a link that fills the list with all that belong there too. */
 	let { item, choices, page }: { item: Shown; choices: CategoryChoice[]; page: PageContext } = $props();
 	const KINDS: CategoryChoice['kind'][] = ['rarity', 'series', 'decor_category', 'clothing_part', 'resource_family', 'food', 'tier', 'decor_style', 'clothing_style'];
-	const tags = $derived(
+	const all = $derived(
 		KINDS.flatMap((kind) =>
 			item.classification.flatMap((c) => {
 				if (c.kind !== kind || !('label' in c.label)) return [];
@@ -21,12 +21,17 @@
 			})
 		)
 	);
+	/** Three grades and more, one after another, are one tag from the first to the last. */
+	const grades = $derived(all.filter((t) => t.step >= 0).sort((a, b) => a.step - b.step));
+	const range = $derived(grades.length > 2 && grades.every((g, i) => g.step === grades[0]!.step + i) ? [grades[0]!.word, grades.at(-1)!.word] as const : null);
+	const tags = $derived(range ? all.filter((t) => t.step < 0) : all);
 	/** With two grades none of them can be drawn. */
-	const single = $derived(tags.filter((t) => t.kind === 'rarity').length === 1);
+	const single = $derived(all.filter((t) => t.kind === 'rarity').length === 1);
 </script>
 
-{#if tags.length > 0}
+{#if all.length > 0}
 	<ul>
+		{#if range}<li><span title={page.m.search.kinds.rarity}><GameText word={range[0]} {page} />{page.m.screen.upTo}<GameText word={range[1]} {page} /></span></li>{/if}
 		{#each tags as { kind, word, key, step }, i (i)}
 			<li>
 				{#if key}

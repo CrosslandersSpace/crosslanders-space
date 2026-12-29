@@ -115,18 +115,18 @@
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item} {back} away={away !== null}>
+<GameScreen form="menu" chosen={!!item} beside={item ? 'card' : first ? 'later' : null} {back} away={away !== null}>
 	{#if !item}{@render listPane()}{/if}
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
+		<!-- What stands in a home and plays has its look in the place of the thing. -->
+		{#snippet tune()}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
 			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
-			<ItemTop {item} title={heading} {facts} choices={list.kind === 'songs' ? [] : list.categories} {small} page={itemPage} />
-			<!-- What stands in a home and plays has its look in the place of the thing. -->
-			{#if item.song && model}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/if}
+			<ItemTop {item} title={heading} first={item.song && model ? tune : undefined} {facts} choices={list.kind === 'songs' ? [] : list.categories} {small} page={itemPage} />
 			{#if item.song}<SongNotes {item} sample={hearable?.sample ?? null} page={itemPage} />{/if}
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
