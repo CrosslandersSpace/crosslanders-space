@@ -247,8 +247,8 @@
 		.look:has(.rest[open]) {
 			overflow: hidden auto;
 		}
-		/* Over the picture while there is one: nothing below it moves when it comes and goes. */
-		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status'] {
+		/* Over the picture from the start, also before the model has a place: nothing moves when it comes and goes. */
+		.look .model > [data-part='status'] {
 			position: absolute;
 			z-index: 1;
 			inset: 0.5rem 0 auto;
@@ -259,7 +259,7 @@
 			background: var(--paper);
 			pointer-events: none;
 		}
-		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status']:not(.waits, :has(> :not(.raw))) {
+		.look .model > [data-part='status']:not(.waits, :has(> :not(.raw))) {
 			background: none;
 		}
 		.look .model > h2 {
