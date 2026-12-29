@@ -1,16 +1,9 @@
-import type { FactField, GuidePlace, WorldTopic } from './contracts/articles.ts';
+import type { FactField, WorldTopic } from './contracts/articles.ts';
 import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { ShownBlock, TranslationState } from './server/editorial/show.ts';
 
 /** Interface texts around the articles. The articles themselves are written and approved by the editors. */
 type ArticleMessages = {
-	places: Record<GuidePlace, string>;
-	choose: string;
-	all: string;
-	before: string;
-	after: string;
-	around: string;
-	topics: string;
 	/** To lists that are narrowed already. */
 	ways: Record<'title' | 'note' | 'main' | 'completion' | 'recipe', string> & { controls: (input: string) => string };
 	none: string;
@@ -35,21 +28,6 @@ type ArticleMessages = {
 	howFarNote: string;
 };
 export const articlesEn: ArticleMessages = {
-	places: {
-		first_house: 'The first house',
-		practice: 'The place to practise',
-		arrival: 'The land of arrival',
-		village: 'The village',
-		wilderness: 'The wilderness',
-		station: 'The station',
-		ways_to_play: 'Ways to play'
-	},
-	choose: 'Where are you?',
-	all: 'All places',
-	before: 'Before',
-	after: 'After',
-	around: 'Other places',
-	topics: 'What are you looking for?',
 	ways: {
 		title: 'Straight to a list',
 		note: 'These lists come from the game files. Their order is not an order stated by the game.',
@@ -92,21 +70,6 @@ export const articlesEn: ArticleMessages = {
 	howFarNote: 'Each choice includes the ones before it. Your choice is not saved.',
 };
 export const articlesJa: ArticleMessages = {
-	places: {
-		first_house: '最初の家',
-		practice: '練習の場所',
-		arrival: '到着の地',
-		village: '村',
-		wilderness: '荒野',
-		station: '拠点',
-		ways_to_play: '遊び方いろいろ'
-	},
-	choose: '今どこにいますか',
-	all: 'すべての場所',
-	before: '前',
-	after: '後',
-	around: 'ほかの場所',
-	topics: '知りたいことから探す',
 	ways: {
 		title: '一覧から探す',
 		note: 'ゲームデータから作った一覧です。並びは、ゲームが示す順序ではありません。',

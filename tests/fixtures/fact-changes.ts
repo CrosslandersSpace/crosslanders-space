@@ -137,12 +137,12 @@ export const seenOf = async (source: PageSource, { about, field }: FactChange) =
 /** What the editors are told of a sentence that was written from it, and whether readers still see it. */
 export async function judge(source: PageSource, { about, field }: FactChange, seen: string) {
 	const article: Article = {
-		id: 'judged', view: 'G01', place: 'village', revision: 1, sections: [],
+		id: 'judged', view: 'G01', subject: 'friendship', revision: 1, sections: [],
 		summary: { id: 'judged-summary', kind: 'text', confirmed: true, rests: [{ fact: { about, field }, seen }] },
 		words: [{ locale: 'ja', revision: 1, approval: 'approved', title: 'x', titles: {}, texts: { 'judged-summary': ['x'] } }]
 	};
 	const [found, ...others] = await blocksToReview([article], source, async () => null);
-	const guide = await readGuide(createArticleSource([article]), source, 'village', 'ja');
+	const guide = await readGuide(createArticleSource([article]), source, 'ja', { ask: 'friendship', show: null });
 	return { others: others.length, because: found?.because ?? null, at: found?.sources?.flatMap((s) => [...s.added, ...s.changed]).sort() ?? [], shown: JSON.stringify(guide).includes('"kind":"text"') };
 }
 export const wantedOf = ({ because, at }: FactChange) => ({ others: 0, because, shown: because === null || because === 'new_information', ...(at ? { at: [...at].sort() } : {}) });

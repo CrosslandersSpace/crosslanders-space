@@ -41,6 +41,7 @@
 	import { filterQuery } from '../../../lib/filters.ts';
 	import { OPENINGS, questQuery } from '../../../lib/quest-address.ts';
 	import { searchQuery, SONGS } from '../../../lib/search-address.ts';
+	import { TALK } from '../../../lib/waystation/talk.ts';
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
@@ -107,7 +108,7 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
-			(content.kind === 'guide' && content.place ? `: ${m.articles.places[content.place]}` : '') +
+			(content.kind === 'guide' && content.at.ask !== null ? `: ${TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask[text.language]}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
 			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +

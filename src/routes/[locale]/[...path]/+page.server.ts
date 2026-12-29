@@ -8,7 +8,7 @@ import { readConditions, readPlace, readSongsPlace, readText } from '../../../li
 import { hasFigure, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { readContent } from '../../../lib/server/load.ts';
-import { readGuide, readGuidePlace, readGuideStep } from '../../../lib/server/editorial/guide.ts';
+import { readGuide, readGuideStep } from '../../../lib/server/editorial/guide.ts';
 import { readQuestionPlace, readQuestions } from '../../../lib/server/editorial/questions.ts';
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
@@ -35,10 +35,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (opens === null || (opens && place.page !== 1)) error(404);
 	const songs = view.id === 'I01V' ? readSongsPlace(url.searchParams) : undefined;
 	if (songs === null || (songs && place.page !== 1)) error(404);
-	const guide = view.id === 'G01' ? readGuidePlace(url.searchParams) : undefined;
-	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
 	const step = view.id === 'G01' ? readGuideStep(url.searchParams) : undefined;
-	if (step === null) error(404);
+	if (step === null || (step && place.page !== 1)) error(404);
 	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
 	if (asking === null || (asking && place.page !== 1)) error(404);
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index()).pictures : null;
@@ -50,7 +48,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 			view.id === 'I01V'
 				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place, pictured), sections: [] }
 				: view.id === 'G01'
-					? { content: await readGuide(articles, source, guide ?? null, locale, step), sections: [] }
+					? { content: await readGuide(articles, source, locale, step), sections: [] }
 				: view.id === 'G14'
 					? { content: place.page === 1 ? await readWorld(articles, source, assets, readWorldPlace(url.searchParams), locale) : null, sections: [] }
 				: view.id === 'C01'

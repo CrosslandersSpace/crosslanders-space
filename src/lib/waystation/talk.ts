@@ -71,53 +71,83 @@ export const TALK: Record<PlaceId, Talk> = {
 		hi: { ja: '困りごとは、ワタクシの案内板へ！', en: 'Lost? My signpost and I are at your service!' },
 		asks: [
 			{
-				id: 'daily',
-				ask: { ja: '毎日、何をすればいい？', en: 'What do I do each day?' },
+				id: 'gathering',
+				ask: { ja: '素材はどう集める？', en: 'How do I gather materials?' },
 				answer: {
-					ja: 'ふだんは1日に3つ、ルーミーや住民を助けるクエストが用意されます。まずはそれから。荒野には、ほかの発見も待っています。',
-					en: 'On most days three quests to help Roomie or the residents are waiting. Begin with those. There is more to discover in the Wilderness.'
+					ja: '道具を使って採ります。使うほど熟練度が上がり、上がったら鍛冶場で強化できます。',
+					en: 'You gather with tools. Using a tool raises its expertise, and with enough of it a forge can upgrade the tool.'
 				}
 			},
 			{
-				id: 'storm',
-				ask: { ja: '嵐が来たら？', en: 'What if a storm comes?' },
-				answer: { ja: '焚き火のそばか、屋根の下へ。嵐の悪い影響を防げます。', en: 'Go near a bonfire or under a roof. That keeps the harm of the storm away.' }
-			},
-			{
-				id: 'energy',
-				ask: { ja: 'ビーコンエネルギーって？', en: 'What is Beacon Energy?' },
-				answer: {
-					ja: '住民や精霊を助けると手に入ります。ウェイステーションのビーコンに捧げると「ビーコンの光片」がもらえ、レアアイテムの買い物に使えます。',
-					en: 'You get it for helping residents and spirits. Offer it to the Beacon of the Waystation and you receive Beacon Sparks, which buy rare items.'
-				}
-			},
-			{
-				id: 'recipes',
-				ask: { ja: 'レシピはどう覚える？', en: 'How do I learn recipes?' },
-				answer: { ja: 'レシピのかけらを集めて、ウェイステーションの作業台に出します。', en: 'Collect Recipe Fragments and hand them in at the crafting stations of the Waystation.' }
-			},
-			{
-				id: 'furniture',
-				ask: { ja: '家具はどう置く？', en: 'How do I place furniture?' },
-				answer: {
-					ja: '「建築モード」に入って置きます。インベントリや保管庫、作業台からも直接置けます。動かすと、上に乗っている物も一緒に動きます。',
-					en: 'In Build Mode. You can also place it straight from your inventory, the storage or a crafting station. When you move it, what stands on it moves along.'
-				}
-			},
-			{
-				id: 'residents',
+				id: 'friendship',
 				ask: { ja: '住民と仲良くなるには？', en: 'How do I befriend residents?' },
 				answer: {
-					ja: 'クエストで助けたり、ギフトを渡したりします。親密度が上がると、報酬をもらえ、新しいクエストも受けられます。',
-					en: 'Help them with their quests and give them gifts. As your friendship grows, you get rewards and new quests.'
+					ja: 'ギフトを渡すか、クエストを手伝うと、親密度が上がります。段階が上がると、報酬や新しいクエストが解放されます。',
+					en: 'Give gifts or help with quests to raise your Relationship Level. A new level unlocks rewards and new quests.'
 				}
 			},
 			{
-				id: 'chat',
-				ask: { ja: 'ほかの人と話すには？', en: 'How do I talk to others?' },
+				id: 'crafting',
+				ask: { ja: '物はどう作る？', en: 'How do I craft things?' },
 				answer: {
-					ja: '知らない人とは、おしゃべりエリアに一緒に座っている間か、フラッファローの列に乗っている間に話せます。',
-					en: 'With people you do not know yet: while you sit together in a chat area, or ride along in a line of fluffalo.'
+					ja: '作業台にレシピを入れ、素材を使って作ります。レシピは、レシピのかけらをウェイステーションの作業台に出して増やします。',
+					en: 'Install a recipe at a crafting station and use your materials. Contribute Recipe Fragments to the stations of a Waystation for new recipes.'
+				}
+			},
+			{
+				id: 'home',
+				ask: { ja: '家はどう飾る？', en: 'How do I decorate my home?' },
+				answer: {
+					ja: '「建築モード」で、持ち物や保管庫の家具を置きます。置いた物は、あとから動かせます。',
+					en: 'Open Build Mode and place items from your inventory or storage. You can move them later.'
+				}
+			},
+			{
+				id: 'fashion',
+				ask: { ja: '見た目を変えるには？', en: 'How do I change my looks?' },
+				answer: {
+					ja: '服は、メニューの「キャラクター」にあるワードローブで着替えます。基本の見た目は、カスタマイズミラーで変えられます。',
+					en: 'Change clothes in the wardrobe, under Character in the menu. The Character Customization Mirror changes your character base.'
+				}
+			},
+			{
+				id: 'money',
+				ask: { ja: 'コインはどう稼ぐ？', en: 'How do I earn coins?' },
+				answer: {
+					ja: '嵐の残骸をリサイクルすると、コインになります。トラムの駅の近くでできます。',
+					en: 'Recycle storm salvage for coins, near a trolley station.'
+				}
+			},
+			{
+				id: 'wilds',
+				ask: { ja: '荒野ってどう歩く？', en: 'How does the Wilderness work?' },
+				answer: {
+					ja: 'トラムで行く、素材や精霊に出会える場所です。行き先は、水曜日と土曜日に新しい場所へ切り替わります。',
+					en: 'A place of materials and spirits that you reach by trolley. On Wednesday and on Saturday the trolley changes to a new destination.'
+				}
+			},
+			{
+				id: 'together',
+				ask: { ja: 'ほかの人と遊ぶには？', en: 'How do I play with others?' },
+				answer: {
+					ja: '話しかけて、会う約束を申し込みます。受けてもらえると、影のようだった相手の姿が分かり、友達リストでつながれます。',
+					en: 'Interact with somebody to send a meeting invitation. If it is accepted, the silhouette becomes a person, and the Friends List keeps you in touch.'
+				}
+			},
+			{
+				id: 'renewal',
+				ask: { ja: 'いつ、何が新しくなる？', en: 'What renews, and when?' },
+				answer: {
+					ja: 'クエストやギフトの回数は毎日、荒野は水曜日と土曜日に新しくなります。',
+					en: 'Quests and gifts renew every day, the Wilderness on Wednesday and on Saturday.'
+				}
+			},
+			{
+				id: 'stuck',
+				ask: { ja: 'クエストで迷ったら？', en: 'What if a quest has me stuck?' },
+				answer: {
+					ja: 'ゲーム内の自販機で「クエストのヒント」を買えます。使う前に、知りたいクエストをピン留めします。それでも分からなければ、質問広場でさがしてください。',
+					en: 'Buy a Quest Hint at a vending machine in the game. Pin the quest before you use it. If you are still stuck, look among the questions here.'
 				}
 			}
 		],

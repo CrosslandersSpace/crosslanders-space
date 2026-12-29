@@ -42,24 +42,8 @@ export const talkEn = {
 		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' }
 	},
 	start: {
-		next: 'What do I do next?',
-		done: 'Done! What next?',
-		before: 'One step back',
-		path: 'The whole path',
-		pathHi: 'This is the path of the first quests. How far have you come?',
-		quest: 'All about this quest',
-		end: 'That was the path of the guidance. Now the main quests show you the way.',
-		none: 'I have no path to show yet. Ask me something else.',
-		places: 'About the place where I am',
-		placesHi: 'Where are you now?',
-		open: 'How can I do more?',
-		openHi: 'These quests and levels open something new.',
-		besideHi: 'These belong to the first quests as well, beside the path.',
-		waitingHi: 'With these quests the game speaks of another day.',
 		lists: 'Look it up myself',
-		listsHi: 'Here are my signs. Where do you want to go?',
-		day: 'on the next day',
-		step: (n: number, all: number) => `Step ${n} of ${all}`
+		listsHi: 'Here are my signs. Where do you want to go?'
 	}
 };
 export const talkJa: typeof talkEn = {
@@ -103,23 +87,7 @@ export const talkJa: typeof talkEn = {
 		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' }
 	},
 	start: {
-		next: '次は何をする？',
-		done: 'できた！ 次は？',
-		before: 'ひとつ前',
-		path: '道の全体',
-		pathHi: 'これが、はじめのクエストの道すじです。どこまで進みましたか？',
-		quest: 'このクエストをくわしく',
-		end: '案内の道は、ここまでです。この先は、メインクエストが道しるべになります。',
-		none: 'お見せできる道すじは、まだありません。ほかのことを聞いてください。',
-		places: '今いる場所のことを聞く',
-		placesHi: '今、どこにいますか？',
-		open: 'できることを増やすには？',
-		openHi: 'こちらのクエストやレベルで、新しいことができるようになります。',
-		besideHi: 'こちらも、はじめのクエストです。案内の道からは外れています。',
-		waitingHi: 'こちらのクエストでは、ゲームの文に別の日の話が出てきます。',
 		lists: '自分でさがす',
-		listsHi: '案内板はこちらです。どこへ行きますか？',
-		day: '日付が変わったら',
-		step: (n, all) => `${all}のうち${n}番目`
+		listsHi: '案内板はこちらです。どこへ行きますか？'
 	}
 };

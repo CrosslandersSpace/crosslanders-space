@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import HintText from '../../src/lib/components/HintText.svelte';
 import ObjectiveValues from '../../src/lib/components/ObjectiveValues.svelte';
-import { GUIDE_PLACES } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_SUBJECTS } from '../../src/lib/contracts/articles.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALE_NAMES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
@@ -136,15 +136,14 @@ const ADDRESSES = [
 			'/guide/quests?kind=side_quest&linked=quest',
 			'/guide/quests?kind=errand&linked=level&giver=3',
 			'/guide/quests?giver=999',
-			...GUIDE_PLACES.map((place) => `/guide/start?place=${place}`),
+			...[...GUIDE_SUBJECTS, 'stuck'].map((ask) => `/guide/start?ask=${ask}`),
 			'/guide/world?article=sample-tale',
 			'/guide/world?story=main',
 			'/guide/world?story=3',
 			'/guide/world?story=3&part=0',
 			'/guide/world?ask=crosslands',
 			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
-			...['places', 'lists'].map((show) => `/guide/start?show=${show}`),
-			'/guide/start?ask=storm',
+			'/guide/start?show=lists',
 			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
 			'/community/questions?topic=moving',
 			'/community/questions?q=nothing-has-this-name',

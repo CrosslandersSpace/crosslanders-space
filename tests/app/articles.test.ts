@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_PLACES, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type Source, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_SUBJECTS, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type Source, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type { EntityRef, Slot, Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
@@ -12,7 +12,8 @@ import { sampleReader, type Reader } from '../../src/lib/server/read-model/reade
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { FACT_CHANGES, judge, seenOf, wantedOf } from '../fixtures/fact-changes.ts';
-import { openPage } from '../fixtures/pages.ts';
+import { leadsTo, openPage } from '../fixtures/pages.ts';
+import { TALK } from '../../src/lib/waystation/talk.ts';
 
 const m = MESSAGES.en.articles;
 const [garden, draft, tale] = sampleArticles as [GuideArticle, GuideArticle, WorldArticle];
@@ -29,29 +30,50 @@ const withQuest = (id: string, over: Partial<WebQuest>): WebProjection => ({
 	entities: sample.entities.map((e) => (e.type === 'quest' && e.id === id ? { ...e, ...over } : e))
 });
 const village = (articles: Article[], locale = 'en', reader = sampleReader) =>
-	openPage(`/${locale}/guide/start?place=village`, reader, createArticleSource(articles, true));
+	openPage(`/${locale}/guide/start?ask=friendship`, reader, createArticleSource(articles, true));
 
 describe('the beginner guide', () => {
-	it('has its places in the decided order, and says nothing of those without an article', async () => {
-		const { body } = await openPage('/en/guide/start?show=places');
-		const links = elements(body, 'nav').flatMap((n) => elements(n, 'a')).map((a) => a.attributes.href).filter((h) => h?.includes('place='));
-		const written = GUIDE_PLACES.filter((p) => links.includes(`/en/guide/start?place=${p}`));
-		expect(written.length).toBeGreaterThan(0);
-		expect(links).toEqual(written.map((p) => `/en/guide/start?place=${p}`));
-		for (const open of GUIDE_PLACES.filter((p) => !written.includes(p))) expect(textOf(body)).not.toContain(m.places[open]);
-		expect(textOf(body)).not.toContain(m.none);
-		// Their addresses are there all the same.
-		expect(textOf((await openPage(`/en/guide/start?place=${GUIDE_PLACES.find((p) => !written.includes(p))}`)).body)).toContain(m.none);
+	it('has one question for each mechanism, each with an answer of its own, and no order to follow', async () => {
+		for (const locale of ['ja', 'en'] as const) {
+			const { body } = await openPage(`/${locale}/guide/start`);
+			const asks = elements(body, 'nav').flatMap((n) => elements(n, 'a')).map((a) => a.attributes.href).filter((h) => h?.includes('ask='));
+			expect(asks).toEqual([...GUIDE_SUBJECTS, 'stuck'].map((s) => `/${locale}/guide/start?ask=${s}`));
+			for (const { id, ask, answer } of TALK.start.asks!) {
+				const page = await openPage(`/${locale}/guide/start?ask=${id}`, readerOf(sample));
+				expect(page.title).toContain(ask[locale]);
+				// Without an article the resident has the answer.
+				expect(textOf(page.body)).toContain(answer[locale]);
+				// Nothing sends anybody from one quest to the next, or counts days.
+				expect(answer[locale] + ask[locale]).not.toMatch(/次は|次に進|最短|\d+日目|next quest|shortest|day \d/i);
+			}
+		}
 	});
-	it('begins a place with the summary, and tells nothing of it before', async () => {
+	it('leads only to lists and pages that are there', async () => {
+		for (const { id } of TALK.start.asks!) {
+			const { body } = await openPage(`/en/guide/start?ask=${id}`);
+			const links = elements(body, 'ul').filter((u) => u.attributes.class?.split(' ').includes('ways')).flatMap((u) => elements(u, 'a')).map((a) => a.attributes.href!);
+			expect(links.length, id).toBeGreaterThan(0);
+			for (const href of links) {
+				const { status, body: list } = await openPage(href);
+				expect([href, status]).toEqual([href, 200]);
+				expect(textOf(list), href).not.toContain(MESSAGES.en.search.ignored);
+			}
+		}
+	});
+	it('keeps the addresses that it had', async () => {
+		for (const [old, now] of [['place=arrival', 'gathering'], ['place=village', 'friendship'], ['ask=storm', 'wilds'], ['ask=daily', 'renewal']])
+			expect(await leadsTo(`/en/guide/start?${old}`), old).toEqual([308, `/en/guide/start?ask=${now}`]);
+		expect(await leadsTo('/en/guide/start?show=places')).toEqual([308, '/en/guide/start']);
+	});
+	it('begins an answer with the summary, and tells nothing of it before', async () => {
 		const start = await openPage('/en/guide/start');
-		const told = textOf((await openPage('/en/guide/start?place=village')).body);
+		const told = textOf((await openPage('/en/guide/start?ask=friendship')).body);
 		expect(told).toContain('This is a sample of an article. You can begin with Invented Seeds.');
 		expect(told.indexOf('This is a sample of an article.')).toBeLessThan(told.indexOf('A sample text.'));
 		expect(JSON.stringify(start.data)).not.toContain('A sample text.');
-		expect(textOf((await openPage('/en/guide/start?place=village')).body)).toContain('A sample text.');
+		expect(textOf((await openPage('/en/guide/start?ask=friendship')).body)).toContain('A sample text.');
 	});
-	it.each(['?place=other', '?place=', '?page=2'])('has no page for %s', async (query) => {
+	it.each(['?place=other', '?place=', '?ask=other', '?ask=', '?show=lists&ask=home', '?page=2'])('has no page for %s', async (query) => {
 		expect((await openPage(`/en/guide/start${query}`)).status).toBe(404);
 	});
 	it('calls the sample a sample, and shows none beside a real release', async () => {
@@ -88,20 +110,20 @@ describe('the beginner guide', () => {
 		for (const href of quests) expect(textOf(elements((await openPage(href, reader)).body, 'h2').find((h) => h.attributes.id === 'found')!), href).not.toBe(all);
 	});
 	it('names things in the language of the reader and marks the language of every part', async () => {
-		const { body } = await openPage('/de/guide/start?place=village');
+		const { body } = await openPage('/de/guide/start?ask=friendship');
 		const paragraph = elements(body, 'p').find((p) => textOf(p).startsWith('A sample text.'))!;
 		expect(elements(paragraph, 'span')[0]!.attributes.lang).toBe('en');
 		expect(elements(paragraph, 'a').map((a) => a.attributes.href)).toEqual(['/de/items/1']);
 	});
 	it('says of a name that is not in the release that it is not confirmed', async () => {
-		const text = textOf((await openPage('/ja/guide/start?place=village')).body);
+		const text = textOf((await openPage('/ja/guide/start?ask=friendship')).body);
 		expect(text).toContain(`${MESSAGES.ja.gap.unresolved}は現在のデータにありません。`);
 	});
 });
 
 describe('the approval', () => {
 	it('decides whether anything of an article leaves the server', async () => {
-		for (const address of ['/ja/guide/start', '/ja/guide/start?place=wilderness', '/de/guide/start?place=village']) {
+		for (const address of ['/ja/guide/start', '/ja/guide/start?ask=wilds', '/de/guide/start?ask=friendship']) {
 			const { body, data } = await openPage(address);
 			for (const words of ['下書きの見本', '未承認の文章', 'sample-draft', 'Entwurf', 'Ancien'])
 				expect(textOf(body) + JSON.stringify(data), `${address} ${words}`).not.toContain(words);
@@ -110,7 +132,7 @@ describe('the approval', () => {
 			// An approved translation does not stand in for an original that is not.
 			const article = change((a) => (a.words[0]!.approval = approval));
 			expect(publishedOf(article)).toBeNull();
-			expect(textOf((await village([article])).body)).toContain(m.none);
+			expect(textOf((await village([article])).body)).not.toContain('This is a sample of an article.');
 		}
 	});
 	it('is of one revision: words that were approved for another one are not shown', async () => {
@@ -123,22 +145,22 @@ describe('the approval', () => {
 		['fr', 'outdated', 'en'],
 		['de', 'missing', 'en']
 	] as const)('is kept apart from the state of the translation (%s: %s)', async (locale, state, lang) => {
-		const { data, body } = await openPage(`/${locale}/guide/start?place=village`);
-		const { places } = data.content as { places: { articles: { translation: string; lang: string }[] }[] };
-		expect(places[0]!.articles[0]).toMatchObject({ translation: state, lang });
+		const { data, body } = await openPage(`/${locale}/guide/start?ask=friendship`);
+		const { articles } = data.content as { articles: { translation: string; lang: string }[] };
+		expect(articles[0]).toMatchObject({ translation: state, lang });
 		const said = MESSAGES[locale === 'ja' ? 'ja' : 'en'].articles.translation[state](lang === 'ja' ? '日本語' : 'English');
 		expect(textOf(body)).toContain(said);
 	});
 	it('falls back to the original where no translation is approved', async () => {
 		const { body } = await village([change((a) => (a.words = a.words.slice(0, 1)))], 'de');
 		expect(textOf(body)).toContain(m.translation.missing('日本語'));
-		expect(textOf(body)).toContain('架空の庭の話');
+		expect(textOf(body)).toContain('これは記事の見本です。');
 	});
 });
 
 describe('the facts in an article', () => {
 	it('come from the release of the page', async () => {
-		const needs = (await openPage('/en/guide/start?place=village')).body;
+		const needs = (await openPage('/en/guide/start?ask=friendship')).body;
 		expect(textOf(needs)).toContain(`${m.field['quest.completion_requires']} Invented Round`);
 		const seeds = { state: 'resolved', ref: { type: 'quest', id: '82' } } as const;
 		const changed = withQuest('86', { completionRequires: [{ stage: 0, target: seeds, conditional: false, tags: null, quantity: { state: 'given', value: 2 } }] });
@@ -152,7 +174,7 @@ describe('the facts in an article', () => {
 	});
 	it('take the words with them that were written from them', async () => {
 		for (const locale of ['ja', 'en']) {
-			const { body, data } = await openPage(`/${locale}/guide/start?place=village`);
+			const { body, data } = await openPage(`/${locale}/guide/start?ask=friendship`);
 			expect(textOf(body)).toContain(MESSAGES[locale as 'ja'].articles.inReview.changed);
 			expect(textOf(body)).toContain(MESSAGES[locale as 'ja'].articles.inReview.gone);
 			expect(textOf(body) + JSON.stringify(data)).not.toMatch(/Nobody sees|この文章は表示されません/);
@@ -162,7 +184,7 @@ describe('the facts in an article', () => {
 		expect(text).toContain('Nobody sees this sentence.');
 	});
 	it('never turn a gap into "none"', async () => {
-		const text = textOf((await openPage('/en/guide/start?place=village')).body);
+		const text = textOf((await openPage('/en/guide/start?ask=friendship')).body);
 		expect(text).toContain(`${m.field['quest.accept_condition']} ${m.noValue.unknown}`);
 		const quest = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '86')!;
 		for (const completionRequires of [null, []]) expect(factOf({ ...quest, completionRequires }, 'quest.completion_requires')).toEqual({ state: 'not_given', value: null });
@@ -338,7 +360,7 @@ describe('what words were written from without showing it', () => {
 
 describe('a connection that the editors state', () => {
 	it('is called theirs and no condition', async () => {
-		const text = textOf((await openPage('/en/guide/start?place=village')).body);
+		const text = textOf((await openPage('/en/guide/start?ask=friendship')).body);
 		expect(text).toContain(`${m.story} Invented Seeds → Invented Water ${m.storyNote}`);
 	});
 	it('is not said when one of the quests is gone', async () => {
@@ -356,7 +378,7 @@ describe('an article with a mistake', () => {
 	it.each<[string, (a: GuideArticle) => void]>([
 		['id_used_twice', (a) => (a.sections[1]!.id = a.sections[0]!.id)],
 		['invalid_id', (a) => (a.id = 'Not An ID')],
-		['unknown_place', (a) => (a.place = 'moon' as never)],
+		['unknown_place', (a) => (a.subject = 'moon' as never)],
 		['unknown_block', (a) => (a.sections[0]!.blocks[0] = { id: 'x', kind: 'later' } as never)],
 		['invalid_fact', (a) => ((block(a, 'fact') as { fact: { field: string } }).fact.field = 'quest.shortest_days')],
 		['invalid_fact', (a) => ((block(a, 'fact') as { fact: { about: object } }).fact.about = { type: 'item', id: '1' })],
@@ -486,7 +508,7 @@ describe('the world and the story', () => {
 		expect(text).toContain(w.worldNote);
 		expect(textOf((await openPage(at())).body)).not.toContain(w.unconfirmed);
 		// Of the other article, whose editors are sure.
-		expect(textOf((await openPage('/en/guide/start?place=village')).body)).not.toContain(w.orderUnconfirmed);
+		expect(textOf((await openPage('/en/guide/start?ask=friendship')).body)).not.toContain(w.orderUnconfirmed);
 	});
 	it('makes no connection of quests out of the data', async () => {
 		const { articles, ...rest } = (await openPage('/en/guide/world', readerOf(sample))).data.content as { articles?: unknown; topics: { articles: unknown[] }[] };

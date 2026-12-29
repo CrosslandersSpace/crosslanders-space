@@ -19,7 +19,7 @@ export const listOf = (place: Talking) => `asks-${place}`;
  * All that one can ask, on the front page and beside every answer. `lacks`: what this release does not have, as far as
  * the page knows it; the front page does not ask for that. `now`: the question that is answered.
  */
-export function firstChoices(place: Talking, here: string, language: Language, m: Messages, { lacks = [], topics = QUESTION_TOPICS, now = null }: { lacks?: ('story' | 'path' | 'places')[]; topics?: readonly QuestionTopic[]; now?: string | null } = {}): Choice[] {
+export function firstChoices(place: Talking, here: string, language: Language, m: Messages, { lacks = [], topics = QUESTION_TOPICS, now = null }: { lacks?: 'story'[]; topics?: readonly QuestionTopic[]; now?: string | null } = {}): Choice[] {
 	const has = (what: (typeof lacks)[number], choice: Choice) => (lacks.includes(what) ? [] : [choice]);
 	const asks = (of: 'world' | 'start') => asksOf(of, TALK[of].asks!.map((a) => a.id), here, language).map((c, i) => (TALK[of].asks![i]!.id === now ? { ...c, now: true } : c));
 	if (place === 'world')
@@ -29,6 +29,6 @@ export function firstChoices(place: Talking, here: string, language: Language, m
 			...has('story', { href: `${here}?story=main`, words: m.talk.world.story, small: m.talk.world.spoilers }),
 			{ href: `${here}?show=ways`, words: m.talk.world.ways, go: true }
 		];
-	if (place === 'start') return [...asks('start'), ...has('places', { href: `${here}?show=places`, words: m.talk.start.places })];
+	if (place === 'start') return asks('start');
 	return topics.map((topic): Choice => ({ href: `${here}?topic=${topic}`, words: m.questions.topic[topic] }));
 }

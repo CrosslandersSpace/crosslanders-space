@@ -116,7 +116,7 @@
 				pieces: tell(answer),
 				links: [
 					...(topic ? topics.flatMap((t) => (t.topic === topic ? t.articles : [])) : []).map((a): Choice => ({ href: `${here}?article=${a.id}`, words: m.world.deeper, small: a.title, lang: a.lang })),
-					...(ask === 'wilderness' ? listed('G11') : [])
+					...(ask === 'wilderness' ? [{ href: `/${page.locale}/${viewById('G01').path}?ask=wilds`, words: m.world.deeper }] : [])
 				],
 				choices,
 				asks: true,

@@ -89,12 +89,12 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 	it('a page of its own is the same screen, goes on in place, and says the same after a reload', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/guide/start');
 		await tab.run('window.same = true');
-		await press(tab, '.choices a[href*="ask=storm"]');
-		await now(tab, '/en/guide/start?ask=storm');
+		await press(tab, '.choices a[href*="ask=wilds"]');
+		await now(tab, '/en/guide/start?ask=wilds');
 		expect(await tab.run('[window.same, document.querySelectorAll("[data-screen]").length]')).toEqual([true, 1]);
 		const said = `document.querySelector('[data-screen] .says').textContent`;
 		const before = await tab.run<string>(said);
-		await tab.open(`${site.origin}/en/guide/start?ask=storm`);
+		await tab.open(`${site.origin}/en/guide/start?ask=wilds`);
 		expect(await tab.run<string>(said)).toBe(before);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
@@ -181,7 +181,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		expect(html.match(/aria-current="page"/g)).toHaveLength(1);
 		for (const ask of ['crosslands', 'spirits', 'waystation', 'wilderness', 'beginning']) expect(html).toContain(`${WORLD}?ask=${ask}"`);
 		const front = await (await fetch(`${site.origin}/en`)).text();
-		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?ask=storm"', '/en/community/questions?topic=']) expect(front).toContain(part);
+		for (const part of [`${WORLD}?ask=crosslands"`, '/en/guide/start?ask=wilds"', '/en/community/questions?topic=']) expect(front).toContain(part);
 	});
 
 	it('a quest leads to its dialogue, which is read line by line with who speaks, and back ends it', { timeout: PATIENCE }, async () => {
@@ -229,7 +229,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		const steps = ['?ask=crosslands', '?show=ways', '?show=more', '?show=people'].map((q) => WORLD + q);
-		for (const q of ['next', 'path', 'places', 'lists']) steps.push(`/en/guide/start?show=${q}`);
+		for (const q of ['ask=friendship', 'ask=renewal', 'ask=stuck', 'show=lists']) steps.push(`/en/guide/start?${q}`);
 		steps.push('/en/guide/quests/81', '/en/guide/tasks/4', '/en/dialogue/4', '/en/dialogue/4?q=pebbles');
 		for (const path of ['/en#world', '/en#start', '/en#questions', WORLD, '/en/guide/start', '/en/community/questions', '/en/community/questions?show=topics', ...steps]) {
 			await tab.open('about:blank');

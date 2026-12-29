@@ -23,7 +23,7 @@ import { BETWEEN_WORDS } from '../../src/lib/server/read-model/search.ts';
 import { RELATIONS, type Held } from '../../src/lib/server/read-model/outline.ts';
 import type { Connection } from '../../src/lib/server/read-model/postgres.ts';
 import { ENTITY_TYPES, OBJECTIVE_KINDS } from '../../src/lib/contracts/web.ts';
-import { GUIDE_PLACES, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
+import { GUIDE_SUBJECTS, SOURCE_FIELDS, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import { seenIn } from '../../src/lib/server/editorial/show.ts';
 import { readWorld } from '../../src/lib/server/editorial/world.ts';
 import { readQuestions } from '../../src/lib/server/editorial/questions.ts';
@@ -305,8 +305,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			const article = structuredClone(sampleArticles[0]!);
 			article.words[0]!.texts['sample-garden-first'] = named.map((term) => ({ term }));
 			article.words = article.words.slice(0, 1);
-			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, 'village', locale));
-			expect(JSON.stringify(shown.places[0]!.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
+			const shown = await both(`terms ${locale}`, (s) => readGuide(createArticleSource([article]), s, locale, { ask: 'friendship', show: null }));
+			expect(JSON.stringify(shown.articles[0]!.sections![0]!.blocks[0]).match(/"unresolved"/g)).toHaveLength(1);
 			for (const step of [null, ...(sampleArticles[2] as WorldArticle).steps])
 				await both(`world ${step} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: 'sample-tale', step, story: null }, locale));
 			for (const quest of [...projection.dialogues.map((d) => d.quest), '999999']) {
@@ -334,7 +334,7 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			await both(`world ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story: null }, locale));
 			for (const story of ['main', ...people, '999999']) await both(`story ${story} ${locale}`, (s) => readWorld(sampleArticleSource, s, sampleAssets, { article: null, step: null, story }, locale));
 			await both(`questions ${locale}`, (s) => readQuestions(sampleArticleSource, s, locale));
-			for (const place of [null, ...GUIDE_PLACES]) await both(`guide ${place} ${locale}`, (s) => readGuide(sampleArticleSource, s, place, locale));
+			for (const ask of [null, ...GUIDE_SUBJECTS]) await both(`guide ${ask} ${locale}`, (s) => readGuide(sampleArticleSource, s, locale, { ask, show: null }));
 		}
 	});
 	await reader.close();
@@ -650,7 +650,7 @@ describe('one page', () => {
 				return await reader.read(async (source) => ({
 					page: await readPage(source, viewById('G03'), '82', 'en'),
 					other: await readPage(source, viewById('G03'), '86', 'en'),
-					guide: JSON.stringify(await readGuide(sampleArticleSource, source, 'village', 'en'))
+					guide: JSON.stringify(await readGuide(sampleArticleSource, source, 'en', { ask: 'friendship', show: null }))
 				}));
 			} finally {
 				await reader.close();

@@ -7,9 +7,9 @@ import { ENTITY_TYPES, type EntityRef } from './web.ts';
  * from it. Things of the game are named by their IDs only.
  */
 
-/** The parts of the beginner guide, in the order that is decided for it. The names are those of the articles. */
-export const GUIDE_PLACES = ['first_house', 'practice', 'arrival', 'village', 'wilderness', 'station', 'ways_to_play'] as const;
-export type GuidePlace = (typeof GUIDE_PLACES)[number];
+/** What the beginner guide explains, one mechanism of the game each. Any of them can be the first that somebody reads. */
+export const GUIDE_SUBJECTS = ['gathering', 'friendship', 'crafting', 'home', 'fashion', 'money', 'wilds', 'together', 'renewal'] as const;
+export type GuideSubject = (typeof GUIDE_SUBJECTS)[number];
 /** What an article about the world and the story is about. */
 export const WORLD_TOPICS = ['overview', 'people', 'places', 'spirits', 'themes'] as const;
 export type WorldTopic = (typeof WORLD_TOPICS)[number];
@@ -91,7 +91,7 @@ type Content = {
 	sections: Section[];
 	words: ArticleWords[];
 };
-export type GuideArticle = Content & { view: 'G01'; place: GuidePlace };
+export type GuideArticle = Content & { view: 'G01'; subject: GuideSubject };
 export type WorldArticle = Content & {
 	view: 'G14';
 	topic: WorldTopic;
@@ -120,7 +120,7 @@ export function problemsOf(article: Article): string[] {
 	if (ids.some((id) => !ID.test(id))) problems.add('invalid_id');
 	if (new Set(ids).size < ids.length) problems.add('id_used_twice');
 	const placed =
-		article.view === 'G01' ? GUIDE_PLACES.includes(article.place)
+		article.view === 'G01' ? GUIDE_SUBJECTS.includes(article.subject)
 		: article.view === 'G14' ? WORLD_TOPICS.includes(article.topic)
 		: article.view === 'C01' && QUESTION_TOPICS.includes(article.topic);
 	if (!placed) problems.add('unknown_place');
