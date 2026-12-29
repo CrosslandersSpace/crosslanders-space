@@ -197,6 +197,8 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 			for (const domain of ['Page', 'Network', 'Log', 'Runtime']) await own(`${domain}.enable`);
 			await own('Runtime.addBinding', { name: 'reportWait' });
 			await own('Page.addScriptToEvaluateOnNewDocument', { source: REPORT_WAITS });
+			// Chrome measures the line, and on a full machine calls it 3g; the site does less by itself then.
+			await own('Page.addScriptToEvaluateOnNewDocument', { source: `globalThis.NetworkInformation && Object.defineProperty(NetworkInformation.prototype, 'effectiveType', { get: () => '4g' })` });
 			await own('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'worker' }] });
 			await own('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: 1, mobile: false });
 			if (!script) await own('Emulation.setScriptExecutionDisabled', { value: true });
