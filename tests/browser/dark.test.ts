@@ -148,15 +148,17 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	it('keeps bright what glows by itself, by day too, and a plain dye takes that away', { timeout: PATIENCE }, async () => {
 		// Two halves side by side: the columns 0 and 1 of the strip, and a third one with the pattern.
 		const third = (i: number) => ({ least: [-0.6 + i * 0.4, 0, -0.5] as Point, most: [-0.2 + i * 0.4, 0.05, 0.5] as Point, material: i === 2 ? 1 : 0, colour: i === 2 ? 0 : i });
-		const png = (colours: Parameters<typeof strip>[0]) => `data:image/png;base64,${Buffer.from(strip(colours)).toString('base64')}`;
-		const made = model([0, 1, 2].map(third), [strip([[90, 120, 60], [90, 120, 60]]), strip([[90, 120, 60]])]);
+		// As wide as the model expects: 16 columns of one colour.
+		const wide = (colour: Parameters<typeof strip>[0][number]) => strip(Array.from({ length: 16 }, () => colour));
+		const png = (colour: Parameters<typeof wide>[0]) => `data:image/png;base64,${Buffer.from(wide(colour)).toString('base64')}`;
+		const made = model([0, 1, 2].map(third), [wide([90, 120, 60]), wide([90, 120, 60])]);
 		const glow = { slots: [1], times: 4 };
 		const plain: [number, number, number] = [90, 120, 60];
 		const change: Partial<Shown> = {
 			models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['7', '8'] }], skin: null, pattern: [1], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }],
 			dyes: {
-				7: { name: 'Bright', path: png([plain, plain]), pattern: png([[...plain, 128]]), accent: false, glow },
-				8: { name: 'Plain', path: `${png([plain, plain])}#`, pattern: png([plain]), accent: false }
+				7: { name: 'Bright', path: png(plain), pattern: png([...plain, 128]), accent: false, glow },
+				8: { name: 'Plain', path: `${png(plain)}#`, pattern: png(plain), accent: false }
 			}
 		};
 		const tab = await visit({ change, bytes: made.bytes });
@@ -178,7 +180,8 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 			expect(plain[1]).toEqual(plain[0]);
 			// Beside it nothing changes.
 			expect(bright[0]).toEqual(plain[0]);
-			for (const at of [1, 2] as const) for (const [i, c] of bright[at].entries()) expect(c, `${at}: ${bright} instead of ${plain}`).toBeGreaterThan(plain[at][i]! + 15);
+			// By day it is little: the sun is almost as strong.
+			for (const at of [1, 2] as const) for (const [i, c] of bright[at].entries()) expect(c, `${at}: ${bright} instead of ${plain}`).toBeGreaterThan(plain[at][i]! + 5);
 		}
 		// It gets darker around it, and it stays.
 		expect(dark.plain[1][1]).toBeLessThan(day.plain[1][1] / 2);

@@ -123,8 +123,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const on = eye(picture, most.map((n, i) => (n + least[i]!) / 2) as [number, number, number], Math.hypot(...most.map((n, i) => n - least[i]!)) / 2, held === 'ceiling' ? START_BELOW : START);
 		const isBlue = (x: number, y: number) => {
 			const [r, g, b] = rgb(picture, x, y);
-			// Behind the thing a line is faint: the red of the thing has more blue there than its own fifth.
-			return (b > r + 25 && b > g + 8) || (r > 1.5 * g && b > 0.35 * r);
+			// Behind the thing a line is faint: the red of the thing, which has no blue of its own in this light, has some there.
+			return (b > r + 25 && b > g + 8) || (r > 1.5 * g && b > 25);
 		};
 		// At three places of each line there is blue within a point and a half.
 		for (const [from, to] of lines)
@@ -149,16 +149,13 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const back = backOf(held, box);
 		const middle = box[0].map((n, i) => (n + box[1][i]!) / 2) as [number, number, number];
 		const on = eye(picture, middle, Math.hypot(...box[0].map((n, i) => box[1][i]! - n)) / 2, held === 'ceiling' ? START_BELOW : START);
-		// Beside the thing, on what would be its wall or its ceiling.
-		const behind = back ?? backOf('wall', box)!;
-		const place = [...behind.middle] as [number, number, number];
-		place[0] += behind.size[0] * 0.38;
-		place[held === 'ceiling' ? 2 : 1] += behind.size[1] * 0.38;
-		const [x, y] = on(...place).map(Math.floor) as [number, number];
-		const [r, , b] = rgb(picture, x, y);
-		const page = rgb(picture, 3, 3);
-		const differs = Math.max(...rgb(picture, x, y).map((n, i) => Math.abs(n - page[i]!)));
-		expect([held, r! > b! + 8 && differs > 12]).toEqual([held, back !== null]);
+		// Close to the left of the thing, on its wall or its ceiling, or beside its front where it has none.
+		const behind = back?.middle ?? [0, 0, box[1][2]];
+		const [x, y] = on(box[0][0] - 0.03, held === 'ceiling' ? behind[1] : middle[1], held === 'ceiling' ? middle[2] : behind[2]).map(Math.floor) as [number, number];
+		const [here, bare] = [rgb(picture, x, y), rgb(picture, 6, picture.height - 7)];
+		expect(x).toBeGreaterThan(0);
+		// A wall is in the sun, a ceiling seen from below is not.
+		expect([held, Math.max(...here.map((n, i) => Math.abs(n - bare[i]!))) > 12], `${here} beside ${bare}`).toEqual([held, back !== null]);
 		expect(await tab.run(`${PLACE}.dataset.look`)).toContain(held === 'ceiling' ? '~30,-18,1' : '~30,18,1');
 		expect(tab.complaints).toEqual([]);
 		await tab.close();

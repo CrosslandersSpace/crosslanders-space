@@ -459,7 +459,22 @@
 			margin-inline-end: 0.5rem;
 		}
 	}
-	/* On the smallest phone the title, three buttons and the steps have to share very little. */
+	/* On a phone the moon says it, below the others; the word is still there for who does not see it. */
+	@media (max-width: 30rem) {
+		.tools [data-part='dark'] {
+			position: absolute;
+			inset: calc(100% + 0.5rem) 0 auto auto;
+		}
+		.tools .word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
+	/* On the smallest phone the title, four buttons and the steps have to share very little. */
 	@media (max-width: 24rem) {
 		h1 {
 			margin-inline-start: 0.5rem;

@@ -130,8 +130,9 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 			if (new URL(answer.url || location).pathname !== '/en/models' && !String(asked[0].url ?? asked[0]).endsWith('/en/models')) return answer;
 			return new Response(JSON.stringify({ ...(await answer.json()), dyes: { 7: { path: '${path}', pattern: null, accent: false, glow: { slots: [0], times: 4 } }, 8: { path: '${path}#', pattern: null, accent: false } } }));
 		}; })()`;
+		// 2 is what lies on the trunk.
 		const seen = async (dye: string) => {
-			const tab = await visit({ hash: `#look=1.0:item.${dye}~20,4,0.94~stand`, scripts: [DYES] });
+			const tab = await visit({ hash: `#look=2.0:item.${dye}~20,4,0.94~stand`, scripts: [DYES] });
 			await tab.until(`'shown' in ${canvas}.dataset`);
 			const chest = async () => brightest(await look(tab, canvas), [0.47, 0.53], [0.4, 0.45]);
 			const day = await chest();

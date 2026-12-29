@@ -61,7 +61,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const inView = new Box3();
 	const marks = openMarks();
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
-	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xcfc4b0, metalness: 0 })));
+	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
 	let arrangement: Arrangement = { held: null, cells: null, beside: null };
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
