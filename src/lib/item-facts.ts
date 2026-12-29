@@ -3,7 +3,7 @@ import { LISTED_BY_CLIENT, linkSureness, NAMES_NOTHING, type ItemLink, type Link
 import { hasNameGap } from './contracts/name-gap.ts';
 import type { SeenFact, SeenWhat } from './contracts/seen.ts';
 import type { ClaimState, Gained, ItemSystems, Surface, Way } from './contracts/systems.ts';
-import type { Acquisition, AcquisitionMethod, Holder, ItemKind, LabelRef, Preference, Quantity, Slot, Target, WithheldTexts } from './contracts/web.ts';
+import type { Acquisition, AcquisitionMethod, Holder, ItemKind, LabelRef, Preference, Quantity, Slot, Target, WebItem, WithheldTexts } from './contracts/web.ts';
 import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
@@ -50,6 +50,10 @@ export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | '
  * the files have it.
  */
 export const isStandIn = ({ anyShop, noShopOfKind }: Pick<Acquisition, 'anyShop' | 'noShopOfKind'>, kind: ItemKind | null | undefined): boolean => anyShop === true && (kind === 'quest' || noShopOfKind === true);
+/** By these a thing can be had, for the filters and the lists: no price that nobody asks, and none that buys only its recipe. */
+export const methodsOf = ({ acquisition, kind }: Pick<WebItem, 'acquisition' | 'kind'>): Acquisition['method'][] => [
+	...new Set(acquisition.filter((a) => a.gives !== 'recipe' && !isStandIn(a, kind)).map((a) => a.method))
+];
 /** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
 export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
 	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()

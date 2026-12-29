@@ -3,6 +3,7 @@ import { conceal } from '../../contracts/conceal.ts';
 import { referencesOf, type ReferenceRow } from '../../contracts/references.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import { isQuestLink } from '../../contracts/quest-relations.ts';
+import { methodsOf } from '../../item-facts.ts';
 import type { ItemSystems } from '../../contracts/systems.ts';
 import type {
 	EntityRef,
@@ -43,7 +44,7 @@ export function resultFactsOf(e: WebEntity): Omit<ResultFacts, 'ref'> {
 	return {
 		kind: item?.kind ?? null,
 		categories: (item?.classification ?? []).map((c) => c.label).filter((l) => l.state === 'resolved'),
-		methods: [...new Set((item?.acquisition ?? []).map((a) => a.method))],
+		methods: item ? methodsOf(item) : [],
 		quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
 	};
 }
@@ -176,7 +177,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const classes = (item?.classification ?? []).flatMap(({ kind, label }) => ('label' in label ? [{ kind, label: label.label }] : []));
 				return [{ id: e.id, classes, emote: item?.systems?.emote !== undefined }];
 			}),
-		itemMethods: async () => published.entities.flatMap((e) => (e.type === 'item' ? [{ id: e.id, methods: e.acquisition.map((a) => a.method) }] : [])),
+		itemMethods: async () => published.entities.flatMap((e) => (e.type === 'item' ? [{ id: e.id, methods: methodsOf(e) }] : [])),
 		allNames: async (type, locale) =>
 			[...textsBy.keys()].flatMap((key) => indexOf(locale).textsOf(key)!).flatMap(({ ref, text, fallback, ...t }) => (ref.type === type && t.field === 'name' && t.part === null ? [{ id: ref.id, text, fallback }] : [])),
 		count: async (type) => published.entities.filter((e) => e.type === type).length,

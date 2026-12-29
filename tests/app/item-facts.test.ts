@@ -8,10 +8,11 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageContent } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { tileRowsIn, tilesOf } from '../../src/lib/server/read-model/tiles.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { disagreement, joined, recordOf, unsaid } from '../fixtures/item-facts.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { elements, tabOf, textOf, type Element } from '../fixtures/html.ts';
 import { changed, longReader, openPage } from '../fixtures/pages.ts';
 
 const isInDetails = (e: Element | null): boolean => e !== null && (e.attributes['data-tab-body'] === 'about' || isInDetails(e.parent));
@@ -186,15 +187,18 @@ it('says no price that no shop is known to ask, above or below, and among the do
 			listed: elements(body, 'h3').some((e) => e.attributes.id === 'get-buy'),
 			doubt: textOf(body).includes(m.item.standIn),
 			agrees: disagreement(facts, body, kind, m),
+			filter: (await createMemorySource(copy).search.find({ text: '', types: ['item'], categories: [], method: 'buy', locale: 'en', offset: 0, limit: 50 })).hits.some((h) => h.ref.id === '2'),
+			unknownShop: textOf(tabOf(body, 'get') ?? body).includes(m.item.shopOpen),
 			left: factOf(facts, 'other') !== undefined
 		};
 	};
-	const nowhere = { foot: false, card: false, tile: 0, page: false, listed: false, doubt: true, agrees: null, left: false };
+	const nowhere = { foot: false, card: false, tile: 0, page: false, listed: false, doubt: true, agrees: null, filter: false, unknownShop: false, left: false };
 	expect(await see('quest', 0)).toEqual(nowhere);
 	expect(await see('clothes', 0, { noShopOfKind: true })).toEqual(nowhere);
-	const bought = { foot: true, card: true, tile: 1, page: true, listed: true, agrees: null, left: false };
+	const bought = { foot: true, card: true, tile: 1, page: true, listed: true, agrees: null, filter: true, unknownShop: false, left: false };
 	expect(await see('quest', 1)).toEqual({ ...bought, doubt: true });
-	expect(await see('clothes', 0)).toEqual({ ...bought, doubt: false });
+	// Things of its kind are sold, and nobody knows where this one is.
+	expect(await see('clothes', 0)).toEqual({ ...bought, unknownShop: true, doubt: false });
 });
 it.each([
 	[['Common', 'Uncommon', 'Rare', 'Epic', 'Large'], ['Common – Epic', 'Large']],
