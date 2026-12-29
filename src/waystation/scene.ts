@@ -1,11 +1,10 @@
 import {
 	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
 	Float32BufferAttribute, Fog, FrontSide, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
-	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
+	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
 	Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { Flame } from '../lib/contracts/assets.ts';
 import type { Pack } from '../lib/waystation/pack.ts';
 import { heightIn, HOST, inGarden, LAID, pathsIn, type Placed, type PlanId, PLANS, type Resident, standing } from '../lib/waystation/garden.ts';
@@ -240,7 +239,12 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	scene.add(train, clouds, fire);
 	things.push({ x: 0, z: 0, wide: sizeOf('bonfire') * hearth.scale, show: (isSeen) => void (fire.visible = isSeen) });
 	const burning = await makeFire(models);
-	if (burning) fire.add(burning.things);
+	// The light is not part of what can be hidden: with another number of lights every program is made anew.
+	if (burning) {
+		fire.add(burning.things);
+		burning.light.position.add(fire.position);
+		scene.add(burning.light);
+	}
 	await Promise.all([
 		place({ model: 'bonfire', x: 0, z: 0, y: 0 }, fire),
 		...[...Map.groupBy(standing(plan), (p) => `${p.model} ${p.tint ?? ''}`)].map(async ([, all]) => {
@@ -374,7 +378,11 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	const drawn = new WebGLRenderTarget(4, 4, { ...colours, samples: 4, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
 	/** What stands still, as it was drawn last, with its distances. */
 	const kept = new WebGLRenderTarget(4, 4, { ...colours, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
-	const again = (from: WebGLRenderTarget) => new FullScreenQuad(new ShaderMaterial({ depthFunc: AlwaysDepth, uniforms: { picture: { value: from.texture }, depth: { value: from.depthTexture } }, vertexShader: COPY, fragmentShader: AGAIN }));
+	const flat = new OrthographicCamera();
+	const whole = new PlaneGeometry(2, 2);
+	/** Fills the picture. */
+	const pass = (material: ShaderMaterial) => Object.assign(new Mesh(whole, material), { frustumCulled: false });
+	const again = (from: WebGLRenderTarget) => pass(new ShaderMaterial({ depthFunc: AlwaysDepth, uniforms: { picture: { value: from.texture }, depth: { value: from.depthTexture } }, vertexShader: COPY, fragmentShader: AGAIN }));
 	const [keep, bring] = [again(drawn), again(kept)];
 	/** From where `kept` was drawn, and whether something has changed there since. */
 	const keptFrom = { stand: new Matrix4(), lens: new Matrix4(), isStale: true };
@@ -390,7 +398,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		vertexShader: COPY,
 		fragmentShader: LINES
 	});
-	const sheet = new FullScreenQuad(lines);
+	const sheet = pass(lines);
 
 	return {
 		camera,
@@ -518,9 +526,14 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 				shadows.add(one);
 			}
 			renderer.setRenderTarget(drawn);
-			const [all, more] = [renderer.compileAsync(scene, camera), renderer.compileAsync(shadows, camera, scene)];
+			const all = [renderer.compileAsync(scene, camera), renderer.compileAsync(keep, flat), renderer.compileAsync(bring, flat)];
+			// Shadows know no fog.
+			const { fog } = scene;
+			scene.fog = null;
+			all.push(renderer.compileAsync(shadows, camera, scene));
+			scene.fog = fog;
 			renderer.setRenderTarget(null);
-			await Promise.all([all, more, renderer.compileAsync(new Mesh(new PlaneGeometry(), lines), camera)]);
+			await Promise.all([...all, renderer.compileAsync(sheet, flat)]);
 		},
 		/** Ends when everything asked for until now is drawn. The page goes on meanwhile. */
 		async finished(): Promise<void> {
@@ -554,17 +567,17 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 				if (keptFrom.isStale) {
 					render(0);
 					renderer.setRenderTarget(kept);
-					keep.render(renderer);
+					renderer.render(keep, flat);
 					renderer.setRenderTarget(drawn);
 					keptFrom.isStale = false;
-				} else bring.render(renderer);
+				} else renderer.render(bring, flat);
 				// The rest is drawn over it, as near and far as it is.
 				renderer.autoClear = false;
 				render(MOVING);
 				renderer.autoClear = true;
 			}
 			renderer.setRenderTarget(null);
-			sheet.render(renderer);
+			renderer.render(sheet, flat);
 			return calls;
 		},
 		close(): void {
@@ -573,8 +586,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 				(geometry as BufferGeometry).dispose();
 				for (const one of [material].flat()) one.dispose();
 			}
-			for (const one of [drawn, kept, keep, bring]) one.dispose();
-			sheet.dispose();
+			for (const one of [drawn, kept, whole, keep.material, bring.material, lines]) one.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();
 		}
@@ -614,7 +626,7 @@ async function makeFire(models: Pack) {
 	sparks.frustumCulled = false;
 	const light = new PointLight('#ff9a3c', 9, 8, 1);
 	light.position.set(0, 2.2, 0);
-	things.add(sparks, light);
+	things.add(sparks);
 	return {
 		things,
 		light,
@@ -627,27 +639,35 @@ async function makeFire(models: Pack) {
 	};
 }
 
+/** Metres from an edge, beyond which nothing depends on it. */
+const SEEN = 2.2;
 type Ground = ReturnType<typeof groundOf>;
 /** What the ground is at each point: how high, and how far it is to what is paved and to a flower bed. */
 function groundOf(plan: PlanId) {
 	const height = heightIn(plan);
-	const paths = pathsIn(plan);
+	const paths = pathsIn(plan).map((path) => {
+		const [xs, zs] = [path.map(([x]) => x), path.map(([, z]) => z)];
+		return { path, left: Math.min(...xs), right: Math.max(...xs), back: Math.min(...zs), front: Math.max(...zs) };
+	});
 	const { round } = PLANS[plan].fire;
 	const beds = (Object.keys(LAID) as PlaceId[]).flatMap((id) => LAID[id].beds.map(([x, z, wide, deep, ...colours]) => {
 		const { x: a, z: b, turn } = inGarden(plan, id, { x, z });
 		const { size } = PLANS[plan].places[id];
 		return { x: a, z: b, c: Math.cos((turn * Math.PI) / 180), s: Math.sin((turn * Math.PI) / 180), wide: wide * size, deep: deep * size, colours };
 	}));
-	/** Metres to the edge of what is paved, negative on it. */
+	/** Metres to the edge of what is paved, negative on it. Beyond `SEEN` only that it is far. */
 	const toWay = (x: number, z: number) => {
 		let least = Math.hypot(x, z) - round;
-		for (const path of paths)
+		for (const { path, left, right, back, front } of paths) {
+			// A path that lies further away than the nearest edge cannot be nearer.
+			if (Math.hypot(Math.max(left - x, 0, x - right), Math.max(back - z, 0, z - front)) - 0.78 > Math.min(least, SEEN)) continue;
 			for (let i = 1; i < path.length; i++) {
 				const [[ax, az], [bx, bz]] = [path[i - 1]!, path[i]!];
 				const [dx, dz] = [bx - ax, bz - az];
 				const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
 				least = Math.min(least, Math.hypot(x - ax - dx * t, z - az - dz * t) - 0.78);
 			}
+		}
 		return least;
 	};
 	/** Metres to the edge of the nearest bed, roughly. */
@@ -687,7 +707,7 @@ function makeGround(plan: PlanId, { height, toWay, toBed, round, box }: Ground):
 	geometry.setIndex(faces);
 	geometry.computeVertexNormals();
 	// The distances, once for all points: the shader only looks them up.
-	const [across, down] = [Math.round(box.wide * 5), Math.round(box.deep * 5)];
+	const [across, down] = [Math.round(box.wide * 4), Math.round(box.deep * 4)];
 	const away = new Uint8Array(across * down * 4);
 	for (let i = 0; i < down; i++)
 		for (let j = 0; j < across; j++) {

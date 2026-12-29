@@ -5,7 +5,7 @@ export const fashionEn = {
 	/** Without a script. */
 	off: 'Putting outfits together needs JavaScript. All clothes are in the item catalog too.',
 	search: 'Clothes in the item catalog',
-	open: 'Show the figure in 3D (about 1 MB)',
+	open: 'See it in 3D',
 	loading: 'Loading…',
 	failed: 'The clothes cannot be loaded right now. Please try again later.',
 	noFigure: 'The figure cannot be loaded right now. You can go on choosing with pictures.',
@@ -62,7 +62,7 @@ export const fashionJa: FashionMessages = {
 	enter: '人物に着せて組み合わせる',
 	off: '組み合わせを試すにはJavaScriptが必要です。衣装はアイテム図鑑でも見られます。',
 	search: 'アイテム図鑑で衣装を見る',
-	open: '人物を3Dで表示する（約1 MB）',
+	open: '3Dで見る',
 	loading: '読み込んでいます…',
 	failed: '衣装を読み込めませんでした。時間をおいてもう一度お試しください。',
 	noFigure: '人物を読み込めませんでした。画像だけで選び続けられます。',

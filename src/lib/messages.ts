@@ -18,6 +18,7 @@ import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
 import { peopleEn, peopleJa } from './messages-people.ts';
 import { dialogueEn, dialogueJa } from './messages-dialogue.ts';
+import { siteEn, siteJa } from './messages-about.ts';
 import { rightsEn, rightsJa } from './messages-rights.ts';
 import { recordsEn, recordsJa } from './messages-records.ts';
 import { periodsEn, periodsJa } from './messages-periods.ts';
@@ -37,6 +38,7 @@ const en = {
 		places: 'Places of the Waystation',
 		menu: 'All pages',
 		menuShort: 'Menu',
+		still: 'Without 3D',
 		back: 'Back to the plaza',
 		own: 'Written for this site from the texts of the game',
 		others: 'Other questions'
@@ -80,6 +82,7 @@ const en = {
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
+	aboutSite: siteEn,
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	listed: listedEn,
@@ -443,6 +446,7 @@ const ja: Messages = {
 		places: 'ウェイステーションの行き先',
 		menu: 'すべてのページ',
 		menuShort: 'メニュー',
+		still: '3Dを使わない',
 		back: '広場にもどる',
 		own: 'ゲームの文章をもとにした、このサイトの解説',
 		others: 'ほかの質問'
@@ -482,6 +486,7 @@ const ja: Messages = {
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
+	aboutSite: siteJa,
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	listed: listedJa,

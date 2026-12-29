@@ -3,13 +3,17 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
+/** What lies over the picture is no part of it. */
+const SIGNS = `document.querySelector('[data-model] .window .steps')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab): Promise<Picture> => {
 	await tab.until(`'still' in ${CANVAS}.dataset`);
 	const clip = await tab.run<object>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${CANVAS}.getBoundingClientRect()))`);
+	await tab.run(`void ${SIGNS}.style.setProperty('visibility', 'hidden')`);
 	await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 	const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
+	await tab.run(`void ${SIGNS}.style.removeProperty('visibility')`);
 	const { width, height, points } = await tab.run<{ width: number; height: number; points: string }>(`(async () => {
 		const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data as string}'), (c) => c.charCodeAt(0))]));
 		const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');

@@ -1,3 +1,5 @@
+import { tell as tellLine } from './told.ts';
+
 /** Loads the viewer the first time and tells it to open this place. It is far larger than all else, so it comes only when somebody asks. */
 export function openViewer(place: HTMLElement, detail: unknown = null): void {
 	const tell = () => place.dispatchEvent(new CustomEvent('model-open', { detail }));
@@ -9,7 +11,7 @@ export function openViewer(place: HTMLElement, detail: unknown = null): void {
 	script.addEventListener('error', () => {
 		script.remove();
 		place.querySelector<HTMLButtonElement>('[data-part="open"]')!.disabled = false;
-		place.querySelector('[data-part="status"]')!.textContent = place.dataset.failed!;
+		tellLine(place.querySelector<HTMLElement>('[data-part="status"]')!, place.dataset.failed);
 	});
 	script.src = place.dataset.viewer!;
 	document.head.append(script);

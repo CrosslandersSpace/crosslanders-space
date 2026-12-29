@@ -37,7 +37,8 @@ function near(plan: PlanId, id: PlaceId): Framing {
 	const isMenu = MENU.includes(id);
 	const high = NEAR * PLANS[plan].places[id].size;
 	const turn = ((PLANS[plan].places[id].turn + (isMenu ? 14 : 4)) * Math.PI) / 180;
-	const from: Point = [Math.sin(turn), 0.16, Math.cos(turn)];
+	// As in a talk of the game: as high as the eyes. Under a large hat a little lower, or it would hide them.
+	const from: Point = [Math.sin(turn), id === 'fashion' ? 0 : id === 'records' ? 0.3 : 0.08, Math.cos(turn)];
 	const share = plan === 'high' ? EYES.high[isMenu ? 'menu' : 'talk'] : EYES.wide;
 	const aside = plan === 'wide' && isMenu ? 0.12 * high * SHAPE.wide : 0;
 	const y = heightIn(plan)(spot.x, spot.z) + eyes * PLANS[plan].places[id].size;

@@ -32,13 +32,11 @@ const show = (long: number) => {
 		else link.removeAttribute('aria-current');
 	}
 	wish({ is: 'fly', to: opened(), long });
+	if (opened() !== 'home') complete();
 };
-addEventListener('hashchange', () => show(LONG));
-addEventListener('popstate', () => show(LONG));
 addEventListener('keydown', (event) => {
 	if (event.key === 'Escape' && !event.defaultPrevented && opened() !== 'home') location.hash = 'island';
 });
-show(0);
 
 type Line = { saveData?: boolean; effectiveType?: string };
 const { connection } = navigator as Navigator & { connection?: Line };
@@ -73,6 +71,16 @@ let looking = 0;
 const watch = () => wish({ is: 'seen', seen: isSeen() });
 document.addEventListener('visibilitychange', watch);
 
+/** What only a zoom shows is loaded when somebody is about to go near. */
+let isAlive = false;
+let isComplete = false;
+const complete = () => {
+	if (!isAlive || isComplete || !detail) return;
+	isComplete = true;
+	wish({ is: 'complete', file: new URL(detail, location.href).href });
+};
+for (const about of ['pointerover', 'focusin'] as const) frame.addEventListener(about, ({ target }) => target instanceof Element && target.closest('[data-sign]') && complete());
+
 /** Gives back the memory of the graphics card. The picture is there again. */
 function close(): void {
 	delete place.dataset.alive;
@@ -80,6 +88,7 @@ function close(): void {
 	clearInterval(looking);
 	world?.terminate();
 	world = null;
+	isAlive = isComplete = false;
 }
 function begin(): void {
 	if (world || isOff || !scenery || !script || !goodEnough()) return;
@@ -93,7 +102,8 @@ function begin(): void {
 		if (world !== mine) return;
 		if (data === 'over') return close();
 		place.dataset.alive = '';
-		if (detail) wish({ is: 'complete', file: new URL(detail, location.href).href });
+		isAlive = true;
+		if (opened() !== 'home') complete();
 		looking = window.setInterval(watch, LOOK);
 	};
 	const thread = canvas.transferControlToOffscreen();
@@ -102,6 +112,9 @@ function begin(): void {
 	sized.observe(frame);
 }
 const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2000 }) : setTimeout(begin, 200));
+addEventListener('hashchange', () => show(LONG));
+addEventListener('popstate', () => show(LONG));
+show(0);
 if (document.readyState === 'complete') idle();
 else addEventListener('load', idle, { once: true });
 // The page may be kept for the way back, and the scene is not.

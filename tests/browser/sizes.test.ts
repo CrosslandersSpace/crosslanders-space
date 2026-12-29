@@ -17,7 +17,6 @@ const m = MESSAGES.en.models;
 const PLACE = `document.querySelector('[data-model]')`;
 const CANVAS = `${PLACE}.querySelector('canvas')`;
 const part = (name: string) => `${PLACE}.querySelector('[data-part="${name}"]')`;
-const size = (name: string) => `${PLACE}.querySelector('[data-size="${name}"]')`;
 const RED = [200, 40, 40] as const;
 
 describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', () => {
@@ -47,7 +46,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 						const answer = await real(asked, ...more);
 						return path === '/en/models/2' ? new Response(JSON.stringify({ ...(await answer.json()), ...${JSON.stringify(change)} })) : answer;
 					};
-					${cells ? `document.addEventListener('DOMContentLoaded', () => { ${part('cells')}.hidden = false; });` : ''}
+					${cells ? `document.addEventListener('DOMContentLoaded', () => { ${part('cells')}.hidden = false; ${part('cells')}.ariaPressed = 'true'; });` : ''}
 				})()`
 			});
 		}
@@ -67,18 +66,18 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	};
 	const panel = (tall: number): Box => [[-0.15, 0, -0.01], [0.15, tall, 0.01]];
 
-	it('loads the figure only when sizes are compared, and says so before', { timeout: PATIENCE }, async () => {
+	it('loads the figure only when sizes are compared', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
-		expect(await tab.run(`${size('same')}.textContent`)).toMatch(/figure \(about .+B\)/);
+		expect(await tab.run(`${part('same')}.textContent`)).toBe(MESSAGES.en.models.same);
 		await open(tab);
 		const files = () => tab.sent.filter((r) => /\.glb$/.test(r.url)).length;
 		const before = files();
 		expect(before).toBe(1);
-		await click(tab, size('same'));
+		await click(tab, part('same'));
 		expect(files()).toBeGreaterThan(before + 2);
-		expect(await tab.run(`[${size('same')}.ariaPressed, ${size('near')}.ariaPressed, ${part('same-note')}.hidden]`)).toEqual(['true', 'false', false]);
+		expect(await tab.run(`[${part('same')}.ariaPressed, ${part('same-note')}.hidden, ${part('same-note')}.checkVisibility()]`)).toEqual(['true', false, false]);
 		// It is seen which one is pressed.
-		expect(await tab.run(`[${size('same')}, ${size('near')}].map((b) => getComputedStyle(b).boxShadow === 'none')`)).toEqual([false, true]);
+		expect(await tab.run(`getComputedStyle(${part('same')}).boxShadow`)).not.toBe('none');
 		// Turning, zooming and going back work as always.
 		const start = await tab.run(`${PLACE}.dataset.look`);
 		await click(tab, `${PLACE}.querySelector('[data-step=nearer]')`);
@@ -86,6 +85,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(await tab.run(`${PLACE}.dataset.look`)).not.toBe(start);
 		await click(tab, `${PLACE}.querySelector('[data-step=reset]')`);
 		expect(await tab.run(`${PLACE}.dataset.look`)).toBe(start);
+		await click(tab, part('same'));
+		expect(await tab.run(`[${part('same')}.ariaPressed, getComputedStyle(${part('same')}).boxShadow]`)).toEqual(['false', 'none']);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
@@ -96,7 +97,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 			const tab = await visit({ box: panel(tall) });
 			await open(tab);
 			near.push(heightOfRed(await look(tab)));
-			await click(tab, size('same'));
+			await click(tab, part('same'));
 			const picture = await look(tab);
 			// The middle lies halfway to the figure. That moves both alike.
 			const [x, z] = besideAt(panel(tall), START.turn);
@@ -157,9 +158,15 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const tab = await visit();
 		await open(tab);
 		const words = await tab.run<string>(`${part('stage')}.innerText`);
-		expect(words).toContain(m.cells(3, 0, 2));
-		expect(words).toContain(m.noGrid);
-		expect(words).toContain(MESSAGES.en.systems.state.candidate);
+		// Only with the cells in the picture this stands under it.
+		expect(words).not.toContain(m.cells(3, 0, 2).slice(1));
+		// Why, and how certain it is, stands behind the question mark.
+		expect(words).not.toContain(m.noGrid);
+		await click(tab, `${PLACE}.querySelector('.about')`, `document.getElementById('model-about').matches(':popover-open')`);
+		const about = await tab.run<string>(`${part('stage')}.innerText`);
+		expect(about).toContain(m.likely(m.cells(3, 0, 2)));
+		expect(about).toContain(m.noGrid);
+		expect(about).toContain(MESSAGES.en.systems.state.candidate);
 		expect(await tab.run(`${part('cells')}.checkVisibility()`)).toBe(false);
 		await tab.close();
 	});
@@ -167,7 +174,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	it('fits on 320 px with everything open', { timeout: PATIENCE }, async () => {
 		const tab = await visit({ box: panel(1), held: 'ground', cells: { width: 2, depth: 1, height: 2 }, width: 320 });
 		await open(tab);
-		await click(tab, size('same'));
+		await click(tab, part('same'));
 		await tab.run(`document.querySelectorAll('details').forEach((d) => (d.open = d.closest('header') === null))`);
 		expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
 		expect(await tab.run(`[...${PLACE}.querySelectorAll('button')].filter((b) => b.checkVisibility() && b.getBoundingClientRect().height < 43.5).map((b) => b.textContent)`)).toEqual([]);

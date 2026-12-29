@@ -237,6 +237,10 @@ footer {
 	min-height: 2.75rem;
 	font-weight: 700;
 }
+.shell > header .menu [data-scene] {
+	justify-self: start;
+	order: 1;
+}
 .shell > header .menu nav:first-of-type {
 	grid-row: 2 / span 3;
 	grid-column: 1 / span 2;
