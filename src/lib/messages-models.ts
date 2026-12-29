@@ -14,7 +14,7 @@ export const modelsEn = {
 	/** For who does not see it. */
 	picture: (name: string) => `3D model: ${name}`,
 	/** A dye is shown on some thing. */
-	shownOn: (name: string) => `Shown on: ${name}`,
+	shownOn: (name: string) => `On: ${name}`,
 	how: 'Drag sideways to turn. Two fingers, or the wheel after a click on the picture, bring it closer. With the keyboard: arrow keys, + and −, 0 for the beginning.',
 	controls: 'View',
 	left: 'Turn left',
@@ -115,7 +115,7 @@ export const modelsJa: ModelMessages = {
 	failed: '3Dで表示できませんでした。もう一度ボタンを押してみてください。',
 	ready: '3Dで表示しました。',
 	picture: (name) => `3Dモデル: ${name}`,
-	shownOn: (name) => `${name}を染めた例`,
+	shownOn: (name) => `例：${name}`,
 	how: '横になぞると回ります。2本の指、または画像をクリックした後のホイールで拡大・縮小します。キーボードでは矢印キー、＋と−、0で最初の向きに戻ります。',
 	controls: '見え方',
 	left: '左へ回す',

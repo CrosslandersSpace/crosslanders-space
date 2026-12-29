@@ -22,7 +22,7 @@ import { withoutWithdrawn } from '../../contracts/conceal.ts';
 import { entityKey } from './lists.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
-import type { TileRows } from './tiles.ts';
+import { TILE_CLASSES, type TileRows } from './tiles.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
 import { STAND_IN, WAYS } from './store-ways.ts';
@@ -302,10 +302,11 @@ const QUEST_OUTLINE = `jsonb_build_object(
 const TILES = `jsonb_build_object(
 	'items', (
 		select ${array(
-			`jsonb_build_object('id', e.entity_id, 'dyed', ${TAKES_DYE},
+			`jsonb_build_object('id', e.entity_id, 'kind', e.payload -> 'kind', 'dyed', ${TAKES_DYE},
+				'dyeing', jsonb_path_query_array(e.payload, '$.systems.dye[*].dyeing.value ? (exists(@.accepts))'),
 				'classes', (
 					select ${array(`jsonb_build_object('kind', c.value -> 'kind', 'label', c.value -> 'label')`, 'c.n')}
-					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n) where c.value ->> 'kind' in ('rarity', 'series')
+					from jsonb_array_elements(e.payload -> 'classification') with ordinality c (value, n) where c.value ->> 'kind' in (${TILE_CLASSES.map((kind) => `'${kind}'`).join(', ')})
 				),
 				'buy', (
 					select ${array(

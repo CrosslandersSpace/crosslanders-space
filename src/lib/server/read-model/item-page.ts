@@ -13,7 +13,7 @@ import { readSongs, type SongsContent } from './songs.ts';
 import { readResults, RESULTS_PER_PAGE, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
 import type { PageSource } from './source.ts';
-import { tilesFrom, type ShopChoice, type Tile } from './tiles.ts';
+import { tilesFrom, type ShopChoice, type Tile, type Tiles } from './tiles.ts';
 
 export type CategoryChoice = { key: string; kind: Category['kind']; name: LabelRef };
 export type SearchContent = ResultPage & {
@@ -33,6 +33,10 @@ export type SearchContent = ResultPage & {
 	colours: { colour: Colour; total: number }[];
 	/** `#rrggbb` of the dyes in the results; likewise. */
 	shades: Record<string, string>;
+	/** What is of one part stands together, if no order is asked for. */
+	parted: boolean;
+	/** The headings between the results: from which of them on, and of what. None: the list has no parts. */
+	parts: { from: number; kind: ItemKind | null; name: LabelRef | null }[];
 	/** Of the results, by their numbers. */
 	tiles: Record<string, Tile>;
 	/** Items without a name, which come last; only counted while no condition is set. */
@@ -50,15 +54,16 @@ const noColours: ColoursOf = async () => new Map();
 const asksForColours = ({ kind, colour, order }: Conditions) => kind === 'dye' || colour !== undefined || order === 'colour';
 
 /** What is searched for: only by categories that there are. `query` null: the text is too long. */
-export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, colour, shop, order, tooLong }: Omit<ReadConditions, 'ignored'>, coloursOf = noColours) {
+export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, takes, colour, shop, order, tooLong }: Omit<ReadConditions, 'ignored'>, coloursOf = noColours) {
 	const known = await source.search.categories();
 	const kinds = await source.search.kinds();
 	const sides = await source.search.sides();
 	const dyes = await source.search.dyes();
-	const { shops } = tilesFrom(await source.tiles());
+	const { shops, takers } = tilesFrom(await source.tiles());
+	const taking = takes === undefined ? [] : takers(takes);
 	const colours = asksForColours({ text, categories, method, ...(kind && { kind }), ...(colour && { colour }), ...(order && { order }) }) ? await coloursOf() : new Map<string, string>();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(colour && [...colours.values()].some((shade) => familyOf(shade) === colour) && { colour }), ...(shop && shops.some(({ key }) => key === shop) && { shop }), ...(order && { order }) };
-	return { known, kinds, sides, dyes, shops, colours, conditions, query: tooLong ? null : { ...conditions, colours, types: ['item' as const] } };
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(takes && taking.length > 0 && { takes }), ...(colour && [...colours.values()].some((shade) => familyOf(shade) === colour) && { colour }), ...(shop && shops.some(({ key }) => key === shop) && { shop }), ...(order && { order }) };
+	return { known, kinds, sides, dyes, shops, colours, conditions, query: tooLong ? null : { ...conditions, colours, types: ['item' as const], ...(conditions.takes && { only: taking }) } };
 }
 
 /** What a tile says besides picture and name. */
@@ -67,11 +72,23 @@ export async function readTiles(source: PageSource, items: { ref: { id: string }
 	return Object.fromEntries(items.flatMap(({ ref: { id } }) => (of.has(id) ? [[id, of.get(id)!]] : [])));
 }
 
+/** One kind, one set or what takes one dye has parts, but not one part alone. */
+const isParted = ({ kind, categories, takes }: Pick<Conditions, 'kind' | 'categories' | 'takes'>) =>
+	(kind !== undefined || takes !== undefined || categories.some((c) => c.startsWith('series:'))) && !categories.some((c) => /^(clothing_part|decor_category|resource_family):/.test(c));
+
 /** Things that there are pictures of come first, unless a name, an order, a shop or a colour is asked for. undefined: as the search has them. */
 export const orderFor = (source: PageSource, query: Awaited<ReturnType<typeof itemQuery>>['query'], locale: Locale, pictures: AssetIndex['pictures'] | null) => {
 	if (!query || !pictures || query.text || query.order || query.shop || query.colour) return undefined;
-	return picturedFirst(source, query, locale, pictures);
+	return picturedFirst(source, query, locale, pictures, isParted(query));
 };
+
+/** Where another part begins on this leaf. Without a named part there is nothing to tell apart. */
+function partsIn(ids: string[], sorts: Tiles['sorts'], known: Category[]): SearchContent['parts'] {
+	const parts = ids.map((id) => sorts.get(id) ?? { kind: null, part: null });
+	const nameOf = (part: number | null): LabelRef | null => (part !== null && known.some((c) => c.label === part && !c.nameless) ? { state: 'resolved', label: part } : null);
+	const all = parts.flatMap(({ kind, part }, from) => (from > 0 && parts[from - 1]!.kind === kind && parts[from - 1]!.part === part ? [] : [{ from, kind, name: nameOf(part) }]));
+	return all.some((p) => p.name) ? all : [];
+}
 
 /** null: there is no such page of results. */
 export async function readItems(
@@ -91,7 +108,8 @@ export async function readItems(
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.colour && !conditions.shop;
+	const parts = orderFor(source, query, locale, pictures) && isParted(conditions) ? partsIn(found.results.map((r) => r.ref.id), tilesFrom(await source.tiles()).sorts, known) : [];
+	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.takes && !conditions.colour && !conditions.shop;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	const tiles = await readTiles(source, found.results);
 	const families = Map.groupBy(colours.values(), familyOf);
@@ -99,7 +117,7 @@ export async function readItems(
 		kind: 'search',
 		conditions,
 		tooLong,
-		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed || conditions.colour !== read.colour || conditions.shop !== read.shop,
+		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed || conditions.takes !== read.takes || conditions.colour !== read.colour || conditions.shop !== read.shop,
 		categories,
 		kinds,
 		sides,
@@ -107,12 +125,14 @@ export async function readItems(
 		shops,
 		colours: COLOURS.flatMap((colour) => (families.has(colour) ? { colour, total: families.get(colour)!.length } : [])),
 		shades: Object.fromEntries(found.results.flatMap(({ ref: { id } }) => (colours.has(id) ? [[id, colours.get(id)!]] : []))),
+		parted: isParted(conditions),
+		parts,
 		tiles,
 		...found,
 		unnamed: all ? all.total - all.named - all.notShown.length : 0,
 		notShown: all?.notShown.length ?? 0,
 		withheld: all?.withheld ?? 0,
-		texts: await textsOf(source, [found.results, categories, shops, tiles], [], locale)
+		texts: await textsOf(source, [found.results, categories, shops, parts, tiles, conditions.takes && { target: { state: 'resolved', ref: { type: 'item', id: conditions.takes } } }], [], locale)
 	};
 }
 
