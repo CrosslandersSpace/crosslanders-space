@@ -120,7 +120,8 @@ const gained = <T>(definition: Decoder<T>) => ({
 					list(
 						object({
 							relation: oneOf([...ACQUISITION_METHODS.map((m) => `acquire_${m}` as const), 'level_text_states_the_reward', 'gate_asks_for_the_level', 'level_opens', 'available_from_the_start']),
-							target_kind: oneOf([...VIA_KINDS, 'none']),
+							/** null: the way names nothing, as with what is there from the start. */
+							target_kind: nullable(oneOf(VIA_KINDS)),
 							target_id: nullable(id),
 							reference_state: nullable(referenceState),
 							quantity: nullable(count),

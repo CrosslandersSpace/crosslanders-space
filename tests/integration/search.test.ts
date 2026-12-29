@@ -14,13 +14,15 @@ import {
 	type WebProjection
 } from '../../src/lib/contracts/web.ts';
 import { notStated, SEARCH_TYPES } from '../../src/lib/search-address.ts';
-import { createNameSearch, type NameQuery } from '../../src/lib/server/read-model/search.ts';
+import { createNameSearch, type NameQuery, type NameSearch } from '../../src/lib/server/read-model/search.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { openPostgresSource } from '../../src/lib/server/read-model/postgres.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
+import { filesOf, openFiles } from '../../src/lib/test-site/files.ts';
+import type { SearchFile } from '../../src/lib/test-site/parts.ts';
 import { importPackage, type ImportReport } from '../../tools/importer/import.ts';
 import { approveRelease, loadRelease, publishRelease, readPointer, withdrawRelease } from '../../tools/importer/store.ts';
 import { as, emptyDatabase, openDatabase, visitor, type TestDatabase } from '../fixtures/database.ts';
@@ -191,12 +193,18 @@ const ALL: NameQuery = { types: SEARCH_TYPES, text: '', categories: [], method: 
 const openSearch = async () => (await openPostgresSource(async () => visitor(db))).search;
 
 describe('the search in the store', () => {
-	/** The same questions to both, on the same invented things. */
+	/** The same questions to the index, to the store and to the parts of the test site, on the same invented things. */
 	const compared = async () => {
 		const projection = invented(7, 160);
 		await publish(await load(projection, 'a'));
 		const memory = createNameSearch(projection);
 		const store = await openSearch();
+		// Few names, so that a pair is soon a common one here.
+		const { files, parts: cut } = filesOf(projection, [], undefined, 5);
+		expect((files.get('search') as SearchFile).common.length).toBeGreaterThan(10);
+		const site = openFiles(async (name) => files.get(name), async (number) => cut[number]!);
+		/** In the language of the page, as a reader searches. */
+		const inParts = <T>(locale: Locale, use: (search: NameSearch) => Promise<T>) => site.reader(locale).read((source) => use(source.search));
 		const next = numbers(11);
 		const names = projection.texts.filter((t) => t.field === 'name');
 		const parts = Array.from({ length: 25 }, () => {
@@ -216,19 +224,22 @@ describe('the search in the store', () => {
 			const expected = await memory.find(query);
 			seen.found += expected.hits.length;
 			expect(await store.find(query), JSON.stringify(query)).toEqual(expected);
+			expect(await inParts(query.locale, (search) => search.find(query)), `parts: ${JSON.stringify(query)}`).toEqual(expected);
 			const bare = { total: expected.total, hits: expected.hits.map(({ ref }) => ({ ref, match: null, twin: false })) };
 			if (query.locale === 'ja') for (const search of [memory, store]) expect(await search.find({ ...query, bare: true }), JSON.stringify(query)).toEqual(bare);
 			const near = await memory.near(query);
 			seen.suggested += near.length;
 			expect(await store.near(query), JSON.stringify(query)).toEqual(near);
+			expect(await inParts(query.locale, (search) => search.near(query)), `parts: ${JSON.stringify(query)}`).toEqual(near);
 		};
-		return { memory, store, next, texts, seen, same, categories: await store.categories() };
+		return { memory, store, inParts, next, texts, seen, same, categories: await store.categories() };
 	};
 	// The questions are divided so that each part has time enough on a busy computer.
 	const LANGUAGES = [LOCALES.slice(0, 4), LOCALES.slice(4, 8), LOCALES.slice(8)].map((locales) => ({ named: locales.join(', '), locales }));
 
 	it('has the categories, kinds, sides and dyes of the index in memory', async () => {
-		const { memory, store, categories } = await compared();
+		const { memory, store, inParts, categories } = await compared();
+		for (const what of ['categories', 'kinds', 'sides', 'dyes'] as const) expect(await inParts('ja', (search) => search[what]() as Promise<unknown>), what).toEqual(await memory[what]());
 		expect(categories).toEqual(await memory.categories());
 		expect(categories.map((c) => c.key)).toContain('series:set~星の組');
 		const kinds = await store.kinds();

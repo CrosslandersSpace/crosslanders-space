@@ -1,5 +1,5 @@
 /** Looks at a test site as readers get it, here or on the internet. It changes nothing there. */
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { openBrowser } from '../../tests/fixtures/browser.ts';
@@ -37,7 +37,12 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 	const worker = await readFile(join(files, 'sw.js'), 'utf8');
 	const data = [...new Set(worker.match(/\/_test\/data\/[\w-]+\.[0-9a-f]{16}\.json/g))];
 	expect(data.length > 0, 'the worker names no data');
-	for (const path of ['/sw.js', ...data]) {
+	const [folder = ''] = worker.match(/\/_test\/data\/parts\.[0-9a-f]{16}\//) ?? [];
+	const parts = folder === '' ? [] : (await readdir(join(files, folder))).sort();
+	expect(parts.length > 0, 'the worker names no parts of the names');
+	// Some of the many parts, spread over all of them.
+	const some = parts.filter((_, i) => i % Math.ceil(parts.length / 20) === 0).map((name) => folder + name);
+	for (const path of ['/sw.js', ...data, ...some]) {
 		const answer = await get(path, { headers: { 'cache-control': 'no-cache' } });
 		expect(answer.status === 200 && answer.text === (await readFile(join(files, path), 'utf8')), `${path} is not the one of this build`);
 		expect(/noindex/.test(answer.headers.get('x-robots-tag') ?? ''), `${path} may be listed by search engines`);
