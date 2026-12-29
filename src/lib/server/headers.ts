@@ -28,7 +28,7 @@ const OWN_RECORDS: Record<string, Record<string, string>> = {
 	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	G07: { 'script-src': "'self'" },
 	// The residents who answer. The next step comes without a new page, and it can be an item with its model: then these rules still hold.
-	...Object.fromEntries(['G01', 'G14', 'C01'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
+	...Object.fromEntries(['G01', 'G05', 'G14', 'C01'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
 };
 
 /**
