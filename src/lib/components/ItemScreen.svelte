@@ -75,8 +75,8 @@
 	const s = $derived(m.screen);
 	const items = viewById('I01V').path;
 	const query = $derived(searchQuery(list.conditions, list.paging.page, list.release));
-	/** The names on the list are texts of their own, and lead to the same list again. */
-	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query)));
+	/** The names on the list are texts of their own, and lead to the same list again: the whole one is named too, or that of the kind would take its place. */
+	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query || '?')));
 	const item = $derived(content?.entity ?? null);
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(

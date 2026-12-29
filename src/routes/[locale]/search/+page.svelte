@@ -33,7 +33,7 @@
 <svelte:head><title>{m.search.site}{part} – {m.site}</title><script type="module" src={screen}></script></svelte:head>
 
 {#snippet list()}<SearchGroups {content} pictures={data.pictures} faces={data.faces} {page} />{/snippet}
-<GameScreen form="menu">
+<GameScreen form="menu" wide>
 	<GamePane name="list" key={siteQuery(conditions) || 'all'} label={m.search.site}>
 		<h1 class="raw">{m.search.site}</h1>
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}

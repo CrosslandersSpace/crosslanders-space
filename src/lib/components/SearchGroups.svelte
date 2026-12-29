@@ -26,24 +26,28 @@
 	const groups = $derived(groupsOf(content).map(({ group, all }) => ({ group, all: all.map((r) => ({ r, picture: pictureOf(r), facts: r.twin ? twinsOf(r, all) : [] })) })));
 </script>
 
-{#each groups as { group, all } (group)}
-	<h3 id="found-{group}">{group === 'quest' || group === 'errand' ? m.search.types[group] : m.search.typeFilter[group]}</h3>
-	<ul class="results" aria-labelledby="found-{group}">
-		{#each all as { r, picture, facts } (r.ref.id)}
-			<li>
-				<span class="sign">{#if picture}<img class={{ face: group === 'character' }} src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{:else}<TypeSign of={group} kind={iconOf(r.kind, [])} />{/if}</span>
-				<div>
-					<TargetLink target={{ state: 'resolved', ref: r.ref }} {page} />
-					{#if r.twin}
-						{#each facts as words, i (i)}<p class="note">{#each words as word, j (j)}{#if j > 0}{m.search.between}{/if}<GameText {word} {page} />{/each}</p>{/each}
-						{#if r.quest?.giver}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
-					{/if}
-					{#if r.match}<div class="note as"><FoundAs match={r.match} {page} /></div>{/if}
-				</div>
-			</li>
-		{/each}
-	</ul>
-{/each}
+<div class="groups">
+	{#each groups as { group, all } (group)}
+		<section class={`few-${Math.min(all.length, 4)}`}>
+			<h3 id="found-{group}">{group === 'quest' || group === 'errand' ? m.search.types[group] : m.search.typeFilter[group]}</h3>
+			<ul class="results" aria-labelledby="found-{group}">
+				{#each all as { r, picture, facts } (r.ref.id)}
+					<li>
+						<span class="sign">{#if picture}<img class={{ face: group === 'character' }} src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{:else}<TypeSign of={group} kind={iconOf(r.kind, [])} />{/if}</span>
+						<div>
+							<TargetLink target={{ state: 'resolved', ref: r.ref }} {page} />
+							{#if r.twin}
+								{#each facts as words, i (i)}<p class="note">{#each words as word, j (j)}{#if j > 0}{m.search.between}{/if}<GameText {word} {page} />{/each}</p>{/each}
+								{#if r.quest?.giver}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
+							{/if}
+							{#if r.match}<div class="note as"><FoundAs match={r.match} {page} /></div>{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+</div>
 
 <style>
 	h3 {
@@ -55,6 +59,35 @@
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
 		gap: 0.1rem 0.75rem;
 		margin: 0;
+	}
+	/* On a wide window short groups share a line. */
+	@media (min-width: 70rem) {
+		.groups {
+			display: grid;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0 0.75rem;
+		}
+		.few-2 {
+			grid-column: span 2;
+		}
+		.few-3 {
+			grid-column: span 3;
+		}
+		.few-4 {
+			grid-column: 1 / -1;
+		}
+		.few-1 > ul {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.few-2 > ul {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.few-3 > ul {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+		.few-4 > ul {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
 	}
 	li {
 		position: relative;

@@ -9,7 +9,7 @@ const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab): Promise<Picture> => {
 	await tab.until(`'still' in ${CANVAS}.dataset`);
-	const clip = await tab.run<object>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${CANVAS}.getBoundingClientRect()))`);
+	const clip = await tab.run<object>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width: Math.floor(width), height: Math.floor(height), scale: 1 }))(${CANVAS}.getBoundingClientRect()))`);
 	await tab.run(`void ${SIGNS}.style.setProperty('visibility', 'hidden')`);
 	await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 	const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
@@ -27,6 +27,12 @@ export const look = async (tab: Tab): Promise<Picture> => {
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
+export const openModel = async (tab: Tab) => {
+	const open = `document.querySelector('[data-model] [data-part="open"]')`;
+	await tab.until(`'shown' in (${CANVAS}?.dataset ?? {}) || (${open}?.checkVisibility() && !${open}.disabled)`);
+	if (!(await tab.run<boolean>(`'shown' in ${CANVAS}.dataset`))) await click(tab, open, `'shown' in ${CANVAS}.dataset`);
+};
 /** What turns and zooms lies behind the round button beside the picture. */
 export const openMoves = async (tab: Tab) => {
 	await click(tab, `document.querySelector('[data-model] .rest summary')`, `document.querySelector('[data-model] .rest').open`);

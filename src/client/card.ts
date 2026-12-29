@@ -42,7 +42,8 @@ function place(card: HTMLElement, at: HTMLElement): void {
 }
 
 function open(at: HTMLElement): HTMLElement {
-	const home = at.closest('[data-screen]') ?? document.body;
+	// In a list that lies open over the screen, which else would close.
+	const home = at.closest('[popover]') ?? at.closest('[data-screen]') ?? document.body;
 	const made = document.createElement('div');
 	made.popover = 'auto';
 	made.dataset.smallCard = '';
