@@ -11,7 +11,6 @@
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import TargetLink from './TargetLink.svelte';
-	import WordText from './WordText.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
 	let { content, here, page }: { content: QuestListContent; here: string; page: PageContext } = $props();

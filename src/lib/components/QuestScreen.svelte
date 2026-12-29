@@ -207,10 +207,10 @@
 			<li>{m.details.refresh}: <span class="unknown">{m.details.refreshOpen}</span> <QuestWords claim={entity.refreshWords} about={m.details.refresh} {page} /></li>
 		{/if}
 	</ul>
+	{#if entity.objectives.length === 0}<QuestionsAbout about={refOf(entity)} {page} />{/if}
 	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<InferredAnswers facts={entity.inferredFromGame} {page} />
 	{@render mine()}
-	{#if entity.objectives.length === 0}<QuestionsAbout about={refOf(entity)} {page} />{/if}
 	{#if noneInFiles}<Aside words={m.questMap.noneInFiles(noneInFiles)} />{/if}
 	{#if noField}<Aside words={m.questMap.notInRelease(noField)} />{/if}
 {/snippet}

@@ -1,4 +1,6 @@
 import { answer, type Pages } from '../../src/lib/server/answer.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { refusedReader, type Allowed } from '../../src/lib/server/callers.ts';
 import { noArticles, watched, type ArticleSource } from '../../src/lib/server/editorial/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
@@ -61,7 +63,7 @@ export async function visit(address: string, reader: Reader, options: Visit = {}
 		if (options.make) return options.make();
 		if (path in ENDPOINTS) {
 			const get = ENDPOINTS[path as keyof typeof ENDPOINTS] as unknown as (event: unknown) => Promise<Response>;
-			return get({ params: { locale }, url, locals: { data } }).catch((problem) => {
+			return get({ params: { locale }, url, locals: { data, assets: data === sampleReader ? sampleAssets : noAssets } }).catch((problem) => {
 				if (!isHttpError(problem)) throw problem;
 				return Response.json(problem.body, { status: problem.status });
 			});

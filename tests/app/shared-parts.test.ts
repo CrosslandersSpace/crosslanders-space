@@ -2,7 +2,6 @@ import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import Digits from '../../src/lib/components/Digits.svelte';
-import EntityDetail from '../../src/lib/components/EntityDetail.svelte';
 import GuidanceList from '../../src/lib/components/GuidanceList.svelte';
 import ProgressionList from '../../src/lib/components/ProgressionList.svelte';
 import QuestScreen from '../../src/lib/components/QuestScreen.svelte';

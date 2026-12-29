@@ -375,13 +375,13 @@ describe('the names of the game', () => {
 	});
 });
 
-it('pages load no script but those for the island, for the records of the reader, for a model, for a song and for a talk', () => {
+it('pages load no script but those for the island, for the records of the reader, for a model, for a song, for questions about a thing and for a talk', () => {
 	expect(csr).toBe(false);
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab.
-		const own = /(RecordScript|GameTabs|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|DialogueScript|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. Questions about a thing bring their titles when one comes to them. A talk goes on from step to step, and a menu from thing to thing and from tab to tab.
+		const own = /(RecordScript|GameTabs|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|DialogueScript|QuestionsAbout|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' ? 'screen' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

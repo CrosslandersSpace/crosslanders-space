@@ -156,7 +156,7 @@ describe('a kept page', () => {
 		const giver = sample.entities.find((e) => e.type === 'character')!.id;
 		for (const [path, choices] of [
 			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing']],
-			['/en/guide/start', ['place=x', 'part=x', 'show=lists', 'ask=wilds']],
+			['/en/guide/start', ['place=x', 'part=x', 'ask=wilds']],
 			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
 			['/en/community/questions', ['show=topics', 'topic=moving', 'about=quest:81']]
 		] as const) {
@@ -169,6 +169,13 @@ describe('a kept page', () => {
 				expect(got.html, address).toBe((await ask(address)).html);
 			}
 		}
+		// The lists of the guide are a page with an address of its own: kept as that one, never given for the guide or the other way round.
+		const guide = (await ask('/en/guide/start', { pages })).html;
+		for (const made of [1, 0]) {
+			const lists = await ask('/en/guide/start?show=lists', { pages });
+			expect([lists.made, lists.html === (await ask('/en/guide/start?show=lists')).html, lists.html === guide]).toEqual([made, true, false]);
+		}
+		expect((await ask('/en/guide/start', { pages })).html).toBe(guide);
 	});
 
 	it('with a part of the story is never the answer to a reader who did not ask for it', async () => {
