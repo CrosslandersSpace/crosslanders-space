@@ -54,3 +54,19 @@ function connect(root: HTMLElement): void {
 const all = (within: ParentNode) => within.querySelectorAll<HTMLElement>('[data-tabs]').forEach(connect);
 all(document);
 document.addEventListener('screen-in', () => all(document));
+
+/** From one thing to another that it names: one step deeper in the same panel, with a way back. */
+let last: { name: string } | null = null;
+document.addEventListener('click', (event) => {
+	const panel = (event.target as Element).closest('a[href]')?.closest('[data-pane="facts"]');
+	last = panel ? { name: panel.querySelector('h1, h2')?.textContent ?? '' } : null;
+}, { capture: true });
+addEventListener('popstate', () => (last = null));
+document.addEventListener('screen-in', () => {
+	const button = document.querySelector<HTMLElement>('[data-step-back]');
+	if (!last || !button) return;
+	button.querySelector('[data-part="name"]')!.textContent = last.name;
+	button.hidden = false;
+	button.addEventListener('click', () => history.back());
+	last = null;
+});

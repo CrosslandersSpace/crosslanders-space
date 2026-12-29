@@ -65,8 +65,9 @@
 		{#if giftsBelow}<p><a href={giftsBelow}>{page.m.sameAsGifts}</a></p>{/if}
 		{#each groups as { title, targets } (title)}
 			{#if targets.length > 0 && (!giftsBelow || title === m.noPreference)}
-				<h4>{title}</h4>
-				<Matches {targets} {page} />
+				<!-- Of whom nothing is known, not even a name, is no heading of a screen. -->
+				{#if !isAside || targets.some((t) => t.state === 'resolved')}<h4>{title}</h4>{/if}
+				<Matches {targets} about={title} {page} />
 			{/if}
 		{/each}
 	{/if}

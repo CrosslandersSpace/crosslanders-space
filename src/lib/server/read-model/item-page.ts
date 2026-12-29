@@ -1,12 +1,13 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Surface } from '../../contracts/systems.ts';
-import type { LabelRef } from '../../contracts/web.ts';
-import type { ItemKind } from '../../contracts/web.ts';
+import type { AssetIndex } from '../../contracts/assets.ts';
+import type { ItemKind, LabelRef } from '../../contracts/web.ts';
 import { readBack } from '../../back.ts';
 import { viewById } from '../../contracts/views.ts';
-import { notStatedKind, readConditions, readPlace, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
+import { MAX_RESULTS, notStatedKind, readConditions, readPlace, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import { textsOf } from './read.ts';
-import { readResults, type ResultPage } from './search-results.ts';
+import { picturedFirst } from './pictured.ts';
+import { readResults, RESULTS_PER_PAGE, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
 import type { PageSource } from './source.ts';
 
@@ -40,15 +41,21 @@ export async function itemQuery(source: PageSource, { text, categories, method, 
 	return { known, kinds, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
 }
 
+/** Things that there are pictures of come first, unless a name or an order is asked for. undefined: as the search has them. */
+export const orderFor = (source: PageSource, query: Awaited<ReturnType<typeof itemQuery>>['query'], locale: Locale, pictures: AssetIndex['pictures'] | null) =>
+	query && pictures && !query.text && !query.order ? picturedFirst(source, query, locale, pictures) : undefined;
+
 /** null: there is no such page of results. */
 export async function readItems(
 	source: PageSource,
 	{ tooLong, ignored, ...read }: ReadConditions,
 	locale: Locale,
-	place: Place
+	place: Place,
+	/** Of what there are pictures. */
+	pictures: AssetIndex['pictures'] | null = null
 ): Promise<SearchContent | null> {
 	const { known, kinds, sides, dyes, conditions, query } = await itemQuery(source, { ...read, tooLong });
-	const found = await readResults(source, query, locale, place);
+	const found = await readResults(source, query, locale, place, undefined, orderFor(source, query, locale, pictures));
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,
@@ -74,10 +81,18 @@ export async function readItems(
 	};
 }
 
-/** The list beside an item: the leaf that its address names (`from`), and otherwise the first one of its kind. */
-export async function readBeside(source: PageSource, kind: ItemKind | null | undefined, params: URLSearchParams, locale: Locale): Promise<SearchContent> {
+/** The list beside an item: the leaf that its address names (`from`), and otherwise that of its kind on which it stands. */
+export async function readBeside(source: PageSource, id: string, kind: ItemKind | null | undefined, params: URLSearchParams, locale: Locale, pictures: AssetIndex['pictures'] | null = null): Promise<SearchContent> {
 	const from = readBack(params);
-	const asked = new URLSearchParams(from?.path === viewById('I01V').path ? from.query : kind ? { kind } : {});
-	const first = { page: 1, release: null };
-	return (await readItems(source, readConditions(asked), locale, readPlace(asked) ?? first)) ?? (await readItems(source, readConditions(asked), locale, first))!;
+	const isNamed = from?.path === viewById('I01V').path;
+	const asked = new URLSearchParams(isNamed ? from.query : kind ? { kind } : {});
+	const conditions = readConditions(asked);
+	const leaf = async (): Promise<Place> => {
+		const { query } = await itemQuery(source, conditions);
+		if (isNamed || !query) return readPlace(asked) ?? FIRST;
+		const { hits } = await (orderFor(source, query, locale, pictures)?.(0, MAX_RESULTS) ?? source.search.find({ ...query, locale, offset: 0, limit: MAX_RESULTS, bare: true }));
+		return { page: Math.floor(Math.max(0, hits.findIndex((h) => h.ref.id === id)) / RESULTS_PER_PAGE) + 1, release: null };
+	};
+	return (await readItems(source, conditions, locale, await leaf(), pictures)) ?? (await readItems(source, conditions, locale, FIRST, pictures))!;
 }
+const FIRST: Place = { page: 1, release: null };

@@ -4,7 +4,7 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { openMain } from '../fixtures/guide-pages.ts';
-import { afterHeading, elements, textOf, type Element } from '../fixtures/html.ts';
+import { afterHeading, elements, foldOf, textOf, type Element } from '../fixtures/html.ts';
 import { fixture, withPackage } from '../fixtures/package.ts';
 
 type Row = { dataset: string; id: string | number; field: string; texts: Partial<Record<Locale, string>>; state?: Record<string, unknown> };
@@ -56,9 +56,14 @@ describe.each(PLACES)('the text about a thing: %s', (dataset, id, field, path) =
 		const m = messagesFor('en').messages;
 		const lost = await load({ dataset, id, field, texts, ...(state && { state }) });
 		expect(lost.entities.find((e) => e.id === String(id))!.withheld).toEqual([field]);
-		const page = await openMain(`/en/${path}`, lost);
-		if (dataset === 'quests') expect(textOf(page)).toContain(m.talk.quest.unknown);
-		else expect(said(description(page, 'en'))).toBe(m.unknown);
+		const open = await openMain(`/en/${path}`, lost);
+		// An item says it once, with all else that is not known of it.
+		if (dataset === 'items') {
+			expect(description(open, 'en')).toBeNull();
+			expect(foldOf(open)).toContain(`${m.description}: ${m.unknown}`);
+			expect(foldOf(await openMain(`/en/${path}`, await load({ dataset, id, field, texts: { en: ' ' } })))).not.toContain(`${m.description}: ${m.unknown}`);
+		} else if (dataset === 'quests') expect(textOf(open)).toContain(m.talk.quest.unknown);
+		else expect(said(description(open, 'en'))).toBe(m.unknown);
 		const none = await load({ dataset, id, field, texts: { en: ' ' } });
 		expect(none.entities.find((e) => e.id === String(id))).not.toHaveProperty('withheld');
 		const silent = await openMain(`/en/${path}`, none);

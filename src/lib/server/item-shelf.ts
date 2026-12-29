@@ -1,7 +1,6 @@
 import type { Locale } from '../contracts/locales.ts';
 import type { ItemCard, ItemLeaf, ItemOnShelf, ItemRow, ShelfWord } from '../contracts/shelves.ts';
-import type { AssetIndex } from '../contracts/assets.ts';
-import { ITEM_KINDS, type ItemKind, type Slot, type Target } from '../contracts/web.ts';
+import { type ItemKind, type Slot, type Target } from '../contracts/web.ts';
 import { viewById } from '../contracts/views.ts';
 import { groupDigits, quantityText, slotText } from '../display.ts';
 import { briefTitle, isKnown, isUse, isWay, shownOf } from '../item-brief.ts';
@@ -10,13 +9,13 @@ import { iconOf } from '../item-icon.ts';
 import { viewsOf } from '../models/views.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext, type PageContext } from '../page-context.ts';
-import { MAX_RESULTS, type Conditions, type Place, type ReadConditions } from '../search-address.ts';
+import { type Conditions, type Place, type ReadConditions } from '../search-address.ts';
 import { readModelFacts, readPictures, readSmallPictures } from './assets/shown.ts';
 import type { AssetSource } from './assets/source.ts';
 import { itemQuery } from './read-model/item-page.ts';
 import { readPage, textsOf } from './read-model/read.ts';
 import { readResults } from './read-model/search-results.ts';
-import type { Found, NameHit, NameQuery } from './read-model/search.ts';
+import { picturedFirst } from './read-model/pictured.ts';
 import type { PageSource } from './read-model/source.ts';
 import { said, wordOfTarget } from './shelves.ts';
 
@@ -32,26 +31,6 @@ const onShelf = ({ id, kind, classes }: Known, pictures: Awaited<ReturnType<type
 	return { id, name: said(page.wordOf(ref), page.m), page: page.pathOf(ref)!, kind: iconOf(kind, classes), ...(picture && { picture }) };
 };
 
-/**
- * All items, for a reader who has not said what they look for: first what has a picture, then the rest; both by the order of
- * ITEM_KINDS, and within a kind as the search has them. What has no kind is last of each. Asks only for the kinds that the leaf needs.
- */
-const picturedFirst = (source: PageSource, query: Omit<NameQuery, 'locale' | 'offset' | 'limit'>, locale: Locale, pictures: AssetIndex['pictures']) => async (offset: number, limit: number): Promise<Found> => {
-	const ask = async (kind?: ItemKind) => (await source.search.find({ ...query, ...(kind && { kind }), locale, offset: 0, limit: MAX_RESULTS, bare: true })).hits;
-	const all = await ask();
-	const [first, rest]: [NameHit[], NameHit[]] = [[], []];
-	const seen = new Set<string>();
-	const put = (hits: NameHit[]) => {
-		for (const hit of hits) {
-			if (seen.has(hit.ref.id)) continue;
-			seen.add(hit.ref.id);
-			(pictures[`item|${hit.ref.id}`]?.length ? first : rest).push(hit);
-		}
-	};
-	for (const kind of ITEM_KINDS) if (first.length < offset + limit) put(await ask(kind));
-	if (first.length < offset + limit) put(all);
-	return { total: all.length, hits: [...first, ...rest].slice(offset, offset + limit) };
-};
 const isFree = ({ text, categories, method, kind, use, side, dyed, order }: Conditions) => !text && categories.length === 0 && !method && !kind && !use && !side && !dyed && !order;
 
 /** The same search as on the page of the items. The order is the same too, but for all items. null: there is no such leaf. */

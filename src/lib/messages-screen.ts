@@ -1,4 +1,5 @@
 import type { ItemKind } from './contracts/web.ts';
+import { statesEn } from './messages-states.ts';
 
 /** Words of the screens of the game form: panels, tabs, and the one place for what is not known. */
 export const aboutEn = {
@@ -8,13 +9,14 @@ export const aboutEn = {
 	/** Beside a value of which there are two. */
 	differs: 'sources differ',
 	/** What our own words are. */
-	basis: 'Read from the files of the game.'
+	/** Of a value that no file states, and that nobody saw in the game. */
+	works: `This was ${statesEn.program}. It was not checked in the game.`
 };
 export const aboutJa: typeof aboutEn = {
 	title: 'このページの情報について',
 	perhaps: 'たぶん',
 	differs: '食い違いあり',
-	basis: 'ゲームデータから読み取った内容です。'
+	works: 'ゲームの仕組みから読み取った内容です。ゲーム内では確かめていません。'
 };
 
 export const screenEn = {
@@ -30,7 +32,12 @@ export const screenEn = {
 	/** Only the kind of a way is known. */
 	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
 	kinds: 'What kind',
-	narrow: 'More choices',
+	narrow: 'Filter',
+	/** Between two ways of which one is enough. */
+	or: 'or',
+	/** A kind of thing, and what it has to be too. */
+	that: (kind: string, also: string) => `${kind} (${also})`,
+	limit: { holding_limit: (n: number) => `You can hold up to ${n} of it.`, one_stack: (n: number) => `Up to ${n} of it fit in one slot.` },
 	dyeable: 'Can be dyed',
 	/** Another thing with the same name. */
 	other: (n: number) => `No. ${n} of this name`,
@@ -50,6 +57,9 @@ export const screenJa: typeof screenEn = {
 	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
 	kinds: '種類',
 	narrow: 'しぼりこむ',
+	or: 'または',
+	that: (kind, also) => `${kind}(${also})`,
+	limit: { holding_limit: (n) => `持てるのは合わせて${n}個までです。`, one_stack: (n) => `1つの枠に${n}個まで入ります。` },
 	dyeable: '染色できる',
 	other: (n) => `同じ名前の${n}つ目`,
 	twins: (n) => `同じ名前のものがほかに${n}つあります`,

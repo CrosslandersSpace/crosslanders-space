@@ -178,9 +178,13 @@ export function slotText(slot: Exclude<Slot, { kind: 'target' }>, m: Messages): 
 }
 
 /** The names of what a condition asks for, if they are few and all of it has names. null: only that there is a condition can be said. */
-export function conditionWords(slot: Slot, { labelOf }: Pick<PageContext, 'labelOf'>): string | null {
+export function conditionWords(slot: Slot, { labelOf, m }: Pick<PageContext, 'labelOf' | 'm'>): string | null {
 	if (slot.kind !== 'condition' || !slot.tags?.length || new Set(slot.tags.map((t) => t.role)).size > 1 || slot.tags[0]!.role === 'no') return null;
 	const words = slot.tags.map(labelOf).map((w) => ('text' in w && !w.nameless ? w.text : null));
 	const named = [...new Set(words)];
-	return named.length > 2 || named.includes(null) ? null : named.join(slot.tags[0]!.role === 'any' ? ' / ' : ' + ');
+	if (named.length > 2 || named.includes(null)) return null;
+	const [first, second] = named as string[];
+	return second === undefined ? first! : slot.tags[0]!.role === 'any' ? `${first} / ${second}` : m.screen.that(first!, second);
 }
+/** The one thing on the site that meets a condition: its picture can stand for it. */
+export const onlyMatch = (slot: Slot): Target | null => (slot.kind === 'condition' && slot.matches?.length === 1 ? slot.matches[0]! : null);

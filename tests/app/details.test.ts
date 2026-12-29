@@ -20,7 +20,7 @@ describe.each(LOCALES)('in %s', (locale) => {
 	it('an item says which dyes it takes, and never that it takes none', async () => {
 		const part = below((await openPage(`/${locale}/items/2`)).body, m.systems.titles.dye);
 		const text = words(part);
-		for (const said of [m.details.accepts, m.details.accent, m.details.part(3), m.details.partNote, m.details.first, m.unnamedLabel(6)]) expect(text).toContain(said);
+		for (const said of [m.details.accepts, m.details.accent, m.details.part(3), m.details.partNote, m.details.first, m.namelessLabel]) expect(text).toContain(said);
 		expect(text).toContain(`${m.systems.reason.tagged_no_dye}${m.systems.space}${m.details.dyeOpen}`);
 		expect(text).toContain(m.role.no);
 		expect(part.flatMap((e) => elements(e, 'a')).map((a) => a.attributes.href)).toContain(`/${locale}/items/1`);

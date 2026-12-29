@@ -121,9 +121,13 @@ export async function readPictures(assets: AssetSource, ids: string[], width: nu
 	const { pictures } = await assets.index();
 	return Object.fromEntries(
 		ids.flatMap((id) => {
-			const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
-			const one = own.find((p) => p.width >= width) ?? own.at(-1);
-			return one ? [[id, { path: assetPath(one), width: one.width, height: one.height }] as const] : [];
+			const one = pictureOf(pictures, id, width);
+			return one ? [[id, one] as const] : [];
 		})
 	);
+}
+export function pictureOf(pictures: AssetIndex['pictures'], id: string, width: number): Picture | null {
+	const own = [...(pictures[`item|${id}`] ?? [])].sort((a, b) => a.width - b.width);
+	const one = own.find((p) => p.width >= width) ?? own.at(-1);
+	return one ? { path: assetPath(one), width: one.width, height: one.height } : null;
 }

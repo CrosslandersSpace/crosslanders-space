@@ -37,10 +37,19 @@
 		scrollbar-width: thin;
 		padding: 0.75rem 1rem 1rem;
 	}
+	/* What opens in it gets no more than half. */
 	.foot {
 		flex: none;
-		padding: 0.4rem 1rem;
+		max-height: 60%;
+		overflow-y: auto;
+		padding: 0 1rem;
 		border-block-start: 1px solid var(--line);
+	}
+	.foot > :global(*) {
+		margin: 0;
+		padding-inline: 0;
+		border: 0;
+		background: none;
 	}
 	@media (min-width: 52.01rem) {
 		.list {
@@ -57,6 +66,12 @@
 		}
 	}
 	@media (max-width: 52rem) {
+		.thing {
+			grid-row: 1;
+		}
+		.facts {
+			grid-row: 2;
+		}
 		.list,
 		.facts {
 			border-radius: 1.6rem 1.6rem 0 0;

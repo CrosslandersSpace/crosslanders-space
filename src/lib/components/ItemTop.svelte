@@ -38,7 +38,7 @@
 	.kind a {
 		padding-block: 0.7rem;
 	}
-	:global([data-pane='facts'] h1) {
+	:global([data-pane='facts'] > .moves > :is(h1, h2)) {
 		margin: 0 0 0.4rem;
 		font-size: 1.5rem;
 		line-height: 1.25;
@@ -75,6 +75,8 @@
 	.mark {
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
 		min-height: 2.75rem;
 		font-size: 0.8125rem;
 		color: var(--quiet);

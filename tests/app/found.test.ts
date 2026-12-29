@@ -15,7 +15,7 @@ import { longReader, openPage } from '../fixtures/pages.ts';
 
 const askFor = async (data: Reader, locale: Locale, query: string) => {
 	const url = new URL(`http://localhost/${locale}/found${query}`);
-	const answer = await (GET as unknown as (event: unknown) => Promise<Response>)({ params: { locale }, url, locals: { data } });
+	const answer = await (GET as unknown as (event: unknown) => Promise<Response>)({ params: { locale }, url, locals: { data, assets: { index: async () => ({ pictures: {} }) } } });
 	return (await answer.json()) as FoundIndex;
 };
 const plain = (text: string) => text.replace(/\s/g, '');
@@ -25,7 +25,7 @@ function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless(id), match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
+		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
 	);
 }
 /** What all pages of the site say, one after the other. */

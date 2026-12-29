@@ -6,6 +6,7 @@
 	 * One screen of the game: it fills the window, the place stands behind it, and only what lies in it moves.
 	 * `form`: a menu (list, thing, facts) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, a thing stands in the middle.
+	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
 		form,
@@ -13,12 +14,13 @@
 		titleIn,
 		back = null,
 		chosen = false,
+		away = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
-<div class={['screen', form, { chosen }]} data-screen={form} data-room data-covered={form === 'menu' ? '' : undefined}>
+<div class={['screen', form, { chosen }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw" lang={titleIn}>{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
@@ -61,8 +63,12 @@
 			gap: 0 1rem;
 		}
 		/* Nothing is chosen yet: the tray has the room. */
-		.menu:not(.chosen) > :global([data-pane='list']) {
+		.menu:not(:has(> :global([data-pane='thing']))) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
+		}
+		/* The list itself stands beside it. */
+		.menu:not([data-away]):has(> :global([data-pane='list'])) > .back {
+			display: none;
 		}
 		.menu > .back {
 			position: absolute;
@@ -90,7 +96,9 @@
 			z-index: 1;
 			inset: calc(var(--place-top) + 0.25rem) auto auto 0.75rem;
 		}
-		.menu.chosen > :global([data-pane='list']) {
+		/* One of the two at a time: what lies open beside a list on a wide window was not chosen here. */
+		.menu.chosen > :global([data-pane='list']),
+		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {
 			display: none;
 		}
 	}

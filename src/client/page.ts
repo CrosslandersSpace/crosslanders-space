@@ -49,7 +49,7 @@ export const wordsOf = (m: RecordMessages, notes: Notes | undefined): string =>
 /** `things`: null if the names could not be loaded, so that nobody can say what is gone. */
 export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {
 	const thing = things?.get(keyOf(ref));
-	const words = () => (!things ? m.number(ref.id) : !thing ? m.goneThing(ref.id) : thing.withheld ? m.withheldThing(ref.id) : m.nameless(ref.id));
+	const words = () => (!things ? m.number(ref.id) : !thing ? m.goneThing(ref.id) : thing.withheld ? m.withheldThing(ref.id) : m.nameless);
 	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : words();
 	// A recipe has the name of what it makes, and an item can have the same number.
 	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);

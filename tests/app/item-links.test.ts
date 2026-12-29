@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WebItem, WebRecipe } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { elements, textOf } from '../fixtures/html.ts';
+import { beforeDetails, elements, foldOf, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
@@ -12,7 +12,8 @@ const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
 		text: textOf(body).replace(/\s+/g, ' '),
 		hrefs: elements(body, 'a').map((a) => a.attributes.href),
 		lines: elements(body, 'p', 'li').map(words),
-		headings: elements(body, 'h2', 'h3').map(words)
+		headings: elements(body, 'h2', 'h3').map(words),
+		fold: foldOf(body)
 	};
 };
 type Copy = { entities: { type: string; id: string }[] };
@@ -26,14 +27,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const { reason, state } = m.systems;
 	const link = `/${locale}/items/1`;
 	it('an item has its sources and uses by kind, each with what it is', async () => {
-		const { text, lines, headings } = await main(link);
-		expect(headings).toEqual(expect.arrayContaining([m.acquisition, m.uses, `${l.kind.acquire_recycle} (1)`, `${l.kind.needed_by} (1)`]));
+		const { text, lines, headings, fold } = await main(link);
+		expect(headings).toEqual(expect.arrayContaining([m.acquisition, m.uses, l.kind.acquire_recycle]));
 		expect(lines).toContain(l.entries.acquire_recycle(40));
 		expect(lines).toContain([state.candidate, reason.shop_section_does_not_say_it_is_sold].join(m.systems.space));
 		expect(lines).toContain([state.candidate, reason.link_meaning_only_from_pattern].join(m.systems.space));
 		expect(lines.find((x) => x.includes(l.oneKind(6)))).toBeDefined();
 		expect(lines.find((x) => x.startsWith(`${l.colours.accent}:`))).toContain(l.entries.dyes(25));
-		expect(text).toContain(m.sameEntries(4));
+		// Of what nothing is known but its number there is no line, only a word at the end.
+		expect(headings).not.toContain(l.kind.needed_by);
+		expect(fold).toContain(`${m.gap.unresolved} ${m.sameEntries(4)}`);
 		expect(text).toContain(m.item.gets('×3'));
 	});
 	it('conditions without a name share one line, and several settings are said', async () => {
@@ -81,7 +84,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			Object.assign(item(copy, '2'), { acquisition: [], systems: undefined, moreSources: [{ state: 'not_observed', value: null, reasons: ['client_never_offers_it'] }] });
 		});
 		const { headings, text } = await main(link, listed);
-		expect(headings).toEqual(expect.arrayContaining([l.kind.available_from_the_start, l.kind.house_level_opens, l.kind.chosen_from_list, `${l.kind.quest_of_its_gate} (1)`]));
+		expect(headings).toEqual(expect.arrayContaining([l.kind.available_from_the_start, l.kind.house_level_opens, l.kind.chosen_from_list, m.itemLinks.kind.chosen_from_list]));
 		for (const words of [l.listNote, l.list.badges, `${m.level} 12`, reason.quest_only_from_the_gate_of_the_item]) expect(text).toContain(words);
 		expect((await main(`/${locale}/items/2`, listed)).text).toContain(reason.client_never_offers_it);
 	});
@@ -100,19 +103,23 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			item(copy).moreUses = [{ state: 'confirmed_source', value: [{ kind: 'unlocks', target: to('2') }], reasons: [] }];
 		});
 		const { headings, text } = await main(`/${locale}/items/2`, unlocked);
-		expect(headings).toContain(`${m.backlinks.unlock} (1)`);
+		expect(headings).toContain(m.backlinks.unlock);
 		expect(text).not.toContain(l.kind.unlocks);
 	});
-	it('why nothing is stated has a line only where the page says nothing else', async () => {
+	it('why nothing is stated is said at the end, and has a line of its own only where the page says nothing else', async () => {
 		const why = [reason.world_object_without_item_category, m.systems.notNone].join(m.systems.space);
-		expect((await main(`/${locale}/items/2`)).text).not.toContain(why);
+		// Where there are ways it is said at the end only, and the line about nothing is not there.
+		const { body } = await openPage(`/${locale}/items/2`);
+		expect(beforeDetails(body)).not.toContain(why);
+		expect(foldOf(body)).toContain(why);
 		const bare = changed((copy) => {
 			const two = item(copy, '2');
 			Object.assign(two, { acquisition: [], systems: undefined });
 		});
-		const { lines, headings } = await main(`/${locale}/items/2`, bare);
+		const { lines, headings, text } = await main(`/${locale}/items/2`, bare);
 		expect(lines).toContain(why);
-		expect(headings).toContain(m.acquisition);
+		expect(headings).not.toContain(m.acquisition);
+		expect(text).toContain(m.screen.noWay);
 	});
 	it('an older export is said to have no such field', async () => {
 		const older = changed((copy) => {
