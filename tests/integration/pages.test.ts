@@ -156,6 +156,13 @@ function large(): WebProjection {
 		moreUses: i > 9 ? [{ state: 'confirmed_source', reasons: [], value: [{ kind: 'unlocks', target: i % 9 ? to('item', 2001) : gaps[i % 3]! }] }] : null,
 		...(i < 8 && { systems: { ...item.systems, placement: { state: 'candidate', reasons: [], value: [{ tags: [], surface: i % 2 ? 'air' : 'ground', surfaceState: 'read_in_client', surfaceByTag: [], settings: 1 }] } } }),
 		sell: i > 9 ? [[{ kind: 'target', target: to('item', 2000), conditional: false, tags: null, quantity: item.uses[0]!.quantity }]] : [],
+		// More than a page of them take one material for a repair, and more than a page of them for something else.
+		...(i > 9 && {
+			needs: (['repair_storm_damage', 'tree_medicine'] as const).map((goal, n) => ({
+				goal,
+				slots: [{ kind: 'target' as const, target: i % 9 ? to('item', 2000 + n) : gaps[i % 3]!, conditional: false, tags: null, quantity: item.uses[0]!.quantity }]
+			}))
+		}),
 		uses: i === 0 ? many(140, (n) => ({ ...item.uses[0]!, use: n % 3 ? 'gift' : 'craft', target: n % 3 ? to('character', 3) : to('item', 2000 + (n % 130)) })) : [],
 		acquisition: i === 1 ? many(120, (n) => ({ ...item.acquisition[0]!, method: 'craft', via: n % 7 ? to('recipe', 4000 + (n % 25)) : gaps[n % 3]! })) : []
 	}));

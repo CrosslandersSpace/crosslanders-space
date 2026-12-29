@@ -31,6 +31,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(words[0]).toMatch(/4$/);
 		expect(links).toEqual([`/${locale}/items/1`]);
 	});
+	it('of two lists for one thing it does not say that a player can choose', async () => {
+		const two = changed((copy) => {
+			item(copy, '2').needs = [slot('1', 4), slot('1', 9)].map((one) => ({ goal: 'repair_storm_damage', slots: [one] }));
+		});
+		const { words } = await needsOf(`/${locale}/items/2`, two);
+		expect(words[0]).toContain(m.needs.which);
+		expect(words[0]).not.toContain(m.screen.or);
+		expect((await needsOf(`/${locale}/items/2`, reader(0))).words[0]).not.toContain(m.needs.which);
+	});
 	it('a material leads to the few things that take it', async () => {
 		const { words, links } = await needsOf(`/${locale}/items/1`, reader(1));
 		expect(words[0]).toContain(m.needs.repair);

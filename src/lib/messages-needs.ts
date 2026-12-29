@@ -11,6 +11,8 @@ export const needsEn = {
 	/** Of a material. */
 	repair: 'Needed for repairs after a storm',
 	care: 'Needed to look after these',
+	/** The game files have two lists for one thing, and do not say which one a player gets. */
+	which: 'Which one applies is not confirmed',
 	things: (n: number) => `${n} items`
 };
 export const needsJa: typeof needsEn = {
@@ -22,5 +24,6 @@ export const needsJa: typeof needsEn = {
 	},
 	repair: '嵐のあとの修理に必要',
 	care: '手入れに必要',
+	which: 'どちらになるかは未確認',
 	things: (n) => `${n}種類`
 };

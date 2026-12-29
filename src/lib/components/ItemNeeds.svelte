@@ -24,9 +24,10 @@
 				<dt>{m.needs.goal[goal]}</dt>
 				<dd>
 					{#each lists as { slots }, i (i)}
-						{#if i > 0}<span class="or">{m.screen.or}</span>{/if}
+						{#if i > 0}<span class="or">/</span>{/if}
 						<Pieces pieces={slots.map((slot) => ({ kind: 'slot', slot }))} {small} more="#tab-about" {page} />
 					{/each}
+					{#if lists.length > 1}<small>{m.needs.which}</small>{/if}
 				</dd>
 			</div>
 		{/each}
