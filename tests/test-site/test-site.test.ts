@@ -48,7 +48,7 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		// A worker that is there and answers nothing as it should.
 		await cp(at('new'), at('broken'), { recursive: true });
 		const worker = await readFile(at('broken/files/sw.js'), 'utf8');
-		await writeFile(at('broken/files/sw.js'), worker.replaceAll(/\/_test\/data\/(texts-[\w-]+)\./g, '/_test/data/$1.gone.'));
+		await writeFile(at('broken/files/sw.js'), worker.replaceAll(/\/_test\/data\/((?:texts|seen)-[\w-]+)\./g, '/_test/data/$1.gone.'));
 		put('old');
 		cut = () => false;
 		site = await serve(() => join(folder, 'files'), 0, (path) => cut(path));

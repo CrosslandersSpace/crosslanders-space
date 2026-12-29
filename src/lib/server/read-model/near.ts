@@ -28,7 +28,7 @@ const LONGEST = 40;
 /** In a key all kana are katakana. Here a long-vowel mark counts for nothing, and a small kana for the large one. */
 export const SMALL_KANA = 'ァィゥェォッャュョヮー';
 export const LARGE_KANA = 'アイウエオツヤユヨワ';
-const loose = (key: string) => key.replace(/[ァィゥェォッャュョヮー]/g, (c) => LARGE_KANA[SMALL_KANA.indexOf(c)] ?? '');
+export const loose = (key: string) => key.replace(/[ァィゥェォッャュョヮー]/g, (c) => LARGE_KANA[SMALL_KANA.indexOf(c)] ?? '');
 
 /** What is looked for: null if the text is too short to say what is near it, or too long to look for it. */
 export function nearRule(key: string) {

@@ -1,6 +1,8 @@
 import site from 'site-server';
-import type { Compact } from '../lib/test-site/compact.ts';
+import { isLocale } from '../lib/contracts/locales.ts';
 import { openFiles, type FileName } from '../lib/test-site/files.ts';
+import { filesFor } from '../lib/test-site/needed.ts';
+import type { PartRow } from '../lib/test-site/parts.ts';
 import { patiently } from './again.ts';
 import { OURS } from './ours.ts';
 import { env } from './workers.ts';
@@ -9,32 +11,36 @@ import { env } from './workers.ts';
 declare const __VERSION__: {
 	id: string;
 	/** Address of each file of the release. Its name has the digest of its content. */
-	data: Record<FileName, string>;
-	/** The styles and scripts of the pages. */
+	data: Record<'release' | 'search' | 'records' | 'names' | 'articles' | 'assets', string> & Partial<Record<FileName, string>>;
+	/** The folder of the parts of the names. Its name has the digest of them all. */
+	parts: string;
+	/** The styles and scripts of the pages, and the large ones that no page needs to be read. */
 	files: string[];
+	large: string[];
 };
 type Extended = Event & { waitUntil(task: Promise<unknown>): void };
 type Fetched = Extended & { request: Request; respondWith(answer: Promise<Response>): void };
 /** Only what is used here: the types of a page and of a worker cannot be loaded together. */
 const worker = self as unknown as {
 	skipWaiting(): Promise<void>;
-	clients: { claim(): Promise<void>; matchAll(wanted: { includeUncontrolled: boolean }): Promise<{ postMessage(what: unknown): void }[]> };
+	registration: { active: unknown };
+	clients: { claim(): Promise<void>; matchAll(wanted: { includeUncontrolled: boolean }): Promise<{ url: string; postMessage(what: unknown): void }[]> };
 	location: Location;
 	addEventListener(type: 'install' | 'activate', listener: (event: Extended) => void): void;
 	addEventListener(type: 'fetch', listener: (event: Fetched) => void): void;
 };
 
 const HERE = OURS + __VERSION__.id;
-const kept = new Set([...__VERSION__.files, ...Object.values(__VERSION__.data)]);
+const kept = new Set([...__VERSION__.files, ...__VERSION__.large, ...Object.values(__VERSION__.data)]);
 
 /** For the page that starts the site: it says that it is still trying. */
 async function dropped(): Promise<void> {
 	for (const page of await worker.clients.matchAll({ includeUncontrolled: true })) page.postMessage('dropped');
 }
-const ask = (address: string) =>
+const ask = (address: string, more: RequestInit = {}) =>
 	patiently(
 		async () => {
-			const found = await fetch(address);
+			const found = await fetch(address, more);
 			// To its end: the connection can also be cut in the middle.
 			await found.clone().arrayBuffer();
 			return found;
@@ -42,29 +48,87 @@ const ask = (address: string) =>
 		() => void dropped()
 	);
 
+/** What is on its way: it is asked for once, whoever needs it. */
+const coming = new Map<string, Promise<Response>>();
 /** From the place of this version, else from the network. */
-async function fileAt(address: string): Promise<Response> {
+async function fileAt(address: string, more?: RequestInit): Promise<Response> {
+	if (!coming.has(address)) coming.set(address, bring(address, more).finally(() => coming.delete(address)));
+	return (await coming.get(address)!).clone();
+}
+/** The same for a reader who waits for it: nothing else is loaded meanwhile. */
+const neededAt = (address: string) => waited(fileAt(address));
+async function bring(address: string, more?: RequestInit): Promise<Response> {
 	const place = await caches.open(HERE).catch(() => null);
 	const known = await place?.match(address);
 	if (known) return known;
-	const found = await ask(address);
+	const found = await ask(address, more);
 	// Any unknown address gets the page that starts the site, with status 200.
 	if (!found.ok || found.headers.get('content-type')?.startsWith('text/html')) throw new Error('not there');
 	await place?.put(address, found.clone()).catch(() => {});
 	return found;
 }
 
-env.SPACE_FILES = openFiles(async (name) => {
+const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
-	return (await (await fileAt(address)).json()) as Compact;
+	return (await (await neededAt(address)).json()) as unknown;
+}, async (number) => {
+	const address = `${__VERSION__.parts}${number}.json`;
+	// No long trying without a network: all names together can be here.
+	if (!navigator.onLine && !(await caches.match(address).catch(() => undefined))) throw new Error('no network');
+	return (await (await neededAt(address)).json()) as PartRow[];
 });
+env.SPACE_FILES = files;
+
+/** How much a reader waits for at the moment, and when the last of it was there. */
+let waiting = 0;
+let served = 0;
+const QUIET = 4000;
+async function waited<T>(answer: Promise<T>): Promise<T> {
+	waiting++;
+	try {
+		return await answer;
+	} finally {
+		waiting--;
+		served = Date.now();
+	}
+}
+const quietIn = () => (waiting > 0 ? QUIET : served + QUIET - Date.now());
+let ahead: Promise<void> | undefined;
+/** So that a search that follows starts at once: after this page is there, and before anything large is loaded. */
+async function searchAhead(address: URL): Promise<void> {
+	const locale = address.pathname.split('/')[1];
+	await new Promise((resolve) => setTimeout(resolve, 500));
+	if (waiting === 0 && isLocale(locale)) await files.prepare(locale).catch(() => {});
+}
+/** Everything else, so that the next pages are there without the network. It waits until nobody needs the line. Who saves data gets it page by page. */
+function restAhead(address: URL): Promise<void> {
+	const locale = address.pathname.split('/')[1];
+	// The way from `/` to a language is no page yet.
+	if (!isLocale(locale)) return Promise.resolve();
+	if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve();
+	return (ahead ??= (async () => {
+		const { data, large } = __VERSION__;
+		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
+		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.records, data.names, data.articles, data.assets, ...large]) {
+			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
+			await fileAt(file, { priority: 'low' });
+		}
+	})().catch(() => (ahead = undefined)));
+}
+
+/** The page that waits for the first version, made while the rest of what it needs is still on its way. */
+const made = new Map<string, Promise<Response | null>>();
 
 worker.addEventListener('install', (event) => {
-	// With all that a page needs whatever its language. A version that is not complete never takes over.
+	// With all that the page needs that waits for it. A version that does not have this never takes over.
 	const all = async () => {
+		const pages = await worker.clients.matchAll({ includeUncontrolled: true });
+		const needed = new Set(pages.flatMap(({ url }) => filesFor(new URL(url), navigator.languages)));
+		const first = worker.registration.active ? undefined : pages[0]?.url;
+		if (first !== undefined) made.set(first, answerTo(new Request(first, { headers: { accept: 'text/html' } })));
 		// Each to its end also when one fails: what is stored by then stays, and the next try asks only for the rest.
-		const ends = await Promise.allSettled([...__VERSION__.files, __VERSION__.data.records, __VERSION__.data.names].map(fileAt));
+		const ends = await Promise.allSettled([...__VERSION__.files, ...[...needed].flatMap((name) => __VERSION__.data[name] ?? [])].map((address) => fileAt(address)));
 		for (const end of ends) if (end.status === 'rejected') throw end.reason;
 		await worker.skipWaiting();
 	};
@@ -80,26 +144,36 @@ worker.addEventListener('activate', (event) => {
 
 worker.addEventListener('fetch', (event) => {
 	const { request } = event;
-	const { origin, pathname } = new URL(request.url);
+	const address = new URL(request.url);
+	const { origin, pathname } = address;
 	if (origin !== worker.location.origin || (request.method !== 'GET' && request.method !== 'HEAD')) return;
-	if (kept.has(pathname)) return event.respondWith(fileAt(pathname));
+	if (kept.has(pathname)) return event.respondWith(neededAt(pathname));
 	// Pictures, models and sounds: not kept here, only asked for again. A player that wants a part of a sound asks by itself.
-	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(ask(pathname));
+	if (pathname.startsWith('/assets/') && !request.headers.has('range')) return event.respondWith(waited(ask(pathname)));
 	// The way out when this worker is broken must not lead through it.
 	if (pathname === '/sw.js' || pathname.startsWith('/_test/') || pathname.startsWith('/assets/') || pathname.startsWith('/_app/')) return;
-	event.respondWith(page(request));
+	const answer = waited(page(request));
+	event.respondWith(answer);
+	event.waitUntil(answer.then(() => searchAhead(address)).then(() => restAhead(address), () => {}));
 });
 
-async function page(request: Request): Promise<Response> {
+/** Null if the site has no answer. */
+async function answerTo(request: Request): Promise<Response | null> {
 	try {
 		const headers = new Headers(request.headers);
 		// The browser adds it only on the way to the network, behind this worker.
 		if (!headers.has('accept-language')) headers.set('accept-language', navigator.languages.join(','));
 		const answer = await site.fetch(new Request(request.url, { method: request.method, headers }), env);
-		if (answer.status < 500) return answer;
+		return answer.status < 500 ? answer : null;
 	} catch {
 		// The same as an answer that says so.
+		return null;
 	}
-	// The page that starts the site. It looks for a newer version, and says so if that does not help either.
-	return ask('/');
+}
+async function page(request: Request): Promise<Response> {
+	const ready = request.method === 'GET' ? made.get(request.url) : undefined;
+	// Only once: a page is of the moment at which it is asked for.
+	made.clear();
+	// Without an answer the page that starts the site. It looks for a newer version, and says so if that does not help either.
+	return (await ready) ?? (await answerTo(request)) ?? ask('/');
 }
