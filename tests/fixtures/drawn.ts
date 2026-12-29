@@ -30,8 +30,9 @@ export const rgb = ({ width, points }: Picture, x: number, y: number) => [...poi
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
 export const openModel = async (tab: Tab) => {
 	const open = `document.querySelector('[data-model] [data-part="open"]')`;
-	await tab.until(`'shown' in (${CANVAS}?.dataset ?? {}) || (${open}?.checkVisibility() && !${open}.disabled)`);
-	if (!(await tab.run<boolean>(`'shown' in ${CANVAS}.dataset`))) await click(tab, open, `'shown' in ${CANVAS}.dataset`);
+	const there = `(${CANVAS}?.checkVisibility() && 'shown' in ${CANVAS}.dataset)`;
+	await tab.until(`${there} || (${open}?.checkVisibility() && !${open}.disabled)`);
+	if (!(await tab.run<boolean>(there))) await click(tab, open, `'shown' in ${CANVAS}.dataset`);
 };
 /** What turns and zooms lies behind the round button beside the picture. */
 export const openMoves = async (tab: Tab) => {

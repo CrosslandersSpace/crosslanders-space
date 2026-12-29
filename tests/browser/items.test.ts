@@ -218,7 +218,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			// The price stays, the page does not move, and the rare choices stay away until they are asked for, and then lie over no dye.
 			expect(await tab.run(`((r) => r.height > 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot`)}.getBoundingClientRect())`)).toBe(true);
 			// On a phone the foot of the site stands below the screen.
-			if (size === WIDE) expect(await tab.run('document.documentElement.scrollHeight <= innerHeight')).toBe(true);
+			if (size[1] === WIDE[1]) expect(await tab.run('document.documentElement.scrollHeight <= innerHeight')).toBe(true);
 			const lies = `(() => { const end = ${q('[data-dye-box]')}.getBoundingClientRect().top; return [...document.querySelectorAll('[data-model] [data-part="stage"] > *')].some((e) => e.checkVisibility() && e.getBoundingClientRect().bottom > end + 1); })()`;
 			expect(await tab.run(lies)).toBe(false);
 			await press(tab, '[data-model] .rest summary');
@@ -234,7 +234,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			await tab.until(`location.pathname === '/en/items/2' && ${seen('[data-dye-open]')}`);
 			await press(tab, '[data-dye-open]');
 			await tab.until(`!!document.querySelector('[data-dyeing]')`);
-			if (size === PHONE) await press(tab, '[data-back]');
+			if (size[1] === PHONE[1]) await press(tab, '[data-back]');
 			await press(tab, tile('1'));
 			await tab.until(`location.pathname === '/en/items/1' && !document.querySelector('[data-dyeing]') && ${seen(`${FACTS} .moves`)}`);
 			await tab.close();

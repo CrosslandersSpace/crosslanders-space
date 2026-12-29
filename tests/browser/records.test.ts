@@ -516,11 +516,11 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		await heading(tab, r.no.owned);
 		expect(await focused(tab)).toBe('narrow-owned');
 		expect(await countOf(tab, narrow, 'narrow-rows')).toBe(n.count(1, every.length));
-		expect(await shown(tab)).toEqual(every.filter((row) => row.startsWith('/en/items/2|')));
+		expect(await shown(tab)).toEqual(every.filter((row) => /^\/en\/items\/2[?|]/.test(row)));
 		expect(await tab.run(`document.querySelector('[data-part="narrow-none"]').checkVisibility()`)).toBe(false);
 		await tab.key('ArrowDown');
 		await heading(tab, nothing);
-		expect(await shown(tab)).toEqual(every.filter((row) => !row.startsWith('/en/items/2|')));
+		expect(await shown(tab)).toEqual(every.filter((row) => !/^\/en\/items\/2[?|]/.test(row)));
 		expect(await tab.run(`document.querySelector('[data-part="narrow-none"]').innerText`)).toBe(n.noneNote);
 		expect(await layout(tab)).toEqual([]);
 		// Both questions together.
@@ -623,7 +623,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		}
 		expect(seen).toEqual(Array.from({ length: total - 1 }, (_, i) => String(total - i)));
 		// Back from a thing: the same page of the list.
-		await tab.run(`document.querySelector('[data-part="narrow-rows"] a[href="/en/items/2"]').click()`);
+		await tab.run(`document.querySelector('[data-part="narrow-rows"] a[href^="/en/items/2?"]').click()`);
 		await tab.until(`location.pathname === '/en/items/2' && document.readyState === 'complete'`);
 		await tab.run('history.back()');
 		await tab.until(`location.pathname === '/en/items' && document.readyState === 'complete' && document.querySelector('#narrow-title')`);
