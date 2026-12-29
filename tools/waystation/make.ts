@@ -15,9 +15,9 @@ import { build } from 'vite';
 import { openBrowser } from '../../tests/fixtures/browser.ts';
 import { type AnyLine, type Flame, type ModelLine, placeOfFile, type WaystationLine } from '../../src/lib/contracts/assets.ts';
 import { pack } from '../../src/lib/waystation/pack.ts';
-import { FIELD, type ViewName } from '../../src/lib/waystation/views.ts';
+import { FIELD, NEAR_STILLS, STILLS, type ViewName } from '../../src/lib/waystation/views.ts';
 import { PLACES } from '../../src/lib/waystation/places.ts';
-import { GREETING, modelsOfViews } from '../../src/waystation/scene.ts';
+import { modelsOfViews } from '../../src/waystation/scene.ts';
 import { ROOT } from '../test-site/build.ts';
 import { lighter } from './lighter.ts';
 
@@ -101,21 +101,26 @@ try {
 	const tab = await browser.tab();
 	await tab.open(`http://localhost:${(server.address() as { port: number }).port}/`);
 	type Still = { height: number; base64: string; things: number; missed: number | null };
-	const still = (plan: string, name: string, width: number, quality: number, pitch?: number) => tab.run<Still>(`still('/pack', '/detail', '${plan}', '${name}', ${width}, ${quality}${pitch ? `, ${pitch}` : ''})`);
+	const still = ({ plan, across, down }: { plan: string; across: number; down: number }, name: string, width: number, quality: number, pitch?: number) => tab.run<Still>(`still('/pack', '/detail', '${plan}', '${name}', ${width}, ${quality}, ${across}, ${down}${pitch ? `, ${pitch}` : ''})`);
 	const names: ViewName[] = ['home', ...PLACES.map(({ id }) => id)];
-	for (const plan of ['wide', 'high'] as const)
-		for (const name of names) {
-			if (values.draft) {
-				const width = plan === 'wide' ? 1366 : 420;
-				for (const pitch of name === 'home' ? [undefined, ...values.draft.map(Number)] : [undefined]) await writeFile(join(out, `${plan}-${name}${pitch ?? ''}.webp`), Buffer.from((await still(plan, name, width, 0.85, pitch)).base64, 'base64'));
-				continue;
-			}
-			for (const width of plan === 'high' ? [480, 960] : name === 'home' ? [1280, 1920, 2560] : [1280, 1920]) {
-				const { height, base64, things, missed } = await still(plan, name, width, name === 'home' ? 0.82 : 0.72);
-				if (width === 1280 || width === 480) console.log(`  ${plan} ${name}: ${things} things drawn${missed === null ? '' : `, the face looks ${missed.toFixed(1)}° beside the camera`}`);
-				made.push({ about: { type: 'waystation', id: name }, use: 'still', media: 'image/webp', width, height, ...(await keep(Buffer.from(base64, 'base64'), 'image/webp')) });
-			}
+	const keepStill = async (shape: { plan: string; across: number; down: number }, name: ViewName, widths: number[], quality: number) => {
+		for (const [i, width] of widths.entries()) {
+			const { height, base64, things, missed } = await still(shape, name, width, quality);
+			if (i === 0) console.log(`  ${shape.plan} ${name}: ${things} things drawn${missed === null ? '' : `, the face looks ${missed.toFixed(1)}° beside the camera`}`);
+			made.push({ about: { type: 'waystation', id: name }, use: 'still', media: 'image/webp', width, height, ...(await keep(Buffer.from(base64, 'base64'), 'image/webp')) });
 		}
+	};
+	const WIDTHS = { wide: [1360, 2040, 2880], broad: [1024, 1600], tall: [1000, 1500], high: [560, 1120] };
+	for (const plan of ['wide', 'high'] as const) {
+		if (values.draft) {
+			for (const name of names)
+				for (const pitch of name === 'home' ? [undefined, ...values.draft.map(Number)] : [undefined])
+					await writeFile(join(out, `${plan}-${name}${pitch ?? ''}.webp`), Buffer.from((await still({ plan, across: 1, down: 1 }, name, plan === 'wide' ? 1366 : 420, 0.85, pitch)).base64, 'base64'));
+			continue;
+		}
+		for (const [look, shape] of Object.entries(STILLS)) if (shape.plan === plan) await keepStill(shape, 'home', WIDTHS[look as keyof typeof STILLS], 0.8);
+		for (const { id } of PLACES) await keepStill(NEAR_STILLS[plan], id, plan === 'high' ? [560, 1120] : [1280, 1920], 0.72);
+	}
 } finally {
 	await browser.close();
 	server.closeAllConnections();

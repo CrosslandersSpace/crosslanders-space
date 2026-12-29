@@ -13,9 +13,13 @@ export const PLACES = [
 	{ id: 'fashion', path: 'items/studio?for=outfit', title: { ja: 'ファッション', en: 'Fashion' }, line: { ja: '着せかえて見る', en: 'Try outfits on' } },
 	{ id: 'photos', path: 'gallery', title: { ja: 'みんなの写真', en: 'Photos' }, line: { ja: '見る・見せる', en: 'See and share' } },
 	{ id: 'questions', path: 'community/questions', title: { ja: '質問広場', en: 'Questions' }, line: { ja: '聞く・答える', en: 'Ask and answer' } },
-	{ id: 'songs', path: `items${SONGS}`, title: { ja: '曲の試聴', en: 'Listen to songs' }, line: { ja: '買う前に聴く', en: 'Hear before you buy' } }
+	{ id: 'songs', path: `items${SONGS}`, title: { ja: '曲の試聴', en: 'Listen to songs' }, line: { ja: '買う前に聴く', en: 'Hear before you buy' } },
+	{ id: 'records', path: 'items/collection', title: { ja: '収集・個人記録', en: 'My records' }, line: { ja: '集めたもの・メモ', en: 'What you have, and notes' } }
 ] as const satisfies readonly { id: string; path: string; title: { ja: string; en: string }; line: { ja: string; en: string } }[];
 export type PlaceId = (typeof PLACES)[number]['id'];
+/** A place where somebody lives. At the other ones a sign leads straight to the page. */
+export type HostedId = Exclude<PlaceId, 'records'>;
+export const isHosted = (id: PlaceId | 'home'): id is HostedId => id !== 'records' && id !== 'home';
 
 /** Which place stands behind a page. */
 const BEHIND: Record<ViewId, PlaceId> = {
@@ -36,7 +40,7 @@ const BEHIND: Record<ViewId, PlaceId> = {
 	G15: 'questions',
 	I01V: 'items',
 	I02V: 'items',
-	I03V: 'items',
+	I03V: 'records',
 	I04V: 'fashion',
 	A01: 'photos',
 	C01: 'questions',

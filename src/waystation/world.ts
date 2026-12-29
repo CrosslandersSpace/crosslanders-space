@@ -1,72 +1,67 @@
-import { unpack } from '../lib/waystation/pack.ts';
 import type { PlanId } from '../lib/waystation/garden.ts';
+import { isHosted } from '../lib/waystation/places.ts';
 import { HOST, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
+import { fetchPack } from './fetch.ts';
 import { buildScene } from './scene.ts';
 
-const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const FRAME = 1000 / 30;
-/** Milliseconds between two pictures: from here on with fewer points, and from here on none of it at all. */
-const SLOW = 48;
-const STILL = 160;
-/** Of the points of the screen, along each side. */
-const LEAST = 0.6;
+/**
+ * The living scene, in a thread of its own: building it and telling the graphics card about it takes seconds on a weak
+ * device, and the page answers meanwhile. start.ts has the page and says what is to be seen.
+ */
 
-export type World = {
-	/** Goes near a place, or back to the whole island. A new wish on the way takes the place of the old one. */
-	fly(to: ViewName, milliseconds: number): void;
+/** In points of the page: the whole picture, and the window onto it. */
+export type Box = { wide: number; high: number; left: number; top: number; seenWide: number; seenHigh: number };
+export type ToWorld =
+	| { is: 'open'; canvas: OffscreenCanvas; file: string; plan: PlanId; box: Box; ratio: number }
+	| { is: 'box'; box: Box }
+	/** Goes near a place, or back to the whole garden. A new wish on the way takes the place of the old one. */
+	| { is: 'fly'; to: ViewName; long: number }
 	/** Loads what is seen from near, and what the residents do then. */
-	complete(file: string): Promise<void>;
-	close(): void;
-};
+	| { is: 'complete'; file: string }
+	/** Whether anybody can see it. */
+	| { is: 'seen'; seen: boolean };
+/** `ready`: the picture can go away. `over`: it is not possible here, or too slow. */
+export type FromWorld = 'ready' | 'over';
 
-/** One file with many models. */
-export async function fetchPack(file: string, priority: RequestPriority = 'auto') {
-	const answer = await fetch(file, { priority });
-	if (!answer.ok || !answer.body) throw new Error('no pack');
-	return unpack(new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
-}
-
+const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** Milliseconds from one picture to the next. On a slow device twice as many, as long as the camera stands still. */
+const FRAME = 1000 / 30;
+/** So much longer than wished: fewer points, then fewer pictures. And from here on none of it at all. */
+const SLOW = 1.45;
+const STILL = 160;
+/** Of the points of the page, along each side. */
+const LEAST = 0.6;
 /** So many pictures of the scene are drawn before the still goes away. */
 const READY = 3;
 
-/**
- * Draws over the still, in the same frame: `picture` is the box of the whole picture, `frame` the window onto it, which
- * the reader can move sideways. `onSlow`: this device draws too slowly even with fewer points.
- */
-async function open({ canvas, picture, frame, file, plan, onSlow }: {
-	canvas: HTMLCanvasElement;
-	picture: HTMLElement;
-	frame: HTMLElement;
-	file: string;
-	plan: PlanId;
-	onSlow: () => void;
-}): Promise<World> {
+const tell = (what: FromWorld) => postMessage(what);
+
+async function open({ canvas, file, plan, box: first, ratio: most }: Extract<ToWorld, { is: 'open' }>) {
+	const wishes: ToWorld[] = [];
+	take = (wish) => void wishes.push(wish);
 	const scene = await buildScene(canvas, await fetchPack(file), plan);
 
-	let ratio = Math.min(devicePixelRatio || 1, 2);
+	let box = first;
+	let ratio = most;
 	/** Where the camera stands, what it looks at, and where the window lies on the whole picture. */
 	type Stand = { stand: Point; at: Point; left: number; top: number };
 	let view: ViewName = 'home';
 	let now: Stand | null = null;
 	let flight: { from: Stand; since: number; long: number } | null = null;
+	let isSeen = true;
+	let frame = FRAME;
 	let last = 0;
-	let waited = FRAME;
+	let late = 1;
 	let count = 0;
 	let asked = 0;
 	let drawn = 0;
-	let ready = () => {};
-	const there = new Promise<void>((done) => (ready = done));
-	const box = { wide: 1, high: 1, seenWide: 1, seenHigh: 1 };
+
 	const fit = () => {
-		Object.assign(box, { wide: picture.clientWidth, high: picture.clientHeight, seenWide: frame.clientWidth, seenHigh: frame.clientHeight });
 		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, ratio);
 	};
 	const standOf = (name: ViewName): Stand => {
 		const framing = viewOf(plan, name);
-		if (name === 'home') {
-			const [seen, whole] = [frame.getBoundingClientRect(), picture.getBoundingClientRect()];
-			return { stand: standFor(framing, SHAPE[plan]), at: framing.at, left: seen.left - whole.left, top: seen.top - whole.top };
-		}
+		if (name === 'home') return { stand: standFor(framing, SHAPE[plan]), at: framing.at, left: box.left, top: box.top };
 		const seen = { wide: box.seenWide / box.wide, high: box.seenHigh / box.high };
 		return { stand: standFor(framing, SHAPE[plan], seen), at: framing.at, left: (box.wide - box.seenWide) / 2, top: (box.high - box.seenHigh) / 2 };
 	};
@@ -84,7 +79,7 @@ async function open({ canvas, picture, frame, file, plan, onSlow }: {
 		camera.setViewOffset(box.wide, box.high, now.left, now.top, box.seenWide, box.seenHigh);
 		camera.updateMatrixWorld();
 	};
-	/** A new size empties the canvas. It is drawn again before anybody sees it, or the page would flash. */
+	/** A new size empties the canvas. It is drawn again at once, or the page would flash. */
 	const drawAgain = () => {
 		fit();
 		aim(performance.now());
@@ -92,7 +87,8 @@ async function open({ canvas, picture, frame, file, plan, onSlow }: {
 	};
 	const step = (time: number) => {
 		asked = requestAnimationFrame(step);
-		if (time - last < FRAME - 3) return;
+		const pause = flight ? FRAME : frame;
+		if (time - last < pause - 3) return;
 		const passed = Math.min(time - last, 200);
 		last = time;
 		aim(time);
@@ -102,56 +98,59 @@ async function open({ canvas, picture, frame, file, plan, onSlow }: {
 		if (drawn < READY && ++drawn === READY) {
 			// More pictures on top would only make the first ones later.
 			cancelAnimationFrame(asked);
-			void scene.finished().then(() => (ready(), run()));
+			void scene.finished().then(() => (tell('ready'), run()));
 			return;
 		}
-		waited = waited * 0.9 + passed * 0.1;
-		if (++count < 30 || waited < SLOW) return;
+		late = late * 0.9 + (passed / pause) * 0.1;
+		if (++count < 30 || late < SLOW) return;
 		if (ratio > LEAST) {
 			ratio = Math.max(LEAST, ratio * 0.8);
-			count = 0;
-			waited = FRAME;
 			drawAgain();
+		} else if (frame === FRAME) frame = 2 * FRAME;
+		// Other programs can make a good computer slow for a while: the scene goes only where it hardly moves for long.
+		else if (late * pause > STILL) {
+			if (count > 90) tell('over');
 			return;
 		}
-		// Other programs can make a good computer slow for a while: the scene goes only where it hardly moves for long.
-		if (waited < STILL) count = 0;
-		else if (count > 90) onSlow();
+		count = 0;
+		late = 1;
 	};
 	const run = () => {
 		cancelAnimationFrame(asked);
-		// Nobody sees it: nothing is drawn.
-		if (!document.hidden) {
-			last = performance.now();
-			asked = requestAnimationFrame(step);
-		}
+		if (!isSeen) return;
+		last = performance.now();
+		asked = requestAnimationFrame(step);
 	};
-	const sized = new ResizeObserver(drawAgain);
-	sized.observe(frame);
-	fit();
-	aim(performance.now());
-	await scene.compiled();
-	document.addEventListener('visibilitychange', run);
-	run();
-	// The still goes away only when the scene can be seen: on a slow device its first pictures take seconds.
-	await there;
-	return {
-		fly(to, long) {
+	const obey = (wish: ToWorld) => {
+		if (wish.is === 'box') {
+			const isSame = wish.box.seenWide === box.seenWide && wish.box.seenHigh === box.seenHigh;
+			box = wish.box;
+			if (!isSame) drawAgain();
+		} else if (wish.is === 'fly') {
+			const { to, long } = wish;
 			if (to === view) return;
 			flight = now && long > 0 ? { from: now, since: performance.now(), long } : null;
 			view = to;
 			const { stand, at } = standOf(to);
 			scene.clear(to === 'home' ? null : stand, at);
-			scene.meet(to === 'home' ? null : HOST[to]);
-		},
-		complete: async (path) => scene.complete(await fetchPack(path, 'low')),
-		close() {
-			cancelAnimationFrame(asked);
-			document.removeEventListener('visibilitychange', run);
-			sized.disconnect();
-			scene.close();
+			scene.meet(isHosted(to) ? HOST[to] : null);
+		} else if (wish.is === 'complete') {
+			// Without it the scene stays as it is.
+			fetchPack(wish.file, 'low').then((pack) => scene.complete(pack)).catch(() => {});
+		} else if (wish.is === 'seen' && wish.seen !== isSeen) {
+			isSeen = wish.seen;
+			run();
 		}
 	};
+	fit();
+	aim(performance.now());
+	await scene.compiled();
+	take = obey;
+	for (const wish of wishes) obey(wish);
+	run();
 }
-export type OpenWorld = typeof open;
-document.querySelector('[data-waystation]')?.dispatchEvent(new CustomEvent('world', { detail: open }));
+
+let take = (wish: ToWorld): void => {
+	if (wish.is === 'open') open(wish).catch(() => tell('over'));
+};
+addEventListener('message', ({ data }: MessageEvent<ToWorld>) => take(data));

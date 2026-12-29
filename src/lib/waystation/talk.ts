@@ -1,4 +1,4 @@
-import type { PlaceId } from './places.ts';
+import type { HostedId } from './places.ts';
 
 type Words = { ja: string; en: string };
 /** `asks`: what the reader can ask, with the answer. `folk`: asked about the residents. `doors`: pages of the site, after the language. */
@@ -14,7 +14,7 @@ type Talk = {
  * What the residents say on the island. It is written for this site; what it says about the game rests on the texts of
  * the game (16.0.2). The names are the official ones.
  */
-export const TALK: Record<PlaceId, Talk> = {
+export const TALK: Record<HostedId, Talk> = {
 	world: {
 		who: { ja: 'ユードラ', en: 'Eudora' },
 		hi: { ja: 'ようこそ。この世界のこと、何でもお話ししますよ。', en: 'Welcome! Ask me anything about this world.' },
@@ -115,7 +115,7 @@ export const TALK: Record<PlaceId, Talk> = {
 	},
 	furniture: {
 		who: { ja: 'ルーミー', en: 'Roomie' },
-		hi: { ja: 'セットを入れかえて、部屋づくりの参考に。', en: 'Swap the sets and see what suits your home.' },
+		hi: { ja: '家具はひとつずつ、3Dで回して見られるよ。', en: 'Turn each piece around in 3D before you buy.' },
 		doors: [{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }]
 	},
 	fashion: {

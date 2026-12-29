@@ -9,8 +9,8 @@
 
 {#if last}
 	<picture>
-		{#if stills.high.length > 0}<source media="(max-aspect-ratio: 1/1)" srcset={srcset(stills.high)} sizes="max(100vw, 53vh)" />{/if}
-		<img class="backdrop" src={last.path} srcset={srcset(stills.wide)} sizes="max(100vw, 195vh)" width={last.width} height={last.height} alt="" decoding="async" />
+		{#if stills.high.length > 0}<source media="(max-aspect-ratio: 2/3)" srcset={srcset(stills.high)} sizes="max(100vw, 66vh)" />{/if}
+		<img class="backdrop" src={last.path} srcset={srcset(stills.wide)} sizes="max(100vw, 220vh)" width={last.width} height={last.height} alt="" decoding="async" />
 	</picture>
 {/if}
 

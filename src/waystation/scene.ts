@@ -9,10 +9,11 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { Flame } from '../lib/contracts/assets.ts';
 import type { Pack } from '../lib/waystation/pack.ts';
 import { heightIn, HOST, inGarden, LAID, pathsIn, type Placed, type PlanId, PLANS, type Resident, standing } from '../lib/waystation/garden.ts';
-import type { PlaceId } from '../lib/waystation/places.ts';
+import type { HostedId, PlaceId } from '../lib/waystation/places.ts';
 import { FIELD, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { flameMaterial } from '../viewer/flames.ts';
 import { AGAIN, ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
+import { texturesFromHere } from './textures.ts';
 
 /** Numbers that look random and are the same each time, so that the pictures and the scene agree. */
 let seed = 7;
@@ -53,7 +54,7 @@ const paint = (more: MeshToonMaterialParameters = {}) => new MeshToonMaterial({ 
 const TRAIN: Placed[] = [{ model: 'trolley', x: 0, z: 0 }, { model: 'trolley-2', x: 9.737, z: 0 }];
 const NAMES: Resident[] = ['eudora', 'nibbit', 'housebear', 'djbear', 'painterbear', 'candlewic', 'marj', 'clothingbear'];
 const homeOf = (plan: PlanId, name: Resident): Placed => {
-	const id = (Object.keys(HOST) as PlaceId[]).find((place) => HOST[place] === name)!;
+	const id = (Object.keys(HOST) as HostedId[]).find((place) => HOST[place] === name)!;
 	return { model: name, ...inGarden(plan, id, LAID[id].host) };
 };
 /** The movement of somebody who is spoken to. The other ones begin with `act-`. */
@@ -62,7 +63,7 @@ export const GREETING = 'extra';
 export function modelsOfViews(): Map<string, { home: number; nearest: number }> {
 	const near = new Map<string, { home: number; nearest: number }>();
 	for (const plan of ['wide', 'high'] as const) {
-		const stands = (['home', ...Object.keys(HOST)] as ViewName[]).map((name) => standFor(viewOf(plan, name), SHAPE[plan]));
+		const stands = (['home', ...Object.keys(LAID)] as ViewName[]).map((name) => standFor(viewOf(plan, name), SHAPE[plan]));
 		const see = ({ model, scale = 1, x, z }: Placed) => {
 			const far = ([a, b, c]: Point) => Math.max(1, Math.hypot(x - a, b, z - c) - sizeOf(model) * scale) / scale;
 			const old = near.get(model) ?? { home: Infinity, nearest: Infinity };
@@ -145,7 +146,7 @@ function look({ bone, face, weight }: Head, body: Object3D, to: Vector3): void {
  * The Waystation as it is seen from afar; `complete` adds what is seen from near. A model that is missing leaves its place
  * empty. Throws without WebGL, and where the processor would have to draw. In steps, so that the page answers meanwhile.
  */
-export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: PlanId) {
+export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, models: Pack, plan: PlanId) {
 	seed = 7;
 	const { fire: hearth, train: stop } = PLANS[plan];
 	const ground = groundOf(plan);
@@ -169,7 +170,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: 
 	sun.position.set(-26, 40, 24);
 	sun.castShadow = true;
 	Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -24, near: 1, far: 110 });
-	const most = Math.min(4096, renderer.capabilities.maxTextureSize);
+	const most = Math.min(2560, renderer.capabilities.maxTextureSize);
 	sun.shadow.mapSize.set(most, most);
 	Object.assign(sun.shadow, { bias: -0.0004, normalBias: 0.05, radius: 1.2 });
 	scene.add(shade, sun, sun.target);
@@ -192,7 +193,7 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: 
 	scene.add(...makePlants(plan, ground));
 	await breathe();
 
-	const loader = new GLTFLoader();
+	const loader = new GLTFLoader().register(texturesFromHere);
 	const packs = [models];
 	const loaded = new Map<string, Promise<Group | null>>();
 	const loadedClips = new Map<string, AnimationClip[]>();
@@ -242,14 +243,17 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: 
 	if (burning) fire.add(burning.things);
 	await Promise.all([
 		place({ model: 'bonfire', x: 0, z: 0, y: 0 }, fire),
-		...[...Map.groupBy(standing(plan), (p) => p.model)].map(async ([model, all]) => {
+		...[...Map.groupBy(standing(plan), (p) => `${p.model} ${p.tint ?? ''}`)].map(async ([, all]) => {
+			const { model, tint } = all[0]!;
 			const group = await load(model);
 			if (!group) return;
 			group.updateMatrixWorld(true);
 			const where = all.map(({ x, z, turn = 0, scale = 1, up = 0 }) => new Matrix4().compose(new Vector3(x, height(x, z) + up, z), new Quaternion().setFromEuler(new Euler(0, (turn * Math.PI) / 180, 0)), new Vector3(scale, scale, scale)));
 			// Of what stands there more than once each part is drawn once for all of them.
 			const parts = meshesOf(group).map((mesh) => {
-				const one = new InstancedMesh(mesh.geometry, mesh.material, all.length);
+				const material = tint ? (mesh.material as MeshToonMaterial).clone() : (mesh.material as MeshToonMaterial);
+				if (tint) material.color.multiply(new Color(tint));
+				const one = new InstancedMesh(mesh.geometry, material, all.length);
 				one.castShadow = one.receiveShadow = true;
 				scene.add(one);
 				return { one, own: mesh.matrixWorld };
@@ -354,8 +358,9 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: 
 				glance.to = glance.to || near.length === 0 ? null : near[Math.floor(part() * near.length)]!;
 				glance.until = now + within(1.6, glance.to ? 3.5 : 7);
 			}
-			const to = isHost ? camera.position : glance.to;
-			const much = isHost ? 1 : to ? 0.8 : 0;
+			// From above a hat would hide a face: whoever has nothing else to look at looks up at the visitor.
+			const to = isHost || (!host && !glance.to) ? camera.position : glance.to;
+			const much = isHost ? 1 : to ? 0.85 : 0;
 			head.weight += Math.sign(much - head.weight) * Math.min(Math.abs(much - head.weight), passed * 2.5);
 			if (head.weight > 0) look(head, spotted, to ?? spot.set(0, 0, 9).applyMatrix4(spotted.matrixWorld).clone());
 		}
@@ -394,6 +399,8 @@ export async function buildScene(canvas: HTMLCanvasElement, models: Pack, plan: 
 			renderer.setSize(width, height, false);
 			const x = Math.max(1, Math.round(width * ratio));
 			const y = Math.max(1, Math.round(height * ratio));
+			// Small points hide the steps of an edge already.
+			drawn.samples = ratio < 1.5 ? 4 : 2;
 			drawn.setSize(x, y);
 			kept.setSize(x, y);
 			stale(false);
@@ -653,9 +660,9 @@ function groundOf(plan: PlanId) {
 		const { x: a, z: b, turn, size } = PLANS[plan].places[id];
 		const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
 		const [p, q] = [((x - a) * c - (z - b) * s) / size, ((x - a) * s + (z - b) * c) / size];
-		return id === 'world' ? Math.hypot(p, q + 3.4) < 5 : Math.abs(p) < 4.1 && q > -2.9 && q < 1.7;
+		return id === 'records' ? false : id === 'world' ? Math.hypot(p, q + 3.4) < 5 : Math.abs(p) < 4.1 && q > -2.9 && q < 1.7;
 	});
-	const [wide, front] = plan === 'wide' ? [27, 17] : [16, 26];
+	const [wide, front] = plan === 'wide' ? [36, 34] : [26, 34];
 	const back = PLANS[plan].edge - 3;
 	return { height, toWay, toBed, isFloor, beds, round, box: { left: -wide, wide: 2 * wide, back, deep: front - back } };
 }
@@ -724,7 +731,7 @@ function makePlants(plan: PlanId, { height, toWay, toBed, isFloor, beds, box }: 
 	};
 	const { edge } = PLANS[plan];
 	const wild = (tries: number, colours: string[], wanted: (x: number, z: number) => boolean): Spot[] =>
-		Array.from({ length: tries }, (_, i) => ({ x: box.left + part() * box.wide, z: edge + 1 + part() * (box.deep - 4), colour: colours[i % colours.length]! })).filter(({ x, z }) => !isFloor(x, z) && toWay(x, z) > 0.3 && toBed(x, z) > 0.1 && wanted(x, z));
+		Array.from({ length: Math.round(tries * box.wide * box.deep) }, (_, i) => ({ x: box.left + part() * box.wide, z: edge + 1 + part() * (box.deep - 4), colour: colours[i % colours.length]! })).filter(({ x, z }) => !isFloor(x, z) && toWay(x, z) > 0.3 && toBed(x, z) > 0.1 && wanted(x, z));
 	const planted = beds.flatMap(({ x, z, c, s, wide, deep, colours }) =>
 		Array.from({ length: Math.round(wide * deep * 42) }, (_, i): Spot => {
 			const [a, r] = [part() * 6.283, Math.sqrt(part()) * 0.92];
@@ -734,8 +741,8 @@ function makePlants(plan: PlanId, { height, toWay, toBed, isFloor, beds, box }: 
 	);
 	const turned = new Quaternion();
 	const blade = (x: number, z: number) => new Matrix4().compose(new Vector3(x, height(x, z) - 0.02, z), turned.setFromEuler(new Euler(0, within(0, 6), 0)), new Vector3(1, within(0.6, 1.25), 1).multiplyScalar(within(0.75, 1.15)));
-	const grass = strew(tuft, paint({ side: DoubleSide }), [...wild(2600, ['#7fb145', '#9cc655', '#7fb145', '#c3d768'], (x, z) => noise(x * 0.6, z * 0.6) > 0.52), ...planted.map((spot) => ({ ...spot, colour: '#5f9a3c' }))], blade);
-	const flowers = strew(new IcosahedronGeometry(0.1, 1), paint(), [...wild(700, ['#ffffff', '#ffd94f', '#ffffff'], (x, z) => noise(x * 0.33 + 30, z * 0.33) > 0.6), ...planted], (x, z) =>
+	const grass = strew(tuft, paint({ side: DoubleSide }), [...wild(1.3, ['#7fb145', '#9cc655', '#7fb145', '#c3d768'], (x, z) => noise(x * 0.6, z * 0.6) > 0.52), ...planted.map((spot) => ({ ...spot, colour: '#5f9a3c' }))], blade);
+	const flowers = strew(new IcosahedronGeometry(0.1, 1), paint(), [...wild(0.35, ['#ffffff', '#ffd94f', '#ffffff'], (x, z) => noise(x * 0.33 + 30, z * 0.33) > 0.6), ...planted], (x, z) =>
 		new Matrix4().compose(new Vector3(x, height(x, z) + within(0.24, 0.4), z), new Quaternion(), new Vector3(1, 0.7, 1).multiplyScalar(within(0.8, 1.4)))
 	);
 	return [grass, flowers];

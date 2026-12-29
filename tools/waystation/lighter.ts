@@ -69,7 +69,8 @@ export async function lighter(file: Uint8Array, { error = 0, clips = () => true,
 		const from = new Uint8Array(list.buffer, list.byteOffset, list.byteLength);
 		const bytes = new Uint8Array(count * stride);
 		for (let i = 0; i < count; i++) bytes.set(from.subarray(i * width, (i + 1) * width), i * stride);
-		const { byteOffset: _, ...words } = accessor;
+		const words = { ...accessor };
+		delete words.byteOffset;
 		made.accessors.push({ ...words, count, bufferView: put(bytes, { ...(stride !== width && { byteStride: stride }), ...(target && { target }) }) });
 		return made.accessors.length - 1;
 	};

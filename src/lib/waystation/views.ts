@@ -1,5 +1,5 @@
 import { heightIn, HOST, inGarden, LAID, type PlanId, PLANS } from './garden.ts';
-import type { PlaceId } from './places.ts';
+import { type PlaceId } from './places.ts';
 
 export type Point = readonly [x: number, y: number, z: number];
 /** `at`: what is looked at. `from`: from which side. `wide`, `high`: the metres that have to fit. */
@@ -7,8 +7,17 @@ export type Framing = { at: Point; from: Point; wide: number; high: number };
 export type ViewName = PlaceId | 'home';
 /** Degrees from the lower to the upper edge of the whole picture. Narrow, so that what is at the back stays large. */
 export const FIELD = 22;
-/** The whole picture is as wide as this, times its height. A window of another shape cuts it. */
+/** The garden with all its places is as wide as this, times its height. A window of another shape shows more around it. */
 export const SHAPE: Record<PlanId, number> = { wide: 1.95, high: 0.53 };
+/** The stills of the first view are so much larger than the garden, for windows of such shapes. They are cut to the window. */
+export const STILLS = {
+	wide: { plan: 'wide', across: 1.24, down: 1.03 },
+	broad: { plan: 'wide', across: 1, down: 1.9 },
+	tall: { plan: 'high', across: 1.85, down: 1 },
+	high: { plan: 'high', across: 1.25, down: 1.2 }
+} as const satisfies Record<string, { plan: PlanId; across: number; down: number }>;
+/** Near a place the picture is as high as the window, and cut at the sides. */
+export const NEAR_STILLS = { wide: { plan: 'wide', across: 1.13, down: 1 }, high: { plan: 'high', across: 1.25, down: 1 } } as const satisfies Record<string, { plan: PlanId; across: number; down: number }>;
 /** Of the height of the window from its upper edge: where the eyes are of whoever speaks. The words lie below. */
 export const EYES = { wide: 0.3, high: { talk: 0.26, menu: 0.22 } } as const;
 /** Places with panels at both sides. At the other ones the words lie below. */
@@ -16,8 +25,8 @@ const MENU: readonly PlaceId[] = ['items', 'furniture', 'fashion', 'songs'];
 
 const slope = Math.tan((FIELD * Math.PI) / 360);
 const HOME: Record<PlanId, Framing> = {
-	wide: { at: [0, 1.1, -0.6], from: [0, 0.8, 1], wide: 35.5, high: 18.2 },
-	high: { at: [0, 0.9, -1.8], from: [0, 0.9, 1], wide: 16, high: 30 }
+	wide: { at: [0, 1.1, -0.6], from: [0, 0.7, 1], wide: 37, high: 19 },
+	high: { at: [0, 0.9, -2.2], from: [0, 0.9, 1], wide: 17, high: 31 }
 };
 /** Metres from the lower to the upper edge near somebody. */
 const NEAR = 4.6;

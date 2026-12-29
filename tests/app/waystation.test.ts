@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveView, VIEWS as PAGES } from '../../src/lib/contracts/views.ts';
 import { PLANS } from '../../src/lib/waystation/garden.ts';
 import { pack, unpack } from '../../src/lib/waystation/pack.ts';
-import { PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
+import { isHosted, PLACES, placeBehind } from '../../src/lib/waystation/places.ts';
 import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
 import { placeInPicture, signOf, viewOf } from '../../src/lib/waystation/views.ts';
 
@@ -23,7 +23,10 @@ describe('the island', () => {
 		}
 	});
 	it('has somebody at each place who leads on to its page, in both languages', () => {
+		// The desk with the records is the only place where nobody is.
+		expect(PLACES.filter(({ id }) => !isHosted(id)).map(({ id, path }) => [id, resolveView(path)!.view.id])).toEqual([['records', 'I03V']]);
 		for (const { id, path } of PLACES) {
+			if (!isHosted(id)) continue;
 			const { who, hi, asks = [], folk, doors } = TALK[id];
 			expect(doors.map((d) => d.path), id).toContain(path);
 			for (const { path: door } of doors) expect(resolveView(door.split('?')[0]!)?.view, door).toBeTruthy();

@@ -7,7 +7,7 @@
 	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
 	import type { Stills } from '../../lib/server/assets/waystation.ts';
-	import { PLACES } from '../../lib/waystation/places.ts';
+	import { isHosted, PLACES } from '../../lib/waystation/places.ts';
 	import { FOLK, TALK } from '../../lib/waystation/talk.ts';
 	import type { PageProps } from './$types';
 
@@ -23,7 +23,7 @@
 	const m = $derived(text.messages);
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
 	const l = $derived(text.language);
-	const places = $derived(PLACES.map(({ id, title }) => ({ id, title, near: data.near[id], ...TALK[id] })));
+	const places = $derived(PLACES.flatMap(({ id, title }) => (isHosted(id) ? [{ id, title, near: data.near[id], ...TALK[id] }] : [])));
 	const srcset = (stills: Stills['wide']) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
@@ -32,14 +32,15 @@
 	<script type="module" src={starter}></script>
 </svelte:head>
 
-{#snippet picture({ wide, high }: Stills, isFirst: boolean)}
-	{@const still = wide.at(-1)}
-	{#if still}
+{#snippet picture({ wide, broad, tall, high }: Stills, isFirst: boolean)}
+	{#each wide.slice(-1) as still (still.path)}
 		<picture class={{ near: !isFirst }}>
-			{#if high.length > 0}<source media="(max-aspect-ratio: 1/1)" srcset={srcset(high)} sizes="max(100vw, 53vh)" />{/if}
-			<img src={still.path} srcset={srcset(wide)} sizes="max(100vw, 195vh)" width={still.width} height={still.height} alt="" fetchpriority={isFirst ? 'high' : 'auto'} loading={isFirst ? 'eager' : 'lazy'} />
+			{#if high.length > 0}<source media="(max-aspect-ratio: 2/3)" srcset={srcset(high)} sizes={isFirst ? 'min(125vw, 66vh)' : 'max(100vw, 66vh)'} />{/if}
+			{#if tall.length > 0}<source media="(max-aspect-ratio: 1/1)" srcset={srcset(tall)} sizes="98vh" />{/if}
+			{#if broad.length > 0}<source media="(max-aspect-ratio: 19/10)" srcset={srcset(broad)} sizes="100vw" />{/if}
+			<img src={still.path} srcset={srcset(wide)} sizes={isFirst ? 'min(124vw, 242vh)' : 'max(100vw, 220vh)'} width={still.width} height={still.height} alt="" fetchpriority={isFirst ? 'high' : 'auto'} loading={isFirst ? 'eager' : 'lazy'} />
 		</picture>
-	{/if}
+	{/each}
 {/snippet}
 
 <h1 class="raw">{m.site}</h1>
@@ -51,9 +52,9 @@
 			{@render picture(data.stills, true)}
 			<nav aria-label={m.waystation.places}>
 				<ul>
-					{#each PLACES as { id, title, line } (id)}
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
-						<li class="sign {id}" data-sign={id}><a href="#{id}"><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
+					{#each PLACES as { id, title, line, path } (id)}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
+						<li class="sign {id}" data-sign={id}><a href={isHosted(id) ? `#${id}` : to(path)}><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
 					{/each}
 				</ul>
 			</nav>
@@ -108,28 +109,38 @@
 		/* The first colour is the one around the white words, for where the rest is not drawn. */
 		background: #0e4f86 linear-gradient(#3aa0ee, #7accf8 40%, #d9f4fb 62%, #a5c66a 66%);
 	}
-	/* On a narrow screen the island is wider than the window, and a finger moves it. */
 	.frame {
 		position: absolute;
 		inset: 0;
-		overflow: auto hidden;
-		scrollbar-width: none;
-		overscroll-behavior-x: contain;
+		overflow: hidden;
 		container-type: size;
 	}
+	/* The garden with all its places, as large as the window allows. The still goes on around it, by the numbers of STILLS. */
 	.picture {
-		position: relative;
-		width: max(100cqw, 195cqh);
-		aspect-ratio: 1.95;
+		--across: 1.24;
+		--down: 1.03;
+		position: absolute;
+		left: 50%;
 		top: 50%;
-		translate: 0 -50%;
+		translate: -50% -50%;
+		width: max(min(100cqw, 195cqh), 100cqw / var(--across));
+		aspect-ratio: 1.95;
 	}
-	img,
-	canvas {
+	canvas,
+	.near img {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
+	}
+	.frame img {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		translate: -50% -50%;
+		width: calc(100% * var(--across));
+		max-width: none;
+		height: calc(100% * var(--down));
 	}
 	canvas {
 		visibility: hidden;
@@ -341,73 +352,93 @@
 	}
 	/* Where the places are in the picture. */
 	.world {
-		left: 50.0%;
-		top: 0.0%;
+		left: 61.12%;
+		top: 27.07%;
 	}
 	.start {
-		left: 75.1%;
-		top: 5.4%;
+		left: 72.62%;
+		top: 19.09%;
 	}
 	.items {
-		left: 19.9%;
-		top: 9.5%;
+		left: 22.38%;
+		top: 21.38%;
 	}
 	.furniture {
-		left: 15.0%;
-		top: 42.5%;
+		left: 16.78%;
+		top: 43.95%;
 	}
 	.fashion {
-		left: 21.7%;
-		top: 72.5%;
+		left: 22.36%;
+		top: 73.56%;
 	}
 	.photos {
-		left: 50.7%;
-		top: 71.3%;
+		left: 50.63%;
+		top: 66.74%;
 	}
 	.questions {
-		left: 80.1%;
-		top: 67.6%;
+		left: 78.16%;
+		top: 69.59%;
 	}
 	.songs {
-		left: 84.7%;
-		top: 29.6%;
+		left: 85.37%;
+		top: 36.42%;
+	}
+	.records {
+		left: 66.41%;
+		top: 34.56%;
+	}
+	@media (max-aspect-ratio: 19/10) {
+		.picture {
+			--across: 1;
+			--down: 1.9;
+		}
 	}
 	@media (max-aspect-ratio: 1/1) {
 		.picture {
-			width: max(100cqw, 53cqh);
+			width: max(min(100cqw, 53cqh), 100cqw / var(--across));
 			aspect-ratio: 0.53;
 		}
 		.world {
-			left: 32.0%;
-			top: 11.0%;
+			left: 53.34%;
+			top: 22.19%;
 		}
 		.start {
-			left: 76.5%;
-			top: 11.9%;
+			left: 74.30%;
+			top: 17.15%;
 		}
 		.items {
-			left: 23.1%;
-			top: 31.8%;
+			left: 25.34%;
+			top: 39.23%;
 		}
 		.furniture {
-			left: 20.3%;
-			top: 63.6%;
+			left: 22.23%;
+			top: 64.58%;
 		}
 		.fashion {
-			left: 79.5%;
-			top: 60.7%;
+			left: 77.08%;
+			top: 64.47%;
 		}
 		.photos {
-			left: 19.6%;
-			top: 81.9%;
+			left: 21.67%;
+			top: 81.56%;
 		}
 		.questions {
-			left: 81.3%;
-			top: 79.8%;
+			left: 78.56%;
+			top: 82.38%;
 		}
 		.songs {
-			left: 76.9%;
-			top: 29.7%;
+			left: 75.25%;
+			top: 34.22%;
+		}
+		.records {
+			left: 82.18%;
+			top: 52.34%;
+		}
+	}
+	@media (max-aspect-ratio: 2/3) {
+		.picture {
+			--across: 1.25;
+			--down: 1.2;
 		}
 	}
 	.outage {

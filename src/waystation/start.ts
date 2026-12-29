@@ -1,5 +1,5 @@
 import { PLACES, type PlaceId } from '../lib/waystation/places.ts';
-import type { OpenWorld, World } from './world.ts';
+import type { Box, FromWorld, ToWorld } from './world.ts';
 
 /**
  * The front page works without this: the signs are links to parts of the page itself, and what the residents say is
@@ -9,15 +9,16 @@ import type { OpenWorld, World } from './world.ts';
 const place = document.querySelector<HTMLElement>('[data-waystation]')!;
 const frame = place.querySelector<HTMLElement>('[data-part="frame"]')!;
 const picture = place.querySelector<HTMLElement>('[data-part="picture"]')!;
-const canvas = place.querySelector<HTMLCanvasElement>('canvas')!;
 /** Milliseconds of a flight. The words are there long before it ends. */
 const LONG = 1000;
+/** How often to look whether something lies over the whole scene. */
+const LOOK = 400;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 /** The same as for the pictures. */
 const isHigh = matchMedia('(max-aspect-ratio: 1/1)');
-let world: World | null = null;
-
-if (frame.scrollLeft === 0) frame.scrollLeft = (frame.scrollWidth - frame.clientWidth) / 2;
+/** The thread that draws. */
+let world: Worker | null = null;
+const wish = (what: ToWorld, ...given: Transferable[]) => world?.postMessage(what, given);
 
 const opened = (): PlaceId | 'home' => {
 	const name = location.hash.slice(1).split('-')[0];
@@ -30,7 +31,7 @@ const show = (long: number) => {
 		if (link.hash === location.hash) link.setAttribute('aria-current', 'true');
 		else link.removeAttribute('aria-current');
 	}
-	world?.fly(opened(), long);
+	wish({ is: 'fly', to: opened(), long });
 };
 addEventListener('hashchange', () => show(LONG));
 addEventListener('popstate', () => show(LONG));
@@ -40,36 +41,88 @@ addEventListener('keydown', (event) => {
 show(0);
 
 type Line = { saveData?: boolean; effectiveType?: string };
-const { connection, deviceMemory } = navigator as Navigator & { connection?: Line; deviceMemory?: number };
-const goodEnough = () => !calm.matches && !connection?.saveData && !/2g|3g/.test(connection?.effectiveType ?? '') && (deviceMemory ?? 4) >= 4 && 'DecompressionStream' in window;
+const { connection } = navigator as Navigator & { connection?: Line };
+const goodEnough = () => !calm.matches && !connection?.saveData && !/2g|3g/.test(connection?.effectiveType ?? '') && 'DecompressionStream' in window && 'OffscreenCanvas' in window;
 const { scenery, detail, script } = place.dataset;
-if (scenery && script && goodEnough()) {
-	place.addEventListener('world', (event) => {
-		const open = (event as CustomEvent<OpenWorld>).detail;
-		const back = () => {
-			delete place.dataset.alive;
-			world?.close();
-			world = null;
-		};
-		void open({ canvas, picture, frame, file: scenery, plan: isHigh.matches ? 'high' : 'wide', onSlow: back }).then(
-			(made) => {
-				world = made;
-				show(0);
-				place.dataset.alive = '';
-				// Without it the scene stays as it is.
-				if (detail) made.complete(detail).catch(() => {});
-			},
-			// The picture stays.
-			() => {}
-		);
-	});
-	const bring = () => {
-		const element = document.createElement('script');
-		element.type = 'module';
-		element.src = script;
-		document.head.append(element);
+/** The choice of the reader. A browser can refuse to keep it: then it holds as long as the page. */
+const KEPT = 'scene';
+let isOff = false;
+try {
+	isOff = localStorage.getItem(KEPT) === 'off';
+} catch {}
+
+const boxOf = (): Box => {
+	const [seen, whole] = [frame.getBoundingClientRect(), picture.getBoundingClientRect()];
+	return { wide: whole.width, high: whole.height, left: seen.left - whole.left, top: seen.top - whole.top, seenWide: frame.clientWidth, seenHigh: frame.clientHeight };
+};
+/** Whether anything of the scene can be seen: nothing is drawn in a hidden tab, or behind what covers the whole window. */
+const isSeen = () => {
+	if (document.hidden) return false;
+	const { left, top, right, bottom } = place.getBoundingClientRect();
+	const [w, h] = [Math.min(right, innerWidth) - Math.max(left, 0), Math.min(bottom, innerHeight) - Math.max(top, 0)];
+	if (w <= 0 || h <= 0) return false;
+	for (const x of [0.1, 0.35, 0.5, 0.65, 0.9])
+		for (const y of [0.2, 0.4, 0.6, 0.8]) {
+			const there = document.elementFromPoint(Math.max(left, 0) + x * w, Math.max(top, 0) + y * h);
+			if (there === place || (there && (frame.contains(there) || there.closest('canvas, .place') === there))) return true;
+		}
+	return false;
+};
+const sized = new ResizeObserver(() => wish({ is: 'box', box: boxOf() }));
+let looking = 0;
+const watch = () => wish({ is: 'seen', seen: isSeen() });
+document.addEventListener('visibilitychange', watch);
+
+/** Gives back the memory of the graphics card. The picture is there again. */
+function close(): void {
+	delete place.dataset.alive;
+	sized.disconnect();
+	clearInterval(looking);
+	world?.terminate();
+	world = null;
+}
+function begin(): void {
+	if (world || isOff || !scenery || !script || !goodEnough()) return;
+	// What was drawn on once from another thread cannot be given away again.
+	const old = place.querySelector('canvas')!;
+	const canvas = old.cloneNode() as HTMLCanvasElement;
+	old.replaceWith(canvas);
+	const mine = (world = new Worker(script, { type: 'module' }));
+	mine.onerror = close;
+	mine.onmessage = ({ data }: MessageEvent<FromWorld>) => {
+		if (world !== mine) return;
+		if (data === 'over') return close();
+		place.dataset.alive = '';
+		if (detail) wish({ is: 'complete', file: new URL(detail, location.href).href });
+		looking = window.setInterval(watch, LOOK);
 	};
-	const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(bring, { timeout: 2000 }) : setTimeout(bring, 200));
-	if (document.readyState === 'complete') idle();
-	else addEventListener('load', idle, { once: true });
+	const thread = canvas.transferControlToOffscreen();
+	wish({ is: 'open', canvas: thread, file: new URL(scenery, location.href).href, plan: isHigh.matches ? 'high' : 'wide', box: boxOf(), ratio: Math.min(devicePixelRatio || 1, 2) }, thread);
+	show(0);
+	sized.observe(frame);
+}
+const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2000 }) : setTimeout(begin, 200));
+if (document.readyState === 'complete') idle();
+else addEventListener('load', idle, { once: true });
+// The page may be kept for the way back, and the scene is not.
+addEventListener('pagehide', close);
+addEventListener('pageshow', (event) => event.persisted && begin());
+isHigh.addEventListener('change', () => (close(), begin()));
+calm.addEventListener('change', () => (calm.matches ? close() : begin()));
+
+const button = document.querySelector<HTMLButtonElement>('button[data-scene]');
+if (button && scenery && script) {
+	button.hidden = false;
+	const tell = () => button.setAttribute('aria-pressed', String(isOff));
+	tell();
+	button.addEventListener('click', () => {
+		isOff = !isOff;
+		try {
+			if (isOff) localStorage.setItem(KEPT, 'off');
+			else localStorage.removeItem(KEPT);
+		} catch {}
+		tell();
+		if (isOff) close();
+		else begin();
+	});
 }

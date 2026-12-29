@@ -138,7 +138,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await look(`${width}: whole`);
 			if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width}`).toEqual([0, 0]);
 			for (const id of places) {
-				await go(`${width > 1000 ? '.sign' : '.quick'} a[href="#${id}"]`);
+				await go(`.sign a[href="#${id}"]`);
 				await tab.until(`location.hash === '#${id}'`);
 				expect(await shown()).toEqual([id]);
 				expect(await tab.run(`[...document.querySelectorAll('.sign a, .hello, .ask input')].some((e) => e.checkVisibility({ visibilityProperty: true }))`)).toBe(false);
@@ -165,7 +165,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await shown()).toEqual([]);
 			}
 		}
-		await go('.quick a[href="#world"]');
+		await go('.sign a[href="#world"]');
 		await tab.until(`location.hash === '#world'`);
 		await tab.run('history.back()');
 		await tab.until(`location.hash === '#island'`);
