@@ -141,7 +141,7 @@
 	}
 	const looks = $derived(classes.map(({ kind, labels }) => ({ kind, labels: labels.filter(isNamed) })).filter((c) => c.labels.length > 0));
 	const isWorn = $derived(!!item.kind && WORN.includes(item.kind));
-	const hasPlace = $derived(isWorn || !!item.needs || !!item.said || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
+	const hasPlace = $derived(isWorn || !!item.needs || !!item.said || !!item.plant || !!item.likedBy || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
 	/** About a part that the game files say nothing of, so that the page does not have it. */
 	const seenElsewhere = $derived((item.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, item.systems)));
 
