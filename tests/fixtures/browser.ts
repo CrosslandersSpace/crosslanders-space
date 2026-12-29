@@ -98,6 +98,8 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 		'--disable-background-timer-throttling',
 		'--disable-backgrounding-occluded-windows',
 		'--disable-renderer-backgrounding',
+		// Chrome drops a step back after very many steps in a few seconds, which only a test makes (crbug.com/1038223).
+		'--disable-ipc-flooding-protection',
 		// A runner has no graphics card: then the processor draws.
 		'--enable-unsafe-swiftshader',
 		...(software ? ['--disable-gpu'] : []),

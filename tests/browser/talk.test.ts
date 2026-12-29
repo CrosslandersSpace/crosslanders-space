@@ -147,9 +147,10 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('a reward opens its small card over the quest, and closes back to where the reader was', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/guide/tasks/4');
-		const place = await tab.run<string>('location.href');
 		const reward = '[data-screen] .things a[data-mention]';
 		await press(tab, '[data-tab="get"]');
+		await tab.until(shown(reward));
+		const place = await tab.run<string>('location.href');
 		await press(tab, reward);
 		await tab.until(shown('[data-small-card] h2'));
 		expect(await tab.run('location.href')).toBe(place);
