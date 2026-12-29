@@ -116,14 +116,15 @@ describe('the files of a release', () => {
 		for (const locale of ['ja', 'de'] as const) expect(languages(`texts-${locale}`, sign)).toEqual(['en']);
 	});
 
-	it('have the articles as they are, but not from which texts of the game their words were written', async () => {
+	it('have the articles as they are, but not on what of the game their words rest: the build has compared that, and only the English files could', async () => {
 		const published = sampleArticles.flatMap((x) => publishedOf(x) ?? []);
 		const found = (await Promise.all([...new Set(published.map((x) => x.view))].map((view) => opened(sample).articles.articles(view)))).flat();
 		expect(found.length).toBe(published.length);
 		const plain = (all: unknown) => JSON.parse(JSON.stringify(all, (key, value) => (key === 'rests' ? undefined : value))) as { id: string }[];
 		const inOrder = (all: unknown) => plain(all).sort((x, y) => (x.id < y.id ? -1 : 1));
 		expect(inOrder(found)).toEqual(inOrder(published));
-		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]*"text":/);
+		expect(JSON.stringify(published)).toMatch(/"rests":\[\{"fact"/);
+		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]/);
 	});
 
 	it('have the index of the models too', async () => {
