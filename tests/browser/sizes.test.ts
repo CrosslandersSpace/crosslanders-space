@@ -5,9 +5,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Surface } from '../../src/lib/contracts/systems.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../../src/lib/models/footprint.ts';
+import { backOf, besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../../src/lib/models/footprint.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { type Shown, START } from '../../src/lib/models/scene.ts';
+import { type Shown, START, START_BELOW } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
@@ -120,7 +120,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const lines = linesOf(held, cells);
 		const ends = [0, 1, 2].map((i) => lines.flat().map((p) => p[i]!));
 		const [least, most] = [ends.map((all) => Math.min(...all)), ends.map((all) => Math.max(...all))];
-		const on = eye(picture, most.map((n, i) => (n + least[i]!) / 2) as [number, number, number], Math.hypot(...most.map((n, i) => n - least[i]!)) / 2);
+		const on = eye(picture, most.map((n, i) => (n + least[i]!) / 2) as [number, number, number], Math.hypot(...most.map((n, i) => n - least[i]!)) / 2, held === 'ceiling' ? START_BELOW : START);
 		const isBlue = (x: number, y: number) => {
 			const [r, g, b] = rgb(picture, x, y);
 			// Behind the thing a line is faint: the red of the thing has more blue there than its own fifth.
@@ -133,6 +133,33 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 				const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [Math.floor(px) + dx, Math.floor(py) + dy] as const));
 				expect([held, from, to, share, near.some(([a, b]) => isBlue(a, b))]).toEqual([held, from, to, share, true]);
 			}
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it.each<[Surface | null, Box]>([
+		['wall', [[-0.1, -0.1, 0], [0.1, 0.1, 0.1]]],
+		['ceiling', [[-0.1, -0.2, -0.1], [0.1, 0, 0.1]]],
+		['ground', [[-0.1, 0, -0.1], [0.1, 0.2, 0.1]]],
+		[null, [[-0.1, 0, -0.1], [0.1, 0.2, 0.1]]]
+	])('shows a thing where it hangs, and only that has a wall or a ceiling behind it: %s', { timeout: PATIENCE }, async (held, box) => {
+		const tab = await visit({ box, held });
+		await open(tab);
+		const picture = await look(tab);
+		const back = backOf(held, box);
+		const middle = box[0].map((n, i) => (n + box[1][i]!) / 2) as [number, number, number];
+		const on = eye(picture, middle, Math.hypot(...box[0].map((n, i) => box[1][i]! - n)) / 2, held === 'ceiling' ? START_BELOW : START);
+		// Beside the thing, on what would be its wall or its ceiling.
+		const behind = back ?? backOf('wall', box)!;
+		const place = [...behind.middle] as [number, number, number];
+		place[0] += behind.size[0] * 0.38;
+		place[held === 'ceiling' ? 2 : 1] += behind.size[1] * 0.38;
+		const [x, y] = on(...place).map(Math.floor) as [number, number];
+		const [r, , b] = rgb(picture, x, y);
+		const page = rgb(picture, 3, 3);
+		const differs = Math.max(...rgb(picture, x, y).map((n, i) => Math.abs(n - page[i]!)));
+		expect([held, r! > b! + 8 && differs > 12]).toEqual([held, back !== null]);
+		expect(await tab.run(`${PLACE}.dataset.look`)).toContain(held === 'ceiling' ? '~30,-18,1' : '~30,18,1');
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

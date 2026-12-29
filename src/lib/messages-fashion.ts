@@ -32,6 +32,7 @@ export const fashionEn = {
 	noWays: 'This cannot be loaded right now. Please try again later.',
 	recipe: 'Recipe',
 	page: 'All about it',
+	dark: 'See it in the dark',
 	undo: 'Undo',
 	clear: 'Take everything off',
 	save: 'Save',
@@ -54,6 +55,7 @@ export const fashionEn = {
 	pose: 'Pose and skin',
 	close: 'Close',
 	about: 'How this was found out',
+	aboutGlow: '✦: it glows in the game. How strong this looks here is an approximation.',
 	aboutParts: 'Which clothes exclude each other was read from the shapes of the models. For scarves over the hair it is assumed.'
 };
 export type FashionMessages = typeof fashionEn;
@@ -88,6 +90,7 @@ export const fashionJa: FashionMessages = {
 	noWays: '読み込めませんでした。時間をおいてもう一度お試しください。',
 	recipe: 'レシピ',
 	page: '詳しく見る',
+	dark: '暗い所で見る',
 	undo: '元に戻す',
 	clear: 'すべて脱ぐ',
 	save: '保存',
@@ -110,6 +113,7 @@ export const fashionJa: FashionMessages = {
 	pose: 'ポーズと肌の色',
 	close: '閉じる',
 	about: '調べ方について',
+	aboutGlow: '✦: ゲーム内で光ります。ここでの明るさの見え方は近似です。',
 	aboutParts: '同時に着られない衣装は、モデルの形から読み取っています。髪を覆うかぶりものについては推定です。'
 };
 /** In the script: the words of the interface as the page has it. */

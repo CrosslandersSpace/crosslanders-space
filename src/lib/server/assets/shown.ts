@@ -9,12 +9,13 @@ import type { PageSource } from '../read-model/source.ts';
 import type { AssetSource } from './source.ts';
 
 const modelOf = (line: ModelLine | BodyLine, dyesOf: (place: DyePlace) => string[]): Model => {
-	const fileOf = (m: Pick<ModelLine, 'file' | 'bytes' | 'dye' | 'skin' | 'pattern'>): ModelFile => ({
+	const fileOf = (m: Pick<ModelLine, 'file' | 'bytes' | 'dye' | 'skin' | 'pattern' | 'glow'>): ModelFile => ({
 		path: assetPath({ file: m.file, media: line.media }),
 		bytes: m.bytes,
 		places: m.dye.map((d) => ({ ...d, dyes: dyesOf(d.place) })),
 		skin: m.skin ?? null,
-		pattern: m.pattern ?? []
+		pattern: m.pattern ?? [],
+		...(m.glow && { glow: m.glow })
 	});
 	return { ...fileOf(line), box: line.box, differs: line.differs, covers: line.covers ?? [], withHat: line.with_hat ? fileOf(line.with_hat) : null, form: { stage: line.stage ?? null, rarity: line.rarity ?? null } };
 };
@@ -34,7 +35,7 @@ function personFor(line: Pick<ModelLine, 'skeleton' | 'about'>, { poses, skins, 
 }
 
 const strip = (file: string) => assetPath({ file, media: 'image/png' });
-const dyedWith = ({ file, pattern, accent }: AssetIndex['dyes'][number]): Dyed => ({ path: strip(file), pattern: pattern && strip(pattern), accent });
+const dyedWith = ({ file, pattern, accent, glow }: AssetIndex['dyes'][number]): Dyed => ({ path: strip(file), pattern: pattern && strip(pattern), accent, ...(glow && { glow }) });
 
 /** The figure as it is without anything of the reader. */
 const besideFor = (index: AssetIndex) => personFor({ skeleton: index.poses.find((p) => p.id === 'rest')?.file ?? null, about: { type: 'item', id: '' } }, index);

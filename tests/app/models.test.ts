@@ -49,6 +49,9 @@ describe('the line of a file', () => {
 		['rarity', { rarity: 'gold' }],
 		['variant', { variant: 0 }],
 		['pattern', { pattern: ['x'] }],
+		['glow', { glow: { slots: [16], times: 4 } }],
+		['glow', { glow: { slots: [], times: 4 } }],
+		['glow', { glow: { slots: [14], times: 0 } }],
 		['with_hat', { with_hat: { file: 'x' } }],
 		['differs', { differs: ['something'] }]
 	])('is refused for its %s', (what, change) => expect(problemOfLine({ ...line, ...change })).toBe(what));
@@ -232,6 +235,19 @@ describe('something that is worn', () => {
 		const colours = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [model], dyes: { '7': dye } }), null)[0]!.colours];
 		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [2, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
 		expect(colours({})).toEqual([[0, null], [2, null], [1, null]]);
+	});
+	it('glows by its own colours or by those of its dye, never by both', async () => {
+		const [own, other] = [{ slots: [14], times: 4 }, { slots: [8, 14], times: 4 }];
+		const more = [
+			{ about: { type: 'item', id: '7' }, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1, pattern: { file: HAT_HAIR, bytes: 5 }, glow: other },
+			{ about: { type: 'item', id: '8' }, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1 }
+		];
+		expect(more.map(problemOfLine)).toEqual([null, null]);
+		const wardrobe = (await readWardrobe(source([...lines.map((l) => (l.about.id === '2' ? { ...l, dye: [{ place: 'item', material: 0 }], pattern: [1], glow: own } : l)), ...more])))!;
+		const shining = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [wardrobe.models['2']!], dyes: wardrobe.dyes }), null)[0]!.shining];
+		expect(shining({})).toEqual([[0, { glow: own, isPattern: false }]]);
+		expect(shining({ item: '7' })).toEqual([[0, { glow: other, isPattern: false }], [1, { glow: other, isPattern: true }]]);
+		expect(shining({ item: '8' })).toEqual([]);
 	});
 });
 

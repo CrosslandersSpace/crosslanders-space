@@ -2,6 +2,7 @@ import {
 	Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
+import type { Shining } from '../lib/models/outfit.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
@@ -16,6 +17,8 @@ import {
 const LIT = 1.5;
 const KNEE = 0.7;
 export const SHADE = [0.71, 0.77, 0.83] as const;
+/** The part of its colour that a thing for a person has in the game without any light. Read from its shader. */
+const ALWAYS = 0.6;
 /** Where the sun stands, seen from the camera when it looks straight ahead: to the left, up, towards the eye. */
 export const SUN = new Vector3(-0.65, 0.75, 0.45).normalize();
 /** The radius of the sun: how soft the edge of its shadows is. */
@@ -46,6 +49,8 @@ function directions(sun: number, sky: number): { from: Vector3; isSun: boolean }
 
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
+/** So many lamps shine at the same time. */
+export const LAMPS = 6;
 const HEAD = `
 uniform int phase;
 uniform mat4 toBeam;
@@ -61,17 +66,23 @@ uniform vec3 sunFrom;
 uniform vec3 upwards;
 uniform float night;
 uniform float lampOn;
-uniform vec3 lampAt;
-uniform vec3 lampColour;
-uniform float lampRadius;
-uniform float lampExponent;
+uniform vec3 lampAt[${LAMPS}];
+uniform vec3 lampColour[${LAMPS}];
+uniform float lampRadius[${LAMPS}];
+uniform float lampExponent[${LAMPS}];
 uniform vec3 glows[4];
-/** How much of the light of the lamp comes to this point. */
-float lampHere(vec3 facing) {
-	vec3 to = lampAt + vViewPosition;
-	float part = dot(to, to) / (lampRadius * lampRadius);
-	if (lampOn == 0.0 || part >= 1.0) return 0.0;
-	return lampOn * pow(1.0 - part, lampExponent) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+uniform int shineSlots;
+uniform float shineTimes;
+/** The light of the lamps that comes to this point. */
+vec3 lampsHere(vec3 facing) {
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < ${LAMPS}; i++) {
+		vec3 to = lampAt[i] + vViewPosition;
+		float part = dot(to, to) / (lampRadius[i] * lampRadius[i]);
+		if (lampOn == 0.0 || part >= 1.0) continue;
+		all += lampColour[i] * lampOn * pow(1.0 - part, lampExponent[i]) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+	}
+	return all;
 }
 /** x: how much of the sun is seen, y: how much of the sky. */
 vec2 lightAt() {
@@ -79,6 +90,11 @@ vec2 lightAt() {
 	// At the edge of a thing its light may not have been measured in this point, but beside it.
 	if (here.a < 0.5) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) here += texture2D(lightHere, (gl_FragCoord.xy + vec2(x, y)) / lightSize);
 	return here.a < 0.5 ? vec2(1.0) : vec2(here.r / here.a, here.b > 0.0 ? here.g / here.b : 1.0);
+}
+/** A strong light: what is brighter than white goes a little towards it and keeps its colour. In sRGB. */
+vec3 strong(vec3 bright) {
+	float most = max(max(bright.r, bright.g), bright.b);
+	return sRGBTransferOETF(vec4(mix(bright / max(most, 1.0), vec3(1.0), 0.35 * smoothstep(1.0, 12.0, most)), 1.0)).rgb;
 }
 vec3 inSun(vec3 colour) {
 	vec3 c = sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(LIT)};
@@ -102,7 +118,7 @@ vec2 light = lightAt();
 float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal, sunFrom));
 #ifdef IS_GROUND
 	if (night > 0.0) {
-		vec3 pool = lampColour * lampHere(normal);
+		vec3 pool = lampsHere(normal);
 		float most = max(max(pool.r, pool.g), pool.b);
 		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.48, 0.42, 0.39), 1.0)).rgb, min(most, 1.0) * 0.8);
 	} else {
@@ -121,20 +137,28 @@ float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal
 	shown *= mix(${vec(SHADE)}, vec3(1.0), sunny);
 	shown *= mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
 	if (night > 0.0) {
-		vec3 near = min(lampColour * lampHere(normal), vec3(1.0));
+		vec3 near = min(lampsHere(normal), vec3(1.0));
 		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + inSun(diffuseColor.rgb) * near;
 		#ifdef USE_MAP
 			float column = floor(vMapUv.x * float(textureSize(map, 0).x));
 			for (int i = 0; i < 4; i++) if (glows[i].x == column) {
-				vec3 bright = diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn);
-				float most = max(max(bright.r, bright.g), bright.b);
-				// What is brighter than white goes a little towards it and keeps its colour.
-				bright = mix(bright / max(most, 1.0), vec3(1.0), 0.35 * smoothstep(1.0, 12.0, most));
-				shown = max(shown, sRGBTransferOETF(vec4(bright, 1.0)).rgb);
+				shown = max(shown, strong(diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn)));
 			}
 		#endif
 	}
-	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, diffuseColor.a);
+	float alpha = diffuseColor.a;
+	#ifdef USE_MAP
+		if (shineSlots != 0) {
+			float times = 1.0;
+			if (shineSlots < 0) {
+				times += (shineTimes - 1.0) * clamp((1.0 - alpha) * 255.0 / 127.0, 0.0, 1.0);
+				alpha = 1.0;
+			} else if (((shineSlots >> int(vMapUv.x * float(textureSize(map, 0).x))) & 1) == 1) times = shineTimes;
+			// The game makes all light but that of the sun so many times as strong: by day that of the shade.
+			if (times > 1.0) shown = max(shown, strong(diffuseColor.rgb * times * (night > 0.0 ? vec3(${n(ALWAYS)}) : ${vec(SHADE.map((c) => (c * LIT) ** 2.4))})));
+		}
+	#endif
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, alpha);
 #endif
 `;
 /**
@@ -187,8 +211,8 @@ export const MOVING: Quality = { sun: 3, sky: 0, map: 1024, line: 1.6 };
 export const RESTING: Quality = { sun: 8, sky: 88, map: 1024, line: 1.6 };
 export const PICTURE: Quality = { sun: 16, sky: 240, map: 2048, line: 1.6 };
 
-/** What is there instead of the sun. `on`: how much of the lamp, 0 to 1. `at`: in the scene. */
-export type Night = { on: number; lamp: { at: Vector3; colour: Color; radius: number; exponent: number } | null };
+/** What is there instead of the sun. `on`: how much of the lamps, 0 to 1. `at`: in the scene. Those after the first `LAMPS` are left out. */
+export type Night = { on: number; lamps: { at: Vector3; colour: Color; radius: number; exponent: number }[] };
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
@@ -209,19 +233,24 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
 		lampOn: { value: 0 },
-		lampAt: { value: new Vector3() },
-		lampColour: { value: new Color() },
-		lampRadius: { value: 1 },
-		lampExponent: { value: 1 }
+		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
+		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
+		lampRadius: { value: Array.from({ length: LAMPS }, () => 1) },
+		lampExponent: { value: Array.from({ length: LAMPS }, () => 1) }
 	};
 	const glows = new WeakMap<Material, { value: Vector3[] }>();
 	const glowOf = (material: Material) => {
 		if (!glows.has(material)) glows.set(material, { value: Array.from({ length: 4 }, () => new Vector3(-1, 0, 0)) });
 		return glows.get(material)!;
 	};
+	const shines = new WeakMap<Material, { shineSlots: { value: number }; shineTimes: { value: number } }>();
+	const shineOf = (material: Material) => {
+		if (!shines.has(material)) shines.set(material, { shineSlots: { value: 0 }, shineTimes: { value: 1 } });
+		return shines.get(material)!;
+	};
 	let night: Night | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) });
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material));
 		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
@@ -293,12 +322,13 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
 		uniforms.night.value = night ? 1 : 0;
 		uniforms.lampOn.value = night?.on ?? 0;
-		uniforms.lampColour.value.set(0);
-		if (night?.lamp) {
-			uniforms.lampAt.value.copy(night.lamp.at).applyMatrix4(camera.matrixWorldInverse);
-			uniforms.lampColour.value.copy(night.lamp.colour);
-			uniforms.lampRadius.value = night.lamp.radius;
-			uniforms.lampExponent.value = night.lamp.exponent;
+		for (let i = 0; i < LAMPS; i++) {
+			const lamp = night?.lamps[i];
+			uniforms.lampColour.value[i]!.copy(lamp?.colour ?? new Color(0));
+			if (!lamp) continue;
+			uniforms.lampAt.value[i]!.copy(lamp.at).applyMatrix4(camera.matrixWorldInverse);
+			uniforms.lampRadius.value[i] = lamp.radius;
+			uniforms.lampExponent.value[i] = lamp.exponent;
 		}
 		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
 			uniforms.phase.value = phase;
@@ -380,6 +410,12 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		},
 		glow(material: Material, faces: Glow[]): void {
 			for (const [i, at] of glowOf(material).value.entries()) at.set(faces[i]?.slot ?? -1, faces[i]?.on ?? 0, faces[i]?.off ?? 0);
+		},
+		/** What glows by itself, by day too. null: nothing. */
+		shine(material: Material, to: Shining | null): void {
+			const { shineSlots, shineTimes } = shineOf(material);
+			shineSlots.value = !to ? 0 : to.isPattern ? -1 : to.glow.slots.reduce((bits, slot) => bits | (1 << slot), 0);
+			shineTimes.value = to?.glow.times ?? 1;
 		},
 		/** All of it at once. */
 		draw(...how: Parameters<typeof steps>): void {

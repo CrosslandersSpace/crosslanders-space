@@ -57,6 +57,7 @@
 		</div>
 	</div>
 	<div class="tools" data-part="tools" hidden>
+		<button type="button" data-part="dark" data-lamp="glow" aria-pressed="false" hidden><span aria-hidden="true">☾</span> <span class="word">{f.dark}</span></button>
 		<button type="button" data-part="undo" disabled>{f.undo}</button>
 		<button type="button" data-part="save-open">{f.save}</button>
 		<button type="button" data-part="share">{f.share}</button>
@@ -71,6 +72,7 @@
 		<details>
 			<summary>{f.about}</summary>
 			<p class="note">{f.aboutParts}</p>
+			<p class="note" data-part="about-glow">{f.aboutGlow}</p>
 			<p class="note">{t.dyeNote} {t.accent}</p>
 			<p class="note">{t.personNote}</p>
 			<p class="note">{sample ? t.invented : t.note}</p>
@@ -380,6 +382,37 @@
 		display: block;
 		width: 100%;
 		height: 2.65rem;
+	}
+	/* What glows has a small star. */
+	.fashion :global([data-glows]) {
+		position: relative;
+	}
+	.fashion :global([data-glows]::after) {
+		content: '✦';
+		position: absolute;
+		inset: auto 0.1rem 0.1rem auto;
+		padding: 0 0.2rem;
+		font-size: 0.8rem;
+		line-height: 1.1;
+		color: var(--ink);
+		background: var(--paper);
+		border-radius: 1rem;
+	}
+	.fashion :global(canvas[data-dark]) {
+		background: #1d2336;
+	}
+	[data-part='dark'] {
+		white-space: nowrap;
+	}
+	/* Only its sign where there is little room. */
+	@media (max-width: 72rem) {
+		[data-part='dark'] .word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
 	}
 	dialog {
 		width: min(26rem, calc(100vw - 2rem));

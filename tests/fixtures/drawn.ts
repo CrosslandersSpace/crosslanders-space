@@ -7,13 +7,13 @@ import type { Tab } from './browser.ts';
 const SIGNS = `document.querySelector('[data-model] .window .steps')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
-export const look = async (tab: Tab): Promise<Picture> => {
-	await tab.until(`'still' in ${CANVAS}.dataset`);
-	const clip = await tab.run<object>(`(${CANVAS}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${CANVAS}.getBoundingClientRect()))`);
-	await tab.run(`void ${SIGNS}.style.setProperty('visibility', 'hidden')`);
+export const look = async (tab: Tab, canvas = CANVAS): Promise<Picture> => {
+	await tab.until(`'still' in ${canvas}.dataset`);
+	const clip = await tab.run<object>(`(${canvas}.scrollIntoView(), (({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${canvas}.getBoundingClientRect()))`);
+	await tab.run(`void ${SIGNS}?.style.setProperty('visibility', 'hidden')`);
 	await tab.run('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
 	const { data } = await tab.send('Page.captureScreenshot', { format: 'png', clip });
-	await tab.run(`void ${SIGNS}.style.removeProperty('visibility')`);
+	await tab.run(`void ${SIGNS}?.style.removeProperty('visibility')`);
 	const { width, height, points } = await tab.run<{ width: number; height: number; points: string }>(`(async () => {
 		const picture = await createImageBitmap(new Blob([Uint8Array.from(atob('${data as string}'), (c) => c.charCodeAt(0))]));
 		const place = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
@@ -24,6 +24,12 @@ export const look = async (tab: Tab): Promise<Picture> => {
 		return { width: picture.width, height: picture.height, points: btoa(points) };
 	})()`);
 	return { width, height, points: new Uint8Array(Buffer.from(points, 'base64')) };
+};
+/** The brightest point in a part of the picture, given as shares of it. */
+export const brightest = ({ width, height, points }: Picture, [fromX, toX]: readonly [number, number], [fromY, toY]: readonly [number, number]) => {
+	let most = 0;
+	for (let y = Math.floor(height * fromY); y < height * toY; y++) for (let x = Math.floor(width * fromX); x < width * toX; x++) most = Math.max(most, points[(y * width + x) * 4]! + points[(y * width + x) * 4 + 1]! + points[(y * width + x) * 4 + 2]!);
+	return most / 3;
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
@@ -40,9 +46,9 @@ export const click = async (tab: Tab, element: string, then = `'still' in ${CANV
 };
 
 /** The camera of the viewer at the start, calculated here again. */
-export const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number) => {
+export const eye = ({ width, height }: Picture, at: readonly [number, number, number], radius: number, start = START) => {
 	const camera = new PerspectiveCamera(30, width / height);
-	const [turn, lift, half] = [START.turn, START.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
+	const [turn, lift, half] = [start.turn, start.lift, 15].map((a) => (a * Math.PI) / 180) as [number, number, number];
 	const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect)));
 	const middle = new Vector3(...at);
 	camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
