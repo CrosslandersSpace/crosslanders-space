@@ -164,8 +164,11 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 					if (!isOwnCopy(text, copies)) complaints.push(text);
 				}
 				if (method === 'Runtime.bindingCalled') complaints.push(`${WAITS} ${params.payload as string}`);
-				// A worker stands still until it has the same report.
-				if (method === 'Target.attachedToTarget') void reportWaits(params.sessionId as string).catch((error: unknown) => complaints.push(`a worker without its report: ${String(error)}`));
+				// A worker stands still until it has the same report. One that the page ended before that has done nothing.
+				if (method === 'Target.attachedToTarget')
+					void reportWaits(params.sessionId as string).catch((error: unknown) => {
+						if (!/Session with given id not found/.test(String(error))) complaints.push(`a worker without its report: ${String(error)}`);
+					});
 				if (method === 'Runtime.exceptionThrown') complaints.push(JSON.stringify(params));
 			});
 			for (const domain of ['Page', 'Network', 'Log', 'Runtime']) await own(`${domain}.enable`);
