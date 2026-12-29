@@ -38,15 +38,12 @@ const en = {
 	home: 'Home',
 	waystation: {
 		places: 'Places of the Waystation',
-		quick: 'All places in a row',
 		menu: 'All pages',
 		menuShort: 'Menu',
-		back: 'Back to the island',
+		still: 'Without 3D',
+		back: 'Back to the plaza',
 		own: 'Written for this site from the texts of the game',
-		others: 'Other questions',
-		sets: 'Sets of furniture',
-		setBefore: 'Previous set',
-		setNext: 'Next set'
+		others: 'Other questions'
 	},
 	skip: 'Skip to the content',
 	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
@@ -452,15 +449,12 @@ const ja: Messages = {
 	home: 'ホーム',
 	waystation: {
 		places: 'ウェイステーションの行き先',
-		quick: '行き先の一覧',
 		menu: 'すべてのページ',
 		menuShort: 'メニュー',
-		back: '島にもどる',
+		still: '3Dを使わない',
+		back: '広場にもどる',
 		own: 'ゲームの文章をもとにした、このサイトの解説',
-		others: 'ほかの質問',
-		sets: '家具のセット',
-		setBefore: '前のセット',
-		setNext: '次のセット'
+		others: 'ほかの質問'
 	},
 	skip: '本文へ移動',
 	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
