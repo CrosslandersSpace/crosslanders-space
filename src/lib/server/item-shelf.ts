@@ -11,6 +11,7 @@ import { viewsOf } from '../models/views.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext, type PageContext } from '../page-context.ts';
 import { MAX_RESULTS, type Conditions, type Place, type ReadConditions } from '../search-address.ts';
+import { dyeColours } from './assets/dye-colours.ts';
 import { readModelFacts, readPictures, readSmallPictures } from './assets/shown.ts';
 import type { AssetSource } from './assets/source.ts';
 import { itemQuery } from './read-model/item-page.ts';
@@ -36,7 +37,7 @@ const onShelf = ({ id, kind, classes }: Known, pictures: Awaited<ReturnType<type
  * All items, for a reader who has not said what they look for: first what has a picture, then the rest; both by the order of
  * ITEM_KINDS, and within a kind as the search has them. What has no kind is last of each. Asks only for the kinds that the leaf needs.
  */
-const picturedFirst = (source: PageSource, query: Omit<ResultQuery, 'shop' | 'order'>, locale: Locale, pictures: AssetIndex['pictures']) => async (offset: number, limit: number): Promise<Found> => {
+const picturedFirst = (source: PageSource, query: Omit<ResultQuery, 'shop' | 'colour' | 'order'>, locale: Locale, pictures: AssetIndex['pictures']) => async (offset: number, limit: number): Promise<Found> => {
 	const ask = async (kind?: ItemKind) => (await source.search.find({ ...query, ...(kind && { kind }), locale, offset: 0, limit: MAX_RESULTS, bare: true })).hits;
 	const all = await ask();
 	const [first, rest]: [NameHit[], NameHit[]] = [[], []];
@@ -52,11 +53,11 @@ const picturedFirst = (source: PageSource, query: Omit<ResultQuery, 'shop' | 'or
 	if (first.length < offset + limit) put(all);
 	return { total: all.length, hits: [...first, ...rest].slice(offset, offset + limit) };
 };
-const isFree = ({ text, categories, method, kind, use, side, dyed, shop, order }: Conditions) => !text && categories.length === 0 && !method && !kind && !use && !side && !dyed && !shop && !order;
+const isFree = ({ text, categories, method, kind, use, side, dyed, colour, shop, order }: Conditions) => !text && categories.length === 0 && !method && !kind && !use && !side && !dyed && !colour && !shop && !order;
 
 /** The same search as on the page of the items. The order is the same too, but for all items. null: there is no such leaf. */
 export async function readItemLeaf(source: PageSource, assets: AssetSource, conditions: ReadConditions, place: Place, locale: Locale): Promise<ItemLeaf | null> {
-	const { known, query, conditions: applied } = await itemQuery(source, conditions);
+	const { known, query, conditions: applied } = await itemQuery(source, conditions, () => dyeColours(assets));
 	const pictured = query !== null && isFree(applied);
 	const found = await readResults(source, query, locale, place, LEAF, pictured ? picturedFirst(source, query, locale, (await assets.index()).pictures) : undefined);
 	if (!found) return null;

@@ -17,6 +17,7 @@ import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/read.ts';
 import { readSongs } from '../../../lib/server/read-model/songs.ts';
+import { dyeColours } from '../../../lib/server/assets/dye-colours.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import type { PageServerLoad } from './$types';
@@ -43,7 +44,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
-				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place), sections: [] }
+				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place, () => dyeColours(assets)), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale, after), sections: [] }
 				: view.id === 'G14'

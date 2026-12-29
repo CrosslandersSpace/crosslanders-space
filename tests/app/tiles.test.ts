@@ -4,6 +4,11 @@ import { readConditions, searchQuery, type Conditions } from '../../src/lib/sear
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { dyeColours } from '../../src/lib/server/assets/dye-colours.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { byColour, familyOf } from '../../src/lib/colours.ts';
+import { colourOf } from '../../tools/assets/colour.ts';
+import { strip } from '../../src/lib/models/make.ts';
 import { tilesOf, type TileRow } from '../../src/lib/server/read-model/tiles.ts';
 
 const to = (type: 'item' | 'character', id: number) => ({ state: 'resolved', ref: { type, id: String(id) } }) as const;
@@ -105,11 +110,42 @@ describe('the list of the items', () => {
 		expect(await read({ shop: 'item.999999' })).toMatchObject({ ignored: true, conditions: none });
 	});
 
+	it('can be of the dyes of one colour, and stand by colour', async () => {
+		const coloursOf = async () => new Map([['1', '#274879'], ['2', '#c28497'], ['3', '#8fb7ff']]);
+		const three = { ...sample, entities: [...sample.entities, { ...sample.entities.find((e) => e.type === 'item')!, id: '3' }], texts: [...sample.texts, { ref: { type: 'item' as const, id: '3' }, part: null, field: 'name' as const, locale: 'en' as const, text: 'Invented Dye' }] };
+		const get = async (more: Partial<Conditions>, from: Parameters<typeof readItems>[4] = coloursOf) => (await readItems(createMemorySource(three), { ...none, ...more, tooLong: false, ignored: false }, 'en', { page: 1, release: null }, from))!;
+		const ids = ({ results }: Awaited<ReturnType<typeof get>>) => results.map((r) => r.ref.id);
+		const blue = await get({ colour: 'blue' });
+		expect(ids(blue).sort()).toEqual(['1', '3']);
+		expect(blue.shades).toEqual({ 1: '#274879', 3: '#8fb7ff' });
+		expect(blue.colours).toEqual([{ colour: 'blue', total: 2 }, { colour: 'pink', total: 1 }]);
+		expect(ids(await get({ order: 'colour' })).slice(0, 3)).toEqual(['3', '1', '2']);
+		expect(await get({ colour: 'green' })).toMatchObject({ ignored: true, conditions: none });
+		// Nobody waits for the materials who does not look for dyes.
+		expect((await get({ order: 'price' }, async () => { throw new Error('asked'); })).colours).toEqual([]);
+		expect([...(await dyeColours(sampleAssets))]).toEqual([['1', '#274879']]);
+	});
+
 	it('has its orders and its shop in the address', () => {
-		const address = '?shop=character.7&order=price-down';
+		const address = '?colour=teal&shop=character.7&order=price-down';
 		const conditions = readConditions(new URLSearchParams(address));
-		expect(conditions).toMatchObject({ shop: 'character.7', order: 'price-down', ignored: false });
+		expect(conditions).toMatchObject({ colour: 'teal', shop: 'character.7', order: 'price-down', ignored: false });
 		expect(searchQuery(conditions)).toBe(address);
-		for (const wrong of ['shop=character.x', 'shop=7', 'order=size']) expect(readConditions(new URLSearchParams(wrong)), wrong).toMatchObject({ ignored: true });
+		for (const wrong of ['shop=character.x', 'shop=7', 'order=size', 'colour=beige']) expect(readConditions(new URLSearchParams(wrong)), wrong).toMatchObject({ ignored: true });
+	});
+});
+
+describe('the colour of a dye', () => {
+	const row = strip([[200, 40, 40], [1, 2, 3], [1, 2, 3], [1, 2, 3], [40, 60, 200]]);
+	it('is the first one of its strip, for clothing the fifth, with a pattern the mean of that', () => {
+		expect(colourOf(Buffer.from(row), null)).toBe('#c82828');
+		expect(colourOf(Buffer.from(row), null, true)).toBe('#283cc8');
+		expect(colourOf(Buffer.from(row), Buffer.from(strip([[0, 100, 0], [100, 200, 50]])))).toBe('#329619');
+		expect(colourOf(Buffer.from('no picture at all'), null)).toBeNull();
+	});
+	it('has the family that people would name, and stands by it from light to dark', () => {
+		const families = { '#c82828': 'red', '#e88a2a': 'orange', '#f0d040': 'yellow', '#4c9a3c': 'green', '#2c8c86': 'teal', '#3c64c8': 'blue', '#7c4cb4': 'purple', '#ee9cbc': 'pink', '#6a4428': 'brown', '#ffffff': 'white', '#7c7c7c': 'grey', '#000000': 'black' };
+		expect(Object.fromEntries(Object.keys(families).map((c) => [c, familyOf(c)]))).toEqual(families);
+		expect(['#000000', '#3c64c8', '#a0b8ff', '#c82828'].sort(byColour)).toEqual(['#c82828', '#a0b8ff', '#3c64c8', '#000000']);
 	});
 });

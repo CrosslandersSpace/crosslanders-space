@@ -9,6 +9,8 @@ import {
 } from '../../contracts/web.ts';
 import { MAX_RESULTS, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import type { Surface } from '../../contracts/systems.ts';
+import { byColour, familyOf } from '../../colours.ts';
+import type { DyeColours } from '../assets/dye-colours.ts';
 import { entityKey } from './lists.ts';
 import type { PageTexts, Paging } from './read.ts';
 import type { NearName } from './near.ts';
@@ -63,16 +65,21 @@ const onSide = (source: PageSource, side: Surface, locale: Locale) => async () =
 };
 
 /** With the conditions and orders that only the tiles know. */
-export type ResultQuery = Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'only' | 'order'> & Pick<Conditions, 'shop' | 'order'>;
-async function findArranged(source: PageSource, { shop, order, ...query }: ResultQuery, locale: Locale, offset: number, limit: number): Promise<Found> {
+export type ResultQuery = Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'only' | 'order'> & Pick<Conditions, 'shop' | 'colour' | 'order'> & { colours?: DyeColours };
+async function findArranged(source: PageSource, { shop, colour, order, colours = new Map(), ...query }: ResultQuery, locale: Locale, offset: number, limit: number): Promise<Found> {
 	const byName = order === 'name' && { order };
-	if (!shop && (!order || byName)) return source.search.find({ ...query, ...byName, locale, offset, limit });
+	if (!shop && !colour && (!order || byName)) return source.search.find({ ...query, ...byName, locale, offset, limit });
 	const tiles = tilesFrom(await source.tiles());
-	const only = shop && [...tiles.of].flatMap(([id, tile]) => (tile.shops.includes(shop) ? id : []));
+	const inShop = (id: string) => !shop || (tiles.of.get(id)?.shops.includes(shop) ?? false);
+	const only = colour ? [...colours].flatMap(([id, shade]) => (familyOf(shade) === colour && inShop(id) ? id : [])) : shop && [...tiles.of.keys()].filter(inShop);
 	const asked = { ...query, ...(only && { only }), locale };
+	const shades = (a: string, b: string) => {
+		const [one, other] = [colours.get(a), colours.get(b)];
+		return one && other ? byColour(one, other) || Number(a) - Number(b) : Number(!one) - Number(!other) || Number(a) - Number(b);
+	};
 	if (!order || byName) return source.search.find({ ...asked, ...byName, offset, limit });
 	const all = await source.search.find({ ...asked, offset: 0, limit: MAX_RESULTS, bare: true });
-	const ids = all.hits.map((h) => h.ref.id).sort(order === 'rarity' ? tiles.byRarity : (a, b) => tiles.byPrice(a, b, order === 'price-down'));
+	const ids = all.hits.map((h) => h.ref.id).sort(order === 'rarity' ? tiles.byRarity : order === 'colour' ? shades : (a, b) => tiles.byPrice(a, b, order === 'price-down'));
 	const page = ids.slice(offset, offset + limit);
 	const { hits } = await source.search.find({ ...asked, only: page, offset: 0, limit: page.length });
 	const place = new Map(page.map((id, i) => [id, i]));
