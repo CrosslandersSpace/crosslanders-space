@@ -28,6 +28,7 @@ import type {
 } from '../../src/lib/contracts/web.ts';
 import type { DialogueTextSource } from './dialogue-source.ts';
 import { projectDialogues } from './dialogue.ts';
+import { RARITIES } from '../../src/lib/contracts/assets.ts';
 import { kindOfItem } from './item-kind.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
@@ -86,6 +87,12 @@ const HOLDERS = {
 } as const satisfies Record<Holder['kind'], { dataset: string; type: EntityType }>;
 
 /** The tags that sort a material by season, each once. */
+/** The grades from the lowest on; the export has them by name. What is no grade, as the size of a fish, comes after them. */
+export const byRank = <C extends { kind: string; tag: string }>(all: C[]): C[] => {
+	const rank = ({ tag }: C) => (RARITIES as readonly string[]).indexOf(tag) + 1 || Infinity;
+	const grades = all.filter((c) => c.kind === 'rarity').sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
+	return all.map((c) => (c.kind === 'rarity' ? grades.shift()! : c));
+};
 const seasonsOf = (resource: Source['resources'][number] | undefined): string[] => [
 	...new Set((resource?.variants ?? []).flatMap((v) => v.season?.tag_refs ?? []).flatMap((t) => (t.reference_state === 'resolved' && t.tag !== null ? [t.tag] : [])))
 ];
@@ -572,14 +579,22 @@ export function project(
 
 	/** Left out of what readers see, because the table is probably not in the game. */
 	const isTest = (a: { table_kind?: unknown }) => a.table_kind != null;
+	/**
+	 * What is sold in any shop, by the category of the export and the tier. Without a shop in the release nothing can be said.
+	 * The price for any shop grows with the tier by one rule, also for tiers that no shop has: there it is a number that nobody asks.
+	 */
+	const kindIn = (i: Source['items'][number]) => JSON.stringify([i.category, ...i.classification.flatMap((c) => (c.kind === 'tier' ? [c.tag] : [])).sort()]);
+	const onSale = new Set(source.shops.flatMap((s) => s.stock.map((o) => o.item_id)));
+	const soldKinds = new Set(source.items.flatMap((i) => (onSale.has(i.id) && i.category != null ? [kindIn(i)] : [])));
 	for (const item of source.items) {
+		const unsoldKind = soldKinds.size > 0 && item.category != null && !soldKinds.has(kindIn(item));
 		const own = systems.item(item.id, item);
 		entities.push({
 			type: 'item',
 			id: String(item.id),
 			maxStack: quantity(item.max_stack),
 			classification: [
-				...item.classification,
+				...byRank(item.classification),
 				...(item.shown_terms ?? []).map((tag) => ({ kind: 'shown_term' as const, tag, name_key: tag })),
 				// The word of a series that the item is in by nothing else.
 				...(item.series_term == null ? [] : [{ kind: 'series' as const, tag: item.series_term, name_key: item.series_term }]),
@@ -618,6 +633,7 @@ export function project(
 					}),
 					...(a.gives === 'recipe' && { gives: a.gives }),
 					...(a.price_for === 'shops_without_own_price' && { anyShop: true as const }),
+					...(a.price_for === 'shops_without_own_price' && a.gives !== 'recipe' && unsoldKind && { noShopOfKind: true as const }),
 					...(a.shop_reason != null && { shopReason: a.shop_reason }),
 					...(counted !== undefined && { countedInClient: counted })
 				};

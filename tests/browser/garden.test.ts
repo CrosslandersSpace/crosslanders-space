@@ -75,8 +75,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			const plan = width > height ? 'wide' : 'high';
 			for (const { id } of PLACES.filter(({ id }) => isHosted(id))) {
 				await full.run(`location.hash = '${id}'`);
-				const shelf = `document.querySelector('#${id} [data-shelf]')`;
-				await full.until(`document.querySelector('#${id}').checkVisibility() && (!${shelf} || ${shelf}.querySelector('[data-part="rows"]').childElementCount > 4)`);
+				const rows = id === 'items' ? `document.querySelector('#items [data-part="every"] .results')` : `document.querySelector('#${id} [data-songs] .results')`;
+				await full.until(`document.querySelector('#${id}').checkVisibility() && (${!['items', 'songs'].includes(id)} || ${rows}?.childElementCount > 4)`);
 				const [seen, picture] = await full.run<[number[], number[]]>(`['frame', 'picture'].map((p) => { const { left, top, width, height } = document.querySelector('[data-part="' + p + '"]').getBoundingClientRect(); return [left, top, width, height]; })`);
 				const { x, z } = inGarden(plan, id, LAID[id].host);
 				const { size } = PLANS[plan].places[id];
@@ -90,24 +90,28 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 				const face: Box = { name: 'face', left: up.x - half, right: up.x + half, top: up.y, bottom: down.y };
 				if (face.left < 0 || face.right > width || face.bottom > height) bad.push(`${locale} ${width} ${id}: the face is not in the window`);
 				const answers = `document.querySelector('#${id} [data-screen]')`;
-				for (const state of ['', ...(isTalking(id) ? ['answer'] : [])]) {
-					if (state) {
+				for (const state of ['', ...(isTalking(id) ? ['answer'] : []), ...(['items', 'songs'].includes(id) ? ['card'] : [])]) {
+					if (state === 'card') {
+						await full.run(`${rows}.querySelector('a').click()`);
+						await full.until(`document.querySelector('#${id} [data-pane="facts"]')?.checkVisibility()`);
+					} else if (state) {
 						await full.run(`document.querySelector('#${id} .choices a:not(.go)').click()`);
 						await full.until(`${answers}?.checkVisibility() && document.querySelector('#${id} [data-screen] .piece')`);
 						// As long as the longest there could be.
 						await full.run(`document.querySelectorAll('#${id} [data-screen] .piece p').forEach((p) => (p.textContent = 'A long answer of this site. '.repeat(24)))`);
 					}
-					await full.run(`Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))`);
-					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .below, #${id} .choices a, #${id} .hi, #${id} [data-shelf] > *, #${id} [data-part="bag"], #${id} [data-part="card"], #${id} [data-shelf] button')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
+					// The dots of what still loads have no end.
+					await full.run(`Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))`);
+					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .below, #${id} .choices a, #${id} .hi, #${id} [data-pane], #${id} [data-back]')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
 					for (const other of lying) if (meet(face, other)) bad.push(`${locale} ${width} ${id}${state}: ${other.name} lies on the face, ${Math.round(face.top)} to ${Math.round(face.bottom)} from ${Math.round(other.top)}`);
 					if (state) {
 						await full.run('history.back()');
-						await full.until(`!${answers}`);
+						await full.until(state === 'card' ? `!document.querySelector('#${id} [data-pane="facts"]')` : `!${answers}`);
 					}
 				}
 			}
 		}
-		expect(bad).toEqual([]);
+		expect(bad.join('\n')).toBe('');
 		await full.close();
 	});
 
@@ -144,6 +148,14 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 		const STAND_IN = `globalThis.told = []; globalThis.gone = 0; globalThis.Worker = class { constructor() { setTimeout(() => this.onmessage({ data: 'ready' }), 50); } postMessage(what) { told.push(what); } terminate() { gone++; } };`;
 		const told = (is: string) => tab.run<Record<string, unknown>[]>(`told.filter((t) => t.is === '${is}').map(({ canvas, ...t }) => t)`);
 		const alive = `'alive' in document.querySelector('[data-waystation]').dataset`;
+		/** Once in many runs it never came. What the page asks of the device stands in the error then. */
+		const comes = async () => {
+			try {
+				await tab.until(alive);
+			} catch (error) {
+				throw new Error(`${String(error)} ${JSON.stringify(await tab.run(`({ calm: matchMedia('(prefers-reduced-motion: reduce)').matches, line: navigator.connection?.effectiveType, saves: navigator.connection?.saveData, kept: (() => { try { return localStorage.getItem('scene'); } catch { return 'no'; } })(), world: Object.keys(document.querySelector('[data-waystation]').dataset), told: globalThis.told?.length, gone: globalThis.gone, state: document.readyState })`))}`, { cause: error });
+			}
+		};
 		const visit = async (before = '') => {
 			const { identifier } = await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: STAND_IN + before });
 			await tab.open(`${site.origin}/ja`);
@@ -158,7 +170,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 		it('goes near a place and back, and brings the finer models only then', { timeout: PATIENCE }, async () => {
 			await screen(1366, 650);
 			await visit();
-			await tab.until(alive);
+			await comes();
 			expect((await told('open'))[0]).toMatchObject({ plan: 'wide', box: { seenWide: 1366 } });
 			expect(await told('complete')).toEqual([]);
 			await press('.sign.songs a');
@@ -175,7 +187,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 		it('draws nothing behind what covers the whole window', { timeout: PATIENCE }, async () => {
 			await screen(1366, 650);
 			await visit();
-			await tab.until(alive);
+			await comes();
 			await tab.run(`{ const d = document.createElement('div'); d.id = 'over'; document.body.append(d); d.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99'; }`);
 			await tab.until(`told.findLast((t) => t.is === 'seen')?.seen === false`);
 			// Half of the window is free: somebody can see it.
@@ -185,7 +197,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 		it.each([['', 'keeps it'], ['Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("no"); } });', 'forgets it where a browser keeps nothing']])('goes away with the switch in the menu and comes back: %s%s', { timeout: PATIENCE }, async (before) => {
 			await screen(1366, 650);
 			await visit(before);
-			await tab.until(alive);
+			await comes();
 			const pressed = () => tab.run(`document.querySelector('button[data-scene]').getAttribute('aria-pressed')`);
 			await tab.run(`document.querySelector('button[data-scene]').closest('details').open = true`);
 			expect(await pressed()).toBe('false');
@@ -195,11 +207,11 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			expect(await tab.run(`getComputedStyle(document.querySelector('.frame canvas, .waystation canvas')).visibility`)).toBe('hidden');
 			await visit(before);
 			await tab.until(`document.readyState === 'complete'`);
-			if (before) return void (await tab.until(alive));
+			if (before) return comes();
 			expect([await pressed(), await told('open')]).toEqual(['true', []]);
 			await tab.run(`document.querySelector('button[data-scene]').closest('details').open = true`);
 			await press('button[data-scene]');
-			await tab.until(alive);
+			await comes();
 			expect(await pressed()).toBe('false');
 		});
 		it('does not come for whoever wants less movement', { timeout: PATIENCE }, async () => {
@@ -208,7 +220,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			await tab.until(`document.readyState === 'complete'`);
 			expect(await told('open')).toEqual([]);
 			await tab.send('Emulation.setEmulatedMedia', { features: [] });
-			await tab.until(alive);
+			await comes();
 		});
 	});
 });

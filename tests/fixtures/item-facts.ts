@@ -1,5 +1,8 @@
+import type { ItemKind } from '../../src/lib/contracts/web.ts';
+import { firstFacts } from '../../src/lib/item-brief.ts';
 import type { Fact, ItemFactsPage, Shown } from '../../src/lib/item-facts.ts';
-import { tabOf, textOf, type Element } from './html.ts';
+import type { Messages } from '../../src/lib/messages.ts';
+import { elements, tabOf, textOf, type Element } from './html.ts';
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 /** These lists are divided among facts, so their entries can be in another order. */
@@ -21,7 +24,7 @@ export function joined(facts: Fact[]) {
 /** The record, without what is not about the thing itself and what the block of certainty has. */
 export const recordOf = (item: Shown) => {
 	const own = tidy((item.systems ?? {}) as Record<string, unknown>);
-	const rest = Object.entries(item).filter(([field]) => !['kind', 'testWays', 'type', 'id', 'withheld', 'seenInGame', 'systems'].includes(field));
+	const rest = Object.entries(item).filter(([field]) => !['kind', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems'].includes(field));
 	return tidy({ ...Object.fromEntries(rest), ...(Object.keys(own).length > 0 && { systems: own }) });
 };
 
@@ -35,4 +38,16 @@ export function unsaid(body: Element, facts: ItemFactsPage): string[] {
 		return details.includes(flat(words)) || (at > 0 && [words.slice(0, at), words.slice(at + 1)].every((part) => details.includes(flat(part))));
 	};
 	return facts.certainty.flatMap((l) => ('words' in l && !isSaid(l.words) ? [l.words] : []));
+}
+
+/** What the lines beside the name say of the ways to get a thing, against the list of ways below them. null: they agree. */
+export function disagreement(facts: ItemFactsPage, body: Element, kind: ItemKind | null | undefined, m: Messages): string | null {
+	const lines = firstFacts(facts, kind, m);
+	const none = lines.find((l) => l.key === 'none');
+	const part = tabOf(body, 'get');
+	const ways = part ? elements(part).filter((e) => e.attributes.id?.startsWith('get-')).map((e) => e.attributes.id!) : [];
+	if (none?.words === m.screen.noWay && ways.length > 0) return `no way above, and below ${ways.join()}`;
+	if (none && part && elements(part, 'li').length > 0 && ways.length > 0) return `only kinds above, and below ${textOf(part)}`;
+	const bought = lines.some((l) => l.key === 'way-buy' && l.title !== m.item.recipe);
+	return bought && !ways.includes('get-buy') ? 'a price above, and none below' : null;
 }

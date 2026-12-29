@@ -12,8 +12,6 @@ type Shown = { row: Row; box: HTMLInputElement; choice: HTMLSelectElement; note:
 /** Connects the parts of the page with the band. All words are in the page. Nothing plays before the reader asks. */
 async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
-	/** null: in a list, where the button of the song stays. */
-	const button = place.querySelector<HTMLButtonElement>('[data-part=open]');
 	let closed = false;
 	const ends: (() => void)[] = [() => void sound.close()];
 	const end = () => {
@@ -59,7 +57,7 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 		const labels = JSON.parse(words.parts!) as Record<SongPart, string>;
 		const shown: Shown[] = [];
 		const isSolo = (row: Row) => row.part.part === 'melody';
-		/** For the list around it. */
+		/** For the buttons of the song around it. */
 		const state = () => {
 			place.dataset.playing = String(playing.playing);
 			place.dispatchEvent(new CustomEvent('song-state', { bubbles: true }));
@@ -149,17 +147,12 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 		part('player').hidden = false;
 		say('');
 		playing.play();
-		if (button) {
-			button.hidden = true;
-			play.focus();
-		}
 		state();
 	} catch {
 		if (closed) return;
 		end();
 		place.removeEventListener('song-close', end);
 		place.dataset.gone = 'yes';
-		if (button) button.disabled = false;
 		say(words.failed);
 	}
 }

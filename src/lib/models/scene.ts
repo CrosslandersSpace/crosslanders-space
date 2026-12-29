@@ -41,6 +41,8 @@ export type Shown = {
 	beside?: Person | null;
 	/** On what it is held. */
 	held?: Surface | null;
+	/** It is on a ceiling, also where nothing says how it is placed: a ceiling itself, for example. */
+	below?: boolean;
 	/** What it takes of the placement grid, if that can be drawn. */
 	cells?: Cells | null;
 	/** The kinds that its models have. */
@@ -54,7 +56,7 @@ export type Shown = {
 export type Look = { things: { id: string; model: number; dyes: Partial<Record<DyePlace, string>> }[]; turn: number; lift: number; near: number; person?: { pose: string; skin: string | null } };
 /** Three quarters from the front, a little from above. */
 export const START = { turn: 30, lift: 18, near: 1 };
-/** What hangs from a ceiling is seen from below. */
+/** What is on a ceiling is seen from below. A reader can still turn it to every side. */
 export const START_BELOW = { ...START, lift: -18 };
 /** A person: from the height of the eyes, with a bit of room above and below. */
 export const START_PERSON = { turn: 20, lift: 4, near: 0.94 };

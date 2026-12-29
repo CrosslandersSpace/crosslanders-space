@@ -37,6 +37,8 @@
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.moves {
+		/* What only a screen reader has stays in here too, and makes no page longer. */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
@@ -64,6 +66,10 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0 0.5rem;
+	}
+	/* What it is for has not come yet. */
+	.foot:not(:has(> :global(:not([hidden], template)))) {
+		display: none;
 	}
 	.foot:has(:global(details[open])) {
 		flex-wrap: wrap;

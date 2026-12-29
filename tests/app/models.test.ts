@@ -6,10 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
-import { LIFT, NEAR, readLook, START, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
-import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
+import { readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
@@ -208,6 +209,36 @@ describe('something that is worn', () => {
 		expect((await shownOf(other))!.person).toBeNull();
 		expect(await seen(other)).toEqual(['2']);
 	});
+	it('is seen from below at first if it is on a ceiling', async () => {
+		const with_ = (on: object) => shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, skeleton: null, ...on } : l)));
+		expect((await with_({ on: 'ceiling' }))!.below).toBe(true);
+		expect((await with_({ on: 'wall' }))!.below).toBeUndefined();
+		expect((await with_({}))!.below).toBeUndefined();
+		expect(START_BELOW.lift).toBeLessThan(0);
+		// Free to turn: from there up to the usual height and over it.
+		expect(turned({ things: [], ...START_BELOW }, { lift: 60 }).lift).toBe(START_BELOW.lift + 60);
+	});
+	it('is seen at first from the side that takes the dye', () => {
+		/** Upright squares, each seen from the front or from behind. `at`: how far to the front it stands. */
+		const wall = (...sides: { size: number; back?: boolean; dyed?: boolean; at?: number }[]) =>
+			sides.flatMap(({ size, back = false, dyed = false, at = 0 }) => {
+				const [a, b, c, d] = [[0, 0, at], [size, 0, at], [size, size, at], [0, size, at]] as [Face[0], Face[0], Face[0], Face[0]];
+				return ([[a, b, c], [a, c, d]] as Face[]).map((face) => ({ face: back ? ([face[0], face[2], face[1]] as const) : face, dyed }));
+			});
+		expect(dyedSide(wall({ size: 2 }, { size: 2, back: true, dyed: true }), START)).toBe(180);
+		expect(dyedSide(wall({ size: 2, dyed: true }, { size: 2, back: true }), START)).toBe(0);
+		expect(dyedSide(wall({ size: 2, dyed: true }, { size: 2, back: true, dyed: true }), START)).toBe(0);
+		expect(dyedSide(wall({ size: 2 }, { size: 2, back: true }), START)).toBe(0);
+		expect(dyedSide([], START)).toBe(0);
+		// What is hidden does not count: here the dye lies under the front.
+		const covered = wall({ size: 2, at: 0.1 }, { size: 2, dyed: true }, { size: 2, back: true, dyed: true });
+		expect(dyedShare(covered, { turn: 0, lift: 0 })).toBe(0);
+		expect(dyedSide(covered, START)).toBe(180);
+		// A frame keeps its picture in front, though all of its back takes the dye.
+		const frame = wall({ size: 2, dyed: true }, { size: 1.5, at: 0.01 }, { size: 2, back: true, dyed: true });
+		expect(dyedShare(frame, { turn: 0, lift: 0 })).toBeCloseTo(1 - (1.5 / 2) ** 2, 1);
+		expect(dyedSide(frame, START)).toBe(0);
+	});
 	it('has other hair under a hat', async () => {
 		const shown = (await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, covers: ['hair'], with_hat: { file: HAT_HAIR, bytes: 5, triangles: 3, dye: [], skin: null } } : l))))!;
 		const hat = { ...shown, id: '5', models: [{ ...shown.models[0]!, path: 'hat', covers: ['hat'], withHat: null }] };
@@ -293,6 +324,21 @@ describe('the folder of the makers', () => {
 	});
 });
 
+describe('pictures of a thing in several forms', () => {
+	const about = { type: 'item', id: '2' };
+	const picture = (n: string, variant: number, rarity: string) => ({ about, use: 'picture', media: 'image/webp', file: n.repeat(64), bytes: 5, width: 512, height: 512, variant, rarity });
+	it('shows the usual one where there is room for one, whatever comes first in the folder', async () => {
+		const lines = [picture('b', 6, 'mythic'), picture('a', 1, 'common'), picture('c', 3, 'rare')];
+		const { index } = indexOf(lines as never, () => []);
+		expect(index.pictures['item|2']!.map((p) => p.rarity)).toEqual(['common', 'rare', 'mythic']);
+		const source: AssetSource = { sample: true, index: async () => index, file: async () => null };
+		expect((await readPictures(source, ['2'], 512))['2']!.path).toContain('a'.repeat(64));
+	});
+	it('names only a rarity that is one', () => {
+		expect(problemOfLine(picture('a', 1, 'common'))).toBeNull();
+		expect(problemOfLine(picture('a', 1, 'lunker'))).toBe('rarity');
+	});
+});
 describe('the light of the 3D view', () => {
 	/** Colours of dyes, and what the running game showed of them in its menus. The tone was fitted to furniture in the sun; the worn things below were not part of that. */
 	type Colour = [number, number, number];

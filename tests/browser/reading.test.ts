@@ -11,7 +11,7 @@ const PATIENCE = 120_000;
 /** One of every kind of page. */
 const PATHS = [
 	...['', '/search', '/search?q=a', '/search?q=lantren', '/items', '/items?q=a&method=craft', '/items?dye=stated&order=name', '/items?q=nothing-has-this-name', '/items/1', '/items/2', '/items?songs=all', '/items?songs=all&q=nothing-has-this-name'],
-	...['/items/collection', '/items/studio', '/guide/start', '/guide/start?ask=friendship', '/guide/start?ask=gathering', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
+	...['/items/collection', '/items/studio?for=boards', '/guide/start', '/guide/start?ask=friendship', '/guide/start?ask=gathering', '/guide/start?show=lists', '/guide/world', '/guide/world?ask=crosslands', '/guide/world?show=ways', '/guide/world?show=people', '/guide/world?article=sample-tale&step=sample-tale-two'],
 	...['/guide/quests', '/guide/quests?q=a&by=goal', '/guide/quests/83', '/guide/tasks', '/guide/tasks/4'],
 	...['/guide/people', '/guide/people/3', '/guide/economy', '/guide/economy?list=sales', '/guide/crafting', '/guide/crafting/7', '/guide/crafting?q=a&by=material'],
 	...['/guide/crafting?list=resources', '/guide/living?list=buildings', '/guide/living?list=houses', '/guide/guild', '/guide/guild?list=offerings'],
@@ -166,13 +166,15 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 					await look(`${width}: ${ask}`);
 				}
 				if (id === 'items') {
-					// The tray is full, and then a card is open.
-					await tab.until(`Boolean(document.querySelector('#items [data-item]')?.checkVisibility())`);
+					// The tiles are there, and then a card is open.
+					const tile = "#items [data-pane='list'] .results a";
+					await tab.until(`Boolean(document.querySelector(${JSON.stringify(tile)})?.checkVisibility())`);
 					await look(`${width}: items, tray`);
-					await go('#items [data-item]');
-					await tab.until(`Boolean(document.querySelector('#items .card dt')?.checkVisibility())`);
+					await tab.run(`document.querySelector(${JSON.stringify(tile)}).click()`);
+					await tab.until(`Boolean(document.querySelector("#items [data-pane='facts']")?.checkVisibility())`);
 					await look(`${width}: items, card`);
-					await go('#items .shut');
+					await go('#items [data-back]');
+					await tab.until(`!document.querySelector("#items [data-pane='facts']")`);
 				}
 				if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width} ${id}`).toEqual([0, 0]);
 				await go(`#${id} .back`);
@@ -275,7 +277,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		await tab.until(`location.pathname === '/en/search' && location.search.includes('q=a')`);
 	}, PATIENCE);
 
-	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio'])('nothing on %s moves when the script starts', async (address) => {
+	it.each(['/en/items', '/ja/items?q=a', '/en/items/1', '/ja/items/collection', '/en/items/studio?for=boards'])('nothing on %s moves when the script starts', async (address) => {
 		const fresh = await browser.tab({ apart: true });
 		await fresh.send('Page.addScriptToEvaluateOnNewDocument', {
 			source: `window.moved = 0; new PerformanceObserver((list) => { for (const e of list.getEntries()) moved += e.value; }).observe({ type: 'layout-shift', buffered: true });`

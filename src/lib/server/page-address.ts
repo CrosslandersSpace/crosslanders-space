@@ -19,7 +19,6 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]/pieces') return 'pieces';
 	if (route === '/[locale]/models/[id]') return 'model';
 	if (route === '/[locale]/songs/[id]') return 'song';
-	if (route === '/[locale]/shelf/[place]') return 'shelf';
 	if (route === '/[locale]/card/[id]') return 'card';
 	if (route === '/[locale]/dyes/[id]') return 'dyes';
 	return resolveView(params.path ?? '')?.view.id ?? 'unknown';

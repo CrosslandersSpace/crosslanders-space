@@ -25,22 +25,10 @@ export const itemEn = {
 		quest: 'For quests',
 		other: 'Other'
 	} satisfies Record<ItemKind, string>,
-	/** The bag of items on the front page. */
+	/** The choices above the tiles. */
 	bag: {
-		title: 'Items',
 		search: 'Search by name',
 		all: 'All',
-		leaves: 'Leaves',
-		before: 'Leaf before',
-		next: 'Next leaf',
-		/** Of all: the place of the first and of the last that are shown. */
-		shown: (from: string, to: string, total: string) => `${from}–${to} of ${total}`,
-		pictured: 'With a picture first, by kind',
-		nothing: 'Nothing found',
-		loading: 'Loading the items…',
-		failed: 'The items could not be loaded. The catalog has them too.',
-		wait: 'Many searches in a short time. Please wait a few seconds.',
-		page: 'All about it',
 		close: 'Close'
 	},
 	/** Ways that are not listed. */
@@ -73,6 +61,8 @@ export const itemEn = {
 	forRecipe: 'Recipe',
 	forRecipeOpen: 'A price marked “Recipe” buys the recipe that makes this item, not the item itself.',
 	anyShop: 'A price without a merchant is the one that the game files give for any shop without a price of its own. Whether a shop sells it, and which one, is not confirmed.',
+	shopOpen: 'shop not confirmed',
+	standIn: 'The game files also have the price that is the same for every shop without one of its own. That any shop sells this at that price is not confirmed, so it does not count as a way to get it.',
 	shopNotFound: 'For a price without a merchant the shop was not found.',
 	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game counts ${n}. That one gets as many is not confirmed.`,
 	/** What is needed of this item. */
@@ -123,19 +113,8 @@ export const itemJa: typeof itemEn = {
 		other: 'その他'
 	},
 	bag: {
-		title: 'アイテム',
 		search: '名前でさがす',
 		all: 'すべて',
-		leaves: 'めくる',
-		before: '前へ',
-		next: '次へ',
-		shown: (from, to, total) => `${from}〜${to} / ${total}件`,
-		pictured: '画像のあるものから種類順',
-		nothing: '見つかりません',
-		loading: 'アイテムを読み込んでいます…',
-		failed: 'アイテムを読み込めませんでした。図鑑からも見られます。',
-		wait: '短い時間に検索が続きました。数秒待ってください。',
-		page: 'くわしく見る',
 		close: '閉じる'
 	},
 	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
@@ -160,6 +139,8 @@ export const itemJa: typeof itemEn = {
 	forRecipe: 'レシピ',
 	forRecipeOpen: '「レシピ」と付いた価格で買えるのは、このアイテムを作るレシピです。アイテムそのものの価格ではありません。',
 	anyShop: '商人を示していない価格は、独自の価格を持たない店に共通するものとしてゲームデータにある価格です。売っている店があるか、どの店かは未確認です。',
+	shopOpen: '店は未確認',
+	standIn: 'ゲームデータには、独自の価格を持たない店に共通する価格もあります。その価格で売っている店があるかどうかは未確認なので、入手方法には数えていません。',
 	shopNotFound: '商人を示していない価格には、店が見つかっていないものがあります。',
 	countedInClient: (n) => `入手数の記載がない場合、ゲームは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },

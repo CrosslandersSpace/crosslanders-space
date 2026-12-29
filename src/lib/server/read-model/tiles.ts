@@ -40,7 +40,8 @@ export type Tiles = {
 };
 
 const keyOf = ({ type, id }: EntityRef) => `${type}.${id}` as ShopKey;
-const costsOf = (costs: Slot[] | null): Cost[] | null => {
+/** null: something is asked for that one chooses, or that meets a condition. */
+export const costsOf = (costs: Slot[] | null): Cost[] | null => {
 	const plain = (costs ?? []).flatMap((c) => (c.kind === 'target' && c.target.state === 'resolved' && c.quantity.state === 'given' ? [{ target: c.target, amount: c.quantity.value }] : []));
 	return costs !== null && costs.length > 0 && plain.length === costs.length ? plain : null;
 };
@@ -90,7 +91,9 @@ export function tilesOf({ items, grades, merchants }: TileRows): Tiles {
 	type Offer = NonNullable<ReturnType<typeof offers.get>>[number];
 	const priceOf = (all: Offer[]): TilePrice | null => {
 		if (all.length === 0) return null;
-		const best = all.filter((o) => o.plain).sort((a, b) => compare(a.plain!, b.plain!))[0];
+		// What a known shop asks. The price for any shop is another one, and no known shop asks it.
+		const named = all.filter((o) => o.via.state === 'resolved' && o.plain);
+		const best = (named.length > 0 ? named : all).filter((o) => o.plain).sort((a, b) => compare(a.plain!, b.plain!))[0];
 		const asked = new Set(all.map((o) => JSON.stringify([o.costs, o.quantity])));
 		return { costs: best?.plain ?? [], quantity: (best ?? all[0]!).quantity, others: asked.size > 1 };
 	};

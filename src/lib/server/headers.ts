@@ -27,8 +27,8 @@ const OWN_RECORDS: Record<string, Record<string, string>> = {
 	I03V: { 'script-src': "'self'", 'connect-src': "'self'" },
 	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	G07: { 'script-src': "'self'" },
-	// The residents who answer, quests and their dialogues. The next step comes without a new page, and it can be an item with its model: then these rules still hold.
-	...Object.fromEntries(['G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
+	// The residents who answer, quests and their dialogues, and the search of the whole site. The next step comes without a new page, and it can be an item with its model: then these rules still hold.
+	...Object.fromEntries(['search', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
 };
 
 /**

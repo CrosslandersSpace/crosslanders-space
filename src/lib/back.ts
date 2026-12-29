@@ -7,7 +7,7 @@ import type { Messages } from './messages.ts';
  * pages have no script and remember nothing. It only ever leads to a list of this site.
  */
 
-const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'side', 'dye', 'order', 'type', 'page', 'release', 'giver', 'linked', 'goal', 'unlock', 'opens'];
+const NAMES = ['list', 'q', 'by', 'kind', 'category', 'method', 'side', 'dye', 'order', 'type', 'page', 'release', 'giver', 'linked', 'goal', 'unlock', 'opens', 'songs'];
 const MAX = 1000;
 export type Back = { path: string; query: string; view: View | null };
 

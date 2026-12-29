@@ -55,11 +55,11 @@ const fetch = (address: string | URL, { headers, ...init }: RequestInit & { head
 /** The pages where a reader can note something also have a script of this site, and five may ask for something: for the scene of the front page, for the model and the sounds of an item, for the names, for what is known about all items, and for all results of a search. Where a resident answers, the next step can be any of these. */
 function policyOf(path: string): string {
 	const inside = path.split('?')[0]!.split('/').slice(2).join('/');
-	const view = inside.startsWith('dialogue/') ? 'dialogue' : (resolveView(inside)?.view.id ?? '');
+	const view = inside === 'search' ? inside : inside.startsWith('dialogue/') ? 'dialogue' : (resolveView(inside)?.view.id ?? '');
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
-	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].includes(view))) return POLICY;
+	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G03', 'G04', 'G14', 'C01', 'dialogue'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
 	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
 }
 
@@ -199,10 +199,11 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		// What the policy forbids would be missing on the page.
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
 		const parts = [
-			...(/data-waystation=/.test(html) ? ['shelves', 'start'] : []),
+			...(/data-waystation=/.test(html) ? ['home', 'start'] : []),
 			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
+			...(/ data-people[ =>]/.test(html) ? ['people'] : []),
 			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : []),
 			...(/ data-questions-about[ =>]/.test(html) ? ['questions-about'] : []),
 			...(/ data-dialogue[ =>]/.test(html) ? ['dialogue'] : [])
@@ -375,7 +376,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const searches = await Promise.all(Array.from({ length: LIMITS.searches.limit + 1 }, () => by(ben, '/de/search?q=a')));
 		expect(searches.map((r) => r.status).sort()).toEqual([...Array(LIMITS.searches.limit).fill(200), 429]);
 		const page = searches.find((r) => r.status === 429)!;
-		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
+		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf('/de/search?q=a'), 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
 		const html = await page.text();
 		expect(html).toContain(REFUSED.de.text(LIMITS.searches.period));
 		expect(html).toContain('<html lang="de">');

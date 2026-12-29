@@ -1,4 +1,5 @@
 import { languagesFor, type Locale } from '../../contracts/locales.ts';
+import { isStandIn } from '../../item-facts.ts';
 import { connectionsOf, linkedQuest } from '../../contracts/quest-relations.ts';
 import { REFERENCE_KINDS, type ReferenceKind } from '../../contracts/references.ts';
 import type { View } from '../../contracts/views.ts';
@@ -316,9 +317,16 @@ export function itemPage({ rest, acquisition, uses, makes: made = [], ...links }
 	const found = backlinkGroups({ ...links, backlinks }, window);
 	if (!found || groups.includes(null)) return null;
 	if (window.list === null ? window.page !== 1 : !found.named && !groups.some((g) => g?.key === window.list)) return null;
+	const ways = got.filter((g) => g !== null);
+	const real = ways.flatMap((g) => {
+		const rows = g.rows.filter((a) => !isStandIn(a, rest.kind));
+		const total = g.total - (g.rows.length - rows.length);
+		return total === g.total ? [g] : total > 0 ? [{ ...g, rows, total }] : [];
+	});
 	return {
 		...rest,
-		acquisition: got.filter((g) => g !== null),
+		acquisition: real,
+		...(real.some((g, i) => g !== ways[i]) || real.length < ways.length ? { standInPrice: true as const } : {}),
 		uses: used.filter((g) => g !== null),
 		makes: madeBy(uses.craft?.rows ?? [], makes),
 		backlinks: found.backlinks,

@@ -9,8 +9,10 @@ import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { DATABASE as RECORDS, openRecords } from '../../src/lib/records/store.ts';
 import { meets, readPieces } from '../../src/lib/server/pieces.ts';
+import { noAssets } from '../../src/lib/server/assets/source.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
 
@@ -217,7 +219,7 @@ describe('what is known about all items for the boards', () => {
 
 describe('I04V mood board and outfits', () => {
 	it.each(['en', 'ja'] as const)('I04V-T: says without a script why there is no board, and leads to the items (%s)', async (locale) => {
-		const { body } = await openPage(`/${locale}/items/studio`);
+		const { body } = await openPage(`/${locale}/items/studio?for=boards`);
 		const t = MESSAGES[locale].boards;
 		const main = elements(body, 'main')[0]!;
 		expect(textOf(main)).toContain(t.off);
@@ -226,8 +228,18 @@ describe('I04V mood board and outfits', () => {
 		// Everything that needs the script is hidden until it runs.
 		for (const part of elements(main, 'section').flatMap((s) => elements(s, 'div')).filter((d) => d.attributes['data-when'] === 'on')) expect(part.attributes.hidden).toBeDefined();
 	});
+	it('without a word for what leads to the outfits, and the own boards keep their place', async () => {
+		await expect(openPage('/en/items/studio')).rejects.toMatchObject({ status: 307, location: '/en/items/studio?for=outfit' });
+		await expect(openPage('/ja/items/studio?for=outfit')).resolves.toMatchObject({ status: 200 });
+		// Where no figure can be shown there are no outfits to lead to.
+		await expect(openPage('/en/items/studio', sampleReader, undefined, noAssets)).resolves.toMatchObject({ status: 200 });
+		for (const path of ['items/1', 'items/studio?for=outfit']) {
+			const { body } = await openPage(`/en/${path}`);
+			expect(elements(body, 'a').map((l) => l.attributes.href), path).toContain('/en/items/studio?for=boards');
+		}
+	});
 	it('I04V-T: has no picture and no address of one, and calls nothing a state of the game', async () => {
-		const { body } = await openPage('/en/items/studio');
+		const { body } = await openPage('/en/items/studio?for=boards');
 		for (const name of ['img', 'picture', 'video']) expect(elements(body, name)).toEqual([]);
 		// The one place where the reader can ask for a figure. It is hidden until the script has something to show.
 		const places = elements(body, 'section').filter((s) => elements(s, 'canvas').length > 0);
@@ -238,8 +250,9 @@ describe('I04V mood board and outfits', () => {
 	});
 	it.each(LOCALES)('is reached from the items, their pages and the page about homes, and back (%s)', async (locale) => {
 		const links = async (path: string) => elements(elements((await openPage(`/${locale}/${path}`)).body, 'main')[0]!, 'a').map((a) => a.attributes.href);
-		for (const path of ['items', 'items/1', 'items/collection']) expect(await links(path)).toContain(`/${locale}/items/studio`);
-		expect(await links('items/studio')).toContain(`/${locale}/guide/living`);
+		for (const path of ['items', 'items/collection']) expect(await links(path)).toContain(`/${locale}/items/studio`);
+		expect(await links('items/1')).toContain(`/${locale}/items/studio?for=boards`);
+		expect(await links('items/studio?for=boards')).toContain(`/${locale}/guide/living`);
 	});
 	it('can be noted on the page of an item, and of nothing else', async () => {
 		const panels = async (path: string) => elements((await openPage(path)).body, 'details').filter((d) => d.attributes['data-boards'] === 'panel').map((d) => d.attributes['data-id']);

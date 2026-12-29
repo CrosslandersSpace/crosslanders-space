@@ -7,6 +7,8 @@
 	 * One screen of the game: it fills the window, the place stands behind it, and only what lies in it moves.
 	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
+	 * `wide`: what is said of the thing is a table, and stands beside it with half of a wide window. Without a thing the list begins at the top on a narrow one too.
+	 * `beside`: of a menu, what stands beside the list: a card, one that the script brings, or nothing.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
@@ -15,15 +17,17 @@
 		titleIn,
 		back = null,
 		chosen = false,
+		beside = chosen ? 'card' : null,
 		away = false,
+		wide = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | null; away?: boolean; wide?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
 <!-- What is mentioned in a screen opens as a small card over it. -->
 <svelte:head><script type="module" src={card}></script></svelte:head>
-<div class={['screen', form, { chosen }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
+<div class={['screen', form, { chosen, wide }]} data-screen={form} data-room data-beside={beside} data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw" lang={titleIn}>{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
@@ -48,6 +52,10 @@
 		background: color-mix(in srgb, var(--ink) 40%, transparent);
 		backdrop-filter: blur(6px);
 	}
+	/* A blur over the living scene is made anew with each of its frames. */
+	:global([data-waystation]) .menu::before {
+		backdrop-filter: none;
+	}
 	.back {
 		display: inline-flex;
 		align-items: center;
@@ -67,6 +75,12 @@
 	.back svg {
 		width: 1.4rem;
 	}
+	/* Somebody stands in the place itself, on no card. */
+	.wide > :global([data-pane='thing']) {
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
 	/* Left what one chooses from, right one card: the thing, and below it what is said of it. */
 	@media (min-width: 52.01rem) {
 		.menu {
@@ -80,13 +94,23 @@
 				grid-template-rows: minmax(0, 35%) minmax(0, 1fr);
 			}
 		}
-		/* Nothing is chosen yet: the tray has the room. */
-		.menu:not(:has(> :global(:is([data-pane='thing'], [data-later])))) > :global([data-pane='list']) {
+		.menu.wide:not(:global([data-dyeing])) {
+			grid-template: minmax(0, 1fr) / minmax(0, 21%) minmax(0, 1fr) minmax(0, 51%);
+		}
+		.wide > :global(:is([data-pane='list'], [data-pane='thing'], [data-pane='facts'])) {
+			grid-row: 1;
+		}
+		.wide > :global([data-pane='facts']) {
+			grid-column: 3;
+			border-radius: 1.6rem;
+		}
+		/* Nothing is beside it: the tray has the room. The frame says so, because a page comes in parts and the list can be there before the rest. */
+		.menu:not([data-beside]) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
 		}
 		/* Nobody will bring what the room is kept for. */
 		@media (scripting: none) {
-			.menu:has(> :global([data-later])) > :global([data-pane='list']) {
+			.menu[data-beside='later'] > :global([data-pane='list']) {
 				grid-column: 1 / -1;
 			}
 		}
@@ -125,8 +149,20 @@
 		}
 		.menu > .back {
 			position: absolute;
-			z-index: 1;
+			/* Above a thing that reaches up to it. */
+			z-index: 2;
 			inset: var(--place-top) auto auto 0.75rem;
+		}
+		/* Somebody and what they like need more than a thing does. */
+		.menu.wide.chosen {
+			grid-template-rows: 3.25rem calc(54svh - var(--place-top) - 3.25rem) minmax(0, 1fr);
+		}
+		.wide.chosen > :global([data-pane='thing']) {
+			grid-row: 1 / 3;
+		}
+		/* There is nobody to be seen above a list of everybody. */
+		.menu.wide:not(.chosen) {
+			padding-block-start: var(--place-top);
 		}
 		.menu.chosen > :global([data-pane='list']) {
 			display: none;

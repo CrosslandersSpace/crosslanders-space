@@ -3,6 +3,7 @@ import {
 	SRGBColorSpace, type Texture, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import { COPY, SAME } from './shaders.ts';
+import type { Tone } from './tone.ts';
 
 /**
  * A graphics card draws one large thing faster than a hundred small ones. A model of the game has a material for each
@@ -58,8 +59,8 @@ type Source = { row: number } | { place: Place; colour: Color };
 /** In parts of the whole picture. */
 type Place = { x: number; y: number; wide: number; high: number };
 type Piece = { geometry: BufferGeometry; source: Source; matrix: Matrix4; /** The joints of the piece among those of all. */ joints: number[] | null };
-/** What is drawn at once: with one picture, and seen from the same sides. */
-export type Kind = { key: string; map: Texture; hasHoles: boolean; side: Side; isColoured: boolean };
+/** What is drawn at once: with one picture, seen from the same sides, in one tone. Without `tone`: as trees are drawn, which were never measured. */
+export type Kind = { key: string; map: Texture; hasHoles: boolean; side: Side; isColoured: boolean; tone: Tone | null };
 /** The parts of one model that are of one kind. `which`: their numbers among the meshes of the model. */
 export type Bundle = { kind: Kind; which: number[]; pieces: Piece[] };
 
@@ -68,7 +69,7 @@ const WHITE = new Color('#ffffff');
 const JOINED = { position: 3, normal: 3, uv: 2, color: 3, skinIndex: 4, skinWeight: 4 } as const;
 
 /** The parts of a model, sorted by what can be drawn at once. `strong`: how strong the colours of the model are, that is what `painted` has given to all of them. */
-export function bundled(root: Object3D, meshes: Mesh[], palette: Palette, strong: number): Bundle[] {
+export function bundled(root: Object3D, meshes: Mesh[], palette: Palette, strong: number, tone: Tone | null): Bundle[] {
 	root.updateMatrixWorld(true);
 	const back = root.matrixWorld.clone().invert();
 	const found = new Map<string, Bundle>();
@@ -78,8 +79,8 @@ export function bundled(root: Object3D, meshes: Mesh[], palette: Palette, strong
 		const strip = !map || isStrip(map);
 		const isColoured = !strip && alphaTest > 0;
 		const [picture, hasHoles] = strip ? [palette.map, false] : [map, alphaTest > 0];
-		const key = [picture.uuid, hasHoles, side].join();
-		if (!found.has(key)) found.set(key, { kind: { key, map: picture, hasHoles, side, isColoured }, which: [], pieces: [] });
+		const key = [picture.uuid, hasHoles, side, tone].join();
+		if (!found.has(key)) found.set(key, { kind: { key, map: picture, hasHoles, side, isColoured, tone }, which: [], pieces: [] });
 		const bundle = found.get(key)!;
 		bundle.which.push(i);
 		bundle.pieces.push({ geometry: mesh.geometry as BufferGeometry, source: strip ? { row: palette.row(map, colour) } : { place: WHOLE, colour }, matrix: back.clone().multiply(mesh.matrixWorld), joints: null });
@@ -280,8 +281,8 @@ export function bodyOf(meshes: SkinnedMesh[], palette: Palette, strong: number, 
 			);
 	const isHoly = meshes.some(({ material }) => (material as MeshToonMaterial).alphaTest > 0);
 	const kinds: Record<'strips' | 'pictures', Bundle> = {
-		strips: { kind: { key: 'strips', map: palette.map, hasHoles: false, side: FrontSide, isColoured: false }, which: [], pieces: [] },
-		pictures: { kind: { key: 'pictures', map: target.texture, hasHoles: isHoly, side: FrontSide, isColoured: false }, which: [], pieces: [] }
+		strips: { kind: { key: 'strips', map: palette.map, hasHoles: false, side: FrontSide, isColoured: false, tone: 'resident' }, which: [], pieces: [] },
+		pictures: { kind: { key: 'pictures', map: target.texture, hasHoles: isHoly, side: FrontSide, isColoured: false, tone: 'resident' }, which: [], pieces: [] }
 	};
 	for (const [i, { geometry, material, skeleton }] of meshes.entries()) {
 		const { map, color, side } = material as MeshToonMaterial;

@@ -186,7 +186,7 @@ function withOffers(projection: WebProjection): WebProjection {
 		const costs = [[cost(currencies[0]!, n % 9)], [cost(currencies[1]!, n % 5)], [cost(currencies[1]!, 1), cost(currencies[0]!, n % 9)], [{ kind: 'choice' as const, options: 1, items: [to('item', currencies[0]!)], quantity: none }], null];
 		const offers = Array.from({ length: n % 4 }, (_, i) => ({
 			method: 'buy' as const, viaKind: 'merchant' as const, via: (n + i) % 3 === 0 ? none : to('character', sellers[(n + i) % sellers.length]!), match: 'not_given' as const, level: null,
-			quantity: none, costs: costs[(n + 2 * i) % costs.length]!, ...(n % 11 === 0 && { gives: 'recipe' as const }), ...((n + i) % 3 === 0 && { anyShop: true as const })
+			quantity: none, costs: costs[(n + 2 * i) % costs.length]!, ...(n % 11 === 0 && { gives: 'recipe' as const }), ...((n + i) % 3 === 0 && { anyShop: true as const, ...(n % 11 === 1 && { noShopOfKind: true as const }) })
 		}));
 		return { ...e, acquisition: [...e.acquisition, ...offers] };
 	});
@@ -348,7 +348,7 @@ describe('the search in the store', () => {
 		expect(shops.length).toBeGreaterThan(0);
 		for (const locale of ['en', 'ja'] as const)
 			for (const text of ['', 'l'])
-				for (const more of [{ order: 'price' }, { order: 'price-down' }, { order: 'rarity' }, { order: 'name', shop: shops[0]!.key }, { shop: shops[0]!.key }, { order: 'price', shop: shops.at(-1)!.key, dyed: true }] satisfies Partial<Conditions>[])
+				for (const more of [{ order: 'price' }, { order: 'price-down' }, { order: 'rarity' }, { order: 'name', shop: shops[0]!.key }, { shop: shops[0]!.key }, { order: 'price', shop: shops.at(-1)!.key, dyed: true }, { method: 'buy' }, { method: 'buy', kind: 'quest' }] satisfies Partial<Conditions>[])
 					for (const page of [1, 2]) {
 						const read = (source: PageSource) => readItems(source, { text, categories: [], method: null, ...more, tooLong: false, ignored: false }, locale, { page, release: null });
 						const plain = (content: Awaited<ReturnType<typeof read>>) => content && { ...content, release: null, texts: null };
@@ -356,6 +356,23 @@ describe('the search in the store', () => {
 						expect(plain(await read(store)), JSON.stringify([text, more, page])).toEqual(expected);
 						expect(plain(await site.reader(locale).read(read)), JSON.stringify([text, more, page])).toEqual(expected);
 					}
+	}, 120_000);
+
+	it('knows by which ways a thing can be had as from memory, without prices that nobody asks', async () => {
+		const projection = withOffers(invented(7, 160));
+		for (const e of projection.entities) if (e.type === 'item' && Number(e.id) % 5 === 0) e.kind = 'quest';
+		await publish(await load(projection, 'c'));
+		const [memory, store] = [createMemorySource(projection), await openPostgresSource(async () => visitor(db))];
+		const ways = async (source: PageSource) => (await source.itemMethods()).map(({ id, methods }) => [id, [...methods!].sort()]);
+		expect(await ways(store)).toEqual(await ways(memory));
+		const items = projection.entities.filter((e) => e.type === 'item');
+		const refs = items.map(({ type, id }) => ({ type, id }));
+		const facts = async (source: PageSource) => (await source.resultFacts(refs)).map(({ ref, methods }) => [ref.id, [...methods].sort()]).sort();
+		expect(await facts(store)).toEqual(await facts(memory));
+		const has = (method: string) => items.filter((e) => e.acquisition.some((a) => a.method === method)).length;
+		expect((await ways(memory)).filter(([, methods]) => methods!.includes('buy')).length).toBeLessThan(has('buy'));
+		const outline = async (source: PageSource) => (await source.outline('goods')).map((r) => JSON.stringify(r));
+		expect((await outline(store)).sort()).toEqual((await outline(memory)).sort());
 	}, 120_000);
 
 	it('suggests for a side only names of things on that side', async () => {

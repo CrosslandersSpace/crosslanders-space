@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { WebEntity, WebItem, WebQuest, WebShop } from '../../src/lib/contracts/web.ts';
 import type { WebTournament } from '../../src/lib/contracts/guidance.ts';
 import type { WebBounty } from '../../src/lib/contracts/listed.ts';
+import { byRank } from '../../tools/importer/project.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { withGuidance } from '../fixtures/guidance.ts';
 import { withListed } from '../fixtures/listed.ts';
@@ -72,6 +73,34 @@ describe('a price', () => {
 		const { get } = await read(priced({ gives: 'recipe', price_for: 'shops_without_own_price', shop_reason: 'stock_sent_by_server' }));
 		expect(get<WebItem>('item', 12).acquisition[0]).toMatchObject({ gives: 'recipe', anyShop: true, shopReason: 'stock_sent_by_server' });
 	});
+	it('for any shop says if no shop is known to sell anything of the same kind', async () => {
+		const forAny = { gives: 'item', price_for: 'shops_without_own_price' };
+		const kinds = (own: string | null, sold: string | null, more: object = forAny, shops = true) => (d: Record<string, any[]>) => {
+			priced(more)(d);
+			for (const i of d.items!) i.category = sold;
+			lamp(d).category = own;
+			for (const s of d.shops!) s.stock = shops ? s.stock.map((o: any) => ({ ...o, item_id: 11 })) : [];
+		};
+		const wayOf = async (...of: Parameters<typeof kinds>) => (await read(kinds(...of))).get<WebItem>('item', 12).acquisition[0]!;
+		expect(await wayOf('int_a', 'int_b')).toMatchObject({ anyShop: true, noShopOfKind: true });
+		expect(JSON.stringify(await wayOf('int_a', 'int_b'))).not.toMatch(/int_/);
+		// Sold somewhere, of an unknown kind, of the recipe, of a shop that is named, or without any shop to tell from.
+		for (const none of [await wayOf('int_a', 'int_a'), await wayOf(null, 'int_b'), await wayOf('int_a', 'int_b', { ...forAny, gives: 'recipe' }), await wayOf('int_a', 'int_b', { price_for: 'named_shop' }), await wayOf('int_a', 'int_b', forAny, false)])
+			expect(none).not.toHaveProperty('noShopOfKind');
+	});
+	it('for any shop says it of a tier too that no shop has, however many of the kind are sold', async () => {
+		const tiers = (own: string[], sold: string[]) => (d: Record<string, any[]>) => {
+			priced({ gives: 'item', price_for: 'shops_without_own_price' })(d);
+			const tier = (tag: string) => ({ kind: 'tier', tag, name_key: null });
+			for (const i of d.items!) Object.assign(i, { category: 'int_a', classification: i.classification.filter((c: any) => c.kind !== 'tier') });
+			lamp(d).classification.push(...own.map(tier));
+			d.items!.find((i) => i.id === 11)!.classification.push(...sold.map(tier));
+			for (const s of d.shops!) s.stock = s.stock.map((o: any) => ({ ...o, item_id: 11 }));
+		};
+		const wayOf = async (...of: Parameters<typeof tiers>) => (await read(tiers(...of))).get<WebItem>('item', 12).acquisition[0]!;
+		expect(await wayOf(['int_4'], ['int_3'])).toMatchObject({ anyShop: true, noShopOfKind: true });
+		for (const sold of [await wayOf(['int_3'], ['int_3']), await wayOf([], [])]) expect(sold).not.toHaveProperty('noShopOfKind');
+	});
 	it('says nothing more where the export has nothing to tell', async () => {
 		const { get } = await read(priced({ gives: 'item', price_for: 'named_shop', shop_reason: null, quantity_in_client: null }));
 		for (const field of ['gives', 'anyShop', 'shopReason', 'countedInClient', 'holders']) expect(get<WebItem>('item', 12).acquisition[0]).not.toHaveProperty(field);
@@ -88,6 +117,18 @@ describe('a price', () => {
 	});
 	it('with a word that nobody knows stops the package', async () => {
 		for (const more of [{ gives: 'int_new' }, { price_for: 'int_new' }, { shop_reason: 'int_new' }]) expect((await codes(priced(more))).codes).toContain('unknown_value');
+	});
+});
+
+describe('the grades of a thing', () => {
+	it('stand from the lowest on, what is no grade after them, and everything else where it was', async () => {
+		const names = ['common', 'epic', 'int_large', 'mythic', 'rare', 'uncommon'];
+		const { projection } = await load((d) => {
+			lamp(d).classification = [...names.slice(0, 3), 'int_series', ...names.slice(3)].map((tag) => ({ kind: tag === 'int_series' ? 'series' : 'rarity', tag, name_key: null }));
+		});
+		const { classification } = projection!.entities.find((e): e is WebItem => e.type === 'item' && e.id === '12')!;
+		expect(classification.map((c) => c.kind)).toEqual(['rarity', 'rarity', 'rarity', 'series', 'rarity', 'rarity', 'rarity']);
+		expect(byRank(names.map((tag) => ({ kind: 'rarity', tag }))).map((c) => c.tag)).toEqual(['common', 'uncommon', 'rare', 'epic', 'mythic', 'int_large']);
 	});
 });
 

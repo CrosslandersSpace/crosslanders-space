@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { breaksOf } from '../../src/lib/breaks.ts';
 import { NAME_GAP, withoutGap } from '../../src/lib/contracts/name-gap.ts';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
-import type { Acquisition, Target, WebItem } from '../../src/lib/contracts/web.ts';
+import { ITEM_KINDS, type Acquisition, type Target, type WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
@@ -63,6 +63,22 @@ describe('the list alone', () => {
 		const first = elements(pane(body, 'list')!, 'ul').find((u) => u.attributes['data-look'] === 'tiles' && u.attributes['data-part'] === undefined)!;
 		expect(room!.attributes['data-later']).toBe(elements(first, 'a')[0]!.attributes.href);
 		expect(textOf(room!)).toBe('');
+	});
+	it('has what there is a picture of first, by the order of the kinds, leaves nothing out, and says so', async () => {
+		const kinds = [undefined, 'song', 'clothes', 'furniture', 'song', 'furniture', undefined, 'clothes'] as const;
+		const mixed = changed((copy) => {
+			const one = copy.entities.find((e) => e.type === 'item')!;
+			copy.entities = [...copy.entities.filter((e) => e.type !== 'item'), ...kinds.map((kind, i) => ({ ...structuredClone(one), id: String(900001 + i), kind }) as WebItem)];
+		});
+		const has = (i: number) => i % 2 === 1;
+		const some = { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: Object.fromEntries(kinds.flatMap((_, i) => (has(i) ? [[`item|${900001 + i}`, [{ file: '0'.repeat(64), media: 'image/webp', width: 160, height: 160 }]]] : []))) }) } as unknown as AssetSource;
+		const { body } = await openPage('/en/items', mixed, undefined, some);
+		const got = elements(pane(body, 'list')!, 'a').flatMap((a) => /^\/en\/items\/(\d+)\?/.exec(a.attributes.href ?? '')?.[1] ?? []);
+		const placeOf = (i: number) => (kinds[i] ? ITEM_KINDS.indexOf(kinds[i]) : ITEM_KINDS.length);
+		const wanted = kinds.map((_, i) => i).sort((a, b) => Number(has(b)) - Number(has(a)) || placeOf(a) - placeOf(b) || a - b);
+		expect([...new Set(got)]).toEqual(wanted.map((i) => String(900001 + i)));
+		const usual = async (address: string) => textOf(elements(elements((await openPage(address)).body, 'select').find((s) => s.attributes.name === 'order')!, 'option')[0]!);
+		expect([await usual('/en/items'), await usual('/en/items?kind=dye'), await usual('/en/items?q=a')]).toEqual([m.search.picturedFirst, m.search.picturedFirst, m.search.orders.usual]);
 	});
 	it('keeps no room where nothing is found', async () => {
 		const { body } = await openPage('/en/items?q=nothing-has-this-name');

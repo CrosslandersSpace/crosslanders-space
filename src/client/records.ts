@@ -21,7 +21,8 @@ import { connectStudio, type Studio } from './studio.ts';
  * are asked for one by one, when the reader wants to see it (see outfit.ts); the page says so.
  */
 const placesOf = (kind: 'records' | 'boards') => [...document.querySelectorAll<HTMLElement>(`[data-${kind}]`)];
-const partsOf = (place: HTMLElement) => [place, ...place.querySelectorAll<HTMLElement>('[data-when]')].filter((part) => part.dataset.when);
+/** `data-of`: it belongs to a place that it does not stand in. */
+const partsOf = (place: HTMLElement) => [place, ...place.querySelectorAll<HTMLElement>('[data-when]'), ...document.querySelectorAll<HTMLElement>(`[data-when][data-of="${place.dataset.records}"]`)].filter((part) => part.dataset.when);
 const showParts = (place: HTMLElement) => {
 	for (const part of partsOf(place)) part.hidden = part.dataset.when !== 'on';
 };
@@ -44,6 +45,8 @@ const ownBoards = once(async () => openOwnBoards(await ownRecords().catch(() => 
 async function connectRecords(places: HTMLElement[]): Promise<void> {
 	const own = await ownRecords();
 	for (const place of places) {
+		// The reader can have gone on, or typed on, meanwhile.
+		if (!place.isConnected) continue;
 		if (place.dataset.records === 'panel') connectPanel(place, own);
 		if (place.dataset.records === 'narrow') connectNarrow(place, own);
 		if (place.dataset.records === 'list') connectList(place as HTMLDetailsElement, own);

@@ -25,6 +25,7 @@ import type { SongRecord } from './songs.ts';
 import type { TileRows } from './tiles.ts';
 import { labelsIn, outlineOf, type RawRow } from './outline.ts';
 import { heldOf, holdersOf, OUTLINES } from './store-outline.ts';
+import { STAND_IN, WAYS } from './store-ways.ts';
 import { createStoreNameSearch, TAKES_DYE, type Ask, type CategoryCache } from './store-search.ts';
 
 /** One connection for one request. `query` takes one statement. */
@@ -242,7 +243,7 @@ const RESULT_FACTS = `jsonb_build_object('ref', ${refOf('e')}, 'kind', e.payload
 	),
 	'methods', (
 		select coalesce(jsonb_agg(distinct a.value -> 'method'), '[]')
-		from jsonb_array_elements(e.payload -> 'acquisition') a (value)
+		from ${WAYS}
 	),
 	'quest', case when e.entity_type = 'quest'
 		then jsonb_build_object('questKind', e.quest_kind, 'giver', e.payload -> 'giver') end)`;
@@ -313,7 +314,7 @@ const TILES = `jsonb_build_object(
 						'a.n'
 					)}
 					from jsonb_array_elements(e.payload -> 'acquisition') with ordinality a (value, n)
-					where a.value ->> 'method' = 'buy' and not ((e.payload ->> 'kind') is not distinct from 'quest' and a.value ? 'anyShop')
+					where a.value ->> 'method' = 'buy' and not ${STAND_IN}
 				))`,
 			'e.position'
 		)}
@@ -574,7 +575,7 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 			).map(({ id: thing, emote, kinds, labels }) => ({ id: thing, emote, classes: kinds.map((kind, i) => ({ kind, label: labels[i]! })) })),
 		itemMethods: () =>
 			list(
-				`jsonb_build_object('id', e.entity_id, 'methods', jsonb_path_query_array(e.payload -> 'acquisition', '$[*].method'))`,
+				`jsonb_build_object('id', e.entity_id, 'methods', (select coalesce(jsonb_agg(distinct a.value -> 'method'), '[]') from ${WAYS}))`,
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item'`
 			),

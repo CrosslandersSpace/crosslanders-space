@@ -78,7 +78,7 @@ describe('the compact form', () => {
 
 describe('the files of a release', () => {
 	const addresses = (projection: WebProjection, locale: Locale) => [
-		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}`),
+		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}${v.id === 'I04V' ? '?for=boards' : ''}`),
 		`/${locale}/search?q=a`,
 		...['help?list=controls', 'help?list=settings', 'explore?list=signs', 'social?list=chat_expressions', 'activities?list=events'].map((list) => `/${locale}/guide/${list}`),
 		...projection.entities.flatMap((e) => entityPath({ type: e.type, id: e.id }, locale, e.type === 'quest' && e.errandGroup !== null) ?? []),
@@ -168,7 +168,7 @@ describe('the files of a release', () => {
 		asked.push('release', 'search', 'seen-ja');
 		await openPage('/ja/items/1', files.reader('ja'));
 		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
-		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'records', 'names', 'texts-ja']]] as const)
+		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles', 'assets']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']]] as const)
 			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;

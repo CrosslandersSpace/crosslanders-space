@@ -10,6 +10,8 @@ import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
+/** On the card of the song itself, or the first of a list. */
+const hear = `(document.querySelector('[data-pane=thing] [data-hear]') ?? document.querySelector('[data-hear]'))`;
 const part = (name: string) => `document.querySelector('[data-song] [data-part="${name}"]')`;
 describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 	let site: Awaited<ReturnType<typeof openPreview>>;
@@ -26,15 +28,16 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 		const tab = await browser.tab({ apart: true });
 		await prepare?.(tab);
 		await tab.open(site.origin + path);
-		await tab.until(`${part('open')} && !${part('open')}.hidden`);
+		await tab.until(`${hear} && !${hear}.hidden`);
 		return tab;
 	};
 	const listen = async (tab: Tab) => {
-		await tab.run(`${part('open')}.click()`);
-		await tab.until(`'playing' in document.querySelector('[data-song]').dataset`);
+		await tab.run(`${hear}.click()`);
+		await tab.until(`'playing' in (document.querySelector('[data-song]')?.dataset ?? {})`);
+		await tab.run(`document.querySelector('[data-song] details').open = true`);
 	};
 	const choose = (tab: Tab, selector: string, value: string, event = 'input') =>
-		tab.run(`((e) => { e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('${event}')); })(document.querySelector('${selector}'))`);
+		tab.run(`((e) => { e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('${event}', { bubbles: true })); })(document.querySelector('${selector}'))`);
 	const second = async (tab: Tab) => tab.run<number>(`Number(${part('seek')}.value)`);
 
 	it('loads nothing and makes no sound before the reader asks', { timeout: PATIENCE }, async () => {
@@ -51,7 +54,8 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 	it('plays, stops, jumps, and goes back to the beginning at the end', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await listen(tab);
-		expect(await tab.run(`[${part('play')}.textContent, document.activeElement === ${part('play')}]`)).toEqual([m.pause, true]);
+		expect(await tab.run(`[${part('play')}.textContent, ${hear}.dataset.playing]`)).toEqual([m.pause, 'true']);
+		await tab.run(`${hear}.focus()`);
 		await tab.until(`Number(${part('seek')}.value) > 0.5`);
 		await tab.key(' ');
 		await tab.until(`${part('play')}.textContent === ${JSON.stringify(m.play)}`);
@@ -95,8 +99,8 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 	it('says so when the notes or the sounds do not come, and can try again', { timeout: PATIENCE }, async () => {
 		const block = (tab: Tab, urls: string[]) => tab.send('Network.setBlockedURLs', { urls });
 		const tab = await visit('/en/items/2', (tab) => block(tab, ['*/assets/*']));
-		await tab.run(`${part('open')}.click()`);
-		await tab.until(`${part('status')}.textContent === ${JSON.stringify(m.failed)}`);
+		await tab.run(`${hear}.click()`);
+		await tab.until(`${part('status')}?.textContent === ${JSON.stringify(m.failed)}`);
 		await block(tab, ['*.m4a']);
 		await listen(tab);
 		await tab.run(`${part('all')}.click()`);
@@ -108,7 +112,6 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 
 	describe('in the list', () => {
 		const LIST = '/en/items?songs=all';
-		const hear = `document.querySelector('[data-hear]')`;
 		const all = async (tab: Tab, path = LIST) => {
 			await tab.open(site.origin + path);
 			await tab.until(`${hear} && !${hear}.hidden`);
@@ -134,7 +137,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			const tab = await browser.tab({ apart: true });
 			// The sample has one song: a second row for it.
 			await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `const Own = AudioContext; window.made = []; window.AudioContext = class extends Own { constructor(...a) { super(...a); made.push(this); } };
-				document.addEventListener('readystatechange', () => { const row = document.querySelector('[data-keys]'); if (document.readyState === 'interactive') row.after(row.cloneNode(true)); });` });
+				document.addEventListener('readystatechange', () => { const row = document.querySelector('[data-keys]'); if (document.readyState === 'interactive') { const other = row.cloneNode(true); other.querySelector('[data-hear]').dataset.hear += '?other'; row.after(other); } });` });
 			await all(tab);
 			const state = `[...document.querySelectorAll('[data-hear]')].map((b) => b.dataset.playing)`;
 			await tab.run(`document.querySelectorAll('[data-hear]').forEach((b) => b.click())`);
@@ -163,7 +166,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			await all(tab);
 			await choose(tab, '[data-songs] [name=q]', 'zzz');
 			const seen = `[...document.querySelectorAll('[data-keys]')].filter((r) => r.checkVisibility()).length`;
-			expect(await tab.run(`[${seen}, document.querySelector('[data-part=found]').textContent, location.search]`)).toEqual([0, m.nothing, '?songs=all&q=zzz']);
+			expect(await tab.run(`[${seen}, document.querySelector('[data-songs] [data-part=found]').textContent, location.search]`)).toEqual([0, m.nothing, '?songs=all&q=zzz']);
 			await choose(tab, '[data-songs] [name=q]', '');
 			expect(await tab.run(`[${seen}, location.search]`)).toEqual([1, '?songs=all']);
 			await tab.close();
@@ -176,7 +179,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			await tab.until(`${hear}.dataset.playing === 'true'`);
 			await tab.run(`document.querySelectorAll('main details').forEach((d) => (d.open = true))`);
 			expect(await tab.run('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
-			const small = `[...document.querySelectorAll('[data-songs] :is(button, select, summary, input[type=range], input[type=search], .row label)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML)`;
+			const small = `[...document.querySelectorAll('[data-pane=list] :is(button, select, summary, input[type=range], input[type=search], .row label)')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 43.5).map((e) => e.outerHTML)`;
 			expect(await tab.run(small)).toEqual([]);
 			await tab.close();
 		});

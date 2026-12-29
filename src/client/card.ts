@@ -1,4 +1,4 @@
-import { bringStyles } from './bring.ts';
+import { bringStyles, pageFrom, TOO_LONG } from './bring.ts';
 
 /**
  * The small card of a thing that is mentioned beside another one. It opens over the same screen, so what is chosen there stays.
@@ -16,9 +16,9 @@ function read(address: string): Promise<HTMLElement> {
 	const known = cards.get(address);
 	if (known) return known;
 	const asked = (async () => {
-		const answer = await fetch(address, { headers: { accept: 'text/html' } });
+		const answer = await fetch(address, { signal: AbortSignal.timeout(TOO_LONG), headers: { accept: 'text/html' } });
 		if (!answer.ok) throw new Error(String(answer.status));
-		const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+		const page = pageFrom(await answer.text(), address);
 		const card = page.querySelector<HTMLElement>('[data-card]');
 		if (!card) throw new Error('no card');
 		await bringStyles(page);
@@ -42,7 +42,8 @@ function place(card: HTMLElement, at: HTMLElement): void {
 }
 
 function open(at: HTMLElement): HTMLElement {
-	const home = at.closest('[data-screen]') ?? document.body;
+	// In a list that lies open over the screen, which else would close.
+	const home = at.closest('[popover]') ?? at.closest('[data-screen]') ?? document.body;
 	const made = document.createElement('div');
 	made.popover = 'auto';
 	made.dataset.smallCard = '';
