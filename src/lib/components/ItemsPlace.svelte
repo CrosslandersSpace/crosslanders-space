@@ -1,17 +1,14 @@
 <script lang="ts">
-	import starter from '../../client/home.ts?worker&url';
 	import type { Messages } from '../messages.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 
 	/**
-	 * The place of the items on the island, and that of the songs. The script lays their screen into it, `ItemScreen`: the list at the
+	 * The place of the items on the island, and that of the songs. The script of the page lays their screen into it, `ItemScreen`: the list at the
 	 * left, the card at the right when something is chosen, and the resident between them. Without it a search and a link.
 	 */
 	let { id, list, m, words, open }: { /** Of the place. */ id: string; list: string; m: Messages; /** What the search is for. */ words: string; /** The words of the link to the list. */ open: string } = $props();
 </script>
 
-<!-- It also brings the steps of a talk. -->
-<svelte:head><script type="module" src={starter}></script></svelte:head>
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <form class="find" role="search" aria-label={open} action="{list.split('?')[0]}#found" method="get">
 	{#each new URLSearchParams(list.split('?')[1]) as [name, value] (name)}<input type="hidden" {name} {value} />{/each}
