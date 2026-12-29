@@ -53,14 +53,16 @@ export type People = { people: EntityRef[]; texts: PageTexts };
 const ALL = 1000;
 const isBought = ({ what }: OpenedPart) => what === 'shop_items' || what === 'resource_trades';
 
-export async function readPeopleWithLevels(source: PageSource, locale: Locale): Promise<People> {
+/** `beside`: the person whose page has the list too. Its texts are asked for together, and then belong to both. */
+export async function readPeopleWithLevels(source: PageSource, locale: Locale, beside?: (people: EntityRef[]) => Promise<Person>): Promise<People & { person: Person | null }> {
 	const ids = (await source.progressions()).flatMap(({ progressionKind, character: c }) => (progressionKind === 'character' && c.state === 'resolved' ? [c.ref.id] : []));
 	const people = [...new Set(ids)].map((id): EntityRef => ({ type: 'character', id }));
-	return { people, texts: await textsOf(source, people.map((ref) => ({ ref })), [], locale) };
+	const person = (await beside?.(people)) ?? null;
+	return { people, person, texts: person?.texts ?? (await textsOf(source, people.map((ref) => ({ ref })), [], locale)) };
 }
 
-/** `progressions`: those that the person names. `shops`: the positions of the person's own. */
-export async function readPerson(source: PageSource, person: string, progressions: Target[], shops: number[], locale: Locale): Promise<Person> {
+/** `progressions`: those that the person names. `shops`: the positions of the person's own. `people`: who is named beside it. */
+export async function readPerson(source: PageSource, person: string, progressions: Target[], shops: number[], locale: Locale, people: EntityRef[] = []): Promise<Person> {
 	const records = (await source.progressionRecords(progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))).map((r) => r.record).filter((r) => r.progressionKind === 'character');
 	const listed = new Set(records.flatMap((r) => r.levels.flatMap((l) => l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))));
 	const own = await source.names({ type: 'quest', questKind: 'friendship_arc', giver: person }, locale, 0, ALL);
@@ -111,5 +113,5 @@ export async function readPerson(source: PageSource, person: string, progression
 		};
 	});
 	const loose = questsOf(own.ids.filter((id) => !listed.has(id)));
-	return { friendships, loose, always, goods, unnamed, texts: await textsOf(source, [friendships, loose, always, goods], [], locale) };
+	return { friendships, loose, always, goods, unnamed, texts: await textsOf(source, [friendships, loose, always, goods, people.map((ref) => ({ ref }))], [], locale) };
 }
