@@ -96,7 +96,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect(await becomes((now) => now !== own)).toBe(true);
 		await choose('item', '');
 		expect(await becomes((now) => now === own)).toBe(true);
-		expect(tab.sent.filter((r) => /\/assets\/.*png$/.test(r.url))).toHaveLength(1);
+		// The face of a resident comes when it is near the window: that is no strip of colours.
+		const pictures = await tab.run<string[]>('[...document.images].map((i) => i.src)');
+		expect(tab.sent.map((r) => r.url).filter((url) => /\/assets\/.*png$/.test(url) && !pictures.includes(url))).toHaveLength(1);
 		await tab.close();
 	});
 
