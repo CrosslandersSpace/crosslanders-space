@@ -3,7 +3,6 @@
 	import type { ComparedCell } from '../compare-rows.ts';
 	import type { ClaimState } from '../contracts/systems.ts';
 	import { isEmpty } from '../compare-rows.ts';
-	import { setGivers, type Givers } from '../givers.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { Tile } from '../server/read-model/tiles.ts';
@@ -12,8 +11,7 @@
 	import WaySign from './WaySign.svelte';
 
 	/** What one thing has in one line. `more`: its own page, where all of it stands. */
-	let { cell, tile, givers, faces, small, more, page }: { cell: ComparedCell; tile: Tile | null; givers: Givers; faces: Record<string, Picture>; small: Record<string, Picture>; more: string; page: PageContext } = $props();
-	setGivers(() => ({ givers, faces }));
+	let { cell, tile, small, more, page }: { cell: ComparedCell; tile: Tile | null; small: Record<string, Picture>; more: string; page: PageContext } = $props();
 	const m = $derived(page.m);
 </script>
 

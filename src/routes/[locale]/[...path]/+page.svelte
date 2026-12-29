@@ -124,7 +124,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared.length > 0 ? m.compare.title : data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared ? m.compare.title : data.view.title[text.language]);
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
@@ -160,6 +160,7 @@
 			small={data.small}
 			faces={data.faces}
 			model={data.model}
+			shownOn={data.shownOn?.name ?? null}
 			hearable={data.hearable}
 			allHearable={data.allHearable}
 			songsSample={data.assetsSample}

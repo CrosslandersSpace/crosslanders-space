@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { comparedQuery } from '../compare-address.ts';
 	import { COMPARED_ROWS, comparedCells, isEmpty, isSame } from '../compare-rows.ts';
-	import type { Givers } from '../givers.ts';
+	import { setGivers } from '../givers.ts';
 	import { itemFacts } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
@@ -12,25 +12,23 @@
 	import WordText from './WordText.svelte';
 
 	/** Two or three things beside each other, line by line. A line that says the same of all is paler. Nothing here says that one is better. */
-	let { things, pictures, small, faces, list, pageFor, page }: {
-		things: Compared[];
+	let { compared, pictures, small, faces, list, page }: {
+		compared: Compared;
 		pictures: Record<string, Picture>;
 		small: Record<string, Picture>;
 		faces: Record<string, Picture>;
 		/** The address of the list with its conditions. */
 		list: string;
-		/** Each thing has the texts of its own page. */
-		pageFor: (thing: Compared) => PageContext;
+		/** With the words of these things. */
 		page: PageContext;
 	} = $props();
+	setGivers(() => ({ givers: compared.givers, faces }));
 	const m = $derived(page.m);
 	const c = $derived(m.compare);
 	const shown = $derived(
-		things.map((thing) => {
-			const own = pageFor(thing);
-			const { entity } = thing;
-			const word = own.wordOf(entity);
-			return { id: entity.id, kind: entity.kind ?? ('other' as const), tile: thing.tile, givers: (thing.givers ?? {}) as Givers, page: own, word, name: word?.text ?? m.unknown, href: own.pathOf({ type: 'item', id: entity.id })!, cells: comparedCells(itemFacts(entity, own), entity.kind, thing.tile, m) };
+		compared.things.map(({ entity, tile }) => {
+			const word = page.wordOf(entity);
+			return { id: entity.id, kind: entity.kind ?? ('other' as const), tile, word, name: word?.text ?? m.unknown, href: page.pathOf({ type: 'item', id: entity.id })!, cells: comparedCells(itemFacts(entity, page), entity.kind, tile, m) };
 		})
 	);
 	/** A line that nothing is known of for any of them is no line. */
@@ -51,9 +49,9 @@
 <table>
 	<thead>
 		<tr>
-			{#each shown as { id, kind, word, name, href, page: own } (id)}
+			{#each shown as { id, kind, word, name, href } (id)}
 				<th scope="col">
-					<a class="thing" {href}>{#if pictures[id]}<img src={pictures[id].path} width={pictures[id].width} height={pictures[id].height} alt="" />{:else}<ItemIcon {kind} />{/if}<span>{#if word}<WordText {word} page={own} />{:else}{m.unknown}{/if}</span></a>
+					<a class="thing" {href}>{#if pictures[id]}<img src={pictures[id].path} width={pictures[id].width} height={pictures[id].height} alt="" />{:else}<ItemIcon {kind} />{/if}<span>{#if word}<WordText {word} {page} />{:else}{m.unknown}{/if}</span></a>
 					<a class="out" href={without(id)} data-compare-out={id} aria-label={c.remove(name)} title={c.remove(name)}><span aria-hidden="true">×</span></a>
 				</th>
 			{/each}
@@ -62,7 +60,7 @@
 	{#each rows as { row, cells } (row)}
 		<tbody class={{ same: isSame(cells) }} data-row={row}>
 			<tr><th scope="colgroup" colspan={shown.length}>{c.rows[row]}{#if isSame(cells)}<span class="raw"> ({c.same})</span>{/if}</th></tr>
-			<tr>{#each shown as s, i (s.id)}<td><div><CompareCell cell={cells[i]!} tile={s.tile} givers={s.givers} {faces} {small} more={s.href} page={s.page} /></div></td>{/each}</tr>
+			<tr>{#each shown as s, i (s.id)}<td><div><CompareCell cell={cells[i]!} tile={s.tile} {small} more={s.href} {page} /></div></td>{/each}</tr>
 		</tbody>
 	{/each}
 </table>

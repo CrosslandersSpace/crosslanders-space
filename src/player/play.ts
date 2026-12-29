@@ -54,6 +54,8 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 
 		const [play, solo, all] = [part('play'), part('solo'), part('all')];
 		const [seek, speed, volume] = [part<HTMLInputElement>('seek'), part<HTMLInputElement>('speed'), part<HTMLInputElement>('volume')];
+		// These can stand elsewhere on the page while it plays.
+		const [rate, loud] = [part('rate'), part('loud')];
 		const labels = JSON.parse(words.parts!) as Record<SongPart, string>;
 		const shown: Shown[] = [];
 		const isSolo = (row: Row) => row.part.part === 'melody';
@@ -127,11 +129,11 @@ async function open(place: HTMLElement, sound: AudioContext): Promise<void> {
 		});
 		seek.addEventListener('input', () => playing.seek(Number(seek.value)));
 		speed.addEventListener('input', () => {
-			part('rate').textContent = `${speed.value}%`;
+			rate.textContent = `${speed.value}%`;
 			playing.speed(Number(speed.value) / 100);
 		});
 		volume.addEventListener('input', () => {
-			part('loud').textContent = `${volume.value}%`;
+			loud.textContent = `${volume.value}%`;
 			band.volume.gain.setTargetAtTime(Number(volume.value) / 100, sound.currentTime, 0.01);
 		});
 		solo.addEventListener('click', () => shown.forEach((one) => turn(one, isSolo(one.row))));

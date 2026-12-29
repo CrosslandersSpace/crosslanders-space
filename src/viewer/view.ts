@@ -2,7 +2,7 @@ import { START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Sh
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { TOO_LONG } from '../client/bring.ts';
 import { tell } from '../client/told.ts';
-import { openStage } from './stage.ts';
+import { openStage, type Source } from './stage.ts';
 
 const STEP: Record<string, Parameters<typeof turned>[1]> = {
 	left: { turn: -15 },
@@ -22,15 +22,46 @@ export type Outfit = { wardrobe: Wardrobe; look: Pick<Look, 'things'> & Partial<
 	turning?: boolean;
 };
 
+/** One for the whole visit, and it moves to the place that is open: a browser has only a few of them, and takes the oldest away. */
+let only: { canvas: HTMLCanvasElement; stage: ReturnType<typeof openStage> } | null = null;
+function stageIn(place: HTMLElement): NonNullable<typeof only> {
+	clearTimeout(unused);
+	const there = place.querySelector('canvas')!;
+	if (!only) {
+		const canvas = document.createElement('canvas');
+		// Throws without WebGL.
+		const stage = openStage(canvas);
+		only = { canvas, stage };
+		canvas.addEventListener('webglcontextlost', () => {
+			stage.empty();
+			// It cannot be drawn on again.
+			if (only?.canvas === canvas) only = null;
+		});
+	}
+	const { canvas } = only;
+	for (const name of canvas.getAttributeNames()) canvas.removeAttribute(name);
+	for (const { name, value } of there.attributes) canvas.setAttribute(name, value);
+	there.replaceWith(canvas);
+	return only;
+}
+/** Ends what is open. `next`: the place that opens. */
+let leave: ((next: HTMLElement) => void) | null = null;
+/** Milliseconds. If nothing else is opened by then, it goes too, with all that it holds. */
+const UNUSED = 2000;
+let unused = 0;
+function putAway(): void {
+	only?.stage.empty();
+	clearTimeout(unused);
+	unused = window.setTimeout(() => {
+		void only?.stage.close();
+		only = null;
+	}, UNUSED);
+}
+
 /** Connects the parts of the page with the stage. All words are in the page. Nothing moves by itself. */
 async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const part = <E extends HTMLElement>(name: string) => place.querySelector<E>(`[data-part="${name}"]`)!;
-	const old = place.querySelector('canvas')!;
-	// A canvas that was closed cannot be drawn on again.
-	const canvas = old.cloneNode() as HTMLCanvasElement;
-	delete canvas.dataset.shown;
-	delete canvas.dataset.still;
-	old.replaceWith(canvas);
+	leave?.(place);
 	const button = part<HTMLButtonElement>('open');
 	const say = (text: string | undefined) => {
 		// Who sees the model needs no words for it.
@@ -38,15 +69,28 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	};
 	const done = new AbortController();
 	const { signal } = done;
-	const end = (text: string | undefined) => {
+	/** The place has a canvas of its own again, for the next time. */
+	const release = () => {
 		done.abort();
+		leave = null;
+		const canvas = place.querySelector('canvas')!;
+		for (const name of ['shown', 'still', 'dark']) delete canvas.dataset[name];
+		if (canvas !== only?.canvas) return;
+		canvas.replaceWith(canvas.cloneNode());
+		putAway();
+	};
+	const end = (text: string | undefined) => {
+		release();
 		part('stage').hidden = true;
 		button.hidden = false;
 		button.disabled = false;
 		say(text);
 	};
 
+	leave = (next) => (next === place ? release() : end(''));
+	let canvas: HTMLCanvasElement;
 	let stage: ReturnType<typeof openStage>;
+	let from: Source;
 	let shown: Pick<Shown, 'models' | 'dyes' | 'person'> & Partial<Shown>;
 	const cellsButton = place.querySelector<HTMLElement>('[data-part="cells"]');
 	const sameButton = place.querySelector<HTMLElement>('[data-part="same"]');
@@ -54,12 +98,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
-		stage = openStage(
-			canvas,
-			(id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown),
-			() => shown.person,
-			() => shown.flames
-		);
+		({ canvas, stage } = stageIn(place));
 	} catch {
 		end(place.dataset.noWebgl);
 		button.hidden = true;
@@ -68,14 +107,13 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const close = () => {
 		if (signal.aborted) return;
 		end('');
-		void stage.close();
 	};
 	// The reader goes on to another thing: this one would go on drawing where nobody sees it, and keep its memory.
 	document.addEventListener('screen-out', (event) => (event as CustomEvent<Element[]>).detail.some((e) => e.contains(place)) && close(), { signal });
 	try {
 		if (given) shown = { models: [], dyes: {}, person: given.wardrobe.person };
 		else {
-			const answer = await fetch(place.dataset.model!, { signal: AbortSignal.timeout(TOO_LONG) });
+			const answer = await fetch(place.dataset.model!, { signal: AbortSignal.any([signal, AbortSignal.timeout(TOO_LONG)]) });
 			if (!answer.ok) throw new Error(String(answer.status));
 			shown = (await answer.json()) as Shown;
 			// Without a lamp of its own, but it glows or can take a dye that does.
@@ -85,10 +123,11 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
-		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
+		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
 			place.dataset.look = writeLook(look);
@@ -117,11 +156,12 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 		if (!given && !person && start === START && shown.held !== 'wall') {
 			// A wall takes its dye on one side only. Who chooses one sees it at once.
-			start = { ...START, turn: START.turn + (await stage.face(look, START)) };
+			from.side = await stage.face(look, from, START);
+			start = { ...START, turn: START.turn + from.side };
 			look = { ...look, ...start };
 			if (signal.aborted) return;
 		}
-		await stage.show(look);
+		await stage.show(look, from);
 		if (signal.aborted) return;
 		enter();
 		button.hidden = true;
@@ -194,12 +234,12 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		const change = (to: Look) => {
 			look = to;
 			note();
-			stage.show(look).catch(() => say(place.dataset.failed));
+			stage.show(look, from).catch(() => say(place.dataset.failed));
 		};
 		const rearrange = (then = () => {}) => {
 			arrange();
 			say(place.dataset.loading);
-			stage.show(look).then(
+			stage.show(look, from).then(
 				() => {
 					say(place.dataset.ready);
 					then();
@@ -252,8 +292,9 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			part('forms').replaceChildren(
 				choice('form', words.form!, shown.models.map((m, i) => new Option(nameOf(m, i), String(i))), '0', (model) => ({ ...look, things: [{ ...look.things[0]!, model: Number(model) }] }))
 			);
-			part('dyes').hidden = part('dye-note').hidden = rows.length === 0;
-			part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
+			part('dyes').hidden = rows.length === 0;
+			part('dye-note').hidden = rows.length === 0 && !shown.dyed;
+			part('accent').hidden = ![...rows.flatMap((r) => r.dyes), ...(shown.dyed ? Object.keys(shown.dyes) : [])].some((id) => shown.dyes[id]!.accent);
 			part('places').replaceChildren(
 				...rows.map(({ place: at, dyes }) =>
 					choice(at, words[at] ?? words['part-0']!.replace('0', at.slice(5)), [original(), ...dyes.map((id) => new Option(shown.dyes[id]!.name, id))], '', (dye) => {
@@ -303,7 +344,6 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	} catch {
 		if (signal.aborted) return;
 		end(place.dataset.failed);
-		void stage.close();
 	}
 }
 

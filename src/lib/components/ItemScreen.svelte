@@ -44,7 +44,7 @@
 		list,
 		listPictures,
 		content = null,
-		compared = [],
+		compared = null,
 		pictures = {},
 		itemPage,
 		heading,
@@ -53,6 +53,7 @@
 		small = {},
 		faces = {},
 		model = null,
+		shownOn = null,
 		hearable = null,
 		allHearable = [],
 		songsSample = false,
@@ -67,7 +68,7 @@
 		listPictures: Record<string, Picture>;
 		content?: (Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage }) | null;
 		/** Two or three things beside each other, in the place of one. */
-		compared?: Compared[];
+		compared?: Compared | null;
 		pictures?: Record<string, Picture>;
 		/** The names of what the item leads to. */
 		itemPage: PageContext;
@@ -78,6 +79,8 @@
 		/** Of the people from whom it comes. */
 		faces?: Record<string, Picture>;
 		model?: ModelFacts | null;
+		/** Of a dye: the name of the thing that its model is of. */
+		shownOn?: string | null;
 		hearable?: Hearable | null;
 		/** The numbers of the songs that can be heard, for their list. */
 		allHearable?: string[];
@@ -101,7 +104,7 @@
 	const item = $derived(content?.entity ?? null);
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(
-		!item ? (compared.length > 0 ? { href: listHref, words: s.toList } : null)
+		!item ? (compared ? { href: listHref, words: s.toList } : null)
 		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
 		: { href: listHref, words: s.toList }
 	);
@@ -118,22 +121,22 @@
 	{#snippet aside()}<CompareBar list={listHref} page={listPage} />{/snippet}
 	<GamePane name="list" key={query || 'all'} label={s.list} foot={list.kind === 'songs' && allHearable.length > 0 ? player : list.kind === 'search' ? aside : undefined}>
 		<div class="head">
-			{#if item || compared.length > 0}<p>{place}</p>{:else}{@render heading()}{/if}
+			{#if item || compared}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
-		{#if sample && !item && compared.length === 0}<p class="note">{m.sampleData}</p>{/if}
+		{#if sample && !item && !compared}<p class="note">{m.sampleData}</p>{/if}
 		{#if list.kind === 'songs'}<SongList content={list} hearable={allHearable} {small} sample={songsSample} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
 		{:else}<ItemSearch content={list} pictures={listPictures} {small} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />{/if}
 	</GamePane>
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item || compared.length > 0} beside={item ? 'card' : compared.length > 0 ? 'whole' : first ? 'later' : null} {back} away={away !== null}>
-	{#if compared.length > 0}
-		<GamePane name="facts" key="compare:{compared.map((c) => c.entity.id).join()}" label={m.compare.title}>
+<GameScreen form="menu" chosen={!!item || compared !== null} beside={item ? 'card' : compared ? 'whole' : first ? 'later' : null} {back} away={away !== null}>
+	{#if compared}
+		<GamePane name="facts" key="compare:{compared.things.map((c) => c.entity.id).join()}" label={m.compare.title}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made above -->
 			<div class="head">{@render heading()}<a class="none" href={listHref} data-compare-clear aria-label={m.compare.clear} title={m.compare.clear}><span aria-hidden="true">×</span></a></div>
-			<CompareCard things={compared} {pictures} {small} {faces} list={listHref} pageFor={(c) => pageContext(page.locale, m, c.texts, backTo(items, query || '?'))} {page} />
+			<CompareCard {compared} {pictures} {small} {faces} list={listHref} page={pageContext(page.locale, m, compared.texts, backTo(items, query || '?'))} />
 		</GamePane>
 	{/if}
 	{#if !item}{@render listPane()}{/if}
@@ -156,13 +159,13 @@
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song && !model}<div class="player"><SongPlayer {item} hearable={hearable !== null} {picture} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} systems={item.systems} page={itemPage} />{/if}
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} {shownOn} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
 	{#if item}{@render listPane()}
 	<!-- Kept free for the first of the list. The script brings it on a wide window, when the list is there. -->
-	{:else if first && compared.length === 0}<div class="later" data-later={listPage.pathOf(first)}></div>{/if}
+	{:else if first && !compared}<div class="later" data-later={listPage.pathOf(first)}></div>{/if}
 </GameScreen>
 
 <style>
@@ -206,14 +209,16 @@
 		cursor: pointer;
 	}
 	.player {
+		display: grid;
+		align-content: safe center;
 		height: 100%;
-		overflow-y: auto;
-		padding: 0.25rem 1rem 1rem;
+		padding: 0.25rem 1rem;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.beside {
+		display: block;
 		height: auto;
 		padding: 0;
 		box-shadow: none;

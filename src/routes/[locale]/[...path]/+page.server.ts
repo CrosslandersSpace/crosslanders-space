@@ -6,7 +6,7 @@ import { readFilter } from '../../../lib/filters.ts';
 import { resolveView } from '../../../lib/contracts/views.ts';
 import { readOpeningsPlace, readQuestConditions } from '../../../lib/quest-address.ts';
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
-import { hasFigure, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
+import { hasFigure, nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
 import { readContent } from '../../../lib/server/load.ts';
@@ -48,9 +48,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index('pictures')).pictures : null;
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
-	const { release, owner, content, sections, themes, dialogues, notShown, beside, compared, person, people } = await readContent(data, async (source) => {
+	const { release, owner, content, sections, themes, dialogues, notShown, beside, compared, person, people, shownOn } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
-		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, compared: [], person: null, people: null };
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, compared: null, person: null, people: null, shownOn: null };
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
@@ -75,12 +75,14 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
 		/** Laid beside each other, at the right of the list. */
-		const compared = content?.kind === 'search' && view.id === 'I01V' ? await readComparedItems(source, readCompared(url.searchParams), locale) : [];
+		const compared = content?.kind === 'search' && view.id === 'I01V' ? await readComparedItems(source, readCompared(url.searchParams), locale) : null;
+		const dyedThing = content?.kind === 'entity' && content.entity.type === 'item' && content.entity.kind === 'dye' ? await readDyeSample(source, assets, content.entity.id) : null;
+		const shownOn = dyedThing === null ? null : { id: dyedThing, name: await nameOfThing(source, dyedThing, locale) };
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
 		const open = whose ? (all: EntityRef[]) => readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
 		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
 		const person = people?.person ?? null;
-		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, compared };
+		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, compared, shownOn };
 	});
 	if (entityId !== null && owner !== view.id)
 		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
@@ -89,21 +91,21 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (!content) error(404);
 	/** The item that is open. The list alone asks for none: what belongs to one is many times as large as what finds them all. */
 	const opened = view.id === 'I02V' ? entityId : null;
-	const model = opened !== null ? await readModelFacts(assets, opened) : null;
+	const model = opened !== null ? await readModelFacts(assets, shownOn?.id ?? opened) : null;
 	/** Large on the page of an item. */
-	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : await readPictures(assets, compared.map((c) => c.entity.id), 240);
+	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : await readPictures(assets, compared?.things.map((c) => c.entity.id) ?? [], 240);
 	const looks = opened !== null ? await readLooks(assets, opened) : [];
 	const list = content.kind === 'search' || content.kind === 'songs' ? content : beside;
 	const listPictures = list?.kind === 'search' ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
 	const shownItem = opened !== null && content.kind === 'entity' ? content : null;
-	const shownItems = [...(shownItem ? [shownItem] : []), ...compared];
+	const shownItems = [...(shownItem ? [shownItem] : []), ...(compared ? [compared] : [])];
 	const named = shownItems.flatMap((i) => i.texts.texts).flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []));
 	const inWords = content.kind === 'entity' && content.entity.type === 'quest' ? itemsOfQuest(content.entity) : ['guide', 'world', 'questions'].includes(content.kind) ? itemsInWords(content) : [];
 	/** What the screen of a person names: gifts, rewards, goods with what they cost, and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
 	/** The things of the game's sets, and what one gets for them. */
 	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
-	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...compared.flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
+	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : [])];
 	const portraits = people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
@@ -114,5 +116,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, person, people, model, pictures, looks, beside, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, person, people, model, shownOn, pictures, looks, beside, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

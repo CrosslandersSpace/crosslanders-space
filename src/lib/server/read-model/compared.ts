@@ -1,20 +1,16 @@
 import type { Locale } from '../../contracts/locales.ts';
-import { viewById } from '../../contracts/views.ts';
-import { readPage, type ItemPage, type PageContent } from './read.ts';
+import { readItemsTogether, type ItemsTogether } from './read.ts';
 import type { PageSource } from './source.ts';
 import { tilesFrom, type Tile } from './tiles.ts';
 
-/** One of the things that stand beside each other, with all that its own page has. */
-export type Compared = Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage; tile: Tile | null };
+/** Things that stand beside each other, each with all that its own page has, and the words for all of them. */
+export type Compared = Omit<ItemsTogether, 'entities'> & { things: { entity: ItemsTogether['entities'][number]; tile: Tile | null }[] };
 
-/** Those of them that can be shown, in this order. With one alone there is nothing to compare. */
-export async function readComparedItems(source: PageSource, ids: string[], locale: Locale): Promise<Compared[]> {
-	const things: Compared[] = [];
-	if (ids.length < 2) return things;
+/** Those of them that can be shown, in this order. null: with one alone there is nothing to compare. */
+export async function readComparedItems(source: PageSource, ids: string[], locale: Locale): Promise<Compared | null> {
+	if (ids.length < 2) return null;
+	const { entities, ...all } = await readItemsTogether(source, ids, locale);
+	if (entities.length < 2) return null;
 	const { of } = tilesFrom(await source.tiles());
-	for (const id of ids) {
-		const content = await readPage(source, viewById('I02V'), id, locale);
-		if (content?.kind === 'entity' && content.entity.type === 'item') things.push({ ...content, entity: content.entity as ItemPage, tile: of.get(id) ?? null });
-	}
-	return things.length > 1 ? things : [];
+	return { ...all, things: entities.map((entity) => ({ entity, tile: of.get(entity.id) ?? null })) };
 }
