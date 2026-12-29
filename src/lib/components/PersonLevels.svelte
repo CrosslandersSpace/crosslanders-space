@@ -192,4 +192,10 @@
 			grid-column: 5;
 		}
 	}
+	/* The name of a picture at the right edge goes to the left, where there is room. */
+	@media (min-width: 52.01rem) {
+		.unlocks :global(.mention .name) {
+			inset-inline: auto 0;
+		}
+	}
 </style>
