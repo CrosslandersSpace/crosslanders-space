@@ -16,23 +16,21 @@ export type PersonLevel = {
 	given: Slot[];
 	/** Listed at the level, with what finishing them gives. */
 	quests: PersonQuest[];
-	/** What can be bought or traded from then on: how much, and the `GoodsList` that shows it. null: there is none. */
-	buys: { part: OpenedPart; goods: string | null }[];
+	/** What can be bought or traded from then on: how much. Which things they are is decided by the server of the game. */
+	buys: OpenedPart[];
 	/** Recipes, functions and all else that is unlocked. `parts`: without what is in `buys`. */
 	unlocks: { target: Target; feature: Pick<Feature, 'name' | 'use'> | null; parts: OpenedPart[] }[];
 };
 /** One offer of the person's own shop. `price`: null as in `costsOf`. */
 export type Good = { target: Target; price: TilePrice | null };
-/** `exact`: these are the things that a level brings. Else it is all that the person's shop is known to sell, and which of them a level brings is not known yet. */
-export type GoodsList = { key: string; exact: boolean; things: Good[] };
 export type Person = {
 	friendships: { id: string; levels: PersonLevel[] }[];
 	/** Friend quests of this person that no level lists. */
 	loose: PersonQuest[];
 	/** What each friend quest here gives. It is said once, and the quests above only have what is different. */
 	always: AlwaysGiven[];
-	/** Each once, however many levels lead to it. */
-	goods: GoodsList[];
+	/** All that the person's shop is known to sell. Empty too where no level opens more of it. */
+	goods: Good[];
 	texts: PageTexts;
 };
 const itemOf = (s: Slot) => (s.kind === 'target' && !s.conditional && s.target.state === 'resolved' && s.target.ref.type === 'item' && s.quantity.state === 'given' ? { target: s.target, id: s.target.ref.id, number: s.quantity.value } : null);
@@ -76,13 +74,12 @@ export async function readPerson(source: PageSource, person: string, progression
 	const questsOf = (ids: string[]) => [...new Set(ids)].flatMap((id) => quests.get(id) ?? []);
 	// Only where a level opens more of it: else the tab about the person has it.
 	const opensGoods = records.some((r) => r.levels.some((l) => l.unlocks.some((u) => u.feature?.opens?.some(isBought))));
-	const things = (opensGoods ? await source.shops(shops) : []).flatMap(({ stock }) =>
+	const goods = (opensGoods ? await source.shops(shops) : []).flatMap(({ stock }) =>
 		stock.map(({ target, quantity, costs }): Good => {
 			const plain = costsOf(costs);
 			return { target, price: plain && { costs: plain, quantity, others: false } };
 		})
 	);
-	const goods: GoodsList[] = things.length > 0 ? [{ key: 'shop', exact: false, things }] : [];
 	const friendships = records.map(({ id, levels }) => {
 		return {
 			id,
@@ -92,7 +89,7 @@ export async function readPerson(source: PageSource, person: string, progression
 					level: l.level,
 					given: l.rewards ?? [],
 					quests: questsOf(l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []))),
-					buys: features.flatMap((f) => f.parts.filter(isBought).map((part) => ({ part, goods: goods[0]?.key ?? null }))),
+					buys: features.flatMap((f) => f.parts.filter(isBought)),
 					unlocks: features.flatMap(({ target, feature, parts }) => {
 						const others = parts.filter((p) => !isBought(p));
 						// Its name says no more than what can be bought.

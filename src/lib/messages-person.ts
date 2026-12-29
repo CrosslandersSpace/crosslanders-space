@@ -12,7 +12,7 @@ export const personEn = {
 	unlocks: 'Learn and unlock',
 	/** Above the quests, which only say what is different. */
 	always: 'Every friend quest gives',
-	/** Opened by a number of things in shops. The note: as long as the exact list of a level has not been found. */
+	/** Opened by a number of things in shops. The server of the game decides which of them a level brings, so no release can say it. */
 	goods: 'Sold here',
 	goodsNote: 'We don’t know yet which item comes at which level.',
 	find: 'Find somebody',
