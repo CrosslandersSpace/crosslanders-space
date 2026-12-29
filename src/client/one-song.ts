@@ -29,13 +29,13 @@ function closeSong(): void {
 	now.remove();
 	mark();
 }
-/** The slot for the song, where it can be seen. `leaving`: what is taken out of the page now. */
-function slotFor(song: string, leaving: Element[] = []): HTMLElement | undefined {
-	const slots = [...document.querySelectorAll<HTMLElement>(SLOT)].filter((s) => !leaving.some((l) => l.contains(s)) && s.closest('[data-pane]')!.checkVisibility());
+/** The slot for the song, where it can be seen. `leaving`: what is taken out of the page now. What stays can still be out of sight then, as the list behind a card on a phone. */
+function slotFor(song: string, leaving: Element[] | null = null): HTMLElement | undefined {
+	const slots = [...document.querySelectorAll<HTMLElement>(SLOT)].filter((s) => (leaving ? !leaving.some((l) => l.contains(s)) : s.closest('[data-pane]')!.checkVisibility()));
 	return slots.find((s) => s.dataset['playerSlot'] === song) ?? slots.find((s) => s.dataset['playerSlot'] === '') ?? slots[0];
 }
 /** Puts the player where the reader sees it. Without a place for it the song ends, as it does with a page that is left. */
-function settle(leaving: Element[] = []): void {
+function settle(leaving: Element[] | null = null): void {
 	const now = playerNow();
 	if (!now) return mark();
 	const slot = slotFor(now.dataset['song']!, leaving);
@@ -127,7 +127,10 @@ export function listenToSongs(): void {
 			},
 			{ capture: true }
 		);
-		document.addEventListener('screen-out', (event) => settle((event as CustomEvent<Element[]>).detail));
+		document.addEventListener('screen-out', (event) => {
+			const leaving = (event as CustomEvent<Element[]>).detail;
+			if (leaving.some((l) => l.contains(playerNow()))) settle(leaving);
+		});
 		document.addEventListener('screen-in', showSongs);
 		// On the front page the place can be closed with all that lies in it.
 		addEventListener('hashchange', () => settle());
