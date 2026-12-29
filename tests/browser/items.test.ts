@@ -230,7 +230,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			const tab = await visit('/en/items/2', size);
 			await press(tab, '[data-dye-open]');
 			await tab.until(`!!document.querySelector('[data-dyeing]')`);
-			await tab.run(`document.querySelector('${TILE}:not([aria-current])').click()`);
+			await tab.run(`${q(`${TILE}:not([aria-current])`)}.click()`);
 			await tab.until(`location.pathname !== '/en/items/2' && !document.querySelector('[data-dyeing]')`);
 			await tab.close();
 		});

@@ -9,7 +9,7 @@ import { besideAt, type Box, type Cells, linesOf, SEEN, USUAL_MIDDLE } from '../
 import { model, strip } from '../../src/lib/models/make.ts';
 import { type Shown, START } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { click, eye, look, type Picture, rgb } from '../fixtures/drawn.ts';
+import { click, eye, look, openMoves, type Picture, rgb } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -80,6 +80,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(await tab.run(`getComputedStyle(${part('same')}).boxShadow`)).not.toBe('none');
 		// Turning, zooming and going back work as always.
 		const start = await tab.run(`${PLACE}.dataset.look`);
+		await openMoves(tab);
 		await click(tab, `${PLACE}.querySelector('[data-step=nearer]')`);
 		await click(tab, `${PLACE}.querySelector('[data-step=left]')`);
 		expect(await tab.run(`${PLACE}.dataset.look`)).not.toBe(start);
@@ -147,7 +148,8 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		// Without the box the thing alone fills the picture.
 		const off = heightOfRed(await look(tab));
 		expect(off).toBeGreaterThan(2 * on);
-		await click(tab, part('close'), `${part('stage')}.hidden`);
+		await tab.run(`void ${part('close')}.click()`);
+		await tab.until(`${part('stage')}.hidden`);
 		await open(tab);
 		expect(await tab.run(`${part('cells')}.ariaPressed`)).toBe('false');
 		expect(heightOfRed(await look(tab))).toBe(off);
@@ -162,6 +164,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(words).not.toContain(m.cells(3, 0, 2).slice(1));
 		// Why, and how certain it is, stands behind the question mark.
 		expect(words).not.toContain(m.noGrid);
+		await openMoves(tab);
 		await click(tab, `${PLACE}.querySelector('.about')`, `document.getElementById('model-about').matches(':popover-open')`);
 		const about = await tab.run<string>(`${part('stage')}.innerText`);
 		expect(about).toContain(m.likely(m.cells(3, 0, 2)));
