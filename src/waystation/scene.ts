@@ -117,6 +117,7 @@ const SHORT = 1.4;
 /** So far a head turns away from the body, in radians, and a body turns in a second. */
 const NECK = 0.95;
 const SPIN = 3.2;
+const UNDER_HAT: Resident = 'clothingbear';
 
 /** The head of somebody, and which way its face looks in the axes of its bone. */
 type Head = { bone: Bone; face: Vector3; weight: number };
@@ -401,6 +402,12 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 				const near = targets().filter((t) => t.distanceTo(spotted.position) > 1 && t.distanceTo(spotted.position) < 9);
 				glance.to = glance.to || near.length === 0 ? null : near[Math.floor(part() * near.length)]!;
 				glance.until = now + within(1.6, glance.to ? 3.5 : 7);
+				// A head under a wide hat only turns, and stays as high as towards the visitor: from above nothing else is seen of the face.
+				if (glance.to && !host && one.name === UNDER_HAT) {
+					const { x, y, z } = spotted.position;
+					const flat = (to: Vector3) => Math.hypot(to.x - x, to.z - z);
+					glance.to = glance.to.clone().setY(y + ((camera.position.y - y) * flat(glance.to)) / flat(camera.position));
+				}
 			}
 			// From above a hat would hide a face: whoever has nothing else to look at looks up at the visitor.
 			const to = isHost || (!host && !glance.to) ? camera.position : glance.to;
