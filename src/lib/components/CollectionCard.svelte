@@ -143,6 +143,7 @@
 		align-items: center;
 	}
 	.things :global(.mention:not(.pictured)) {
+		padding-inline: 0.35rem;
 		font-size: 0.875rem;
 		line-height: 1.25;
 		overflow-wrap: anywhere;

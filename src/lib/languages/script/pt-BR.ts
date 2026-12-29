@@ -344,7 +344,7 @@ export const words: ScriptWords = {
 		boards: 'Renomear, anotações e todos os quadros',
 		device: 'Os visuais estão só neste navegador, neste dispositivo.',
 		noStore: 'Este navegador não deixa o site guardar nada. O endereço de um visual funciona mesmo assim.',
-		share: 'Compartilhar',
+		share: 'Link',
 		address: 'Endereço deste visual',
 		copied: 'Copiado.',
 		shareNote: 'Tem as roupas, as cores, a pose e a vista. A parte que diz o que se veste não é enviada a este site.',

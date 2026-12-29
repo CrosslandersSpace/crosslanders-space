@@ -464,6 +464,9 @@
 	}
 	/* On a phone the moon says it, below the others; the word is still there for who does not see it. */
 	@media (max-width: 30rem) {
+		.tools button {
+			padding-inline: 0.6rem;
+		}
 		.tools [data-part='dark'] {
 			position: absolute;
 			inset: calc(100% + 0.5rem) 0 auto auto;

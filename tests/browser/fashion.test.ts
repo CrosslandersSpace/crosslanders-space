@@ -177,7 +177,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(seen!.width * seen!.height).toBeGreaterThan(tray!.width * tray!.height);
 	});
 
-	it.each(['en', 'ja', 'de', 'fr'].flatMap((locale) => [[320, 568], [360, 740], [390, 844], [844, 390], [900, 600], [1000, 700], [1200, 800], [1265, 800], [1280, 800]].map(([width, height]) => [locale, width!, height!] as const)))('has nothing over its controls: %s, %i × %i', { timeout: PATIENCE }, async (locale, width, height) => {
+	it.each(['en', 'ja', 'de', 'fr', 'pl', 'pt-BR'].flatMap((locale) => [[320, 568], [360, 740], [390, 844], [844, 390], [900, 600], [1000, 700], [1200, 800], [1265, 800], [1280, 800]].map(([width, height]) => [locale, width!, height!] as const)))('has nothing over its controls: %s, %i × %i', { timeout: PATIENCE }, async (locale, width, height) => {
 		const tab = await visit({ locale, size: [width, height] });
 		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
 		// Its own, what the header shows, and what is there while the figure is loaded and when it cannot be.

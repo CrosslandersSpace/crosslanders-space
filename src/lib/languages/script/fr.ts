@@ -331,7 +331,7 @@ export const words: ScriptWords = {
 		dark: 'Voir dans le noir',
 		undo: 'Annuler',
 		clear: 'Tout enlever',
-		save: 'Enregistrer',
+		save: 'Garder',
 		mine: 'Mes tenues',
 		none: 'Aucune tenue n’est encore enregistrée sur cet appareil.',
 		name: 'Nom de la tenue',
