@@ -57,7 +57,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		// The scene is still there, and the greeting is not beside the answer.
 		expect(await tab.run(`[document.querySelectorAll('[data-waystation]').length, ${shown('#world > .talking')}, document.querySelectorAll('[data-screen]').length]`)).toEqual([1, false, 1]);
 		expect(await tab.run(`/^H[12]$/.test(document.activeElement.tagName)`)).toBe(true);
-		await press(tab, '#world [data-screen] .choices li:last-child a');
+		// The last choice; behind it stands only the sign with the fold.
+		await press(tab, '#world [data-screen] .choices li:nth-last-child(2) a');
 		await tab.until(`location.search !== '?ask=crosslands'`);
 		await tab.run('history.back()');
 		await now(tab, `${WORLD}?ask=crosslands#world`);
@@ -98,7 +99,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 	});
 
 	it('what is long is said piece by piece, and the keyboard goes through it too', { timeout: PATIENCE }, async () => {
-		const tab = await visit(`${WORLD}?ask=crosslands`);
+		const tab = await visit(`${WORLD}?ask=spirits`);
 		const inSight = `[...document.querySelectorAll('[data-piece]')].flatMap((e, i) => e.checkVisibility() ? [i] : []).join()`;
 		expect(await tab.run<number>(`document.querySelectorAll('[data-piece]').length`)).toBeGreaterThan(1);
 		expect(await tab.run(inSight)).toBe('0');
@@ -139,9 +140,9 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 
 	it('without the script every piece stands there, and the links lead on', { timeout: PATIENCE }, async () => {
 		const tab = await browser.tab({ apart: true, script: false });
-		await tab.open(`${site.origin}${WORLD}?ask=crosslands`);
+		await tab.open(`${site.origin}${WORLD}?ask=spirits`);
 		await tab.close();
-		const html = await (await fetch(`${site.origin}${WORLD}?ask=crosslands`)).text();
+		const html = await (await fetch(`${site.origin}${WORLD}?ask=spirits`)).text();
 		expect(html.match(/data-piece/g)!.length).toBeGreaterThan(1);
 		expect(html).not.toMatch(/data-off/);
 		expect(html).toMatch(/data-turn[^>]* hidden/);

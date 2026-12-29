@@ -174,11 +174,14 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.until(shown('#items .card dt'));
 		expect(await at()).toBe(`/en?item=${id}#items`);
 		expect(await tab.run(`document.querySelector('#items .card > .door').pathname`)).toBe(`/en/items/${id}`);
-		await tab.run('history.back()');
+		await tab.run('window.same = true; history.back()');
 		await tab.until(`!${shown('#items .card')}`);
 		expect([await at(), await tab.run(shown(tile))]).toEqual(['/en#items', true]);
 		await tab.run('history.forward()');
 		await tab.until(shown('#items .card'));
+		// It is still the same page: what is chosen on a shelf is no step to another one.
+		await new Promise((done) => setTimeout(done, 500));
+		expect(await tab.run('window.same')).toBe(true);
 		// First the card closes, then the place.
 		await tab.key('Escape');
 		expect([await at(), await tab.run(shown('#items .card')), await tab.run('document.activeElement.dataset.item')]).toEqual(['/en#items', false, id]);
