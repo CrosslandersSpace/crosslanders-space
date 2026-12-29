@@ -119,15 +119,15 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 			);
 			const projection: WebProjection = { ...records, labels: [...labels, ...texts.labels], kinds: texts.kinds, templates: texts.templates, texts: [...named, ...texts.texts], textStates: [], dialogues: [], dialogueTexts: [] };
 			const has = new Set(told);
-			return {
-				...createMemorySource(projection, { concealed: true }),
+			// Not copied: that would make its search, which takes longer than all that a page needs, and hardly any page asks it.
+			return Object.assign(Object.create(createMemorySource(projection, { concealed: true })) as PageSource, {
 				withDialogue: async (ids) => ids.filter((id) => has.has(id)),
 				dialogue: async (quest) => {
 					if (!has.has(quest)) return null;
 					const some = await file<Told>(dialogueFile(locale, groupOf(quest))).catch(unavailable);
 					return some.find((t) => t.dialogue.quest === quest) ?? null;
 				}
-			} satisfies PageSource;
+			} satisfies Partial<PageSource>);
 		});
 	const small = (locale: Locale) =>
 		once(`search ${locale}`, () =>
