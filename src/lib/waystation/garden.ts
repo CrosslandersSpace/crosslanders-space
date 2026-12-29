@@ -30,6 +30,8 @@ type Place = {
 	eyes: number;
 	/** Where the name hangs: to the right, above the ground, to the front. */
 	sign: [right: number, up: number, ahead: number];
+	/** Another post in the garden of a phone. */
+	signHigh?: [right: number, up: number, ahead: number];
 	/** Flower beds: middle, half width, half depth, colours. */
 	beds: [x: number, z: number, wide: number, deep: number, ...colours: string[]][];
 	/** Pictures of players: to the right, above the ground, to the front. */
@@ -45,7 +47,8 @@ export const LAID: Record<PlaceId, Place> = {
 		things: [at('beacon-guild', 0, -3, 0, { scale: 0.5, up: -1 }), at('stone-lantern', -4.6, 1.2, 25, { scale: 1 }), at('stone-lantern', 4.6, 1.2, -25, { scale: 1 })],
 		host: { x: -1.6, z: 2.7, turn: 10, scale: 2 },
 		eyes: 1.66,
-		sign: [4.4, 2.1, 1.4],
+		sign: [-4.4, 2.1, 1.4],
+		signHigh: [4.4, 2.1, 1.4],
 		beds: [[-3.6, 2.6, 1.2, 0.6, '#ffffff', '#c7a7ff'], [3.4, 2.7, 1.3, 0.6, '#ffffff', '#c7a7ff']]
 	},
 	// The stop, with the train behind it.
@@ -136,7 +139,7 @@ export const LAID: Record<PlaceId, Place> = {
 		things: [at('973', 0, 0, 0, { scale: 1.15 }), at('555', -0.1, 0.05, 0, { up: 1.12, scale: 0.95 }), at('552', 0.8, -0.1, 0, { up: 1.12, scale: 0.9 }), at('1419', -0.2, 1.1)],
 		host: { x: 0, z: 0 },
 		eyes: 1.3,
-		sign: [0, 2.6, 0],
+		sign: [0, 2.2, 0],
 		beds: [[1.9, 0.3, 0.5, 0.6, '#ffd94f', '#ffffff']]
 	}
 };

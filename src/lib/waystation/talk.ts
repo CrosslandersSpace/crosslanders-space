@@ -116,7 +116,10 @@ export const TALK: Record<HostedId, Talk> = {
 	furniture: {
 		who: { ja: 'ルーミー', en: 'Roomie' },
 		hi: { ja: '家具はひとつずつ、3Dで回して見られるよ。', en: 'Turn each piece around in 3D before you buy.' },
-		doors: [{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }]
+		doors: [
+			{ path: 'items?kind=furniture', words: { ja: '家具をえらぶ', en: 'Pick a piece' } },
+			{ path: 'guide/living', words: { ja: '飾りつけのしくみ', en: 'How decorating works' } }
+		]
 	},
 	fashion: {
 		who: { ja: '洋服のクマ', en: 'Clothing Bear' },

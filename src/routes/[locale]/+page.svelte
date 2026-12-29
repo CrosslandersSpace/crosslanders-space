@@ -48,7 +48,7 @@
 	<!-- Behind the picture, which fades away when the scene is there. -->
 	<canvas aria-hidden="true"></canvas>
 	<div class="frame" data-part="frame">
-		<div class="picture" data-part="picture">
+		<div class="garden" data-part="picture">
 			{@render picture(data.stills, true)}
 			<nav aria-label={m.waystation.places}>
 				<ul>
@@ -116,7 +116,7 @@
 		container-type: size;
 	}
 	/* The garden with all its places, as large as the window allows. The still goes on around it, by the numbers of STILLS. */
-	.picture {
+	.garden {
 		--across: 1.24;
 		--down: 1.03;
 		position: absolute;
@@ -352,7 +352,7 @@
 	}
 	/* Where the places are in the picture. */
 	.world {
-		left: 61.12%;
+		left: 38.88%;
 		top: 27.07%;
 	}
 	.start {
@@ -384,19 +384,21 @@
 		top: 36.42%;
 	}
 	.records {
-		left: 66.41%;
-		top: 34.56%;
+		left: 66.34%;
+		top: 36.32%;
 	}
 	@media (max-aspect-ratio: 19/10) {
-		.picture {
+		.garden {
 			--across: 1;
 			--down: 1.9;
 		}
 	}
 	@media (max-aspect-ratio: 1/1) {
-		.picture {
+		.garden {
 			width: max(min(100cqw, 53cqh), 100cqw / var(--across));
 			aspect-ratio: 0.53;
+			--across: 1.85;
+			--down: 1;
 		}
 		.world {
 			left: 53.34%;
@@ -431,12 +433,12 @@
 			top: 34.22%;
 		}
 		.records {
-			left: 82.18%;
-			top: 52.34%;
+			left: 82.09%;
+			top: 53.10%;
 		}
 	}
 	@media (max-aspect-ratio: 2/3) {
-		.picture {
+		.garden {
 			--across: 1.25;
 			--down: 1.2;
 		}

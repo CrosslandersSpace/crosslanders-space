@@ -111,12 +111,12 @@ function begin(): void {
 	show(0);
 	sized.observe(frame);
 }
-const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2000 }) : setTimeout(begin, 200));
 addEventListener('hashchange', () => show(LONG));
 addEventListener('popstate', () => show(LONG));
 show(0);
-if (document.readyState === 'complete') idle();
-else addEventListener('load', idle, { once: true });
+// After the page itself is there. The scene has a thread of its own, so nothing else has to wait for it.
+if (document.readyState === 'complete') begin();
+else addEventListener('load', begin, { once: true });
 // The page may be kept for the way back, and the scene is not.
 addEventListener('pagehide', close);
 addEventListener('pageshow', (event) => event.persisted && begin());

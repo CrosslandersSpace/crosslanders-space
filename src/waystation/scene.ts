@@ -516,13 +516,12 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 			for (const mesh of meshesOf(scene)) {
 				if (!mesh.castShadow) continue;
 				const { map, alphaTest, side } = mesh.material as MeshToonMaterial;
-				// As the shadows are drawn: from behind, and with holes where the picture has them.
-				const holes = alphaTest > 0 ? map : null;
-				const kind = [mesh instanceof SkinnedMesh, mesh instanceof InstancedMesh, holes?.channel, side].join();
+				// As three draws the shadows: from behind, with the picture also where it has no holes.
+				const kind = [mesh instanceof SkinnedMesh, mesh instanceof InstancedMesh, map?.channel, alphaTest > 0, side].join();
 				if (kinds.has(kind)) continue;
 				kinds.add(kind);
 				const one = mesh.clone(false);
-				one.material = new MeshDepthMaterial({ map: holes, alphaTest: holes ? alphaTest : 0, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
+				one.material = new MeshDepthMaterial({ map, alphaTest, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
 				shadows.add(one);
 			}
 			renderer.setRenderTarget(drawn);
@@ -750,6 +749,14 @@ function makePlants(plan: PlanId, { height, toWay, toBed, isFloor, beds, box }: 
 		return all;
 	};
 	const { edge } = PLANS[plan];
+	/** How far something is from the lines of sight of the near views. A flower there would stand before the resident. */
+	const looks = (Object.keys(LAID) as PlaceId[]).map((id) => ({ from: standFor(viewOf(plan, id), SHAPE[plan]), to: viewOf(plan, id).at }));
+	const toLook = (x: number, z: number) =>
+		Math.min(...looks.map(({ from, to }) => {
+			const [dx, dz] = [to[0] - from[0], to[2] - from[2]];
+			const t = Math.min(1, Math.max(-0.3, ((x - from[0]) * dx + (z - from[2]) * dz) / (dx * dx + dz * dz)));
+			return Math.hypot(x - from[0] - t * dx, z - from[2] - t * dz);
+		}));
 	const wild = (tries: number, colours: string[], wanted: (x: number, z: number) => boolean): Spot[] =>
 		Array.from({ length: Math.round(tries * box.wide * box.deep) }, (_, i) => ({ x: box.left + part() * box.wide, z: edge + 1 + part() * (box.deep - 4), colour: colours[i % colours.length]! })).filter(({ x, z }) => !isFloor(x, z) && toWay(x, z) > 0.3 && toBed(x, z) > 0.1 && wanted(x, z));
 	const planted = beds.flatMap(({ x, z, c, s, wide, deep, colours }) =>
@@ -762,7 +769,7 @@ function makePlants(plan: PlanId, { height, toWay, toBed, isFloor, beds, box }: 
 	const turned = new Quaternion();
 	const blade = (x: number, z: number) => new Matrix4().compose(new Vector3(x, height(x, z) - 0.02, z), turned.setFromEuler(new Euler(0, within(0, 6), 0)), new Vector3(1, within(0.6, 1.25), 1).multiplyScalar(within(0.75, 1.15)));
 	const grass = strew(tuft, paint({ side: DoubleSide }), [...wild(1.3, ['#7fb145', '#9cc655', '#7fb145', '#c3d768'], (x, z) => noise(x * 0.6, z * 0.6) > 0.52), ...planted.map((spot) => ({ ...spot, colour: '#5f9a3c' }))], blade);
-	const flowers = strew(new IcosahedronGeometry(0.1, 1), paint(), [...wild(0.35, ['#ffffff', '#ffd94f', '#ffffff'], (x, z) => noise(x * 0.33 + 30, z * 0.33) > 0.6), ...planted], (x, z) =>
+	const flowers = strew(new IcosahedronGeometry(0.1, 1), paint(), [...wild(0.35, ['#ffffff', '#ffd94f', '#ffffff'], (x, z) => noise(x * 0.33 + 30, z * 0.33) > 0.6 && toLook(x, z) > 1.8), ...planted], (x, z) =>
 		new Matrix4().compose(new Vector3(x, height(x, z) + within(0.24, 0.4), z), new Quaternion(), new Vector3(1, 0.7, 1).multiplyScalar(within(0.8, 1.4)))
 	);
 	return [grass, flowers];

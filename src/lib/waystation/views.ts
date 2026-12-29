@@ -47,7 +47,8 @@ function near(plan: PlanId, id: PlaceId): Framing {
 export const viewOf = (plan: PlanId, name: ViewName): Framing => (name === 'home' ? HOME[plan] : near(plan, name));
 /** Where the name of a place hangs. */
 export function signOf(plan: PlanId, id: PlaceId): Point {
-	const [x, up, z] = LAID[id].sign;
+	const { sign, signHigh } = LAID[id];
+	const [x, up, z] = (plan === 'high' && signHigh) || sign;
 	const to = inGarden(plan, id, { x, z, up });
 	const { x: a, z: b } = PLANS[plan].places[id];
 	return [to.x, heightIn(plan)(a, b) + to.up, to.z];
