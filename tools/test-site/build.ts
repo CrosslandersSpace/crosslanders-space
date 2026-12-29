@@ -12,6 +12,7 @@ import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
 import { CONTACT } from '../../src/lib/messages-rights.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
+import { withoutCovered } from '../assets/fewer.ts';
 import { readAssets } from '../assets/read.ts';
 import { internalWords, leaksIn } from './leaks.ts';
 
@@ -23,6 +24,8 @@ export const CONFIG = join(OUT, 'wrangler.json');
 export const NAME = 'crosslanders-space-test';
 /** Of the free plan of Cloudflare: https://developers.cloudflare.com/workers/platform/limits/ (read on 2026-12-28). */
 const MOST = { files: 20_000, bytes: 25 * 1024 * 1024 };
+/** Here it stops, while there is still room to mend something. */
+const STOP = 19_500;
 
 /** In bytes. Of the scripts only those of the scene, of the models and of the reader's own records are larger. */
 const LARGE = 80_000;
@@ -126,8 +129,15 @@ async function sizes(out: string): Promise<{ files: number; bytes: number; large
 	const all = await readdir(join(out, 'files'), { recursive: true, withFileTypes: true });
 	const lengths = await Promise.all(all.filter((f) => f.isFile()).map(async (f) => (await stat(join(f.parentPath, f.name))).size));
 	const found = { files: lengths.length, bytes: lengths.reduce((a, b) => a + b, 0), largest: Math.max(...lengths) };
-	if (found.files > MOST.files || found.largest > MOST.bytes) throw new Refused(`too much for the free plan: ${JSON.stringify(found)}`);
+	const problem = tooMuch(found);
+	if (problem) throw new Refused(problem);
 	return found;
+}
+/** Why the free plan would not take it, or soon not any more. */
+export function tooMuch({ files, largest }: { files: number; largest: number }): string | null {
+	if (files > STOP) return `too many files: ${files}. The free plan takes ${MOST.files}, and the build stops above ${STOP}. Leave out pictures that nobody needs so large (tools/assets/fewer.ts)`;
+	if (largest > MOST.bytes) return `a file is too large for the free plan: ${largest} bytes of ${MOST.bytes}`;
+	return null;
 }
 
 /** The site that says that it is paused, and a worker that takes the one of the readers away. */
@@ -158,10 +168,10 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
 	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
-	const assets = made === undefined ? null : await readAssets(made, projection);
+	const assets = made === undefined ? null : withoutCovered(await readAssets(made, projection));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
 	const { files, parts } = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
-	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release`);
+	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release; ${assets.saved} large pictures left out, because a model stands over them`);
 
 	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, projection), join(ROOT, 'src'));
 	if (found.length > 0) throw new Refused(`internal names in the files: ${found.slice(0, 20).join(', ')}`);
@@ -212,5 +222,7 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	await worker('-');
 	const id = createHash('sha256').update(await readFile(join(out, 'files/sw.js'))).digest('hex').slice(0, 16);
 	await worker(id);
-	return { id, release: projection.release, ...(await sizes(out)) };
+	const all = await sizes(out);
+	say(`${all.files} files in all; the build stops above ${STOP}`);
+	return { id, release: projection.release, ...all };
 }

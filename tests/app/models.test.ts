@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
+import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
 import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
@@ -15,7 +15,9 @@ import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/s
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import { held, lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
-import { readAssets } from '../../tools/assets/read.ts';
+import { withoutCovered } from '../../tools/assets/fewer.ts';
+import { readAssets, type Release } from '../../tools/assets/read.ts';
+import { tooMuch } from '../../tools/test-site/build.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
 const FILE = 'ab'.repeat(32);
@@ -321,6 +323,32 @@ describe('the folder of the makers', () => {
 		const light = (model: string) => ({ about: one.about, use: 'light', model, switch: false, fade: null, glow: [{ material: 0, slot: 0, on: 5, off: 5 }] });
 		expect((await read([one, light(one.file)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
 		expect((await read([one, light(one.file), light(FILE)], new Map([[one.file, made.bytes]]))).problems).toEqual([`light for models of another release: 1 of 2, the first ${FILE}`]);
+	});
+});
+
+describe('fewer files', () => {
+	const picture = (id: string, n: string, width: number, variant?: number) => ({ about: { type: 'item', id }, use: 'picture', media: 'image/webp', file: n.repeat(64), bytes: 5, width, height: width, ...(variant && { variant }) });
+	const shape = (id: string, variant?: number) => ({ ...line, about: { type: 'item', id }, ...(variant && { variant }) });
+	const fewer = (lines: unknown[]) => {
+		const { index } = indexOf(lines as never, () => []);
+		const files = [...new Set(Object.values(index.pictures).flat().map(placeOfFile))].map((to) => ({ from: to, to }));
+		const { index: { pictures }, files: left, saved } = withoutCovered({ index, files, words: [], leftOut: 0, problems: [] } satisfies Release);
+		return [Object.fromEntries(Object.entries(pictures).map(([k, l]) => [k, l.map((p) => p.width)])), left.map(({ to }) => to[0]).sort().join(''), saved];
+	};
+	it('leaves out the large picture of what has a model, and of nothing else', () => {
+		expect(fewer([shape('2'), picture('2', 'a', 160), picture('2', 'b', 512), picture('2', 'c', 1024), picture('1', 'd', 512), picture('1', 'e', 1024)])).toEqual([{ 'item|2': [160, 512], 'item|1': [512, 1024] }, 'abde', 1]);
+	});
+	it('looks at each form by itself', () => {
+		expect(fewer([shape('2'), picture('2', 'a', 512), picture('2', 'b', 1024), picture('2', 'c', 512, 2), picture('2', 'd', 1024, 2)])).toEqual([{ 'item|2': [512, 512, 1024] }, 'acd', 1]);
+	});
+	it('keeps the only one that is wide enough, and the file that another thing shows', () => {
+		expect(fewer([shape('2'), picture('2', 'a', 160), picture('2', 'b', 1024)])).toEqual([{ 'item|2': [160, 1024] }, 'ab', 0]);
+		expect(fewer([shape('2'), picture('2', 'a', 512), picture('2', 'b', 1024), picture('1', 'b', 1024)])).toEqual([{ 'item|2': [512], 'item|1': [1024] }, 'ab', 0]);
+	});
+	it('stops while there is still room, and says how many files there are', () => {
+		expect(tooMuch({ files: 19_500, largest: 1 })).toBeNull();
+		expect(tooMuch({ files: 19_501, largest: 1 })).toMatch(/19501.*20000.*19500/);
+		expect(tooMuch({ files: 1, largest: 26 * 1024 * 1024 })).toMatch(/too large/);
 	});
 });
 
