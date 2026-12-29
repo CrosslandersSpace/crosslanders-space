@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { finest, FRAME, sharpness } from '../../src/waystation/sharpness.ts';
 
-/** Pictures that take this long, for so many seconds. */
-const run = (sharp: ReturnType<typeof sharpness>, passed: number, seconds: number) => {
+/** So many seconds on a device where a picture with one point for each point of the page takes `passed`; more points take longer only where they are what is slow. */
+const run = (sharp: ReturnType<typeof sharpness>, passed: number, seconds: number, byPoints = false) => {
 	const said = new Set<string>();
-	for (let t = 0; t < seconds * 1000; t += passed) said.add(sharp.after(passed));
+	for (let t = 0; t < seconds * 1000; ) {
+		const took = Math.max(sharp.pause, byPoints ? passed * sharp.ratio ** 2 : passed);
+		said.add(sharp.after(took));
+		t += took;
+	}
 	return said;
 };
 
@@ -21,22 +25,35 @@ describe('How fine the scene is drawn', () => {
 		expect(sharp.ratio).toBe(2);
 	});
 
-	it('goes down on a slow device, first in points and then in pictures', () => {
-		const sharp = sharpness(2, true);
-		run(sharp, 100, 5);
-		expect([sharp.ratio < 2, sharp.pause]).toEqual([true, FRAME]);
-		run(sharp, 100, 55);
+	it.each([1.58, 2])('goes down from %f where points are what is slow, and never below one', (most) => {
+		const sharp = sharpness(most, true);
+		expect(run(sharp, 45, 60, true).has('other')).toBe(true);
+		expect([sharp.ratio, sharp.pause]).toEqual([1, FRAME]);
+		// And where that is not enough, fewer pictures.
+		run(sharp, 60, 60, true);
 		expect([sharp.ratio, sharp.pause]).toEqual([1, 2 * FRAME]);
-		const flying = sharpness(2, false);
-		run(flying, 100, 60);
+		const flying = sharpness(most, false);
+		run(flying, 60, 60, true);
 		expect([flying.ratio, flying.pause]).toEqual([1, FRAME]);
+	});
+
+	it('stays fine where fewer points do not help, such as beside a busy processor, and draws fewer pictures', () => {
+		const sharp = sharpness(2, true);
+		let [coarse, seldom] = [0, 0];
+		for (let t = 0; t < 600_000; t += 80) {
+			sharp.after(80);
+			if (sharp.ratio < 2) coarse += 80;
+			if (sharp.pause > FRAME) seldom += 80;
+		}
+		expect(coarse / 600_000).toBeLessThan(0.06);
+		expect(seldom / 600_000).toBeGreaterThan(0.6);
 	});
 
 	it('comes back when the slow time is over', () => {
 		const sharp = sharpness(2, true);
-		run(sharp, 100, 20);
+		run(sharp, 60, 20, true);
 		expect(sharp.ratio).toBe(1);
-		for (let t = 0; t < 900_000; t += sharp.pause) sharp.after(sharp.pause);
+		run(sharp, FRAME, 900);
 		expect([sharp.ratio, sharp.pause]).toEqual([2, FRAME]);
 	});
 

@@ -37,10 +37,10 @@ async function open({ canvas, file, plan, box: first, ratio: screen }: Extract<T
 	const scene = await buildScene(canvas, await fetchPack(file), plan);
 
 	let box = first;
-	/** At rest little is drawn anew, so it can be finer there than on the way. */
+	/** At rest only what moves is drawn anew, so it can be finer than the screen there. On the way all is, thirty times a second. */
 	const paces = () => {
 		const most = finest(box.seenWide, box.seenHigh);
-		return { rest: sharpness(most, true), way: sharpness(most, false) };
+		return { rest: sharpness(most, true), way: sharpness(Math.min(most, screen), false) };
 	};
 	let pace = paces();
 	/** Where the camera stands, what it looks at, and where the window lies on the whole picture. */

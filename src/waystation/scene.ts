@@ -1,5 +1,5 @@
 import {
-	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
+	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
 	Float32BufferAttribute, Fog, FrontSide, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
 	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
 	Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget
@@ -150,7 +150,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	const { fire: hearth, train: stop } = PLANS[plan];
 	const ground = groundOf(plan);
 	const { height } = ground;
-	const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+	const renderer = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = PCFShadowMap;
 	// What stands on the ground does not leave its place.
@@ -370,7 +370,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		}
 	};
 
-	for (const root of [train, clouds, ...Object.values(residents), ...(burning ? [burning.things] : [])]) root.traverse((o) => o.layers.set(MOVING));
+	for (const root of [train, ...Object.values(residents), ...(burning ? [burning.things] : [])]) root.traverse((o) => o.layers.set(MOVING));
 	burning?.light.layers.enableAll();
 
 	/** All is drawn into this first: the lines are found in the distances. */
@@ -400,6 +400,46 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	});
 	const sheet = pass(lines);
 
+	/** Where something may move: around what, with how much room for it, in metres. */
+	const alone: { root: Object3D; room: Point }[] = [
+		{ root: train, room: [0.4, 0.4, 0.4] },
+		...Object.values(residents).map((root) => ({ root, room: [0.7, 0.7, 0.7] as const })),
+		...(burning ? [{ root: burning.things, room: [0.8, 3, 0.8] as const }] : [])
+	];
+	/** The parts of the picture with these, in points of the screen from the lower left. null: all of it. */
+	type Part = { x: number; y: number; wide: number; high: number };
+	let parts: Part[] | null = null;
+	const box = new Box3();
+	const corner = new Vector4();
+	const partsNow = (): Part[] | null => {
+		const { width, height: tall } = renderer.domElement;
+		const found: Part[] = [];
+		for (const { root, room } of alone) {
+			box.setFromObject(root);
+			if (box.isEmpty()) continue;
+			box.expandByVector(spot.set(...room));
+			let [left, low, right, top] = [Infinity, Infinity, -Infinity, -Infinity];
+			let behind = 0;
+			for (let i = 0; i < 8; i++) {
+				corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1).applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
+				if (corner.w < camera.near) {
+					behind++;
+					continue;
+				}
+				const [x, y] = [corner.x / corner.w, corner.y / corner.w];
+				[left, right, low, top] = [Math.min(left, x), Math.max(right, x), Math.min(low, y), Math.max(top, y)];
+			}
+			if (behind === 8) continue;
+			// Beside the camera: no part of the picture can be told.
+			if (behind > 0) return null;
+			if (left > 1 || right < -1 || low > 1 || top < -1) continue;
+			const [x, y] = [Math.max(0, Math.floor(((left + 1) / 2) * width) - 2), Math.max(0, Math.floor(((low + 1) / 2) * tall) - 2)];
+			const [wide, high] = [Math.min(width, Math.ceil(((right + 1) / 2) * width) + 2) - x, Math.min(tall, Math.ceil(((top + 1) / 2) * tall) + 2) - y];
+			if (wide > 0 && high > 0) found.push({ x, y, wide, high });
+		}
+		return found.reduce((sum, { wide, high }) => sum + wide * high, 0) < 0.7 * width * tall ? found : null;
+	};
+
 	return {
 		camera,
 		/** In points of the page. `ratio`: so many are drawn for each of them, along each side. `screen`: so many the screen has. */
@@ -425,11 +465,10 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 			(lines.uniforms.step!.value as Vector2).set(thick / x, thick / y);
 			(lines.uniforms.part!.value as Vector2).set(isFiner ? 0.25 / across : 0, isFiner ? 0.25 / down : 0);
 		},
-		/** `time` in milliseconds: who lives here, the fire, the train and the clouds. After the camera has its place. */
+		/** `time` in milliseconds: who lives here, the fire and the train. After the camera has its place. */
 		drift(time: number): void {
 			train.position.y = stop.up + 0.16 * Math.sin(time / 1500);
 			train.rotation.z = 0.006 * Math.sin(time / 2100 + 1);
-			clouds.position.x = Math.sin(time / 60_000) * 14;
 			burning?.burn(time / 1000, camera, fire.position);
 			const passed = Math.min(0.2, Math.max(0, (time - drifted) / 1000));
 			drifted = time;
@@ -571,17 +610,45 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 				keptFrom.stand.copy(camera.matrixWorld);
 				keptFrom.lens.copy(camera.projectionMatrix);
 			} else {
+				let here: Part[] | null = null;
 				if (keptFrom.isStale) {
 					render(0);
 					renderer.setRenderTarget(kept);
 					renderer.render(keep, flat);
 					renderer.setRenderTarget(drawn);
 					keptFrom.isStale = false;
-				} else renderer.render(bring, flat);
+					// With several samples the whole picture is put together each time anyway.
+					parts = drawn.samples > 0 ? null : partsNow();
+				} else {
+					here = parts;
+					renderer.autoClear = false;
+					if (here) {
+						const [x, y] = [drawn.width / renderer.domElement.width, drawn.height / renderer.domElement.height];
+						drawn.scissorTest = true;
+						for (const part of here) {
+							// The lines look a little beyond.
+							drawn.scissor.set(Math.floor((part.x - 4) * x), Math.floor((part.y - 4) * y), Math.ceil((part.wide + 8) * x) + 1, Math.ceil((part.high + 8) * y) + 1);
+							renderer.setRenderTarget(drawn);
+							renderer.render(bring, flat);
+						}
+						drawn.scissorTest = false;
+						renderer.setRenderTarget(drawn);
+					} else renderer.render(bring, flat);
+				}
 				// The rest is drawn over it, as near and far as it is.
 				renderer.autoClear = false;
 				render(MOVING);
+				if (here) {
+					renderer.setRenderTarget(null);
+					renderer.setScissorTest(true);
+					for (const { x, y, wide, high } of here) {
+						renderer.setScissor(x, y, wide, high);
+						renderer.render(sheet, flat);
+					}
+					renderer.setScissorTest(false);
+				}
 				renderer.autoClear = true;
+				if (here) return calls;
 			}
 			renderer.setRenderTarget(null);
 			renderer.render(sheet, flat);
