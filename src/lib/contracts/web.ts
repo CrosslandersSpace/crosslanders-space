@@ -204,6 +204,10 @@ export const CLASSIFICATION_KINDS = [
 export const ITEM_KINDS = ['furniture', 'clothes', 'dye', 'building', 'material', 'food', 'tool', 'gift', 'song', 'emote', 'travel', 'quest', 'other'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
+/** What a player does to get a thing out in the world: with a rod, a pickaxe, from a bramble, a tree and so on. */
+export const GATHERINGS = ['fish', 'catch', 'dig', 'mine', 'bramble', 'shear', 'scrub', 'chop', 'tree', 'pick', 'gather'] as const;
+export type Gathering = (typeof GATHERINGS)[number];
+
 export type WebItem = {
 	type: 'item';
 	id: string;
@@ -213,6 +217,8 @@ export type WebItem = {
 	acquisition: Acquisition[];
 	/** Absent: the export has no category of it. */
 	kind?: ItemKind;
+	/** Absent: no task of the game says it of this kind of thing. Where and when is not known. */
+	gathering?: Gathering;
 	/** So many ways more are in tables whose names look like tests of the developers. They are not listed. */
 	testWays?: number;
 	/** What selling gives: one list per sale option. */

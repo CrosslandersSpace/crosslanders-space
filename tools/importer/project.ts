@@ -29,6 +29,7 @@ import type {
 import type { DialogueTextSource } from './dialogue-source.ts';
 import { projectDialogues } from './dialogue.ts';
 import { RARITIES } from '../../src/lib/contracts/assets.ts';
+import { gatheringOf } from './gathering.ts';
 import { kindOfItem } from './item-kind.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
@@ -589,6 +590,7 @@ export function project(
 	for (const item of source.items) {
 		const unsoldKind = soldKinds.size > 0 && item.category != null && !soldKinds.has(kindIn(item));
 		const own = systems.item(item.id, item);
+		const gathering = gatheringOf({ ...item, acquisition: item.acquisition.filter((a) => !isTest(a)) });
 		entities.push({
 			type: 'item',
 			id: String(item.id),
@@ -609,6 +611,7 @@ export function project(
 				)
 			})),
 			...(item.category != null && { kind: kindOfItem(item.catalog ?? null, item.category) }),
+			...(gathering && { gathering }),
 			...(item.acquisition.some(isTest) && { testWays: item.acquisition.filter(isTest).length }),
 			acquisition: item.acquisition.filter((a) => !isTest(a)).map((a) => {
 				const where = 'items[].acquisition[]';

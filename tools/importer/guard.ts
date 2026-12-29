@@ -31,6 +31,7 @@ const WORDS = new Set<string>([
 	...recorded.PERIOD_SUBJECTS,
 	...STEP_ENDS,
 	...web.ITEM_KINDS,
+	...web.GATHERINGS,
 	...web.COLLECTION_KINDS,
 	...web.LABEL_GAPS,
 	...web.TAG_ROLES,

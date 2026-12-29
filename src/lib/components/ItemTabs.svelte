@@ -213,7 +213,7 @@
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
 			{#each ways as { group, title, total, isRecipe, rows, bare, noShop } (title + group.key)}
-				{#if bare}<p id={group.key}>{s.onlyKind(title)}</p>
+				{#if bare}<p id={group.key}>{group.kind === 'reward_table' ? s.whereOpen : s.onlyKind(title)}</p>
 				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}{#if noShop} <span class="open">{m.item.shopOpen}</span>{/if}</h3>{/if}
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
