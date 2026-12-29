@@ -1,5 +1,5 @@
 import {
-	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, type Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
+	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, BatchedMesh, type Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
 	Float32BufferAttribute, Fog, FrontSide, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
 	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
 	Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget
@@ -12,6 +12,7 @@ import type { HostedId, PlaceId } from '../lib/waystation/places.ts';
 import { FIELD, type Point, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { flameMaterial } from '../viewer/flames.ts';
 import { AGAIN, ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
+import { type Bundle, bodyOf, bundled, joined, type Kind, likeBatch, Palette, Standing } from './merge.ts';
 import { texturesFromHere } from './textures.ts';
 
 /** Numbers that look random and are the same each time, so that the pictures and the scene agree. */
@@ -76,11 +77,13 @@ export function modelsOfViews(): Map<string, { home: number; nearest: number }> 
 /** Metres from the middle of a thing to its edge, roughly. */
 const sizeOf = (model: string) => ({ 'beacon-guild': 7, bonfire: 2.2, 'fire-bench': 1.6, trolley: 5, 'trolley-2': 5, 'station-cover-iron': 2.5, 3100: 2.8, 2984: 2, 1332: 2.8, 1341: 2.8, 1462: 2, 556: 1.8, 'tree-nut-big': 1.2, 'tree-fruit-big': 1.2 })[model] ?? 0.8;
 
+/** So much stronger than their own the colours of a model are drawn. */
+const STRONG = 1.45;
 /** A material of a model, as it is drawn here. */
 const painted = (own: MeshStandardMaterial) =>
 	paint({
 		map: own.map,
-		color: own.color.clone().multiplyScalar(1.45),
+		color: own.color.clone().multiplyScalar(STRONG),
 		vertexColors: own.vertexColors,
 		alphaTest: own.alphaTest || (own.transparent && own.map ? 0.5 : 0),
 		side: own.side,
@@ -88,6 +91,8 @@ const painted = (own: MeshStandardMaterial) =>
 		emissiveMap: own.emissiveMap,
 		emissiveIntensity: own.emissiveIntensity
 	});
+
+const paintedAll = ({ map, hasHoles, side, isColoured }: Kind) => paint({ map, color: new Color(STRONG, STRONG, STRONG), alphaTest: hasHoles ? 0.5 : 0, side, vertexColors: isColoured });
 
 const breathe = () => new Promise<void>((done) => setTimeout(done));
 const meshesOf = (root: Object3D) => {
@@ -192,7 +197,8 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	scene.add(...makePlants(plan, ground));
 	await breathe();
 
-	const loader = new GLTFLoader().register(texturesFromHere);
+	const pictures = new Map<string, Promise<Texture>>();
+	const loader = new GLTFLoader().register(texturesFromHere(pictures));
 	const packs = [models];
 	const loaded = new Map<string, Promise<Group | null>>();
 	const loadedClips = new Map<string, AnimationClip[]>();
@@ -206,24 +212,27 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		if (!file) return null;
 		const { scene: group, animations } = await loader.parseAsync(file.buffer, '');
 		loadedClips.set(name, animations);
-		for (const mesh of meshesOf(group)) {
-			mesh.material = painted(mesh.material as MeshStandardMaterial);
-			mesh.castShadow = true;
-			// Shadows are drawn once: on a body that moves its own would stay behind.
-			mesh.receiveShadow = !(mesh instanceof SkinnedMesh);
-		}
+		for (const mesh of meshesOf(group)) mesh.material = painted(mesh.material as MeshStandardMaterial);
 		return group;
 	}
-	const place = async ({ model, x, z, turn = 0, scale = 1, up = 0, ...more }: Placed & { y?: number }, into: Object3D = scene): Promise<Group> => {
-		const spot = new Group();
-		spot.position.set(x, (more.y ?? height(x, z)) + up, z);
-		spot.rotation.y = (turn * Math.PI) / 180;
-		spot.scale.setScalar(scale);
-		into.add(spot);
+	const palette = new Palette();
+	const still = new Standing();
+	/** What a finer shape of a model has to go into: by name the parts, and how to exchange one. */
+	const finer = new Map<string, { bundle: Bundle; exchange(shape: BufferGeometry): void }[]>();
+	/** Puts a model wherever it stands, among all that does not move. */
+	const stand = async (model: string, where: Matrix4[], tint: Color | null = null): Promise<number[]> => {
 		const group = await load(model);
-		// A body with bones is there once, and a plain copy would hang on the bones of the first.
-		if (group) spot.add(loadedClips.get(model)?.length ? group : group.clone());
-		return spot;
+		if (!group) return [];
+		let bundles = finer.get(model)?.map(({ bundle }) => bundle);
+		if (!bundles) {
+			bundles = bundled(group, meshesOf(group), palette, STRONG);
+			finer.set(model, bundles.map((bundle) => ({ bundle, exchange: (shape) => still.refine(bundle, shape) })));
+		}
+		return still.add(bundles, where, tint);
+	};
+	const exchangeOf = (mesh: Mesh) => (shape: BufferGeometry) => {
+		mesh.geometry.dispose();
+		mesh.geometry = shape;
 	};
 	const residents = {} as Record<Resident, Group>;
 	/** What can stand between the camera and somebody. */
@@ -237,7 +246,6 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 	fire.position.set(0, height(0, 0), 0);
 	fire.scale.setScalar(hearth.scale);
 	scene.add(train, clouds, fire);
-	things.push({ x: 0, z: 0, wide: sizeOf('bonfire') * hearth.scale, show: (isSeen) => void (fire.visible = isSeen) });
 	const burning = await makeFire(models);
 	// The light is not part of what can be hidden: with another number of lights every program is made anew.
 	if (burning) {
@@ -246,41 +254,54 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		scene.add(burning.light);
 	}
 	await Promise.all([
-		place({ model: 'bonfire', x: 0, z: 0, y: 0 }, fire),
+		stand('bonfire', [new Matrix4().compose(fire.position, new Quaternion(), fire.scale)]).then(([wood]) => {
+			const show = (isSeen: boolean) => {
+				fire.visible = isSeen;
+				if (wood !== undefined) still.show(wood, isSeen);
+			};
+			things.push({ x: 0, z: 0, wide: sizeOf('bonfire') * hearth.scale, show });
+		}),
 		...[...Map.groupBy(standing(plan), (p) => `${p.model} ${p.tint ?? ''}`)].map(async ([, all]) => {
 			const { model, tint } = all[0]!;
-			const group = await load(model);
-			if (!group) return;
-			group.updateMatrixWorld(true);
 			const where = all.map(({ x, z, turn = 0, scale = 1, up = 0 }) => new Matrix4().compose(new Vector3(x, height(x, z) + up, z), new Quaternion().setFromEuler(new Euler(0, (turn * Math.PI) / 180, 0)), new Vector3(scale, scale, scale)));
-			// Of what stands there more than once each part is drawn once for all of them.
-			const parts = meshesOf(group).map((mesh) => {
-				const material = tint ? (mesh.material as MeshToonMaterial).clone() : (mesh.material as MeshToonMaterial);
-				if (tint) material.color.multiply(new Color(tint));
-				const one = new InstancedMesh(mesh.geometry, material, all.length);
-				one.castShadow = one.receiveShadow = true;
-				scene.add(one);
-				return { one, own: mesh.matrixWorld };
-			});
-			for (const [i, { x, z, scale = 1 }] of all.entries()) {
-				const show = (isSeen: boolean) => {
-					for (const { one, own } of parts) {
-						one.setMatrixAt(i, isSeen ? new Matrix4().multiplyMatrices(where[i]!, own) : NOWHERE);
-						one.instanceMatrix.needsUpdate = true;
-					}
-				};
-				show(true);
-				things.push({ x, z, wide: sizeOf(model) * scale, show });
+			for (const [i, thing] of (await stand(model, where, tint ? new Color(tint) : null)).entries()) {
+				const { x, z, scale = 1 } = all[i]!;
+				things.push({ x, z, wide: sizeOf(model) * scale, show: (isSeen) => still.show(thing, isSeen) });
 			}
 		}),
-		...TRAIN.map(async (p) => {
-			// It moves, and shadows are drawn once.
-			for (const mesh of meshesOf(await place({ ...p, y: 0 }, train))) mesh.castShadow = false;
+		...TRAIN.map(async ({ model, x, z }) => {
+			const car = (await load(model))?.clone();
+			if (!car) return;
+			car.position.set(x, 0, z);
+			const root = new Group().add(car);
+			const parts = bundled(root, meshesOf(car), palette, STRONG).map((bundle) => {
+				const mesh = new Mesh(joined(bundle), paintedAll(bundle.kind));
+				// It moves, and shadows are drawn once: its own would stay behind.
+				mesh.receiveShadow = true;
+				train.add(mesh);
+				return { bundle, exchange: exchangeOf(mesh) };
+			});
+			finer.set(model, parts);
 		}),
 		...NAMES.map(async (name) => {
-			residents[name] = await place(homeOf(plan, name));
-			const { x, z } = residents[name].position;
-			things.push({ x, z, wide: 0.9, show: (isSeen) => void (residents[name].visible = isSeen) });
+			const { x, z, turn = 0, scale = 1, up = 0 } = homeOf(plan, name);
+			const spot = (residents[name] = new Group());
+			spot.position.set(x, height(x, z) + up, z);
+			spot.rotation.y = (turn * Math.PI) / 180;
+			spot.scale.setScalar(scale);
+			scene.add(spot);
+			things.push({ x, z, wide: 0.9, show: (isSeen) => void (spot.visible = isSeen) });
+			const group = await load(name);
+			if (!group) return;
+			spot.add(group);
+			const old = meshesOf(group).filter((mesh) => mesh instanceof SkinnedMesh);
+			const { bodies } = bodyOf(old, palette, STRONG, renderer, paintedAll);
+			for (const mesh of old) mesh.removeFromParent();
+			for (const { mesh } of bodies) {
+				mesh.castShadow = true;
+				group.add(mesh);
+			}
+			finer.set(name, bodies.map(({ mesh, bundle }) => ({ bundle, exchange: exchangeOf(mesh) })));
 		}),
 		...CLOUDS.map(async ([kind, x, y, z, size]) => {
 			const cloud = (await load(`cloud-card-${kind}`))?.clone();
@@ -312,6 +333,8 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 			scene.add(card);
 		})
 	]);
+	await breathe();
+	scene.add(...still.build(paintedAll));
 
 	let drifted = 0;
 	let isClosed = false;
@@ -399,6 +422,22 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		fragmentShader: LINES
 	});
 	const sheet = pass(lines);
+	/** The same for a few parts of the picture. */
+	const few = new BufferGeometry();
+	const inFew = ({ material }: { material: ShaderMaterial }) => Object.assign(new Mesh(few, material), { frustumCulled: false });
+	const [bringFew, sheetFew] = [inFew(bring), inFew(sheet)];
+	/** The lines look a little beyond a part: that much more has to be there. */
+	const setFew = (all: Part[], beyond: number) => {
+		const { width, height: tall } = renderer.domElement;
+		const corners = all.flatMap(({ x, y, wide, high }) => {
+			const [left, right] = [Math.max(0, x - beyond) / width, Math.min(width, x + wide + beyond) / width];
+			const [low, top] = [Math.max(0, y - beyond) / tall, Math.min(tall, y + high + beyond) / tall];
+			return [[left, low], [right, low], [left, top], [left, top], [right, low], [right, top]] as const;
+		});
+		few.dispose();
+		few.setAttribute('position', new Float32BufferAttribute(corners.flatMap(([x, y]) => [2 * x - 1, 2 * y - 1, 0]), 3));
+		few.setAttribute('uv', new Float32BufferAttribute(corners.flat(), 2));
+	};
 
 	/** Where something may move: around what, with how much room for it, in metres. */
 	const alone: { root: Object3D; room: Point }[] = [
@@ -523,22 +562,16 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		 * residents can do. In steps, and so that nobody sees it happen.
 		 */
 		async complete(pack: Pack): Promise<void> {
-			const users = new Map<BufferGeometry, Mesh[]>();
-			const groups = await Promise.all(loaded.values());
-			for (const mesh of new Set([scene, ...groups].flatMap((root) => (root ? meshesOf(root) : [])))) users.set(mesh.geometry, [...(users.get(mesh.geometry) ?? []), mesh]);
 			for (const name of pack.names) {
-				const group = await loaded.get(name);
-				if (!group) continue;
+				if (!finer.has(name)) continue;
 				await breathe();
 				const { scene: fine, animations } = await loader.parseAsync(pack.get(name)!.buffer, '');
-				if (isClosed) return;
-				const after = meshesOf(fine);
-				const before = meshesOf(group).map((mesh) => mesh.geometry as BufferGeometry);
-				if (after.length === before.length)
-					for (const [i, old] of before.entries()) {
-						for (const mesh of users.get(old) ?? []) mesh.geometry = after[i]!.geometry;
-						old.dispose();
-					}
+				const shapes = meshesOf(fine).map((mesh) => mesh.geometry as BufferGeometry);
+				for (const { bundle, exchange } of finer.get(name)!) {
+					await breathe();
+					if (isClosed) return;
+					if (bundle.which.every((i) => shapes[i])) exchange(joined(bundle, shapes));
+				}
 				for (const { name: who, moves } of alive) {
 					if (!moves || who !== name) continue;
 					for (const clip of animations) {
@@ -563,13 +596,13 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 			for (const mesh of meshesOf(scene)) {
 				if (!mesh.castShadow) continue;
 				const { map, alphaTest, side } = mesh.material as MeshToonMaterial;
+				const isBatch = mesh instanceof BatchedMesh;
 				// As three draws the shadows: from behind, with the picture also where it has no holes.
-				const kind = [mesh instanceof SkinnedMesh, mesh instanceof InstancedMesh, map?.channel, alphaTest > 0, side].join();
+				const kind = [mesh instanceof SkinnedMesh, isBatch, map?.channel, alphaTest > 0, side].join();
 				if (kinds.has(kind)) continue;
 				kinds.add(kind);
-				const one = mesh.clone(false);
-				one.material = new MeshDepthMaterial({ map, alphaTest, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
-				shadows.add(one);
+				const material = new MeshDepthMaterial({ map, alphaTest, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
+				shadows.add(isBatch ? likeBatch(mesh, material) : Object.assign(mesh.clone(false), { material }));
 			}
 			renderer.setRenderTarget(drawn);
 			const all = [renderer.compileAsync(scene, camera), renderer.compileAsync(keep, flat), renderer.compileAsync(bring, flat)];
@@ -619,33 +652,18 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 					keptFrom.isStale = false;
 					// With several samples the whole picture is put together each time anyway.
 					parts = drawn.samples > 0 ? null : partsNow();
+					if (parts) setFew(parts, 4);
 				} else {
 					here = parts;
 					renderer.autoClear = false;
-					if (here) {
-						const [x, y] = [drawn.width / renderer.domElement.width, drawn.height / renderer.domElement.height];
-						drawn.scissorTest = true;
-						for (const part of here) {
-							// The lines look a little beyond.
-							drawn.scissor.set(Math.floor((part.x - 4) * x), Math.floor((part.y - 4) * y), Math.ceil((part.wide + 8) * x) + 1, Math.ceil((part.high + 8) * y) + 1);
-							renderer.setRenderTarget(drawn);
-							renderer.render(bring, flat);
-						}
-						drawn.scissorTest = false;
-						renderer.setRenderTarget(drawn);
-					} else renderer.render(bring, flat);
+					renderer.render(here ? bringFew : bring, flat);
 				}
 				// The rest is drawn over it, as near and far as it is.
 				renderer.autoClear = false;
 				render(MOVING);
 				if (here) {
 					renderer.setRenderTarget(null);
-					renderer.setScissorTest(true);
-					for (const { x, y, wide, high } of here) {
-						renderer.setScissor(x, y, wide, high);
-						renderer.render(sheet, flat);
-					}
-					renderer.setScissorTest(false);
+					renderer.render(sheetFew, flat);
 				}
 				renderer.autoClear = true;
 				if (here) return calls;
@@ -656,11 +674,13 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		},
 		close(): void {
 			isClosed = true;
-			for (const { geometry, material } of meshesOf(scene)) {
+			for (const mesh of meshesOf(scene)) {
+				const { geometry, material } = mesh;
+				if (mesh instanceof BatchedMesh) mesh.dispose();
 				(geometry as BufferGeometry).dispose();
 				for (const one of [material].flat()) one.dispose();
 			}
-			for (const one of [drawn, kept, whole, keep.material, bring.material, lines]) one.dispose();
+			for (const one of [palette.map, few, drawn, kept, whole, keep.material, bring.material, lines]) one.dispose();
 			renderer.dispose();
 			renderer.forceContextLoss();
 		}

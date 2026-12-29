@@ -491,6 +491,10 @@
 			font-size: 0.8rem;
 		}
 	}
+	/* Chrome lays out what is folded too, to read the page for itself once it is there: most of a second on a slow device. */
+	:global(details:not([open]) > :not(summary)) {
+		display: none;
+	}
 	/* The switch of the scene, in the menu. */
 	:global(.shell > header .menu button[data-scene]) {
 		min-height: 2.75rem;
