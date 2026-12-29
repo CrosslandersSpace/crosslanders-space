@@ -46,8 +46,9 @@ export function systemNotes(of: Of, part: System | 'limit' | 'trade', say: Say, 
 			}
 			for (const { state, reasons, meaning, seen, partly } of checks) {
 				if (state === 'confirmed_source' && meaning && maxStack?.state === 'given') say(key, m.item.limitRead[meaning](maxStack.value), state);
-				const day = new Intl.DateTimeFormat(m.tag, { dateStyle: 'long', timeZone: 'UTC' });
 				for (const same of Map.groupBy(seen, (x) => `${x.meaning} ${x.value}`).values()) {
+					// The first one of a server takes as long as a tenth of the page, and most things need none.
+					const day = new Intl.DateTimeFormat(m.tag, { dateStyle: 'long', timeZone: 'UTC' });
 					const days = [...new Set(same.map(({ reported: r }) => day.format(new Date(Date.UTC(r.year, r.month - 1, r.day)))))];
 					say(key, m.item.limitSeen(same[0]!, state === 'confirmed_observation', days.join(m.search.between)), state);
 				}

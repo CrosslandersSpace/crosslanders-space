@@ -206,6 +206,12 @@ export function cutItem({ acquisition, uses, ...rest }: WebItem, window: Window)
 		uses: cuts('use', uses, (u) => u.use)
 	};
 }
+/** The same of an item whose lists are cut already, but have everything in them. */
+export function cutDetail({ acquisition, uses, backlinks, ...rest }: ItemDetail, window: Window): ItemDetail {
+	const cuts = <Lists extends Record<string, Cut<unknown>>>(prefix: string, lists: Lists) =>
+		Object.fromEntries(Object.entries(lists).map(([kind, { rows }]) => [kind, cut(rows, `${prefix}-${kind}`, window)])) as Lists;
+	return { ...rest, acquisition: cuts('get', acquisition), uses: cuts('use', uses), ...(backlinks && { backlinks: cuts('in', backlinks) }) };
+}
 export function cutQuest({ objectives, ...rest }: WebQuest, window: Window): QuestDetail {
 	return {
 		type: 'quest',

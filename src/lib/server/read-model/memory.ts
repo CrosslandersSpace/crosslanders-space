@@ -22,7 +22,7 @@ import { tileRowsIn, type TileRows } from './tiles.ts';
 import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
-import type { Backlink, EntityFacts, Made, PageSource, QuestOutline, RecordType, ResultFacts, Words, WordsWanted } from './source.ts';
+import type { Backlink, CharacterDetail, EntityFacts, ItemDetail, Made, PageSource, QuestDetail, QuestOutline, RecordType, ResultFacts, Window, Words, WordsWanted } from './source.ts';
 
 type Index = {
 	/** Of one thing. Chosen when it is asked for: a page shows a few of many thousand. */
@@ -47,6 +47,44 @@ export function resultFactsOf(e: WebEntity): Omit<ResultFacts, 'ref'> {
 		methods: item ? methodsOf(item) : [],
 		quest: e.type === 'quest' ? { questKind: e.questKind, giver: e.giver } : null
 	};
+}
+
+type Published = Pick<WebProjection, 'entities' | 'shops'>;
+/** What names what. `isNamed`: it has a name in any language, as `named` of a shop says. */
+export function relationsIn(published: Published, entityOf: (ref: EntityRef) => WebEntity | undefined, isNamed: (key: string) => boolean) {
+	/** Made when the first page asks for them. */
+	let allReferences: ReferenceRow[] | undefined;
+	const referenceRows = () => (allReferences ??= referencesOf(published.entities));
+	let references: Map<string, ReferenceRow[]> | undefined;
+	const referencesTo = (ref: EntityRef) =>
+		(references ??= Map.groupBy(referenceRows(), (r) => entityKey(r.to))).get(entityKey(ref)) ?? [];
+	const backlinksOf = (ref: EntityRef) =>
+		Object.fromEntries(
+			[...Map.groupBy(referencesTo(ref), (r) => r.kind)].map(([kind, rows]) => [
+				kind,
+				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
+			])
+		);
+	const isNamedShop = ({ merchant }: (typeof published.shops)[number]) => merchant.state === 'resolved' && isNamed(entityKey(merchant.ref));
+	const makesOf = (item: Extract<WebEntity, { type: 'item' }>): Made[] => {
+		const used = new Set(item.uses.flatMap((u) => (u.use === 'craft' && u.target.state === 'resolved' ? entityKey(u.target.ref) : [])));
+		return referencesTo(item).flatMap(({ kind, from, state, condition }) => {
+			if (kind !== 'recipe' && kind !== 'building') return [];
+			const output = kind === 'building' ? from : entityFactsOf(entityOf(from)!).output;
+			return { ref: from, kind, output, state, condition, listed: output !== null && output !== 'not_shown' && used.has(entityKey(output)) };
+		});
+	};
+	const detailOf = (ref: EntityRef, window: Window): ItemDetail | QuestDetail | CharacterDetail | undefined => {
+		const e = entityOf(ref);
+		if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
+		const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
+		const more = {
+			backlinks: cutBacklinks(e.type === 'item' ? { ...backlinksOf(e), recipe: [], building: [] } : backlinksOf(e), window),
+			shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]!, named: isNamedShop(published.shops[position]!) })) : []
+		};
+		return { ...(e.type === 'item' ? { ...cutItem(e, window), makes: makesOf(e) } : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
+	};
+	return { referenceRows, referencesTo, isNamedShop, detailOf };
 }
 
 /** A whole projection, kept in memory. For the sample, the test site, and to compare other sources with. `concealed`: `conceal` was done before. */
@@ -96,33 +134,11 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		};
 	};
 
-	/** Made when the first page asks for them. */
-	let allReferences: ReferenceRow[] | undefined;
-	const referenceRows = () => (allReferences ??= referencesOf(published.entities));
-	let references: Map<string, ReferenceRow[]> | undefined;
-	const referencesTo = (ref: EntityRef) =>
-		(references ??= Map.groupBy(referenceRows(), (r) => entityKey(r.to))).get(entityKey(ref)) ?? [];
-	const backlinksOf = (ref: EntityRef) =>
-		Object.fromEntries(
-			[...Map.groupBy(referencesTo(ref), (r) => r.kind)].map(([kind, rows]) => [
-				kind,
-				rows.map(({ from, state, condition, listPosition }): Backlink => ({ ref: from, state, condition, at: listPosition }))
-			])
-		);
-	/** Named in any language, as `named` of a shop says. */
 	const withName = new Set(projection.texts.flatMap((t) => (t.field === 'name' && t.part === null ? entityKey(t.ref) : [])));
-	const isNamedShop = ({ merchant }: (typeof published.shops)[number]) => merchant.state === 'resolved' && withName.has(entityKey(merchant.ref));
+	const { referenceRows, referencesTo, isNamedShop, detailOf } = relationsIn(published, entityOf, (key) => withName.has(key));
 	const giverOf = (ref: EntityRef): Target => {
 		const quest = entityOf(ref);
 		return quest?.type === 'quest' ? quest.giver : { state: 'not_given' };
-	};
-	const makesOf = (item: Extract<WebEntity, { type: 'item' }>): Made[] => {
-		const used = new Set(item.uses.flatMap((u) => (u.use === 'craft' && u.target.state === 'resolved' ? entityKey(u.target.ref) : [])));
-		return referencesTo(item).flatMap(({ kind, from, state, condition }) => {
-			if (kind !== 'recipe' && kind !== 'building') return [];
-			const output = kind === 'building' ? from : facts([from])[0]!.output;
-			return { ref: from, kind, output, state, condition, listed: output !== null && output !== 'not_shown' && used.has(entityKey(output)) };
-		});
 	};
 	const outlines = new Map<FilteredList, OutlineRow[]>();
 	let openings: OpeningRecords | undefined;
@@ -140,16 +156,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				const e = entityOf({ type, id });
 				return e ? { ref: { type, id }, ...resultFactsOf(e) } : [];
 			}),
-		detail: async (ref, window) => {
-			const e = entityOf(ref);
-			if (e?.type !== 'item' && e?.type !== 'quest' && e?.type !== 'character') return undefined;
-			const own = published.shops.map((s) => s.merchant.state === 'resolved' && entityKey(s.merchant.ref) === entityKey(e));
-			const more = {
-				backlinks: cutBacklinks(e.type === 'item' ? { ...backlinksOf(e), recipe: [], building: [] } : backlinksOf(e), window),
-				shops: own.includes(true) ? published.shops.map(({ stock }, position) => ({ position, offers: stock.length, own: own[position]!, named: isNamedShop(published.shops[position]!) })) : []
-			};
-			return { ...(e.type === 'item' ? { ...cutItem(e, window), makes: makesOf(e) } : e.type === 'quest' ? cutQuest(e, window) : { type: 'character', rest: e }), ...more };
-		},
+		detail: async (ref, window) => detailOf(ref, window),
 		entities: async (refs) => refs.flatMap((ref) => entityOf(ref) ?? []),
 		facts: async (refs) => facts(refs),
 		words: async (wanted, locale) => words(wanted, locale),

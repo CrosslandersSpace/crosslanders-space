@@ -342,6 +342,9 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 	it('are stamped on the pictures of a set with one press, and lead to the same marks in the list of all items', async () => {
 		const tab = await newTab();
 		await at(tab, '/en/items/2');
+		// The disc of a mark belongs to the marks alone, not to the pictures of the tabs.
+		expect(await tab.run(`[...document.querySelectorAll('[data-tab] .sign')].map((e) => getComputedStyle(e).backgroundColor).every((c) => c === 'rgba(0, 0, 0, 0)')`)).toBe(true);
+		expect(await tab.run(`document.querySelectorAll('[data-tab] .sign').length`)).toBeGreaterThan(1);
 		await click(tab, '#record-owned-yes');
 		await click(tab, '#record-obtained-no');
 		await says(tab, r.no.obtained, 'summary');
@@ -470,6 +473,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 		expect(await marks('1')).toEqual([]);
 		// Without the mouse the words are there as well.
 		expect(await tab.run(`document.querySelector('[data-record="item:2"] .sign').title`)).toBe(r.no.obtained);
+		expect(await tab.run(`getComputedStyle(document.querySelector('[data-record="item:2"] .sign')).borderRadius`)).toBe('50%');
 		expect(await tab.run(`document.querySelector('[data-share] .raw').textContent`)).toBe('Obtained: 0 of 2 (0%). Not obtained: 1, nothing noted: 1');
 		expect(tab.sent.some((s) => s.url.endsWith('/names'))).toBe(false);
 	}, PATIENCE);
