@@ -31,8 +31,8 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath, or the path of a view -->
 {#snippet entries(group: CurrencyGroup<unknown>, title: string)}
-	<h3>{title} <Digits text={`(${group.total})`} {page} /></h3>
 	{#if group.rows.length > 0}
+		<h3>{title} <Digits text={`(${group.total})`} {page} /></h3>
 		<GivenWays rows={some(group.rows).map((row) => ({ ...row, via: row.target }))} {page}>
 			{#snippet after(row)}{#if row.preference && row.preference !== 'not_given'}<span>{m.preference[row.preference]}</span>{/if}{/snippet}
 		</GivenWays>

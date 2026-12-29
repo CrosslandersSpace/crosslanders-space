@@ -21,6 +21,8 @@
 				coins: currencies.flatMap((t) => (t.state === 'resolved' && small[t.ref.id] ? [{ id: t.ref.id, picture: small[t.ref.id]!, word: page.nameOf(t.ref) ?? '' }] : []))
 			};
 		})
+			// Whom one knows by the face comes first.
+			.sort((a, b) => Number(!a.face) - Number(!b.face))
 	);
 </script>
 

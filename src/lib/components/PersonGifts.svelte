@@ -49,12 +49,21 @@
 		font-size: 0.75rem;
 		line-height: 1.25;
 	}
+	/* The picture and how many on one line, what it is below. */
 	.pay :global(summary) {
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 0.3rem;
 		width: 100%;
 		padding: 0.15rem 0.4rem;
 		border-radius: 0.9rem;
 	}
 	/* The rule for the pictures of the things themselves is wider. */
+	.pay :global(summary .words) {
+		order: 1;
+		width: 100%;
+		text-align: center;
+	}
 	.pay.pay :global(img) {
 		width: 1.6rem;
 		height: 1.6rem;

@@ -44,9 +44,8 @@
 	{:else if role.limits === null}<p class="unknown">{m.roleLimitsNotRead}</p>{/if}
 	<SeenAnswers facts={seenOf(role, SEEN.guild_role)} {page} />
 	{#if role.items}
-		<p class="part">{page.m.recorded.roleItems}</p>
+		<p class="part">{page.m.recorded.roleItems} <ClaimState claim={role.items} {said} {page} /></p>
 		<p class="things">{#each role.items.value?.items ?? [] as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}</p>
-		<ClaimState block claim={role.items} {said} {page} />
 	{:else if role.items === null}<p class="unknown">{page.m.nothingAbout(page.m.recorded.roleItems)}</p>{/if}
 </section>
 

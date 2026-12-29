@@ -91,6 +91,9 @@
 	:not(:hover, :focus-visible) > .quiet {
 		clip-path: inset(50%);
 	}
+	b {
+		white-space: nowrap;
+	}
 	img + img {
 		margin-inline-start: -1.2rem;
 	}

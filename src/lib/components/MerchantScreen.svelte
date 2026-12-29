@@ -79,7 +79,7 @@
 	/** A currency that was pressed leaves only those who take it. */
 	const kept = $derived(content.selected ? content.selected.key : null);
 	const left = $derived(kept === null ? content.merchants : content.merchants.filter((s) => content.takers.some((t) => t.position === s.position)));
-	const first = $derived(content.merchants[0]);
+	const first = $derived(content.merchants.find((s) => s.merchant.state === 'resolved' && faces[s.merchant.ref.id]) ?? content.merchants[0]);
 	/** The pictures above the list lead to the currencies. */
 	const beside = $derived(sections.filter((s) => s.key !== 'currencies'));
 </script>

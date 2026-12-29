@@ -54,7 +54,14 @@
 	}
 	.people {
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.25rem;
+	}
+	/* One line for a person, as long as there is room. */
+	.people > li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
 	}
 	.quests {
 		display: flex;
