@@ -1,6 +1,6 @@
 /** The screen of a person: what each level of the friendship brings, and what is not known of it. */
 import { describe, expect, it } from 'vitest';
-import type { Slot, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
+import type { Slot, WebCharacter, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
@@ -77,6 +77,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { body } = await open();
 		const rows = elements(body, 'div').filter((e) => has(e, 'gifts'));
 		expect(rows.map((r) => words(elements(r, 'h2')[0]!))).toEqual([m.preference.favorite, `${m.preference.like} ${m.meetsCondition}`]);
+		expect(rows.map((r) => elements(r, 'a').map((a) => a.attributes.href))).toEqual([[`/${locale}/items/2`], [`/${locale}/items/1`]]);
+	});
+	it('what somebody loves is not said again to be liked', async () => {
+		const { body } = await open(
+			changed((copy) => {
+				const person = copy.entities.find((e): e is WebCharacter => e.type === 'character' && e.id === '3')!;
+				person.gifts!.find((g) => g.preference === 'like')!.candidates.push(to('item', '2'));
+			})
+		);
+		const rows = elements(body, 'div').filter((e) => has(e, 'gifts'));
 		expect(rows.map((r) => elements(r, 'a').map((a) => a.attributes.href))).toEqual([[`/${locale}/items/2`], [`/${locale}/items/1`]]);
 	});
 	it('the second tab says what is in it', async () => {

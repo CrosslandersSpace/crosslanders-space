@@ -8,7 +8,7 @@ export const personEn = {
 	given: 'You get',
 	quests: 'Quest',
 	friendQuest: 'Friend quest',
-	buys: 'New in shops',
+	buys: 'In shops',
 	unlocks: 'Learn and unlock',
 	/** Above the quests, which only say what is different. */
 	always: 'Every friend quest gives',
@@ -28,7 +28,7 @@ export const personJa: typeof personEn = {
 	given: 'もらえる',
 	quests: 'クエスト',
 	friendQuest: 'フレンドクエスト',
-	buys: '買えるようになる',
+	buys: '買える',
 	unlocks: '覚える・使える',
 	always: 'フレンドクエストならどれでも',
 	find: '人物の名前',

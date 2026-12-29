@@ -30,6 +30,8 @@
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.moves {
+		/* What only a screen reader has stays in here too, and makes no page longer. */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;

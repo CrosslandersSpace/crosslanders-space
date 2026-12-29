@@ -67,13 +67,14 @@
 	const shop = $derived(entity.shops.length > 0);
 	/** Longer than three heights of the window: then one looks for a name. */
 	const many = $derived(named.length > 24);
-	/** Gifts that are named, and apart from them those that only meet a condition: a list of possibilities. */
+	/** Gifts that are named, and apart from them those that only meet a condition: a list of possibilities. What somebody loves is not said again to be liked. */
+	const loved = $derived(new Set((entity.gifts ?? []).flatMap((r) => (r.preference === 'favorite' ? r.direct : [])).flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []))));
 	const liked = $derived(
 		(['favorite', 'like'] satisfies Preference[]).flatMap((preference) => {
 			const rules = (entity.gifts ?? []).filter((r) => r.preference === preference);
 			const idsOf = (targets: Target[]) => new Map(targets.flatMap((t) => (t.state === 'resolved' ? [[t.ref.id, t] as const] : [])));
 			const direct = idsOf(rules.flatMap((r) => r.direct));
-			const possible = [...idsOf(rules.flatMap((r) => r.candidates))].flatMap(([id, t]) => (direct.has(id) ? [] : [t]));
+			const possible = [...idsOf(rules.flatMap((r) => r.candidates))].flatMap(([id, t]) => (direct.has(id) || (preference === 'like' && loved.has(id)) ? [] : [t]));
 			return [{ preference, byCondition: false, things: [...direct.values()] }, { preference, byCondition: true, things: possible }].filter((row) => row.things.length > 0);
 		})
 	);
@@ -82,11 +83,11 @@
 	const byLevel = $derived(friendships.some(({ levels }) => levels.some((l) => l.quests.length > 0)));
 </script>
 
-{#snippet levelSign()}<PersonSign of="quests" />{/snippet}
+{#snippet levelSign()}<PersonSign of="friend" />{/snippet}
 {#snippet aboutSign()}<PersonSign of="unlocks" />{/snippet}
 {#snippet levels()}
 	{#if person.always.length > 0}
-		<p class="always"><PersonSign of="quests" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
+		<p class="always"><PersonSign of="friend" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
 	{/if}
 	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
@@ -116,7 +117,7 @@
 	<GamePane name="facts" key={entity.id} label={p.facts}>
 		{#if sample}<p class="note">{m.sampleData}</p>{/if}
 		{#if friendships.length > 0 || person.loose.length > 0}
-			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} />
+			<div class="tall"><GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} /></div>
 		{:else}{@render more()}{/if}
 		<AboutPage {page} />
 	</GamePane>
@@ -175,6 +176,10 @@
 	small {
 		font-weight: 400;
 		color: var(--quiet);
+	}
+	/* The levels need the height. */
+	.tall > :global([data-tabs] > nav) {
+		margin-block: 0 0.25rem;
 	}
 	.rest {
 		display: inline-flex;

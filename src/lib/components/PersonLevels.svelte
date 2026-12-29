@@ -48,8 +48,8 @@
 	<ol>
 		{#each shown as l (l.level)}
 			<li>
-				<p class="level"><span class="heard">{m.level} </span><strong>{l.level}</strong></p>
-				<dl>{#each kindsOf(l) as kind (kind)}<div class={kind}><dt><PersonSign of={kind} /><span>{p[kind]}</span></dt><dd>{#if kind === 'given'}{@render given(l)}{:else if kind === 'quests'}{@render quests(l)}{:else if kind === 'buys'}{@render buys(l)}{:else}{@render unlocks(l)}{/if}</dd></div>{/each}</dl>
+				<p class="level"><span class="raw">{m.level} </span><strong>{l.level}</strong></p>
+				<dl>{#each kindsOf(l) as kind (kind)}<div class={kind}><dt><PersonSign of={kind} /><span class="raw">{p[kind]}</span></dt><dd>{#if kind === 'given'}{@render given(l)}{:else if kind === 'quests'}{@render quests(l)}{:else if kind === 'buys'}{@render buys(l)}{:else}{@render unlocks(l)}{/if}</dd></div>{/each}</dl>
 			</li>
 		{/each}
 	</ol>
@@ -58,11 +58,6 @@
 <style>
 	.box {
 		container-type: inline-size;
-	}
-	.heard,
-	dt > span {
-		position: absolute;
-		clip-path: inset(50%);
 	}
 	ol {
 		margin: 0;
@@ -73,7 +68,7 @@
 		display: grid;
 		grid-template-columns: 2.25rem minmax(0, 1fr);
 		gap: 0 0.5rem;
-		padding-block: 0.1rem;
+		margin: 0;
 		border-block-start: 1px solid var(--line);
 	}
 	.level {
@@ -82,7 +77,7 @@
 	strong {
 		display: grid;
 		place-items: center;
-		min-width: 1.9rem;
+		width: 1.9rem;
 		height: 1.9rem;
 		border-radius: 0.95rem;
 		color: var(--on-dark);
@@ -109,6 +104,12 @@
 		min-height: 2.75rem;
 		font-size: 0.9375rem;
 	}
+	dd > :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+	}
 	.made {
 		display: inline-flex;
 		align-items: center;
@@ -126,16 +127,16 @@
 			--unlocks: 0;
 		}
 		.with-given {
-			--given: minmax(0, 0.9fr);
+			--given: minmax(0, 0.7fr);
 		}
 		.with-quests {
-			--quests: minmax(0, 1.9fr);
+			--quests: minmax(0, 2.2fr);
 		}
 		.with-buys {
-			--buys: minmax(0, 0.8fr);
+			--buys: minmax(0, 0.7fr);
 		}
 		.with-unlocks {
-			--unlocks: minmax(0, 1.1fr);
+			--unlocks: minmax(0, 1fr);
 		}
 		.head,
 		dl {

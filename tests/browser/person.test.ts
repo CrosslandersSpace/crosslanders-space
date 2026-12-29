@@ -37,6 +37,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 		const tab = await visit(width, height, mobile);
 		const sideways = `[document.documentElement, ...document.querySelectorAll('[data-pane], [data-pane] *')].filter((e) => (e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)) || (e === document.documentElement && e.scrollWidth > innerWidth)).map((e) => e.tagName + '.' + e.className)`;
 		expect(await tab.run(sideways)).toEqual([]);
+		// The page itself does not move: only the panes do.
+		if (!mobile) expect(await tab.run(`document.documentElement.scrollHeight <= innerHeight`)).toBe(true);
 		await press(tab, '[data-tab=about]');
 		await tab.until(`document.querySelector('#tab-about').checkVisibility() && !document.querySelector('#tab-levels').checkVisibility()`);
 		expect(await tab.run(sideways)).toEqual([]);

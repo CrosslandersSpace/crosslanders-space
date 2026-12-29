@@ -27,6 +27,9 @@
 		padding: 0;
 		list-style-type: '';
 	}
+	li {
+		margin: 0;
+	}
 	a {
 		display: flex;
 		flex-direction: column;

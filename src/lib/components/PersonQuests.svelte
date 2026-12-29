@@ -14,8 +14,8 @@
 <ul>
 	{#each quests as { ref, friend, rewards } (ref.id)}
 		<li>
-			<span class="name">{#if friend}<span class="friend"><PersonSign of="quests" /><span class="heard">{m.friendQuest}: </span></span>{/if}<TargetLink target={{ state: 'resolved', ref }} {page} /></span>
-			{#if rewards.length > 0}<span class="rewards"><span class="heard">{m.finished}: </span>{#each rewards as slots, i (i)}<PersonRewards {slots} {small} {page} />{/each}</span>{/if}
+			<span class="name">{#if friend}<span class="friend"><PersonSign of="friend" /><span class="raw">{m.friendQuest}: </span></span>{/if}<TargetLink target={{ state: 'resolved', ref }} {page} /></span>
+			{#if rewards.length > 0}<span class="rewards"><span class="raw">{m.finished}: </span>{#each rewards as slots, i (i)}<PersonRewards {slots} {small} {page} />{/each}</span>{/if}
 		</li>
 	{/each}
 </ul>
@@ -34,10 +34,7 @@
 		align-items: center;
 		gap: 0 0.75rem;
 		min-width: 0;
-	}
-	.heard {
-		position: absolute;
-		clip-path: inset(50%);
+		margin: 0;
 	}
 	.name {
 		display: flex;
@@ -48,7 +45,9 @@
 	.name > :global(a) {
 		display: inline-flex;
 		align-items: center;
+		min-width: 2.75rem;
 		min-height: 2.75rem;
+		overflow-wrap: anywhere;
 		font-weight: 700;
 		line-height: 1.3;
 	}
