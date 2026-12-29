@@ -7,7 +7,7 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const without = (keep: (id: string, field: string) => boolean): WebProjection => ({ ...world, texts: world.texts.filter((t) => keep(t.ref.id, t.field)) });
-const called = (id: string) => m.nameless(id);
+const called = (_: string) => m.nameless;
 /** Every language has a name for these, and none of them can be shown. */
 const withheld = (...ids: string[]): WebProjection => ({
 	...without((id) => !ids.includes(id)),

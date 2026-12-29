@@ -27,7 +27,7 @@ describe('G05 people and gifts', () => {
 	it('lists the people without a name that are left, by their number', async () => {
 		const nameless = { ...world, texts: world.texts.filter((t) => t.ref.id !== '301') };
 		const list = await openMain('/en/guide/people?kind=role:gifts', nameless);
-		expect(follow(list, m.nameless('301'))).toMatch(/^\/en\/guide\/people\/301\?from=/);
+		expect(follow(list, m.nameless)).toMatch(/^\/en\/guide\/people\/301\?from=/);
 	});
 
 	it('G05-T: what a condition allows is a list of possibilities, apart from the gifts that are named', async () => {

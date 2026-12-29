@@ -1,4 +1,5 @@
 import type { ItemKind } from './contracts/web.ts';
+import { statesEn } from './messages-states.ts';
 
 /** Words of the screens of the game form: panels, tabs, and the one place for what is not known. */
 export const aboutEn = {
@@ -8,13 +9,14 @@ export const aboutEn = {
 	/** Beside a value of which there are two. */
 	differs: 'sources differ',
 	/** What our own words are. */
-	basis: 'Read from the files of the game.'
+	/** Of a value that no file states, and that nobody saw in the game. */
+	works: `This was ${statesEn.program}. It was not checked in the game.`
 };
 export const aboutJa: typeof aboutEn = {
 	title: 'このページの情報について',
 	perhaps: 'たぶん',
 	differs: '食い違いあり',
-	basis: 'ゲームデータから読み取った内容です。'
+	works: 'ゲームの仕組みから読み取った内容です。ゲーム内では確かめていません。'
 };
 
 export const screenEn = {

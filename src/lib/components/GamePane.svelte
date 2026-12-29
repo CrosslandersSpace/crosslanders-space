@@ -66,6 +66,12 @@
 		}
 	}
 	@media (max-width: 52rem) {
+		.thing {
+			grid-row: 1;
+		}
+		.facts {
+			grid-row: 2;
+		}
 		.list,
 		.facts {
 			border-radius: 1.6rem 1.6rem 0 0;

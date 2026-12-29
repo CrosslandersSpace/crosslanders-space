@@ -66,6 +66,11 @@
 	const nameless = item.classification.filter((c) => !isNamed(c.label)).length;
 	// svelte-ignore state_referenced_locally
 	if (nameless > 0) aside()?.put(page.m.search.namelessCategories(nameless), [page.m.search.categories]);
+	/** What the game does with it, and no file says. */
+	// svelte-ignore state_referenced_locally
+	const works = [...(item.sellMenu ? [page.m.sell] : []), ...(item.tradeMarks?.some((t) => t.giftMenu !== undefined) ? [page.m.recorded.marks] : [])];
+	// svelte-ignore state_referenced_locally
+	if (works.length > 0) aside()?.put(page.m.about.works, works);
 	function titleOf(key: FactKey) {
 		return key === 'way-none' ? page.m.acquisition : factTitle(key, page.m);
 	}

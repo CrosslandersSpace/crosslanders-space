@@ -11,5 +11,6 @@ import type { RequestHandler } from './$types';
  */
 export const GET: RequestHandler = async ({ params: { locale }, url, locals }) => {
 	if (!isLocale(locale)) error(404);
-	return json(await readContent(locals.data, (source) => readFound(source, readConditions(url.searchParams), locale)));
+	const { pictures } = await locals.assets.index();
+	return json(await readContent(locals.data, (source) => readFound(source, readConditions(url.searchParams), locale, pictures)));
 };

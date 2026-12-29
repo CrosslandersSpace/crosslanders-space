@@ -8,9 +8,11 @@ import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageContent } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
-import { doubtsOf, joined, recordOf } from '../fixtures/item-facts.ts';
+import { joined, recordOf, unsaid } from '../fixtures/item-facts.ts';
+import { elements, textOf, type Element } from '../fixtures/html.ts';
 import { changed, longReader, openPage } from '../fixtures/pages.ts';
 
+const isInDetails = (e: Element | null): boolean => e !== null && (e.attributes['data-tab-body'] === 'about' || isInDetails(e.parent));
 type Reader = Parameters<typeof openPage>[1];
 async function open(path: string, locale: 'en' | 'ja', reader?: Reader) {
 	const { body, data } = await openPage(`/${locale}/${path}`, reader, undefined, noAssets);
@@ -39,9 +41,14 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(joined(all(facts))).toEqual(recordOf(item));
 		expect(factOf(facts, 'other')).toBeUndefined();
 	});
-	it.each(items.map((i) => i.id))('item %s: what the page leaves open today is said in the block of certainty', async (id) => {
+	it.each(items.map((i) => i.id))('item %s: every doubt is said among the details, and before them there is at most one word of it', async (id) => {
 		const { body, facts } = await open(`items/${id}`, locale);
-		expect(doubtsOf(body, facts, m).join('|')).toBe('');
+		expect(unsaid(body, facts)).toEqual([]);
+		const before = elements(body, 'main')[0]!;
+		const marks = elements(before)
+			.filter((e) => /\b(claim|unknown|mark)\b/.test(e.attributes.class ?? '') && e.attributes['data-seen'] === undefined && !isInDetails(e))
+			.map(textOf);
+		expect(marks.filter((words) => ![m.about.perhaps, m.about.differs].includes(words))).toEqual([]);
 	});
 	it.each(items.map((i) => i.id))('item %s: each mark leads to a line about its fact, and no line is there twice', async (id) => {
 		const { facts, page } = await open(`items/${id}`, locale);

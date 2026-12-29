@@ -25,7 +25,7 @@ function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless(id), match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
+		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
 	);
 }
 /** What all pages of the site say, one after the other. */

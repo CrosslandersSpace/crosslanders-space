@@ -64,7 +64,7 @@ const en = {
 	notShown: {
 		title: capital(statesEn.notShown),
 		page: `This information is ${statesEn.notShown} on this site. ${statesEn.notNone} Nor does it mean that it is not confirmed.`,
-		name: (id: string) => `Name ${statesEn.notShown} (number ${id} on this site)`,
+		name: `Name ${statesEn.notShown}`,
 		names: (n: number) => `Name ${statesEn.notShown}, at the end of the list: ${n}`,
 		texts: `Some of the texts for this page are ${statesEn.notShown}. ${statesEn.notNone}`
 	},
@@ -144,7 +144,7 @@ const en = {
 		category: 'Add a category',
 		categoryNote: 'One of each group. Another one of the same group takes its place.',
 		method: 'How to get it',
-		side: 'Where the game client places it',
+		side: 'Where it can be placed',
 		dye: 'Dyeing',
 		dyeStated: 'Has a place for a dye in the game files',
 		order: 'Order',
@@ -170,7 +170,6 @@ const en = {
 		ignored: 'Part of the address is not a condition this site knows. It was left out.',
 		restarted: 'The data of this site has changed since this list was opened. It starts again from the first page.',
 		foundAs: (language: string) => `Found by its name in another language (${language}):`,
-		sameName: (id: string) => `Another one of the same type has the same name. This is number ${id} on this site.`,
 		between: ', ',
 		seasonNote: 'The season only sorts materials. It is not the time in which one can be had.',
 		kinds: {
@@ -206,8 +205,6 @@ const en = {
 	namelessConditions: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} conditions without a confirmed name`,
 	namelessLabels: (n: number, more: boolean) => `${more ? 'and ' : ''}${n} without a confirmed name`,
 	/** Which ones they are. A number of a label holds for one version of the data. */
-	labelNumbers: (numbers: string) => `Their numbers in this version of the data: ${numbers}`,
-	unnamedLabel: (n: number) => `${capital(statesEn.nameUnknown)} (label ${n})`,
 	nothingAbout: (titles: string) => `No confirmed information about: ${titles}. ${statesEn.notNone}`,
 	sameAsGifts: 'Preferences: the same as for gifts',
 	questKind: 'Kind',
@@ -479,7 +476,7 @@ const ja: Messages = {
 	notShown: {
 		title: statesJa.notShown,
 		page: `この情報は、このサイトでは${statesJa.notShown}。${statesJa.notNone}未確認という意味でもありません。`,
-		name: (id) => `名称は${statesJa.notShown}(このサイトでの番号: ${id})`,
+		name: `名称は${statesJa.notShown}`,
 		names: (n) => `名称を現在表示していないもの(一覧の最後): ${n}件`,
 		texts: `このページの文言の一部は、${statesJa.notShown}。${statesJa.notNone}`
 	},
@@ -555,7 +552,7 @@ const ja: Messages = {
 		category: '分類を追加',
 		categoryNote: '各グループから1つ選べます。同じグループの別の分類を選ぶと入れ替わります。',
 		method: '入手方法',
-		side: 'ゲームクライアントでの設置面',
+		side: '設置できる面',
 		dye: '染色',
 		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
 		order: '並び順',
@@ -579,7 +576,6 @@ const ja: Messages = {
 		ignored: 'アドレスに、このサイトにない条件が含まれていたため、その条件を除いて表示しています。',
 		restarted: 'この一覧を開いたあとにサイトのデータが更新されたため、最初のページから表示し直しています。',
 		foundAs: (language) => `別の言語の名称で一致(${language}):`,
-		sameName: (id) => `同じ種類・同じ名称のものがほかにもあります。このサイトでの番号は${id}です。`,
 		between: '、',
 		seasonNote: '季節は素材を分けるための分類です。入手できる期間ではありません。',
 		kinds: {
@@ -610,8 +606,6 @@ const ja: Messages = {
 	sameTags: (n) => `(タグ${n}件)`,
 	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
 	namelessLabels: (n, more) => `${more ? 'ほか、' : ''}名称未確認${n}件`,
-	labelNumbers: (numbers) => `現在のデータでの番号: ${numbers}`,
-	unnamedLabel: (n) => `${statesJa.nameUnknown}(分類 ${n})`,
 	nothingAbout: (titles) => `確認できた情報がない項目: ${titles}。${statesJa.notNone}`,
 	sameAsGifts: '好み: ギフトと同じ',
 	questKind: '種類',

@@ -41,17 +41,21 @@ export async function itemQuery(source: PageSource, { text, categories, method, 
 	return { known, kinds, sides, dyes, conditions, query: tooLong ? null : { ...conditions, types: ['item' as const] } };
 }
 
+/** Things that there are pictures of come first, unless a name or an order is asked for. undefined: as the search has them. */
+export const orderFor = (source: PageSource, query: Awaited<ReturnType<typeof itemQuery>>['query'], locale: Locale, pictures: AssetIndex['pictures'] | null) =>
+	query && pictures && !query.text && !query.order ? picturedFirst(source, query, locale, pictures) : undefined;
+
 /** null: there is no such page of results. */
 export async function readItems(
 	source: PageSource,
 	{ tooLong, ignored, ...read }: ReadConditions,
 	locale: Locale,
 	place: Place,
-	/** Of what there are pictures: such things come first, unless a name or an order is asked for. */
+	/** Of what there are pictures. */
 	pictures: AssetIndex['pictures'] | null = null
 ): Promise<SearchContent | null> {
 	const { known, kinds, sides, dyes, conditions, query } = await itemQuery(source, { ...read, tooLong });
-	const found = await readResults(source, query, locale, place, undefined, query && pictures && !conditions.text && !conditions.order ? picturedFirst(source, query, locale, pictures) : undefined);
+	const found = await readResults(source, query, locale, place, undefined, orderFor(source, query, locale, pictures));
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,
@@ -86,7 +90,7 @@ export async function readBeside(source: PageSource, id: string, kind: ItemKind 
 	const leaf = async (): Promise<Place> => {
 		const { query } = await itemQuery(source, conditions);
 		if (isNamed || !query) return readPlace(asked) ?? FIRST;
-		const { hits } = await (pictures ? picturedFirst(source, query, locale, pictures)(0, MAX_RESULTS) : source.search.find({ ...query, locale, offset: 0, limit: MAX_RESULTS, bare: true }));
+		const { hits } = await (orderFor(source, query, locale, pictures)?.(0, MAX_RESULTS) ?? source.search.find({ ...query, locale, offset: 0, limit: MAX_RESULTS, bare: true }));
 		return { page: Math.floor(Math.max(0, hits.findIndex((h) => h.ref.id === id)) / RESULTS_PER_PAGE) + 1, release: null };
 	};
 	return (await readItems(source, conditions, locale, await leaf(), pictures)) ?? (await readItems(source, conditions, locale, FIRST, pictures))!;

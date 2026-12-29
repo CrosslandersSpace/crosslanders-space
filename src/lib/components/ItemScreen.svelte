@@ -106,11 +106,8 @@
 <GameScreen form="menu" chosen={!!item && !preview} {back} away={away !== null}>
 	{#if preview}{@render listPane()}{/if}
 	{#if item && facts && content}
-		<GamePane name="thing" key={item.id} label={s.thing}>
-			{#if item.song}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
-		</GamePane>
 		{#snippet mine()}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
+		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
@@ -121,6 +118,10 @@
 			<ItemTabs {item} {facts} here={preview ? itemPage.pathOf({ type: 'item', id: item.id })! : here} {keep} {dialogues} page={itemPage}>
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>
+		</GamePane>
+		<GamePane name="thing" key={item.id} label={s.thing}>
+			{#if item.song}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->

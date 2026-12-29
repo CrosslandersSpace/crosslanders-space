@@ -25,7 +25,7 @@ describe('the headers of every page', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				['I02V', 'I04V'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : ['I01V', 'I03V'].includes(id) ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
+				['I01V', 'I02V', 'I04V'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'I03V' ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
 			);
 		for (const other of ['start', 'search', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});

@@ -44,7 +44,7 @@
 	<div data-part="narrowed" hidden>
 		<h2 id="narrow-title" data-part="narrow-title">{t.results([])}</h2>
 		<p class="note" data-part="narrow-none" hidden>{t.noneNote}</p>
-		<RecordRows part="narrow-rows" label="narrow-title" {page} />
+		<RecordRows part="narrow-rows" label="narrow-title" tiles {page} />
 	</div>
 	<div data-part="every">{@render children()}</div>
 	<!-- Below the list that it is about: few need it, and the list comes first. -->

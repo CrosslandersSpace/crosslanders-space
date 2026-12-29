@@ -5,7 +5,7 @@ import type { CheckedLimit, SeenLimit } from '../../src/lib/contracts/recorded.t
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { placesInLists } from '../../src/lib/state-texts.ts';
 import { sampleItemTexts } from '../../src/lib/server/read-model/sample-recorded.ts';
-import { elements, textOf } from '../fixtures/html.ts';
+import { beforeDetails, elements, foldOf, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 type Reader = Parameters<typeof openPage>[1];
@@ -62,13 +62,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('tells the steps of a tool by what the game client does with a lower one', async () => {
 		const { toolStep, program } = m.systems;
-		for (const path of ['items/1', 'guide/crafting?list=harvest']) {
-			const { lines, text } = await main(`/${locale}/${path}`);
-			expect(line(lines, toolStep.required), path).toMatch(/\S/);
-			for (const title of [toolStep.required, toolStep.better_with]) expect(line(lines, title), path).toContain(program);
-			expect(line(lines, toolStep.named), path).not.toContain(program);
-			expect(text, path).toContain(reason.tool_step_lists_no_lower_step);
-		}
+		const list = await main(`/${locale}/guide/crafting?list=harvest`);
+		for (const title of [toolStep.required, toolStep.better_with]) expect(line(list.lines, title)).toContain(program);
+		expect(line(list.lines, toolStep.named)).not.toContain(program);
+		expect(list.text).toContain(reason.tool_step_lists_no_lower_step);
+		// On the screen of an item where that is from stands at the end, and a step without a name is no line.
+		const { body } = await openPage(`/${locale}/items/1`);
+		const before = beforeDetails(body);
+		for (const title of [toolStep.required, toolStep.better_with]) expect(before).toContain(`${title}: `);
+		for (const words of [toolStep.named, program]) expect(before).not.toContain(words);
+		for (const words of [m.about.works, toolStep.named, reason.tool_step_lists_no_lower_step]) expect(foldOf(body)).toContain(words);
 	});
 	it('says of the number of an objective whether the game files state it', async () => {
 		const { text } = await main(`/${locale}/guide/quests/5`);
@@ -98,7 +101,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		for (const words of [r.howToUse, r.inspect, r.inspectOpen, m.systems.template, said(33)]) expect(text).toContain(words);
 		const [sure, open] = [32, 31].map((label) => lines.filter((l) => l.startsWith(said(label))));
 		expect(sure).toEqual([said(32)]);
-		expect(open).toEqual([`${said(31)} ${state.candidate}${m.systems.space}${reason.use_only_stated_in_a_text}`]);
+		expect(open).toEqual([`${said(31)} ${m.about.perhaps}`]);
+		expect(text).toContain(`${state.candidate}${m.systems.space}${reason.use_only_stated_in_a_text}`);
 		expect((await main(`/${locale}/items/2`)).text).not.toContain(r.howToUse);
 	});
 	describe('the limit of an item', () => {
@@ -123,11 +127,13 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		it('is one sentence where the program says what it is, and is not called checked', async () => {
 			const read = (over = {}): CheckedLimit[] => [{ state: 'confirmed_source', reasons: [], meaning: 'holding_limit', seen: [], ...over }];
 			const text = await say(read());
+			expect(text).toContain(m.screen.limit.holding_limit(50));
+			// Where that is from stands at the end.
 			expect(text).toContain(t.limitRead.holding_limit(50));
-			expect(t.limitRead.holding_limit(50)).toContain(locale === 'en' ? 'read from the game client' : 'ゲームクライアントから読み取り');
+			expect(t.limitRead.holding_limit(50)).toContain(locale === 'en' ? 'read from how the game works' : 'ゲームの仕組みから読み取り');
 			for (const words of [files, t.limitOpen, t.limitPartly]) expect(text).not.toContain(words);
-			expect(await say(read({ meaning: 'one_stack' }))).toContain(t.limitRead.one_stack(50));
-			expect(await say(read({ partly: true }))).toContain(`${files} ${t.limitRead.holding_limit(50)}${m.systems.space}${t.limitPartly}`);
+			for (const words of [t.limitRead.one_stack(50), m.screen.limit.one_stack(50)]) expect(await say(read({ meaning: 'one_stack' }))).toContain(words);
+			expect(await say(read({ partly: true }))).toContain(`${files} ${m.screen.limit.holding_limit(50)}${m.systems.space}${t.limitPartly}`);
 			const differs = await say([{ state: 'conflict', reasons: ['observed_meaning_differs'], meaning: null, seen: [seen('one_stack', 50)] }]);
 			expect(differs).toContain(t.limitDiffers.client);
 			expect(differs).not.toContain(t.limitDiffers.observed_meaning_differs);
@@ -169,7 +175,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { text, lines } = await main(`/${locale}/items/2`);
 		for (const mark of Object.values(r.tradeMark)) expect(text).not.toContain(mark);
 		expect(text).toContain(r.trade);
-		expect(line(lines, r.purchase)).toContain(reason.no_condition_field_in_purchase_options);
+		expect(text).toContain(reason.no_condition_field_in_purchase_options);
 		expect(text).not.toContain(m.questMap.notInRelease('').slice(0, 12));
 	});
 	it('a guild names its states without the one that holds now', async () => {

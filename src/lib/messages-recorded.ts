@@ -17,21 +17,21 @@ export const recordedEn = {
 	tradeMark: { tradable: '“tradable”', not_tradable: '“not tradable”' },
 	/** Of an item for which nothing says what the program does with the tag. */
 	tradeOpen: 'What can be traded, and how, is not confirmed.',
-	giftMenu: { offered: `the menu for gifts offers it (${statesEn.program})`, notOffered: `the menu for gifts does not offer it (${statesEn.program})` },
+	giftMenu: { offered: `the menu for gifts offers it`, notOffered: `the menu for gifts does not offer it` },
 	/** Where that is said: what stays open. */
-	saleOpen: 'Whether it can be sold, and what the server allows, is not confirmed.',
+	saleOpen: 'Whether it can be sold, and what the game allows in the end, is not confirmed.',
 	/** What the menu for selling does with an item. `after`: something has to be unlocked first. */
 	sellMenu: {
-		listed: `The menu for selling lists it (${statesEn.program}).`,
-		notListed: `The menu for selling does not list it (${statesEn.program}).`,
-		after: { materials: `The menu for selling lists it once selling materials is unlocked (${statesEn.program}).`, clothes: `The menu for selling lists it once selling clothes is unlocked (${statesEn.program}).`, other: `The menu for selling lists it once something is unlocked (${statesEn.program}).` },
+		listed: `The menu for selling lists it.`,
+		notListed: `The menu for selling does not list it.`,
+		after: { materials: `The menu for selling lists it once selling materials is unlocked.`, clothes: `The menu for selling lists it once selling clothes is unlocked.`, other: `The menu for selling lists it once something is unlocked.` },
 		by: 'Unlocked by',
 		differs: 'The settings of this item in the game files differ. Which one an item in the bag has is not confirmed.',
-		open: 'Being in this menu is not a price. What the server allows is not confirmed.'
+		open: 'Being in this menu is not a price. What the game allows in the end is not confirmed.'
 	},
-	saleServerOpen: 'What the server allows is not confirmed.',
+	saleServerOpen: 'What the game allows in the end is not confirmed.',
 	limits: { house: 'How many things there can be in a home', waystation: 'How many things there can be in a waystation' },
-	limitsNote: `The numbers that the game shows (${statesEn.program}). Each holds from its level until the next one. Whether the server refuses more is not confirmed.`,
+	limitsNote: `The numbers that the game shows (${statesEn.program}). Each holds from its level until the next one. Whether the game refuses more is not confirmed.`,
 	limitsCounted: 'Counted are only things that meet this',
 	limitFor: 'For',
 	limitFrom: (level: number, n: number) => `from level ${level}: ${n}`,
@@ -100,19 +100,19 @@ export const recordedJa: typeof recordedEn = {
 	trade: '取引',
 	tradeMark: { tradable: '「取引できる」', not_tradable: '「取引できない」' },
 	tradeOpen: '何をどのように取引できるかは未確認です。',
-	giftMenu: { offered: `ギフトの選択画面に表示されます(${statesJa.program})`, notOffered: `ギフトの選択画面に表示されません(${statesJa.program})` },
-	saleOpen: '売却できるかどうかと、サーバーが何を許可するかは未確認です。',
+	giftMenu: { offered: `ギフトの選択画面に表示されます`, notOffered: `ギフトの選択画面に表示されません` },
+	saleOpen: '売却できるかどうかと、ゲームが実際に何を許可するかは未確認です。',
 	sellMenu: {
-		listed: `売却のメニューに表示されます(${statesJa.program})。`,
-		notListed: `売却のメニューに表示されません(${statesJa.program})。`,
-		after: { materials: `素材の売却が解放された後に、売却のメニューに表示されます(${statesJa.program})。`, clothes: `衣装の売却が解放された後に、売却のメニューに表示されます(${statesJa.program})。`, other: `何かが解放された後に、売却のメニューに表示されます(${statesJa.program})。` },
+		listed: `売却のメニューに表示されます。`,
+		notListed: `売却のメニューに表示されません。`,
+		after: { materials: `素材の売却が解放された後に、売却のメニューに表示されます。`, clothes: `衣装の売却が解放された後に、売却のメニューに表示されます。`, other: `何かが解放された後に、売却のメニューに表示されます。` },
 		by: '解放に必要なもの',
 		differs: 'このアイテムの設定は、ゲームデータの中で一致していません。手持ちのアイテムがどの設定かは未確認です。',
-		open: 'メニューに表示されることは、価格を示すものではありません。サーバーが何を許可するかは未確認です。'
+		open: 'メニューに表示されることは、価格を示すものではありません。ゲームが実際に何を許可するかは未確認です。'
 	},
-	saleServerOpen: 'サーバーが何を許可するかは未確認です。',
+	saleServerOpen: 'ゲームが実際に何を許可するかは未確認です。',
 	limits: { house: '家に置けるものの数', waystation: 'ウェイステーションに置けるものの数' },
-	limitsNote: `ゲームが表示する数です(${statesJa.program})。それぞれ、記載のレベルから次に増えるレベルの前まで有効です。サーバーがそれより多い数を断るかどうかは未確認です。`,
+	limitsNote: `ゲームが表示する数です(${statesJa.program})。それぞれ、記載のレベルから次に増えるレベルの前まで有効です。ゲームがそれより多い数を実際に断るかどうかは未確認です。`,
 	limitsCounted: '数えられるのは、次の条件に合うものだけです',
 	limitFor: '対象',
 	limitFrom: (level, n) => `レベル${level}から: ${n}`,
