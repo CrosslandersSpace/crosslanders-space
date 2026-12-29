@@ -158,7 +158,7 @@ describe('a kept page', () => {
 			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing']],
 			['/en/guide/start', ['place=x', 'part=x', 'show=lists', 'ask=wilds']],
 			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
-			['/en/community/questions', ['show=topics', 'topic=moving']]
+			['/en/community/questions', ['show=topics', 'topic=moving', 'about=quest:81']]
 		] as const) {
 			await ask(path, { pages });
 			expect((await ask(path, { pages })).made).toBe(0);

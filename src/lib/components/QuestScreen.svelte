@@ -29,6 +29,7 @@
 	import ObjectiveValues from './ObjectiveValues.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import QuestConnections from './QuestConnections.svelte';
+	import QuestionsAbout from './QuestionsAbout.svelte';
 	import QuestSpeakers from './QuestSpeakers.svelte';
 	import QuestWords from './QuestWords.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
@@ -133,6 +134,7 @@
 			{:else if o.matches}<p class="unknown">{m.noMatches}</p>{/if}
 		</section>
 	{/each}
+	<QuestionsAbout about={refOf(entity)} {page} />
 {/snippet}
 {#snippet get()}
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
@@ -208,6 +210,7 @@
 	<QuestSpeakers speakers={entity.speakers ?? []} {page} />
 	<InferredAnswers facts={entity.inferredFromGame} {page} />
 	{@render mine()}
+	{#if entity.objectives.length === 0}<QuestionsAbout about={refOf(entity)} {page} />{/if}
 	{#if noneInFiles}<Aside words={m.questMap.noneInFiles(noneInFiles)} />{/if}
 	{#if noField}<Aside words={m.questMap.notInRelease(noField)} />{/if}
 {/snippet}

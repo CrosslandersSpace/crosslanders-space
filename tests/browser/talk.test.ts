@@ -163,6 +163,29 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.close();
 	});
 
+	it('a quest brings the questions about it only when its part is in sight, and leads there and back', { timeout: PATIENCE }, async () => {
+		for (const [width, height] of [[1366, 650], [390, 760]] as const) {
+			const tab = await visit('/en/guide/quests/81', width, height);
+			const PART = '[data-questions-about]';
+			await tab.run(`document.querySelector('${PART}').scrollIntoView({ block: 'nearest' })`);
+			await tab.until(shown(`${PART} [data-titles] a`));
+			// It came by itself, after the page, and once.
+			expect(tab.sent.filter((r) => r.url.includes('about=quest:81'))).toHaveLength(1);
+			await press(tab, `${PART} a[href*="about="]`);
+			await now(tab, '/en/community/questions?about=quest:81');
+			expect(await tab.run<string>(`document.querySelector('.says').textContent`)).toContain('Quest Hint');
+			await press(tab, '#found a[href*="ask="]');
+			await tab.until(`location.search.includes('ask=')`);
+			expect(await tab.run<string>(`document.querySelector('.says').textContent`)).toContain(m.talk.questions.ours);
+			await tab.run('history.back()');
+			await now(tab, '/en/community/questions?about=quest:81');
+			await press(tab, '[data-back]');
+			await now(tab, '/en/guide/quests/81');
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		}
+	});
+
 	it('when the next step does not come, the link is an ordinary one', { timeout: PATIENCE }, async () => {
 		const tab = await visit(WORLD);
 		await tab.run(`window.fetch = () => Promise.reject(new TypeError('gone')); window.same = true`);
@@ -231,7 +254,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		const steps = ['?ask=crosslands', '?show=ways', '?show=more', '?show=people'].map((q) => WORLD + q);
 		for (const q of ['ask=friendship', 'ask=renewal', 'ask=stuck', 'show=lists']) steps.push(`/en/guide/start?${q}`);
 		steps.push('/en/guide/quests/81', '/en/guide/tasks/4', '/en/dialogue/4', '/en/dialogue/4?q=pebbles');
-		for (const path of ['/en#world', '/en#start', '/en#questions', WORLD, '/en/guide/start', '/en/community/questions', '/en/community/questions?show=topics', ...steps]) {
+		for (const path of ['/en#world', '/en#start', '/en#questions', WORLD, '/en/guide/start', '/en/community/questions', '/en/community/questions?show=topics', '/en/community/questions?about=quest:81', '/en/community/questions?about=item:999', ...steps]) {
 			await tab.open('about:blank');
 			await tab.open(site.origin + path);
 			await tab.until(`document.documentElement.dataset.steps !== undefined`);

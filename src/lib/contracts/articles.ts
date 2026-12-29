@@ -104,13 +104,22 @@ export type QuestionArticle = Content & {
 	topic: QuestionTopic;
 	/** Where a reader can look the answer up in the game's own data. At least one. */
 	sources: EntityRef[];
+	/** What the question is about, for the screens of these things and for the search by their names: at most `MOST_ABOUT`. A source is not always one of them. */
+	about?: EntityRef[];
 };
+export const MOST_ABOUT = 5;
 export type Article = GuideArticle | WorldArticle | QuestionArticle;
 
 export const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const ENTITY_ID = /^[1-9][0-9]{0,15}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 const isRef = (ref: EntityRef) => ENTITY_TYPES.includes(ref.type) && ENTITY_ID.test(ref.id);
+/** As it stands in an address. null: it cannot be one. */
+export function readRef(text: string): EntityRef | null {
+	const [type, id, ...rest] = text.split(':');
+	const ref = { type, id } as EntityRef;
+	return rest.length === 0 && id !== undefined && isRef(ref) ? ref : null;
+}
 
 /** What is wrong with an article, in codes. One with a problem is not shown at all. */
 export function problemsOf(article: Article): string[] {
@@ -127,6 +136,8 @@ export function problemsOf(article: Article): string[] {
 	if (article.view === 'C01') {
 		if (!article.sources?.length) problems.add('no_source');
 		else if (!article.sources.every(isRef)) problems.add('invalid_source');
+		const about = article.about ?? [];
+		if (about.length > MOST_ABOUT || !about.every(isRef) || new Set(about.map((r) => `${r.type}:${r.id}`)).size < about.length) problems.add('invalid_about');
 	}
 	const steps = article.view === 'G14' ? article.steps : [];
 	const used = article.sections.flatMap((s) => (s.step === undefined ? [] : [s.step]));

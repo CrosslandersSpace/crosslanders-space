@@ -135,6 +135,7 @@ export const sampleArticles: Article[] = [
 		topic: 'people',
 		revision: 2,
 		sources: [quest('81'), quest('999')],
+		about: [quest('81'), { type: 'item', id: '1' }],
 		summary: { id: 'sample-question-answer', kind: 'text', confirmed: true, rests: [] },
 		sections: [],
 		words: [

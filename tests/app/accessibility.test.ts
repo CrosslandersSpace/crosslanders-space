@@ -144,6 +144,8 @@ const ADDRESSES = [
 			'/guide/world?ask=crosslands',
 			...['ways', 'people', 'spirits', 'more'].map((show) => `/guide/world?show=${show}`),
 			'/guide/start?show=lists',
+			'/community/questions?about=quest:81',
+			'/community/questions?about=landmark:999',
 			...['topics', 'players'].map((show) => `/community/questions?show=${show}`),
 			'/community/questions?topic=moving',
 			'/community/questions?q=nothing-has-this-name',

@@ -45,7 +45,7 @@ const CHOICES: Partial<Record<ViewId, string[]>> = {
 	// The step says how much of the story is told.
 	G14: ['article', 'step', 'story', 'part', 'ask', 'show'],
 	I01V: [],
-	C01: ['ask', 'topic', 'show']
+	C01: ['ask', 'topic', 'show', 'about']
 };
 
 /** The views that show articles. A page of another one that reads any is not kept, unless they are part of the build. */

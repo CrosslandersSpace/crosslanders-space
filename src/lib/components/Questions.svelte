@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { LOCALE_NAMES } from '../contracts/locales.ts';
+	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 	import { searchKey } from '../contracts/search-key.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
@@ -22,7 +22,7 @@
 	const wordsOf = (q: ShownQuestion) =>
 		searchKey([q.title, ...[q.summary, ...(q.sections ?? []).flatMap((s) => s.blocks)].flatMap((b) => (b.kind === 'text' ? b.parts.map((p) => (typeof p === 'string' ? p : p.target.state === 'resolved' ? (page.nameOf(p.target.ref) ?? '') : '')) : []))].join(''));
 
-	type Step = { pieces: Piece[]; choices: Choice[]; /** The topics, and not what was found. */ asks?: boolean; back: string; doubts?: string[]; asked?: ShownQuestion };
+	type Step = { pieces: Piece[]; choices: Choice[]; /** The topics, and not what was found. */ asks?: boolean; back: string; /** The name of the thing that the way back leads to. */ toThing?: string; heading?: { words: string; lang?: Locale | undefined }; doubts?: string[]; asked?: ShownQuestion };
 	const step = $derived.by((): Step => {
 		const { ask, topic, show, text } = content.place;
 		const all = content.topics.flatMap((t) => t.questions);
@@ -40,19 +40,32 @@
 				asks: true,
 				back: here,
 				asked,
+				heading: { words: m.questions.ours },
 				doubts: asked.translation === 'outdated' || asked.translation === 'missing' ? [page.m.articles.translation[asked.translation](LOCALE_NAMES[asked.lang])] : []
 			};
 		if (topic) return { pieces: say(open ? m.questions.topicHi(own.topic[topic]) : own.none, language), choices, asks: true, back: here };
 		if (show === 'players') return { pieces: say(m.questions.playersHi, language), choices, asks: true, back: here };
+		if (content.at) {
+			const thing = content.at.state === 'resolved' ? content.at.ref : null;
+			const word = thing && page.wordOf(thing);
+			const path = thing && page.pathOf(thing);
+			const found = all.filter((q) => content.about.includes(q.id));
+			return {
+				pieces: [...(thing?.type === 'quest' ? say(m.questions.hintFirst, language) : []), ...say(found.length > 0 ? m.questions.aboutFound(found.length) : m.questions.aboutNone, language)],
+				choices: [...found.map(toQuestion), { href: here, words: m.questions.more }],
+				back: path ?? here,
+				...(word && { heading: { words: word.text, lang: word.ours ? undefined : (word.fallback ?? page.locale) }, ...(path && { toThing: word.text }) })
+			};
+		}
 		if (text) {
 			const parts = text.split(/\s+/u).map(searchKey).filter((p) => p !== '');
-			const found = all.filter((q) => parts.length > 0 && parts.every((p) => wordsOf(q).includes(p)));
+			const found = all.filter((q) => content.about.includes(q.id) || (parts.length > 0 && parts.every((p) => wordsOf(q).includes(p))));
 			return { pieces: say(found.length > 0 ? m.questions.found(found.length) : m.questions.nothing, language), choices: [...found.map(toQuestion), { href: here, words: m.questions.more }], back: here };
 		}
 		const hi = TALK.questions.hi[language];
 		return { pieces: say(all.length > 0 ? hi : `${hi} ${own.none}`, language), choices, asks: true, back: `/${page.locale}#island` };
 	});
-	const back = $derived({ href: step.back, words: step.back.endsWith('#island') ? m.plaza : m.back });
+	const back = $derived({ href: step.back, words: step.toThing ?? (step.back.endsWith('#island') ? m.plaza : m.back) });
 </script>
 
 {#snippet sources()}
@@ -63,8 +76,8 @@
 {/snippet}
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
-	<Talk who={TALK.questions.who[language]} pieces={step.pieces} doubts={[...(content.sample ? [page.m.articles.sample] : []), ...(step.doubts ?? [])]} about={sources} {page}>
-		<TalkChoices id={content.place.text ? 'found' : undefined} label={m.choices} list={step.asks ? listOf('questions') : undefined} choices={step.choices} />
+	<Talk who={TALK.questions.who[language]} heading={step.heading ?? null} pieces={step.pieces} doubts={[...(content.sample ? [page.m.articles.sample] : []), ...(step.doubts ?? [])]} about={sources} {page}>
+		<TalkChoices id={content.place.text || content.at ? 'found' : undefined} label={m.choices} list={step.asks ? listOf('questions') : undefined} choices={step.choices} />
 		{#if content.topics.length > 0}
 			<form action="{here}#found" role="search" aria-label={m.questions.search}>
 				<label class="raw" for="ask-for">{m.questions.search}</label>
