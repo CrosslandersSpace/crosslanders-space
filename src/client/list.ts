@@ -53,7 +53,7 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 			place.replaceChildren(...lines.map((line) => element('li', {}, line)));
 			place.hidden = answers.length === 0;
 		}
-	});
+	}, root);
 
 	const form = find<HTMLFormElement>(root, 'form');
 	const what = find<HTMLSelectElement>(root, 'what');
@@ -80,7 +80,7 @@ export function connectList(root: HTMLDetailsElement, own: Own) {
 		describe(records());
 		openRows();
 		tell();
-	});
+	}, root);
 
 	let back: Step[] = [];
 	form.addEventListener('submit', async (event) => {

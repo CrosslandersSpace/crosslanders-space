@@ -166,6 +166,16 @@ it('gives a field that it does not know a fact of its own', async () => {
 	const facts = itemFacts({ ...item, somethingNew: [1] } as Shown, page);
 	expect(factOf(facts, 'other')!.long).toEqual({ somethingNew: [1] });
 });
+it('puts no price on a tile where no shop is known to sell anything of the kind', () => {
+	const copy = structuredClone(sample);
+	const thing = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+	const price = (more: object) => {
+		thing.kind = 'furniture';
+		thing.acquisition = [{ method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' }, costs: [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: 37 } }], anyShop: true, ...more }];
+		return tilesOf(tileRowsIn(copy.entities, copy)).of.get('2')!.price?.costs[0]?.amount ?? null;
+	};
+	expect([price({}), price({ noShopOfKind: true })]).toEqual([37, null]);
+});
 it('says no price that no shop is known to ask, of a thing for a quest or of a kind that no shop is known to sell, and keeps it in the tab with its doubt', async () => {
 	const m = MESSAGES.en;
 	const see = async (kind: WebItem['kind'], shops: number, noShopOfKind?: true) => {

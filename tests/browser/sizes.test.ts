@@ -110,6 +110,24 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		expect(near[0]! / near[1]!).toBeGreaterThan(0.7);
 	});
 
+	it('gives a ceiling its light on the side that is seen, and a thing that hangs the usual one', { timeout: PATIENCE }, async () => {
+		const redOf = async (box: Box) => {
+			const tab = await visit({ box, held: 'ceiling' });
+			await open(tab);
+			const picture = await look(tab);
+			const [least, most] = box;
+			// The middle of its lower side.
+			const [x, y] = eye(picture, [(least[0] + most[0]) / 2, (least[1] + most[1]) / 2, (least[2] + most[2]) / 2], Math.hypot(...most.map((n, i) => n - least[i]!)) / 2, START_BELOW)((least[0] + most[0]) / 2, least[1], (least[2] + most[2]) / 2);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			return rgb(picture, Math.round(x), Math.round(y))[0];
+		};
+		const flat = await redOf([[-1, -0.1, -1], [1, 0, 1]]);
+		const thick = await redOf([[-0.5, -1, -0.5], [0.5, 0, 0.5]]);
+		expect(thick).toBeGreaterThan(20);
+		expect(flat).toBeGreaterThan(thick * 1.3);
+	});
+
 	it.each<[Surface, Box]>([['ground', [[-0.1, 0, -0.1], [0.1, 0.2, 0.1]]], ['wall', [[-0.1, -0.1, 0], [0.1, 0.1, 0.2]]], ['ceiling', [[-0.1, -0.2, -0.1], [0.1, 0, 0.1]]]])('draws the cells where they were calculated: %s', { timeout: PATIENCE }, async (held, box) => {
 		const cells = { width: 2, depth: 1, height: 2 };
 		const tab = await visit({ box, held, cells });

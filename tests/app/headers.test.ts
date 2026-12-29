@@ -25,9 +25,11 @@ describe('the headers of every page', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				['I01V', 'I02V', 'I04V', 'G01', 'G14', 'C01'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'I03V' ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
+				['I01V', 'I02V', 'I04V', 'G01', 'G05', 'G14', 'C01'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'I03V' ? ["script-src 'self'", "connect-src 'self'"] : id === 'G07' ? ["script-src 'self'"] : []
 			);
-		for (const other of ['start', 'search', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
+		// What it finds comes without a new page, and can be an item with its model.
+		expect(rules('search')).toEqual(["script-src 'self'", "connect-src 'self' blob:"]);
+		for (const other of ['start', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});
 
 	it('let the front page fetch its scene, from this site only', () => {

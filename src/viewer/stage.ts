@@ -2,16 +2,16 @@ import { Bone, Box3, Color, Group, Mesh, MeshStandardMaterial, type Object3D, Pe
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
-import { backOf, besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
+import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
 import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
-import { MOVING, openLight, RESTING } from './light.ts';
+import { MOVING, openLight, RESTING, SUN } from './light.ts';
 import { openMarks } from './marks.ts';
 
-/** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. */
-export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null };
+/** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. `below`: it is on a ceiling. */
+export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null; below: boolean };
 /** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. */
 export type Room = { dark: boolean; on: boolean; calm: boolean };
 /** Between two pictures of a flame, in milliseconds. */
@@ -62,7 +62,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	const marks = openMarks();
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
-	let arrangement: Arrangement = { held: null, cells: null, beside: null };
+	let arrangement: Arrangement = { held: null, cells: null, beside: null, below: false };
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
 	const pose = (path: string) => kept(poses, path, async () => (await new GLTFLoader().loadAsync(path)).scene);
@@ -84,6 +84,11 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			root.updateMatrixWorld(true);
 			return { root, skeleton: new Skeleton(bones) };
 		});
+	/** Of a flat thing on a ceiling the side that is seen has the light. The sun belongs to all drawings, so each one sets it. */
+	function setSun(): void {
+		const low = arrangement.below && !arrangement.beside && now !== null && now.lift < 0 && isFlat(boxed(bounds));
+		SUN.y = Math.abs(SUN.y) * (low ? -1 : 1);
+	}
 	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
@@ -118,6 +123,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			marks.draw(renderer, camera, wide);
 			if (room.dark) flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
+		setSun();
 		light.draw(camera, bounds, floorAt, MOVING);
 		over();
 		delete canvas.dataset.still;
@@ -129,6 +135,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			return;
 		}
 		later = window.setTimeout(() => {
+			setSun();
 			const steps = light.steps(camera, bounds, floorAt, RESTING);
 			const next = () => {
 				if (!steps.next().done) frame = requestAnimationFrame(next);

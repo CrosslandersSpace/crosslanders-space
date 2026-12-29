@@ -153,7 +153,7 @@ describe('the hint about gifts', () => {
 	});
 	it('is enough for the page not to say that nothing is known about gifts', async () => {
 		const m = messagesFor('en').messages;
-		const last = (root: Element) => textOf(elements(root, 'p').at(-1)!);
+		const last = (root: Element) => textOf(elements(root, 'p').find((p) => textOf(p).startsWith(m.nothingAbout('').split(':')[0]!))!);
 		expect(last(await open(at({ en: ' ' }, undefined, 22), 'en', 22))).toContain(m.gifts);
 		expect(last(await open(at({ en: 'Likes reeds.' }, undefined, 22), 'en', 22))).not.toContain(m.gifts);
 	});

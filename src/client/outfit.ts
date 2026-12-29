@@ -120,7 +120,7 @@ export function connectOutfit(place: HTMLElement, studio: Studio | null) {
 	});
 	find(place, 'share').addEventListener('click', async () => {
 		const field = address.querySelector('input')!;
-		field.value = `${location.origin}${location.pathname}${HASH}${place.dataset.look}`;
+		field.value = `${location.origin}${location.pathname}${location.search}${HASH}${place.dataset.look}`;
 		address.hidden = false;
 		field.select();
 		const copied = await navigator.clipboard?.writeText(field.value).then(
@@ -136,7 +136,7 @@ export function connectOutfit(place: HTMLElement, studio: Studio | null) {
 			model.newBoard(newKey(), m.keptAs, 'outfit', at)
 		);
 		if (!(await studio!.keep(board))) return;
-		history.replaceState(null, '', location.pathname);
+		history.replaceState(null, '', location.pathname + location.search);
 		read();
 	});
 

@@ -47,4 +47,6 @@ const BEHIND: Record<ViewId, PlaceId> = {
 	C02: 'questions',
 	C03: 'questions'
 };
+/** The reader's own boards. Without `for` the address leads to the outfits. */
+export const BOARDS = 'items/studio?for=boards';
 export const placeBehind = (view: ViewId | null, songs = false): PlaceId | 'home' => (songs ? 'songs' : view ? BEHIND[view] : 'home');

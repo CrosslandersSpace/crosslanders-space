@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Footprint, Placement, Surface } from '../../src/lib/contracts/systems.ts';
-import { backOf, besideAt, type Box, boxOf, hang, linesOf, placeOf, sameView, SEEN } from '../../src/lib/models/footprint.ts';
+import { backOf, besideAt, type Box, boxOf, hang, isFlat, linesOf, placeOf, sameView, SEEN } from '../../src/lib/models/footprint.ts';
 
 const cells = { width: 4, depth: 2, height: 3 };
 const lengthOf = ([a, b]: Box) => a.reduce((sum, n, i) => sum + Math.abs(n - b[i]!), 0);
@@ -86,6 +86,9 @@ describe('the view that compares sizes', () => {
 		expect(ceiling.middle).toEqual([0, 1 + 0.002, 0.2]);
 		for (const [{ size }, wide, long] of [[wall, 1, 2], [ceiling, 1, 0.2]] as const) expect(size[0] > wide && size[1] > long).toBe(true);
 		expect([backOf('ground', box), backOf(null, box)]).toEqual([null, null]);
+	});
+	it('knows a ceiling from a thing that hangs', () => {
+		expect([isFlat([[-4, 0, -4], [4, 0.49, 4]]), isFlat([[-0.3, -0.23, -0.3], [0.3, 0, 0.3]]), isFlat([[-1, 0, -0.1], [1, 0.08, 0.1]])]).toEqual([true, false, true]);
 	});
 	it('hangs things so that they do not touch the ground', () => {
 		expect([hang('ground', -0.2), hang(null, 0), hang('wall', -0.5), hang('wall', -2), hang('ceiling', -1), hang('ceiling', -4.7)]).toEqual([0, 0, 1.4, 2, 2.6, 4.7]);

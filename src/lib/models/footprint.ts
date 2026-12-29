@@ -84,6 +84,8 @@ export function backOf(held: Surface | null, [least, most]: Box): { middle: Poin
 	if (held === 'wall') return { middle: [middle[0], middle[1], least[2] - 0.002], size: [size[0] + more, size[1] + more] };
 	return { middle: [middle[0], most[1] + 0.002, middle[2]], size: [size[0] + more, size[2] + more] };
 }
+/** A ceiling, or something as flat: its colour is chosen by the lower side, which would always lie in the shade. */
+export const isFlat = ([least, most]: Box): boolean => most[1] - least[1] < 0.1 * Math.max(most[0] - least[0], most[2] - least[2]);
 /** Where the figure stands: from the start as far away as the thing, on its left. `half`: of the figure. */
 export function besideAt([least, most]: Box, turn: number, half = 0.55, gap = 0.2): [x: number, z: number] {
 	const angle = (turn * Math.PI) / 180;
