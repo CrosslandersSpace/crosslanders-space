@@ -75,11 +75,11 @@
 		align-items: center;
 		gap: 0.75rem;
 		width: min(54rem, 100% - 1.5rem);
-		/* Who speaks stays in sight, down to the feet. */
+		/* Who speaks stays in sight, down to the feet; with more to show, at least the face. */
 		max-height: min(42%, 100% - var(--place-top) - 2.5rem);
 	}
 	.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
-		max-height: min(54%, 100% - var(--place-top) - 2.5rem);
+		max-height: min(48%, 100% - var(--place-top) - 2.5rem);
 	}
 	.bubble {
 		position: relative;
@@ -261,7 +261,7 @@
 			justify-items: center;
 			align-items: stretch;
 			width: min(66rem, 100% - 1.5rem);
-			max-height: min(46%, 100% - var(--place-top) - 2.5rem);
+			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
 		}
 		.talk.full > :global(:not(.bubble, .below)) {
 			grid-column: 1 / -1;
@@ -294,7 +294,7 @@
 			max-height: min(48%, 100% - var(--place-top) - 2.5rem);
 		}
 		.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
-			max-height: min(64%, 100% - var(--place-top) - 2.5rem);
+			max-height: min(52%, 100% - var(--place-top) - 2.5rem);
 		}
 		.bubble {
 			min-height: 5.5rem;
