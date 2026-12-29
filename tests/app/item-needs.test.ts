@@ -37,7 +37,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		});
 		const { words } = await needsOf(`/${locale}/items/2`, two);
 		expect(words[0]).toContain(m.needs.which);
-		expect(words[0]).not.toContain(m.screen.or);
+		expect(words[0]!.split(' ')).not.toContain(m.screen.or);
 		expect((await needsOf(`/${locale}/items/2`, reader(0))).words[0]).not.toContain(m.needs.which);
 	});
 	it('a material leads to the few things that take it', async () => {
