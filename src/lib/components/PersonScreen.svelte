@@ -100,7 +100,7 @@
 	{/if}
 {/snippet}
 
-<svelte:head><script type="module" src={screen}></script><script type="module" src={finder}></script></svelte:head>
+<svelte:head><script type="module" src={screen}></script>{#if many}<script type="module" src={finder}></script>{/if}</svelte:head>
 <GameScreen form="menu" chosen wide {back} away={from !== null}>
 	<!-- Read first: who it is. -->
 	<GamePane name="thing" key={entity.id} label={p.look}>
