@@ -277,8 +277,8 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const shown: Shown = { id: '2', name: 'Plant', dyes: {}, person: null, models: forms.map((form, i) => ({ path: `/invented/plant-${i}`, bytes: 1, places: [], skin: null, pattern: [], box: made[i]!.box, differs: [], withHat: null, covers: [], form })) };
 		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(made.map(({ bytes }, i) => [`/invented/plant-${i}`, Buffer.from(bytes).toString('base64')])) };
 		const row = forms.map((_, i) => `<label><input type="radio" name="look" value="${i}"${i === 1 ? ' checked' : ''}>${i}</label>`).join('');
-		// It stands there before the script that connects it, and has the place that the page gives such a row.
-		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: `${answering(answers)};new MutationObserver((_, watch) => { const e = document.querySelector('[data-look-of]'); if (e) { watch.disconnect(); e.insertAdjacentHTML('afterbegin', ${JSON.stringify(`<fieldset data-looks>${row}</fieldset>`)}); e.classList.add('many'); for (const own of e.querySelectorAll('fieldset, label')) own.classList.add([...e.classList].find((c) => c.startsWith('svelte-'))); } }).observe(document, { childList: true, subtree: true })` }));
+		// It stands there before the script that connects it, and where the component puts its own.
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: `${answering(answers)};new MutationObserver((_, watch) => { const e = document.querySelector('[data-look-of]'); if (e) { watch.disconnect(); e.insertAdjacentHTML('afterbegin', ${JSON.stringify(`<fieldset data-looks>${row}</fieldset>`)}); e.firstChild.className = [...e.classList].find((c) => /^svelte-/.test(c)); e.classList.add('many'); } }).observe(document, { childList: true, subtree: true })` }));
 		await show(tab);
 		const form = `document.querySelector('[data-place=form]')`;
 		await tab.until(`${form}?.value === '1'`);
