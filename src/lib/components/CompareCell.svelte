@@ -23,7 +23,7 @@
 {:else if 'price' in cell}<TileFoot tile={{ ...tile!, rarity: [] }} {small} all {page} />{#if cell.price?.others}<small>{m.screen.andOthers}</small>{/if}
 {:else if 'ways' in cell}
 	{#each cell.ways as { key, title, pieces, words, mark } (key)}<span class="way"><WaySign of={key} words={title} />{#if words}<span>{words}</span>{:else}<Pieces {pieces} {small} {more} {page} />{/if}{@render doubt(mark)}</span>{/each}
-{:else}{#each cell.pieces as p, i (i)}{#if p.kind === 'cells'}<span class="size">{m.compare.size(p.depth, p.width)} <small>{m.compare.high(p.height)}</small></span>{/if}{/each}<Pieces pieces={cell.pieces.filter((p) => p.kind !== 'cells')} {small} {more} {page} />{@render doubt(cell.mark)}{/if}
+{:else}{#each cell.pieces as p, i (i)}{#if p.kind === 'cells'}<span class="room">{m.compare.size(p.depth, p.width)} <small>{m.compare.high(p.height)}</small></span>{/if}{/each}<Pieces pieces={cell.pieces.filter((p) => p.kind !== 'cells')} {small} {more} {page} />{@render doubt(cell.mark)}{/if}
 
 <style>
 	.way {
@@ -38,7 +38,7 @@
 	.way :global(.giver small) {
 		display: none;
 	}
-	.size {
+	.room {
 		white-space: nowrap;
 	}
 	small {
