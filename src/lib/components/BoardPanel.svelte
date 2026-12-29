@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scriptLang } from '../messages-records.ts';
 	import { MAX_NAME } from '../boards/model.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { BOARDS } from '../waystation/places.ts';
@@ -9,7 +10,7 @@
 	const t = $derived(page.m.boards);
 </script>
 
-<details class="card records" data-boards="panel" data-id={id}>
+<details lang={scriptLang(page.locale)} class="card records" data-boards="panel" data-id={id}>
 	<summary>{t.panel.title}<span data-part="summary"></span></summary>
 	<p data-when="off">{t.off}</p>
 	<ul class="results" data-when="on" data-part="boards" aria-label={t.panel.title} hidden></ul>

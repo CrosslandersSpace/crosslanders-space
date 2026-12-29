@@ -27,10 +27,11 @@ const PLAZA_WORDS = [
 
 describe('the words of the interface', () => {
 	it('are counted for each language', () => {
-		const wanted = ALL.filter((p) => !isOpen(p)).length;
 		const counts = Object.fromEntries(OTHERS.map((l) => [l, [placesOf(INTERFACE[l] ?? {}).length, PLAZA_WORDS.filter((w) => !isMarked(said(w, l))).length]]));
-		console.log(`All words: ${ALL.length}, to translate now: ${wanted}, on the plaza: ${PLAZA_WORDS.length}. Translated: ${Object.entries(counts).map(([l, [words, plaza]]) => `${l} ${words} + ${plaza}`).join(', ')}`);
+		console.log(`All words: ${ALL.length}, on the plaza: ${PLAZA_WORDS.length}. Translated: ${Object.entries(counts).map(([l, [words, plaza]]) => `${l} ${words} + ${plaza}`).join(', ')}`);
 		for (const l of BEGUN) expect(counts[l], l).toEqual([expect.any(Number), PLAZA_WORDS.length]);
+		// What one language has, all have: a word of an open part too.
+		for (const l of BEGUN) expect(placesOf(INTERFACE[l]!).sort(), l).toEqual(placesOf(INTERFACE.de!).sort());
 		for (const l of BEGUN) expect(ALL.filter((p) => at(INTERFACE[l]!, p) === undefined && !isOpen(p)), l).toEqual([]);
 	});
 
@@ -44,11 +45,11 @@ describe('the words of the interface', () => {
 			expect(typeof own, place).toBe(typeof english);
 			if (typeof english === 'string') expect((own as string).match(/\{\w+\}/g), place).toEqual(english.match(/\{\w+\}/g));
 			// A word that is there and says nothing would be worse than an English one. Between two words there can be only a sign.
-			if (typeof own === 'string') expect(own.trim(), place).not.toBe('');
+			if (typeof own === 'string' && english !== '' && english !== ' ') expect(own.trim(), place).not.toBe('');
 			// Only what is written for one language alone may leave something out, such as whether there is one or there are several.
 			if (typeof own === 'function') expect(own.length, place).toBeLessThanOrEqual((english as () => void).length);
 			// Signs of the program and spaces at the ends.
-			if (typeof own === 'string' && !/^[\s,]|[\s,]$/.test(english as string)) expect(own, place).toBe(own.trim());
+			if (typeof own === 'string' && !/^[\s,]|[\s,]$|^$/.test(english as string)) expect(own, place).toBe(own.trim());
 		}
 	});
 

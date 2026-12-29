@@ -19,9 +19,12 @@ export const OPEN = [
 	'rights', 'aboutSite', 'footer.rights', 'footer.aboutText',
 	// The articles themselves are in Japanese and English.
 	'articles', 'stories', 'dialogue',
-	'boards', 'fashion', 'guidance', 'listed', 'periods', 'questMap', 'recorded', 'records', 'seen', 'systems'
+	// Partly said by scripts, which know Japanese and English only.
+	'boards', 'fashion', 'records',
+	// Of these every language has the words that most pages show, and the long notes are English.
+	'guidance', 'listed', 'periods', 'questMap', 'recorded', 'seen', 'systems'
 ] as const;
-type Open = (typeof OPEN)[number];
+type Open = (typeof OPEN)[number] | `${(typeof OPEN)[number]}.${string}`;
 
 /** An error at `missing` names the words that have to be translated or to be named in OPEN. */
 type Checked<All, Own, But> = [Exclude<Missing<All, Own>, But>] extends [never] ? Own : { missing: Exclude<Missing<All, Own>, But> };

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { AXES_OF, type RecordAxis, type RecordType } from '../records/model.ts';
@@ -14,7 +15,7 @@
 	const pathOf = (view: 'I02V' | 'G07') => `/${page.locale}/${viewById(view).path}/`;
 </script>
 
-<section class="records" data-records="overview" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} aria-labelledby="records">
+<section lang={scriptLang(page.locale)} class="records" data-records="overview" data-item={pathOf('I02V')} data-recipe={pathOf('G07')} aria-labelledby="records">
 	<h2 id="records">{r.own}</h2>
 	<p data-when="off">{r.off}</p>
 	<p data-when="on" data-part="kept" hidden></p>

@@ -43,6 +43,10 @@ body {
 	/* Long names and compound words wrap instead of widening the page. */
 	overflow-wrap: anywhere;
 }
+/* Its words are the longest: at a syllable, where the browser knows them. */
+body:lang(de) {
+	hyphens: auto;
+}
 /* Only on the public test site. */
 :root:has(.test-mark) {
 	--above: 1.5rem;

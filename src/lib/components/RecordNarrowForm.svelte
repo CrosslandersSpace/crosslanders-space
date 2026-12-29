@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scriptLang } from '../messages-records.ts';
 	import type { PageContext } from '../page-context.ts';
 
 	/** By what the reader has noted the list is narrowed. The list itself is `RecordNarrow`, whose script shows this too. */
@@ -8,7 +9,7 @@
 	const ANSWERS = ['yes', 'no'] as const;
 </script>
 
-<form class="search records" data-part="narrow" data-when="on" data-of="narrow" aria-labelledby="narrow-form" aria-describedby="narrow-note" autocomplete="off" hidden>
+<form lang={scriptLang(page.locale)} class="search records" data-part="narrow" data-when="on" data-of="narrow" aria-labelledby="narrow-form" aria-describedby="narrow-note" autocomplete="off" hidden>
 	<h2 id="narrow-form">{r.narrow.title}</h2>
 	{#each AXES as axis (axis)}
 		<label for="narrow-{axis}">{r.axes[axis]}</label>
