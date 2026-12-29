@@ -239,6 +239,12 @@
 		background: var(--chosen);
 	}
 	/* While a conversation goes on there is nothing but its lines. */
+	:global([data-screen][data-playing] .talk.full) {
+		grid-template-columns: 1fr;
+	}
+	:global([data-screen][data-playing] .talk.full .bubble::before) {
+		left: 50%;
+	}
 	:global([data-playing]) :global(:is(.below, [data-says] > h2)),
 	:global([data-playing]) form {
 		display: none;
