@@ -127,14 +127,29 @@
 			flex: none;
 			height: calc(50cqh - 3.25rem);
 		}
-		/* A model comes by itself, and who wears it is chosen with the other rare things. The size stands there while the cells do. */
+		/* A model comes by itself, and who wears it is chosen with the other rare things. */
 		.look .model [data-part='close'],
-		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar, [data-part='size']) {
+		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar) {
 			display: none;
 		}
 		[data-dyeing] .look,
 		.look:has(.rest[open]) {
 			overflow: hidden auto;
+		}
+		/* Over the picture while there is one: nothing below it moves when it comes and goes. */
+		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status'] {
+			position: absolute;
+			z-index: 1;
+			inset: 0.5rem 0 auto;
+			width: fit-content;
+			margin: 0 auto;
+			padding: 0 0.9rem;
+			border-radius: 1.2rem;
+			background: var(--paper);
+			pointer-events: none;
+		}
+		.look .model:has([data-part='stage']:not([hidden])) > [data-part='status']:not(.waits, :has(> :not(.raw))) {
+			background: none;
 		}
 		.look .model > h2 {
 			position: absolute;
