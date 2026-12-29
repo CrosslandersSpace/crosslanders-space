@@ -415,15 +415,6 @@ footer {
 		padding-inline: 0.45rem;
 	}
 }
-/* From the island to a place, and from page to page. */
-@media (prefers-reduced-motion: no-preference) {
-	@view-transition {
-		navigation: auto;
-	}
-	::view-transition-group(root) {
-		animation-duration: 0.18s;
-	}
-}
 footer dl {
 	display: flex;
 	flex-wrap: wrap;

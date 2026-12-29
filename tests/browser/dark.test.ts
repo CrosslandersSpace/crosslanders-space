@@ -115,12 +115,14 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	it('has flames that burn only with the lamp, and stand still where motion is not wanted', { timeout: PATIENCE }, async () => {
 		const lamp: Lamp = { switch: true, fade: null, glow: [], lights: [], flames: [{ kind: 'candle', at: [0, 0.05, 0] }] };
 		const flames = ({ points }: Picture) => points.reduce((sum, _, i) => (i % 4 === 0 && points[i]! > 200 && points[i + 1]! > 170 && points[i + 2]! < 140 ? sum + 1 : sum), 0);
+		/** Points that are another colour. The browser lays the picture over the page anew each time, and rounds by one step out of 256. */
+		const moved = (one: Picture, other: Picture) => one.points.reduce((sum, value, i) => (Math.abs(value - other.points[i]!) > 1 ? sum + 1 : sum), 0);
 		const calm = await visit(lamp);
 		expect(flames(await look(calm))).toBe(0);
 		await press(calm, 'dark');
 		const [first, second] = [await look(calm), await look(calm)];
 		expect(flames(first)).toBeGreaterThan(500);
-		expect(Buffer.compare(first.points, second.points)).toBe(0);
+		expect(moved(first, second)).toBe(0);
 		await press(calm, 'lamp');
 		expect(flames(await look(calm))).toBe(0);
 		expect(calm.complaints).toEqual([]);
@@ -140,7 +142,7 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await slow.run('new Promise((done) => setTimeout(done, 5000))');
 		const [then, after] = [await look(slow), await look(slow)];
 		expect(flames(then)).toBeGreaterThan(500);
-		expect(Buffer.compare(then.points, after.points)).toBe(0);
+		expect(moved(then, after)).toBe(0);
 		await slow.close();
 	});
 

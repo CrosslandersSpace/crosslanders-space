@@ -4,7 +4,7 @@ import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
 /** What lies over the picture is no part of it. */
-const SIGNS = `document.querySelectorAll('[data-model] :is(.steps, [data-part=size])')`;
+const SIGNS = `document.querySelectorAll('[data-model] .steps, [data-model] .window [data-part=size]')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab, canvas = CANVAS): Promise<Picture> => {
@@ -40,6 +40,13 @@ export const openItem = async (tab: Tab, address: string) => {
 	await tab.run(`${tile}.click()`);
 	await tab.until(`location.pathname === '${address}' && Boolean(document.querySelector('#items [data-pane="facts"]')?.checkVisibility())`);
 };
+/** A machine with a graphics card, or without one, whatever this one has. */
+export const card = (there: boolean) => `(() => {
+	const real = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
+		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+	};
+})()`;
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
 export const openModel = async (tab: Tab) => {
 	const open = `document.querySelector('[data-model] [data-part="open"]')`;
