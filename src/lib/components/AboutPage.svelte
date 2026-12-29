@@ -45,6 +45,8 @@
 	.about {
 		border-block-start: 1px solid var(--line);
 		font-size: 0.875rem;
+		/* A link in it is as high as its line. */
+		line-height: 1.75;
 	}
 	.mark summary {
 		display: grid;
