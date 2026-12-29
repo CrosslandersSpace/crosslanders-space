@@ -19,6 +19,7 @@
 	import BoardPanel from './BoardPanel.svelte';
 	import GamePane from './GamePane.svelte';
 	import GameScreen from './GameScreen.svelte';
+	import ItemNeeds from './ItemNeeds.svelte';
 	import ItemPrice from './ItemPrice.svelte';
 	import ItemLook from './ItemLook.svelte';
 	import ItemSearch from './ItemSearch.svelte';
@@ -131,6 +132,7 @@
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
 			<ItemTabs {item} {facts} {here} {keep} {dialogues} page={itemPage}>
+				{#snippet needs(side)}<ItemNeeds {item} {side} {small} page={itemPage} />{/snippet}
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>
 		</GamePane>
