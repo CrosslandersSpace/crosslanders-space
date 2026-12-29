@@ -282,8 +282,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					}
 					// Wrongly measured before: only heights were compared, so two boxes side by side counted as one on the other.
 					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all.slice(0, i).some((o) => o.bottom > r.top + 1 && o.right > r.left + 1) && bad.push('on each other'));
-					// Nor does anything inside of a box lie on what stands beside it there. Without their padding: the name stands on the edge of the bubble, above the words.
-					const inner = (e) => { const [r, c] = [e.getBoundingClientRect(), getComputedStyle(e)]; return { e, top: r.top + parseFloat(c.paddingTop), bottom: r.bottom - parseFloat(c.paddingBottom), left: r.left + parseFloat(c.paddingLeft), right: r.right - parseFloat(c.paddingRight) }; };
+					// Nor does anything inside of a box lie on what stands beside it there. Of the words only their padding does: the name stands on the edge of the bubble.
+					const inner = (e) => { const { top, bottom, left, right } = e.getBoundingClientRect(); return { e, top: top + (e.matches('.says') ? parseFloat(getComputedStyle(e).paddingTop) : 0), bottom, left, right }; };
 					for (const box of [...talk.querySelectorAll('.bubble, .side, .below, .asks, .below > *')].filter((e) => e.checkVisibility())) {
 						const inside = [...box.children].filter((e) => e.checkVisibility() && !e.matches('.raw') && e.getBoundingClientRect().height > 0).map(inner);
 						inside.forEach((r, i) => inside.slice(0, i).forEach((o) => o.bottom > r.top + 1 && r.bottom > o.top + 1 && o.right > r.left + 1 && r.right > o.left + 1 && bad.push('inside ' + box.className + ' on each other: ' + [o, r].map(({ e }) => e.className || e.tagName).join(' and '))));
