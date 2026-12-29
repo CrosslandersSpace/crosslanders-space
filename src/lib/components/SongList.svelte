@@ -184,6 +184,7 @@
 	@container (max-width: 25rem) {
 		.results > li:not([hidden]) {
 			grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+			padding-block: 0.1rem;
 		}
 		/* The name has the whole width, also with large letters. */
 		.called {
@@ -202,6 +203,7 @@
 		}
 		.long {
 			grid-column: 3;
+			line-height: 1;
 			white-space: nowrap;
 		}
 	}
