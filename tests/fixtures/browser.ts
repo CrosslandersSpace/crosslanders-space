@@ -35,10 +35,11 @@ export type Browser = { tab(options?: { script?: boolean; apart?: boolean }): Pr
 
 /** A page that hangs answers nothing, so that every wait has an end, long before that of the whole job. */
 const LIMIT = 30_000;
+const SILENT = 'the browser does not answer';
 async function within<T>(task: Promise<T>, what: string): Promise<T> {
 	const stop = new AbortController();
 	const late = sleep(LIMIT, undefined, { signal: stop.signal }).then(() => {
-		throw new Error(`the browser does not answer: ${what}`);
+		throw new Error(`${SILENT}: ${what}`);
 	});
 	try {
 		return await Promise.race([task, late]);
@@ -46,6 +47,26 @@ async function within<T>(task: Promise<T>, what: string): Promise<T> {
 		stop.abort();
 		late.catch(() => {});
 	}
+}
+
+type Send = (method: string, params?: Record<string, unknown>) => Promise<Answer>;
+/** After a wait without an end: whether the page itself stands still, only its pictures do, or the whole browser. */
+async function stateOf(page: Send, all: Send): Promise<string> {
+	const ask = (what: string, task: Promise<unknown>) => {
+		const stop = new AbortController();
+		return Promise.race([task, sleep(4000, 'no answer', { signal: stop.signal })])
+			.catch(String)
+			.then((said) => (stop.abort(), `${what}: ${JSON.stringify(said)?.slice(0, 600)}`));
+	};
+	const value = (expression: string) => page('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }).then(({ result }) => (result as { value: unknown }).value);
+	return [
+		await ask('the page', value(`[location.href, document.readyState, document.visibilityState, Math.round(performance.now())].join(' ')`)),
+		await ask('its next picture', value(`new Promise((done) => requestAnimationFrame(() => done('came')))`)),
+		await ask('a picture of it', page('Page.captureScreenshot').then(() => 'came')),
+		await ask('its picture after that', value(`new Promise((done) => requestAnimationFrame(() => done('came')))`)),
+		await ask('what is open', all('Target.getTargets').then(({ targetInfos }) => (targetInfos as { type: string; url: string }[]).map(({ type, url }) => `${type} ${url}`))),
+		await ask('what draws', all('SystemInfo.getInfo').then(({ gpu }) => (gpu as { featureStatus?: unknown }).featureStatus))
+	].join('\n');
 }
 
 export const WAITS = 'the page waits for its graphics: readPixels without a pixel buffer';
@@ -184,7 +205,10 @@ export async function openBrowser({ software = process.env.TEST_BROWSER_SOFTWARE
 					await within(done, address);
 				},
 				async run<T>(expression: string) {
-					const { result, exceptionDetails } = (await own('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })) as {
+					const answer = own('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }).catch(async (error: Error) => {
+						throw error.message.startsWith(SILENT) ? new Error(`${error.message}: ${expression.slice(0, 120)}\n${await stateOf(own, send)}`) : error;
+					});
+					const { result, exceptionDetails } = (await answer) as {
 						result: { value: T };
 						exceptionDetails?: { exception?: { description?: string }; text: string };
 					};
