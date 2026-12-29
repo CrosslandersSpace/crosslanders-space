@@ -12,4 +12,4 @@
 </script>
 
 <svelte:head><title>{page.wordOf(data.item)?.text ?? page.m.unknown}</title></svelte:head>
-<main><SmallCard item={data.item} picture={data.picture} small={data.small} {page} /></main>
+<main><SmallCard item={data.item} picture={data.picture} small={data.small} givers={data.givers} faces={data.faces} {page} /></main>

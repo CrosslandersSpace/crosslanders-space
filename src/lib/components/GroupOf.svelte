@@ -3,10 +3,11 @@
 	import { conditionWords, slotText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
+	import CardBar from './CardBar.svelte';
 	import Digits from './Digits.svelte';
 	import Mention from './Mention.svelte';
 
-	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. */
+	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. The script shows them in the small card. */
 	let { slot, small, amount = '', page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; page: PageContext } = $props();
 	/** Enough to see what is meant. The rest stands among the details of the page. */
 	const FEW = 24;
@@ -24,9 +25,9 @@
 
 {#if things.length > 0}
 	<details>
-		<summary>{@render face()}</summary>
-		<div class="members">
-			<p>{page.m.screen.anyOf(words)}</p>
+		<summary data-group>{@render face()}</summary>
+		<div class="members" data-card>
+			<CardBar {page}>{page.m.screen.anyOf(words)}</CardBar>
 			{#each things.slice(0, FEW) as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}
 			{#if things.length > FEW}<p>{page.m.more(things.length - FEW)}</p>{/if}
 		</div>

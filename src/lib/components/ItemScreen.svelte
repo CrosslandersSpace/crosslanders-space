@@ -3,7 +3,7 @@
 	import screen from '../../client/screen.ts?worker&url';
 	import { viewById } from '../contracts/views.ts';
 	import { backHref, backTo, type Back } from '../back.ts';
-	import { hasNameGap } from '../contracts/name-gap.ts';
+	import { setGivers } from '../givers.ts';
 	import { hasGaps, textsShown } from '../gaps.ts';
 	import { firstFacts, priceIn } from '../item-brief.ts';
 	import { itemFacts } from '../item-facts.ts';
@@ -24,7 +24,6 @@
 	import ItemSearch from './ItemSearch.svelte';
 	import ItemTabs from './ItemTabs.svelte';
 	import ItemTop from './ItemTop.svelte';
-	import PlaceIcon from './PlaceIcon.svelte';
 	import RecordPanel from './RecordPanel.svelte';
 	import SongPlayer from './SongPlayer.svelte';
 	import WordText from './WordText.svelte';
@@ -43,6 +42,7 @@
 		heading,
 		picture = null,
 		small = {},
+		faces = {},
 		model = null,
 		hearable = null,
 		dialogues = [],
@@ -62,6 +62,8 @@
 		heading: Snippet;
 		picture?: Picture | null;
 		small?: Record<string, Picture>;
+		/** Of the people from whom it comes. */
+		faces?: Record<string, Picture>;
 		model?: ModelFacts | null;
 		hearable?: Hearable | null;
 		dialogues?: string[];
@@ -72,6 +74,7 @@
 		from?: Back | null;
 		page: PageContext;
 	} = $props();
+	setGivers(() => ({ givers: content?.givers ?? {}, faces }));
 	const m = $derived(page.m);
 	const s = $derived(m.screen);
 	const items = viewById('I01V').path;
@@ -88,7 +91,7 @@
 	const facts = $derived(item && itemFacts(item, itemPage));
 	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
 	const word = $derived(item && itemPage.wordOf(item));
-	const hasGap = $derived(!!item && ((!!word && hasNameGap(word.text)) || hasGaps(itemPage, textsShown(item, false, itemPage))));
+	const hasGap = $derived(!!item && (word?.gap === true || hasGaps(itemPage, textsShown(item, false, itemPage))));
 	const place = $derived(viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
 </script>
 
@@ -97,7 +100,6 @@
 {#snippet listPane()}
 	<GamePane name="list" key={query || 'all'} label={s.list}>
 		<div class="head">
-			<PlaceIcon id="items" />
 			{#if item && !preview}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
 		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
@@ -109,7 +111,7 @@
 <GameScreen form="menu" chosen={!!item && !preview} {back} away={away !== null}>
 	{#if preview}{@render listPane()}{/if}
 	{#if item && facts && content}
-		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} {page} />{/snippet}
+		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
 		<!-- First what it is called; it stands at the right of the thing, or below it. -->
 		<GamePane name="facts" key={item.id} label={s.facts} foot={mine}>
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
@@ -143,10 +145,6 @@
 		font-size: 1.0625rem;
 		font-weight: 700;
 		line-height: 1.3;
-	}
-	.head :global(svg) {
-		width: 1.4rem;
-		fill: currentColor;
 	}
 	.step {
 		min-height: 2.75rem;

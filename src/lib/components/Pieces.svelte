@@ -1,11 +1,13 @@
 <script lang="ts">
 	import type { Quantity, Slot, Target } from '../contracts/web.ts';
+	import { giverOf } from '../givers.ts';
 	import { quantityText } from '../display.ts';
 	import { isKnown } from '../item-brief.ts';
 	import { holdersOf, pieceText, type Piece } from '../item-facts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import Digits from './Digits.svelte';
+	import Giver from './Giver.svelte';
 	import GameText from './GameText.svelte';
 	import GroupOf from './GroupOf.svelte';
 	import Mention from './Mention.svelte';
@@ -16,6 +18,10 @@
 	const m = $derived(page.m);
 	const smallOf = (target: Target) => (target.state === 'resolved' && target.ref.type === 'item' ? small[target.ref.id] : undefined);
 	const amountOf = (quantity: Quantity) => (quantity.state === 'given' ? String(quantity.value) : '');
+	/** Found while the part is made. */
+	// svelte-ignore state_referenced_locally
+	const people = new Map(pieces.flatMap((p) => (p.kind === 'offer' ? [[p.offer.via, giverOf(p.offer.via)] as const] : [])));
+	const whoOf = (via: Target) => people.get(via) ?? null;
 	const shown = $derived(pieces.filter((p) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer))));
 </script>
 
@@ -28,13 +34,16 @@
 	{#if i > 0 && p.kind === 'offer' && shown[i - 1]!.kind === 'offer'}<span class="sign">{m.screen.or}</span>{/if}
 	{#if p.kind === 'offer'}
 		<span class="offer">
-			{#each holdersOf(p.offer) as { kind, target }, h (h)}<span>{m.item.holder[kind]}: <TargetLink {target} {page} /></span>{/each}
+			<!-- All of them stand in the tab. -->
+			{#each holdersOf(p.offer).slice(0, 1) as { kind, target }, h (h)}<span>{m.item.holder[kind]}: <TargetLink {target} {page} />{holdersOf(p.offer).length > 1 ? ` ${m.screen.andOthers}` : ''}</span>{/each}
+			{#if whoOf(p.offer.via)}<Giver who={whoOf(p.offer.via)!.who} face={whoOf(p.offer.via)!.face} sells={whoOf(p.offer.via)!.sells} {page} />{/if}
 			<!-- The recipe has the name of the thing itself: what it takes says more. -->
-			{#if p.offer.via.state === 'resolved' && !(p.offer.via.ref.type === 'recipe' && p.offer.costs?.length)}<span><TargetLink target={p.offer.via} {page} /></span>{/if}
+			{#if p.offer.via.state === 'resolved' && !whoOf(p.offer.via)?.sells && !(p.offer.via.ref.type === 'recipe' && p.offer.costs?.length)}<span><TargetLink target={p.offer.via} {page} /></span>{/if}
 			{#if p.offer.gives}<span>{m.item.forRecipe}:</span>{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
-			{#if p.offer.quantity.state === 'given' && p.offer.quantity.value !== 1}<span><Digits text={quantityText(p.offer.quantity, m)} {page} /></span>{/if}
 			{#each p.offer.costs ?? [] as s, j (j)}{@render slot(s, j > 0)}{/each}
+			<!-- What one gets for it comes after what one gives. -->
+			{#if p.offer.quantity.state === 'given' && p.offer.quantity.value !== 1}<span>{#if p.offer.costs?.length}<span class="sign" aria-hidden="true">→ </span><span class="raw">{m.item.gets(String(p.offer.quantity.value))}</span><b aria-hidden="true"><Digits text={String(p.offer.quantity.value)} {page} /></b>{:else}<Digits text={quantityText(p.offer.quantity, m)} {page} />{/if}</span>{/if}
 		</span>
 	{:else if p.kind === 'slot'}{@render slot(p.slot, shown[i - 1]?.kind === 'slot')}
 	{:else if p.kind === 'thing'}

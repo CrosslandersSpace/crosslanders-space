@@ -180,7 +180,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 	};
 
 	if (systemsLeft.size > 0) lineOf(m.systems.basis, null, []);
-	if (hasNameGap(page.wordOf(item)?.text ?? '')) lineOf(m.systems.template, null, []);
+	if (page.wordOf(item)?.gap) lineOf(m.systems.template, null, []);
 
 	// What it is.
 	const isNamed = (label: LabelRef) => {

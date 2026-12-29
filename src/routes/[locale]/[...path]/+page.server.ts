@@ -97,8 +97,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const stop = content.kind === 'guide' && (content.at.show === 'next' || content.at.after !== null) ? stops[stopAfter(stops, content.at.after)]?.step : null;
 	const needed = stop ? neededFor(stop).flatMap((n) => (n.target.state === 'resolved' && n.target.ref.type === 'item' ? [n.target.ref.id] : [])) : [];
 	const small = await readSmallPictures(assets, [...named, ...needed]);
-	const portraits = stop ? await portraitsOf(assets) : new Map<string, Portrait>();
-	const faces = Object.fromEntries(stop ? peopleOf(stop).flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])) : []);
+	const givers = Object.values(shownItem?.givers ?? {});
+	const portraits = stop || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const faces = Object.fromEntries([...(stop ? peopleOf(stop) : []), ...givers].flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
 	const hearable = opened !== null ? await readHearable(assets, opened) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';

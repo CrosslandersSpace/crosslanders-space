@@ -46,6 +46,8 @@ export const screenEn = {
 	aboutList: 'About this list',
 	board: 'Plan with it',
 	cardBack: 'Back',
+		manyQuests: (n: number) => `${n} quests`,
+		andOthers: 'and others',
 	cardClose: 'Close',
 	cardWhole: 'See all about it',
 	/** Opens the dyes beside the model. */
@@ -77,6 +79,8 @@ export const screenJa: typeof screenEn = {
 	aboutList: 'この一覧について',
 	board: 'これで計画する',
 	cardBack: '戻る',
+		manyQuests: (n) => `${n}件のクエスト`,
+		andOthers: 'など',
 	cardClose: '閉じる',
 	cardWhole: 'もっと見る',
 	dye: '染める',

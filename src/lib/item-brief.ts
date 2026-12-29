@@ -19,13 +19,16 @@ export const shownOf = ({ short, mark }: Fact) => {
 export const briefTitle = (key: FactKey, m: Messages) => (key === 'way-none' ? m.acquisition : factTitle(key, m));
 
 /** One of the few lines beside the name. `words`: in place of values. `tab`: where all of it stands. */
-export type FirstFact = { key: string; title: string; pieces: Piece[]; words?: string; mark: ClaimState | null; tab: 'get' | 'use' | 'place' };
+export type FirstFact = { key: string; title: string; pieces: Piece[]; words?: string; mark: ClaimState | null; tab: 'get' | 'use' | 'place'; /** The words lead to this list on the page of the thing. */ list?: string };
 const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer));
+/** Only sets that are sold have it. The files do not say for what. */
+const isSet = (r: Pick<Offer, 'holders'>) => holdersOf(r).length > 0 && holdersOf(r).every((h) => h.kind === 'bundle');
 type Row = NonNullable<Fact['long']['acquisition']>[number]['rows'][number];
 /** What the record says of a way: the offers of the thing itself, and those of its recipe, which are no way to the thing. */
 const offersOf = (fact: Fact) => {
 	const rows = (fact.long.acquisition ?? []).flatMap((g) => g.rows);
-	const saysWhere = (r: Row) => (r.via.state === 'resolved' || holdersOf(r).length > 0 ? 0 : 1);
+	// What only a set holds comes after what the world gives.
+	const saysWhere = (r: Row) => (isSet(r) ? 1 : r.via.state === 'resolved' || holdersOf(r).length > 0 ? 0 : 2);
 	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b));
 	return { own: known.filter((r) => !r.gives), recipe: known.filter((r) => r.gives), hidden: (fact.count ?? rows.length) - rows.length };
 };
@@ -42,6 +45,28 @@ const waysOf = (fact: Fact): { recipe: boolean; pieces: Piece[] } => {
 };
 /** What a doubt of a missing value would be is said in the tab of the details. */
 const markOf = ({ mark }: Fact) => mark?.state ?? null;
+
+/** So many quests give the same thing that one of them says nothing. */
+const MANY = 8;
+/**
+ * The ways on a small card, three at most: first the kind of way that there is most of, sets last. Which ways can be used again
+ * is not known: of the quests the files say it only as a guess, and of a few.
+ */
+export function cardWays(facts: ItemFactsPage, m: Messages): FirstFact[] {
+	const all = [...facts.first, ...facts.second].filter((f) => f.short.length > 0 && (isWay(f) || f.key === 'system-building') && f.short.some(isShown));
+	const lines = all.map((f) => {
+		const rows = (f.long.acquisition ?? []).flatMap((g) => g.rows).filter(isKnown);
+		const { recipe, pieces } = waysOf(f);
+		const many = f.key === 'way-quest_reward' && (f.count ?? 0) > MANY;
+		return {
+			rank: recipe ? 2 : rows.length > 0 && rows.every(isSet) ? 3 : f.key === 'opened-by' ? 1 : 0,
+			count: f.count ?? 1,
+			line: { key: f.key, title: recipe ? m.item.recipe : briefTitle(f.key, m), pieces: many ? [] : pieces, ...(many && { words: m.screen.manyQuests(f.count!), list: f.long.acquisition![0]!.key }), mark: markOf(f), tab: 'get' } satisfies FirstFact
+		};
+	});
+	if (lines.length > 0) return lines.sort((a, b) => a.rank - b.rank || b.count - a.count).slice(0, 3).map((l) => l.line);
+	return firstFacts(facts, null, m).filter((f) => f.tab === 'get');
+}
 
 /** How to get it, what that takes and what it is for: at most three lines. */
 export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | null | undefined, m: Messages): FirstFact[] {

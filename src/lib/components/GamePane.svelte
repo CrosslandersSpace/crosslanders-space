@@ -52,6 +52,24 @@
 		padding: 0 1rem;
 		border-block-start: 1px solid var(--line);
 	}
+	/* The price and the reader's own marks share a line, until the marks are opened. */
+	.foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 0.5rem;
+	}
+	.foot:has(:global(details[open])) {
+		flex-wrap: wrap;
+	}
+	.foot > :global(details) {
+		flex: none;
+	}
+	.foot > :global(:only-child),
+	.foot > :global(:has(details[open])),
+	.foot > :global(details[open]) {
+		flex-basis: 100%;
+	}
 	.foot > :global(*) {
 		margin: 0;
 		padding-inline: 0;

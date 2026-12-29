@@ -1,5 +1,6 @@
 import { withBack } from './back.ts';
 import { collectionPath, entityPath, placePath } from './contracts/links.ts';
+import { hasNameGap, withoutGap } from './contracts/name-gap.ts';
 import { INPUTS, messageField } from './contracts/guidance.ts';
 import type { Locale } from './contracts/locales.ts';
 import type {
@@ -75,7 +76,7 @@ export function pageContext(
 	};
 	const wordOf: PageContext['wordOf'] = (ref) => {
 		const own = textOf(ref, 'name');
-		if (own) return own;
+		if (own) return hasNameGap(own.text) ? { ...own, text: withoutGap(own.text), gap: true } : own;
 		if (ref.type === 'announcement')
 			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
 		if (ref.type === 'tutorial') return tutorialWord(ref);

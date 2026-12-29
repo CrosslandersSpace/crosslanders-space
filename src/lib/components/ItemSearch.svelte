@@ -391,7 +391,7 @@
 	}
 	/* A tray of pictures. The one that is open has an edge. */
 	:global([data-screen] .results[data-look='tiles']) {
-		grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
 		gap: 0.4rem;
 		margin: 0;
 	}
@@ -417,8 +417,18 @@
 		font-size: 0.75rem;
 		line-height: 1.3;
 		word-break: auto-phrase;
+		overflow-wrap: anywhere;
 		text-decoration: none;
 		color: var(--ink);
+	}
+	/* Two lines. The whole name is there on hover and for screen readers. */
+	:global([data-screen] [data-look='tiles'] > li > a) {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		min-height: 2.6em;
 	}
 	:global([data-screen] [data-look='tiles'] .note) {
 		margin: 0;

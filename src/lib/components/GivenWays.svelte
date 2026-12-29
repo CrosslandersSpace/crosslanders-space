@@ -14,7 +14,8 @@
 	 */
 	let { rows, after, page }: { rows: Row[]; after?: Snippet<[Row]>; page: PageContext } = $props();
 	const m = $derived(page.m);
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const people = [...Map.groupBy(rows.map((row) => ({ row, from: giverOf(row.via) })), ({ from }) => from?.who.ref.id ?? '').values()]
 		.map((all) => ({ from: all[0]!.from, rows: all.map((a) => a.row).sort((a, b) => (a.level ?? Infinity) - (b.level ?? Infinity)) }))
 		// Those of whom nobody is known come last.
@@ -29,7 +30,7 @@
 				{#each own as row, j (j)}
 					<li>
 						{#if row.level !== null}<b class="level">{m.level} {row.level}</b>{/if}
-						{#if row.via.state === 'resolved' && row.via.ref.type !== 'progression'}<TargetLink target={row.via} {page} />{/if}
+						{#if row.via.state === 'resolved' && !(from && row.via.ref.type === 'progression')}<TargetLink target={row.via} {page} />{/if}
 						{#if row.quantity.state === 'given'}<Digits text={quantityText(row.quantity, m)} {page} />{/if}
 						{@render after?.(row)}
 					</li>

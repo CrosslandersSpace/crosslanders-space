@@ -38,11 +38,17 @@
 
 <style>
 	.said {
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
+		line-height: 1.4;
 		color: var(--quiet);
 	}
 	.said :global(p) {
-		margin: 0.1rem 0 0.4rem;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		margin: 0;
 	}
 	:global([data-pane='facts'] > .moves > :is(h1, h2)) {
 		margin: 0;
@@ -52,7 +58,7 @@
 	}
 	dl {
 		display: grid;
-		gap: 0.25rem;
+		gap: 0;
 		margin: 0;
 	}
 	dl > div {

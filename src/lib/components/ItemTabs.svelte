@@ -21,6 +21,7 @@
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
 	import GameTabs from './GameTabs.svelte';
+	import GivenWays from './GivenWays.svelte';
 	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLimit from './ItemLimit.svelte';
 	import ItemLinkList from './ItemLinkList.svelte';
@@ -32,6 +33,7 @@
 	import OpenedBy from './OpenedBy.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import Pieces from './Pieces.svelte';
+	import RecordText from './RecordText.svelte';
 	import SayAll from './SayAll.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import SellMenu from './SellMenu.svelte';
@@ -87,6 +89,8 @@
 	const someOf = (claims: ItemLinks['moreUses']) => (claims ?? []).filter((c) => c.value);
 	const lines = $derived(firstFacts(facts, item.kind, m));
 	const isSaid = $derived(saidFirst(lines));
+	/** From people: a level that one has reached, a quest that one has done, and what a level opens. */
+	const GIVEN: readonly string[] = ['level_reward', 'quest_reward', 'level_unlock'];
 	/** The ways of which something is known. That there are others is said among the details. What many of them cost can be the same long list. */
 	const ways = $derived.by(() => {
 		const groups = item.acquisition.flatMap((group) => {
@@ -95,7 +99,7 @@
 			const recipe = known.filter((r) => r.gives);
 			const total = group.total - recipe.length;
 			return [
-				...(total > 0 ? [{ group, title: m.method[group.kind], total, isRecipe: false, rows: joinRows(own, 'via', nameOf).filter((r) => r.twins.length > 0 || !isSaid(r.row)) }] : []),
+				...(total > 0 ? [{ group, title: m.method[group.kind], total, isRecipe: false, rows: (GIVEN.includes(group.kind) ? countSame(own).map(({ one, count }): JoinedRow<(typeof own)[number]> => ({ row: one, count, twins: [] })) : joinRows(own, 'via', nameOf)).filter((r) => r.twins.length > 0 || !isSaid(r.row)) }] : []),
 				// What buys the recipe is no way to the thing itself.
 				...(recipe.length > 0 ? [{ group, title: m.item.recipe, total: recipe.length, isRecipe: true, rows: joinRows(recipe, 'via', nameOf) }] : [])
 			];
@@ -214,7 +218,16 @@
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}
-				{#if rows.length > 0}
+				{#if GIVEN.includes(group.kind)}
+					{#each rows as { row, count }, i (i)}{#if count > 1}<Aside about={title} words={sameOf(row.via, count)} />{/if}{/each}
+					<GivenWays rows={rows.map((r) => r.row)} {page}>
+						{#snippet after(a)}
+							{#each holdersOf(a) as { kind, target }, h (h)}{m.item.holder[kind]}: <TargetLink {target} {page} />{/each}
+							{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
+							{#if a.costs?.length}<Slots slots={a.costs} {page} />{/if}
+						{/snippet}
+					</GivenWays>
+				{:else if rows.length > 0}
 					<ul class="ways">
 						{#each rows as { row: a, count, twins, marks }, i (i)}
 							<li>
@@ -312,6 +325,8 @@
 
 {#snippet details()}
 	<SayAll>
+		<!-- Above it has two lines at most. -->
+		{#if about}<Fold title={m.description}><RecordText of={item} field={about} {page} /></Fold>{/if}
 		<ItemTexts {item} only="look" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
 		<Fold id="part-limit" title={[...(looks.length > 0 ? [m.search.categories] : []), m.item.limitTitle].join(m.search.between)}>
 			{#if looks.length > 0}

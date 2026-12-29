@@ -47,7 +47,6 @@ function open(at: HTMLElement): HTMLElement {
 	made.popover = 'auto';
 	made.dataset.smallCard = '';
 	made.role = 'dialog';
-	made.setAttribute('aria-labelledby', 'card-name');
 	made.addEventListener('toggle', (event) => {
 		if (event.newState !== 'closed') return;
 		made.remove();
@@ -60,6 +59,18 @@ function open(at: HTMLElement): HTMLElement {
 	});
 	home.append(made);
 	return made;
+}
+
+const groups = new WeakMap<Element, string>();
+let count = 0;
+/** The things of a group stand in the page already. */
+function groupAt(mark: HTMLElement): string {
+	const known = groups.get(mark);
+	if (known) return known;
+	const name = `group ${++count}`;
+	groups.set(mark, name);
+	cards.set(name, Promise.resolve(mark.parentElement!.querySelector<HTMLElement>('[data-card]')!));
+	return name;
 }
 
 async function show(address: string, at: HTMLElement | null, whole: string): Promise<void> {
@@ -81,7 +92,9 @@ async function show(address: string, at: HTMLElement | null, whole: string): Pro
 		box.replaceChildren(card);
 		if (at) box.showPopover();
 		if (from) place(box, from);
-		card.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true });
+		const name = card.querySelector<HTMLElement>('[data-card-name]')!;
+		box.setAttribute('aria-label', name.textContent.trim());
+		name.focus({ preventScroll: true });
 	} catch {
 		if (own === turn) location.assign(whole);
 	}
@@ -99,6 +112,11 @@ document.addEventListener(
 			return;
 		}
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		const group = target.closest<HTMLElement>('summary[data-group]');
+		if (group) {
+			event.preventDefault();
+			return void show(groupAt(group), box?.contains(group) ? null : group, location.href);
+		}
 		const link = target.closest<HTMLAnchorElement>('a[data-mention]');
 		if (!link) return;
 		// Before the script of the screen, for which it would be a step to another item.

@@ -75,21 +75,9 @@
 		min-width: 2.75rem;
 		min-height: 2.75rem;
 	}
-	:global([data-small-card]) {
-		width: min(24rem, 100% - 1.5rem);
-		max-height: min(26rem, 80svh);
-		margin: 0;
-		padding: 0.75rem;
-		border: 0;
-		border-radius: 1.6rem;
-		color: var(--ink);
-		background: var(--paper);
-		box-shadow: 0 0.4rem 1.2rem var(--shadow), 0 0 0 2px var(--ink);
-	}
-	@media (max-width: 52rem) {
-		:global([data-small-card]) {
-			inset: auto 0.75rem 0.75rem;
-			margin: 0 auto;
-		}
+	/* A number is one thing. */
+	b {
+		flex: none;
+		white-space: nowrap;
 	}
 </style>

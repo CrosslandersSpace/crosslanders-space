@@ -38,6 +38,15 @@
 		padding: var(--place-top) clamp(0.75rem, 1.5vw, 1.5rem) var(--foot);
 		color: var(--ink);
 	}
+	/* The place behind it is still there, and leaves the eye to what is read. */
+	.menu::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		background: color-mix(in srgb, var(--ink) 40%, transparent);
+		backdrop-filter: blur(6px);
+	}
 	.back {
 		display: inline-flex;
 		align-items: center;
@@ -61,7 +70,7 @@
 	@media (min-width: 52.01rem) {
 		.menu {
 			display: grid;
-			grid-template: minmax(0, 40%) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, max(24rem, 37%));
+			grid-template: minmax(0, 41%) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, max(24rem, 37%));
 			gap: 0 1rem;
 		}
 		/* Nothing is chosen yet: the tray has the room. */
@@ -82,7 +91,7 @@
 			inset: calc(var(--place-top) + 0.5rem) auto auto clamp(1.25rem, 2vw, 2rem);
 		}
 	}
-	/* The list, and over its lower two thirds the card of what was chosen. */
+	/* The list, or the card of what was chosen. */
 	@media (max-width: 52rem) {
 		.screen {
 			--foot: 0rem;
@@ -94,16 +103,20 @@
 			padding-block-start: calc(var(--place-top) + 14svh);
 		}
 		.menu.chosen {
-			grid-template: minmax(0, 24fr) minmax(0, 28fr) minmax(0, 48fr) / minmax(0, 1fr);
+			/* The step back, the thing, and what is said of it. The list waits behind that step. */
+			grid-template: 3.25rem minmax(0, 38fr) minmax(0, 62fr) / minmax(0, 1fr);
 			padding-block-start: var(--place-top);
 		}
 		.menu.chosen:global([data-dyeing]) {
-			grid-template-rows: minmax(0, 12fr) minmax(0, 88fr) 0;
+			grid-template-rows: 3.25rem minmax(0, 1fr) 0;
 		}
 		.menu > .back {
 			position: absolute;
 			z-index: 1;
-			inset: auto auto calc(76% - var(--place-top) * 0.24 + 0.4rem) 0.75rem;
+			inset: var(--place-top) auto auto 0.75rem;
+		}
+		.menu.chosen > :global([data-pane='list']) {
+			display: none;
 		}
 		/* What lies open beside a list on a wide window was not chosen here. */
 		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {
@@ -140,6 +153,30 @@
 				overflow-y: auto;
 			}
 		}
+	}
+	/* The small card, whatever opened it. */
+	:global([data-small-card]) {
+		width: min(24rem, 100% - 1.5rem);
+		max-height: min(26rem, 80svh);
+		margin: 0;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.4rem 1.2rem var(--shadow), 0 0 0 2px var(--ink);
+	}
+	@media (max-width: 52rem) {
+		:global([data-small-card]) {
+			inset: auto 0.75rem 0.75rem;
+			margin: 0 auto;
+		}
+	}
+	/* What stood in the page as a part of its own is the card itself here. */
+	:global([data-small-card] > [data-card]) {
+		margin: 0;
+		padding: 0;
+		background: none;
 	}
 	@media print {
 		.screen {

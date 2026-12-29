@@ -70,7 +70,7 @@
 			<li>
 				<!-- The name stands below it. -->
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
-				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} {page} />
+				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} narrow={pictures !== undefined} {page} />
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
 				{#if types || (categories.length > 0 && (!pictures || twin))}
