@@ -40,7 +40,8 @@ export type Tiles = {
 };
 
 const keyOf = ({ type, id }: EntityRef) => `${type}.${id}` as ShopKey;
-const costsOf = (costs: Slot[] | null): Cost[] | null => {
+/** null: something is asked for that one chooses, or that meets a condition. */
+export const costsOf = (costs: Slot[] | null): Cost[] | null => {
 	const plain = (costs ?? []).flatMap((c) => (c.kind === 'target' && c.target.state === 'resolved' && c.quantity.state === 'given' ? [{ target: c.target, amount: c.quantity.value }] : []));
 	return costs !== null && costs.length > 0 && plain.length === costs.length ? plain : null;
 };
@@ -55,7 +56,7 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 						id: e.id,
 						dyed: takesDye(e),
 						classes: e.classification.flatMap(({ kind, label }) => (kind === 'rarity' || kind === 'series' ? { kind, label } : [])),
-						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind)).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
+						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind) && !a.noShopOfKind).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
 					}
 				]
 	);

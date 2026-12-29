@@ -313,7 +313,7 @@ const TILES = `jsonb_build_object(
 						'a.n'
 					)}
 					from jsonb_array_elements(e.payload -> 'acquisition') with ordinality a (value, n)
-					where a.value ->> 'method' = 'buy' and not ((e.payload ->> 'kind') is not distinct from 'quest' and a.value ? 'anyShop')
+					where a.value ->> 'method' = 'buy' and not ((e.payload ->> 'kind') is not distinct from 'quest' and a.value ? 'anyShop') and not a.value ? 'noShopOfKind'
 				))`,
 			'e.position'
 		)}

@@ -14,7 +14,7 @@ export function connectPanel(root: HTMLElement, { m, store, records, show, onSho
 			const noted = own?.[input.name as Field];
 			input.checked = input.type === 'checkbox' ? noted === true : input.value === (noted === undefined ? '' : noted ? 'yes' : 'no');
 		}
-	});
+	}, root);
 	form.addEventListener('submit', (event) => event.preventDefault());
 	form.addEventListener('change', async ({ target }) => {
 		const { name, type, value, checked } = target as HTMLInputElement;

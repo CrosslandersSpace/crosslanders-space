@@ -54,11 +54,12 @@ const fetch = (address: string | URL, { headers, ...init }: RequestInit & { head
 
 /** The pages where a reader can note something also have a script of this site, and five may ask for something: for the scene of the front page, for the model and the sounds of an item, for the names, for what is known about all items, and for all results of a search. Where a resident answers, the next step can be any of these. */
 function policyOf(path: string): string {
-	const view = resolveView(path.split('?')[0]!.split('/').slice(2).join('/'))?.view.id ?? '';
+	const place = path.split('?')[0]!.split('/').slice(2).join('/');
+	const view = place === 'search' ? place : (resolveView(place)?.view.id ?? '');
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
-	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G14', 'C01'].includes(view))) return POLICY;
+	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G05', 'G14', 'C01', 'search'].includes(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G14', 'C01'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
+	if (home || ['I01V', 'I02V', 'I04V', 'G01', 'G05', 'G14', 'C01', 'search'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
 	return `${POLICY}; script-src 'self'${view === 'I03V' ? "; connect-src 'self'" : ''}`;
 }
 
@@ -202,6 +203,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
+			...(/ data-people[ =>]/.test(html) ? ['people'] : []),
 			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : [])
 		];
 		expect(scripts.map((script) => /\/workers\/([\w-]+)-[\w-]{8}\.js"/.exec(script)?.[1]).sort(), path).toEqual(parts.sort());
@@ -372,7 +374,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const searches = await Promise.all(Array.from({ length: LIMITS.searches.limit + 1 }, () => by(ben, '/de/search?q=a')));
 		expect(searches.map((r) => r.status).sort()).toEqual([...Array(LIMITS.searches.limit).fill(200), 429]);
 		const page = searches.find((r) => r.status === 429)!;
-		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
+		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf('/de/search?q=a'), 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
 		const html = await page.text();
 		expect(html).toContain(REFUSED.de.text(LIMITS.searches.period));
 		expect(html).toContain('<html lang="de">');
