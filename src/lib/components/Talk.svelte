@@ -3,11 +3,13 @@
 	import type { Locale } from '../contracts/locales.ts';
 	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { pictures } from '../pictured.ts';
 	import type { Portrait } from '../server/editorial/stories.ts';
 	import type { Choice } from '../talk/choices.ts';
 	import type { Piece } from '../talk/sayings.ts';
 	import AboutPage from './AboutPage.svelte';
 	import ArticleBlock from './ArticleBlock.svelte';
+	import Mention from './Mention.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/**
@@ -32,6 +34,7 @@
 		children
 	}: { who: string; /** The language of that name, if it is a word of the game. */ whoIn?: Locale | undefined; pieces: Piece[]; heading?: { words: string; lang?: Locale | undefined } | null; face?: Portrait | null; links?: Choice[]; doubts?: string[]; lines?: boolean; page: PageContext; about?: Snippet; below?: Snippet; children?: Snippet } = $props();
 	const m = $derived(page.m.talk);
+	const pictureOf = pictures();
 	const quoted = (piece: Piece | undefined) => piece !== undefined && !piece.block && piece.quote === true;
 	const putAll = () => [page.m.talk.own, ...doubts, ...(pieces.some((p) => !p.block && !p.hint && p.sure === false) ? [page.m.articles.unconfirmed] : []), ...pieces.flatMap((piece) => (piece.hint ? [...(piece.hint.complete ? [] : [piece.filled ? page.m.systems.template : page.m.incompleteHint]), ...(piece.hint.parts.some((p) => 'text' in p && p.inferred) ? [page.m.inferredHint] : [])] : []))].forEach((words) => putAside(words, []));
 	putAll();
@@ -51,7 +54,7 @@
 						{:else}
 							{#if piece.quote && !quoted(pieces[i - 1])}<small>{m.quote}</small>{/if}
 							{#if piece.hint}<p>{#each piece.hint.parts as part, j (j)}{#if 'text' in part}<span class={{ inferred: part.inferred }} lang={part.fallback ?? page.locale}>{part.text}</span>{:else}<span class="unknown">[{piece.filled ? page.m.systems.gap : page.m.gap[part.gap]}]</span>{/if}{/each}</p>
-							{:else}<p>{#each piece.parts as part, j (j)}{#if typeof part === 'string'}<span lang={piece.lang}>{part}</span>{:else}<TargetLink target={part.target} {page} />{/if}{/each}{#if piece.sure === false}<i class="maybe">{m.maybe}</i>{/if}</p>{/if}
+							{:else}<p>{#each piece.parts as part, j (j)}{#if typeof part === 'string'}<span lang={piece.lang}>{part}</span>{:else if part.target.state === 'resolved' && part.target.ref.type === 'item'}<Mention inline target={part.target} picture={pictureOf(part.target)} {page} />{:else}<TargetLink target={part.target} {page} />{/if}{/each}{#if piece.sure === false}<i class="maybe">{m.maybe}</i>{/if}</p>{/if}
 						{/if}
 					</svelte:element>
 				{/each}

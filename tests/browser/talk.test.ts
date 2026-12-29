@@ -145,6 +145,19 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		await tab.close();
 	});
 
+	it('a reward opens its small card over the quest, and closes back to where the reader was', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/guide/tasks/4');
+		const place = await tab.run<string>('location.href');
+		const reward = '[data-screen] .things a[data-mention]';
+		if (!(await tab.run<boolean>(shown(reward)))) await press(tab, '[data-screen] a[href$="#get"], [data-screen] [role=tab][aria-controls=get]');
+		await press(tab, reward);
+		await tab.until(shown('[data-small-card] h2'));
+		expect(await tab.run('location.href')).toBe(place);
+		await press(tab, '[data-small-card] [data-card-close]');
+		await tab.until(`!document.querySelector('[data-small-card]') && document.activeElement.matches(${JSON.stringify(reward)})`);
+		await tab.close();
+	});
+
 	it('a question is answered with whose answer it is, and is found by its words', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#questions');
 		// Wrongly measured before: the first topic has no question in the sample. This one has.

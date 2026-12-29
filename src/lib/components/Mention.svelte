@@ -10,15 +10,18 @@
 	/**
 	 * A thing beside the one that a screen is about: its picture and how many. The name comes with the mouse or the focus, and
 	 * the script opens a small card with the ways to it. Without a picture the name stands there in words; without a script it is a link.
+	 * `inline`: inside a sentence, where the name is one of its words and the picture stands small before it.
 	 */
-	let { target, amount = '', picture, page }: { target: Target; amount?: string; picture?: Picture | undefined; page: PageContext } = $props();
+	let { target, amount = '', picture, inline = false, page }: { target: Target; amount?: string; picture?: Picture | undefined; inline?: boolean; page: PageContext } = $props();
 	const item = $derived(target.state === 'resolved' && target.ref.type === 'item' ? target.ref : null);
 	const word = $derived(item && page.wordOf(item));
 	const href = $derived(item && page.pathOf(item));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
-{#if item && word && href}
+{#if item && word && href && inline}
+	<a class="inline" {href} data-mention="/{page.locale}/card/{item.id}">{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{/if}<WordText {word} {page} /></a><ShownIn languages={[word.fallback]} {page} />
+{:else if item && word && href}
 	<a class={['mention', { pictured: picture }]} {href} data-mention="/{page.locale}/card/{item.id}">
 		{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{/if}
 		<span class="name"><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span>
@@ -56,6 +59,13 @@
 		width: 2.25rem;
 		height: 2.25rem;
 		object-fit: contain;
+	}
+	.inline img {
+		display: inline-block;
+		width: 1.5em;
+		height: 1.5em;
+		margin-inline-end: 0.15em;
+		vertical-align: -0.4em;
 	}
 	/* Read out always, seen on hover and focus. */
 	.pictured .name {

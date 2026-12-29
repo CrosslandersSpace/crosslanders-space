@@ -7,6 +7,7 @@
 	import { shownTemplate } from '../gaps.ts';
 	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { pictures } from '../pictured.ts';
 	import { conditionsOf, givesSomething } from '../quest-conditions.ts';
 	import { seenOf } from '../seen.ts';
 	import type { Portrait } from '../server/editorial/stories.ts';
@@ -24,6 +25,7 @@
 	import HintText from './HintText.svelte';
 	import InferredAnswers from './InferredAnswers.svelte';
 	import Labels from './Labels.svelte';
+	import Mention from './Mention.svelte';
 	import Matches from './Matches.svelte';
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
@@ -33,11 +35,11 @@
 	import QuestSpeakers from './QuestSpeakers.svelte';
 	import QuestWords from './QuestWords.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
-	import Slots from './Slots.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
 	import Talk from './Talk.svelte';
 	import TalkScripts from './TalkScripts.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 	import UnlockName from './UnlockName.svelte';
 
 	/**
@@ -57,6 +59,7 @@
 		page
 	}: { entity: QuestPage & WithheldTexts; dialogues: string[]; face?: Portrait | null; back: { href: string; words: string }; title: string; doubts?: string[]; here: string; keep?: string; mine: Snippet; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const pictureOf = pictures();
 	const q = $derived(m.talk.quest);
 	const refOf = ({ type, id }: QuestPage): EntityRef => ({ type, id });
 	const name = $derived(page.wordOf(entity));
@@ -137,7 +140,7 @@
 {/snippet}
 {#snippet get()}
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
-	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
+	{#each entity.rewards as slots, i (i)}<Things {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
 	{#if entity.opens?.value}
 		<h2>{m.openings.quest}</h2>
@@ -157,7 +160,7 @@
 		<ul>
 			{#each entity.recipeUnlocks.value ?? [] as { item, recipe }, i (i)}
 				<li>
-					<TargetLink target={item} {page} />
+					<Mention target={item} picture={pictureOf(item)} {page} />
 					{#if recipe.state === 'resolved'}– <TargetLink target={recipe} {page} />{:else}(<span class="unknown">{m.details.recipeUnknown}</span>){/if}
 					<SeenAnswers facts={seenOf(entity, ['learned_recipe'], [i])} {page} />
 				</li>

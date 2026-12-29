@@ -45,6 +45,7 @@
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
+	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
@@ -52,6 +53,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	setPictures(() => data.small);
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
 	const content = $derived(data.content);

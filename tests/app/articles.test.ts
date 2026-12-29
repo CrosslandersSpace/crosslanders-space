@@ -404,8 +404,9 @@ describe('an article with a mistake', () => {
 	});
 	it('has its markup shown as words', async () => {
 		const { body } = await village([change((a) => (a.words[1]!.texts['sample-garden-first'] = ['<b>bold</b>']))]);
-		expect(elements(body, 'b')).toEqual([]);
-		expect(textOf(body)).toContain('bold');
+		// Wrongly measured before: the number beside a picture is such an element too, and no part of the article.
+		expect(elements(body, 'b').filter((e) => textOf(e).includes('bold'))).toEqual([]);
+		expect(textOf(body)).toContain('<b>bold</b>');
 	});
 });
 

@@ -7,6 +7,7 @@ import { readOpeningsPlace, readQuestConditions } from '../../../lib/quest-addre
 import { readConditions, readPlace, readSongsPlace, readText } from '../../../lib/search-address.ts';
 import { hasFigure, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
+import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuideStep } from '../../../lib/server/editorial/guide.ts';
 import { readQuestionPlace, readQuestions } from '../../../lib/server/editorial/questions.ts';
@@ -83,7 +84,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const listPictures = list ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
 	const shownItem = opened !== null && content.kind === 'entity' ? content : null;
 	const named = shownItem?.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) ?? [];
-	const small = await readSmallPictures(assets, [...named, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])]);
+	const inWords = content.kind === 'entity' && content.entity.type === 'quest' ? itemsOfQuest(content.entity) : ['guide', 'world', 'questions'].includes(content.kind) ? itemsInWords(content) : [];
+	const small = await readSmallPictures(assets, [...named, ...inWords, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : [])];
 	const portraits = givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
