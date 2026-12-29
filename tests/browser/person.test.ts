@@ -65,6 +65,21 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 		await tab.close();
 	});
 
+	it('from the list to somebody and back to it stays one page, and nothing that belongs to them is missing', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
+		await tab.open(`${site.origin}/en/guide/people`);
+		await tab.until(`document.documentElement.dataset.steps !== undefined`);
+		await tab.run(`window.same = true`);
+		await press(tab, '.people a[href="/en/guide/people/3"]');
+		await tab.until(`location.pathname === '/en/guide/people/3' && document.querySelector('[data-tabs][data-live]')`);
+		await press(tab, '[data-back]');
+		await tab.until(`location.pathname === '/en/guide/people' && document.querySelector('#filter-text')?.checkVisibility()`);
+		expect(await tab.run('window.same')).toBe(true);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('typing a name leaves those who have it, and says when nobody does', { timeout: PATIENCE }, async () => {
 		const tab = await visit(1366, 650, false);
 		// The sample has one person: here are as many as a real release has.
