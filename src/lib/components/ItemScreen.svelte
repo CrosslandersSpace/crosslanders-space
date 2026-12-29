@@ -11,7 +11,7 @@
 	import { pageContext, type PageContext } from '../page-context.ts';
 	import { axesFor } from '../records/model.ts';
 	import { searchQuery } from '../search-address.ts';
-	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
+	import type { Look, ModelFacts, Picture } from '../server/assets/shown.ts';
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
@@ -39,6 +39,7 @@
 		itemPage,
 		heading,
 		picture = null,
+		looks = [],
 		small = {},
 		faces = {},
 		model = null,
@@ -57,6 +58,7 @@
 		itemPage: PageContext;
 		heading: Snippet;
 		picture?: Picture | null;
+		looks?: Look[];
 		small?: Record<string, Picture>;
 		/** Of the people from whom it comes. */
 		faces?: Record<string, Picture>;
@@ -122,7 +124,7 @@
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song && !model}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->

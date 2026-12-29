@@ -10,7 +10,7 @@ import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look 
 import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
-import { readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
+import { readLooks, readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
@@ -334,9 +334,28 @@ describe('pictures of a thing in several forms', () => {
 		const source: AssetSource = { sample: true, index: async () => index, file: async () => null };
 		expect((await readPictures(source, ['2'], 512))['2']!.path).toContain('a'.repeat(64));
 	});
+	const looksOf = async (lines: unknown[]) => {
+		const source: AssetSource = { sample: true, index: async () => indexOf(lines as never, () => []).index, file: async () => null };
+		return { looks: await readLooks(source, '2'), usual: (await readPictures(source, ['2'], 512))['2'] };
+	};
+	it('gives each grade with its own picture, the usual one marked', async () => {
+		const { looks } = await looksOf([picture('c', 7, 'lunker'), picture('b', 2, 'uncommon'), { ...picture('d', 2, 'uncommon'), width: 160, height: 160 }, picture('a', 1, 'common')]);
+		expect(looks.map((l) => [l.rarity, l.usual, l.small.width, l.large.width, l.model])).toEqual([['common', true, 512, 512, null], ['uncommon', false, 160, 512, null], ['lunker', false, 512, 512, null]]);
+	});
+	it('never takes the rarest look for the thing in general', async () => {
+		const { looks, usual } = await looksOf([picture('c', 7, 'lunker')]);
+		expect(usual).toBeUndefined();
+		expect(looks.map((l) => [l.rarity, l.usual])).toEqual([['lunker', false]]);
+	});
+	it('has no choice where there is one look, or all are the same', async () => {
+		expect((await looksOf([picture('a', 1, 'common')])).looks).toEqual([]);
+		expect((await looksOf([picture('a', 1, 'common'), picture('a', 2, 'rare')])).looks).toEqual([]);
+		expect((await looksOf([])).looks).toEqual([]);
+	});
 	it('names only a rarity that is one', () => {
 		expect(problemOfLine(picture('a', 1, 'common'))).toBeNull();
-		expect(problemOfLine(picture('a', 1, 'lunker'))).toBe('rarity');
+		expect(problemOfLine(picture('a', 7, 'lunker'))).toBeNull();
+		expect(problemOfLine(picture('a', 1, 'huge'))).toBe('rarity');
 	});
 });
 describe('the light of the 3D view', () => {
