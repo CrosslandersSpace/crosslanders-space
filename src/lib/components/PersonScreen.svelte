@@ -109,7 +109,7 @@
 				{@render heading()}
 				{#each liked as { preference, byCondition, things } (`${preference} ${byCondition}`)}
 					<div class="gifts">
-						<h2>{m.preference[preference]}{#if byCondition}{' '}<small>{m.meetsCondition}</small>{/if}</h2>
+						<h2>{m.preference[preference]} {#if byCondition}<small>{m.meetsCondition}</small>{/if}</h2>
 						<PersonGifts {things} {small} {page} />
 					</div>
 				{/each}
