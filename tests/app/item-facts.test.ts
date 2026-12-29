@@ -149,16 +149,16 @@ it('gives a field that it does not know a fact of its own', async () => {
 	const facts = itemFacts({ ...item, somethingNew: [1] } as Shown, page);
 	expect(factOf(facts, 'other')!.long).toEqual({ somethingNew: [1] });
 });
-it('says no price of a thing for a quest that no shop is known to ask, and keeps it in the tab with its doubt', async () => {
+it('says no price that no shop is known to ask, of a thing for a quest or of a kind that no shop is known to sell, and keeps it in the tab with its doubt', async () => {
 	const m = MESSAGES.en;
-	const see = async (kind: WebItem['kind'], shops: number) => {
+	const see = async (kind: WebItem['kind'], shops: number, noShopOfKind?: true) => {
 		const offer = (more: Partial<WebItem['acquisition'][number]>): WebItem['acquisition'][number] => ({
 			method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' },
 			costs: [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: 37 } }], ...more
 		});
 		const change = (i: WebItem) => {
 			i.kind = kind!;
-			i.acquisition = [offer({ anyShop: true, shopReason: 'stock_sent_by_server' }), ...(shops > 0 ? [offer({ via: { state: 'resolved', ref: { type: 'character', id: '3' } } })] : [])];
+			i.acquisition = [offer({ anyShop: true, shopReason: 'stock_sent_by_server', ...(noShopOfKind && { noShopOfKind }) }), ...(shops > 0 ? [offer({ via: { state: 'resolved', ref: { type: 'character', id: '3' } } })] : [])];
 		};
 		const { facts, body } = await open('items/2', 'en', withItem('2', change));
 		const copy = structuredClone(sample);
@@ -173,4 +173,6 @@ it('says no price of a thing for a quest that no shop is known to ask, and keeps
 	expect(await see('quest', 0)).toEqual({ foot: false, card: false, tile: 0, tab: true });
 	expect(await see('quest', 1)).toEqual({ foot: true, card: true, tile: 1, tab: true });
 	expect(await see('clothes', 0)).toEqual({ foot: true, card: true, tile: 1, tab: true });
+	expect(await see('clothes', 0, true)).toEqual({ foot: false, card: false, tile: 0, tab: true });
+	expect(await see('clothes', 1, true)).toEqual({ foot: true, card: true, tile: 1, tab: true });
 });

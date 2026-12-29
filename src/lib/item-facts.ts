@@ -45,10 +45,12 @@ export type FactKey =
 
 export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
 /**
- * Nearly every thing for a quest has a price for any shop, mostly 1, and of hardly one a shop is known. So it is no price
- * that somebody asks. It is said with its doubt in the tab of the ways, but not where one reads what a thing costs.
+ * A price for any shop that no reader should take for one that somebody asks: of a thing for a quest, where it is mostly 1 and
+ * hardly one shop is known, and of a kind of which no shop is known to sell any. That none does is not known either. So it is
+ * said with its doubt in the tab of the ways, but not where one reads what a thing costs.
  */
-export const isStandIn = ({ anyShop }: Pick<Acquisition, 'anyShop'>, kind: ItemKind | null | undefined): boolean => kind === 'quest' && anyShop === true;
+export const isStandIn = ({ anyShop, noShopOfKind }: Pick<Acquisition, 'anyShop' | 'noShopOfKind'>, kind: ItemKind | null | undefined): boolean =>
+	anyShop === true && (kind === 'quest' || noShopOfKind === true);
 /** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
 export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
 	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()
