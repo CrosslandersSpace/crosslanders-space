@@ -173,6 +173,7 @@
 		flex: 0 1 auto;
 		min-height: 0;
 		overflow: hidden;
+		padding: 0;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);

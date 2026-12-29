@@ -1,14 +1,14 @@
 /** A style that does not come must not hold the page. */
 const STYLE = 3000;
-const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, of.baseURI).href;
+/** Where a page was read from that is not the one in the window. */
+const homes = new WeakMap<Document, string>();
 /** Its files are named from where it is, which can be deeper or less deep than the page that reads it. */
 export function pageFrom(html: string, address: string): Document {
 	const page = new DOMParser().parseFromString(html, 'text/html');
-	const base = page.createElement('base');
-	base.href = new URL(address, location.href).href;
-	page.head.prepend(base);
+	homes.set(page, new URL(address, location.href).href);
 	return page;
 }
+const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, homes.get(of.ownerDocument) ?? location.href).href;
 /** What another page of the site has in its head and this one does not. */
 export function missing(page: Document, what: string, name: string): Element[] {
 	const have = new Set([...document.head.querySelectorAll(what)].map((e) => absolute(e, name)));
