@@ -251,12 +251,18 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				const at = `${address} ${width}`;
 				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
 				const field = '.shell > header .search input';
-				expect((await box(field))[2], at).toBeLessThan(50);
-				await press(...(await middle(field)));
-				expect(await tab.run(`document.activeElement === document.querySelector('${field}')`), at).toBe(true);
-				expect((await box('.shell > header .search'))[2], at).toBeGreaterThan(width - 45);
-				expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				// A screen that fills the window has the room of the field; then the menu alone leads to the search.
+				const fills = await tab.run<boolean>(`document.querySelector('[data-room]') !== null`);
+				expect(await tab.run(`document.querySelector('${field}').checkVisibility()`), at).toBe(!fills);
+				if (!fills) {
+					expect((await box(field))[2], at).toBeLessThan(50);
+					await press(...(await middle(field)));
+					expect(await tab.run(`document.activeElement === document.querySelector('${field}')`), at).toBe(true);
+					expect((await box('.shell > header .search'))[2], at).toBeGreaterThan(width - 45);
+					expect((await box('.shell > header'))[3], at).toBeLessThan(70);
+				}
 				await tab.run(`document.querySelector('.menu').open = true`);
+				expect(await tab.run(`document.querySelector('.menu a[href$="/search"]').checkVisibility()`), at).toBe(true);
 				expect(await tab.run(`document.querySelector('.menu a[href$="/items/collection"]').checkVisibility()`), at).toBe(true);
 			}
 		// The button of the field is there while it is open, also for a finger.
