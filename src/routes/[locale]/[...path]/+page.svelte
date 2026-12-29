@@ -217,7 +217,7 @@
 	{:else if content.kind === 'section' || content.kind === 'errands' || content.kind === 'records' || content.kind === 'links'}
 		{#snippet narrowed()}{#if filter}<ListFilter {filter} {list} {here} open={m.places.find} {page} />{/if}{/snippet}
 		{#snippet pages()}{@render left()}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/snippet}
-		<ListScreen view={data.view} sections={data.sections} selected={content.kind === 'section' ? content.section : null} themes={data.themes} filter={narrowed} end={pages} {title} {heading} sample={!data.release} {here} {page}>
+		<ListScreen view={data.view} sections={data.sections} selected={content.kind === 'section' ? content.section : null} themes={data.themes} filter={narrowed} end={pages} {title} {heading} sample={!data.release} {here} query={address.url.search} {page}>
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if content.kind === 'section'}
 				<SectionList {content} small={data.small} {page} />
