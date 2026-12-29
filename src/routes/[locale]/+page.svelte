@@ -330,9 +330,8 @@
 		line-height: 1.35;
 		color: var(--ink-quiet);
 	}
-	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
 	@media (min-aspect-ratio: 1001/1000) {
-		/* As wide as the words, below whoever says them: `ASIDE` again. */
+		/* As wide as the words, below whoever says them, who stands beside the middle of a wide window: `ASIDE` in views.ts. */
 		:is(#furniture, #fashion, #photos) .says {
 			width: fit-content;
 		}

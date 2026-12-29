@@ -115,7 +115,7 @@
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item} beside={item ? 'card' : list.results[0] ? 'later' : null} {back} away={away !== null}>
+<GameScreen form="menu" chosen={!!item} beside={item ? 'card' : first ? 'later' : null} {back} away={away !== null}>
 	{#if !item}{@render listPane()}{/if}
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
