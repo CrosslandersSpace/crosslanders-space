@@ -9,7 +9,8 @@
 	const m = $derived(page.m.systems);
 	const to = aside();
 	/** A step without a name is no line of a screen, and what was read is said at its end. */
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const shown = to ? steps.filter((s) => s.step.state === 'resolved') : steps;
 	// svelte-ignore state_referenced_locally
 	for (const { step, meaning } of to ? steps : []) {

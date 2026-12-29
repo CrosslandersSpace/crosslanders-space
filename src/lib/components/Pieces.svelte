@@ -39,7 +39,9 @@
 	{:else if p.kind === 'thing'}
 		<span class="thing">{#if p.preference}{m.preference[p.preference]}: {/if}{@render mini(p.target)}<TargetLink target={p.target} {page} />{#if p.quantity?.state === 'given'} <b><Digits text={quantityText(p.quantity, m)} {page} /></b>{/if}</span>
 	{:else if p.kind === 'label'}<span><GameText word={page.labelOf(p.label)} {page} /></span>
-	{:else if p.kind === 'more'}<span><a class="more" href={more}>{pieceText(p, page)}</a></span>
+	{:else if p.kind === 'more'}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a part of the same page -->
+		<span><a class="more" href={more}>{pieceText(p, page)}</a></span>
 	{:else if p.kind === 'dyed'}<span>{m.screen.dyeable}</span>
 	{:else}<span><Digits text={pieceText(p, page)} {page} /></span>{/if}
 {/each}
