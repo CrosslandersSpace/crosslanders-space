@@ -142,10 +142,7 @@ export const RESIDENTS = {
 	candlewic: at('candlewic', -4.1, -2.7, 30, { scale: 1.1 }),
 	marj: at('marj', 10.3, 1.9, 12, { scale: 1.1 }),
 	clothingbear: at('clothingbear', 8.7, 4.7, -14, { scale: 1.25 }),
-	'fluffalo-spring': at('fluffalo-spring', -5.8, 7.4, 30),
-	'spirit-small': at('spirit-small', 2.5, -2.7, -28, { scale: 0.75 }),
-	'spirit-small-2': at('spirit-small-2', 13.9, 1.6, -20, { scale: 0.72 }),
-	'spirit-bird': at('spirit-bird', -14.6, 2.2, 20, { scale: 0.6 })
+	'fluffalo-spring': at('fluffalo-spring', -5.8, 7.4, 30)
 };
 export type Resident = keyof typeof RESIDENTS;
 

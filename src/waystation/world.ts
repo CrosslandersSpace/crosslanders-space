@@ -4,6 +4,7 @@ import type { PlaceId } from '../lib/waystation/places.ts';
 import { SET_IDS, type SetId } from '../lib/waystation/sets.ts';
 import { FIELD, placeInPicture, SHAPE, SIGNS, standFor, VIEWS, type Point } from '../lib/waystation/views.ts';
 import { buildScene, type Resident, type WaystationScene } from './scene.ts';
+import { FINE, FINEST, FRAME, sharpness } from './sharpness.ts';
 
 type ViewName = PlaceId | 'home';
 /** The people of these places stand near things that would hide them otherwise. */
@@ -36,13 +37,6 @@ const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t,
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const SLOPE = Math.tan((FIELD * Math.PI) / 360);
 const spot = new Vector3();
-const FRAME = 1000 / 30;
-/** Milliseconds between two pictures: from here on with fewer points, and from here on none of it at all. */
-const SLOW = 48;
-const STILL = 160;
-/** Of the points of the screen, along each side. */
-const LEAST = 0.6;
-
 export type World = {
 	/** Goes near a place, or back to the whole island. A new wish on the way takes the place of the old one. */
 	fly(to: ViewName, milliseconds: number): void;
@@ -71,7 +65,7 @@ async function open({ canvas, picture, frame, signs, file, onSlow }: {
 	const models = unpack(new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 	const scene = await buildScene(canvas, models);
 
-	let ratio = Math.min(devicePixelRatio || 1, 2);
+	const sharp = sharpness(Math.min(Math.max(devicePixelRatio || 1, FINE), FINEST));
 	/** Where the camera stands, what it looks at, and where the window lies on the whole picture. */
 	type Stand = { stand: Point; at: Point; left: number; top: number };
 	let view: ViewName = 'home';
@@ -81,8 +75,6 @@ async function open({ canvas, picture, frame, signs, file, onSlow }: {
 	let wish = 0;
 	let sway = 0;
 	let last = 0;
-	let waited = FRAME;
-	let count = 0;
 	let asked = 0;
 	let drawn = 0;
 	let ready = () => {};
@@ -90,7 +82,7 @@ async function open({ canvas, picture, frame, signs, file, onSlow }: {
 	const box = { wide: 1, high: 1, seenWide: 1, seenHigh: 1 };
 	const fit = () => {
 		Object.assign(box, { wide: picture.clientWidth, high: picture.clientHeight, seenWide: frame.clientWidth, seenHigh: frame.clientHeight });
-		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, ratio);
+		if (box.seenWide > 0 && box.seenHigh > 0) scene.size(box.seenWide, box.seenHigh, sharp.ratio);
 	};
 	const standOf = (name: ViewName): Stand => {
 		const framing = VIEWS[name];
@@ -151,18 +143,9 @@ async function open({ canvas, picture, frame, signs, file, onSlow }: {
 			void scene.finished().then(() => (ready(), run()));
 			return;
 		}
-		waited = waited * 0.9 + passed * 0.1;
-		if (++count < 30 || waited < SLOW) return;
-		if (ratio > LEAST) {
-			ratio = Math.max(LEAST, ratio * 0.8);
-			count = 0;
-			waited = FRAME;
-			drawAgain();
-			return;
-		}
-		// Other programs can make a good computer slow for a while: the scene goes only where it hardly moves for long.
-		if (waited < STILL) count = 0;
-		else if (count > 90) onSlow();
+		const now = sharp.after(passed);
+		if (now === 'other') drawAgain();
+		else if (now === 'too slow') onSlow();
 	};
 	const run = () => {
 		cancelAnimationFrame(asked);

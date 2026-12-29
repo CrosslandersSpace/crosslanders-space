@@ -1,3 +1,5 @@
+import { filesFor } from '../lib/test-site/needed.ts';
+import type { FileName } from '../lib/test-site/files.ts';
 import type { TEST_WORDS } from '../lib/test-site/words.ts';
 import { languageOf } from '../lib/browser-language.ts';
 import { patiently, Refused, unlessRefused } from './again.ts';
@@ -41,6 +43,18 @@ const ENOUGH = 3;
 const LATELY = 5 * 60_000;
 const COUNT = 'space-test-starts';
 
+/**
+ * What the page needs, asked for while the worker itself is still on its way: the worker then finds it in the memory of
+ * the browser. If anything goes wrong here, the worker asks again and says so.
+ */
+function ahead(): void {
+	const { data, files } = JSON.parse(document.getElementById('ahead')!.textContent!) as { data: Partial<Record<FileName, string>>; files: string[] };
+	for (const address of [...filesFor(new URL(location.href), navigator.languages).flatMap((name) => data[name] ?? []), ...files])
+		void fetch(address)
+			.then((found) => found.arrayBuffer())
+			.catch(() => {});
+}
+
 async function start(): Promise<void> {
 	if (!('serviceWorker' in navigator)) return say(m.unsupported);
 	say(m.loading);
@@ -50,9 +64,12 @@ async function start(): Promise<void> {
 	const dropped = () => void navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: 'dropped' }));
 	const register = () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
 	const scriptComes = async () => (await fetch('/sw.js', { cache: 'no-store' })).arrayBuffer();
+	const trying = patiently(() => unlessRefused(register, scriptComes), dropped);
+	// After the worker, which is the largest. A page that the worker answers has everything already.
+	if (!navigator.serviceWorker.controller) ahead();
 	let registered: ServiceWorkerRegistration;
 	try {
-		registered = await patiently(() => unlessRefused(register, scriptComes), dropped);
+		registered = await trying;
 	} catch (error) {
 		// A private window or the browser inside an app can have service workers and refuse them. Trying again does not help.
 		return error instanceof Refused ? say(m.unsupported) : say(m.broken, true);
