@@ -4,7 +4,8 @@ import { NO_ASSETS, readPlace, type AssetIndex, type Media } from '../../contrac
 export interface AssetSource {
 	/** Invented ones. The pages say so. */
 	readonly sample: boolean;
-	index(): Promise<AssetIndex>;
+	/** Only what is named, or all of it: the index is long, and most pages need little of it. */
+	index<Part extends keyof AssetIndex = keyof AssetIndex>(...parts: Part[]): Promise<Pick<AssetIndex, Part>>;
 	/** null: there is none. `from` and `to` with the last byte, as in the header. */
 	file(asked: { file: string; media: Media }, range?: { from: number; to: number }): Promise<{ body: BodyInit; size: number } | null>;
 }
