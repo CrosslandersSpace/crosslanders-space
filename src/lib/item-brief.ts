@@ -1,7 +1,7 @@
 import type { ClaimState } from './contracts/systems.ts';
 import type { ItemKind } from './contracts/web.ts';
 import { countSame } from './display.ts';
-import { factTitle, holdersOf, isStandIn, type Fact, type FactKey, type ItemFactsPage, type Offer, type Piece } from './item-facts.ts';
+import { factTitle, holdersOf, type Fact, type FactKey, type ItemFactsPage, type Offer, type Piece } from './item-facts.ts';
 import { PLACED, WORN } from './messages-screen.ts';
 import type { Messages } from './messages.ts';
 
@@ -38,14 +38,6 @@ const few = (offers: Offer[], hidden: number): Piece[] => {
 	const more = offers.length + hidden - shown.length;
 	return [...shown.map((offer): Piece => ({ kind: 'offer', offer })), ...(more > 0 ? [{ kind: 'more', count: more } as const] : [])];
 };
-const withoutStandIns = (facts: Fact[], kind: ItemKind | null | undefined) =>
-	facts.flatMap((f): Fact[] => {
-		if (f.key !== 'way-buy' || !f.long.acquisition) return [f];
-		const groups = f.long.acquisition.map((g) => ({ ...g, rows: g.rows.filter((r) => !isStandIn(r, kind)) }));
-		const left = groups.reduce((n, g) => n + g.rows.length, 0);
-		const gone = f.long.acquisition.reduce((n, g) => n + g.rows.length, 0) - left;
-		return gone === 0 ? [f] : left === 0 ? [] : [{ ...f, count: (f.count ?? left + gone) - gone, long: { ...f.long, acquisition: groups } }];
-	});
 const waysOf = (fact: Fact): { recipe: boolean; pieces: Piece[] } => {
 	if (!fact.long.acquisition) return { recipe: false, pieces: fact.short.filter(isShown) };
 	const { own, recipe, hidden } = offersOf(fact);
@@ -61,7 +53,7 @@ const MANY = 8;
  * is not known: of the quests the files say it only as a guess, and of a few.
  */
 export function cardWays(facts: ItemFactsPage, kind: ItemKind | null | undefined, m: Messages): FirstFact[] {
-	const all = withoutStandIns([...facts.first, ...facts.second], kind).filter((f) => f.short.length > 0 && (isWay(f) || f.key === 'system-building') && f.short.some(isShown));
+	const all = [...facts.first, ...facts.second].filter((f) => f.short.length > 0 && (isWay(f) || f.key === 'system-building') && f.short.some(isShown));
 	const lines = all.map((f) => {
 		const rows = (f.long.acquisition ?? []).flatMap((g) => g.rows).filter(isKnown);
 		const { recipe, pieces } = waysOf(f);
@@ -78,7 +70,7 @@ export function cardWays(facts: ItemFactsPage, kind: ItemKind | null | undefined
 
 /** How to get it, what that takes and what it is for: at most three lines. */
 export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | null | undefined, m: Messages): FirstFact[] {
-	const all = withoutStandIns([...first, ...second], kind).filter((f) => f.short.length > 0);
+	const all = [...first, ...second].filter((f) => f.short.length > 0);
 	const ways = all.filter(isWay);
 	const known = ways.filter((f) => f.short.some(isShown));
 	const needs = all.filter((f) => f.key === 'system-building' && f.short.some(isShown));

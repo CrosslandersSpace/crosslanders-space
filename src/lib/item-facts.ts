@@ -45,10 +45,11 @@ export type FactKey =
 
 export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
 /**
- * Nearly every thing for a quest has a price for any shop, mostly 1, and of hardly one a shop is known. So it is no price
- * that somebody asks. It is said with its doubt in the tab of the ways, but not where one reads what a thing costs.
+ * A price for any shop that nobody is known to ask: nearly every thing for a quest has one, mostly 1, and so has every
+ * thing of a kind that no shop is known to sell. It is no way to get the thing, on no screen. Among the doubts is that
+ * the files have it.
  */
-export const isStandIn = ({ anyShop }: Pick<Acquisition, 'anyShop'>, kind: ItemKind | null | undefined): boolean => kind === 'quest' && anyShop === true;
+export const isStandIn = ({ anyShop, noShopOfKind }: Pick<Acquisition, 'anyShop' | 'noShopOfKind'>, kind: ItemKind | null | undefined): boolean => anyShop === true && (kind === 'quest' || noShopOfKind === true);
 /** Who has the thing in a list of rewards, each once: a quest can have it at several steps. */
 export const holdersOf = ({ holders = [] }: Pick<Acquisition, 'holders'>): Holder[] => [
 	...new Map(holders.filter((h) => h.target.state === 'resolved').map(({ kind, target }) => [JSON.stringify([kind, target]), { kind, target }])).values()
@@ -113,7 +114,7 @@ const SEEN_ABOUT: Partial<Record<SeenWhat, FactKey>> = {
 	can_be_sold: 'trade'
 };
 /** These have a place of their own here, or none on the page. */
-const NOT_LEFT = ['kind', 'testWays', 'type', 'id', 'withheld', 'seenInGame', 'systems'];
+const NOT_LEFT = ['kind', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems'];
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -233,6 +234,14 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		slotsSay(key, group.rows.flatMap((r) => r.costs ?? []));
 		for (const words of openOf(group.rows, m)) say(key, words, 'candidate');
 		for (const c of condition) claim(key, c, false, m.recorded.purchase);
+	}
+	if (item.standInPrice) {
+		say('way-buy', m.item.standIn, 'candidate');
+		// What is open about buying it is said with that.
+		if (!acquisition.some((g) => g.kind === 'buy') && purchaseCondition?.every((c) => c.value === null)) {
+			for (const c of purchaseCondition) claim('way-buy', c, false, m.recorded.purchase);
+			left.delete('purchaseCondition');
+		}
 	}
 	const gained: Gained[] = [...(systems.mount ?? []), ...(systems.emote ?? [])];
 	/** Ways that the list above has too are said once. */
@@ -407,7 +416,7 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 		const withSeller = bought.filter((r) => r.via.state === 'resolved').map((r) => JSON.stringify(r.costs));
 		if (bought.some((r) => r.via.state !== 'resolved' && !withSeller.includes(JSON.stringify(r.costs)))) say('way-buy', m.songs.sellerUnknown);
 		if (acquisition.length > 0) {
-			if (bought.length === 0) say('song', m.songs.noPrice);
+			if (bought.length === 0 && !item.standInPrice) say('song', m.songs.noPrice);
 			say('song', m.songs.season);
 		}
 	}
