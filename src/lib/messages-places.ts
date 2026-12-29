@@ -18,7 +18,7 @@ export const placesEn = {
 		/** Offers whose price has no picture: a choice, or a condition. */
 		others: 'Also',
 		/** Who sells is not in the game files. */
-		nameless: 'Merchant not known',
+		nameless: 'Merchant not confirmed',
 		/** Of shops that a reader cannot tell apart. */
 		same: (n: number) => `The game files have ${n} such shops with exactly these things.`,
 		/** One thing at one price in several entries. */
@@ -38,7 +38,7 @@ export const placesEn = {
 		states: 'What the beacon says, and what it means',
 		/** The levels at which a text is shown. */
 		at: (from: number, to: number) => (from === to ? `Charge ${from}` : `Charge ${from}–${to}`),
-		statesNote: 'The game shows one of these depending on the charge and on how much was given that day. Which one is shown now is not known here.',
+		statesNote: 'The game shows one of these depending on the charge and on how much was given that day. This site cannot see which one is shown now.',
 		allStates: 'All texts, by list',
 		beaconGifts: 'For the beacon',
 		friends: 'For residents and spirits',
@@ -77,7 +77,7 @@ export const placesJa: typeof placesEn = {
 		pointsNote: 'ポイントはレベルごとの値で、累計ではありません。何が1ポイントになるかは、ゲームデータに記載がありません。',
 		states: 'ビーコンの表示と意味',
 		at: (from, to) => (from === to ? `チャージ ${from}` : `チャージ ${from}~${to}`),
-		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。今どれが表示されているかは、このサイトでは分かりません。',
+		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。今どれが表示されているかは、このサイトからは見えません。',
 		allStates: 'すべての文章(一覧ごと)',
 		beaconGifts: 'ビーコンに捧げるもの',
 		friends: '住人や精霊に贈るもの',

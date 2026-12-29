@@ -41,7 +41,8 @@
 	{:else}<Aside words={words.open(group.read, group.total)} about={title} />{/if}
 {/snippet}
 {#snippet all(group: CurrencyGroup<unknown>, title: string)}
-	{#if whole}<p class="links"><a href="{whole}#{group.key}"><Digits text={words.all(title, group.total)} {page} /></a></p>{/if}
+	<!-- Only where some of them are not here. -->
+	{#if whole && (group.total > SHOWN || group.rows.length < group.total)}<p class="links"><a href="{whole}#{group.key}"><Digits text={words.all(title, group.total)} {page} /></a></p>{/if}
 {/snippet}
 
 <h2 id="currency-ways">{m.acquisition}</h2>

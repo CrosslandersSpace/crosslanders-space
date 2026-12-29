@@ -152,7 +152,8 @@ describe('G06 merchants and currencies', () => {
 		const parts = cards(page, 'h3');
 		const reward = [...parts].find(([title]) => title.startsWith(m.method.quest_reward))![1];
 		expect(words(reward)).toContain('Reeds for the roof ×20');
-		expect(hrefs(reward).some((h) => /^\/en\/items\/108(\?from=[^#]+)?#get-quest_reward$/.test(h))).toBe(true);
+		// All of them stand here: there is no other list to go to.
+		expect(hrefs(reward).some((h) => h.includes('#get-quest_reward'))).toBe(false);
 		const errands = await openMain(follow(page, m.filter.currency.errands));
 		expect(words(errands)).toContain('Reeds for the roof');
 		// The prices stand with the merchants, and nobody adds them up.
@@ -172,6 +173,7 @@ describe('G06 merchants and currencies', () => {
 		const levels = parts.find(([title]) => title.startsWith(m.method.level_reward))![1];
 		expect(elements(levels, 'b').map(textOf)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Level ${n}`));
 		expect(words(levels)).toContain(m.filter.currency.all(m.method.level_reward, 8));
+		expect(hrefs(levels).some((h) => /^\/en\/items\/109(\?from=[^#]+)?#get-level_reward$/.test(h))).toBe(true);
 		// How sure that is stands once at the end, with what it is about.
 		expect(words(page)).toMatch(new RegExp(`${m.method.reward_table}[^.]*${m.filter.currency.open(1, 1)}`));
 		expect(words(parts.find(([title]) => title.startsWith(m.use.gift))![1])).toMatch(new RegExp(`Olda.*${m.preference.dislike}`));
