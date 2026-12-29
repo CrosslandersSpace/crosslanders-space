@@ -14,6 +14,7 @@ import { readQuestionPlace, readQuestions } from '../../../lib/server/editorial/
 import { readWorld, readWorldPlace } from '../../../lib/server/editorial/world.ts';
 import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readPeopleWithLevels, readPerson } from '../../../lib/server/read-model/person.ts';
+import { readGoes } from '../../../lib/server/read-model/goes.ts';
 import { readBeside, readItems } from '../../../lib/server/read-model/item-page.ts';
 import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuests } from '../../../lib/server/read-model/quest-list.ts';
@@ -46,9 +47,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index()).pictures : null;
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
-	const { release, owner, content, sections, themes, dialogues, notShown, beside, person, people, shownOn } = await readContent(data, async (source) => {
+	const { release, owner, content, sections, themes, dialogues, notShown, beside, person, people, shownOn, goes } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
-		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, person: null, people: null, shownOn: null };
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, person: null, people: null, shownOn: null, goes: null };
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
@@ -74,11 +75,12 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
 		const dyedThing = content?.kind === 'entity' && content.entity.type === 'item' && content.entity.kind === 'dye' ? await readDyeSample(source, assets, content.entity.id) : null;
 		const shownOn = dyedThing === null ? null : { id: dyedThing, name: await nameOfThing(source, dyedThing, locale) };
+		const goes = beside && content?.kind === 'entity' && content.entity.type === 'item' ? await readGoes(source, content.entity, locale, pictured ?? {}) : null;
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
 		const open = whose ? (all: EntityRef[]) => readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
 		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
 		const person = people?.person ?? null;
-		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, shownOn };
+		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, shownOn, goes };
 	});
 	if (entityId !== null && owner !== view.id)
 		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
@@ -100,7 +102,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
 	/** The things of the game's sets, and what one gets for them. */
 	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
-	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
+	const goneTo = goes ? [...(goes.set?.things ?? []), ...goes.takers.flatMap((t) => t.things)].flatMap(({ target }) => (target.state === 'resolved' ? target.ref.id : [])) : [];
+	const small = await readSmallPictures(assets, [...new Set([...named, ...goneTo, ...collected, ...inWords, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...Object.values(shownItem?.givers ?? {}), ...(giver ? [giver] : [])];
 	const portraits = people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
@@ -111,5 +114,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, person, people, model, shownOn, pictures, looks, beside, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return { view, content, sections, themes, dialogues, person, people, model, shownOn, goes, pictures, looks, beside, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

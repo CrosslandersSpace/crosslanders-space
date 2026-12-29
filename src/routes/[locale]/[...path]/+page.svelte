@@ -163,6 +163,7 @@
 			allHearable={data.allHearable}
 			songsSample={data.assetsSample}
 			dialogues={data.dialogues}
+			goes={data.goes}
 			sample={!data.release}
 			{here}
 			{keep}

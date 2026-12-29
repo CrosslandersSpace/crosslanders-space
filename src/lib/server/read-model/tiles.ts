@@ -1,12 +1,17 @@
 import { RARITIES } from '../../contracts/assets.ts';
 import { languagesFor } from '../../contracts/locales.ts';
-import type { Acquisition, EntityRef, LabelRef, Quantity, Slot, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
+import type { Dye } from '../../contracts/details.ts';
+import type { Acquisition, EntityRef, ItemKind, LabelRef, Quantity, Slot, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
 import { isStandIn } from '../../item-facts.ts';
+import { meets } from '../../models/dyes.ts';
 import type { ShopKey } from '../../search-address.ts';
 import { takesDye } from './search.ts';
 
-/** What the store gives of an item for its tile. `buy`: its offers, in the order of the export. */
-export type TileRow = { id: string; dyed: boolean; classes: { kind: 'rarity' | 'series'; label: LabelRef }[]; buy: Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives'>[] };
+type DyeSetting = NonNullable<Dye['dyeing']['value']>;
+/** The classes that tiles and their neighbours are told by. */
+export const TILE_CLASSES = ['rarity', 'series', 'clothing_part', 'decor_category'] as const;
+/** What the store gives of an item for its tile. `buy`: its offers, in the order of the export. `dyeing`: the settings for dyes that have a value. */
+export type TileRow = { id: string; kind: ItemKind | null; dyed: boolean; dyeing: DyeSetting[]; classes: { kind: (typeof TILE_CLASSES)[number]; label: LabelRef }[]; buy: Pick<Acquisition, 'via' | 'quantity' | 'costs' | 'gives'>[] };
 /** `grades`: the English names of the labels of rarity. `merchants`: who sells, with the name that an English reader sees. */
 export type TileRows = { items: TileRow[]; grades: { label: number; text: string }[]; merchants: { ref: EntityRef; name: string | null }[] };
 
@@ -32,6 +37,10 @@ export type Tile = {
 export type ShopChoice = { key: ShopKey; merchant: Target; total: number };
 export type Tiles = {
 	of: Map<string, Tile>;
+	/** What it is, and what part of an outfit or of a room, as the number of the label. */
+	sorts: Map<string, { kind: ItemKind | null; part: number | null }>;
+	/** The things that take this dye by some setting of theirs, in the order of the export. Several conditions: any one is enough, as `dyesFor` has it. */
+	takers(dye: string): string[];
 	shops: ShopChoice[];
 	/** Things by their price: coins first by their number, then each other currency for itself, then what has no price that could be compared. */
 	byPrice(a: string, b: string, down: boolean): number;
@@ -47,6 +56,7 @@ export const costsOf = (costs: Slot[] | null): Cost[] | null => {
 };
 const byNumber = (a: string, b: string) => Number(a) - Number(b);
 
+const isTileClass = (kind: string): kind is (typeof TILE_CLASSES)[number] => (TILE_CLASSES as readonly string[]).includes(kind);
 export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebProjection, 'labels' | 'texts'>): TileRows {
 	const items = entities.flatMap((e): TileRow[] =>
 		e.type !== 'item'
@@ -54,8 +64,10 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 			: [
 					{
 						id: e.id,
+						kind: e.kind ?? null,
 						dyed: takesDye(e),
-						classes: e.classification.flatMap(({ kind, label }) => (kind === 'rarity' || kind === 'series' ? { kind, label } : [])),
+						dyeing: (e.systems?.dye ?? []).flatMap((d) => d.dyeing.value ?? []),
+						classes: e.classification.flatMap(({ kind, label }) => (isTileClass(kind) ? { kind, label } : [])),
 						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind)).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
 					}
 				]
@@ -129,8 +141,24 @@ export function tilesOf({ items, grades, merchants }: TileRows): Tiles {
 		return rarity.length === 1 ? (rarity[0]!.step ?? -1) : -1;
 	};
 	const known = (id: string) => of.get(id)?.price?.costs ?? [];
+	const labelOf = (label: LabelRef) => ('label' in label ? label.label : null);
+	const conditions = items.flatMap(({ id, dyeing }) => {
+		const all = dyeing.flatMap((d) => [...d.accepts, ...d.accent, ...d.parts.flatMap((p) => p.accepts)]);
+		return all.length > 0 ? [{ id, all }] : [];
+	});
+	const takers = new Map<string, string[]>();
 	return {
 		of,
+		sorts: new Map(items.map(({ id, kind, classes }) => [id, { kind, part: classes.flatMap((c) => (c.kind === 'clothing_part' || c.kind === 'decor_category' ? (labelOf(c.label) ?? []) : []))[0] ?? null }])),
+		takers: (dye) => {
+			if (!takers.has(dye)) {
+				const own = items.find((i) => i.id === dye)?.dyeing.flatMap((d) => d.dye ?? []) ?? null;
+				const isDye = items.some((i) => i.id === dye && i.dyeing.some((d) => d.dye !== null));
+				const labels = [...new Set((own ?? []).flatMap((l) => labelOf(l) ?? []))];
+				takers.set(dye, isDye ? conditions.filter(({ all }) => all.some((c) => meets({ id: dye, labels }, c))).map(({ id }) => id) : []);
+			}
+			return takers.get(dye)!;
+		},
 		shops: sorted.flatMap((key) => (total.has(key) ? [{ key, merchant: { state: 'resolved', ref: refOf.get(key)! } as const, total: total.get(key)! }] : [])),
 		byPrice: (a, b, down) => {
 			const [left, right] = [known(a), known(b)];

@@ -50,15 +50,16 @@ const noColours: ColoursOf = async () => new Map();
 const asksForColours = ({ kind, colour, order }: Conditions) => kind === 'dye' || colour !== undefined || order === 'colour';
 
 /** What is searched for: only by categories that there are. `query` null: the text is too long. */
-export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, colour, shop, order, tooLong }: Omit<ReadConditions, 'ignored'>, coloursOf = noColours) {
+export async function itemQuery(source: PageSource, { text, categories, method, kind, use, side, dyed, takes, colour, shop, order, tooLong }: Omit<ReadConditions, 'ignored'>, coloursOf = noColours) {
 	const known = await source.search.categories();
 	const kinds = await source.search.kinds();
 	const sides = await source.search.sides();
 	const dyes = await source.search.dyes();
-	const { shops } = tilesFrom(await source.tiles());
+	const { shops, takers } = tilesFrom(await source.tiles());
+	const taking = takes === undefined ? [] : takers(takes);
 	const colours = asksForColours({ text, categories, method, ...(kind && { kind }), ...(colour && { colour }), ...(order && { order }) }) ? await coloursOf() : new Map<string, string>();
-	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(colour && [...colours.values()].some((shade) => familyOf(shade) === colour) && { colour }), ...(shop && shops.some(({ key }) => key === shop) && { shop }), ...(order && { order }) };
-	return { known, kinds, sides, dyes, shops, colours, conditions, query: tooLong ? null : { ...conditions, colours, types: ['item' as const] } };
+	const conditions: Conditions = { text, categories: categories.filter((c) => known.some(({ key }) => key === c) || (notStatedKind(c) !== null && known.some(({ kind }) => kind === notStatedKind(c)))), method, ...(kind && kinds.some((k) => k.kind === kind) && { kind }), ...(use && { use }), ...(side && sides.includes(side) && { side }), ...(dyed && dyes && { dyed }), ...(takes && taking.length > 0 && { takes }), ...(colour && [...colours.values()].some((shade) => familyOf(shade) === colour) && { colour }), ...(shop && shops.some(({ key }) => key === shop) && { shop }), ...(order && { order }) };
+	return { known, kinds, sides, dyes, shops, colours, conditions, query: tooLong ? null : { ...conditions, colours, types: ['item' as const], ...(conditions.takes && { only: taking }) } };
 }
 
 /** What a tile says besides picture and name. */
@@ -91,7 +92,7 @@ export async function readItems(
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.colour && !conditions.shop;
+	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.takes && !conditions.colour && !conditions.shop;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	const tiles = await readTiles(source, found.results);
 	const families = Map.groupBy(colours.values(), familyOf);
@@ -99,7 +100,7 @@ export async function readItems(
 		kind: 'search',
 		conditions,
 		tooLong,
-		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed || conditions.colour !== read.colour || conditions.shop !== read.shop,
+		ignored: ignored || conditions.categories.length < read.categories.length || conditions.kind !== read.kind || conditions.side !== read.side || conditions.dyed !== read.dyed || conditions.takes !== read.takes || conditions.colour !== read.colour || conditions.shop !== read.shop,
 		categories,
 		kinds,
 		sides,
@@ -112,7 +113,7 @@ export async function readItems(
 		unnamed: all ? all.total - all.named - all.notShown.length : 0,
 		notShown: all?.notShown.length ?? 0,
 		withheld: all?.withheld ?? 0,
-		texts: await textsOf(source, [found.results, categories, shops, tiles], [], locale)
+		texts: await textsOf(source, [found.results, categories, shops, tiles, conditions.takes && { target: { state: 'resolved', ref: { type: 'item', id: conditions.takes } } }], [], locale)
 	};
 }
 
