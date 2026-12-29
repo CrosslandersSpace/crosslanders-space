@@ -11,19 +11,18 @@ import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { sampleReader, type Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { SourceUnavailable, type Outage } from '../../src/lib/server/read-model/source.ts';
-import * as start from '../../src/routes/+page.server.ts';
 import * as frame from '../../src/routes/[locale]/+layout.server.ts';
 import * as home from '../../src/routes/[locale]/+page.server.ts';
 import * as view from '../../src/routes/[locale]/[...path]/+page.server.ts';
 import * as dialogue from '../../src/routes/[locale]/dialogue/[quest]/+page.server.ts';
 import * as search from '../../src/routes/[locale]/search/+page.server.ts';
 import RootError from '../../src/routes/+error.svelte';
-import Start from '../../src/routes/+page.svelte';
 import Frame from '../../src/routes/[locale]/+layout.svelte';
 import FrameError from '../../src/routes/[locale]/+error.svelte';
 import Home from '../../src/routes/[locale]/+page.svelte';
 import View from '../../src/routes/[locale]/[...path]/+page.svelte';
 import Dialogue from '../../src/routes/[locale]/dialogue/[quest]/+page.svelte';
+import About from '../../src/routes/[locale]/about/+page.svelte';
 import Rights from '../../src/routes/[locale]/rights/+page.svelte';
 import Search from '../../src/routes/[locale]/search/+page.svelte';
 import { page } from './app.ts';
@@ -92,13 +91,12 @@ export async function openPage(
 	});
 	Object.assign(page, { url, params, route: { id: null }, status: 200, error: null, data: {} });
 
-	if (locale === '') return finish(show(Start, { data: (page.data = await load(start.load)) }));
 	if (!isLocale(locale)) {
 		page.status = 404;
 		return finish(show(RootError, {}));
 	}
 	const [id, loader, component] =
-		path === '' ? ['', home.load, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
+		path === '' ? ['', home.load, Home] : path === 'search' ? ['/search', search.load, Search] : path === 'rights' ? ['/rights', null, Rights] : path === 'about' ? ['/about', null, About] : quest !== undefined ? ['/dialogue/[quest]', dialogue.load, Dialogue] : ['/[...path]', view.load, View];
 	page.route.id = `/[locale]${id}`;
 	const outer = await load(frame.load);
 	page.data = outer;

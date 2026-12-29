@@ -60,6 +60,13 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 				await press(tab, part('dark'));
 				await tab.until(`${part('lamp')}.checkVisibility()`);
 				expect(await outOfSight(tab, `${part('views')}.children`)).toEqual([]);
+				// The thing alone at first, so that it is large. How many cells it takes stands under it only with them.
+				const line = `[${part('cells')}.ariaPressed, ${part('size')}.checkVisibility()]`;
+				expect(await tab.run(line)).toEqual(['false', false]);
+				await press(tab, part('cells'));
+				expect(await tab.run(line)).toEqual(['true', true]);
+				await press(tab, part('cells'));
+				expect(await tab.run(line)).toEqual(['false', false]);
 				for (const name of ['same', 'cells', 'lamp']) {
 					const before = await tab.run<string>(`${part(name)}.ariaPressed`);
 					await press(tab, part(name));
@@ -96,6 +103,17 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		await tab.close();
 	});
 
+	it('has no word in sight while it waits, and none when it is there', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/ja/items/2', [390, 760]);
+		const line = part('status');
+		const inSight = `[...${line}.childNodes].filter((n) => !n.classList?.contains('raw')).map((n) => n.textContent).join('')`;
+		expect(await tab.run(`[${line}.textContent, ${inSight}, ${line}.classList.contains('waits')]`)).toEqual([m.ready, '', false]);
+		await tab.run(`void ${part('close')}.click()`);
+		expect(await tab.run(`(${part('open')}.click(), [${line}.textContent, ${inSight}, ${line}.classList.contains('waits'), getComputedStyle(${line}, '::before').content !== 'none'])`)).toEqual([m.loading, '', true, true]);
+		await tab.until(`!${line}.classList.contains('waits')`);
+		await tab.close();
+	});
+
 	it('says how to turn behind the question mark, and Escape closes only that', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/ja?item=2#items', [390, 760]);
 		const hint = `document.getElementById('model-how')`;
@@ -103,6 +121,8 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		expect(await tab.run(`${hint}.checkVisibility()`)).toBe(false);
 		await press(tab, `${PLACE}.querySelector('.about')`);
 		expect(await tab.run(`[${hint}.checkVisibility(), ${hint}.textContent]`)).toEqual([true, m.how]);
+		// All that is said about the view is there, and nowhere else.
+		expect(await tab.run(`[...${PLACE}.querySelectorAll('.note')].filter((p) => !p.closest('[popover]')).map((p) => p.textContent)`)).toEqual([]);
 		await tab.key('Escape');
 		await tab.until(`!${hint}.checkVisibility()`);
 		expect(await tab.run(`[${CANVAS}.checkVisibility(), location.hash]`)).toEqual([true, '#items']);

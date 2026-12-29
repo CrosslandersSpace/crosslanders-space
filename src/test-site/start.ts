@@ -1,4 +1,5 @@
 import type { TEST_WORDS } from '../lib/test-site/words.ts';
+import { languageOf } from '../lib/browser-language.ts';
 import { patiently, Refused, unlessRefused } from './again.ts';
 import { forget } from './ours.ts';
 
@@ -12,9 +13,7 @@ const words = JSON.parse(document.getElementById('words')!.textContent!) as type
 
 const known = Object.keys(words) as (keyof typeof words)[];
 const language =
-	known.find((l) => l === location.pathname.split('/')[1]) ??
-	navigator.languages.flatMap((wanted) => known.find((l) => l === wanted) ?? known.find((l) => l.split('-')[0] === wanted.split('-')[0]) ?? [])[0] ??
-	'en';
+	known.find((l) => l === location.pathname.split('/')[1]) ?? languageOf(navigator.languages);
 const m = words[language];
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-part="${name}"]`)!;
 document.documentElement.lang = language;

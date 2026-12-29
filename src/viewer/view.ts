@@ -1,5 +1,6 @@
 import { START, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
+import { tell } from '../client/told.ts';
 import { openStage } from './stage.ts';
 
 const STEP: Record<string, Parameters<typeof turned>[1]> = {
@@ -31,9 +32,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	old.replaceWith(canvas);
 	const button = part<HTMLButtonElement>('open');
 	const say = (text: string | undefined) => {
-		part('status').textContent = text ?? '';
 		// Who sees the model needs no words for it.
-		part('status').classList.toggle('raw', text === place.dataset.ready);
+		tell(part('status'), text, text !== undefined && text === place.dataset.loading, text !== place.dataset.ready && text !== place.dataset.loading);
 	};
 	const done = new AbortController();
 	const { signal } = done;
@@ -86,16 +86,15 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const dark = Boolean(kind) && darkButton?.ariaPressed === 'true';
 			canvas.toggleAttribute('data-dark', dark);
 			if (lampButton) lampButton.hidden = !dark || kind !== 'switch';
-			const note = place.querySelector<HTMLElement>('[data-part="dark-note"]');
-			if (note) note.hidden = !dark;
 			stage.enter({ dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
 		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
 			const same = Boolean(shown.beside) && sameButton?.ariaPressed === 'true';
-			const note = place.querySelector<HTMLElement>('[data-part="same-note"]');
-			if (note) note.hidden = !same;
-			stage.arrange({ held: shown.held ?? null, cells: (cellsButton?.ariaPressed === 'true' && shown.cells) || null, beside: (same && shown.beside) || null });
+			const withCells = cellsButton?.ariaPressed === 'true' && !cellsButton.hidden;
+			const line = place.querySelector<HTMLElement>('[data-part="size"]');
+			if (line) line.hidden = !withCells || line.textContent === '';
+			stage.arrange({ held: shown.held ?? null, cells: (withCells && shown.cells) || null, beside: (same && shown.beside) || null });
 		};
 		arrange();
 		enter();
@@ -232,7 +231,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			part('forms').replaceChildren(
 				choice('form', words.form!, shown.models.map((m, i) => new Option(nameOf(m, i), String(i))), '0', (model) => ({ ...look, things: [{ ...look.things[0]!, model: Number(model) }] }))
 			);
-			part('dyes').hidden = rows.length === 0;
+			part('dyes').hidden = part('dye-note').hidden = rows.length === 0;
 			part('accent').hidden = !rows.some((r) => r.dyes.some((id) => shown.dyes[id]!.accent));
 			part('places').replaceChildren(
 				...rows.map(({ place: at, dyes }) =>
@@ -246,6 +245,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			);
 		}
 		part('person').hidden = !person;
+		const aboutPerson = place.querySelector<HTMLElement>('[data-part="person-note"]');
+		if (aboutPerson) aboutPerson.hidden = !person;
 		if (person) {
 			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
 			part('figure').replaceChildren(

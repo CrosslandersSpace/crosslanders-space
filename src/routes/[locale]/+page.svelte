@@ -57,10 +57,7 @@
 			</nav>
 		</div>
 	</div>
-	<div class="hello">
-		<h1>{m.waystation.hello}</h1>
-		<p>{m.waystation.what}</p>
-	</div>
+	<h1 class="raw">{m.site}</h1>
 	<div class="ask">
 		{#if data.outage}<p class="note">{m.outage[data.outage]}</p>{/if}
 		<SiteSearch locale={data.locale} {m} compact />
@@ -156,7 +153,7 @@
 		translate: -50% -100%;
 	}
 	/* One place is open: nothing else speaks, and nothing else can be reached with the keyboard. */
-	.waystation:has(.place:target, .place :target) > :is(.hello, .ask),
+	.waystation:has(.place:target, .place :target) > .ask,
 	.waystation:has(.place:target, .place :target) .sign {
 		visibility: hidden;
 		opacity: 0;
@@ -404,22 +401,9 @@
 		left: 52.5%;
 		top: 58.1%;
 	}
-	.hello {
-		position: absolute;
-		top: var(--place-top);
-		inset-inline: 0;
-		text-align: center;
-		color: #fff;
-		pointer-events: none;
-		text-shadow: 0 0 0.6rem #0e4f86, 0 0 0.2rem #0e4f86, 0 1px 0.15rem #0e4f86;
-	}
 	h1 {
 		margin: 0;
 		font-size: clamp(1.4rem, 2.6vw, 2.2rem);
-	}
-	.hello p {
-		margin: 0.1rem 0 0;
-		font-weight: 700;
 	}
 	.ask {
 		position: absolute;
@@ -465,13 +449,6 @@
 		}
 		.swap b {
 			min-width: 10rem;
-		}
-		.hello {
-			padding-inline: 1rem;
-			text-align: start;
-		}
-		.hello p {
-			font-size: 0.9rem;
 		}
 		.sign a {
 			padding: 0.25rem 0.7rem 0.3rem 0.5rem;

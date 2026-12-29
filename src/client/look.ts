@@ -1,3 +1,4 @@
+import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
 
 /** The button of the 3D view of a thing. */
@@ -16,7 +17,7 @@ function connect(place: HTMLElement): void {
 	open.hidden = false;
 	open.addEventListener('click', () => {
 		open.disabled = true;
-		part('status').textContent = place.dataset.loading!;
+		tell(part('status'), place.dataset.loading, true);
 		openViewer(place);
 	});
 	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.

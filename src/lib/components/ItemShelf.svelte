@@ -78,19 +78,22 @@
 			{...viewerWords(t)}
 			hidden
 		>
-			<button type="button" data-part="open">{t.title}</button>
+			<button type="button" data-part="open">{t.open}</button>
 			<p data-part="status" role="status"></p>
 			<ModelStage page={{ m: all }}>
 				{#snippet views()}<ModelViews m={all} />{/snippet}
-				{#snippet notes()}<ModelNotes m={all} />{/snippet}
+				{#snippet size()}<p data-part="size" hidden></p>{/snippet}
+				{#snippet notes()}
+					<ModelNotes m={all} />
+					<p class="note" data-part="dye-note" hidden>{t.dyeNote}</p>
+					<p class="note" data-part="accent" hidden>{t.accent}</p>
+					<p class="note" data-part="note"></p>
+				{/snippet}
 				<div data-part="forms" hidden></div>
 				<fieldset data-part="dyes" hidden>
 					<legend>{t.dyes}</legend>
 					<div data-part="places"></div>
-					<p class="note">{t.dyeNote}</p>
-					<p class="note" data-part="accent" hidden>{t.accent}</p>
 				</fieldset>
-				<p class="note" data-part="note"></p>
 			</ModelStage>
 		</section>
 		<p class="state" data-part="card-state" role="status"></p>

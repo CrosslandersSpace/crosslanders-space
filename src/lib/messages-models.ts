@@ -1,18 +1,16 @@
 import type { Difference, DyePlace, Form } from './contracts/assets.ts';
 
-const size = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
-
 /** The viewer of models. Its words are all in the page; the script only shows them. */
 export const modelsEn = {
 	title: '3D view',
-	/** The program of the viewer comes with the first model. */
-	open: (bytes: number, program: number) => `Show in 3D (about ${size(bytes + program)})`,
+	open: 'See it in 3D',
 	close: 'Close the 3D view',
-	off: 'The 3D view needs JavaScript. Everything else on this page works without it.',
-	loading: 'Loading the model…',
-	noWebgl: 'This browser cannot draw in 3D (WebGL is missing or switched off). Everything else on this page works without it.',
-	failed: 'The model could not be loaded. Please try again later.',
-	ready: 'The model is shown.',
+	off: 'To see it in 3D, switch on JavaScript in your browser.',
+	/** These two are for who does not see the picture. */
+	loading: 'The 3D view is being prepared.',
+	noWebgl: 'This browser cannot show things in 3D.',
+	failed: 'The 3D view did not come. Please press the button again.',
+	ready: 'The 3D view is there.',
 	/** For who does not see it. */
 	picture: (name: string) => `3D model: ${name}`,
 	how: 'Drag sideways to turn. Two fingers, or the wheel after a click on the picture, bring it closer. With the keyboard: arrow keys, + and −, 0 for the beginning.',
@@ -25,11 +23,12 @@ export const modelsEn = {
 	farther: 'Farther away',
 	reset: 'Back to the beginning',
 	views: 'Ways to see it',
-	aboutView: 'How to turn it',
-	same: 'Beside a figure',
-	sameBytes: (bytes: number) => `(about ${size(bytes)})`,
+	aboutView: 'About this view',
+	same: 'Beside a person',
 	showCells: 'Cells',
 	cells: (width: number, depth: number, height: number) => `Width ${width} × depth ${depth} × height ${height} cells`,
+	/** Of a size that is only likely. */
+	likely: (what: string) => `Probably ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
 	cellNote: 'One cell is 0.5 m. The cells are the place that it takes, not the size of the model.',
 	severalCells: 'The game files have several sizes for it, so none is drawn.',
 	noGrid: 'Where the cells lie around it is not confirmed, so they are not drawn.',
@@ -80,8 +79,6 @@ export const modelsEn = {
 	} satisfies Record<Difference, string>
 };
 export type ModelMessages = typeof modelsEn;
-/** Bytes of the script of the viewer, as it is sent. tests/browser/models.test.ts compares it with the build. */
-export const PROGRAM = 140_000;
 /** For the script of the viewer, which has no words of its own. */
 export const viewerWords = (t: ModelMessages) => ({
 	'data-loading': t.loading,
@@ -108,13 +105,13 @@ export const viewerWords = (t: ModelMessages) => ({
 });
 export const modelsJa: ModelMessages = {
 	title: '3D表示',
-	open: (bytes, program) => `3Dで表示する（約${size(bytes + program)}）`,
+	open: '3Dで見る',
 	close: '3D表示を閉じる',
-	off: '3D表示にはJavaScriptが必要です。このページのほかの内容は、なくても見られます。',
-	loading: 'モデルを読み込んでいます…',
-	noWebgl: 'このブラウザーでは3Dを描画できません（WebGLがないか、無効になっています）。このページのほかの内容はそのまま見られます。',
-	failed: 'モデルを読み込めませんでした。時間をおいてもう一度お試しください。',
-	ready: 'モデルを表示しました。',
+	off: '3Dで見るには、ブラウザーのJavaScriptを有効にしてください。',
+	loading: '3D表示を準備しています。',
+	noWebgl: 'このブラウザーでは3Dで見られません。',
+	failed: '3Dで表示できませんでした。もう一度ボタンを押してみてください。',
+	ready: '3Dで表示しました。',
 	picture: (name) => `3Dモデル: ${name}`,
 	how: '横になぞると回ります。2本の指、または画像をクリックした後のホイールで拡大・縮小します。キーボードでは矢印キー、＋と−、0で最初の向きに戻ります。',
 	controls: '見え方',
@@ -126,11 +123,11 @@ export const modelsJa: ModelMessages = {
 	farther: '縮小',
 	reset: '最初の向きに戻す',
 	views: '見方',
-	aboutView: '回し方',
-	same: '人物と比べる',
-	sameBytes: (bytes) => `（約${size(bytes)}）`,
+	aboutView: 'この表示について',
+	same: '人とくらべる',
 	showCells: '占有マス',
 	cells: (width, depth, height) => `幅${width}×奥行${depth}×高さ${height}マス`,
+	likely: (what) => `たぶん${what}`,
 	cellNote: '1マスは0.5mです。マスは置くときに使う場所で、モデルの大きさではありません。',
 	severalCells: 'ゲームファイルに複数の大きさがあるため、図には表示していません。',
 	noGrid: 'マスの位置が未確認のため、図には表示していません。',

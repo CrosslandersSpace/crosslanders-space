@@ -1,7 +1,7 @@
 <script lang="ts">
 	import starter from '../../client/look.ts?worker&url';
 	import viewer from '../../viewer/view.ts?worker&url';
-	import { PROGRAM, viewerWords } from '../messages-models.ts';
+	import { viewerWords } from '../messages-models.ts';
 	import type { ItemSystems } from '../contracts/systems.ts';
 	import { viewsOf } from '../models/views.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -29,21 +29,24 @@
 >
 	<h2 id="model-title">{t.title}</h2>
 	<p data-part="off">{t.off}</p>
-	<button type="button" data-part="open" hidden>{t.open(facts.bytes, PROGRAM)}</button>
+	<button type="button" data-part="open" hidden>{t.open}</button>
 	<p data-part="status" role="status"></p>
 	<ModelStage {page}>
 		{#snippet views()}<ModelViews views={other} m={page.m} />{/snippet}
-		{#snippet notes()}<ModelNotes views={other} m={page.m} />{/snippet}
+		{#snippet size()}<p data-part="size" hidden>{other.size}</p>{/snippet}
+		{#snippet notes()}
+			<ModelNotes views={other} m={page.m} />
+			<p class="note" data-part="dye-note" hidden>{t.dyeNote}</p>
+			<p class="note" data-part="accent" hidden>{t.accent}</p>
+			<p class="note">{facts.sample ? t.invented : t.note}</p>
+			{#if gaps.length > 0}<p class="note">{t.gaps(gaps.map((d) => t.differs[d]))}</p>{/if}
+		{/snippet}
 		<div data-part="forms" hidden></div>
 		<fieldset data-part="dyes" hidden>
 			<legend>{t.dyes}</legend>
 			<div data-part="places"></div>
-			<p class="note">{t.dyeNote}</p>
-			<p class="note" data-part="accent" hidden>{t.accent}</p>
 		</fieldset>
 	</ModelStage>
-	<p class="note">{facts.sample ? t.invented : t.note}</p>
-	{#if gaps.length > 0}<p class="note">{t.gaps(gaps.map((d) => t.differs[d]))}</p>{/if}
 </section>
 
 <style>
