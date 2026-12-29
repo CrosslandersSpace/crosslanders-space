@@ -6,8 +6,9 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const people = async (query: string) => {
-	const list = elements(await openMain(`/en/guide/people?${query}`), 'ul').find((u) => u.attributes.class === 'links' && elements(u, 'a').some((a) => /people\/\d/.test(a.attributes.href!)));
-	return list ? elements(list, 'a').map(textOf) : [];
+	// Those with a friendship are a list of their own above the others.
+	const lists = elements(await openMain(`/en/guide/people?${query}`), 'ul').filter((u) => (u.attributes.class ?? '').split(' ').includes('people'));
+	return lists.flatMap((u) => elements(u, 'a').map(textOf));
 };
 
 describe('G05 people and gifts', () => {
@@ -34,7 +35,8 @@ describe('G05 people and gifts', () => {
 		expect(await people('q=reed&by=liked')).toEqual([]);
 		expect(await people('q=reed&by=liked_condition')).toEqual(['Olda']);
 		const page = await openMain('/en/guide/people/301');
-		const all = words(page);
+		// The tiles beside the person show some of it again: see person.test.ts.
+		const all = words(elements(page, 'section').find((e) => e.attributes.id === 'tab-about')!);
 		const [favorite, likes, dislikes] = [m.preference.favorite, m.preference.like, m.preference.dislike].map((h) => all.lastIndexOf(h));
 		expect(all.slice(favorite, likes)).toContain('Round lamp');
 		expect(all.slice(favorite, likes)).not.toContain(m.meetsCondition);

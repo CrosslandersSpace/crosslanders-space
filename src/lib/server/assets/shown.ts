@@ -106,7 +106,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),
-		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }) })
+		...(models[0]!.skeleton === null && { beside: besideFor(index), ...placeOf({ ...systems[0], ...systems[1] }), ...(models[0]!.on === 'ceiling' && { below: true }) })
 	};
 }
 

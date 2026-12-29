@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { PageContext } from '../page-context.ts';
 	import { categoryWords, sameNameWords } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
@@ -15,11 +16,11 @@
 	import TargetLink from './TargetLink.svelte';
 	import TileFoot from './TileFoot.svelte';
 
-	/** `conditional`: there is something to take back. `types`: the results are of different types. */
+	/** `conditional`: there is something to take back. `list`: in the place of the usual one, for results of different kinds. */
 	let {
 		content,
 		conditional,
-		types = false,
+		list,
 		own = false,
 		pictures,
 		icons = {},
@@ -34,7 +35,7 @@
 	}: {
 		content: ResultPage;
 		conditional: boolean;
-		types?: boolean;
+		list?: Snippet;
 		/** The reader can note something about each of them. The script finds its place by the ID. */
 		own?: boolean;
 		/** Then each is a tile, with the picture that there is of it. */
@@ -56,12 +57,6 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
-	const typeOf = ({ type, id }: ResultPage['results'][number]['ref']) =>
-		m.search.types[type === 'quest' && content.texts.errands.includes(id) ? 'errand' : type];
-	/** What the game calls these says already that it is an errand. */
-	const SAYS_TYPE = ['errand', 'errand_teaching'];
-	const kindOf = (quest: ResultPage['results'][number]['quest']) => quest && page.kindOf(quest.questKind);
-	const saysType = (quest: ResultPage['results'][number]['quest']) => quest !== null && SAYS_TYPE.includes(quest.questKind) && kindOf(quest) !== null;
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
@@ -75,9 +70,10 @@
 	<p>{m.search.nothing}</p>
 	<NearNames names={content.near} hrefOf={nearHref} {page} />
 	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
+{:else if list}{@render list()}
 {:else}
 	<ul class="results" data-look={pictures && 'tiles'}>
-		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
+		{#each content.results as { ref, match, twin, categories, methods } (ref.id)}
 			<li>
 				<!-- The name stands below it. -->
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures && shades[ref.id]}<svg class="kind-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill={shades[ref.id]} stroke="currentColor" /></svg>{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
@@ -85,20 +81,13 @@
 				{#if pictures && tiles[ref.id]}<TileFoot tile={tiles[ref.id]!} {small} {page} />{/if}
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
-				{#if types || (categories.length > 0 && (!pictures || twin))}
-					<ul class="tags note" aria-label={types ? m.search.type : m.search.categories}>
-						{#if types && !saysType(quest)}<li>{typeOf(ref)}</li>{/if}
-						{#if kindOf(quest)}<li><GameText word={kindOf(quest)} {page} /></li>{/if}
+				{#if categories.length > 0 && (!pictures || twin)}
+					<ul class="tags note" aria-label={m.search.categories}>
 						{#each categoryWords(page, categories) as word, i (i)}<li><GameText {word} {page} /></li>{/each}
 					</ul>
 				{/if}
 				{#if twin}
-					<p class="note">
-						{sameNameWords(m, methods)}
-						{#if quest?.giver}
-							{m.giver}: <TargetLink target={quest.giver} {page} />
-						{/if}
-					</p>
+					<p class="note">{sameNameWords(m, methods)}</p>
 				{/if}
 			</li>
 		{/each}

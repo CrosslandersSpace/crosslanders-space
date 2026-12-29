@@ -4,6 +4,7 @@
 	import { viewById } from '../contracts/views.ts';
 	import { viewerWords } from '../messages-models.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { BOARDS } from '../waystation/places.ts';
 
 	/**
 	 * The place for outfits: a figure over the whole screen, and what can be put on it. The script of the records fills it
@@ -12,7 +13,7 @@
 	let { sample, page }: { sample: boolean; page: PageContext } = $props();
 	const f = $derived(page.m.fashion);
 	const t = $derived(page.m.models);
-	const pathOf = (view: 'I01V' | 'I02V' | 'I04V' | 'G07') => `/${page.locale}/${viewById(view).path}`;
+	const pathOf = (view: 'I01V' | 'I02V' | 'G07') => `/${page.locale}/${viewById(view).path}`;
 	const steps = $derived([
 		{ step: 'left', text: t.left, sign: '↺' },
 		{ step: 'right', text: t.right, sign: '↻' },
@@ -84,7 +85,7 @@
 		<p data-part="no-store" hidden>{f.noStore}</p>
 		<div data-part="store" hidden>
 			<button type="button" data-part="save-again" hidden>{f.save}</button>
-			<form data-part="save-new" autocomplete="off">
+			<form data-part="save-new" aria-label={f.saveNew} autocomplete="off">
 				<label for="fashion-name">{f.name}</label>
 				<input id="fashion-name" data-part="name" maxlength={MAX_NAME} />
 				<button type="submit">{f.saveNew}</button>
@@ -93,9 +94,9 @@
 			<h3>{f.mine}</h3>
 			<ul data-part="mine"></ul>
 			<p class="note">{f.device}</p>
-			<p class="links"><a href={pathOf('I04V')}>{f.boards}</a></p>
+			<p class="links"><a href="/{page.locale}/{BOARDS}">{f.boards}</a></p>
 		</div>
-		<form method="dialog"><button>{f.close}</button></form>
+		<form method="dialog" aria-label="{f.close}: {f.save}"><button>{f.close}</button></form>
 	</dialog>
 	<dialog data-part="sharing" aria-labelledby="fashion-sharing">
 		<h2 id="fashion-sharing">{f.share}</h2>
@@ -103,7 +104,7 @@
 		<input id="fashion-address" readonly data-part="address" />
 		<p data-part="copied" role="status"></p>
 		<p class="note">{f.shareNote}</p>
-		<form method="dialog"><button>{f.close}</button></form>
+		<form method="dialog" aria-label="{f.close}: {f.share}"><button>{f.close}</button></form>
 	</dialog>
 </section>
 
