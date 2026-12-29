@@ -3,7 +3,7 @@
  * (`npm run build`). Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Lamp } from '../../src/lib/contracts/assets.ts';
+import type { Lamp, Point } from '../../src/lib/contracts/assets.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
 import type { Shown } from '../../src/lib/models/scene.ts';
@@ -15,6 +15,7 @@ const PATIENCE = 120_000;
 const PLACE = `document.querySelector('[data-model]')`;
 const CANVAS = `${PLACE}.querySelector('canvas')`;
 const part = (name: string) => `${PLACE}.querySelector('[data-part="${name}"]')`;
+type Colour = [number, number, number];
 /** The room without any light. */
 const ROOM = [0x1d, 0x23, 0x36];
 
@@ -35,20 +36,20 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 	const FLAME = { shape: white, noise: halves, bands: [{ to: 0.4, rgba: [233, 206, 103, 255] as [number, number, number, number] }, { to: 1, rgba: [239, 75, 44, 0] as [number, number, number, number] }], top: [1, 1, 1] as [number, number, number], bottom: [1, 1, 1] as [number, number, number], noise_scale: 0.5, erode: 1, speed: 0.5, size: [0.3, 0.3] as [number, number] };
 
 	/** The sample's lamp, or a small block with another one. `step`: milliseconds that the clock of the page goes on each time it is read, so that a machine without a graphics card is as fast or as slow as any. */
-	const visit = async (lamp?: Lamp, calm = true, step?: number) => {
+	const visit = async (what?: Lamp | { change: Partial<Shown>; bytes: Uint8Array }, calm = true, step?: number) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: calm ? 'reduce' : 'no-preference' }] });
 		if (step) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ let time = 0; performance.now = () => (time += ${step}); }` });
-		if (lamp) {
+		if (what) {
 			const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }], [strip([[120, 120, 120]])]);
-			const change: Partial<Shown> = { flames: { candle: FLAME }, models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp }] };
+			const { change, bytes }: { change: Partial<Shown>; bytes: Uint8Array } = 'change' in what ? what : { bytes: made.bytes, change: { flames: { candle: FLAME }, models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, lamp: what }] } };
 			await tab.send('Page.addScriptToEvaluateOnNewDocument', {
 				source: `(() => {
 					const real = fetch;
 					window.fetch = async (asked, ...more) => {
 						const path = new URL(asked.url ?? asked, location).pathname;
-						if (path === '/invented/block') return new Response(Uint8Array.from(atob('${Buffer.from(made.bytes).toString('base64')}'), (c) => c.charCodeAt(0)));
+						if (path === '/invented/block') return new Response(Uint8Array.from(atob('${Buffer.from(bytes).toString('base64')}'), (c) => c.charCodeAt(0)));
 						const answer = await real(asked, ...more);
 						return path === '/en/models/2' ? new Response(JSON.stringify({ ...(await answer.json()), ...${JSON.stringify(change)} })) : answer;
 					};
@@ -141,6 +142,51 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		expect(flames(then)).toBeGreaterThan(500);
 		expect(Buffer.compare(then.points, after.points)).toBe(0);
 		await slow.close();
+	});
+
+	it('keeps bright what glows by itself, by day too, and a plain dye takes that away', { timeout: PATIENCE }, async () => {
+		// Two halves side by side: the columns 0 and 1 of the strip, and a third one with the pattern.
+		const third = (i: number) => ({ least: [-0.6 + i * 0.4, 0, -0.5] as Point, most: [-0.2 + i * 0.4, 0.05, 0.5] as Point, material: i === 2 ? 1 : 0, colour: i === 2 ? 0 : i });
+		// As wide as the model expects: 16 columns of one colour.
+		const wide = (colour: Parameters<typeof strip>[0][number]) => strip(Array.from({ length: 16 }, () => colour));
+		const png = (colour: Parameters<typeof wide>[0]) => `data:image/png;base64,${Buffer.from(wide(colour)).toString('base64')}`;
+		const made = model([0, 1, 2].map(third), [wide([90, 120, 60]), wide([90, 120, 60])]);
+		const glow = { slots: [1], times: 4 };
+		const plain: [number, number, number] = [90, 120, 60];
+		const change: Partial<Shown> = {
+			models: [{ path: '/invented/block', bytes: 1, places: [{ place: 'item', material: 0, dyes: ['7', '8'] }], skin: null, pattern: [1], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }],
+			dyes: {
+				7: { name: 'Bright', path: png(plain), pattern: png([...plain, 128]), accent: false, glow },
+				8: { name: 'Plain', path: `${png(plain)}#`, pattern: png(plain), accent: false }
+			}
+		};
+		const tab = await visit({ change, bytes: made.bytes });
+		expect(await tab.run(`${part('dark')}.checkVisibility()`)).toBe(true);
+		const dyed = async (id: string) => {
+			await tab.run(`(() => { delete ${CANVAS}.dataset.still; const s = ${PLACE}.querySelector('select[data-place=item]'); s.value = '${id}'; s.dispatchEvent(new Event('change')); })()`);
+			await tab.run('new Promise((done) => setTimeout(done, 400))');
+			const picture = await look(tab);
+			const on = eye(picture, [0, 0.025, 0], Math.hypot(1.2, 0.05, 1) / 2);
+			return [0, 1, 2].map((i) => {
+				const [x, y] = on(-0.4 + i * 0.4, 0.05, 0);
+				return rgb(picture, Math.floor(x), Math.floor(y));
+			}) as [Colour, Colour, Colour];
+		};
+		const day = { plain: await dyed('8'), bright: await dyed('7') };
+		await press(tab, 'dark');
+		const dark = { bright: await dyed('7'), plain: await dyed('8') };
+		for (const { plain, bright } of [day, dark]) {
+			expect(plain[1]).toEqual(plain[0]);
+			// Beside it nothing changes.
+			expect(bright[0]).toEqual(plain[0]);
+			// By day it is little: the sun is almost as strong.
+			for (const at of [1, 2] as const) for (const [i, c] of bright[at].entries()) expect(c, `${at}: ${bright} instead of ${plain}`).toBeGreaterThan(plain[at][i]! + 5);
+		}
+		// It gets darker around it, and it stays.
+		expect(dark.plain[1][1]).toBeLessThan(day.plain[1][1] / 2);
+		expect(dark.bright[1][1]).toBeGreaterThan(day.plain[1][1] * 0.7);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {

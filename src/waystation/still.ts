@@ -1,36 +1,44 @@
-import { FIELD, SHAPE, standFor, VIEWS } from '../lib/waystation/views.ts';
-import { SET_IDS } from '../lib/waystation/sets.ts';
-import { unpack } from '../lib/waystation/pack.ts';
+import type { PlanId } from '../lib/waystation/garden.ts';
+import { isHosted } from '../lib/waystation/places.ts';
+import { FIELD, HOST, SHAPE, standFor, type ViewName, viewOf } from '../lib/waystation/views.ts';
 import { buildScene } from './scene.ts';
-import { showFor } from './world.ts';
+import { fetchPack } from './fetch.ts';
 
+const kept: { plan?: PlanId; scene?: Awaited<ReturnType<typeof buildScene>> } = {};
 /** Only for tools/waystation: gives out the picture of each view. It is no part of the site. */
 Object.assign(window, {
-	still: async (file: string, name: keyof typeof VIEWS, width: number, quality: number, from?: [number, number, number], to?: [number, number, number]) => {
-		const kept = window as unknown as { scene?: Awaited<ReturnType<typeof buildScene>> };
-		if (!kept.scene) {
-			const answer = await fetch(file);
-			const plain = answer.body!.pipeThrough(new DecompressionStream('gzip'));
-			kept.scene = await buildScene(document.querySelector('canvas')!, unpack(new Uint8Array(await new Response(plain).arrayBuffer())));
+	/** `across`, `down`: so much larger than the view the picture is. `detail` is null for the scene as it is at first. `pitch`: degrees from which the first view is looked at, for trying. */
+	still: async (file: string, detail: string | null, plan: PlanId, name: ViewName, width: number, quality: number, across: number, down: number, pitch?: number) => {
+		if (kept.plan !== plan) {
+			kept.scene?.close();
+			document.querySelector('canvas')!.replaceWith(document.createElement('canvas'));
+			kept.scene = await buildScene(document.querySelector('canvas')!, await fetchPack(file), plan);
+			kept.plan = plan;
+			if (detail) await kept.scene.complete(await fetchPack(detail));
 		}
-		const { scene } = kept;
-		const height = Math.round(width / SHAPE);
+		const scene = kept.scene!;
+		const shape = SHAPE[plan];
+		const height = Math.round((width / across / shape) * down);
 		// Drawn twice as large, for clean edges.
-		scene.size(width, height, 2);
-		showFor(scene, name);
-		for (const id of SET_IDS) for (const thing of scene.sets[id]) thing.visible = id === SET_IDS[0];
-		scene.drift(0);
+		scene.size(width, height, 2, 2);
+		const view = viewOf(plan, name);
+		const stand = standFor(pitch ? { ...view, from: [0, Math.tan((pitch * Math.PI) / 180), 1] } : view, shape);
 		scene.camera.fov = FIELD;
-		scene.camera.aspect = SHAPE;
-		scene.camera.position.set(...(from ?? standFor(VIEWS[name])));
-		scene.camera.lookAt(...(to ?? VIEWS[name].at));
-		scene.camera.clearViewOffset();
-		scene.draw();
+		scene.camera.aspect = shape;
+		scene.camera.position.set(...stand);
+		scene.camera.lookAt(...view.at);
+		const [wide, high] = [width / across, height / down];
+		scene.camera.setViewOffset(wide, high, (wide - width) / 2, (high - height) / 2, width, height);
+		scene.camera.updateMatrixWorld();
+		scene.clear(name === 'home' ? null : stand, view.at);
+		scene.drift(0);
+		scene.meet(isHosted(name) ? HOST[name] : null, true);
+		const things = scene.draw();
 		const small = new OffscreenCanvas(width, height);
 		const context = small.getContext('2d')!;
 		context.imageSmoothingQuality = 'high';
 		context.drawImage(document.querySelector('canvas')!, 0, 0, width, height);
 		const bytes = new Uint8Array(await (await small.convertToBlob({ type: 'image/webp', quality })).arrayBuffer());
-		return { height, base64: btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) };
+		return { height, things, missed: isHosted(name) ? scene.missedBy(HOST[name]) : null, base64: btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')) };
 	}
 });

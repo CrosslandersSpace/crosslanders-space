@@ -13,7 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { lit, SHADE } from '../../src/viewer/light.ts';
+import { held, lit, OWN, SHADE, STRONG } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -49,6 +49,9 @@ describe('the line of a file', () => {
 		['rarity', { rarity: 'gold' }],
 		['variant', { variant: 0 }],
 		['pattern', { pattern: ['x'] }],
+		['glow', { glow: { slots: [32], times: 4 } }],
+		['glow', { glow: { slots: [], times: 4 } }],
+		['glow', { glow: { slots: [14], times: 0 } }],
 		['with_hat', { with_hat: { file: 'x' } }],
 		['differs', { differs: ['something'] }]
 	])('is refused for its %s', (what, change) => expect(problemOfLine({ ...line, ...change })).toBe(what));
@@ -233,6 +236,19 @@ describe('something that is worn', () => {
 		expect(colours({ item: '7' })).toEqual([[0, { path: 'strip', pattern: false }], [2, { path: 'strip', pattern: false }], [1, { path: 'pattern', pattern: true }]]);
 		expect(colours({})).toEqual([[0, null], [2, null], [1, null]]);
 	});
+	it('glows by its own colours or by those of its dye, never by both', async () => {
+		const [own, other] = [{ slots: [14], times: 4 }, { slots: [8, 14], times: 4 }];
+		const more = [
+			{ about: { type: 'item', id: '7' }, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1, pattern: { file: HAT_HAIR, bytes: 5 }, glow: other },
+			{ about: { type: 'item', id: '8' }, use: 'dye', file: FILE, media: 'image/png', bytes: 9, width: 16, height: 1 }
+		];
+		expect(more.map(problemOfLine)).toEqual([null, null]);
+		const wardrobe = (await readWardrobe(source([...lines.map((l) => (l.about.id === '2' ? { ...l, dye: [{ place: 'item', material: 0 }], pattern: [1], glow: own } : l)), ...more])))!;
+		const shining = (dyes: Look['things'][number]['dyes']) => [...filesOf({ things: [{ id: '2', model: 0, dyes }], ...START }, () => ({ models: [wardrobe.models['2']!], dyes: wardrobe.dyes }), null)[0]!.shining];
+		expect(shining({})).toEqual([[0, { glow: own, isPattern: false }]]);
+		expect(shining({ item: '7' })).toEqual([[0, { glow: other, isPattern: false }], [1, { glow: other, isPattern: true }]]);
+		expect(shining({ item: '8' })).toEqual([]);
+	});
 });
 
 describe('the folder of the makers', () => {
@@ -272,24 +288,60 @@ describe('the folder of the makers', () => {
 });
 
 describe('the light of the 3D view', () => {
-	it.each([
-		[[77, 97, 145], [111, 147, 219]],
-		[[54, 87, 117], [81, 135, 183]],
-		[[100, 121, 103], [141, 177, 159]],
-		[[167, 170, 163], [216, 225, 225]]
-	])('shows the dye %j about as bright as the game draws it, %j', (dye, drawn) => {
-		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255) - drawn[i]! / 255)).toBeLessThan(0.045);
+	/** Colours of dyes, and what the running game showed of them in its menus. The tone was fitted to furniture in the sun; the worn things below were not part of that. */
+	type Colour = [number, number, number];
+	const away = (dye: Colour, drawn: Colour, ...how: [Colour?, number?]) => lit(dye.map((c) => c / 255) as Colour, ...how).map((c, i) => Math.abs(c - drawn[i]! / 255));
+	it.each<[Colour, Colour]>([
+		[[87, 27, 33], [128, 12, 33]],
+		[[88, 60, 47], [113, 58, 30]],
+		[[125, 149, 132], [147, 215, 194]],
+		[[135, 147, 83], [170, 212, 64]],
+		[[152, 129, 105], [200, 171, 137]],
+		[[158, 151, 151], [216, 210, 222]],
+		[[193, 192, 174], [243, 231, 207]],
+		[[207, 149, 55], [255, 199, 2]]
+	])('shows the dye %j about as the game does, %j', (dye, drawn) => {
+		for (const [i, off] of away(dye, drawn).entries()) expect(off, String(i)).toBeLessThan(0.11);
 	});
-	it.each([
-		[[221, 162, 128], [164, 132, 111]],
-		[[242, 238, 231], [167, 178, 184]],
-		[[225, 208, 192], [159, 156, 158]]
-	])('has a shade like that of the game, %j in the sun and %j out of it', (sunny, shady) => {
-		for (const [i, c] of sunny.entries()) expect(Math.abs(shady[i]! / c - SHADE[i]!)).toBeLessThan(0.045);
+	it.each<[Colour, Colour]>([
+		[[147, 90, 56], [244, 136, 28]],
+		[[168, 165, 156], [255, 253, 244]],
+		[[125, 108, 93], [197, 173, 147]]
+	])('shows what a person wears brighter, %j as %j', (dye, drawn) => {
+		for (const [i, off] of away(dye, drawn, [1 + OWN, 1 + OWN, 1 + OWN]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+	});
+	it.each<[Colour, Colour]>([
+		[[158, 151, 151], [108, 109, 130]],
+		[[125, 149, 132], [60, 113, 108]],
+		[[193, 192, 174], [135, 147, 145]]
+	])('has a shade like that of the game, %j out of the sun as %j', (dye, shady) => {
+		for (const [i, off] of away(dye, shady, [...SHADE]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+	});
+	it('spreads the colours of a resident less than those of a thing', () => {
+		const spread = (strong: number) => { const c = lit([0.3, 0.4, 0.5], [1, 1, 1], strong); return c[2] - c[0]; };
+		expect(spread(STRONG.resident)).toBeLessThan(spread(STRONG.thing));
+		expect(spread(STRONG.resident)).toBeGreaterThan(spread(1));
+		expect(lit([0.4, 0.4, 0.4], [1, 1, 1], STRONG.resident)).toEqual(lit([0.4, 0.4, 0.4]));
+	});
+	it('shows what glows as the lamp of the game', () => {
+		for (const off of away([249, 213, 77], [255, 255, 125], SHADE.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
+	});
+	it('takes a weak channel away as the game does, but not from a colour stronger than the measured ones', () => {
+		const shown = (...c: Colour) => lit(c.map((v) => v / 255) as Colour).map((v) => Math.round(v * 255));
+		expect(shown(207, 149, 55)[2]).toBe(0);
+		for (const strong of [[102, 242, 109], [235, 53, 40], [255, 131, 54]] as Colour[]) {
+			for (const [i, c] of shown(...strong).entries()) expect(c, strong.join()).toBeGreaterThanOrEqual(Math.min(strong[i]!, 250));
+		}
+		for (const c of [[0.6, 0.3, 0.04], [0.9, 0.8, 0.6], [0.2, 0.2, 0.2]] as Colour[]) expect(held(c, STRONG.thing)).toBe(STRONG.thing);
+	});
+	it('fades that out without a jump', () => {
+		// Just above black the numbers of sRGB are steep: one step of the dye is up to 0.08 there.
+		const all = Array.from({ length: 256 }, (_, i) => lit([(0.42 * i) / 255, i / 255, (0.45 * i) / 255]));
+		for (let i = 1; i < all.length; i++) for (const c of [0, 1, 2]) expect(Math.abs(all[i]![c]! - all[i - 1]![c]!), `${i}`).toBeLessThan(0.08);
 	});
 	it('gets brighter without a step and never reaches full white', () => {
-		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100));
-		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.02);
+		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);
+		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.05);
 		expect(all.at(-1)).toBeLessThan(1);
 	});
 });

@@ -18,7 +18,8 @@ import { notStated, notStatedKind, SEARCH_TYPES, type Conditions, type SearchTyp
 
 /** Categories and the way to get something are conditions for items: nothing else meets them. */
 export type NameQuery = Omit<Conditions, 'shop' | 'order'> & {
-	order?: 'name';
+	/** `kind`: in the order of ITEM_KINDS, what has none last; within a kind as without an order. */
+	order?: 'name' | 'kind';
 	/** Only these items. */
 	only?: readonly string[];
 	types: readonly SearchType[];
@@ -315,7 +316,8 @@ export function findIn(
 			.flat()
 			.map((one) => ({ ...one, seen: searchKey(visible.get(one.entry)!.text) }))
 			.sort((a, b) => byCodePoints(a.seen, b.seen) || Number(a.entry.ref.id) - Number(b.entry.ref.id));
-	const all = order === 'name' ? [...byName(), ...nameless] : ranked.flat();
+	const kindOf = ({ entry }: { entry: Entry }) => (entry.kind ? ITEM_KINDS.indexOf(entry.kind) : ITEM_KINDS.length);
+	const all = order === 'name' ? [...byName(), ...nameless] : order === 'kind' ? ranked.flat().sort((a, b) => kindOf(a) - kindOf(b)) : ranked.flat();
 	return {
 		total: all.length,
 		hits: all.slice(offset, offset + limit).map(({ entry, name }): NameHit => ({

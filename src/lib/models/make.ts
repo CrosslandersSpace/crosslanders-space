@@ -25,9 +25,9 @@ function crc(bytes: Uint8Array): number {
 	}
 	return ~c >>> 0;
 }
-/** A PNG with one row of colours, not compressed. */
-export function strip(colours: [red: number, green: number, blue: number][]): Uint8Array<ArrayBuffer> {
-	const row = Uint8Array.from([0, ...colours.flat()]);
+/** A PNG with one row of colours, not compressed. All of them have an alpha or none. */
+export function strip(colours: [red: number, green: number, blue: number, alpha?: number][]): Uint8Array<ArrayBuffer> {
+	const row = Uint8Array.from([0, ...colours.flatMap((c) => c.map((n) => n ?? 255))]);
 	let [a, b] = [1, 0];
 	for (const byte of row) {
 		a = (a + byte) % 65521;
@@ -40,7 +40,7 @@ export function strip(colours: [red: number, green: number, blue: number][]): Ui
 	};
 	return join([
 		Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]),
-		chunk('IHDR', join([number(colours.length), number(1), Uint8Array.from([8, 2, 0, 0, 0])])),
+		chunk('IHDR', join([number(colours.length), number(1), Uint8Array.from([8, colours[0]!.length === 4 ? 6 : 2, 0, 0, 0])])),
 		chunk('IDAT', packed),
 		chunk('IEND', new Uint8Array())
 	]);

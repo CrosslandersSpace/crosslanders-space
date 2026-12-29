@@ -107,8 +107,11 @@ async function make() {
 		{ about: { type: 'item', id: '2' }, use: 'instrument', ...(await keep(written(STROKES), 'application/json')), beat: true, first: ['rhythm'], sounds: [{ file: sounds.file, bytes: sounds.bytes }] }
 	);
 	// The island without any thing on it.
-	const empty = await new Response(new Blob([new Uint8Array(pack(new Map()))]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
-	lines.push({ about: { type: 'waystation', id: 'home' }, use: 'scenery', ...(await keep(new Uint8Array(empty), 'application/gzip')) });
+	const packed = async (models: ReadonlyMap<string, Uint8Array>) => {
+		const plain = new Blob([new Uint8Array(pack(models))]).stream();
+		return keep(new Uint8Array(await new Response(plain.pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), 'application/gzip');
+	};
+	lines.push({ about: { type: 'waystation', id: 'home' }, use: 'scenery', ...(await packed(new Map())) }, { about: { type: 'waystation', id: 'home' }, use: 'detail', ...(await packed(new Map())) });
 	const bend = { rest: 0, stand: 3, walk: 14 };
 	const poses = await Promise.all(
 		Object.entries(bend).map(async ([id, turn]) => ({ about: { type: 'avatar', id }, use: 'pose', ...(await keep(pose(JOINTS.map((up) => ({ up, turn }))), 'model/gltf-binary')) }) as const)
@@ -121,6 +124,7 @@ async function make() {
 	const { index } = indexOf(lines, (ref) => labelsOfDye(sample.entities, ref));
 	// The first of the strip above.
 	for (const dye of index.dyes) dye.colour = '#274879';
+	// A set of furniture that is not made either: its places stay empty.
 	return { index, files };
 }
 let made: ReturnType<typeof make> | undefined;
