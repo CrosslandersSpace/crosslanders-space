@@ -210,7 +210,7 @@
 		<MerchantScreen {content} sections={data.sections} small={data.small} faces={data.faces} title={title} {heading} sample={!data.release} {here} {from} {page} />
 	{:else if content.kind === 'quests' || content.kind === 'openings'}
 		{#snippet none()}{/snippet}
-		<ListScreen view={data.view} sections={[]} selected={null} themes={data.themes} filter={none} end={none} {title} {heading} sample={!data.release} {here} {page}>
+		<ListScreen view={data.view} sections={[]} selected={null} themes={data.themes} filter={none} end={none} {title} {heading} sample={!data.release} {here} query={address.url.search} {page}>
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if content.kind === 'quests'}<QuestList {content} {here} faces={data.faces} {page} />{:else}<OpeningsList {content} {here} {page} />{/if}
 		</ListScreen>
