@@ -28,7 +28,14 @@ export const itemDye = optional(
 				accepts: conditions,
 				accent_accepts: conditions,
 				parts: nullable(list(object({ part: int, accepts: conditions, default_dye: nullable(itemRef) }))),
-				palette: nullable(object({ named_assets: list(oneOf(PALETTE_ASSETS)), tag_refs: list(object(tag)) }))
+				palette: nullable(
+					object({
+						named_assets: list(oneOf(PALETTE_ASSETS)),
+						tag_refs: list(object(tag)),
+						/** Which colours glow. No page asks for it: the 3D views have it from the models. */
+						glow: optional(nullable(object({ slots: list(count), accent_slots: optional(list(count)) })))
+					})
+				)
 			}),
 			default_dye: optional(claimed({ dye: nullable(itemRef) }))
 		})

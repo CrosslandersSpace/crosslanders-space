@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Cells } from './footprint.ts';
 
@@ -6,6 +6,8 @@ import type { Cells } from './footprint.ts';
 export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[];
 	/** How it looks in the dark, if it lights or glows. */
 	lamp?: Lamp;
+	/** What glows by itself while it has its own colours. */
+	glow?: Shine;
 };
 /** `covers`: parts of the body, for what a person wears. */
 export type Model = ModelFile & { box: [Point, Point]; differs: Difference[]; covers: string[]; withHat: ModelFile | null; form: Form };
@@ -20,7 +22,7 @@ export type Person = {
 	/** For the parts where nothing is worn, the better ones first. */
 	fills: Model[];
 };
-export type Dyed = { path: string; pattern: string | null; accent: boolean };
+export type Dyed = { path: string; pattern: string | null; accent: boolean; glow?: Shine };
 /** All that a person can wear, for the page of the outfits. The same for every reader. */
 export type Wardrobe = { person: Person; models: Record<string, Model>; dyes: Record<string, Dyed>;
 	/** Small pictures of these things, as far as they are made. */
@@ -52,6 +54,8 @@ export type Shown = {
 export type Look = { things: { id: string; model: number; dyes: Partial<Record<DyePlace, string>> }[]; turn: number; lift: number; near: number; person?: { pose: string; skin: string | null } };
 /** Three quarters from the front, a little from above. */
 export const START = { turn: 30, lift: 18, near: 1 };
+/** What hangs from a ceiling is seen from below. */
+export const START_BELOW = { ...START, lift: -18 };
 /** A person: from the height of the eyes, with a bit of room above and below. */
 export const START_PERSON = { turn: 20, lift: 4, near: 0.94 };
 export const LIFT = { least: -20, most: 85 };

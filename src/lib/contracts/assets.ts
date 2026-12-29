@@ -16,6 +16,9 @@ export type Point = [x: number, y: number, z: number];
 /** A place that a dye colours. `item`: all of it. `accent`: the second one. `part-N`: a raw number of the game files. */
 export type DyePlace = 'item' | 'accent' | `part-${number}`;
 
+/** What of a strip glows by itself, by day and in the dark: these columns are so many times as bright. */
+export type Shine = { slots: number[]; times: number };
+
 type File = { about: EntityRef; file: string; bytes: number };
 export type ModelLine = File & {
 	use: 'model';
@@ -28,6 +31,8 @@ export type ModelLine = File & {
 	/** The name of the skeleton that it is made for, for what a person wears. */
 	skeleton: string | null;
 	differs: Difference[];
+	/** By its own colours. A dye replaces them, and this with them. */
+	glow?: Shine;
 	/** Of what a person wears, with the rest below. */
 	slot?: string;
 	/** Parts of the body that it stands for. Two with a common part exclude each other. */
@@ -64,6 +69,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 	accent?: boolean;
 	/** What it is made for, in a word of the makers. */
 	for?: string;
+	/** Where the pattern glows is in its own picture: alpha 255 does not, 128 is `times` as bright. */
+	glow?: Shine;
 };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
@@ -153,6 +160,7 @@ type Raw = Record<string, unknown>;
 
 const isNumber = (value: unknown, least = 0, most = 100_000): value is number => typeof value === 'number' && value >= least && value <= most;
 const listOf = (value: unknown, right: (one: Raw) => boolean, most = 32) => Array.isArray(value) && value.length <= most && (value as Raw[]).every((one) => typeof one === 'object' && one !== null && right(one));
+const isShine = (value: unknown) => value === undefined || listOf([value], (s) => Array.isArray(s.slots) && s.slots.length > 0 && s.slots.every((n) => isMaterial(n) && n < 32) && isNumber(s.times, 1, 100));
 const isKind = (value: unknown) => (FLAMES as readonly unknown[]).includes(value);
 const isColour = (value: unknown) => isPoint(value) && (value as Point).every((n) => isNumber(n, 0, 10));
 function problemOfLamp(l: Raw, about: Raw): string | null {
@@ -221,6 +229,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'audio') return typeof l.seconds === 'number' && l.seconds > 0 ? null : 'seconds';
 	const more = l.pattern as Raw | undefined;
 	if (l.use === 'dye' && more && !isFile(more)) return 'pattern';
+	if ((l.use === 'dye' || l.use === 'model') && !isShine(l.glow)) return 'glow';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
 	const box = l.box as unknown[];
@@ -250,7 +259,7 @@ export type AssetIndex = {
 	/** In the order of the makers. */
 	instruments: InstrumentLine[];
 	/** `labels`: the numbers of the tags that the dye has, in the release of the index. `colour`: the one that it is known by, `#rrggbb`; null: not read. */
-	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean; colour: string | null }[];
+	dyes: { id: string; file: string; labels: number[]; pattern: string | null; accent: boolean; colour: string | null; glow?: Shine }[];
 	/** What clothing is shown on. Of the poses `rest` is the one that all clothing is made in. */
 	poses: { id: string; file: string; bytes: number }[];
 	skins: { id: string; rgb: Point }[];
@@ -305,7 +314,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
-		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null });
+		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);
 			(index.models[key] ??= []).push(line);

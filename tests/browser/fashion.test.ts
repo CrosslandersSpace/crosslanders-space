@@ -7,7 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fashionEn as f } from '../../src/lib/messages-fashion.ts';
 import { readLook } from '../../src/lib/models/scene.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { brightest, look } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
+import { strip } from '../../src/lib/models/make.ts';
 
 const PATIENCE = 120_000;
 const PLACE = `document.querySelector('[data-fashion]')`;
@@ -118,6 +120,31 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		const guest = await visit({ hash: address.hash });
 		await wearing(guest, '2');
 		expect(await guest.run(`${PLACE}.querySelector('[data-place=pose]').value`)).toBe('walk');
+	});
+
+	it('shows what glows, by day and in the dark, until a plain dye is put on', { timeout: PATIENCE }, async () => {
+		const canvas = `${PLACE}.querySelector('canvas')`;
+		const path = `data:image/png;base64,${Buffer.from(strip([[90, 120, 60]])).toString('base64')}`;
+		const DYES = `(() => { const real = fetch; window.fetch = async (...asked) => {
+			const answer = await real(...asked);
+			if (new URL(answer.url || location).pathname !== '/en/models' && !String(asked[0].url ?? asked[0]).endsWith('/en/models')) return answer;
+			return new Response(JSON.stringify({ ...(await answer.json()), dyes: { 7: { path: '${path}', pattern: null, accent: false, glow: { slots: [0], times: 4 } }, 8: { path: '${path}#', pattern: null, accent: false } } }));
+		}; })()`;
+		// 2 is what lies on the trunk.
+		const seen = async (dye: string) => {
+			const tab = await visit({ hash: `#look=2.0:item.${dye}~20,4,0.94~stand`, scripts: [DYES] });
+			await tab.until(`'shown' in ${canvas}.dataset`);
+			const chest = async () => brightest(await look(tab, canvas), [0.47, 0.53], [0.4, 0.45]);
+			const day = await chest();
+			await tab.run(`(delete ${canvas}.dataset.still, ${part('dark')}.click())`);
+			await tab.run('new Promise((done) => setTimeout(done, 400))');
+			expect(await tab.run(`[${part('dark')}.ariaPressed, ${canvas}.hasAttribute('data-dark')]`)).toEqual(['true', true]);
+			return { day, dark: await chest() };
+		};
+		const [glowing, plain] = [await seen('7'), await seen('8')];
+		expect(glowing.day).toBeGreaterThan(plain.day + 15);
+		expect(glowing.dark).toBeGreaterThan(plain.day * 0.7);
+		expect(plain.dark).toBeLessThan(plain.day / 2);
 	});
 
 	it('goes on without WebGL, with the same choices', { timeout: PATIENCE }, async () => {
