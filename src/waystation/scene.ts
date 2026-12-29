@@ -572,14 +572,17 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 				shadows.add(one);
 			}
 			renderer.setRenderTarget(drawn);
-			const all = [renderer.compileAsync(scene, camera), renderer.compileAsync(keep, flat), renderer.compileAsync(bring, flat)];
+			// Some browsers cannot make programs beside the drawing. three would complain there and then wait for nothing.
+			const beside = renderer.extensions.has('KHR_parallel_shader_compile');
+			const ready = async (...what: Parameters<typeof renderer.compile>) => void (beside ? await renderer.compileAsync(...what) : renderer.compile(...what));
+			const all = [ready(scene, camera), ready(keep, flat), ready(bring, flat)];
 			// Shadows know no fog.
 			const { fog } = scene;
 			scene.fog = null;
-			all.push(renderer.compileAsync(shadows, camera, scene));
+			all.push(ready(shadows, camera, scene));
 			scene.fog = fog;
 			renderer.setRenderTarget(null);
-			await Promise.all([...all, renderer.compileAsync(sheet, flat)]);
+			await Promise.all([...all, ready(sheet, flat)]);
 		},
 		/** Ends when everything asked for until now is drawn. The page goes on meanwhile. */
 		async finished(): Promise<void> {
