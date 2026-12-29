@@ -150,7 +150,7 @@ export const recordsEn = {
 	},
 	recipe: 'Recipe',
 	/** Also on the other pages. */
-	nameless: (id: string) => `${capital(statesEn.nameUnknown)} (number ${id} on this site)`,
+	nameless: capital(statesEn.nameUnknown),
 	/** Without a number: that of a label changes with every release. */
 	namelessLabel: capital(statesEn.nameUnknown),
 	/** Below a field, about what it does not offer. */
@@ -296,7 +296,7 @@ export const recordsJa: typeof recordsEn = {
 		cancelled: '何も変更しませんでした。'
 	},
 	recipe: 'レシピ',
-	nameless: (id) => `${statesJa.nameUnknown}(このサイトでの番号: ${id})`,
+	nameless: statesJa.nameUnknown,
 	namelessLabel: statesJa.nameUnknown,
 	alikeLabels: (n) => `名称未確認で互いに区別できないため、選択肢に含めていないもの: ${n}件`,
 	shownIn: '表示言語:',

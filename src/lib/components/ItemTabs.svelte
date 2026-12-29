@@ -7,7 +7,7 @@
 	import { aside, flatten } from '../doubts.ts';
 	import { aboutField } from '../gaps.ts';
 	import { languageOf, type Word } from '../hints.ts';
-	import { isKnown } from '../item-brief.ts';
+	import { firstFacts, isKnown, saidFirst } from '../item-brief.ts';
 	import { factTitle, holdersOf, openOf, type FactKey, type ItemFactsPage, type System } from '../item-facts.ts';
 	import { PLACED, WORN } from '../messages-screen.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -43,7 +43,7 @@
 
 	/**
 	 * All that the site has about an item, in four tabs: how to get it, what it is for, how to place or wear it, and the details.
-	 * What is open or unsure stands in the last one, with the title of what it is about. `mine`, `boards`: what the reader notes.
+	 * What is open or unsure stands in the last one, with the title of what it is about. `boards`: what the reader plans with.
 	 * `here`: the address of this page without a query. `keep`: what its query says besides the list, with `&`.
 	 */
 	let {
@@ -52,17 +52,25 @@
 		here,
 		keep = '',
 		dialogues,
-		mine,
 		boards,
 		page
-	}: { item: ItemPage & WithheldTexts; facts: ItemFactsPage; here: string; keep?: string; dialogues: string[]; mine?: Snippet; boards?: Snippet; page: PageContext } = $props();
+	}: { item: ItemPage & WithheldTexts; facts: ItemFactsPage; here: string; keep?: string; dialogues: string[]; boards?: Snippet; page: PageContext } = $props();
 	flatten();
 	/** The parts among the details say all that they know where they stand. */
-	const SAID_THERE: FactKey[] = ['system-placement', 'system-footprint', 'system-dye', 'limit', 'trade', 'cooperation', 'inspect', 'named'];
+	const SAID_THERE: FactKey[] = ['system-placement', 'system-footprint', 'system-dye', 'trade', 'cooperation', 'inspect', 'named'];
 	const m = $derived(page.m);
 	const s = $derived(m.screen);
 	// svelte-ignore state_referenced_locally -- pages are made once, on the server
 	for (const line of facts.certainty) if ('words' in line && !(line.about.length > 0 && line.about.every((key) => SAID_THERE.includes(key)))) aside()?.put(line.words, line.about.map((key) => titleOf(key)));
+	// svelte-ignore state_referenced_locally
+	const nameless = item.classification.filter((c) => !isNamed(c.label)).length;
+	// svelte-ignore state_referenced_locally
+	if (nameless > 0) aside()?.put(page.m.search.namelessCategories(nameless), [page.m.search.categories]);
+	/** What the game does with it, and no file says. */
+	// svelte-ignore state_referenced_locally
+	const works = [...(item.sellMenu ? [page.m.sell] : []), ...(item.tradeMarks?.some((t) => t.giftMenu !== undefined) ? [page.m.recorded.marks] : [])];
+	// svelte-ignore state_referenced_locally
+	if (works.length > 0) aside()?.put(page.m.about.works, works);
 	function titleOf(key: FactKey) {
 		return key === 'way-none' ? page.m.acquisition : factTitle(key, page.m);
 	}
@@ -78,16 +86,31 @@
 			.every(({ value }) => (value ? value.every((w) => item.acquisition.some((g) => g.kind === w.method && g.rows.some((a) => isSame(a.via, w.via) && a.level === w.level))) : item.acquisition.length === 0))
 	);
 	const someOf = (claims: ItemLinks['moreUses']) => (claims ?? []).filter((c) => c.value);
+	const lines = $derived(firstFacts(facts, item.kind, m));
+	const isSaid = $derived(saidFirst(lines));
 	/** The ways of which something is known. That there are others is said among the details. What many of them cost can be the same long list. */
 	const ways = $derived.by(() => {
-		const groups = item.acquisition.map((group) => ({ group, rows: joinRows(group.rows.filter(isKnown), 'via', nameOf).sort((a, b) => Number(!!a.row.gives) - Number(!!b.row.gives)) }));
+		const groups = item.acquisition.flatMap((group) => {
+			const known = group.rows.filter(isKnown);
+			const own = known.filter((r) => !r.gives);
+			const recipe = known.filter((r) => r.gives);
+			const total = group.total - recipe.length;
+			return [
+				...(total > 0 ? [{ group, title: m.method[group.kind], total, isRecipe: false, rows: joinRows(own, 'via', nameOf).filter((r) => r.twins.length > 0 || !isSaid(r.row)) }] : []),
+				// What buys the recipe is no way to the thing itself.
+				...(recipe.length > 0 ? [{ group, title: m.item.recipe, total: recipe.length, isRecipe: true, rows: joinRows(recipe, 'via', nameOf) }] : [])
+			];
+		}).sort((a, b) => Number(a.isRecipe) - Number(b.isRecipe));
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
-		return groups.map(({ group, rows }) => ({ group, rows: rows.map((r) => ({ ...r, marks: marks.shift() })) }));
+		const said = lines.some((l) => l.words !== undefined);
+		return groups
+			.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, marks: marks.shift() })), /** Only its kind is known, and that does not stand above already. */ bare: !said && g.rows.length === 0 && !g.group.rows.some(isKnown) }))
+			.filter((g) => g.rows.length > 0 || g.bare || g.group.paging.pages > 1 || (g.group.kind === 'buy' && !g.isRecipe));
 	});
 	const GET: readonly System[] = ['house', 'building', 'resource', 'harvestSource'];
 	const USE: readonly System[] = ['offering', 'mount', 'emote'];
 	const DETAILS: readonly System[] = ['placement', 'footprint', 'dye'];
-	const hasGet = $derived(ways.some((w) => w.rows.length > 0) || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
+	const hasGet = $derived(ways.length > 0 || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
 	const hasUse = $derived(item.uses.length > 0 || someOf(item.moreUses).length > 0 || USE.some((u) => item.systems?.[u]) || item.sell.length > 0 || !!item.instrument?.value || !!item.howToUse?.some((c) => c.value));
 	/** An offering has the preferences that the list of gifts has: they are said once, there. */
 	const giftsBelow = $derived.by(() => {
@@ -101,16 +124,16 @@
 		return keysOf(offered) === keysOf(gifts.rows.map((u) => ({ of: u.target, preference: u.preference }))) ? `#${gifts.key}` : null;
 	});
 	/** Sizes, the ground it stands on, the colours: what one plans with. */
-	const placed = $derived([...facts.first, ...facts.second].filter((f) => DETAILS.some((d) => f.key === `system-${d}`) && f.short.some((p) => p.kind !== 'open')));
+	const placed = $derived(lines.some((l) => l.key === 'place') ? [] : [...facts.first, ...facts.second].filter((f) => DETAILS.some((d) => f.key === `system-${d}`) && f.short.some((p) => p.kind !== 'open')));
 	const classes = $derived(
 		// The season stands with the resource, with what it does not mean.
 		[...Map.groupBy(item.classification.filter((c) => c.kind !== 'season' || !item.systems?.resource?.length), (c) => c.kind)].map(([kind, all]) => ({ kind, labels: all.map((c) => c.label) }))
 	);
 	/** A class without a name says nothing beside the others. */
-	const isNamed = (label: Parameters<PageContext['labelOf']>[0]) => {
+	function isNamed(label: Parameters<PageContext['labelOf']>[0]) {
 		const word = page.labelOf(label);
 		return 'text' in word && !word.nameless;
-	};
+	}
 	const looks = $derived(classes.map(({ kind, labels }) => ({ kind, labels: labels.filter(isNamed) })).filter((c) => c.labels.length > 0));
 	const isWorn = $derived(!!item.kind && WORN.includes(item.kind));
 	const hasPlace = $derived(isWorn || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
@@ -131,6 +154,7 @@
 	});
 	/** Then it is said once among the details. */
 	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
+	const sameOf = (target: Target, count: number) => [nameOf(target), m.sameEntries(count)].filter(Boolean).join(' ');
 	const amount = (quantity: Quantity, words: (amount: string) => string) => (quantity.state === 'given' ? words(quantityText(quantity, m)) : '');
 	/** How the list of the group can be asked for this item: as something named, or as what meets a condition. */
 	const listWith = ({ kind, rows }: ItemPage['uses'][number]): keyof typeof m.item.find | null => {
@@ -144,8 +168,8 @@
 		return null;
 	};
 	const tabs = $derived([
-		{ id: 'get', word: s.tabs.get, sign: signGet, body: get },
-		{ id: 'use', word: s.tabs.use, sign: signUse, body: use },
+		...(hasGet ? [{ id: 'get', word: s.tabs.get, sign: signGet, body: get }] : []),
+		...(hasUse ? [{ id: 'use', word: s.tabs.use, sign: signUse, body: use }] : []),
 		...(hasPlace ? [{ id: 'place', word: isWorn ? s.tabs.wear : s.tabs.place, sign: isWorn ? signWear : signPlace, body: place }] : []),
 		{ id: 'about', word: s.tabs.about, sign: signAbout, body: details }
 	]);
@@ -182,21 +206,20 @@
 {/snippet}
 
 {#snippet get()}
-	{#if !hasGet}<p>{s.noWay}</p>{/if}
 	{#if item.openedBy?.length}<OpenedBy fold claims={item.openedBy} {page} />{/if}
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
-			{#each ways as { group, rows } (group.key)}
-				{#if rows.length > 0}{@render heading(group, m.method[group.kind])}
-				{:else}<p id={group.key}>{s.onlyKind(m.method[group.kind])}</p>{/if}
-				{#each group.kind === 'buy' ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
+			{#each ways as { group, title, total, isRecipe, rows, bare } (title + group.key)}
+				{#if bare}<p id={group.key}>{s.onlyKind(title)}</p>
+				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}</h3>{/if}
+				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}
 				{#if rows.length > 0}
 					<ul class="ways">
-						{#each rows as { row: a, twins, marks }, i (i)}
+						{#each rows as { row: a, count, twins, marks }, i (i)}
 							<li>
-								{#if a.gives}{m.item.forRecipe}:{/if}
+								{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
 								{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{/if}{/each}
 								{#if a.level !== null}{m.level} {a.level}{/if}
 								{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
@@ -207,18 +230,16 @@
 						{/each}
 					</ul>
 				{/if}
-				<ListsWith entity={refOf(item)} way={group.kind === 'buy' ? 'offer' : null} {page} />
-				{@render pages(group, m.method[group.kind])}
+				<ListsWith entity={refOf(item)} way={group.kind === 'buy' && !isRecipe ? 'offer' : null} {page} />
+				{#if !isRecipe}{@render pages(group, title)}{/if}
 			{/each}
 			<ItemLinkList claims={someOf(item.moreSources)} {page} />
 		</Fold>
 	{/if}
-	{#if item.systems}<ItemSystems systems={item.systems} only={GET} seen={item} respawn={item.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
-	{@render mine?.()}
+	{#if item.systems}<ItemSystems systems={item.systems} just={GET} seen={item} respawn={item.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 {/snippet}
 
 {#snippet use()}
-	{#if !hasUse}<p>{s.noUse}</p>{/if}
 	<ItemTexts {item} only="use" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
 	{#if item.uses.length > 0 || someOf(item.moreUses).length > 0}
 		<Fold id="part-uses" title={m.uses}>
@@ -232,8 +253,9 @@
 					{:else if item.makes.rows.some((r) => r.condition?.kind === 'condition')}<Aside words={m.item.ownCondition} />{/if}
 				{/if}
 				<ul>
-					{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, twins }, i (i)}
+					{#each joinRows(group.rows.map((u) => ({ ...u, merchant: shownMerchant(u), made: group.kind === 'craft' ? madeWith(u.target) : [] })), 'target', nameOf) as { row: u, count, twins }, i (i)}
 						<li>
+							{#if count > 1}<Aside about={m.use[group.kind]} words={sameOf(u.target, count)} />{/if}
 							{#if u.preference !== 'not_given'}{m.preference[u.preference]}:{/if}
 							<TargetLink target={u.target} {page} />
 							{#if u.use !== 'gift' && u.quantity.state === 'given'}<Digits text={amount(u.quantity, m.item.needs[u.use])} {page} />{/if}
@@ -261,7 +283,7 @@
 			<ItemLinkList claims={someOf(item.moreUses)} {page} />
 		</Fold>
 	{/if}
-	{#if item.systems}<ItemSystems systems={item.systems} only={USE} seen={item} {waysListed} {giftsBelow} {page} />{/if}
+	{#if item.systems}<ItemSystems systems={item.systems} just={USE} seen={item} {waysListed} {giftsBelow} {page} />{/if}
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
 			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
@@ -277,7 +299,6 @@
 			<p class="links"><a href="/{page.locale}/{viewById('I01V').path}{SONGS}">{m.songs.list}</a></p>
 		</Fold>
 	{/if}
-	{#if !hasPlace}{@render boards?.()}{/if}
 {/snippet}
 
 {#snippet place()}
@@ -294,19 +315,21 @@
 	<SayAll>
 		{#if about}<Fold title={m.description}><RecordText of={item} field={about} {page} /></Fold>{/if}
 		<ItemTexts {item} only="look" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
-		<Fold id="part-limit" title={[...(classes.length > 0 ? [m.search.categories] : []), m.item.limitTitle].join(m.search.between)}>
-			{#if classes.length > 0}
-				<ul class="plain">{#each classes as { kind, labels } (kind)}<li>{m.search.kinds[kind]}: <Labels {labels} {page} /></li>{/each}</ul>
+		<Fold id="part-limit" title={[...(looks.length > 0 ? [m.search.categories] : []), m.item.limitTitle].join(m.search.between)}>
+			{#if looks.length > 0}
+				<ul class="plain">{#each looks as { kind, labels } (kind)}<li>{m.search.kinds[kind]}: <Labels {labels} {page} /></li>{/each}</ul>
 			{/if}
 			<ItemLimit {item} {page} />
 			<InferredAnswers facts={item.inferredFromGame} {page} />
 		</Fold>
 		<ItemMarks {item} {page} />
 		{#if item.sellMenu}<Fold title={m.sell}><SellMenu menu={item.sellMenu} {page} /></Fold>{/if}
-		{#if item.systems}<ItemSystems systems={item.systems} only={DETAILS} seen={item} {page} />{/if}
+		{#if item.systems}<ItemSystems systems={item.systems} just={DETAILS} seen={item} {page} />{/if}
 		{#if seenElsewhere.length > 0}<Fold title={m.seen.title}><SeenAnswers facts={seenElsewhere} {page} /></Fold>{/if}
 		<Backlinks fold entity={item} {pages} {heading} {dialogues} {page} />
 	</SayAll>
+	{#if !hasUse}<Aside about={m.uses} words={s.noUse} />{/if}
+	{#if !hasPlace}{@render boards?.()}{/if}
 	<AboutPage bare {page} />
 {/snippet}
 

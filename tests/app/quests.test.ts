@@ -201,7 +201,7 @@ it('groups with one name are told apart on the map, and the others only have the
 	});
 	const { body } = await openPage('/en/guide/quests?map=groups', two);
 	const names = elements(body, 'a').filter((a) => a.attributes.href?.includes('map=')).map(textOf).filter((t) => t.includes('more'));
-	expect(names.filter((n) => n.startsWith('Twin'))).toEqual(['191', '193'].map((id) => `Twin ${en.systems.numberHere(id)} ${en.questMap.andOthers(1)}`));
+	expect(names.filter((n) => n.startsWith('Twin'))).toEqual([1, 2].map((n) => `Twin (${n}) ${en.questMap.andOthers(1)}`));
 	expect(new Set(names).size).toBe(names.length);
 	expect(names.filter((n) => !n.startsWith('Twin')).join()).not.toContain('number');
 });
@@ -404,7 +404,7 @@ describe('the map', () => {
 	it('says of a circle that it has no beginning, and tells equal names apart', async () => {
 		const text = textOf((await openPage('/en/guide/quests?map=86')).body);
 		expect(text).toContain(en.questMap.circle);
-		for (const id of ['86', '87', '88']) expect(text).toContain(en.systems.numberHere(id));
+		for (const n of [1, 2, 3]) expect(text).toContain(`(${n})`);
 	});
 	it('can be moved with the keyboard and is reached from the page of a quest', async () => {
 		const region = regionOf((await openPage('/en/guide/quests?map=83')).body);

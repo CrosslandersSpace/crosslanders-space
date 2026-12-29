@@ -3,7 +3,7 @@ export const openingsEn = {
 	title: 'What unlocks what',
 	/** Link to the list, from where somebody looks for it. */
 	find: 'Find what unlocks something',
-	note: 'Read from the game files. What the game server decides beyond that is not in them. The order is by name and is none of the game.',
+	note: 'Read from the game files. What is decided only online, while one plays, is not in them. The order is by name and is none of the game.',
 	features: 'Features and stock',
 	items: 'Items that a level or a quest unlocks',
 	gated: 'Things and people that ask for a level',
@@ -33,7 +33,7 @@ export const openingsEn = {
 		teleport_to_player: 'Travelling to the other player at once',
 		see_presence: 'Seeing whether the other player is there'
 	},
-	useNote: 'The game client asks for this. What the server asks for is not in the game files.',
+	useNote: 'The game asks for this. Whether it asks for more while one plays online is not in the game files.',
 	step: 'listed at stage',
 	reward: 'as what its reward stands for',
 	what: {
@@ -51,7 +51,7 @@ export const openingsEn = {
 export const openingsJa: typeof openingsEn = {
 	title: '解放されるものと解放の方法',
 	find: '解放されるものから、解放の方法を探す',
-	note: 'ゲームデータから読み取った内容です。サーバーだけで決まることは含まれません。並びは名称順で、ゲーム内の順序ではありません。',
+	note: 'ゲームデータから読み取った内容です。プレイ中にオンラインで決まることは含まれません。並びは名称順で、ゲーム内の順序ではありません。',
 	features: '機能・品ぞろえ',
 	items: 'レベルやクエストで解放されるアイテム',
 	gated: 'レベルが必要なもの・人物',
@@ -80,7 +80,7 @@ export const openingsJa: typeof openingsEn = {
 		teleport_to_player: '相手のプレイヤーのもとへの瞬間移動',
 		see_presence: '相手のプレイヤーがいるかどうかの確認'
 	},
-	useNote: 'ゲームのクライアントがこの解放を求めます。サーバーが何を求めるかは、ゲームデータにありません。',
+	useNote: 'ゲームはこの解放を求めます。プレイ中にオンラインでほかの条件も求めるかどうかは、ゲームデータにありません。',
 	step: '記載されている段階:',
 	reward: '報酬が表すものとして',
 	what: {

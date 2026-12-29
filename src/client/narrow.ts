@@ -43,8 +43,8 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		const [before, after] = words.split(LOCALE_NAMES[language!]);
 		return element('p', {}, before!, element('span', { lang: language! }, LOCALE_NAMES[language!]), `${after} `, element('span', { lang: language! }, text));
 	};
-	const row = ({ id, name, categories, match, same }: FoundItem) => {
-		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless(id));
+	const row = ({ id, name, picture, categories, match, same }: FoundItem) => {
+		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
 		const tags = element('ul', { className: 'tags note', ariaLabel: root.dataset.tags! });
@@ -57,6 +57,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		return element(
 			'li',
 			{},
+			...(picture ? [element('img', { src: picture, alt: '', loading: 'lazy', width: 160, height: 160 })] : []),
 			link,
 			...languageMark(m, name?.language),
 			place,

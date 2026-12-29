@@ -61,9 +61,12 @@ describe('I01V finding items', () => {
 	it('tells items with one name apart, and leads back from one of them', async () => {
 		const twins: WebProjection = { ...world, entities: [...world.entities, item(120)], texts: [...world.texts, ...names('item', { 120: 'Round lamp' })] };
 		const page = await openMain('/en/items?q=round', twins);
-		for (const id of ['103', '120']) expect(words(page)).toContain(m.search.sameName(id));
+		// By what a player can see, and not by a number that only this site has.
+		const rows = elements(page, 'li').filter((li) => elements(li, 'span').some((s) => ['item:103', 'item:120'].includes(s.attributes['data-record'] ?? ''))).map(textOf);
+		expect(new Set(rows).size).toBe(2);
+		expect(words(page)).not.toMatch(/\b(103|120)\b/);
 		const lamp = await openMain(hrefs(page).find((h) => h.startsWith('/en/items/103'))!, twins);
-		expect(follow(lamp, m.filter.back('Item catalog'))).toBe('/en/items?q=round');
+		expect(follow(lamp, m.screen.toList)).toBe('/en/items?q=round');
 		expect(hrefs(page)).toContain('/en/items/collection');
 	});
 	it('takes conditions back one by one', async () => {

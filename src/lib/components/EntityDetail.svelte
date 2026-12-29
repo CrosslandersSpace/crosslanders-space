@@ -28,7 +28,6 @@
 	import ItemLinkList from './ItemLinkList.svelte';
 	import ItemMarks from './ItemMarks.svelte';
 	import ItemSystems from './ItemSystems.svelte';
-	import ItemLimit from './ItemLimit.svelte';
 	import ItemTexts from './ItemTexts.svelte';
 	import ListsWith from './ListsWith.svelte';
 	import Labels from './Labels.svelte';

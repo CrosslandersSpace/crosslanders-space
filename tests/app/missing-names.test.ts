@@ -7,7 +7,9 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const without = (keep: (id: string, field: string) => boolean): WebProjection => ({ ...world, texts: world.texts.filter((t) => keep(t.ref.id, t.field)) });
-const called = (id: string) => m.nameless(id);
+const called = (_: string) => m.nameless;
+/** Others have no name either. */
+const namelessIn = (page: Awaited<ReturnType<typeof openMain>>) => words(page).split(m.nameless).length;
 /** Every language has a name for these, and none of them can be shown. */
 const withheld = (...ids: string[]): WebProjection => ({
 	...without((id) => !ids.includes(id)),
@@ -90,7 +92,9 @@ describe('a thing with a name that every language withholds', () => {
 			expect(await leads(address, without((other) => other !== id)), address).toBeGreaterThan(0);
 			// The friendship with a person is a thing with a name of its own.
 			expect(elements(await openMain(address, withheld(id)), 'a').filter((a) => a.attributes.href!.split(/[?#]/)[0]!.endsWith(`/${id}`) && !textOf(a).startsWith('Friendship')), address).toEqual([]);
-			expect(words(await openMain(address, withheld(id))), address).not.toContain(called(id));
+			// A condition that nobody meets any more is left out, and then the list has all that it has without it.
+			const [full] = address.split('?kind=');
+			expect(namelessIn(await openMain(address, withheld(id))), address).toBe(namelessIn(await openMain(full!)));
 		}
 	});
 	it('is not found by its number, and its page leads to no list by it', async () => {
@@ -100,7 +104,7 @@ describe('a thing with a name that every language withholds', () => {
 		expect(await targets('/en/guide/people?q=103&by=liked', withheld('103'))).not.toContain('/en/guide/people/301');
 		const own = await openMain('/en/items/103', withheld('103'));
 		expect(hrefs(own).filter((h) => h.includes('?q='))).toEqual([]);
-		expect(words(own)).not.toContain(called('103'));
+		expect(namelessIn(own)).toBe(namelessIn(await openMain('/en/items/103')));
 	});
 	it('keeps its row and the link of its number in the list of resources, as before', async () => {
 		const list = await openMain('/en/guide/crafting?list=resources', withheld('101'));

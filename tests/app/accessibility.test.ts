@@ -325,9 +325,13 @@ describe('a list of several pages', () => {
 	it.each(LONG.slice(0, -1))('has named steps and says where the reader is: %s', async (address) => {
 		const { body, title } = await open(address);
 		const paging = elements(body, 'nav').filter((n) => n.attributes.class === 'paging');
-		expect(paging).toHaveLength(1);
-		const here = elements(paging[0]!).filter((e) => e.attributes['aria-current'] === 'page');
-		expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		// Beside a thing stands the list that it is from, which has steps of its own.
+		expect(paging).toHaveLength(address.includes('/items/') ? 2 : 1);
+		expect(new Set(paging.map((n) => n.attributes['aria-label'])).size).toBe(paging.length);
+		for (const nav of paging) {
+			const here = elements(nav).filter((e) => e.attributes['aria-current'] === 'page');
+			expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		}
 		const [, number] = /[?&]page=(\d)/.exec(address) ?? [];
 		if (number) expect(title).toContain(number);
 	});
@@ -380,9 +384,9 @@ it('pages load no script but those for the island, for the records of the reader
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step.
-		const own = /(RecordScript|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : 'starter'}}>`] : []);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab.
+		const own = /(RecordScript|GameTabs|ItemScreen|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page)\.svelte$/.exec(file);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' ? 'screen' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

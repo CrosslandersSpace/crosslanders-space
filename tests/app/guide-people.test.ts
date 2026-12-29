@@ -13,7 +13,7 @@ const people = async (query: string) => {
 describe('G05 people and gifts', () => {
 	it('finds a person by name in any language and by what is known about them', async () => {
 		// The last one has no name in any language.
-		expect(await people('')).toEqual(['Olda', 'Birk', 'Merla', expect.stringMatching(/^Name not confirmed \(number \d+ on this site\)$/)]);
+		expect(await people('')).toEqual(['Olda', 'Birk', 'Merla', m.nameless]);
 		expect(await people('q=オルダ')).toEqual(['Olda']);
 		expect(await people('kind=role:gifts')).toEqual(['Olda']);
 		expect(await people('kind=role:quests')).toEqual(['Birk']);
@@ -27,7 +27,7 @@ describe('G05 people and gifts', () => {
 	it('lists the people without a name that are left, by their number', async () => {
 		const nameless = { ...world, texts: world.texts.filter((t) => t.ref.id !== '301') };
 		const list = await openMain('/en/guide/people?kind=role:gifts', nameless);
-		expect(follow(list, m.nameless('301'))).toMatch(/^\/en\/guide\/people\/301\?from=/);
+		expect(follow(list, m.nameless)).toMatch(/^\/en\/guide\/people\/301\?from=/);
 	});
 
 	it('G05-T: what a condition allows is a list of possibilities, apart from the gifts that are named', async () => {

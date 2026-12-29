@@ -98,8 +98,8 @@
 	const keep = $derived(from ? `&${new URLSearchParams({ from: from.path + from.query })}` : '');
 	/** The screen of the items: the list alone, or an item beside it. */
 	const items = $derived(
-		content.kind === 'search' ? { list: content, content: null }
-		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity } }
+		content.kind === 'search' ? { list: content, content: data.first, preview: true, itemPage: data.first ? pageContext(data.locale, m, data.first.texts, back) : page }
+		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity }, itemPage: page }
 		: null
 	);
 	const here = $derived(
@@ -154,6 +154,7 @@
 			sample={!data.release}
 			{here}
 			{keep}
+			{from}
 			{page}
 		/>
 	{:else if data.view.id === 'I04V'}

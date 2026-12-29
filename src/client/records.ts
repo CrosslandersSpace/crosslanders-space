@@ -10,7 +10,7 @@ import { connectOpen, connectOpenOfCollection } from './open.ts';
 import { connectFashion } from './fashion.ts';
 import { connectOutfit } from './outfit.ts';
 import { connectOverview } from './overview.ts';
-import { openOwn, problemOf, type Own } from './page.ts';
+import { openOwn, problemOf } from './page.ts';
 import { connectPanel } from './panel.ts';
 import { connectStudio, type Studio } from './studio.ts';
 
@@ -33,8 +33,16 @@ const sayWhy = (places: HTMLElement[], words: string) => {
 	}
 };
 
-async function connectRecords(places: HTMLElement[]): Promise<Own> {
-	const own = await openOwn();
+/** Opened once, also when more places come with the next screen. */
+const once = <T>(open: () => Promise<T>) => {
+	let opened: Promise<T> | null = null;
+	return () => (opened ??= open());
+};
+const ownRecords = once(openOwn);
+const ownBoards = once(async () => openOwnBoards(await ownRecords().catch(() => null)));
+
+async function connectRecords(places: HTMLElement[]): Promise<void> {
+	const own = await ownRecords();
 	for (const place of places) {
 		if (place.dataset.records === 'panel') connectPanel(place, own);
 		if (place.dataset.records === 'narrow') connectNarrow(place, own);
@@ -45,10 +53,9 @@ async function connectRecords(places: HTMLElement[]): Promise<Own> {
 		if (place.dataset.records === 'overview') connectOverview(place, own);
 		showParts(place);
 	}
-	return own;
 }
-async function connectBoards(places: HTMLElement[], own: Own | null) {
-	const boards = await openOwnBoards(own);
+async function connectBoards(places: HTMLElement[]) {
+	const boards = await ownBoards();
 	let studio: Studio | null = null;
 	for (const place of places) {
 		if (place.dataset.boards === 'panel') connectBoardPanel(place, boards);
@@ -58,20 +65,29 @@ async function connectBoards(places: HTMLElement[], own: Own | null) {
 	}
 	return { studio, boards };
 }
-const [records, boards] = [placesOf('records'), placesOf('boards')];
-// Each works without the other: they have a database of their own.
-void connectRecords(records)
-	.catch((error: unknown) => {
-		sayWhy(records, messagesOf(document).problem[problemOf(error)]);
-		return null;
-	})
-	.then((own) => (boards.length > 0 ? connectBoards(boards, own) : null))
-	.catch((error: unknown) => {
-		sayWhy(boards, boardMessagesOf(document).problem[boardProblemOf(error)]);
-		return null;
-	})
-	// An outfit from an address can be seen without a place for boards.
-	.then((own: { studio: Studio | null; boards: Boards } | null) => {
-		for (const place of document.querySelectorAll<HTMLElement>('[data-outfit]')) connectOutfit(place, own?.studio ?? null);
-		for (const place of document.querySelectorAll<HTMLElement>('[data-fashion]')) connectFashion(place, own?.boards ?? null);
+const SEEN = new WeakSet<Element>();
+const fresh = (places: Iterable<HTMLElement>) =>
+	[...places].filter((place) => {
+		if (SEEN.has(place)) return false;
+		SEEN.add(place);
+		return true;
 	});
+function connect(): void {
+	const [records, boards] = [fresh(placesOf('records')), fresh(placesOf('boards'))];
+	const [outfits, fashions] = [fresh(document.querySelectorAll<HTMLElement>('[data-outfit]')), fresh(document.querySelectorAll<HTMLElement>('[data-fashion]'))];
+	// Each works without the other: they have a database of their own.
+	void (records.length > 0 ? connectRecords(records) : Promise.resolve())
+		.catch((error: unknown) => sayWhy(records, messagesOf(document).problem[problemOf(error)]))
+		.then(() => (boards.length > 0 ? connectBoards(boards) : null))
+		.catch((error: unknown) => {
+			sayWhy(boards, boardMessagesOf(document).problem[boardProblemOf(error)]);
+			return null;
+		})
+		// An outfit from an address can be seen without a place for boards.
+		.then((own: { studio: Studio | null; boards: Boards } | null) => {
+			for (const place of outfits) connectOutfit(place, own?.studio ?? null);
+			for (const place of fashions) connectFashion(place, own?.boards ?? null);
+		});
+}
+connect();
+document.addEventListener('screen-in', connect);

@@ -41,11 +41,11 @@ describe('the ways over several pages', () => {
 		expect(backOf(pages[1]!.main, 'Quests')).toContain(list);
 		// No quest and no guide asks how far the reader is.
 		for (const { main } of [place!, quest!, pages[1]!])
-			expect(elements(main, 'input', 'textarea').filter((e) => e.attributes.type !== 'hidden')).toEqual([]);
+			expect(elements(main, 'input', 'textarea').filter((e) => !['hidden', 'search'].includes(e.attributes.type!))).toEqual([]);
 	});
 	it('F02: from the search to an item, to who likes it, to what a level gives and to the quest, and back again', async () => {
 		const pages = await walk('/en/items?q=lamp', own, ['/en/items/103', '/en/guide/people/301', '/en/items/104']);
-		expect(backOf(pages[1]!.main, 'Item catalog')).toContain('/en/items?q=lamp');
+		expect(elements(pages[1]!.main, 'a').find((a) => textOf(a) === MESSAGES.en.screen.toList)?.attributes.href).toBe('/en/items?q=lamp');
 		const [person] = await walk('/en/guide/people/301', own, ['/en/guide/quests/501']);
 		// What is not known about the points is still there at the end of the way.
 		expect(textOf(person!.main)).toContain(`Points: ${MESSAGES.en.gap.unknown}`);

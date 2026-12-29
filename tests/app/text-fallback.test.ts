@@ -3,7 +3,7 @@ import { entityPath } from '../../src/lib/contracts/links.ts';
 import { languagesFor, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { hrefs, openMain, words } from '../fixtures/guide-pages.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { elements, foldOf, textOf, type Element } from '../fixtures/html.ts';
 import { patchy } from '../fixtures/languages.ts';
 
 const m = MESSAGES.en;
@@ -11,6 +11,8 @@ const open = (address: string) => openMain(address, patchy);
 const text = (root: Element) => words(root).replaceAll('\u00a0', ' ');
 /** The language of the element that says exactly this. */
 const languageOf = (root: Element, said: string) => elements(root).filter((e) => textOf(e) === said && e.attributes.lang).at(-1)?.attributes.lang;
+/** Where the rows of the list lead. */
+const rowsOf = (root: Element) => elements(elements(root, 'ul').find((u) => 'data-look' in u.attributes && u.attributes['data-part'] === undefined)!, 'a').map((a) => a.attributes.href!.split('?')[0]).filter((h) => /\/items\/\d+$/.test(h!));
 const mark = (language: string, locale: 'en' | 'ja' = 'en') => `[${MESSAGES[locale].shownIn} ${language}]`;
 
 describe('a text that is not there in the language of the reader', () => {
@@ -68,15 +70,15 @@ describe('a text that is not there in the language of the reader', () => {
 });
 
 describe('a record without a name in any language', () => {
-	it('is in its list after the others, with its number, and opens with all else that is known', async () => {
+	it('is in its list after the others, and opens with all else that is known', async () => {
 		const list = await open('/en/items');
-		expect(hrefs(list).filter((h) => /\/items\/\d+$/.test(h))).toEqual(['/en/items/2', '/en/items/1']);
-		expect(words(list)).toContain(m.nameless('1'));
+		expect(rowsOf(list)).toEqual(['/en/items/2', '/en/items/1']);
+		expect(words(list)).toContain(m.nameless);
 		expect(words(list)).toContain(m.unnamed(1));
 		const page = await open('/en/items/1');
-		expect(textOf(elements(page, 'h1')[0]!)).toBe(m.nameless('1'));
+		expect(textOf(elements(page, 'h1')[0]!)).toBe(m.nameless);
 		expect(words(page)).toContain('Mount');
-		expect(textOf(elements(await open('/ja/items/1'), 'h1')[0]!)).toBe(MESSAGES.ja.nameless('1'));
+		expect(textOf(elements(await open('/ja/items/1'), 'h1')[0]!)).toBe(MESSAGES.ja.nameless);
 	});
 	it('is linked from a page that names it', async () => {
 		expect(hrefs(await open('/en/guide/crafting/7')).some((h) => /^\/en\/items\/1(\?|$)/.test(h))).toBe(true);
@@ -95,7 +97,8 @@ describe('a record whose name is not for readers', () => {
 	const links = async (address: string) => hrefs(await open(address)).map((h) => h.split('?')[0]!);
 	const said = async (address: string) => {
 		const page = await open(address);
-		return [m.nameless('40'), m.nameless('41'), m.nameless('42'), m.nameless('43')].filter((n) => words(page).includes(n));
+		// Also not by its number, which nothing on the page has.
+		return elements(page).flatMap((e) => Object.values(e.attributes)).filter((v) => /[/:]4[0-3](\D|$)/.test(v));
 	};
 	it('is in no list of names; the list says only that something is not in it', async () => {
 		for (const [address, id] of [['/en/items', 'items/40'], ['/en/guide/quests', 'guide/quests/41'], ['/en/guide/people', 'guide/people/42'], ['/en/guide/people/3', 'guide/quests/41']] as const) {
@@ -113,7 +116,7 @@ describe('a record whose name is not for readers', () => {
 		for (const address of ['/en/items?q=40', '/en/guide/people?q=42', '/en/guide/crafting?q=43', '/en/guide/crafting?q=40&by=material'])
 			expect((await links(address)).filter((h) => /\/4[0-3]$/.test(h)), address).toEqual([]);
 		// In the same places what simply has no name is found.
-		expect(words(await open('/en/guide/crafting?q=1&by=material'))).toContain(m.nameless('1'));
+		expect(words(await open('/en/guide/crafting?q=1&by=material'))).toContain(m.nameless);
 	});
 	it('is not linked from another page, where the one without a name is', async () => {
 		const page = await open('/en/guide/crafting/43');
@@ -125,9 +128,9 @@ describe('a record whose name is not for readers', () => {
 });
 
 describe('a label without a name', () => {
-	it('has its number in running text, none in a form, and is no choice if it could be taken for another one', async () => {
-		expect(words(await open('/en/items/1'))).toContain(m.labelNumbers('8, 9'));
-		expect(words(await open('/en/guide/crafting/43'))).toContain(m.unnamedLabel(8));
+	it('has no number anywhere, for it would help nobody, and is no choice if it could be taken for another one', async () => {
+		expect(foldOf(await open('/en/items/1'))).toContain(m.search.namelessCategories(2));
+		expect(words(await open('/en/guide/crafting/43'))).toContain(m.namelessLabel);
 		for (const address of ['/en/items', '/en/items?category=series%3A~1']) {
 			expect(words(await open(address)), address).toContain(m.namelessLabel);
 			expect(words(await open(address)), address).not.toMatch(/label \d/);
@@ -138,7 +141,7 @@ describe('a label without a name', () => {
 		expect(words(items)).toContain(m.alikeLabels(2));
 		// The address goes on working, and says what is chosen.
 		const found = await open('/en/items?category=series%3A~1');
-		expect(hrefs(found).filter((h) => /\/items\/\d+/.test(h)).map((h) => h.split('?')[0])).toEqual(['/en/items/1']);
+		expect(rowsOf(found)).toEqual(['/en/items/1']);
 	});
 });
 
