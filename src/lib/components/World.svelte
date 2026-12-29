@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { said } from '../languages/plaza.ts';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 	import { viewById } from '../contracts/views.ts';
@@ -26,12 +27,12 @@
 		title,
 		language,
 		page
-	}: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; title: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	}: { content: WorldContent; /** Quests of the article that have a dialogue. */ dialogues: string[]; here: string; title: string; language: Locale; page: PageContext } = $props();
 	const m = $derived(page.m.talk);
 	const own = $derived(page.m.articles);
 	const world = $derived(TALK.world);
 	/** Of an interface that is not translated the words are English. */
-	const tell = (words: { ja: string; en: string }): Piece[] => say(words[language], language);
+	const tell = (words: { ja: string; en: string }): Piece[] => say(said(words, language), language);
 
 	/** Somebody whom the game introduces lives here, spirit or not. */
 	const isResident = ({ ref, nature, portrait }: Teller) => nature !== 'spirit' || portrait !== null || page.textOf(ref, 'bio') !== null;
@@ -59,7 +60,7 @@
 			const chapters = parts.map((p, i): Choice => ({ href: `${self}&part=${i}`, words: titleOf(p), small: `${m.world.quests(p.chapters.length)}${of ? ` · ${m.world.spoilers}` : ''}` }));
 			if (!of) return { pieces: say(m.world.mainHi, language), choices: chapters, back: here };
 			const bio = page.textOf(of, 'bio');
-			const about = FOLK.find((f) => f.who[page.locale === 'ja' ? 'ja' : 'en'] === name)?.about;
+			const about = FOLK.find((f) => said(f.who, page.locale) === name)?.about;
 			const record = page.pathOf(of);
 			return {
 				face: portrait,
@@ -103,7 +104,7 @@
 		const { ask, show, topics, stories } = c;
 		const named = stories.tellers.filter((t) => page.wordOf(t.ref)).sort(byName);
 		const doubts = c.sample ? [own.sample] : [];
-		const listed = (id: (typeof LISTS)[number]['id']): Choice[] => LISTS.flatMap((v) => (v.id === id ? [{ href: `/${page.locale}/${v.path}`, words: v.title[language] }] : []));
+		const listed = (id: (typeof LISTS)[number]['id']): Choice[] => LISTS.flatMap((v) => (v.id === id ? [{ href: `/${page.locale}/${v.path}`, words: said(v.title, language) }] : []));
 		/** An article that no question leads to is a question of its own. */
 		const asked = new Set(world.asks!.map((a) => a.topic));
 		const choices = [
@@ -139,7 +140,7 @@
 		if (show === 'ways')
 			return {
 				pieces: say(m.world.waysHi, language),
-				choices: PLACES.flatMap(({ id, path, title }): Choice[] => (isHosted(id) && id !== 'world' ? [{ href: `/${page.locale}/${path}`, words: title[language], sign: id }] : [])),
+				choices: PLACES.flatMap(({ id, path, title }): Choice[] => (isHosted(id) && id !== 'world' ? [{ href: `/${page.locale}/${path}`, words: said(title, language), sign: id }] : [])),
 				back: here
 			};
 		return { pieces: tell(world.hi), choices, asks: true, back: `/${page.locale}#island`, doubts };
@@ -152,7 +153,7 @@
 {/snippet}
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
-		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} links={step.links ?? []} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
+		<Talk who={said(world.who, language)} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} links={step.links ?? []} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
 			{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
 			<TalkChoices label={m.choices} list={step.asks ? listOf('world') : undefined} choices={step.choices} />
 		</Talk>

@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
+import { VIEWS } from '../../src/lib/contracts/views.ts';
+import { filled, placesOf } from '../../src/lib/languages/fill.ts';
+import { INTERFACE, OPEN, PLAZA } from '../../src/lib/languages/index.ts';
+import { BEGIN, END, isMarked, marked, unmarked } from '../../src/lib/languages/mark.ts';
+import { said } from '../../src/lib/languages/plaza.ts';
+import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
+import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
+import { say } from '../../src/lib/talk/sayings.ts';
+import { PLACES } from '../../src/lib/waystation/places.ts';
+import { FOLK, TALK } from '../../src/lib/waystation/talk.ts';
+
+const OTHERS = LOCALES.filter((l) => l !== 'en' && l !== 'ja');
+/** The languages that somebody has begun. */
+const BEGUN = OTHERS.filter((l) => INTERFACE[l]);
+const ALL = placesOf(MESSAGES.en).filter((p) => p !== 'tag' && p !== 'site');
+const isOpen = (place: string) => OPEN.some((o) => place === o || place.startsWith(`${o}.`));
+const at = (words: object, place: string) => place.split('.').reduce<unknown>((part, key) => (part as Record<string, unknown> | undefined)?.[key], words);
+/** Everything that is said on the plaza and in the menu, with its language. */
+const PLAZA_WORDS = [
+	...VIEWS.map((v) => v.title),
+	...PLACES.flatMap((p) => [p.title, p.line]),
+	...Object.values(TALK).flatMap((t) => [t.who, t.hi, ...(t.asks ?? []).flatMap((a) => [a.ask, a.answer]), ...(t.folk ? [t.folk.ask, t.folk.answer] : []), ...t.doors.map((d) => d.words)]),
+	...FOLK.flatMap((f) => [f.who, f.about])
+];
+
+describe('the words of the interface', () => {
+	it('are counted for each language', () => {
+		const wanted = ALL.filter((p) => !isOpen(p)).length;
+		const counts = Object.fromEntries(OTHERS.map((l) => [l, [placesOf(INTERFACE[l] ?? {}).length, PLAZA_WORDS.filter((w) => !isMarked(said(w, l))).length]]));
+		console.log(`All words: ${ALL.length}, to translate now: ${wanted}, on the plaza: ${PLAZA_WORDS.length}. Translated: ${Object.entries(counts).map(([l, [words, plaza]]) => `${l} ${words} + ${plaza}`).join(', ')}`);
+		for (const l of BEGUN) expect(counts[l], l).toEqual([expect.any(Number), PLAZA_WORDS.length]);
+		for (const l of BEGUN) expect(ALL.filter((p) => at(INTERFACE[l]!, p) === undefined && !isOpen(p)), l).toEqual([]);
+	});
+
+	it('are open only where there is such a word', () => {
+		for (const place of OPEN) expect(ALL.some((p) => p === place || p.startsWith(`${place}.`)), place).toBe(true);
+	});
+
+	it.each(BEGUN)('take and use the same things as in English: %s', (l) => {
+		for (const place of placesOf(INTERFACE[l]!)) {
+			const [english, own] = [at(MESSAGES.en, place), at(INTERFACE[l]!, place)];
+			expect(typeof own, place).toBe(typeof english);
+			if (typeof english === 'string') expect((own as string).match(/\{\w+\}/g), place).toEqual(english.match(/\{\w+\}/g));
+			// A word that is there and says nothing would be worse than an English one. Between two words there can be only a sign.
+			if (typeof own === 'string') expect(own.trim(), place).not.toBe('');
+			// Only what is written for one language alone may leave something out, such as whether there is one or there are several.
+			if (typeof own === 'function') expect(own.length, place).toBeLessThanOrEqual((english as () => void).length);
+			// Signs of the program and spaces at the ends.
+			if (typeof own === 'string' && !/^[\s,]|[\s,]$/.test(english as string)) expect(own, place).toBe(own.trim());
+		}
+	});
+
+	it('of a language that nobody has begun are English and marked', () => {
+		const rest = OTHERS.find((l) => !INTERFACE[l]);
+		if (!rest) return;
+		const m = messagesFor(rest).messages;
+		expect([m.skip, m.search.count(3), m.footer.rights[0]]).toEqual([MESSAGES.en.skip, MESSAGES.en.search.count(3), MESSAGES.en.footer.rights[0]].map((w) => marked(w!)));
+		expect(said(TALK.start.hi, rest)).toBe(marked(TALK.start.hi.en));
+	});
+
+	it('are taken one by one', () => {
+		const all = { a: 'one', b: { c: 'two', d: (n: number) => `${n} things`, e: ['x', 'y'] } };
+		const some = filled(all, { b: { d: (n: number) => `${n} Dinge` } });
+		expect([some.a, some.b.c, some.b.d(2), some.b.e]).toEqual([marked('one'), marked('two'), '2 Dinge', [marked('x'), marked('y')]]);
+	});
+});
+
+describe('a page with words that are still English', () => {
+	const page = (body: string) => inTheirLanguage(body);
+	const en = marked;
+	it('says so at each of them', () => {
+		expect(page(`<p>${en('One')}</p>`)).toBe('<p lang="en">One</p>');
+		expect(page(`<p class="a"><!---->${en('One')}<!----></p>`)).toBe('<p class="a" lang="en"><!---->One<!----></p>');
+		expect(page(`<p>Eins ${en('two')} drei</p>`)).toBe('<p>Eins <span lang="en">two</span> drei</p>');
+		expect(page(`<p lang="ko">${en('One')}</p>`)).toBe('<p lang="ko"><span lang="en">One</span></p>');
+		expect(page(`<p>${en('One')}<br>${en('two')}</p>`)).toBe('<p><span lang="en">One</span><br><span lang="en">two</span></p>');
+	});
+	it('leaves alone what stands in the middle of one', () => {
+		expect(page(`<p>${BEGIN}Recipe: <b lang="de">Lampe</b> and more${END}</p>`)).toBe('<p><span lang="en">Recipe: </span><b lang="de">Lampe</b><span lang="en"> and more</span></p>');
+		expect(page(`<p>${en(`${en('One')} two`)}</p>`)).toBe('<p lang="en">One two</p>');
+	});
+	it('takes the signs out where nothing can say it', () => {
+		expect(page(`<img alt="${en('a > b')}"><script>"${en('x')}<p>"</script><title>${en('T')} – x</title>`)).toBe('<img alt="a > b"><script>"x<p>"</script><title>T – x</title>');
+		expect(page(`<select><option value="1">${en('One')}</option><option>Zwei ${en('two')}</option></select>`)).toBe('<select><option value="1" lang="en">One</option><option>Zwei two</option></select>');
+	});
+	it('has the notice only then, and not for the words of the law at the bottom', () => {
+		const notice = '<p class="s" data-partly>Einiges ist Englisch.</p>';
+		expect(page(`<header>${notice}</header><p>Alles</p>`)).toBe('<header></header><p>Alles</p>');
+		expect(page(`<header>${notice}</header><p>Alles</p><footer>${notice}<p>${en('Law')}</p></footer>`)).toBe('<header></header><p>Alles</p><footer><p lang="en">Law</p></footer>');
+		expect(page(`<header>${notice}</header><p>${en('Some')}</p>`)).toBe(`<header>${notice}</header><p lang="en">Some</p>`);
+	});
+	it('keeps every piece of a long saying marked', () => {
+		const long = 'A long sentence that goes on for a while and says nothing at all of any use to anybody here. '.repeat(4).trim();
+		const pieces = say(marked(long), 'de' as Locale);
+		expect(pieces.length).toBeGreaterThan(1);
+		for (const piece of pieces) for (const part of piece.parts ?? []) expect(isMarked(part as string)).toBe(true);
+		expect(pieces.flatMap((p) => p.parts ?? []).map((p) => unmarked(p as string)).join('')).toBe(long);
+	});
+});

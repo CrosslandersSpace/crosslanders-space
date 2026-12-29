@@ -7,6 +7,7 @@
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { viewById } from '../../lib/contracts/views.ts';
+	import { said } from '../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import { TEST_SITE } from '../../lib/test-site/mode.ts';
 	import { readText } from '../../lib/search-address.ts';
@@ -34,10 +35,10 @@
 	<header>
 		<a class="site" href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
-		<a class="records-link" href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>
+		<a class="records-link" href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{said(records.title, data.locale)}</a>
 		{#if !TEST_SITE}<p>{m.unofficial}</p>{/if}
-		{#if text.fallback}<p>{m.notTranslated}</p>{/if}
-		<SiteMenu locale={data.locale} language={text.language} {m} here={path} />
+		<p data-partly>{m.notTranslated}</p>
+		<SiteMenu locale={data.locale} {m} here={path} />
 		<nav aria-label={m.language}>
 		<details>
 			<summary><span class="word">{m.language}: </span><span class="long" lang={data.locale}>{LOCALE_NAMES[data.locale]}</span><span class="short" lang={data.locale}>{data.locale.startsWith('zh') ? LOCALE_NAMES[data.locale].slice(0, 2) : data.locale.toUpperCase()}</span></summary>
@@ -70,5 +71,5 @@
 	</header>
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<!-- A page brings the release of its own content. -->
-	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} untranslated={text.fallback} folded={island || room} />
+	<Footer {m} locale={data.locale} release={page.data.release} outage={page.data.outage} unread={page.data.unread} folded={island || room} />
 </div>

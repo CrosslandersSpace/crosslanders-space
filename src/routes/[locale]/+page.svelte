@@ -6,6 +6,7 @@
 	import ItemsPlace from '../../lib/components/ItemsPlace.svelte';
 	import Talk from '../../lib/components/Talk.svelte';
 	import TalkChoices from '../../lib/components/TalkChoices.svelte';
+	import { said } from '../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import { pageContext } from '../../lib/page-context.ts';
 	import type { Stills } from '../../lib/server/assets/waystation.ts';
@@ -64,7 +65,7 @@
 				<ul>
 					{#each PLACES as { id, title, line, path } (id)}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
-						<li class="sign {id}" data-sign={id}><a href={isHosted(id) ? `#${id}` : to(path)}><b>{title[text.language]}</b><small>{line[text.language]}</small></a></li>
+						<li class="sign {id}" data-sign={id}><a href={isHosted(id) ? `#${id}` : to(path)}><b>{said(title, l)}</b><small>{said(line, l)}</small></a></li>
 					{/each}
 				</ul>
 			</nav>
@@ -74,21 +75,21 @@
 	{#each places as { id, title, path, who, hi, doors, near } (id)}
 		<section {id} class="place" data-lay={layOf(id, path)} tabindex="-1" aria-labelledby="{id}-title">
 			{@render picture(near, false)}
-			<h2 id="{id}-title" class="raw">{title[l]}</h2>
+			<h2 id="{id}-title" class="raw">{said(title, l)}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
 			<a class="back" href="#island" aria-label={m.waystation.back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 12 10 18 4 20 6 14 12 20 18 18 20 12 14 6 20 4 18 10 12 4 6z" /></svg></a>
 			{#if isTalking(id)}
 				<!-- The first step of the page of this place. Its links bring the next ones here. -->
 				<div class="talking" data-talk>
-					<Talk who={who[l]} pieces={say(hi[l], l)} {page}><TalkChoices label={`${who[l]}: ${m.talk.choices}`} list={listOf(id)} choices={firstChoices(id, to(path), l, m)} /></Talk>
+					<Talk who={said(who, l)} pieces={say(said(hi, l), l)} {page}><TalkChoices label={`${said(who, l)}: ${m.talk.choices}`} list={listOf(id)} choices={firstChoices(id, to(path), l, m)} /></Talk>
 				</div>
 			{:else}
 			<div class="speech">
-				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
-				{#if layOf(id, path)}<ItemsPlace {id} list={layOf(id, path)!} {m} words={id === 'songs' ? m.songs.search : m.item.bag.search} open={doors[0]!.words[l]} />{:else}
+				<div class="says hi"><b>{said(who, l)}</b><p>{said(hi, l)}</p></div>
+				{#if layOf(id, path)}<ItemsPlace {id} list={layOf(id, path)!} {m} words={id === 'songs' ? m.songs.search : m.item.bag.search} open={said(doors[0]!.words, l)} />{:else}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- `to` resolves the language -->
-					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
+					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{said(words, l)}</a></li>{/each}
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</ul>
 				{/if}

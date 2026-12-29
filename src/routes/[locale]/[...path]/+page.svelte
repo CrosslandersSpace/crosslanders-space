@@ -49,6 +49,7 @@
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
+	import { said } from '../../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { ListedCollection } from '../../../lib/server/read-model/read.ts';
@@ -113,7 +114,7 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
-			(content.kind === 'guide' && content.at.ask !== null ? `: ${TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask[text.language]}` : '') +
+			(content.kind === 'guide' && content.at.ask !== null ? `: ${said(TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask, data.locale)}` : '') +
 			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
 			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
 			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
@@ -128,7 +129,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : said(data.view.title, data.locale));
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>

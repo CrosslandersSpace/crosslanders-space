@@ -14,6 +14,7 @@ import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { viewName } from './lib/server/page-address.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
+import { inTheirLanguage } from './lib/server/their-language.ts';
 import type { SiteFiles } from './lib/test-site/files.ts';
 import { TEST_SITE } from './lib/test-site/mode.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
@@ -50,7 +51,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	locals.data = reader;
 	locals.articles = articles;
-	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
+	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('%lang%', lang)) });
 	try {
 		const { response, tag } = await answer(
 			{ request, url, params, route: event.route.id, data: event.isDataRequest },

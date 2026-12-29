@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { said } from '../languages/plaza.ts';
 	import type { Snippet } from 'svelte';
 	import screen from '../../client/screen.ts?worker&url';
 	import { viewById } from '../contracts/views.ts';
@@ -91,14 +92,14 @@
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(
 		!item ? null
-		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
+		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view ? said(away.view.title, page.locale) : m.search.site) }
 		: { href: `/${page.locale}/${items}${query}`, words: s.toList }
 	);
 	const facts = $derived(item && itemFacts(item, itemPage));
 	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
 	const word = $derived(item && itemPage.wordOf(item));
 	const hasGap = $derived(!!item && (word?.gap === true || hasGaps(itemPage, textsShown(item, false, itemPage))));
-	const place = $derived(list.kind === 'songs' ? m.songs.list : viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
+	const place = $derived(list.kind === 'songs' ? m.songs.list : said(viewById('I01V').title, page.locale));
 	const first = $derived(list.kind === 'songs' ? byName(list.songs.filter((s) => s.found), listPage)[0]?.ref : list.results[0]?.ref);
 </script>
 
