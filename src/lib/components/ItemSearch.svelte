@@ -417,7 +417,7 @@
 	}
 	/* A tray of pictures. The one that is open has an edge. */
 	:global([data-screen] .results[data-look='tiles']) {
-		grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.25rem), 1fr));
 		gap: 0.4rem;
 		margin: 0;
 	}
