@@ -14,8 +14,11 @@
 	import type { Look, ModelFacts, Picture } from '../server/assets/shown.ts';
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
+	import type { Compared } from '../server/read-model/compared.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
 	import Aside from './Aside.svelte';
+	import CompareBar from './CompareBar.svelte';
+	import CompareCard from './CompareCard.svelte';
 	import BoardPanel from './BoardPanel.svelte';
 	import GamePane from './GamePane.svelte';
 	import GameScreen from './GameScreen.svelte';
@@ -42,6 +45,8 @@
 		list,
 		listPictures,
 		content = null,
+		compared = null,
+		pictures = {},
 		itemPage,
 		heading,
 		picture = null,
@@ -63,6 +68,9 @@
 		list: SearchContent | SongsContent;
 		listPictures: Record<string, Picture>;
 		content?: (Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage }) | null;
+		/** Two or three things beside each other, in the place of one. */
+		compared?: Compared | null;
+		pictures?: Record<string, Picture>;
 		/** The names of what the item leads to. */
 		itemPage: PageContext;
 		heading: Snippet;
@@ -91,14 +99,15 @@
 	const s = $derived(m.screen);
 	const items = viewById('I01V').path;
 	const query = $derived(list.kind === 'songs' ? SONGS : searchQuery(list.conditions, list.paging.page, list.release));
+	const listHref = $derived(`/${page.locale}/${items}${query}`);
 	/** The names on the list are texts of their own, and lead to the same list again: the whole one is named too, or that of the kind would take its place. */
 	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query || '?')));
 	const item = $derived(content?.entity ?? null);
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(
-		!item ? null
+		!item ? (compared ? { href: listHref, words: s.toList } : null)
 		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
-		: { href: `/${page.locale}/${items}${query}`, words: s.toList }
+		: { href: listHref, words: s.toList }
 	);
 	const facts = $derived(item && itemFacts(item, itemPage));
 	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
@@ -110,18 +119,27 @@
 
 {#snippet listPane()}
 	{#snippet player()}<SongPart slot="" page={listPage} />{/snippet}
-	<GamePane name="list" key={query || 'all'} label={s.list} foot={list.kind === 'songs' && allHearable.length > 0 ? player : undefined}>
+	{#snippet aside()}<CompareBar list={listHref} page={listPage} />{/snippet}
+	<GamePane name="list" key={query || 'all'} label={s.list} foot={list.kind === 'songs' && allHearable.length > 0 ? player : list.kind === 'search' ? aside : undefined}>
 		<div class="head">
-			{#if item}<p>{place}</p>{:else}{@render heading()}{/if}
+			{#if item || compared}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
-		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
+		{#if sample && !item && !compared}<p class="note">{m.sampleData}</p>{/if}
 		{#if list.kind === 'songs'}<SongList content={list} hearable={allHearable} {small} sample={songsSample} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
 		{:else}<ItemSearch content={list} pictures={listPictures} {small} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />{/if}
 	</GamePane>
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
 <svelte:head><script type="module" src={screen}></script></svelte:head>
-<GameScreen form="menu" chosen={!!item} beside={item ? 'card' : first ? 'later' : null} {back} away={away !== null}>
+<GameScreen form="menu" chosen={!!item || compared !== null} beside={item ? 'card' : compared ? 'whole' : first ? 'later' : null} {back} away={away !== null}>
+	{#if compared}
+		<GamePane name="facts" key="compare:{compared.things.map((c) => c.entity.id).join()}" label={m.compare.title}>
+			{#if sample}<p class="note">{m.sampleData}</p>{/if}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- made above -->
+			<div class="head">{@render heading()}<a class="none" href={listHref} data-compare-clear aria-label={m.compare.clear} title={m.compare.clear}><span aria-hidden="true">×</span></a></div>
+			<CompareCard {compared} {pictures} {small} {faces} list={listHref} page={pageContext(page.locale, m, compared.texts, backTo(items, query || '?'))} />
+		</GamePane>
+	{/if}
 	{#if !item}{@render listPane()}{/if}
 	{#if item && facts && content}
 		{#snippet mine()}{#if price}<ItemPrice {price} {small} page={itemPage} />{/if}<RecordPanel of={{ type: 'item', id: item.id }} axes={axesFor('item', item.systems?.emote !== undefined)} small={price !== null} {page} />{/snippet}
@@ -149,7 +167,7 @@
 	<!-- After the thing that was asked for, but at the left of it. -->
 	{#if item}{@render listPane()}
 	<!-- Kept free for the first of the list. The script brings it on a wide window, when the list is there. -->
-	{:else if first}<div class="later" data-later={listPage.pathOf(first)}></div>{/if}
+	{:else if first && !compared}<div class="later" data-later={listPage.pathOf(first)}></div>{/if}
 </GameScreen>
 
 <style>
@@ -164,6 +182,21 @@
 		font-size: 1.0625rem;
 		font-weight: 700;
 		line-height: 1.3;
+	}
+	.none {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		margin-inline-start: auto;
+		border-radius: 50%;
+		font-size: 1.3rem;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--button);
+	}
+	.none:hover {
+		background: var(--chosen);
 	}
 	.step {
 		min-height: 2.75rem;

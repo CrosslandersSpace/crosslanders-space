@@ -16,6 +16,7 @@ import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
 import { personEn, personJa } from './messages-person.ts';
+import { compareEn, compareJa } from './messages-compare.ts';
 import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
@@ -85,6 +86,7 @@ const en = {
 	about: aboutEn,
 	screen: screenEn,
 	person: personEn,
+	compare: compareEn,
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
@@ -496,6 +498,7 @@ const ja: Messages = {
 	about: aboutJa,
 	screen: screenJa,
 	person: personJa,
+	compare: compareJa,
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
