@@ -38,6 +38,7 @@
 	import SeenAnswers from './SeenAnswers.svelte';
 	import SellMenu from './SellMenu.svelte';
 	import Slots from './Slots.svelte';
+	import SongFine from './SongFine.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -213,7 +214,7 @@
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
 			{#each ways as { group, title, total, isRecipe, rows, bare, noShop } (title + group.key)}
-				{#if bare}<p id={group.key}>{group.kind === 'reward_table' ? s.whereOpen : s.onlyKind(title)}</p>
+				{#if bare}<p id={group.key}>{group.kind === 'reward_table' && ways.length === 1 ? s.whereOpen : s.onlyKind(title)}</p>
 				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}{#if noShop} <span class="open">{m.item.shopOpen}</span>{/if}</h3>{/if}
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
@@ -325,6 +326,7 @@
 
 {#snippet details()}
 	<SayAll>
+		{#if item.song}<SongFine {item} {page} />{/if}
 		<!-- Above it has two lines at most. -->
 		{#if about}<Fold title={m.description}><RecordText of={item} field={about} {page} /></Fold>{/if}
 		<ItemTexts {item} only="look" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />

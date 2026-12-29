@@ -171,14 +171,16 @@
 		cursor: pointer;
 	}
 	.player {
+		display: grid;
+		align-content: safe center;
 		height: 100%;
-		overflow-y: auto;
-		padding: 0.25rem 1rem 1rem;
+		padding: 0.25rem 1rem;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.beside {
+		display: block;
 		height: auto;
 		padding: 0;
 		box-shadow: none;

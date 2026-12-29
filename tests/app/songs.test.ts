@@ -42,8 +42,10 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const path = `/${locale}/items/2`;
 	it('the card of a song has one large button, how long it is and its price; what is not sure stands at its end', async () => {
 		const { song, words, text, hear } = await main(path);
-		for (const said of [s.off, `${s.lengthWord} 0:07`, s.pace(120, true)]) expect(words(song!)).toContain(said);
-		for (const said of [s.special, s.invented, s.season, m.method.buy]) expect(text).toContain(said);
+		for (const said of [s.off, `${s.lengthWord} 0:07`]) expect(words(song!)).toContain(said);
+		// How fast it is stands once, among the details.
+		expect(words(song!)).not.toContain(s.pace(120, true));
+		for (const said of [s.pace(120, true), s.special, s.invented, s.season, m.method.buy]) expect(text).toContain(said);
 		expect(hear.filter((b) => b.attributes['data-hear'] === `/${locale}/songs/2`)).toHaveLength(1);
 		// Nothing of it is there to be saved.
 		for (const tag of ['audio', 'a']) for (const e of elements(song!, tag)) expect([tag, e.attributes.href?.startsWith('/assets/'), 'download' in e.attributes]).toEqual(['a', false, false]);
