@@ -289,8 +289,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
 					const sign = talk.querySelector('[data-about] > summary').getBoundingClientRect();
 					if (sheet && (sheet.top < head - 1 || sheet.bottom > sign.top || sheet.left < 0 || sheet.right > innerWidth)) bad.push('sheet ' + [head, sheet.top, sheet.bottom, sign.top].map(Math.round));
-					// Who speaks is seen down to the feet, and the bubble points there.
-					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && top < innerHeight * 0.45) bad.push('covers who speaks: ' + Math.round(top));
+					// Who speaks is seen down to the feet, and the bubble points there. On a phone only the face: the questions stand below the answer.
+					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.45)) bad.push('covers who speaks: ' + Math.round(top));
 					// On every page the face is in sight.
 					if (${mark} === 0 && top < innerHeight * 0.45) bad.push('covers the face: ' + Math.round(top));
 					if (innerWidth > 1000 && asks.left < innerWidth * 0.6) bad.push('the questions cover who speaks: ' + Math.round(asks.left));
