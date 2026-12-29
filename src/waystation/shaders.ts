@@ -83,6 +83,6 @@ void main() {
 	float far = 1. / here;
 	float most = max(max(bend(vec2(1, 0), here), bend(vec2(0, 1), here)), max(bend(vec2(.7, .7), here), bend(vec2(.7, -.7), here)));
 	float line = smoothstep(.006, .022, most * far) * smoothstep(95., 45., far);
-	gl_FragColor = vec4(mix(colour, colour * vec3(.26, .23, .29), line * .8), 1.);
+	gl_FragColor = vec4(mix(colour, colour * vec3(.26, .23, .29), line * mix(.8, .5, smoothstep(16., 40., far))), 1.);
 	#include <colorspace_fragment>
 }`;
