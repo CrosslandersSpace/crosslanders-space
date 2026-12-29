@@ -1,7 +1,7 @@
 import { LOCALES } from '../../contracts/locales.ts';
 import { isUnspaced, searchKey } from '../../contracts/search-key.ts';
 import { SURFACES, type Surface } from '../../contracts/systems.ts';
-import type { ItemKind, LabelRow } from '../../contracts/web.ts';
+import { ITEM_KINDS, type ItemKind, type LabelRow } from '../../contracts/web.ts';
 import { notStatedKind } from '../../search-address.ts';
 import type { FilteredList } from '../../filters.ts';
 import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate } from './near.ts';
@@ -119,6 +119,14 @@ const BY_NAME: Order = {
 		on s.${OF_RELEASE} and s.locale = $4::text and s.entity_type = hit.name_type and s.entity_id = hit.name_id
 	order by s.search_key collate "C" nulls last, hit.id::numeric, hit.type`,
 	hits: 'p.name_key collate "C" nulls last, p.id::numeric, p.type'
+};
+/** By what kind of item it is. What is none, or of no known kind, is last. */
+const BY_KIND: Order = {
+	page: `select hit.*, array_position(array[${ITEM_KINDS.map((k) => `'${k}'`).join()}], e.payload ->> 'kind') as kind_place
+	from hit
+	left join game.entity e on e.${OF_RELEASE} and e.entity_type = 'item' and hit.type = 'item' and e.entity_id::text = hit.id
+	order by kind_place nulls last, hit.place, hit.id::numeric, hit.type`,
+	hits: 'p.kind_place nulls last, p.place, p.id::numeric, p.type'
 };
 const find = (order: Order, hits: string) => `
 with ${PUBLISHED},
@@ -251,8 +259,8 @@ const bare = (order: Order) => find(order, `(
 			order by ${order.hits}), '[]')
 		from page p
 	)`);
-const FIND = { place: withNames(BY_PLACE), name: withNames(BY_NAME) };
-const FIND_BARE = { place: bare(BY_PLACE), name: bare(BY_NAME) };
+const FIND = { place: withNames(BY_PLACE), name: withNames(BY_NAME), kind: withNames(BY_KIND) };
+const FIND_BARE = { place: bare(BY_PLACE), name: bare(BY_NAME), kind: bare(BY_KIND) };
 
 /*
  * candidatesIn of near.ts. $1: how much a name must share with the text. $2: types. $3: how many letters the text has.
