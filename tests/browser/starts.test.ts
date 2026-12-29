@@ -21,6 +21,14 @@ const GARMENT = `(() => {
 	};
 })()`;
 
+/** A machine with a graphics card, or without one, whatever this one has. */
+const card = (there: boolean) => `(() => {
+	const real = HTMLCanvasElement.prototype.getContext;
+	HTMLCanvasElement.prototype.getContext = function (kind, { failIfMajorPerformanceCaveat, ...how } = {}) {
+		return failIfMajorPerformanceCaveat && !${there} ? null : real.call(this, kind, how);
+	};
+})()`;
+
 describe.runIf(process.env.TEST_BROWSER)('what is drawn in 3D starts', () => {
 	let site: Awaited<ReturnType<typeof openPreview>>;
 	let browser: Browser;
@@ -64,6 +72,7 @@ describe.runIf(process.env.TEST_BROWSER)('what is drawn in 3D starts', () => {
 			await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 			await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 			if (change) await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: change });
+			await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: card(true) });
 			await tab.open(site.origin + path);
 			if (link) await press(tab, link);
 			const canvas = `${place} canvas`;
@@ -72,5 +81,18 @@ describe.runIf(process.env.TEST_BROWSER)('what is drawn in 3D starts', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 		}
+	});
+
+	it('without a graphics card only after a press, because the page would stand still for seconds', { timeout: PATIENCE }, async () => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: card(false) });
+		await tab.open(site.origin + '/en/items/2');
+		const open = '[data-model] [data-part="open"]';
+		await tab.until(`${q(open)}?.checkVisibility() ?? false`);
+		expect(await tab.run(`[${q(open)}.disabled, ${q('script[data-viewer-script]')}]`)).toEqual([false, null]);
+		await press(tab, open);
+		await tab.until(`'shown' in (${q('[data-model] canvas')}?.dataset ?? {})`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
 	});
 });
