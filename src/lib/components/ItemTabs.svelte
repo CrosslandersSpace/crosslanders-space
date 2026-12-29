@@ -236,7 +236,7 @@
 			<ItemLinkList claims={someOf(item.moreSources)} {page} />
 		</Fold>
 	{/if}
-	{#if item.systems}<ItemSystems systems={item.systems} only={GET} seen={item} respawn={item.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
+	{#if item.systems}<ItemSystems systems={item.systems} just={GET} seen={item} respawn={item.respawn ?? []} {waysListed} {giftsBelow} {page} />{/if}
 {/snippet}
 
 {#snippet use()}
@@ -283,7 +283,7 @@
 			<ItemLinkList claims={someOf(item.moreUses)} {page} />
 		</Fold>
 	{/if}
-	{#if item.systems}<ItemSystems systems={item.systems} only={USE} seen={item} {waysListed} {giftsBelow} {page} />{/if}
+	{#if item.systems}<ItemSystems systems={item.systems} just={USE} seen={item} {waysListed} {giftsBelow} {page} />{/if}
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
 			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
@@ -324,7 +324,7 @@
 		</Fold>
 		<ItemMarks {item} {page} />
 		{#if item.sellMenu}<Fold title={m.sell}><SellMenu menu={item.sellMenu} {page} /></Fold>{/if}
-		{#if item.systems}<ItemSystems systems={item.systems} only={DETAILS} seen={item} {page} />{/if}
+		{#if item.systems}<ItemSystems systems={item.systems} just={DETAILS} seen={item} {page} />{/if}
 		{#if seenElsewhere.length > 0}<Fold title={m.seen.title}><SeenAnswers facts={seenElsewhere} {page} /></Fold>{/if}
 		<Backlinks fold entity={item} {pages} {heading} {dialogues} {page} />
 	</SayAll>

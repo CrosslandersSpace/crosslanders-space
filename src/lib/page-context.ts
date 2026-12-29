@@ -77,15 +77,15 @@ export function pageContext(
 		const own = textOf(ref, 'name');
 		if (own) return own;
 		if (ref.type === 'announcement')
-			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown(ref) : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
+			return textOf(ref, 'title') ?? (notShown.names.includes(ref.id) ? unshown : null) ?? { text: m.guidance.announcement(ref.id), fallback: null, ours: true };
 		if (ref.type === 'tutorial') return tutorialWord(ref);
 		if (withheld.includes(ref.id)) return null;
-		if (notShown.names.includes(ref.id)) return unshown(ref);
+		if (notShown.names.includes(ref.id)) return unshown;
 		if (ref.type !== 'recipe') return nameless;
 		const product = products.find((p) => p.recipe === ref.id);
 		const word = product && textOf(product.output, 'name');
 		if (!word && product && withheld.includes(product.output.id)) return null;
-		if (!word && product && notShown.names.includes(product.output.id)) return unshown(ref);
+		if (!word && product && notShown.names.includes(product.output.id)) return unshown;
 		return word ? { text: m.recipeOf(word.text), fallback: word.fallback, name: word.text } : nameless;
 	};
 	const labelOf: PageContext['labelOf'] = (l) => {

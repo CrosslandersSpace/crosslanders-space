@@ -47,6 +47,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const before = elements(body, 'main')[0]!;
 		const marks = elements(before)
 			.filter((e) => /\b(claim|unknown|mark)\b/.test(e.attributes.class ?? '') && e.attributes['data-seen'] === undefined && !isInDetails(e))
+			// What stands in place of a thing in a price or a condition: without it the line would say something else.
+			.filter((e) => !(Object.values(m.gap).includes(textOf(e)) && textOf(e.parent!) !== textOf(e)))
 			.map(textOf);
 		expect(marks.filter((words) => ![m.about.perhaps, m.about.differs].includes(words))).toEqual([]);
 	});

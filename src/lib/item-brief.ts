@@ -53,9 +53,10 @@ export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | nu
 	const lines = [...got.filter((g) => !g.recipe), ...needs.map((f) => ({ f, recipe: false, pieces: f.short.filter(isShown) })), ...got.filter((g) => g.recipe)]
 		.slice(0, 2)
 		.map(({ f, recipe, pieces }): FirstFact => ({ key: f.key, title: recipe ? m.item.recipe : briefTitle(f.key, m), pieces, mark: markOf(f), tab: 'get' }));
-	if (lines.length === 0) {
-		const named = ways.filter((f) => f.key !== 'way-none').map((f) => briefTitle(f.key, m));
-		lines.push({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : m.screen.noWay, mark: null, tab: 'get' });
+	// What has to be unlocked first does not say how to get it.
+	if (lines.every((l) => l.key === 'opened-by')) {
+		const named = ways.filter((f) => !['way-none', 'opened-by'].includes(f.key)).map((f) => briefTitle(f.key, m));
+		lines.unshift({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : m.screen.noWay, mark: null, tab: 'get' });
 	}
 	const pick = (keys: string[]) => all.filter((f) => keys.includes(f.key) && f.short.some(isShown));
 	const placed = pick(['system-placement', 'system-footprint', 'system-dye']);

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WebItem, WebRecipe } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { elements, foldOf, textOf } from '../fixtures/html.ts';
+import { beforeDetails, elements, foldOf, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
@@ -106,16 +106,20 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(headings).toContain(m.backlinks.unlock);
 		expect(text).not.toContain(l.kind.unlocks);
 	});
-	it('why nothing is stated has a line only where the page says nothing else', async () => {
+	it('why nothing is stated is said at the end, and has a line of its own only where the page says nothing else', async () => {
 		const why = [reason.world_object_without_item_category, m.systems.notNone].join(m.systems.space);
-		expect((await main(`/${locale}/items/2`)).text).not.toContain(why);
+		// Where there are ways it is said at the end only, and the line about nothing is not there.
+		const { body } = await openPage(`/${locale}/items/2`);
+		expect(beforeDetails(body)).not.toContain(why);
+		expect(foldOf(body)).toContain(why);
 		const bare = changed((copy) => {
 			const two = item(copy, '2');
 			Object.assign(two, { acquisition: [], systems: undefined });
 		});
-		const { lines, headings } = await main(`/${locale}/items/2`, bare);
+		const { lines, headings, text } = await main(`/${locale}/items/2`, bare);
 		expect(lines).toContain(why);
-		expect(headings).toContain(m.acquisition);
+		expect(headings).not.toContain(m.acquisition);
+		expect(text).toContain(m.screen.noWay);
 	});
 	it('an older export is said to have no such field', async () => {
 		const older = changed((copy) => {

@@ -29,5 +29,10 @@ const flat = (words: string) => words.replace(/\s+/g, '');
 /** The lines about certainty that stand nowhere among the details of the page. */
 export function unsaid(body: Element, facts: ItemFactsPage): string[] {
 	const details = flat(textOf(tabOf(body, 'about')!));
-	return facts.certainty.flatMap((l) => ('words' in l && !details.includes(flat(l.words)) ? [l.words] : []));
+	// The value can stand between the title and how sure it is.
+	const isSaid = (words: string) => {
+		const at = words.indexOf(': ');
+		return details.includes(flat(words)) || (at > 0 && [words.slice(0, at), words.slice(at + 1)].every((part) => details.includes(flat(part))));
+	};
+	return facts.certainty.flatMap((l) => ('words' in l && !isSaid(l.words) ? [l.words] : []));
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { claimWords } from '../claims.ts';
 	import type { Dye } from '../contracts/details.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Aside from './Aside.svelte';
@@ -12,7 +13,6 @@
 	const m = $derived(page.m.details);
 	const s = $derived(page.m.systems);
 	const value = $derived(dye.dyeing.value);
-	const takes = $derived(!!value && value.accepts.length + value.accent.length + value.parts.length > 0);
 </script>
 
 {#if value}
@@ -39,6 +39,6 @@
 {/if}
 {#if dye.first?.value}
 	<p>{m.first}: <TargetLink target={dye.first.value} {page} /> <ClaimState claim={dye.first} {page} /></p>
-{:else if dye.first && takes}
-	<p>{m.first}: <span class="claim" data-state={dye.first.state}>{dye.first.state === 'not_observed' ? s.notStated : s.state[dye.first.state]}</span></p>
+{:else if dye.first}
+	<Aside about={m.first} state={dye.first.state} words={claimWords(dye.first, page.m)} />
 {/if}

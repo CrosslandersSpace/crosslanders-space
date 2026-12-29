@@ -20,14 +20,13 @@
 			return { ref: first.ref, name, others: quests.length - 1, isOpen: quests.some((q) => q.ref.id === chosen?.ref.id) };
 		})
 	);
-	/** Groups with one name are told apart by the number of that quest. */
-	const twins = $derived(new Set(groups.filter((g, i) => g.name !== null && groups.some((o, k) => k !== i && o.name === g.name)).map((g) => g.ref.id)));
-	const words = $derived(group?.columns.flat().map((q) => page.nameOf(q.ref)) ?? []);
+	/** Those that look alike are counted in the order in which they stand here. */
+	const countAlike = (all: { ref: EntityRef; name: string | null }[]) =>
+		new Map([...Map.groupBy(all, (q) => q.name).values()].flatMap((alike) => (alike.length > 1 ? alike.map((q, i) => [q.ref.id, `(${i + 1})`] as const) : [])));
+	const twins = $derived(countAlike(groups));
+	const marks = $derived(countAlike(group?.columns.flat().map(({ ref }) => ({ ref, name: page.nameOf(ref) })) ?? []));
 	/** What tells a quest apart when its name does not. */
-	const markOf = (ref: EntityRef) => {
-		const name = page.nameOf(ref);
-		return page.wordOf(ref) === null || (name !== null && words.filter((w) => w === name).length > 1) ? m.systems.numberHere(ref.id) : null;
-	};
+	const markOf = (ref: EntityRef) => marks.get(ref.id) ?? null;
 	const openOf = (id: string) => group?.unnamed.find((u) => u.id === id)?.count ?? 0;
 	const gapsOf = (id: string) => group?.gaps.find((g) => g.id === id)?.stages ?? [];
 	const quest = (id: string): EntityRef => ({ type: 'quest', id });
@@ -77,7 +76,7 @@
 				{#each groups as { ref, others, isOpen } (ref.id)}
 					<li>
 						<a href={here + mapQuery(ref.id, only)} aria-current={isOpen ? 'page' : undefined}
-							><span><GameText word={page.wordOf(ref)} otherwise={`${m.gap.no_text} ${m.systems.numberHere(ref.id)}`} {page} /> {twins.has(ref.id) ? `${m.systems.numberHere(ref.id)} ` : ''}{m.questMap.andOthers(others)}</span></a
+							><span><GameText word={page.wordOf(ref)} otherwise={m.nameless} {page} /> {twins.has(ref.id) ? `${twins.get(ref.id)} ` : ''}{m.questMap.andOthers(others)}</span></a
 						>
 					</li>
 				{/each}

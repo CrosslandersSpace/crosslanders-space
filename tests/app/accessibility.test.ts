@@ -325,9 +325,13 @@ describe('a list of several pages', () => {
 	it.each(LONG.slice(0, -1))('has named steps and says where the reader is: %s', async (address) => {
 		const { body, title } = await open(address);
 		const paging = elements(body, 'nav').filter((n) => n.attributes.class === 'paging');
-		expect(paging).toHaveLength(1);
-		const here = elements(paging[0]!).filter((e) => e.attributes['aria-current'] === 'page');
-		expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		// Beside a thing stands the list that it is from, which has steps of its own.
+		expect(paging).toHaveLength(address.includes('/items/') ? 2 : 1);
+		expect(new Set(paging.map((n) => n.attributes['aria-label'])).size).toBe(paging.length);
+		for (const nav of paging) {
+			const here = elements(nav).filter((e) => e.attributes['aria-current'] === 'page');
+			expect(here.map(textOf)).toEqual([expect.stringMatching(/^\d \/ \d$/)]);
+		}
 		const [, number] = /[?&]page=(\d)/.exec(address) ?? [];
 		if (number) expect(title).toContain(number);
 	});

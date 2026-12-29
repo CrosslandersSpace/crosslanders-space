@@ -15,7 +15,7 @@ import { longReader, openPage } from '../fixtures/pages.ts';
 
 const askFor = async (data: Reader, locale: Locale, query: string) => {
 	const url = new URL(`http://localhost/${locale}/found${query}`);
-	const answer = await (GET as unknown as (event: unknown) => Promise<Response>)({ params: { locale }, url, locals: { data } });
+	const answer = await (GET as unknown as (event: unknown) => Promise<Response>)({ params: { locale }, url, locals: { data, assets: { index: async () => ({ pictures: {} }) } } });
 	return (await answer.json()) as FoundIndex;
 };
 const plain = (text: string) => text.replace(/\s/g, '');

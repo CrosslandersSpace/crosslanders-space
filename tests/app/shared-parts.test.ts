@@ -20,7 +20,7 @@ import { groupRelations } from '../../src/lib/server/read-model/lists.ts';
 import type { PageTexts, QuestPage } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { readWithSections } from '../../src/lib/server/read-model/systems.ts';
-import { elements, foldOf, readHtml, textOf } from '../fixtures/html.ts';
+import { beforeDetails, elements, foldOf, readHtml, tabOf, textOf } from '../fixtures/html.ts';
 import ItemParts from '../fixtures/ItemParts.svelte';
 import { changed, openPage } from '../fixtures/pages.ts';
 
@@ -178,13 +178,14 @@ describe('the page of an item', () => {
 		expect(none).not.toContain(m.nothingAbout(m.acquisition));
 		const way = { method: 'level_unlock', viaKind: 'progression', via: item('9'), quantity: { state: 'not_given' }, level: 4 } as const;
 		const row = { ...way, match: 'not_given', costs: null } as const;
-		const known = textOf(words({ acquisition: [row], systems: mount(claim('candidate', [way], ['reward_table_grantor_not_found'])) }));
-		expect(times(known, `(${m.level} 4)`)).toBe(1);
-		expect(known).toContain(m.systems.state.candidate);
+		const known = words({ acquisition: [row], systems: mount(claim('candidate', [way], ['reward_table_grantor_not_found'])) });
+		expect(times(beforeDetails(known), `${m.level} 4`)).toBe(1);
+		expect(textOf(known)).not.toContain(`(${m.level} 4)`);
+		expect(foldOf(known)).toContain(m.systems.state.candidate);
 		// A way that the list does not have stays with the mount.
 		const other = textOf(words({ acquisition: [{ ...row, level: 5 }], systems: mount(claim('candidate', [way])) }));
 		expect(other).toContain(`(${m.level} 4)`);
-		expect(other).toContain(`(${m.level} 5)`);
+		expect(other).toContain(`${m.level} 5`);
 	});
 	it('says once that no movement is stated, however many settings the mount has', () => {
 		const movement = claim('not_observed', null, ['no_movement_value_per_mount_in_files']);
@@ -305,7 +306,7 @@ describe('a list of things that several entries share', () => {
 		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map(textOf)).toEqual([m.asList(1, 3), m.asList(1, 3)]);
 		// What each of them costs stays with it.
-		expect(times(textOf(html), '×2')).toBe(3);
+		expect(times(textOf(tabOf(html, 'get')!), '×2')).toBe(3);
 	});
 });
 
@@ -438,8 +439,10 @@ describe('what names a thing on another page', () => {
 		const backlinks = [{ key: 'in-tournament', kind: 'tournament' as const, total: 3, rows, paging: { page: 1, pages: 1 } }];
 		const wordOf = ({ id }: { id: string }) => (id === '12' ? page.wordOf({ type: 'tournament', id }) : { text: 'Cup', fallback: null });
 		const known = { ...page, wordOf };
-		const text = textOf(show(ItemParts, { entity: { ...lamp, backlinks }, page: known }));
-		expect(times(text, m.systems.state.candidate)).toBe(1);
+		const html = show(ItemParts, { entity: { ...lamp, backlinks }, page: known });
+		const text = textOf(html);
+		// For all three together, in the list.
+		expect(elements(html, 'p', 'span').filter((e) => e.attributes['data-state'] === 'candidate').map(textOf).filter((t) => t === m.systems.state.candidate)).toHaveLength(1);
 		expect(times(text, m.nameless)).toBe(1);
 		// Two with one name do not look like one listed twice.
 		expect(times(text, `Cup (${m.screen.other(2)})`)).toBe(1);

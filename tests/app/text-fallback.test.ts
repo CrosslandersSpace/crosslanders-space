@@ -11,6 +11,8 @@ const open = (address: string) => openMain(address, patchy);
 const text = (root: Element) => words(root).replaceAll('\u00a0', ' ');
 /** The language of the element that says exactly this. */
 const languageOf = (root: Element, said: string) => elements(root).filter((e) => textOf(e) === said && e.attributes.lang).at(-1)?.attributes.lang;
+/** Where the rows of the list lead. */
+const rowsOf = (root: Element) => elements(elements(root, 'ul').find((u) => 'data-look' in u.attributes && u.attributes['data-part'] === undefined)!, 'a').map((a) => a.attributes.href!.split('?')[0]).filter((h) => /\/items\/\d+$/.test(h!));
 const mark = (language: string, locale: 'en' | 'ja' = 'en') => `[${MESSAGES[locale].shownIn} ${language}]`;
 
 describe('a text that is not there in the language of the reader', () => {
@@ -70,7 +72,7 @@ describe('a text that is not there in the language of the reader', () => {
 describe('a record without a name in any language', () => {
 	it('is in its list after the others, and opens with all else that is known', async () => {
 		const list = await open('/en/items');
-		expect(hrefs(list).filter((h) => /\/items\/\d+$/.test(h))).toEqual(['/en/items/2', '/en/items/1']);
+		expect(rowsOf(list)).toEqual(['/en/items/2', '/en/items/1']);
 		expect(words(list)).toContain(m.nameless);
 		expect(words(list)).toContain(m.unnamed(1));
 		const page = await open('/en/items/1');
@@ -139,7 +141,7 @@ describe('a label without a name', () => {
 		expect(words(items)).toContain(m.alikeLabels(2));
 		// The address goes on working, and says what is chosen.
 		const found = await open('/en/items?category=series%3A~1');
-		expect(hrefs(found).filter((h) => /\/items\/\d+/.test(h)).map((h) => h.split('?')[0])).toEqual(['/en/items/1']);
+		expect(rowsOf(found)).toEqual(['/en/items/1']);
 	});
 });
 

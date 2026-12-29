@@ -46,7 +46,7 @@ describe('G08 homes and building', () => {
 			const { backlinks, buildingConditions } = MESSAGES[locale];
 			for (const [id, only] of [['101', false], ['102', true]] as const) {
 				const page = await openMain(`/${locale}/items/${id}`);
-				expect(words(page)).toContain(`${backlinks.building} (1)`);
+				expect(words(page)).toContain(backlinks.building);
 				expect(hrefs(page)).toContain(`/${locale}/items/111`);
 				expect(words(page).includes(buildingConditions), id).toBe(only);
 			}

@@ -3,6 +3,7 @@
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
+	import type { LabelRef } from '../contracts/web.ts';
 	import type { SeenInGame } from '../contracts/seen.ts';
 	import { aside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -26,7 +27,7 @@
 	 * The page says above it that all of this was read from the game files.
 	 * `listed`: one of many on a page that has the title, the note and `said` for all of them.
 	 * `waysListed`: how to get a mount or an emote stands in a list of its own on this page.
-	 * `only`: the parts that are wanted here.
+	 * `just`: the parts that are wanted here.
 	 * `respawn`: when a resource is there again. `seen`: the item with what somebody saw of it in the game.
 	 * `giftsBelow`: the address of the gifts on this page, if an offering has the same preferences.
 	 */
@@ -38,11 +39,12 @@
 		giftsBelow = null,
 		respawn = [],
 		seen = {},
-		only,
+		just,
 		page
-	}: { systems: ItemSystems; only?: readonly (typeof ITEM_SYSTEMS)[number][]; seen?: SeenInGame; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
+	}: { systems: ItemSystems; just?: readonly (typeof ITEM_SYSTEMS)[number][]; seen?: SeenInGame; respawn?: NonNullable<ItemFacts['respawn']>; listed?: boolean; said?: Sureness[]; waysListed?: boolean; giftsBelow?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const isAside = aside() !== null;
+	const isNameless = (l: LabelRef) => 'label' in l && l.state === 'no_text';
 	/** The list in which the item stands because of this. */
 	const LISTS: Partial<Record<(typeof ITEM_SYSTEMS)[number], [ViewId, keyof typeof m.sections]>> = {
 		building: ['G08', 'buildings'],
@@ -59,7 +61,7 @@
 	const seenIn = (system: (typeof ITEM_SYSTEMS)[number]) => seenOfSystem(system).filter((f) => !f.place);
 	const seenSize = (i: number) => (seen.seenInGame ?? []).filter((f) => seenAt(f.what, systems) === 'footprint' && f.place?.[0] === i);
 	const resource = $derived(mergeRarities(systems.resource ?? []));
-	const parts = $derived(systemParts(systems).filter((p) => !only || only.includes(p.system)));
+	const parts = $derived(systemParts(systems).filter((p) => !just || just.includes(p.system)));
 	/** Without the reason that the placement right above gives already. */
 	const footprintClaim = $derived(
 		footprint && {
@@ -184,7 +186,7 @@
 		{#each resource.resource as r, i (i)}
 			{@render which(resource.resource, i)}
 			<ul>
-				{#each Map.groupBy(r.classes.value ?? [], (c) => c.group) as [group, labels] (group)}<li>{m.groups[group]}: <Labels {labels} {page} /></li>{/each}
+				{#each Map.groupBy(r.classes.value ?? [], (c) => c.group) as [group, labels] (group)}{#if isAside && labels.every(isNameless)}<Aside about={m.groups[group]} words={(labels.length > 1 ? page.m.namelessLabels(labels.length, false) : page.m.namelessLabel)} />{:else}<li>{m.groups[group]}: <Labels {labels} {page} /></li>{/if}{/each}
 				{#if r.classes.state !== 'confirmed_source'}<FactRow as="li" title={m.groups.unknown} claim={r.classes} has={false} {page} />{/if}
 				{#each seasonAndRarity(r) as { title, claim } (title)}
 					{#if claim}

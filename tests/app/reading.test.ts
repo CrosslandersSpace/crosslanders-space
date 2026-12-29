@@ -6,7 +6,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { follow, hrefs, openMain } from '../fixtures/guide-pages.ts';
 import { reading, twineLike } from '../fixtures/reading.ts';
 import { holdersIn } from '../../src/lib/server/read-model/outline.ts';
-import { elements, foldOf, textOf, type Element } from '../fixtures/html.ts';
+import { elements, foldOf, tabOf, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const open = (address: string, projection: WebProjection = reading) => openMain(address, projection);
@@ -66,7 +66,7 @@ describe('R01 what is made with an item stands once', () => {
 			const uses = itemOf(p, '120').uses;
 			uses.push({ ...uses[3]!, merchant: { state: 'unresolved' } });
 		});
-		expect(elements(await open('/en/items/120', twice), 'li').filter((li) => flat(li).startsWith('Kite'))).toHaveLength(1);
+		expect(elements(tabOf(await open('/en/items/120', twice), 'use')!, 'li').filter((li) => flat(li).startsWith('Kite'))).toHaveLength(1);
 		expect(foldOf(await open('/en/items/120', twice))).toContain(`Kite ${m.sameEntries(2)}`);
 	});
 });

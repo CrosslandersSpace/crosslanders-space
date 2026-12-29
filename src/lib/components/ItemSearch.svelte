@@ -6,6 +6,7 @@
 	import { MAX_TEXT, notStated, searchQuery, SONGS, type Conditions } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { CategoryChoice, SearchContent } from '../server/read-model/item-page.ts';
+	import { viewById } from '../contracts/views.ts';
 	import { ACQUISITION_METHODS, USES } from '../contracts/web.ts';
 	import { FILTERS, iconOf, TOO_MANY } from '../item-icon.ts';
 	import { collectDoubts } from '../doubts.ts';
@@ -201,7 +202,7 @@
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
 		</div>
 		<button class="apply" type="submit" form="item-search">{m.search.submit}</button>
-		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a></p>
+		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
 		{@render mine?.()}
 	</div>
 {/key}
