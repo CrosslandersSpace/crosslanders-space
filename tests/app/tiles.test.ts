@@ -53,6 +53,13 @@ describe('the tiles of the items', () => {
 		expect(amounts(of(9).price?.costs)).toEqual([[COINS, 500], [GEMS, 1]]);
 	});
 
+	it('say no price that stands for any shop where no shop is known to sell a thing of the kind', () => {
+		const forAny = offer([cost(COINS, 5)], undefined, { noShopOfKind: true });
+		const some = made([row(1, [forAny]), row(2, [forAny, offer([cost(COINS, 40)], 7)])]);
+		expect(some.of.get('1')!.price).toBeNull();
+		expect(amounts(some.of.get('2')!.price?.costs)).toEqual([[COINS, 40]]);
+		expect(some.of.get('2')!.price!.others).toBe(false);
+	});
 	it('never take the price of a recipe, a missing one or one to choose for a number', () => {
 		expect(of(5)).toMatchObject({ price: null, recipe: null });
 		expect(of(7).price).toBeNull();

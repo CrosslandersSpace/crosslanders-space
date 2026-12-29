@@ -186,7 +186,7 @@ function withOffers(projection: WebProjection): WebProjection {
 		const costs = [[cost(currencies[0]!, n % 9)], [cost(currencies[1]!, n % 5)], [cost(currencies[1]!, 1), cost(currencies[0]!, n % 9)], [{ kind: 'choice' as const, options: 1, items: [to('item', currencies[0]!)], quantity: none }], null];
 		const offers = Array.from({ length: n % 4 }, (_, i) => ({
 			method: 'buy' as const, viaKind: 'merchant' as const, via: (n + i) % 3 === 0 ? none : to('character', sellers[(n + i) % sellers.length]!), match: 'not_given' as const, level: null,
-			quantity: none, costs: costs[(n + 2 * i) % costs.length]!, ...(n % 11 === 0 && { gives: 'recipe' as const })
+			quantity: none, costs: costs[(n + 2 * i) % costs.length]!, ...(n % 11 === 0 && { gives: 'recipe' as const }), ...(n % 11 === 1 && { noShopOfKind: true as const })
 		}));
 		return { ...e, acquisition: [...e.acquisition, ...offers] };
 	});
