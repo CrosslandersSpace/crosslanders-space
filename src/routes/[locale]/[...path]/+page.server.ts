@@ -73,7 +73,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
-		const open = whose ? (all: EntityRef[]) => readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
+		const open = whose && content?.kind === 'entity' ? (all: EntityRef[]) => readPerson(source, whose.id, content.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
 		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
 		const person = people?.person ?? null;
 		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside };
