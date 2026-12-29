@@ -27,6 +27,8 @@ export const screenEn = {
 	toList: 'List',
 	tabs: { label: 'More about it', get: 'Get it', use: 'Use it', place: 'Decorate', wear: 'Wear it', about: 'Details' },
 	/** Of clothes there is no placing, and of materials neither. */
+	/** Between the first and the last of several in a row. */
+	upTo: ' – ',
 	noWay: 'How to get it is not known yet.',
 	noUse: 'What it is for is not known yet.',
 	/** Only the kind of a way is known. */
@@ -64,6 +66,7 @@ export const screenJa: typeof screenEn = {
 	facts: 'このアイテムについて',
 	toList: '一覧',
 	tabs: { label: 'もっと見る', get: '手に入れる', use: '使いみち', place: '飾る', wear: '着る', about: 'くわしく' },
+	upTo: '〜',
 	noWay: '入手方法はまだわかっていません。',
 	noUse: '使いみちはまだわかっていません。',
 	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,

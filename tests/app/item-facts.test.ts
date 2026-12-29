@@ -196,3 +196,17 @@ it('says no price that no shop is known to ask, above or below, and among the do
 	expect(await see('quest', 1)).toEqual({ ...bought, doubt: true });
 	expect(await see('clothes', 0)).toEqual({ ...bought, doubt: false });
 });
+it.each([
+	[['Common', 'Uncommon', 'Rare', 'Epic', 'Large'], ['Common – Epic', 'Large']],
+	[['Common', 'Rare', 'Epic'], ['Common', 'Rare', 'Epic']],
+	[['Common', 'Uncommon'], ['Common', 'Uncommon']]
+])('the grades %j are said as %j', async (grades, said) => {
+	const reader = changed((copy) => {
+		copy.labels.push(...grades.map((text, i) => ({ label: 900 + i, locale: 'en' as const, text })));
+		const item = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		item.classification = grades.map((_, i) => ({ kind: 'rarity', label: { state: 'resolved', label: 900 + i } }));
+	});
+	const { body } = await open('items/2', 'en', reader);
+	const top = elements(body, 'ul').find((u) => elements(u).some((e) => e.attributes.title === MESSAGES.en.search.kinds.rarity))!;
+	expect(elements(top, 'li').map((li) => textOf(li).trim())).toEqual(said);
+});
