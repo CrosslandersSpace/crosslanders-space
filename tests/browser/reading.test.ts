@@ -164,13 +164,15 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 					await look(`${width}: ${ask}`);
 				}
 				if (id === 'items') {
-					// The tray is full, and then a card is open.
-					await tab.until(`Boolean(document.querySelector('#items [data-item]')?.checkVisibility())`);
+					// The tiles are there, and then a card is open.
+					const tile = "#items [data-pane='list'] .results a";
+					await tab.until(`Boolean(document.querySelector(${JSON.stringify(tile)})?.checkVisibility())`);
 					await look(`${width}: items, tray`);
-					await go('#items [data-item]');
-					await tab.until(`Boolean(document.querySelector('#items .card dt')?.checkVisibility())`);
+					await tab.run(`document.querySelector(${JSON.stringify(tile)}).click()`);
+					await tab.until(`Boolean(document.querySelector("#items [data-pane='facts']")?.checkVisibility())`);
 					await look(`${width}: items, card`);
-					await go('#items .shut');
+					await go('#items [data-back]');
+					await tab.until(`!document.querySelector("#items [data-pane='facts']")`);
 				}
 				if (width > 1000) expect(await tab.run('[document.documentElement.scrollHeight - innerHeight, scrollY]'), `${width} ${id}`).toEqual([0, 0]);
 				await go(`#${id} .back`);

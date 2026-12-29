@@ -14,7 +14,7 @@
 	const root = $derived(resolve('/[locale]', { locale }));
 </script>
 
-<!-- It fills the shelf of the items too, and brings the steps of a talk. -->
+<!-- It also brings the steps of a talk, and lays the list of the items into its place. -->
 <svelte:head><script type="module" src={starter}></script></svelte:head>
 <div
 	class="shelf"

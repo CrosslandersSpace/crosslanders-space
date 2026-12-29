@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
-	import ItemShelf from '../../lib/components/ItemShelf.svelte';
+	import ItemsPlace from '../../lib/components/ItemsPlace.svelte';
 	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import Talk from '../../lib/components/Talk.svelte';
 	import TalkChoices from '../../lib/components/TalkChoices.svelte';
@@ -68,7 +68,7 @@
 	</div>
 	{#if data.outage}<p class="note outage">{m.outage[data.outage]}</p>{/if}
 	{#each places as { id, title, path, who, hi, doors, near } (id)}
-		<section {id} class="place" tabindex="-1" aria-labelledby="{id}-title">
+		<section {id} class="place" data-lay={id === 'items' ? to(path) : undefined} tabindex="-1" aria-labelledby="{id}-title">
 			{@render picture(near, false)}
 			<h2 id="{id}-title" class="raw">{title[l]}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
@@ -82,7 +82,7 @@
 			<div class="speech">
 				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
-				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
+				{#if id === 'items'}<ItemsPlace list={to(path)} {m} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- `to` resolves the language -->
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}

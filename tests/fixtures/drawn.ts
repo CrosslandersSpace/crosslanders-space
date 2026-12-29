@@ -33,6 +33,13 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** From the tiles in the scene of the front page. */
+export const openItem = async (tab: Tab, address: string) => {
+	const tile = `document.querySelector('#items [data-pane="list"] a[href^="${address}?"]')`;
+	await tab.until(`Boolean(${tile})`);
+	await tab.run(`${tile}.click()`);
+	await tab.until(`location.pathname === '${address}' && Boolean(document.querySelector('#items [data-pane="facts"]')?.checkVisibility())`);
+};
 /** The model, however it comes: on the screen of the items by itself, elsewhere after a press. */
 export const openModel = async (tab: Tab) => {
 	const open = `document.querySelector('[data-model] [data-part="open"]')`;

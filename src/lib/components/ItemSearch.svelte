@@ -147,7 +147,7 @@
 		<div>
 			<label for="search-order">{m.search.order}</label>
 			<select form="item-search" id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
-				<option value="">{m.search.orders.usual}</option>
+				<option value="">{conditions.text || conditions.shop || conditions.colour ? m.search.orders.usual : m.search.picturedFirst}</option>
 				{#each orders as order (order)}<option value={order} selected={order === conditions.order}>{m.search.orders[order]}</option>{/each}
 			</select>
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}

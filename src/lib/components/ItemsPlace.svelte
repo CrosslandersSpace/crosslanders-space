@@ -1,0 +1,128 @@
+<script lang="ts">
+	import type { Messages } from '../messages.ts';
+	import { MAX_TEXT } from '../search-address.ts';
+
+	/**
+	 * The place of the items on the island. The script lays the screen of the items into it, `ItemScreen`: the tiles at the
+	 * left, the card at the right when something is chosen, and the resident between them. Without it a search and a link.
+	 */
+	let { list, m, open }: { list: string; m: Messages; /** The words of the link to the list. */ open: string } = $props();
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
+<form class="find" role="search" aria-label={m.search.items} action="{list}#found" method="get">
+	<input type="search" name="q" aria-label={m.item.bag.search} placeholder={m.item.bag.search} maxlength={MAX_TEXT} autocomplete="off" />
+	<button type="submit" aria-label={m.search.submit}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 0 1 5.600 11.200l5 5-1.900 1.900-5-5A7 7 0 1 1 10 3zm0 2.600a4.400 4.400 0 1 0 0 8.800 4.400 4.400 0 0 0 0-8.800z" /></svg></button>
+</form>
+<a class="door" href={list}>{open}</a>
+
+<style>
+	.find {
+		display: flex;
+		gap: 0.4rem;
+		width: 100%;
+		padding: 0.6rem;
+		border-radius: 1.6rem;
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	input {
+		flex: 1;
+		min-width: 0;
+		min-height: 2.75rem;
+		padding-inline: 1.1rem;
+		border: 1px solid var(--control);
+		border-radius: 1.5rem;
+		font: inherit;
+	}
+	button {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		color: var(--ink);
+		background: var(--chosen);
+		cursor: pointer;
+	}
+	button svg {
+		width: 1.4rem;
+	}
+	.door {
+		display: grid;
+		place-items: center;
+		min-height: 2.75rem;
+		padding: 0.4rem 1.1rem;
+		border-radius: 1.5rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--on-dark);
+		background: var(--go);
+	}
+	.door:hover {
+		color: var(--ink);
+		background: var(--chosen);
+	}
+	/* The screen of the items, in the place that is open. */
+	:global {
+		#items:has(> [data-screen]) > .speech > :not(.hi),
+		#items:has(> [data-screen].chosen) > .speech {
+			display: none;
+		}
+		#items > [data-screen] {
+			height: 100%;
+		}
+		#items > [data-screen]::before {
+			content: none;
+		}
+		@media (min-width: 52.01rem) {
+			#items {
+				--card: min(30rem, 35vw);
+				--side: clamp(0.75rem, 1.5vw, 1.5rem);
+			}
+			#items > .speech {
+				inset: auto var(--side) 1.25rem auto;
+				translate: none;
+				width: min(22rem, 35vw);
+			}
+			/* The resident is free between the tiles and the card. */
+			#items > [data-screen] {
+				grid-template-columns: min(36rem, 38vw) minmax(0, 1fr) var(--card);
+				gap: 0;
+			}
+			#items > [data-screen] > [data-pane='list'] {
+				grid-column: 1;
+			}
+			#items > [data-screen] > :is([data-pane='thing'], [data-pane='facts']) {
+				grid-column: 3;
+			}
+			/* One button leads back at a time: first the card closes, then the place. */
+			#items:has(> .chosen) > .back {
+				display: none;
+			}
+			#items > [data-screen] > .back {
+				display: inline-flex;
+				inset: calc(var(--place-top) + 0.25rem) calc(var(--card) + var(--side) + 0.75rem) auto auto;
+			}
+		}
+		/* Her face is free above the tiles and above the card. */
+		@media (max-width: 52rem) {
+			#items:has(> [data-screen]) > .speech {
+				display: none;
+			}
+			#items > [data-screen] {
+				padding-block-start: calc(36.5svh - var(--above));
+			}
+			#items > [data-screen].chosen {
+				grid-template-rows: 0 minmax(0, 38fr) minmax(0, 62fr);
+				padding-block-start: calc(27.5svh - var(--above));
+			}
+			#items > [data-screen].chosen[data-dyeing] {
+				grid-template-rows: 0 minmax(0, 1fr) auto;
+			}
+		}
+	}
+</style>

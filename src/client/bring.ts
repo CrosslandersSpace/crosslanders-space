@@ -1,3 +1,5 @@
+/** Milliseconds. What has not come by then is not waited for any longer. */
+export const TOO_LONG = 15_000;
 /** A style that does not come must not hold the page. */
 const STYLE = 3000;
 const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, location.href).href;
