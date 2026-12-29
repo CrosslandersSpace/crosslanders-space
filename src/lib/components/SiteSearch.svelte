@@ -35,6 +35,7 @@
 		value={conditions.text}
 		maxlength={MAX_TEXT}
 		autocomplete="off"
+		data-answers={compact ? undefined : ''}
 		aria-describedby={tooLong ? 'search-problem' : undefined}
 		aria-invalid={tooLong ? 'true' : undefined}
 	/>

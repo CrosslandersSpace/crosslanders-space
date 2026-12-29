@@ -38,4 +38,22 @@ describe.runIf(process.env.TEST_BROWSER)('the search of the whole site', () => {
 		await tab.until(`location.search === '?q=sample&type=quest' && document.readyState === 'complete' && document.querySelector('#site-search')?.value === 'sample'`);
 		expect(await tab.run(`document.querySelectorAll('#found-item').length`)).toBe(0);
 	});
+
+	it.each([[1366, 650], [390, 760]] as const)('at %i by %i it answers while one types, and Enter leads to the results without asking again', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
+		await tab.open(`${site.origin}/en/search`);
+		await tab.until(`'steps' in document.documentElement.dataset`);
+		const [x, y] = await tab.run<[number, number]>(`(() => { window.field = document.querySelector('#site-search'); const r = window.field.getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; })()`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		await tab.send('Input.insertText', { text: 'sample' });
+		await tab.until(`location.search === '?q=sample' && document.querySelectorAll('[aria-labelledby^="found-"] > li').length > 0 && document.activeElement === window.field && window.field.isConnected`);
+		// The kinds go with what was typed.
+		expect(await tab.run(`document.querySelector('#site-kinds a[href*="type=quest"]').getAttribute('href')`)).toContain('q=sample');
+		const asked = tab.sent.filter((r) => r.url.includes('/search')).length;
+		for (const type of ['keyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' && { text: '\r' }) });
+		await tab.until(`document.activeElement.id === 'found'`);
+		expect(tab.sent.filter((r) => r.url.includes('/search')).length).toBe(asked);
+		await tab.close();
+	});
 });

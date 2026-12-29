@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -15,6 +14,7 @@
 	import ItemIcon from './ItemIcon.svelte';
 	import GameText from './GameText.svelte';
 	import RecordNarrow from './RecordNarrow.svelte';
+	import RecordNarrowForm from './RecordNarrowForm.svelte';
 	import SearchResults from './SearchResults.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
@@ -100,7 +100,7 @@
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
-{#snippet top(mine: Snippet | null)}
+{#snippet top()}
 <div class="panel">
 <!-- Made anew for every search: a choice that was taken back must not stay in a field. -->
 {#key searchQuery(conditions)}
@@ -115,6 +115,7 @@
 			value={conditions.text}
 			maxlength={MAX_TEXT}
 			autocomplete="off"
+			data-answers
 			aria-describedby={content.tooLong ? 'search-problem' : undefined}
 			aria-invalid={content.tooLong ? 'true' : undefined}
 		/>
@@ -227,7 +228,8 @@
 		</div>
 		<button class="apply" type="submit" form="item-search">{m.search.submit}</button>
 		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a> <a href="/{page.locale}/{viewById('I04V').path}">{viewById('I04V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
-		{@render mine?.()}
+		<!-- Beside the results and not around them: what is typed in stays while all else is made anew. -->
+		{#if content.results.length > 0}<RecordNarrowForm {page} />{/if}
 	</div>
 {/key}
 
@@ -275,12 +277,8 @@
 {/snippet}
 
 <div class="found">
-{#if content.results.length > 0}
-	<RecordNarrow {conditions} {top} {page}>{@render results()}</RecordNarrow>
-{:else}
-	{@render top(null)}
-	{@render results()}
-{/if}
+{@render top()}
+{#if content.results.length > 0}<RecordNarrow {conditions} {page}>{@render results()}</RecordNarrow>{:else}{@render results()}{/if}
 {#if content.withheld > 0}<Aside words={m.notListed(content.withheld)} />{/if}
 <AboutPage {page} />
 </div>

@@ -198,6 +198,44 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			expect(await tab.run(`((r) => r.top >= 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot .price`)}.getBoundingClientRect())`)).toBe(true);
 			await tab.close();
 		});
+		it('the list answers while one types: the field, the focus and what is typed stay, and the whole search is one step back', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			await press(tab, '#search-text');
+			const all = await tab.run<number>(`document.querySelectorAll(${JSON.stringify(TILE)}).length`);
+			await tab.run(`void (window.field = ${q('#search-text')}, window.entries = history.length)`);
+			const kept = `document.activeElement === window.field && window.field.isConnected`;
+			await tab.send('Input.insertText', { text: 'lan' });
+			await tab.until(`location.search === '?q=lan' && ${kept}`);
+			await tab.send('Input.insertText', { text: 'tern' });
+			await tab.until(`location.search === '?q=lantern' && ${kept} && ${seen(TILE)}`);
+			expect(await tab.run<number>(`document.querySelectorAll(${JSON.stringify(TILE)}).length`)).toBeLessThan(all);
+			expect(await tab.run(`[window.field.value, history.length - window.entries, document.querySelector('body > [role=status].raw').textContent === ${q('#found')}.textContent]`)).toEqual(['lantern', 1, true]);
+			// The other conditions belong to the field that stayed.
+			expect(await tab.run(`${q('#search-method')}.form === window.field.form`)).toBe(true);
+			// Nothing with this name: the same field, and from there back to something.
+			await tab.send('Input.insertText', { text: 'zzz' });
+			await tab.until(`location.search === '?q=lanternzzz' && ${kept} && !${q(TILE)}`);
+			for (let i = 0; i < 3; i++) for (const type of ['rawKeyDown', 'keyUp']) await tab.send('Input.dispatchKeyEvent', { type, key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+			await tab.until(`location.search === '?q=lantern' && ${kept} && ${seen(TILE)}`);
+			await press(tab, TILE);
+			await tab.until(seen(`${FACTS} .foot .price`));
+			await tab.run('history.back()');
+			await tab.until(`location.search === '?q=lantern' && ${q('#search-text')}.value === 'lantern' && ${seen(TILE)}`);
+			await tab.run('history.back()');
+			await tab.until(`location.search === '' && ${q('#search-text')}.value === '' && document.querySelectorAll(${JSON.stringify(TILE)}).length === ${all}`);
+			await tab.close();
+		});
+		it('a word that is still being put together, as in Japanese, is answered and not disturbed', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			await press(tab, '#search-text');
+			await tab.run(`void (window.field = ${q('#search-text')}, window.ends = 0, window.field.addEventListener('compositionend', () => window.ends++))`);
+			await tab.send('Input.imeSetComposition', { text: 'lante', selectionStart: 5, selectionEnd: 5 });
+			await tab.until(`location.search === '?q=lante' && ${seen(TILE)}`);
+			await tab.send('Input.imeSetComposition', { text: 'lantern', selectionStart: 7, selectionEnd: 7 });
+			await tab.until(`location.search === '?q=lantern'`);
+			expect(await tab.run('[window.ends, document.activeElement === window.field, window.field.value]')).toEqual([0, true, 'lantern']);
+			await tab.close();
+		});
 		it('all that belong to a tag of the card are listed after one press', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items/2', size);
 			await press(tab, `${FACTS} a[data-rarity], ${FACTS} a[href*="category="]`);
