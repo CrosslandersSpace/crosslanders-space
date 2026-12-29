@@ -1,7 +1,7 @@
 import {
-	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, BatchedMesh, type Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
+	AlwaysDepth, AmbientLight, type AnimationAction, type AnimationClip, AnimationMixer, BackSide, BatchedMesh, Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler,
 	Float32BufferAttribute, Fog, FrontSide, Group, IcosahedronGeometry, InstancedMesh, LinearFilter, LoopRepeat, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshDepthMaterial, type MeshStandardMaterial,
-	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, SRGBColorSpace,
+	MeshToonMaterial, type MeshToonMaterialParameters, type Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera, PlaneGeometry, NearestFilter, RGBFormat, UnsignedInt101111Type, UnsignedIntType, PointLight, Points, Quaternion, Scene, ShaderMaterial, Skeleton, SkinnedMesh, SphereGeometry, SRGBColorSpace,
 	Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -101,6 +101,45 @@ const paintedAll = ({ map, hasHoles, side, isColoured, tone }: Kind) => {
 };
 /** What grows, also the hedges and bushes among the items, keeps the tone that it was compared in with pictures of the game, together with the ground around it. */
 const toneOf = (model: string): Tone | null => (/^((tree|shrub)-|(3039|3047|3048|3061|3062)$)/.test(model) ? null : 'thing');
+
+/** One triangle of each kind of thing that is drawn here, in the same form as the real ones. */
+function tinyThings(): Mesh[] {
+	const map = Object.assign(new DataTexture(new Uint8Array(4), 1, 1), { colorSpace: SRGBColorSpace, needsUpdate: true });
+	const kind = (hasHoles: boolean, tone: Tone | null, isBody = false): Kind => ({ key: '', map, hasHoles, side: hasHoles && !isBody ? DoubleSide : FrontSide, isColoured: hasHoles && !isBody, tone });
+	const things = [
+		...[false, true].flatMap((hasHoles) => [
+			tiny(kind(hasHoles, 'thing'), true),
+			tiny(kind(hasHoles, null), true),
+			tiny(kind(hasHoles, 'thing'), false),
+			tiny(kind(hasHoles, 'resident', true), false)
+		]),
+		new Mesh(new PlaneGeometry(0.01, 0.01), paint()),
+		new Mesh(new PlaneGeometry(0.01, 0.01), new MeshBasicMaterial({ map })),
+		new Mesh(new PlaneGeometry(0.01, 0.01), new MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: DoubleSide, fog: false }))
+	];
+	for (const thing of things) Object.assign(thing, { frustumCulled: false, castShadow: !(thing.material instanceof MeshBasicMaterial), receiveShadow: true, userData: { isOwn: true } });
+	return things;
+	function tiny(what: Kind, isBatch: boolean): Mesh {
+		const isBody = what.tone === 'resident';
+		const shape = new BufferGeometry().setIndex([0, 1, 2]);
+		shape.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
+		shape.setAttribute('normal', new BufferAttribute(new Int8Array(12), 4, true));
+		shape.setAttribute('uv', new BufferAttribute(new Float32Array(6), 2));
+		if (what.isColoured) shape.setAttribute('color', new BufferAttribute(new Float32Array(9), 3));
+		if (isBody) {
+			shape.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(12), 4));
+			shape.setAttribute('skinWeight', new BufferAttribute(new Float32Array(12), 4));
+			const body = new SkinnedMesh(shape, paintedAll(what));
+			body.bind(new Skeleton([new Bone()]), new Matrix4());
+			return body;
+		}
+		if (!isBatch) return new Mesh(shape, paintedAll(what));
+		const batch = new BatchedMesh(1, 3, 3, paintedAll(what));
+		batch.addInstance(batch.addGeometry(shape));
+		batch.setColorAt(0, new Color());
+		return batch;
+	}
+}
 
 const breathe = () => new Promise<void>((done) => setTimeout(done));
 const meshesOf = (root: Object3D) => {
@@ -209,6 +248,102 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 			})
 		)
 	);
+	/** All is drawn into this first: the lines are found in the distances. */
+	const colours = { type: UnsignedInt101111Type, format: RGBFormat } as const;
+	const drawn = new WebGLRenderTarget(4, 4, { ...colours, samples: 4, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
+	/** What stands still, as it was drawn last, with its distances. */
+	const kept = new WebGLRenderTarget(4, 4, { ...colours, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
+	const flat = new OrthographicCamera();
+	const whole = new PlaneGeometry(2, 2);
+	// As `few`: with another kind of shape there would be a second program of each, made while the first picture waits.
+	whole.deleteAttribute('normal');
+	/** Fills the picture. */
+	const pass = (material: ShaderMaterial) => Object.assign(new Mesh(whole, material), { frustumCulled: false });
+	const again = (from: WebGLRenderTarget) => pass(new ShaderMaterial({ depthFunc: AlwaysDepth, uniforms: { picture: { value: from.texture }, depth: { value: from.depthTexture } }, vertexShader: COPY, fragmentShader: AGAIN }));
+	const [keep, bring] = [again(drawn), again(kept)];
+	const lines = new ShaderMaterial({
+		depthTest: false,
+		depthWrite: false,
+		uniforms: { picture: { value: drawn.texture }, depth: { value: drawn.depthTexture }, step: { value: new Vector2() }, part: { value: new Vector2() }, range: { value: new Vector2(camera.near, camera.far) } },
+		vertexShader: COPY,
+		fragmentShader: LINES
+	});
+	const sheet = pass(lines);
+	/** The same for a few parts of the picture. */
+	const few = new BufferGeometry();
+	const inFew = ({ material }: { material: ShaderMaterial }) => Object.assign(new Mesh(few, material), { frustumCulled: false });
+	const [bringFew, sheetFew] = [inFew(bring), inFew(sheet)];
+	let isClosed = false;
+	/** Some browsers cannot make programs beside the drawing. three would complain there and then wait for nothing. */
+	const beside = renderer.extensions.has('KHR_parallel_shader_compile');
+	/** All programs for the graphics card, begun at once and waited for together: one after another they take seconds. */
+	const prepare = async (what: Scene): Promise<void> => {
+		const shadows = new Scene();
+		const kinds = new Set<string>();
+		for (const mesh of meshesOf(what)) {
+			if (!mesh.castShadow) continue;
+			const { map, alphaTest, side } = mesh.material as MeshToonMaterial;
+			const isBatch = mesh instanceof BatchedMesh;
+			// As three draws the shadows: from behind, with the picture also where it has no holes.
+			const kind = [mesh instanceof SkinnedMesh, isBatch, map?.channel, alphaTest > 0, side].join();
+			if (kinds.has(kind)) continue;
+			kinds.add(kind);
+			const material = new MeshDepthMaterial({ map, alphaTest, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
+			shadows.add(isBatch ? likeBatch(mesh, material) : Object.assign(mesh.clone(false), { material }));
+		}
+		renderer.setRenderTarget(drawn);
+		const ready = async (...what: Parameters<typeof renderer.compile>) => void (beside ? await renderer.compileAsync(...what) : renderer.compile(...what));
+		const all = [ready(what, camera), ready(keep, flat), ready(bring, flat)];
+		// Shadows know no fog.
+		const { fog } = what;
+		what.fog = null;
+		all.push(ready(shadows, camera, what));
+		what.fog = fog;
+		renderer.setRenderTarget(null);
+		await Promise.all([...all, ready(sheet, flat)]);
+	};
+	const trial = new Scene();
+	let isOpening = false;
+	/**
+	 * The graphics card needs a second until it can draw each kind of thing for the first time. So it draws one tiny
+	 * thing of each kind while the models are still coming. A kind that is missing here only makes the first picture later.
+	 */
+	const rehearse = async (): Promise<void> => {
+		await prepare(trial);
+		if (isClosed || isOpening) return;
+		// Asking about one program after the drawing has begun would wait for the end of it.
+		for (const program of renderer.info.programs ?? []) {
+			program.getUniforms();
+			program.getAttributes();
+		}
+		renderer.setRenderTarget(drawn);
+		renderer.render(trial, camera);
+		renderer.setRenderTarget(kept);
+		renderer.render(keep, flat);
+		renderer.setRenderTarget(drawn);
+		renderer.render(bring, flat);
+		renderer.setRenderTarget(null);
+		renderer.render(sheet, flat);
+		renderer.shadowMap.needsUpdate = true;
+	};
+	/** Before `prepare` for all that is really there, what was tried is kept: its programs go with the last thing that uses them. */
+	const endTrial = () => {
+		for (const mesh of meshesOf(trial)) {
+			if (mesh instanceof BatchedMesh) mesh.dispose();
+			if (!mesh.userData.isOwn) continue;
+			mesh.geometry.dispose();
+			(mesh.material as Material).dispose();
+		}
+		trial.traverse((o) => o instanceof DirectionalLight && o.dispose());
+		trial.clear();
+	};
+	if (beside) {
+		trial.fog = scene.fog;
+		const low = sun.clone();
+		low.shadow.mapSize.set(16, 16);
+		trial.add(shade.clone(), low, low.target, new PointLight(FIRELIGHT, 9, 8, 1), ...tinyThings());
+		void prepare(trial).catch(() => {});
+	}
 	scene.add(makeGround(plan, ground));
 	await breathe();
 	scene.add(...makePlants(plan, ground));
@@ -216,6 +351,10 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 
 	const pictures = new Map<string, Promise<Texture>>();
 	const loader = new GLTFLoader().register(texturesFromHere(pictures));
+	if (beside) {
+		for (const mesh of meshesOf(scene)) trial.add(Object.assign(mesh.clone(false), { frustumCulled: false }));
+		void rehearse().catch(() => {});
+	}
 	const models = await coming;
 	const packs = [models];
 	const loaded = new Map<string, Promise<Group | null>>();
@@ -355,7 +494,6 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 	for (const batch of still.build(paintedAll)) scene.add(batch);
 
 	let drifted = 0;
-	let isClosed = false;
 	/** Whom somebody has come to. */
 	let host: Resident | null = null;
 	/** They move as in the game. Who has no movement of the game breathes at least. */
@@ -420,17 +558,6 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 	for (const root of [train, ...Object.values(residents), ...(burning ? [burning.things] : [])]) root.traverse((o) => o.layers.set(MOVING));
 	burning?.light.layers.enableAll();
 
-	/** All is drawn into this first: the lines are found in the distances. */
-	const colours = { type: UnsignedInt101111Type, format: RGBFormat } as const;
-	const drawn = new WebGLRenderTarget(4, 4, { ...colours, samples: 4, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
-	/** What stands still, as it was drawn last, with its distances. */
-	const kept = new WebGLRenderTarget(4, 4, { ...colours, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: new DepthTexture(4, 4, UnsignedIntType) });
-	const flat = new OrthographicCamera();
-	const whole = new PlaneGeometry(2, 2);
-	/** Fills the picture. */
-	const pass = (material: ShaderMaterial) => Object.assign(new Mesh(whole, material), { frustumCulled: false });
-	const again = (from: WebGLRenderTarget) => pass(new ShaderMaterial({ depthFunc: AlwaysDepth, uniforms: { picture: { value: from.texture }, depth: { value: from.depthTexture } }, vertexShader: COPY, fragmentShader: AGAIN }));
-	const [keep, bring] = [again(drawn), again(kept)];
 	/** From where `kept` was drawn, and whether something has changed there since. */
 	const keptFrom = { stand: new Matrix4(), lens: new Matrix4(), isStale: true };
 	let isShadeStale = true;
@@ -438,18 +565,6 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 		keptFrom.isStale = true;
 		isShadeStale ||= shadows;
 	};
-	const lines = new ShaderMaterial({
-		depthTest: false,
-		depthWrite: false,
-		uniforms: { picture: { value: drawn.texture }, depth: { value: drawn.depthTexture }, step: { value: new Vector2() }, part: { value: new Vector2() }, range: { value: new Vector2(camera.near, camera.far) } },
-		vertexShader: COPY,
-		fragmentShader: LINES
-	});
-	const sheet = pass(lines);
-	/** The same for a few parts of the picture. */
-	const few = new BufferGeometry();
-	const inFew = ({ material }: { material: ShaderMaterial }) => Object.assign(new Mesh(few, material), { frustumCulled: false });
-	const [bringFew, sheetFew] = [inFew(bring), inFew(sheet)];
 	/** The lines look a little beyond a part: that much more has to be there. */
 	const setFew = (all: Part[], beyond: number) => {
 		const { width, height: tall } = renderer.domElement;
@@ -610,36 +725,11 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 			}
 			stale(true);
 		},
-		/**
-		 * All programs for the graphics card, begun at once and waited for together: one after another they take seconds.
-		 * Before the first picture.
-		 */
+		/** Before the first picture. */
 		async compiled(): Promise<void> {
-			const shadows = new Scene();
-			const kinds = new Set<string>();
-			for (const mesh of meshesOf(scene)) {
-				if (!mesh.castShadow) continue;
-				const { map, alphaTest, side } = mesh.material as MeshToonMaterial;
-				const isBatch = mesh instanceof BatchedMesh;
-				// As three draws the shadows: from behind, with the picture also where it has no holes.
-				const kind = [mesh instanceof SkinnedMesh, isBatch, map?.channel, alphaTest > 0, side].join();
-				if (kinds.has(kind)) continue;
-				kinds.add(kind);
-				const material = new MeshDepthMaterial({ map, alphaTest, side: side === DoubleSide ? DoubleSide : side === BackSide ? FrontSide : BackSide });
-				shadows.add(isBatch ? likeBatch(mesh, material) : Object.assign(mesh.clone(false), { material }));
-			}
-			renderer.setRenderTarget(drawn);
-			// Some browsers cannot make programs beside the drawing. three would complain there and then wait for nothing.
-			const beside = renderer.extensions.has('KHR_parallel_shader_compile');
-			const ready = async (...what: Parameters<typeof renderer.compile>) => void (beside ? await renderer.compileAsync(...what) : renderer.compile(...what));
-			const all = [ready(scene, camera), ready(keep, flat), ready(bring, flat)];
-			// Shadows know no fog.
-			const { fog } = scene;
-			scene.fog = null;
-			all.push(ready(shadows, camera, scene));
-			scene.fog = fog;
-			renderer.setRenderTarget(null);
-			await Promise.all([...all, ready(sheet, flat)]);
+			isOpening = true;
+			await prepare(scene);
+			endTrial();
 		},
 		/** Ends when everything asked for until now is drawn. The page goes on meanwhile. */
 		async finished(): Promise<void> {
