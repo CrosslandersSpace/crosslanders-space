@@ -51,7 +51,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a friend quest without a known level stands below, and is never put at one', async () => {
 		const { body, levels } = await open(friends());
-		expect(elements(body, 'h3').map(words)).toContain(p.loose);
+		expect(elements(body, 'h2').map(words)).toContain(p.loose);
 		for (const level of levels) expect(words(level)).not.toContain('Invented quest 702');
 		const loose = elements(body, 'div').find((e) => has(e, 'loose'))!;
 		expect(words(loose)).toContain('Invented quest 702');

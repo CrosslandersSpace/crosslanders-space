@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
+	import Aside from '../../../lib/components/Aside.svelte';
 	import BackLink from '../../../lib/components/BackLink.svelte';
 	import Currencies from '../../../lib/components/Currencies.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
@@ -17,6 +18,7 @@
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
+	import PeopleScreen from '../../../lib/components/PeopleScreen.svelte';
 	import PersonScreen from '../../../lib/components/PersonScreen.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import Questions from '../../../lib/components/Questions.svelte';
@@ -138,10 +140,16 @@
 {#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
 <!-- An item has it beside its picture. -->
 {#snippet heading()}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/snippet}
+<!-- What a list of names leaves out. -->
+{#snippet left()}{#if content.kind === 'links'}
+	{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
+	{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
+	{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
+{/if}{/snippet}
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !persons && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
+	{#if !data.fashion && !items && !data.people && !['world', 'questions', 'guide'].includes(content.kind)}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -162,11 +170,16 @@
 		/>
 	{:else if persons && content.kind === 'entity'}
 		{#snippet more()}
+			{#if (word && hasNameGap(word.text)) || hasGaps(page, [...textsShown(persons.entity, false, page), ...levelTexts(content.progressions)])}<Aside words={m.systems.template} />{/if}
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			{#if content.texts.notShown.texts}<p class="note">{m.notShown.texts}</p>{/if}
 			<EntityDetail entity={persons.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
 		{/snippet}
 		<PersonScreen {...persons} portraits={data.faces} small={data.small} sample={!data.release} {heading} {more} {from} {page} />
+	{:else if content.kind === 'links' && data.people}
+		{#snippet narrow()}{#if filter}<ListFilter {filter} {list} {here} {page} />{/if}{/snippet}
+		{#snippet end()}{@render left()}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/snippet}
+		<PeopleScreen refs={content.refs} friends={data.people.people} portraits={data.faces} first={!filter?.active && content.paging.page === 1} filter={narrow} {end} {heading} sample={!data.release} peoplePage={pageContext(data.locale, m, data.people.texts)} {page} />
 	{:else if data.view.id === 'I04V'}
 		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus the query -->
@@ -235,9 +248,7 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if content.unnamed > 0}<p class="note">{m.unnamed(content.unnamed)}</p>{/if}
-				{#if content.notShown > 0}<p class="note">{m.notShown.names(content.notShown)}</p>{/if}
-				{#if content.withheld > 0}<p class="note">{m.notListed(content.withheld)}</p>{/if}
+				{@render left()}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
 			{:else if content.kind !== 'search'}

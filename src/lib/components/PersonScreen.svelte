@@ -4,6 +4,7 @@
 	import screen from '../../client/screen.ts?worker&url';
 	import type { Back } from '../back.ts';
 	import { backHref } from '../back.ts';
+	import { byPortrait } from '../people-order.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Preference, Target } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
@@ -12,17 +13,18 @@
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { Person } from '../server/read-model/person.ts';
 	import type { CharacterPage } from '../server/read-model/read.ts';
+	import AboutPage from './AboutPage.svelte';
 	import Aside from './Aside.svelte';
 	import GamePane from './GamePane.svelte';
 	import GameScreen from './GameScreen.svelte';
 	import GameTabs from './GameTabs.svelte';
 	import Mention from './Mention.svelte';
+	import PeopleTiles from './PeopleTiles.svelte';
 	import PersonGifts from './PersonGifts.svelte';
 	import PersonLevels from './PersonLevels.svelte';
 	import PersonQuests from './PersonQuests.svelte';
 	import PersonSign from './PersonSign.svelte';
 	import PlaceIcon from './PlaceIcon.svelte';
-	import WordText from './WordText.svelte';
 
 	/**
 	 * The screen of a person: left everybody with a friendship, in the middle the person with what they like, right the levels
@@ -61,7 +63,7 @@
 	const view = viewById('G05');
 	const portrait = $derived(portraits[entity.id] ?? null);
 	const back = $derived(from ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
-	const named = $derived(people.filter((ref) => peoplePage.nameOf(ref) !== null).sort((a, b) => Number(!portraits[a.id]) - Number(!portraits[b.id]) || peoplePage.nameOf(a)!.localeCompare(peoplePage.nameOf(b)!, page.locale)));
+	const named = $derived([...people].sort(byPortrait(portraits, peoplePage)));
 	const shop = $derived(entity.shops.length > 0);
 	/** Longer than three heights of the window: then one looks for a name. */
 	const many = $derived(named.length > 24);
@@ -89,19 +91,14 @@
 	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
-		<h3>{p.loose}</h3>
+		<h2 class="loose-title">{p.loose}</h2>
 		<div class="loose"><PersonQuests quests={person.loose} {small} page={personPage} /></div>
 	{/if}
 {/snippet}
 
 <svelte:head><script type="module" src={screen}></script><script type="module" src={finder}></script></svelte:head>
 <GameScreen form="menu" chosen wide {back} away={from !== null}>
-	<GamePane name="facts" key={entity.id} label={p.facts}>
-		{#if sample}<p class="note">{m.sampleData}</p>{/if}
-		{#if friendships.length > 0 || person.loose.length > 0}
-			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} />
-		{:else}{@render more()}{/if}
-	</GamePane>
+	<!-- Read first: who it is. -->
 	<GamePane name="thing" key={entity.id} label={p.look}>
 		<div class="person">
 			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
@@ -116,6 +113,13 @@
 			</div>
 		</div>
 	</GamePane>
+	<GamePane name="facts" key={entity.id} label={p.facts}>
+		{#if sample}<p class="note">{m.sampleData}</p>{/if}
+		{#if friendships.length > 0 || person.loose.length > 0}
+			<GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} />
+		{:else}{@render more()}{/if}
+		<AboutPage {page} />
+	</GamePane>
 	<GamePane name="list" key="people" label={p.choose}>
 		<div class="head"><PlaceIcon id="world" /><p>{view.title[page.locale === 'ja' ? 'ja' : 'en']}</p></div>
 		{#if many}
@@ -125,12 +129,7 @@
 			</form>
 			<p class="nobody" role="status" data-nobody={p.nobody}></p>
 		{/if}
-		<ul class="people">
-			{#each named as ref (ref.id)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-				<li><a href={peoplePage.pathOf(ref)} aria-current={ref.id === entity.id ? 'page' : undefined}>{#if portraits[ref.id]}<img src={portraits[ref.id]!.path} width={portraits[ref.id]!.width} height={portraits[ref.id]!.height} alt="" loading="lazy" />{/if}<span><WordText word={peoplePage.wordOf(ref)!} page={peoplePage} /></span></a></li>
-			{/each}
-		</ul>
+		<PeopleTiles people={named} {portraits} current={entity.id} page={peoplePage} />
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 		<p><a class="rest" href="/{page.locale}/{view.path}">{p.others}</a></p>
 	</GamePane>
@@ -183,7 +182,7 @@
 		min-height: 2.75rem;
 		padding-inline: 0.5rem;
 	}
-	h3 {
+	.loose-title {
 		margin: 1.25rem 0 0.4rem;
 		font-size: 1rem;
 	}
@@ -226,47 +225,6 @@
 	.head :global(svg) {
 		width: 1.4rem;
 		fill: currentColor;
-	}
-	.people {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
-		gap: 0.5rem;
-		margin: 0;
-		padding: 0;
-		list-style-type: '';
-	}
-	li a {
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		height: 100%;
-		min-height: 2.75rem;
-		overflow: hidden;
-		border-radius: 0.9rem;
-		font-size: 0.875rem;
-		font-weight: 700;
-		text-align: center;
-		text-decoration: none;
-		color: var(--ink);
-		background: var(--button);
-	}
-	li a:is(:hover, [aria-current]) {
-		background: var(--chosen);
-	}
-	li a[aria-current] {
-		box-shadow: inset 0 0 0 2px var(--ink);
-	}
-	li img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 1.6;
-		object-fit: cover;
-		object-position: top;
-	}
-	li span {
-		padding: 0.35rem 0.3rem;
-		line-height: 1.25;
 	}
 	@media (max-width: 52rem) {
 		.person {

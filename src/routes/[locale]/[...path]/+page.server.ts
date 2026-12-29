@@ -79,7 +79,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const first = open?.kind === 'entity' && open.entity.type === 'item' ? { ...open, entity: open.entity } : null;
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
 		const person = whose && (await readPerson(source, whose.id, whose.progressions, locale));
-		const people = whose && (await readPeopleWithLevels(source, locale));
+		const people = whose || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale) : null;
 		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, first ?? content), notShown, beside, first };
 	});
 	if (entityId !== null && owner !== view.id)
@@ -103,8 +103,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	/** What the screen of a person names: gifts, rewards and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
 	const small = await readSmallPictures(assets, [...new Set([...named, ...needed, ...givenThings])]);
-	const portraits = stop || person ? await portraitsOf(assets) : new Map<string, Portrait>();
-	const faces = Object.fromEntries(person ? portraits : stop ? peopleOf(stop).flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])) : []);
+	const portraits = stop || people ? await portraitsOf(assets) : new Map<string, Portrait>();
+	const faces = Object.fromEntries(people ? portraits : stop ? peopleOf(stop).flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])) : []);
 	const hearable = opened !== null ? await readHearable(assets, opened) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';

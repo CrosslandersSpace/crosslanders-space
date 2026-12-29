@@ -6,8 +6,9 @@ import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
 const people = async (query: string) => {
-	const list = elements(await openMain(`/en/guide/people?${query}`), 'ul').find((u) => u.attributes.class === 'links' && elements(u, 'a').some((a) => /people\/\d/.test(a.attributes.href!)));
-	return list ? elements(list, 'a').map(textOf) : [];
+	// Those with a friendship are a list of their own above the others.
+	const lists = elements(await openMain(`/en/guide/people?${query}`), 'ul').filter((u) => (u.attributes.class ?? '').split(' ').includes('people'));
+	return lists.flatMap((u) => elements(u, 'a').map(textOf));
 };
 
 describe('G05 people and gifts', () => {

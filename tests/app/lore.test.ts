@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import type { WebCharacter } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
-import { elements, textOf } from '../fixtures/html.ts';
+import { elements, foldOf, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 
 const main = async (path: string, reader?: Parameters<typeof openPage>[1]) => {
 	const { body } = await openPage(path, reader);
 	return {
 		text: textOf(body).replace(/\s+/g, ' '),
+		fold: foldOf(body),
 		hrefs: elements(body, 'a').map((a) => a.attributes.href),
 		lines: elements(body, 'p', 'li').map((e) => textOf(e).replace(/\s+/g, ' ').trim())
 	};
@@ -31,8 +32,9 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const { reason, state, mark } = m.systems;
 	const line = (lines: string[], title: string) => lines.find((l) => l.startsWith(`${title}:`)) ?? '';
 	it('a character has what it is as a candidate, with the reason', async () => {
-		const { text, lines } = await main(`/${locale}/guide/people/3`);
-		expect(line(lines, m.lore.nature)).toBe(`${m.lore.nature}: ${m.lore.natureOf.spirit} ${[state.candidate, reason.only_an_unexplained_tag_says_it].join(m.systems.space)}`);
+		const { text, lines, fold } = await main(`/${locale}/guide/people/3`);
+		expect(line(lines, m.lore.nature)).toBe(`${m.lore.nature}: ${m.lore.natureOf.spirit} ${m.about.perhaps}`);
+		expect(fold).toContain([state.candidate, reason.only_an_unexplained_tag_says_it].join(m.systems.space));
 		for (const words of [m.lore.relation.speaks, m.lore.relationsNote, m.lore.withoutId(1), m.lore.sameName(2), reason.same_name_key_identity_not_stated]) expect(text).toContain(words);
 		expect(text).not.toContain(m.lore.relation.aim);
 	});
