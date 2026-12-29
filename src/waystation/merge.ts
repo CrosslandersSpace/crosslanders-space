@@ -187,7 +187,7 @@ export class Standing {
 					return user;
 				});
 				this.shapes.set(bundle, { batch, id, users });
-				for (const { part, from, things } of this.waiting.filter((w) => w.key === key && w.part === p)) for (const [i, thing] of things.entries()) this.things[thing]!.push({ batch, id: users[from + i]! });
+				for (const { from, things } of this.waiting.filter((w) => w.key === key && w.part === p)) for (const [i, thing] of things.entries()) this.things[thing]!.push({ batch, id: users[from + i]! });
 			}
 			made.push(batch);
 		}

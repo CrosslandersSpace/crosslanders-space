@@ -356,6 +356,26 @@
 		line-height: 1.35;
 		color: var(--ink-quiet);
 	}
+	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
+	@media (min-aspect-ratio: 1001/1000) {
+		:is(#songs, #questions) .speech {
+			inset: var(--place-top) auto 0 clamp(0.75rem, 2vw, 1.5rem);
+			translate: none;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-end;
+			align-items: center;
+			width: min(36rem, 38vw);
+			/* The script knows only the room of the narrow window. */
+			max-height: none !important;
+			/* The line of the footer is below it. */
+			padding-block-end: 4.15rem;
+			pointer-events: none;
+		}
+		#songs .speech > :global([data-shelf]) {
+			max-height: none;
+		}
+	}
 	/* Where the places are in the picture. */
 	.world {
 		left: 39.35%;
@@ -407,8 +427,8 @@
 			--down: 1;
 		}
 		.world {
-			left: 52.42%;
-			top: 30.68%;
+			left: 43.15%;
+			top: 26.55%;
 		}
 		.start {
 			left: 74.30%;
@@ -460,7 +480,7 @@
 			gap: 0.6rem;
 		}
 		.says {
-			max-height: 34svh;
+			max-height: 26svh;
 			overflow-y: auto;
 			padding: 0.8rem 1.1rem 0.9rem;
 		}
@@ -471,7 +491,7 @@
 			font-size: 1.05rem;
 		}
 		.asks {
-			max-height: 33svh;
+			max-height: 27svh;
 			overflow-y: auto;
 			padding-block-end: 0.2rem;
 		}
@@ -482,6 +502,18 @@
 		.sign b {
 			padding-inline: 0.5rem;
 			font-size: 0.85rem;
+		}
+	}
+	/* The face stays free above a list. */
+	@media (max-aspect-ratio: 1/1) {
+		#songs .speech > :global([data-shelf]) {
+			max-height: 63svh;
+		}
+		#songs .speech:has(:global([data-part='filled']:not([hidden]))) > .hi {
+			display: none;
+		}
+		#questions .speech > :global([data-shelf]) {
+			max-height: 42svh;
 		}
 	}
 	/* The names stand side by side also in the longest language. */

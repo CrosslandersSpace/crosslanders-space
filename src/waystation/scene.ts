@@ -106,7 +106,6 @@ const MOVING = 1;
 /** Seconds between two things that somebody does unasked. What is shorter than `SHORT` is done more than once. */
 const PAUSE: [least: number, most: number] = [3, 9];
 const SHORT = 1.4;
-const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 /** So far a head turns away from the body, in radians, and a body turns in a second. */
 const NECK = 0.95;
 const SPIN = 3.2;
@@ -148,9 +147,9 @@ function look({ bone, face, weight }: Head, body: Object3D, to: Vector3): void {
 
 /**
  * The Waystation as it is seen from afar; `complete` adds what is seen from near. A model that is missing leaves its place
- * empty. Throws without WebGL, and where the processor would have to draw. In steps, so that the page answers meanwhile.
+ * empty. What needs no model is made while they are still coming. Throws without WebGL, and where the processor would have to draw. In steps, so that the page answers meanwhile.
  */
-export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, models: Pack, plan: PlanId) {
+export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, coming: Pack | Promise<Pack>, plan: PlanId) {
 	seed = 7;
 	const { fire: hearth, train: stop } = PLANS[plan];
 	const ground = groundOf(plan);
@@ -199,6 +198,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 
 	const pictures = new Map<string, Promise<Texture>>();
 	const loader = new GLTFLoader().register(texturesFromHere(pictures));
+	const models = await coming;
 	const packs = [models];
 	const loaded = new Map<string, Promise<Group | null>>();
 	const loadedClips = new Map<string, AnimationClip[]>();
@@ -334,7 +334,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, mo
 		})
 	]);
 	await breathe();
-	scene.add(...still.build(paintedAll));
+	for (const batch of still.build(paintedAll)) scene.add(batch);
 
 	let drifted = 0;
 	let isClosed = false;
