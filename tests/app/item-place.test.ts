@@ -71,7 +71,7 @@ describe('the list of the items', () => {
 		for (const tile of all) {
 			const own = elements(tile, 'span').find((s) => s.attributes['data-record'])!.attributes['data-record'] === 'item:1';
 			expect(elements(tile, 'img')).toHaveLength(own ? 1 : 0);
-			expect(elements(tile, 'svg')).toHaveLength(own ? 0 : 1);
+			expect(elements(elements(tile, 'a')[0]!, 'svg')).toHaveLength(own ? 0 : 1);
 			expect(textOf(elements(tile, 'a')[0]!)).not.toBe('');
 			if (own) expect(elements(tile, 'img')[0]!.attributes).toMatchObject({ width: '512', loading: 'lazy', alt: '' });
 		}

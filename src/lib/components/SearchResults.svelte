@@ -22,6 +22,7 @@
 		conditional,
 		list,
 		own = false,
+		compare = false,
 		pictures,
 		icons = {},
 		tiles = {},
@@ -38,6 +39,8 @@
 		list?: Snippet;
 		/** The reader can note something about each of them. The script finds its place by the ID. */
 		own?: boolean;
+		/** They can be laid aside, to be seen beside each other. The script shows the marks. */
+		compare?: boolean;
 		/** Then each is a tile, with the picture that there is of it. */
 		pictures?: Record<string, Picture>;
 		/** Where there is none: what kind of thing it is. */
@@ -79,6 +82,7 @@
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures && shades[ref.id]}<svg class="kind-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill={shades[ref.id]} stroke="currentColor" /></svg>{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
 				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} narrow={pictures !== undefined} {page} />
 				{#if pictures && tiles[ref.id]}<TileFoot tile={tiles[ref.id]!} {small} {page} />{/if}
+				{#if compare}<button class="lay" type="button" data-compare={ref.id} aria-pressed="false" aria-label={m.compare.mark(page.nameOf(ref) ?? m.unknown)} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zm2 2v10h4V7zm8-2h8v14h-8z" /></svg></button>{/if}
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
 				{#if categories.length > 0 && (!pictures || twin)}
@@ -132,6 +136,36 @@
 			position: absolute;
 			inset: 0 0 auto;
 			aspect-ratio: 1;
+		}
+		/* Across from the reader's own marks. Only its own disc hides something of the picture. */
+		[data-look='tiles'] .lay:not([hidden]) {
+			position: absolute;
+			inset: 0 auto auto 0;
+			display: grid;
+			place-items: center;
+			width: 2.75rem;
+			height: 2.75rem;
+			padding: 0;
+			border: 0;
+			color: var(--ink);
+			background: none;
+			cursor: pointer;
+		}
+		[data-look='tiles'] .lay svg {
+			width: 1.6rem;
+			height: 1.6rem;
+			padding: 0.3rem;
+			border-radius: 50%;
+			aspect-ratio: 1;
+			fill: currentColor;
+			background: var(--button);
+		}
+		[data-look='tiles'] .lay:hover svg {
+			background: var(--chosen);
+		}
+		[data-look='tiles'] .lay[aria-pressed='true'] svg {
+			color: var(--on-dark);
+			background: var(--go);
 		}
 		[data-look='tiles'] .tags {
 			justify-content: center;
