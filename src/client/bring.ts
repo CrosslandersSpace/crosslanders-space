@@ -1,6 +1,14 @@
 /** A style that does not come must not hold the page. */
 const STYLE = 3000;
-const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, location.href).href;
+const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, of.baseURI).href;
+/** Its files are named from where it is, which can be deeper or less deep than the page that reads it. */
+export function pageFrom(html: string, address: string): Document {
+	const page = new DOMParser().parseFromString(html, 'text/html');
+	const base = page.createElement('base');
+	base.href = new URL(address, location.href).href;
+	page.head.prepend(base);
+	return page;
+}
 /** What another page of the site has in its head and this one does not. */
 export function missing(page: Document, what: string, name: string): Element[] {
 	const have = new Set([...document.head.querySelectorAll(what)].map((e) => absolute(e, name)));

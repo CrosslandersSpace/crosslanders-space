@@ -1,4 +1,4 @@
-import { bringStyles } from './bring.ts';
+import { bringStyles, pageFrom } from './bring.ts';
 
 /**
  * The dyes beside the model. The viewer has one choice for each part that takes one; here they are tiles with a colour and a
@@ -8,7 +8,7 @@ const SEEN = new WeakSet<Element>();
 async function fragment(address: string, what: string): Promise<HTMLElement> {
 	const answer = await fetch(address, { headers: { accept: 'text/html' } });
 	if (!answer.ok) throw new Error(String(answer.status));
-	const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+	const page = pageFrom(await answer.text(), address);
 	const found = page.querySelector<HTMLElement>(what);
 	if (!found) throw new Error('not there');
 	await bringStyles(page);

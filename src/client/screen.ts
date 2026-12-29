@@ -1,4 +1,4 @@
-import { bringScripts, bringStyles } from './bring.ts';
+import { bringScripts, bringStyles, pageFrom } from './bring.ts';
 
 /**
  * From one screen of the site to the next without a new page: what stands in `[data-screen]` is taken from the page
@@ -129,7 +129,7 @@ async function bringFirst(): Promise<void> {
 	const address = room.dataset['later']!;
 	const own = !asked || asked.signal.aborted ? (asked = new AbortController()) : asked;
 	try {
-		const page = new DOMParser().parseFromString((await read(address, own.signal)).html, 'text/html');
+		const page = pageFrom((await read(address, own.signal)).html, address);
 		await bringStyles(page);
 		// The reader has gone on.
 		if (own.signal.aborted || !room.isConnected) return;
@@ -164,7 +164,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 	const slow = setTimeout(() => root.setAttribute('data-waiting', ''), SOON);
 	try {
 		const { html, address } = await read(addressOf(to), own.signal);
-		const page = new DOMParser().parseFromString(html, 'text/html');
+		const page = pageFrom(html, address);
 		const found = page.querySelector<HTMLElement>(SCREEN);
 		const old = screenNow();
 		if (!found || !(old ?? place)) throw new Error('no screen');

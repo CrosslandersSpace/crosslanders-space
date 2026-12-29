@@ -1,4 +1,4 @@
-import { bringStyles } from './bring.ts';
+import { bringStyles, pageFrom } from './bring.ts';
 
 /**
  * The small card of a thing that is mentioned beside another one. It opens over the same screen, so what is chosen there stays.
@@ -18,7 +18,7 @@ function read(address: string): Promise<HTMLElement> {
 	const asked = (async () => {
 		const answer = await fetch(address, { headers: { accept: 'text/html' } });
 		if (!answer.ok) throw new Error(String(answer.status));
-		const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+		const page = pageFrom(await answer.text(), address);
 		const card = page.querySelector<HTMLElement>('[data-card]');
 		if (!card) throw new Error('no card');
 		await bringStyles(page);

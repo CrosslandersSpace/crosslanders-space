@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import screen from '../../client/screen.ts?worker&url';
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { byPortrait } from '../people-order.ts';
@@ -41,6 +42,8 @@
 	const others = $derived(refs.filter((ref) => !above.has(ref.id)));
 </script>
 
+<!-- From somebody to the next without a new page. -->
+<svelte:head><script type="module" src={screen}></script></svelte:head>
 <GameScreen form="menu" wide>
 	<GamePane name="list" key="people" label={m.person.choose}>
 		{@render heading()}
