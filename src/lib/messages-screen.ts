@@ -1,4 +1,4 @@
-import type { ItemKind } from './contracts/web.ts';
+import type { Gathering, ItemKind } from './contracts/web.ts';
 import { statesEn } from './messages-states.ts';
 
 /** Words of the screens of the game form: panels, tabs, and the one place for what is not known. */
@@ -33,6 +33,22 @@ export const screenEn = {
 	noUse: 'What it is for is not known yet.',
 	/** Only the kind of a way is known. */
 	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
+	/** It is in a list of rewards, and what gives them is not known. "Reward" would sound like more. */
+	whereOpen: 'Where to get it is not known yet.',
+	/** What one does for it, in the words of the tasks of the game. */
+	gathering: {
+		fish: 'Catch it with a fishing rod, at the pier for example',
+		catch: 'Throw a bell to catch it',
+		dig: 'Dig it up',
+		mine: 'Mine it from rocks',
+		bramble: 'Harvest it from brambles',
+		shear: 'Shear it from animals',
+		scrub: 'Scrub ruins for it',
+		chop: 'Chop stumps for it',
+		tree: 'Harvest it from trees',
+		pick: 'Pick it from plants',
+		gather: 'Harvest it'
+	} satisfies Record<Gathering, string> as Record<Gathering, string>,
 	kinds: 'What kind',
 	narrow: 'Filter',
 	/** Between two ways of which one is enough. */
@@ -70,6 +86,20 @@ export const screenJa: typeof screenEn = {
 	noWay: '入手方法はまだわかっていません。',
 	noUse: '使いみちはまだわかっていません。',
 	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
+	whereOpen: 'くわしい場所はまだわかっていません。',
+	gathering: {
+		fish: '釣り桟橋などで釣る',
+		catch: 'ベルを投げて捕まえる',
+		dig: '掘り起こす',
+		mine: '岩から掘り出す',
+		bramble: 'トゲのあるつるから採る',
+		shear: '動物の毛を刈って集める',
+		scrub: '遺跡をこすって集める',
+		chop: '切り株を割って集める',
+		tree: '木から採る',
+		pick: '株から摘む',
+		gather: '採る'
+	},
 	kinds: '種類',
 	narrow: 'しぼりこむ',
 	or: 'または',

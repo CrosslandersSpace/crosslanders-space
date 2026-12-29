@@ -32,10 +32,14 @@ describe('G06 merchants and currencies', () => {
 	});
 	it('has a currency or a merchant beside the list, and the list stays as it was asked for', async () => {
 		const coin = await openMain('/en/guide/economy?list=109');
-		expect(tilesIn(paneOf(coin, 'list'))).toEqual(['Merla', NAMELESS]);
-		// Only those who take it.
+		// Only those who take it are left, and one step more takes the choice back.
+		expect(tilesIn(paneOf(coin, 'list'))).toEqual(['Merla']);
 		expect(tilesIn(paneOf(coin, 'facts'))).toEqual(['Merla']);
-		expect(elements(paneOf(coin, 'list'), 'a').find((a) => a.attributes['aria-current'] === 'page')?.attributes.href).toBe('/en/guide/economy?list=109');
+		expect(elements(paneOf(coin, 'list'), 'a').find((a) => a.attributes['aria-current'] === 'page')?.attributes.href).toBe('/en/guide/economy');
+		// The merchant that is opened from there keeps them beside it.
+		const open = await openMain('/en/guide/economy?shop=0&list=109');
+		expect(tilesIn(paneOf(open, 'list'))).toEqual(['Merla']);
+		expect(textOf(elements(open, 'h1')[0]!)).toContain('Merla');
 		const narrowed = await openMain('/en/guide/economy?list=108&q=lamp&by=offer');
 		expect(tilesIn(paneOf(narrowed, 'list'))).toEqual(['Merla']);
 		expect(tilesIn(paneOf(narrowed, 'facts'))).toEqual(['Merla', NAMELESS]);
@@ -53,9 +57,9 @@ describe('G06 merchants and currencies', () => {
 	it('G06-T: every currency and every condition of a price stands for itself', async () => {
 		const shop = paneOf(await openMain('/en/guide/economy?shop=0'), 'facts');
 		const lines = elements(shop, 'li').map(textOf);
-		// What pictures and numbers can say is on the tile of the thing. A condition needs its words.
+		// What pictures and numbers can say is on the tile of the thing. Only one thing meets the condition, so it stands for it.
 		expect(lines.some((l) => l.startsWith('Round lamp') && l.includes('Tin coin 30 + Glass coin 2'))).toBe(true);
-		expect(lines.some((l) => l.startsWith(`${m.condition} ×3`) && l.includes('Earths'))).toBe(true);
+		expect(lines.some((l) => l === `Long bench Red clay ×3 ${m.item.gets('2')}`)).toBe(true);
 		expect(words(shop)).not.toMatch(/×(32|33|35)\b/);
 	});
 	it('G06-T: what selling gives and what buying costs are never in one place', async () => {
@@ -147,14 +151,12 @@ describe('G06 merchants and currencies', () => {
 		const page = await openMain('/en/guide/economy?list=108');
 		const parts = cards(page, 'h3');
 		const reward = [...parts].find(([title]) => title.startsWith(m.method.quest_reward))![1];
-		expect(words(reward)).toContain(`Reeds for the roof – ${m.item.gets('×20')}`);
+		expect(words(reward)).toContain('Reeds for the roof ×20');
 		expect(hrefs(reward).some((h) => /^\/en\/items\/108(\?from=[^#]+)?#get-quest_reward$/.test(h))).toBe(true);
 		const errands = await openMain(follow(page, m.filter.currency.errands));
 		expect(words(errands)).toContain('Reeds for the roof');
 		// The prices stand with the merchants, and nobody adds them up.
-		const pays = [...parts].find(([title]) => title.startsWith(m.use.buy))![1];
-		expect(words(pays)).toContain(m.filter.currency.pays);
-		expect(words(pays)).not.toContain('Round lamp –');
+		expect([...parts].some(([title]) => title.startsWith(m.use.buy))).toBe(false);
 		expect(words(page).replaceAll(m.stockNote, '').replaceAll(m.filter.currency.some(6), '')).not.toMatch(PROMISES);
 	});
 	it('shows some different entries of a kind, and says so where none is known', async () => {
@@ -168,10 +170,12 @@ describe('G06 merchants and currencies', () => {
 		}));
 		const parts = [...cards(page, 'h3')];
 		const levels = parts.find(([title]) => title.startsWith(m.method.level_reward))![1];
-		expect(elements(levels, 'li').map((li) => /\(Level \d\)/.exec(textOf(li))?.[0])).toEqual([1, 2, 3, 4, 5, 6].map((n) => `(Level ${n})`));
+		expect(elements(levels, 'b').map(textOf)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Level ${n}`));
 		expect(words(levels)).toContain(m.filter.currency.all(m.method.level_reward, 8));
-		expect(words(parts.find(([title]) => title.startsWith(m.method.reward_table))![1])).toContain(m.filter.currency.open(1, 1));
-		expect(words(parts.find(([title]) => title.startsWith(m.use.gift))![1])).toContain(`${m.preference.dislike}: Olda (${m.meetsCondition})`);
+		// How sure that is stands once at the end, with what it is about.
+		expect(words(page)).toMatch(new RegExp(`${m.method.reward_table}[^.]*${m.filter.currency.open(1, 1)}`));
+		expect(words(parts.find(([title]) => title.startsWith(m.use.gift))![1])).toMatch(new RegExp(`Olda.*${m.preference.dislike}`));
+		expect(words(page)).toContain(m.meetsCondition);
 	});
 
 	it('leads from a currency to what gives it, and from an item to both sides', async () => {

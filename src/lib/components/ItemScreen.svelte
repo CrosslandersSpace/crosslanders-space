@@ -48,6 +48,7 @@
 		small = {},
 		faces = {},
 		model = null,
+		shownOn = null,
 		hearable = null,
 		allHearable = [],
 		songsSample = false,
@@ -70,6 +71,8 @@
 		/** Of the people from whom it comes. */
 		faces?: Record<string, Picture>;
 		model?: ModelFacts | null;
+		/** Of a dye: the name of the thing that its model is of. */
+		shownOn?: string | null;
 		hearable?: Hearable | null;
 		/** The numbers of the songs that can be heard, for their list. */
 		allHearable?: string[];
@@ -138,7 +141,7 @@
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
 			{#if item.song && !model}<div class="player"><SongPlayer {item} hearable={hearable !== null} {picture} page={itemPage} /></div>
-			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} systems={item.systems} page={itemPage} />{/if}
+			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {looks} {model} {shownOn} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
@@ -173,14 +176,16 @@
 		cursor: pointer;
 	}
 	.player {
+		display: grid;
+		align-content: safe center;
 		height: 100%;
-		overflow-y: auto;
-		padding: 0.25rem 1rem 1rem;
+		padding: 0.25rem 1rem;
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
 	}
 	.beside {
+		display: block;
 		height: auto;
 		padding: 0;
 		box-shadow: none;

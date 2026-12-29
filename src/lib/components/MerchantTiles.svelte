@@ -7,12 +7,12 @@
 	import ShownIn from './ShownIn.svelte';
 	import WordText from './WordText.svelte';
 
-	/** Merchants as tiles: the face, the name, and what they take. `current`: the shop that is open. `anchors`: addresses of old lead here. */
-	let { merchants, faces, small, current = null, anchors = false, page }: { merchants: Merchant[]; faces: Record<string, Picture>; small: Record<string, Picture>; current?: number | null; anchors?: boolean; page: PageContext } = $props();
+	/** Merchants as tiles: the face, the name, and what they take. `current`: the shop that is open. `list`: the currency by which they are chosen, which stays. `anchors`: addresses of old lead here. */
+	let { merchants, faces, small, current = null, list = null, anchors = false, page }: { merchants: Merchant[]; faces: Record<string, Picture>; small: Record<string, Picture>; current?: number | null; list?: string | null; anchors?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const shown = $derived(
-		merchants.map(({ position, places, merchant, name, currencies }) => {
-			const label = name?.state === 'resolved' ? page.labelOf(name) : null;
+		merchants.map(({ position, places, merchant, name, currencies, byMerchant }) => {
+			const label = !byMerchant && name?.state === 'resolved' ? page.labelOf(name) : null;
 			return {
 				position,
 				places,
@@ -29,7 +29,7 @@
 		<li>
 			{#if anchors}{#each places as place (place)}<span id={shopAnchor(place)}></span>{/each}{/if}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by shopPath -->
-			<a href={shopPath(position, page.locale)} aria-current={current !== null && places.includes(current) ? 'page' : undefined}>
+			<a href={shopPath(position, page.locale, list)} aria-current={current !== null && places.includes(current) ? 'page' : undefined}>
 				<span class="face">{#if face}<img src={face.path} width={face.width} height={face.height} alt="" loading="lazy" />{:else}<PersonSign of="buys" />{/if}</span>
 				<span class="who">
 					<b>{#if word}<WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} />{:else}{m.places.merchants.nameless}{/if}</b>
@@ -43,7 +43,7 @@
 <style>
 	ul {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
 		gap: 0.4rem;
 		margin: 0;
 		padding: 0;
@@ -53,13 +53,11 @@
 		margin: 0;
 	}
 	a {
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
+		display: block;
 		height: 100%;
-		min-height: 3.5rem;
 		overflow: hidden;
 		border-radius: 0.9rem;
+		text-align: center;
 		text-decoration: none;
 		color: var(--ink);
 		background: var(--button);
@@ -72,10 +70,9 @@
 	}
 	.face {
 		display: grid;
-		flex: none;
 		place-items: center;
-		align-self: stretch;
-		width: 3.5rem;
+		aspect-ratio: 1;
+		background: var(--stage);
 	}
 	.face img {
 		display: block;
@@ -84,16 +81,23 @@
 		object-fit: cover;
 		object-position: top;
 	}
+	.face :global(svg) {
+		width: 2.5rem;
+		height: 2.5rem;
+	}
 	.who {
-		min-width: 0;
-		padding: 0.35rem 0.5rem 0.35rem 0;
-		font-size: 0.875rem;
+		display: block;
+		padding: 0.3rem 0.35rem 0.4rem;
+		font-size: 0.8125rem;
 		line-height: 1.25;
+		word-break: auto-phrase;
+		overflow-wrap: anywhere;
 	}
 	.coins {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.15rem;
+		justify-content: center;
+		gap: 0.1rem;
 		margin-block-start: 0.15rem;
 	}
 	.coins img {

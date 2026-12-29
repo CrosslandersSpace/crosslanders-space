@@ -111,7 +111,7 @@ export type PageContent =
 			merchants: Merchant[];
 			/** Of all of them those who take the chosen currency. */
 			takers: Merchant[];
-			open: { shop: ListedShop; places: number[] } | null;
+			open: { shop: ListedShop; places: number[]; byMerchant: boolean } | null;
 			currencies: CurrencyList[];
 			selected: ChosenCurrency | null;
 			filter: Filter;
@@ -165,7 +165,7 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & 
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
 /** `sold`: selling something gives it. `brief`: null for what is no known thing. */
-export type ChosenCurrency = CurrencyList & { sold: boolean; brief: CurrencyBrief | null };
+export type ChosenCurrency = CurrencyList & { sold: boolean; brief: CurrencyBrief | null; givers: Givers };
 export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
@@ -192,7 +192,7 @@ export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
 /** One that sells, for the list of them. `places`: all shops for which it stands, itself first. */
-export type Merchant = Pick<ListedShop, 'position' | 'merchant' | 'name' | 'currencies'> & { places: number[]; offers: number };
+export type Merchant = Pick<ListedShop, 'position' | 'merchant' | 'name' | 'currencies'> & { places: number[]; offers: number; /** It is called by who sells there. */ byMerchant: boolean };
 /** `aims`: the quests with an objective that names it. `festivalQuests`: those that are likely for this festival. */
 export type ShownProgression = WebProgression & { aims: Target[]; festivalQuests: FestivalQuest[] };
 /** `parts`: what stands inside it and has no card of its own. `open`: the address asks for it. */
@@ -259,8 +259,8 @@ const shownProgressions = async (source: PageSource, ids: string[]): Promise<Sho
 	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
 /** Who gives the quests that reward an item, whose friendship its levels are of, and who sells it. */
-async function giversOf(source: PageSource, { acquisition }: ItemPage): Promise<Givers> {
-	const vias = new Map(acquisition.flatMap((g) => g.rows.flatMap(({ via }) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : []))));
+async function giversOf(source: PageSource, all: Target[]): Promise<Givers> {
+	const vias = new Map(all.flatMap((via) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : [])));
 	const quests = [...vias.values()].filter((r) => r.type === 'quest');
 	const given = quests.length > 0 ? (await source.resultFacts(quests)).flatMap((f): [string, Target][] => (f.quest?.giver.state === 'resolved' ? [[giverKey(f.ref), f.quest.giver]] : [])) : [];
 	const levels = [...vias.values()].some((r) => r.type === 'progression')
@@ -316,7 +316,7 @@ async function readEntity(
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
-	const givers = entity.type === 'item' ? await giversOf(source, entity) : null;
+	const givers = entity.type === 'item' ? await giversOf(source, entity.acquisition.flatMap((g) => g.rows.map((r) => r.via))) : null;
 	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
 	return {
 		kind: 'entity',
@@ -341,16 +341,22 @@ async function readShops(source: PageSource, locale: Locale, page: number, list:
 	const open = all.find((s) => s.position === shop) ?? null;
 	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === givesMark(selected.key)));
 	const brief = selected?.currency.state === 'resolved' ? await readCurrency(source, selected.currency.ref) : null;
-	const texts = await textsOf(source, [all.map(named), open, currencies, filter, brief], [], locale);
+	const givers = brief ? await giversOf(source, [...brief.ways, ...brief.uses].flatMap((g) => g.rows.map((r) => r.target))) : {};
+	const texts = await textsOf(source, [all.map(named), open, currencies, filter, brief, Object.values(givers)], [], locale);
 	const nameOf = (ref: EntityRef) => texts.texts.find((t) => t.field === 'name' && t.part === null && entityKey(t.ref) === entityKey(ref))?.text ?? null;
-	const merchants = joinShops(all, nameOf).map(({ shop: s, places }): Merchant => ({ ...named(s), places, offers: s.stock.length }));
+	const labelOf = (name: LabelRef | null | undefined) => (name && 'label' in name ? (texts.labels.find((l) => l.label === name.label)?.text ?? null) : null);
+	const whoOf = (s: ListedShop) => (s.merchant.state === 'resolved' ? nameOf(s.merchant.ref) : null);
+	const sellers = Map.groupBy(all, (s) => labelOf(s.name));
+	/** Shops of different people have this name, so it says less than theirs. */
+	const byMerchant = (s: ListedShop) => whoOf(s) !== null && new Set(sellers.get(labelOf(s.name))!.flatMap((o) => whoOf(o) ?? [])).size > 1;
+	const merchants = joinShops(all, nameOf).map(({ shop: s, places }): Merchant => ({ ...named(s), places, offers: s.stock.length, byMerchant: byMerchant(s) }));
 	return {
 		kind: 'merchants',
 		merchants: ids ? merchants.filter((m) => m.places.some((p) => ids.includes(String(p)))) : merchants,
 		takers: selected ? merchants.filter((m) => shopsWith([m], selected.key).length > 0) : [],
-		open: open && { shop: open, places: merchants.find((m) => m.places.includes(open.position))!.places },
+		open: open && { shop: open, byMerchant: byMerchant(open), places: merchants.find((m) => m.places.includes(open.position))!.places },
 		currencies,
-		selected: selected && { ...selected, sold, brief },
+		selected: selected && { ...selected, sold, brief, givers },
 		filter,
 		paging: { page: 1, pages: 1 },
 		texts

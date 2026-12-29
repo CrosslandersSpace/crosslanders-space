@@ -1,30 +1,31 @@
 <script lang="ts">
 	import type { Slot, Target } from '../contracts/web.ts';
-	import { conditionWords, slotText } from '../display.ts';
+	import { conditionWords, groupWords, slotText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import CardBar from './CardBar.svelte';
 	import Digits from './Digits.svelte';
 	import Mention from './Mention.svelte';
+	import Tags from './Tags.svelte';
 
-	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. The script shows them in the small card. */
-	let { slot, small, amount = '', page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; page: PageContext } = $props();
+	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. The script shows them in the small card. `named`: the words are in sight, beside a picture of one of them. */
+	let { slot, small, amount = '', named = false, page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; named?: boolean; page: PageContext } = $props();
 	/** Enough to see what is meant. The rest stands among the details of the page. */
 	const FEW = 24;
-	const words = $derived(conditionWords(slot, page) ?? slotText(slot, page.m));
+	const words = $derived(named ? groupWords(slot, page) : (conditionWords(slot, page) ?? slotText(slot, page.m)));
 	const things = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
 	/** Of a single thing nothing is to be chosen. */
 	const only = $derived(things.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
 	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
-	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 3));
+	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, named ? 1 : 3));
 	/** One picture of several things would look like the only one, so the words stay beside it. */
-	const speaks = $derived(pictures.length === 0 || (pictures.length === 1 && things.length > 1));
+	const speaks = $derived(named || pictures.length === 0 || (pictures.length === 1 && things.length > 1));
 </script>
 
 {#snippet face()}
 	{#each pictures as p, i (i)}<img src={p.path} width={p.width} height={p.height} alt="" />{/each}
-	<span class={['words', { quiet: !speaks }]}>{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
+	<span class={['words', { quiet: !speaks }]}>{words}</span> {#if amount}<b><Digits text={amount} {page} /></b>{/if}
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
@@ -33,6 +34,7 @@
 		<summary data-group>{@render face()}</summary>
 		<div class="members" data-card>
 			<CardBar {page}>{page.m.screen.anyOf(words)}</CardBar>
+			{#if named && slot.kind === 'condition' && slot.tags?.some((t) => t.role === 'no' || t.state !== 'resolved')}<p><Tags tags={slot.tags} {page} /></p>{/if}
 			{#each things.slice(0, FEW) as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}
 			{#if things.length > FEW}<p>{page.m.more(things.length - FEW)}</p>{/if}
 		</div>

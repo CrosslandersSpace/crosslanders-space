@@ -51,19 +51,21 @@ export function openFiles() {
 			return Object.assign(texture, { magFilter: NearestFilter, minFilter: NearestFilter, generateMipmaps: false });
 		});
 
+	const drop = ({ group, materials }: Loaded) => {
+		group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
+		for (const { material, own } of materials.values()) {
+			own?.dispose();
+			material.dispose();
+		}
+	};
 	return {
 		load,
 		picture,
-		async close(): Promise<void> {
-			for (const one of await Promise.allSettled(loaded.values()))
-				if (one.status === 'fulfilled') {
-					one.value.group.traverse((part) => part instanceof Mesh && part.geometry.dispose());
-					for (const { material, own } of one.value.materials.values()) {
-						own?.dispose();
-						material.dispose();
-					}
-				}
-			for (const one of await Promise.allSettled(strips.values())) if (one.status === 'fulfilled') one.value.dispose();
+		/** All but these are forgotten, also what is still on its way. */
+		async keep(paths: ReadonlySet<string>): Promise<void> {
+			const gone = <T>(from: Map<string, Promise<T>>, end: (one: T) => void) =>
+				[...from].filter(([path]) => !paths.has(path)).map(([path, made]) => (from.delete(path), made.then(end, () => {})));
+			await Promise.all([...gone(loaded, drop), ...gone(strips, (strip) => strip.dispose())]);
 		}
 	};
 }

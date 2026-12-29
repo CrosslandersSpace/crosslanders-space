@@ -13,8 +13,9 @@
 	/**
 	 * The form that narrows a list: a plain form, so it works without scripts and its result is an address.
 	 * `list`: the part of the view that is open, which stays open. `open`: the word in the field for the name, which then is in sight, and only the other choices are folded.
+	 * `behind`: all of it opens from one button, and what was chosen stays in sight.
 	 */
-	let { filter, list, here, open: asked = '', page }: { filter: Filter; list: string | null; here: string; open?: string; page: PageContext } = $props();
+	let { filter, list, here, open: asked = '', behind = false, page }: { filter: Filter; list: string | null; here: string; open?: string; behind?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	/** Nothing to type where the things have no name. */
 	const open = $derived(WAYS[filter.list].length > 0 ? asked : '');
@@ -127,7 +128,10 @@
 		</form>
 	{/key}
 {/snippet}
-{#if open}{@render form()}{:else}
+{#if behind}
+	<button class="opens" type="button" popovertarget="narrow" data-set={filter.active ? '' : undefined}>{m.screen.narrow}</button>
+	<div id="narrow" popover role="group" aria-label={m.screen.narrow}>{@render form()}</div>
+{:else if open}{@render form()}{:else}
 	<details open={filter.active || filter.ignored}><summary>{f.title}</summary>{@render form()}</details>
 {/if}
 {#if filter.active || filter.ignored}
@@ -173,6 +177,36 @@
 {/if}
 
 <style>
+	.opens {
+		min-height: 2.75rem;
+		width: auto;
+		margin: 0;
+		padding-inline: 1rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--ink);
+		background: var(--button);
+		cursor: pointer;
+	}
+	.opens:is(:hover, [data-set]) {
+		background: var(--chosen);
+	}
+	[popover] {
+		width: min(26rem, 100% - 1.5rem);
+		max-height: 90svh;
+		margin: auto;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	[popover]::backdrop {
+		background: var(--veil);
+	}
 	/* The field and its button are one thing. */
 	.line {
 		display: flex;

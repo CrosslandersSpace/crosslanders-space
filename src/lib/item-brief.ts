@@ -48,6 +48,10 @@ const markOf = ({ mark }: Fact) => mark?.state ?? null;
 
 /** So many quests give the same thing that one of them says nothing. */
 const MANY = 8;
+/** What one does for it in the world. That comes before what it can be made of or bought for. */
+const gatheringLine = ({ gathering }: Pick<ItemFactsPage, 'gathering'>, m: Messages): FirstFact[] =>
+	gathering ? [{ key: 'gathering', title: m.acquisition, pieces: [], words: m.screen.onlyKind(m.screen.gathering[gathering]), mark: null, tab: 'get' }] : [];
+
 /**
  * The ways on a small card, three at most: first the kind of way that there is most of, sets last. Which ways can be used again
  * is not known: of the quests the files say it only as a guess, and of a few.
@@ -64,24 +68,29 @@ export function cardWays(facts: ItemFactsPage, kind: ItemKind | null | undefined
 			line: { key: f.key, title: recipe ? m.item.recipe : briefTitle(f.key, m), pieces: many ? [] : pieces, ...(many && { words: m.screen.manyQuests(f.count!), list: f.long.acquisition![0]!.key }), mark: markOf(f), tab: 'get' } satisfies FirstFact
 		};
 	});
-	if (lines.length > 0) return lines.sort((a, b) => a.rank - b.rank || b.count - a.count).slice(0, 3).map((l) => l.line);
+	const gathered = gatheringLine(facts, m);
+	if (lines.length > 0) return [...gathered, ...lines.sort((a, b) => a.rank - b.rank || b.count - a.count).map((l) => l.line)].slice(0, 3);
 	return firstFacts(facts, kind, m).filter((f) => f.tab === 'get');
 }
 
 /** How to get it, what that takes and what it is for: at most three lines. */
-export function firstFacts({ first, second }: ItemFactsPage, kind: ItemKind | null | undefined, m: Messages): FirstFact[] {
+export function firstFacts({ first, second, gathering }: ItemFactsPage, kind: ItemKind | null | undefined, m: Messages): FirstFact[] {
 	const all = [...first, ...second].filter((f) => f.short.length > 0);
 	const ways = all.filter(isWay);
 	const known = ways.filter((f) => f.short.some(isShown));
 	const needs = all.filter((f) => f.key === 'system-building' && f.short.some(isShown));
 	const got = known.map((f) => ({ f, ...waysOf(f) }));
+	const gathered = gatheringLine({ gathering }, m);
 	const lines = [...got.filter((g) => !g.recipe), ...needs.map((f) => ({ f, recipe: false, pieces: f.short.filter(isShown) })), ...got.filter((g) => g.recipe)]
-		.slice(0, 2)
+		.slice(0, 2 - gathered.length)
 		.map(({ f, recipe, pieces }): FirstFact => ({ key: f.key, title: recipe ? m.item.recipe : briefTitle(f.key, m), pieces, mark: markOf(f), tab: 'get' }));
+	lines.unshift(...gathered);
 	// What has to be unlocked first does not say how to get it.
 	if (lines.every((l) => l.key === 'opened-by')) {
-		const named = ways.filter((f) => !['way-none', 'opened-by'].includes(f.key)).map((f) => briefTitle(f.key, m));
-		lines.unshift({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : m.screen.noWay, mark: null, tab: 'get' });
+		const kinds = ways.filter((f) => !['way-none', 'opened-by'].includes(f.key));
+		// Of a table of rewards that nothing names, "reward" would tell a player something that nobody knows.
+		const named = kinds.filter((f) => f.key !== 'way-reward_table').map((f) => briefTitle(f.key, m));
+		lines.unshift({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : kinds.length > 0 ? m.screen.whereOpen : m.screen.noWay, mark: null, tab: 'get' });
 	}
 	const pick = (keys: string[]) => all.filter((f) => keys.includes(f.key) && f.short.some(isShown));
 	// The tags of a dye itself say nothing of a place.

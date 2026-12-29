@@ -191,7 +191,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { systems } = m;
 		const path = `/${locale}/guide/guild?list=roles`;
 		const roles = await main(path);
-		for (const [limit, n] of [['proposals', 6], ['stashes', 3], ['storageDeletes', 0]] as const) expect(roles.lines).toContain(`${systems.roleLimit[limit]}: ${n}`);
+		for (const [limit, n] of [['proposals', 6], ['stashes', 3], ['storageDeletes', 0]] as const) expect(roles.lines).toContain(`${systems.roleLimit[limit]} ${n}`);
 		expect(roles.text.split(systems.roleLimitsNote)).toHaveLength(2);
 		const filled = async (reader?: Reader) => {
 			const text = elements((await openPage(path, reader)).body, 'p').find((p) => p.attributes.class?.split(' ').includes('template'))!;
@@ -200,7 +200,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const name = { en: 'Sample Gardener', ja: 'サンプルの庭師' }[locale];
 		expect(await filled()).toMatchObject({ words: [name, '6'] });
 		// In words too, and what nobody can fill stays a gap.
-		expect((await filled()).text).toContain(systems.filledMark);
+		expect(roles.text.split(systems.filledMark)).toHaveLength(2);
 		expect((await filled()).text).toContain(systems.gap);
 		// Not read for this version: the name is still its own, and no number is made up.
 		const unread = changed((copy) => {

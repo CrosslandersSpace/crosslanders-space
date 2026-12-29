@@ -4,12 +4,12 @@
 	import { backHref, type Back } from '../back.ts';
 	import { shopPath } from '../contracts/links.ts';
 	import { viewById } from '../contracts/views.ts';
-	import type { Target, WebShop } from '../contracts/web.ts';
+	import type { Slot, WebShop } from '../contracts/web.ts';
 	import { filterQuery } from '../filters.ts';
+	import { setGivers } from '../givers.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
-	import type { TilePrice } from '../server/read-model/tiles.ts';
 	import { costsOf } from '../prices.ts';
 	import AboutPage from './AboutPage.svelte';
 	import Aside from './Aside.svelte';
@@ -42,6 +42,7 @@
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
+	setGivers(() => ({ givers: content.selected?.givers ?? {}, faces }));
 	const p = $derived(m.places.merchants);
 	const view = viewById('G06');
 	const { filter } = $derived(content);
@@ -57,34 +58,47 @@
 	);
 	const person = $derived(shop?.merchant.state === 'resolved' && shop.merchant.ref.type === 'character' ? shop.merchant.ref : null);
 	const face = $derived(person && faces[person.id]);
-	const label = $derived(shop?.name?.state === 'resolved' ? page.labelOf(shop.name) : null);
-	const priced = $derived((shop?.stock ?? []).map((offer) => ({ offer, costs: costsOf(offer.costs) })));
-	/** With a name and a price that can be drawn. */
-	const isTile = (offer: WebShop['stock'][number]) => offer.target.state === 'resolved' && page.wordOf(offer.target.ref) !== null;
+	const label = $derived(!content.open?.byMerchant && shop?.name?.state === 'resolved' ? page.labelOf(shop.name) : null);
+	/** Pictures and numbers can say what is asked for: a thing, or any of a group whose things are known. */
+	const isDrawn = (slot: Slot) => slot.quantity.state === 'given' && (slot.kind === 'target' ? slot.target.state === 'resolved' : ((slot.kind === 'choice' ? slot.items : slot.matches) ?? []).length > 0);
+	const isTile = (offer: WebShop['stock'][number]) => offer.target.state === 'resolved' && page.wordOf(offer.target.ref) !== null && (offer.costs ?? []).length > 0 && offer.costs!.every(isDrawn);
 	/** The files name one thing several times, and say nothing of what sets the entries apart. */
-	const keyOf = ({ target, price }: { target: Target; price: TilePrice }) => JSON.stringify([target, price.costs, price.quantity]);
-	const every = $derived(priced.flatMap(({ offer, costs }) => (costs && isTile(offer) ? [{ target: offer.target, price: { costs, quantity: offer.quantity, others: false } }] : [])));
-	const tiles = $derived(every.filter((t, i) => every.findIndex((other) => keyOf(other) === keyOf(t)) === i));
-	const others = $derived(priced.flatMap(({ offer, costs }) => (costs && isTile(offer) ? [] : [offer])));
+	const keyOf = ({ target, costs, quantity }: WebShop['stock'][number]) => JSON.stringify([target, costs, quantity]);
+	const drawn = $derived((shop?.stock ?? []).filter(isTile));
+	const tiles = $derived(
+		[...new Map(drawn.map((offer) => [keyOf(offer), offer])).values()].map(({ target, costs, quantity }) => {
+			const plain = costsOf(costs);
+			return plain
+				? { target, price: { costs: plain, quantity, others: false } }
+				: { target, pay: costs!, ...(quantity.state === 'given' && quantity.value !== 1 && { line: m.item.gets(String(quantity.value)) }) };
+		})
+	);
+	const others = $derived((shop?.stock ?? []).filter((offer) => !isTile(offer)));
 	const counted = $derived([...new Set((shop?.stock ?? []).flatMap((offer) => offer.countedInClient ?? []))]);
 	const coins = $derived(content.currencies.filter((c) => c.currency.state === 'resolved'));
+	/** A currency that was pressed leaves only those who take it. */
+	const kept = $derived(content.selected ? content.selected.key : null);
+	const left = $derived(kept === null ? content.merchants : content.merchants.filter((s) => content.takers.some((t) => t.position === s.position)));
 	const first = $derived(content.merchants[0]);
 	/** The pictures above the list lead to the currencies. */
 	const beside = $derived(sections.filter((s) => s.key !== 'currencies'));
 </script>
 
 {#snippet list()}
-	<GamePane name="list" key={`merchants ${JSON.stringify(conditions)}`} label={p.all}>
+	<GamePane name="list" key={`merchants ${kept} ${JSON.stringify(conditions)}`} label={p.all}>
 		{#if chosen}<p class="title">{title}</p>{:else}{@render heading()}{/if}
 		{#if sample && !chosen}<p class="note">{m.sampleData}</p>{/if}
-		{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips {page} />{/if}
+		<div class="head">
+			{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips {page} />{/if}
+			<ListFilter {filter} list={null} {here} behind {page} />
+		</div>
 		{#if coins.length > 0}
-			<h2>{p.currencies}</h2>
-			<p class="coins">{#each coins as { key, currency } (key)}<Mention target={currency} picture={currency.state === 'resolved' ? small[currency.ref.id] : undefined} to={here + filterQuery(key, { text: '', way: null, marks: [] })} current={selected?.key === key} {page} />{/each}</p>
+			<h2 class="raw">{p.currencies}</h2>
+			<!-- Pressed once more it lets all merchants stand again. -->
+			<div class="pay"><p class="coins">{#each coins as { key, currency } (key)}<Mention target={currency} picture={currency.state === 'resolved' ? small[currency.ref.id] : undefined} to={here + filterQuery(kept === key ? null : key, conditions)} current={kept === key} {page} />{/each}</p></div>
 		{/if}
-		<h2>{p.all}</h2>
-		<ListFilter {filter} list={null} {here} open={m.places.find} {page} />
-		<MerchantTiles merchants={content.merchants} {faces} {small} current={shop?.position ?? null} anchors={!chosen} {page} />
+		<h2 class="raw">{kept === null ? p.all : p.takers}</h2>
+		<MerchantTiles merchants={left} {faces} {small} current={shop?.position ?? null} list={kept} anchors={!chosen} {page} />
 		{#if !chosen}<RelatedPages {view} {page} /><AboutPage {page} />{/if}
 	</GamePane>
 {/snippet}
@@ -109,7 +123,7 @@
 			<Aside words={m.stockNote} />
 			{#each counted as n (n)}<Aside words={m.item.countedInClient(n)} />{/each}
 			{#if content.open && content.open.places.length > 1}<Aside words={p.same(content.open.places.length)} />{/if}
-			{#if tiles.length < every.length}<Aside words={p.entries} />{/if}
+			{#if tiles.length < drawn.length}<Aside words={p.entries} />{/if}
 			{#if shop.stock.length === 0}<p class="unknown">{m.noInformation}</p>{/if}
 			{#if tiles.length > 0}<PersonGifts things={tiles} {small} all {page} />{/if}
 			{#if others.length > 0}<SaidPrices offers={others} titled={tiles.length > 0} {page} />{/if}
@@ -123,8 +137,11 @@
 				<h1><TargetLink target={selected.currency} {page} /></h1>
 			</div>
 			{#if selected.brief}<CurrencyBrief brief={selected.brief} sold={selected.sold} {page} />{/if}
-			<h2>{p.takers}</h2>
-			<MerchantTiles merchants={content.takers} {faces} {small} {page} />
+			<!-- On a wide window they are what is left of the list beside it. -->
+			<div class="takers">
+				<h2>{p.takers}</h2>
+				<MerchantTiles merchants={content.takers} {faces} {small} list={selected.key} {page} />
+			</div>
 			<AboutPage {page} />
 		</GamePane>
 	{/if}
@@ -142,16 +159,39 @@
 		margin: 0.75rem 0 0.35rem;
 		font-size: 1rem;
 	}
-	.coins {
+	.head {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.15rem;
-		position: relative;
+		align-items: center;
+		gap: 0 0.35rem;
+	}
+	.head :global(ul) {
 		margin: 0;
 	}
-	/* The name stands above the row from its beginning: at the end of one it would stick out. */
+	.head > :global(:is(p, ul, details)) {
+		width: 100%;
+		margin-block: 0.25rem;
+	}
+	/* One line that moves sideways. The name of what is pointed at stands above it, outside of what is cut off. */
+	.pay {
+		position: relative;
+		margin-block: 0.4rem;
+	}
+	.coins {
+		display: flex;
+		gap: 0.15rem;
+		margin: 0;
+		overflow-x: auto;
+		scrollbar-width: thin;
+	}
 	.coins > :global(a) {
 		position: static;
+		flex: none;
+	}
+	@media (min-width: 52.01rem) {
+		.takers {
+			display: none;
+		}
 	}
 	.who {
 		display: flex;
