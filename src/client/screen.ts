@@ -74,6 +74,7 @@ function merge(old: Element, made: Element, come: Element[]): void {
 	}
 }
 
+/** The build writes these from the root, so they mean the same at each address. */
 const absolute = (of: Element, name: string) => new URL(of.getAttribute(name)!, location.href).href;
 /** What the page of the new screen has in its head and this one does not. */
 function missing(page: Document, what: string, name: string): Element[] {

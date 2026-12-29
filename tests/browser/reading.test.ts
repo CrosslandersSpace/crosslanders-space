@@ -192,7 +192,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 			await screen(320, 640);
 			await open(address);
 			const all = await tab.run<number>(`(() => {
-				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
+				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.tabIndex >= 0 && e.checkVisibility({ visibilityProperty: true }) && !e.disabled);
 				// Of several boxes with one name the keyboard stops at one.
 				const stops = found.filter((e) => e.type !== 'radio' || e === found.find((o) => o.name === e.name));
 				stops.forEach((e, i) => (e.dataset.stop = i));

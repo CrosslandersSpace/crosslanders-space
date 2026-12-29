@@ -4,7 +4,14 @@
  */
 const PIECE = '[data-piece]';
 
+/** What moves in itself can be reached with the keyboard, and only then it is a stop. */
+const moves = new ResizeObserver((seen) => {
+	for (const { target } of seen) mark(target as HTMLElement);
+});
+const mark = (says: HTMLElement) => (says.tabIndex = says.scrollHeight > says.clientHeight + 1 ? 0 : -1);
+
 function begin(says: HTMLElement): void {
+	moves.observe(says);
 	const pieces = [...says.querySelectorAll<HTMLElement>(PIECE)];
 	const turn = says.parentElement!.querySelector<HTMLElement>('[data-turn]');
 	if (!turn || pieces.length < 2) return;
@@ -21,6 +28,7 @@ function begin(says: HTMLElement): void {
 		// A button that is gone must not take the keyboard with it.
 		if (had instanceof HTMLButtonElement && buttons.includes(had) && had.disabled) buttons.find((b) => !b.disabled)?.focus();
 		says.scrollTop = 0;
+		mark(says);
 	}
 	for (const b of buttons) b.addEventListener('click', () => show(at + Number(b.dataset['turnBy'])));
 	says.addEventListener('focusin', (event) => {

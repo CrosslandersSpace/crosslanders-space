@@ -84,7 +84,7 @@
 	}
 	.bubble {
 		position: relative;
-		flex: 0 1 auto;
+		flex: 0 1000 auto;
 		display: flex;
 		flex-direction: column;
 		width: 100%;
@@ -247,7 +247,7 @@
 		min-height: 7.5rem;
 	}
 	.full .below {
-		flex: 1 5 auto;
+		flex: 1 5000 auto;
 		min-height: 6rem;
 	}
 	/* Nothing is known that belongs there. */
@@ -280,7 +280,13 @@
 	}
 	/* What is asked stays in sight; a very long answer moves in its bubble. */
 	.talk > :global(.choices) {
-		flex: none;
+		flex: 0 1 auto;
+		min-height: 7rem;
+	}
+	.says:focus-visible {
+		outline: 3px solid var(--go);
+		outline-offset: -3px;
+		border-radius: 1.6rem;
 	}
 	@media (max-width: 52rem) {
 		.talk {
@@ -290,6 +296,9 @@
 		}
 		.talk:is(.full, :where(:has(> :global(.choices ~ :is(.choices, form))))) {
 			max-height: min(64%, 100% - var(--place-top) - 2.5rem);
+		}
+		.bubble {
+			min-height: 5.5rem;
 		}
 		.says {
 			padding: 1.2rem 1.1rem 0.5rem;

@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => ({
 		? [svelte()]
 		: [
 				sveltekit({
+					// A step in place changes the address, and a link that counts from there would then lead elsewhere.
+					paths: { relative: false },
 					// No remote bindings: development must never reach a real cloud resource.
 					// Previews of tests run side by side: each has its own state, or they lock the files of each other.
 					adapter: adapter({ remoteBindings: false, inspectorPort: false, persistState: !process.env.TEST_PREVIEW })
