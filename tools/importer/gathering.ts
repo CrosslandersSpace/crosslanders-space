@@ -2,7 +2,7 @@ import type { Gathering } from '../../src/lib/contracts/web.ts';
 
 /**
  * What a player does for things of one kind. Here are only the kinds of which a task or a lesson of the game says it in its
- * own words, for the kind itself or for what it comes from ("Catch a Fish", "Dig Up", "Harvest Fruit or Nuts from Trees").
+ * own words, for the kind itself or for what it comes from.
  * `tier`: the task says it only of things of that tier. The names of the tables of rewards are no proof of it.
  */
 const KINDS: Record<string, { does: Gathering; tier?: string }> = {

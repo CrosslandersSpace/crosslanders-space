@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Feature, OpenedPart } from '../../contracts/openings.ts';
-import type { EntityRef, Slot, Target } from '../../contracts/web.ts';
+import type { WebProgression, EntityRef, Slot, Target } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
 import { costsOf, type TilePrice } from './tiles.ts';
@@ -20,6 +20,8 @@ export type PersonLevel = {
 	buys: OpenedPart[];
 	/** Recipes, functions and all else that is unlocked. `parts`: without what is in `buys`. */
 	unlocks: { target: Target; feature: Pick<Feature, 'name' | 'use'> | null; parts: OpenedPart[] }[];
+	/** Things that ask for this level themselves before they can be used, as a badge does. That the level gives them is not said. */
+	usable: Target[];
 };
 /** One offer of the person's own shop. `price`: null as in `costsOf`. */
 export type Good = { target: Target; price: TilePrice | null };
@@ -61,9 +63,9 @@ export async function readPeopleWithLevels(source: PageSource, locale: Locale, b
 	return { people, person, texts: person?.texts ?? (await textsOf(source, people.map((ref) => ({ ref })), [], locale)) };
 }
 
-/** `progressions`: those that the person names. `shops`: the positions of the person's own. `people`: who is named beside it. */
-export async function readPerson(source: PageSource, person: string, progressions: Target[], shops: number[], locale: Locale, people: EntityRef[] = []): Promise<Person> {
-	const records = (await source.progressionRecords(progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))).map((r) => r.record).filter((r) => r.progressionKind === 'character');
+/** `progressions`: those that the person names, as the page has read them. `shops`: the positions of the person's own. `people`: who is named beside it. */
+export async function readPerson(source: PageSource, person: string, progressions: WebProgression[], shops: number[], locale: Locale, people: EntityRef[] = []): Promise<Person> {
+	const records = progressions.filter((r) => r.progressionKind === 'character');
 	const listed = new Set(records.flatMap((r) => r.levels.flatMap((l) => l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))));
 	const own = await source.names({ type: 'quest', questKind: 'friendship_arc', giver: person }, locale, 0, ALL);
 	const quests = new Map(
@@ -86,6 +88,13 @@ export async function readPerson(source: PageSource, person: string, progression
 	);
 	// The same thing for the same price is one, in however many places of the shop it stands.
 	const goods = [...new Map(offers.map((good) => [JSON.stringify(good), good])).values()];
+	/** Only where the level alone is asked for: of several nothing says whether one is enough. */
+	const usable = (await source.openings()).things.flatMap(({ ref, gates }) =>
+		gates.flatMap(({ gate: { what, needs, by } }) => {
+			const [only] = by;
+			return ref.type === 'item' && what === 'use' && !needs && by.length === 1 && 'level' in only!.opener && only!.opener.target.state === 'resolved' ? [{ ref, of: only!.opener.target.ref.id, level: only!.opener.level }] : [];
+		})
+	);
 	let unnamed = 0;
 	const friendships = records.map(({ id, levels }) => {
 		return {
@@ -107,7 +116,8 @@ export async function readPerson(source: PageSource, person: string, progression
 							return [];
 						}
 						return [{ target: feature ? { state: 'not_given' as const } : target, feature: feature && { name: feature.name, use: feature.use }, parts: others }];
-					})
+					}),
+					usable: usable.filter((u) => u.of === id && u.level === l.level).map(({ ref }) => ({ state: 'resolved', ref }))
 				};
 			})
 		};

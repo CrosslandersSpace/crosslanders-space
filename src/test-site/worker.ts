@@ -1,6 +1,6 @@
 import site from 'site-server';
 import { isLocale } from '../lib/contracts/locales.ts';
-import { openFiles, type FileName } from '../lib/test-site/files.ts';
+import { openFiles, type AssetFile, type FileName } from '../lib/test-site/files.ts';
 import { filesFor } from '../lib/test-site/needed.ts';
 import type { PartRow } from '../lib/test-site/parts.ts';
 import { patiently } from './again.ts';
@@ -11,7 +11,7 @@ import { env } from './workers.ts';
 declare const __VERSION__: {
 	id: string;
 	/** Address of each file of the release. Its name has the digest of its content. */
-	data: Record<'release' | 'search' | 'tiles' | 'records' | 'names' | 'articles' | 'assets', string> & Partial<Record<FileName, string>>;
+	data: Record<'release' | 'search' | 'tiles' | 'records' | 'names' | 'articles' | AssetFile, string> & Partial<Record<FileName, string>>;
 	/** The folder of the parts of the names. Its name has the digest of them all. */
 	parts: string;
 	/** The styles and scripts of the pages, and the large ones that no page needs to be read. */
@@ -76,14 +76,20 @@ async function bring(address: string, more?: RequestInit): Promise<Response> {
 	return found;
 }
 
+/** No long trying without a network where another file can do. */
+async function reachable(address: string): Promise<void> {
+	if (!navigator.onLine && !(await caches.match(address).catch(() => undefined))) throw new Error('no network');
+}
 const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
+	// What stands in the file of all records too.
+	if (name.startsWith('items-')) await reachable(address);
 	return (await (await neededAt(address)).json()) as unknown;
 }, async (number) => {
 	const address = `${__VERSION__.parts}${number}.json`;
-	// No long trying without a network: all names together can be here.
-	if (!navigator.onLine && !(await caches.match(address).catch(() => undefined))) throw new Error('no network');
+	// All names together can be here.
+	await reachable(address);
 	return (await (await neededAt(address)).json()) as PartRow[];
 });
 env.SPACE_FILES = files;
@@ -118,7 +124,7 @@ function restAhead(address: URL): Promise<void> {
 	return (ahead ??= (async () => {
 		const { data, large } = __VERSION__;
 		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
-		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data.records, data.names, data.articles, data.assets, ...large]) {
+		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, data.names, ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}

@@ -44,7 +44,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (step === null || (step && place.page !== 1)) error(404);
 	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
 	if (asking === null || (asking && place.page !== 1)) error(404);
-	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index()).pictures : null;
+	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index('pictures')).pictures : null;
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
 	const { release, owner, content, sections, themes, dialogues, notShown, beside, person, people, shownOn, goes } = await readContent(data, async (source) => {
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const shownOn = dyedThing === null ? null : { id: dyedThing, name: await nameOfThing(source, dyedThing, locale) };
 		const goes = beside && content?.kind === 'entity' && content.entity.type === 'item' ? await readGoes(source, content.entity, locale, pictured ?? {}) : null;
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
-		const open = whose ? (all: EntityRef[]) => readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
+		const open = whose && content?.kind === 'entity' ? (all: EntityRef[]) => readPerson(source, whose.id, content.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
 		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
 		const person = people?.person ?? null;
 		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, shownOn, goes };

@@ -14,11 +14,11 @@
 
 <svelte:head><script type="module" src={starter}></script></svelte:head>
 <section class="card" data-questions-about>
-	<h3>{m.title}</h3>
+	<h3 class={{ raw: about.type === 'character' }}>{m.title}</h3>
 	{#if about.type === 'quest'}<p>{m.hintFirst}</p>{/if}
 	<ul data-titles hidden></ul>
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the language is in the path -->
-	<p><a href="/{page.locale}/{viewById('C01').path}?about={about.type}:{about.id}">{m.about}</a></p>
+	<p><a href="/{page.locale}/{viewById('C01').path}?about={about.type}:{about.id}">{about.type === 'character' ? m.aboutPerson : m.about}</a></p>
 </section>
 
 <style>

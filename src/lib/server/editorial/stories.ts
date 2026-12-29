@@ -31,7 +31,7 @@ const MAX_MAIN = 500;
 /** Of the characters, by their ID. */
 export type Portraits = Map<string, Portrait>;
 export async function portraitsOf(assets: AssetSource): Promise<Portraits> {
-	const { pictures } = await assets.index();
+	const { pictures } = await assets.index('pictures');
 	return new Map(
 		Object.entries(pictures).flatMap(([key, [line]]) => {
 			const id = key.split('character|')[1];
