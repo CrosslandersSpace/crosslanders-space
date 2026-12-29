@@ -457,4 +457,22 @@
 			height: max(calc(100svh - var(--above, 0px)), 24rem);
 		}
 	}
+	/* While it waits: three dots, and words only for who does not see them. */
+	:global([data-viewer] [data-part='status'].waits)::before {
+		content: '● ● ●';
+		display: block;
+		text-align: center;
+		letter-spacing: 0.2em;
+		color: var(--button);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		:global([data-viewer] [data-part='status'].waits)::before {
+			animation: waits 1.4s ease-in-out infinite alternate;
+		}
+	}
+	@keyframes waits {
+		from {
+			opacity: 0.25;
+		}
+	}
 </style>

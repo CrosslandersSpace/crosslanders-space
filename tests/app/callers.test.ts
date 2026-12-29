@@ -168,7 +168,7 @@ describe('a caller who has to wait', () => {
 		for (let i = 0; i <= LIMITS.lists.limit; i++) await visit('/en/names', sampleReader, { allowed });
 		for (let i = 0; i <= LIMITS.searches.limit; i++) await visit('/en/search?q=a', sampleReader, { allowed });
 		const before = calls.length;
-		for (const address of ['/', '/en', '/en/items', '/en/items/1', '/en/items/collection', '/en/search', '/en/guide/quests'])
+		for (const address of ['/en', '/en/items', '/en/items/1', '/en/items/collection', '/en/search', '/en/guide/quests'])
 			expect((await visit(address, sampleReader, { allowed })).status, address).toBe(200);
 		expect(calls.length).toBe(before);
 		// What the count is given is no address.

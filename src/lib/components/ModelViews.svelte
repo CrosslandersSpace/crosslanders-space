@@ -8,8 +8,8 @@
 </script>
 
 <div class="choices" role="group" aria-label={t.views} data-part="views">
-	<button type="button" data-part="same" aria-pressed="false" hidden={views.same === null}>{t.same} <small data-part="same-bytes">{views.same ?? ''}</small></button>
-	<button type="button" data-part="cells" aria-pressed="true" hidden={!views.cells}>{t.showCells}</button>
+	<button type="button" data-part="same" aria-pressed="false" hidden={!views.same}>{t.same}</button>
+	<button type="button" data-part="cells" aria-pressed="false" hidden={!views.cells}>{t.showCells}</button>
 	<button type="button" data-part="dark" data-lamp={views.lamp ?? ''} aria-pressed="false" hidden={!views.lamp}>{t.dark}</button>
 	<button type="button" data-part="lamp" aria-pressed="true" hidden>{t.lamp}</button>
 </div>
@@ -34,10 +34,6 @@
 		color: var(--ink);
 		background: var(--paper);
 		cursor: pointer;
-	}
-	small {
-		font-size: 0.75rem;
-		font-weight: normal;
 	}
 	button:hover {
 		background: var(--chosen);

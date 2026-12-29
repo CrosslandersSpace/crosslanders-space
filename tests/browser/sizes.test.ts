@@ -46,7 +46,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 						const answer = await real(asked, ...more);
 						return path === '/en/models/2' ? new Response(JSON.stringify({ ...(await answer.json()), ...${JSON.stringify(change)} })) : answer;
 					};
-					${cells ? `document.addEventListener('DOMContentLoaded', () => { ${part('cells')}.hidden = false; });` : ''}
+					${cells ? `document.addEventListener('DOMContentLoaded', () => { ${part('cells')}.hidden = false; ${part('cells')}.ariaPressed = 'true'; });` : ''}
 				})()`
 			});
 		}
@@ -66,16 +66,16 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 	};
 	const panel = (tall: number): Box => [[-0.15, 0, -0.01], [0.15, tall, 0.01]];
 
-	it('loads the figure only when sizes are compared, and says so before', { timeout: PATIENCE }, async () => {
+	it('loads the figure only when sizes are compared', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
-		expect(await tab.run(`${part('same')}.textContent`)).toMatch(/figure \(about .+B\)/);
+		expect(await tab.run(`${part('same')}.textContent`)).toBe(MESSAGES.en.models.same);
 		await open(tab);
 		const files = () => tab.sent.filter((r) => /\.glb$/.test(r.url)).length;
 		const before = files();
 		expect(before).toBe(1);
 		await click(tab, part('same'));
 		expect(files()).toBeGreaterThan(before + 2);
-		expect(await tab.run(`[${part('same')}.ariaPressed, ${part('same-note')}.hidden]`)).toEqual(['true', false]);
+		expect(await tab.run(`[${part('same')}.ariaPressed, ${part('same-note')}.hidden, ${part('same-note')}.checkVisibility()]`)).toEqual(['true', false, false]);
 		// It is seen which one is pressed.
 		expect(await tab.run(`getComputedStyle(${part('same')}).boxShadow`)).not.toBe('none');
 		// Turning, zooming and going back work as always.
@@ -86,7 +86,7 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		await click(tab, `${PLACE}.querySelector('[data-step=reset]')`);
 		expect(await tab.run(`${PLACE}.dataset.look`)).toBe(start);
 		await click(tab, part('same'));
-		expect(await tab.run(`[${part('same')}.ariaPressed, getComputedStyle(${part('same')}).boxShadow, ${part('same-note')}.hidden]`)).toEqual(['false', 'none', true]);
+		expect(await tab.run(`[${part('same')}.ariaPressed, getComputedStyle(${part('same')}).boxShadow]`)).toEqual(['false', 'none']);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
@@ -158,9 +158,15 @@ describe.runIf(process.env.TEST_BROWSER)('the size of a thing in the 3D view', (
 		const tab = await visit();
 		await open(tab);
 		const words = await tab.run<string>(`${part('stage')}.innerText`);
-		expect(words).toContain(m.cells(3, 0, 2));
-		expect(words).toContain(m.noGrid);
-		expect(words).toContain(MESSAGES.en.systems.state.candidate);
+		// Only with the cells in the picture this stands under it.
+		expect(words).not.toContain(m.cells(3, 0, 2).slice(1));
+		// Why, and how certain it is, stands behind the question mark.
+		expect(words).not.toContain(m.noGrid);
+		await click(tab, `${PLACE}.querySelector('.about')`, `document.getElementById('model-about').matches(':popover-open')`);
+		const about = await tab.run<string>(`${part('stage')}.innerText`);
+		expect(about).toContain(m.likely(m.cells(3, 0, 2)));
+		expect(about).toContain(m.noGrid);
+		expect(about).toContain(MESSAGES.en.systems.state.candidate);
 		expect(await tab.run(`${part('cells')}.checkVisibility()`)).toBe(false);
 		await tab.close();
 	});

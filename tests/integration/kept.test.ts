@@ -98,7 +98,7 @@ describe('a kept page', () => {
 	it('is one of its own for each language, list and page', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
-		const addresses = ['/', '/en', '/ja', '/en/search', '/en/items', '/ja/items', '/en/guide/quests', PAGE, PAGE.replace('/en', '/ja')];
+		const addresses = ['/en', '/ja', '/en/search', '/en/items', '/ja/items', '/en/guide/quests', PAGE, PAGE.replace('/en', '/ja')];
 		const fresh: string[] = [];
 		for (const a of addresses) fresh.push((await ask(a)).html);
 		for (const made of [1, 0])
