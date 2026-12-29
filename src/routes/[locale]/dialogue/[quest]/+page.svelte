@@ -175,6 +175,8 @@
 	form {
 		flex: none;
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
 		gap: 0.5rem;
 		width: min(28rem, 100%);
 	}
@@ -187,7 +189,7 @@
 		font-weight: 700;
 	}
 	input {
-		flex: 1 1 auto;
+		flex: 1 1 8rem;
 		min-width: 0;
 		padding: 0 1.1rem;
 		font-weight: 400;

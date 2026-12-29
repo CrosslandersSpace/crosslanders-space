@@ -161,9 +161,10 @@ function begin(room: HTMLElement): void {
 		if (from && !(event.target as Element).closest('a, button') && getSelection()?.isCollapsed !== false && !next!.disabled) next!.click();
 	});
 }
-const all = () => document.querySelectorAll<HTMLElement>('[data-dialogue]:not([data-live])').forEach((room) => {
-	room.dataset['live'] = '';
-	begin(room);
+/** Only the screen itself comes with a step in place, not what stands around it on its page. */
+const all = () => document.querySelectorAll<HTMLElement>('[data-screen] [data-answers]:not([data-live])').forEach((answers) => {
+	answers.dataset['live'] = '';
+	begin(answers.closest<HTMLElement>('[data-screen]')!);
 });
 all();
 document.addEventListener('screen-in', all);

@@ -22,14 +22,15 @@
 		z-index: 1;
 		top: -0.75rem;
 		display: flex;
+		flex-wrap: wrap;
 		gap: 0.25rem;
 		margin-block: 0.75rem 0.5rem;
 		padding-block: 0.35rem;
 		background: var(--paper);
 	}
 	nav a {
-		flex: 1 1 0;
-		min-width: 0;
+		flex: 1 1 2.75rem;
+		min-width: 2.75rem;
 		flex-direction: column;
 		justify-content: center;
 		gap: 0;
