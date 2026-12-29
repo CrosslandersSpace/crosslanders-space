@@ -6,7 +6,7 @@
 	import Digits from './Digits.svelte';
 
 	/** What a thing costs and how rare it is, in one short line below its name. Nothing where nothing is known. */
-	let { tile, small, page }: { tile: Tile; small: Record<string, Picture>; page: PageContext } = $props();
+	let { tile, small, all = false, page }: { tile: Tile; small: Record<string, Picture>; /** All that is asked for, where there is room; otherwise the first, and a sign that there is more. */ all?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const costs = $derived((tile.price?.costs ?? []).map(({ target, amount }) => ({ amount, word: page.nameOf(target.ref) ?? m.unknown, picture: small[target.ref.id] })));
 	/** With two grades none of them can be drawn. */
@@ -21,7 +21,7 @@
 		{#if costs[0]}
 			<span class="price" title={costs.map((c) => `${c.word} ${c.amount}`).join(' + ')}>
 				<span class="raw">{costs.map((c) => `${c.word} ${c.amount}`).join(' + ')}</span>
-				<span aria-hidden="true">{#if costs[0].picture}<img class="coin" src={costs[0].picture.path} width={costs[0].picture.width} height={costs[0].picture.height} alt="" loading="lazy" />{:else}{costs[0].word}{/if} <b><Digits text={String(costs[0].amount)} {page} /></b>{costs.length > 1 ? ' +' : ''}</span>
+				<span aria-hidden="true">{#each all ? costs : costs.slice(0, 1) as cost, i (i)}{i > 0 ? ' + ' : ''}{#if cost.picture}<img class="coin" src={cost.picture.path} width={cost.picture.width} height={cost.picture.height} alt="" loading="lazy" />{:else}{cost.word}{/if} <b><Digits text={String(cost.amount)} {page} /></b>{/each}{costs.length > 1 && !all ? ' +' : ''}</span>
 				{#if pieces}<Digits text={pieces} {page} />{/if}
 			</span>
 		{/if}

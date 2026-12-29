@@ -12,8 +12,8 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	const locale = isLocale(first) ? first : languageOf(languages);
 	const search: FileName[] = ['release', 'search', `seen-${locale}`];
 	// Which things have a picture decides the order of the list, so the page waits for that file too.
-	const list: FileName[] = path[0] === 'items' && !address.searchParams.has('songs') ? ['tiles', 'assets'] : [];
-	if (path.join('/') === 'items' && list.length > 0) return [...search, ...list];
+	const list: FileName[] = path[0] === 'items' ? ['tiles', 'assets'] : [];
+	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list];
 	if (['search', ''].includes(path.join('/'))) return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
 	return [...search, ...list, 'records', 'names', `texts-${locale}`];

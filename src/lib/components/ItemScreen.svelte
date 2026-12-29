@@ -10,7 +10,7 @@
 	import { iconOf } from '../item-icon.ts';
 	import { pageContext, type PageContext } from '../page-context.ts';
 	import { axesFor } from '../records/model.ts';
-	import { searchQuery } from '../search-address.ts';
+	import { searchQuery, SONGS } from '../search-address.ts';
 	import type { ModelFacts, Picture } from '../server/assets/shown.ts';
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
@@ -25,7 +25,12 @@
 	import ItemTabs from './ItemTabs.svelte';
 	import ItemTop from './ItemTop.svelte';
 	import RecordPanel from './RecordPanel.svelte';
+	import SongList from './SongList.svelte';
+	import SongNotes from './SongNotes.svelte';
+	import SongPart from './SongPart.svelte';
 	import SongPlayer from './SongPlayer.svelte';
+	import type { SongsContent } from '../server/read-model/songs.ts';
+	import { byName } from '../songs/order.ts';
 	import type { ItemPage } from '../server/read-model/read.ts';
 
 	/**
@@ -43,6 +48,8 @@
 		faces = {},
 		model = null,
 		hearable = null,
+		allHearable = [],
+		songsSample = false,
 		dialogues = [],
 		sample,
 		here,
@@ -50,7 +57,7 @@
 		from = null,
 		page
 	}: {
-		list: SearchContent;
+		list: SearchContent | SongsContent;
 		listPictures: Record<string, Picture>;
 		content?: (Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage }) | null;
 		/** The names of what the item leads to. */
@@ -62,6 +69,9 @@
 		faces?: Record<string, Picture>;
 		model?: ModelFacts | null;
 		hearable?: Hearable | null;
+		/** The numbers of the songs that can be heard, for their list. */
+		allHearable?: string[];
+		songsSample?: boolean;
 		dialogues?: string[];
 		sample: boolean;
 		here: string;
@@ -74,7 +84,7 @@
 	const m = $derived(page.m);
 	const s = $derived(m.screen);
 	const items = viewById('I01V').path;
-	const query = $derived(searchQuery(list.conditions, list.paging.page, list.release));
+	const query = $derived(list.kind === 'songs' ? SONGS : searchQuery(list.conditions, list.paging.page, list.release));
 	/** The names on the list are texts of their own, and lead to the same list again: the whole one is named too, or that of the kind would take its place. */
 	const listPage = $derived(pageContext(page.locale, m, list.texts, backTo(items, query || '?')));
 	const item = $derived(content?.entity ?? null);
@@ -88,16 +98,19 @@
 	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
 	const word = $derived(item && itemPage.wordOf(item));
 	const hasGap = $derived(!!item && (word?.gap === true || hasGaps(itemPage, textsShown(item, false, itemPage))));
-	const place = $derived(viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
+	const place = $derived(list.kind === 'songs' ? m.songs.list : viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
+	const first = $derived(list.kind === 'songs' ? byName(list.songs.filter((s) => s.found), listPage)[0]?.ref : list.results[0]?.ref);
 </script>
 
 {#snippet listPane()}
-	<GamePane name="list" key={query || 'all'} label={s.list}>
+	{#snippet player()}<SongPart slot="" page={listPage} />{/snippet}
+	<GamePane name="list" key={query || 'all'} label={s.list} foot={list.kind === 'songs' && allHearable.length > 0 ? player : undefined}>
 		<div class="head">
 			{#if item}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
 		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
-		<ItemSearch content={list} pictures={listPictures} {small} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
+		{#if list.kind === 'songs'}<SongList content={list} hearable={allHearable} {small} sample={songsSample} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
+		{:else}<ItemSearch content={list} pictures={listPictures} {small} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />{/if}
 	</GamePane>
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->
@@ -111,9 +124,10 @@
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
 			<!-- The script shows it after a step from one thing to the next. -->
 			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
-			<ItemTop {item} title={heading} {facts} choices={list.categories} {small} page={itemPage} />
+			<ItemTop {item} title={heading} {facts} choices={list.kind === 'songs' ? [] : list.categories} {small} page={itemPage} />
 			<!-- What stands in a home and plays has its look in the place of the thing. -->
-			{#if item.song && model}<div class="player beside"><SongPlayer {item} {hearable} page={itemPage} /></div>{/if}
+			{#if item.song && model}<div class="player beside"><SongPlayer {item} hearable={hearable !== null} page={itemPage} /></div>{/if}
+			{#if item.song}<SongNotes {item} sample={hearable?.sample ?? null} page={itemPage} />{/if}
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
 			<ItemTabs {item} {facts} {here} {keep} {dialogues} page={itemPage}>
@@ -121,14 +135,14 @@
 			</ItemTabs>
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
-			{#if item.song && !model}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
+			{#if item.song && !model}<div class="player"><SongPlayer {item} hearable={hearable !== null} {picture} page={itemPage} /></div>
 			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
 	<!-- After the thing that was asked for, but at the left of it. -->
 	{#if item}{@render listPane()}
 	<!-- Kept free for the first of the list. The script brings it on a wide window, when the list is there. -->
-	{:else if list.results[0]}<div class="later" data-later={listPage.pathOf(list.results[0].ref)}></div>{/if}
+	{:else if first}<div class="later" data-later={listPage.pathOf(first)}></div>{/if}
 </GameScreen>
 
 <style>
@@ -138,7 +152,7 @@
 		gap: 0.4rem;
 		margin-block-end: 0.4rem;
 	}
-	.head :is(p, :global(h1)) {
+	.head :is(p, :global(h1), :global(h2)) {
 		margin: 0;
 		font-size: 1.0625rem;
 		font-weight: 700;
@@ -168,11 +182,6 @@
 		height: auto;
 		padding-inline: 0;
 		box-shadow: none;
-	}
-	.player :global(.song) {
-		margin: 0;
-		border: 0;
-		padding: 0;
 	}
 	/* An empty card, where the first one will lie. */
 	.later {

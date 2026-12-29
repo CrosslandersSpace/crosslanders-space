@@ -67,6 +67,10 @@
 		justify-content: space-between;
 		gap: 0 0.5rem;
 	}
+	/* What it is for has not come yet. */
+	.foot:not(:has(> :global(:not([hidden], template)))) {
+		display: none;
+	}
 	.foot:has(:global(details[open])) {
 		flex-wrap: wrap;
 	}

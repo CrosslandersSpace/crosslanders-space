@@ -3,7 +3,6 @@
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
 	import ItemsPlace from '../../lib/components/ItemsPlace.svelte';
-	import SongShelf from '../../lib/components/SongShelf.svelte';
 	import Talk from '../../lib/components/Talk.svelte';
 	import TalkChoices from '../../lib/components/TalkChoices.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
@@ -27,6 +26,8 @@
 	const m = $derived(text.messages);
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
 	const l = $derived(text.language);
+	/** The screen that is laid into a place when it is opened. */
+	const layOf = (id: string, path: string) => (id === 'items' ? to(path) : id === 'songs' ? to(TALK.songs.doors[0]!.path) : undefined);
 	/** The residents say nothing of the release here. */
 	const page = $derived(pageContext(data.locale, m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }));
 	const places = $derived(PLACES.flatMap(({ id, title, path }) => (isHosted(id) ? [{ id, title, path, near: data.near[id], ...TALK[id] }] : [])));
@@ -68,7 +69,7 @@
 	</div>
 	{#if data.outage}<p class="note outage">{m.outage[data.outage]}</p>{/if}
 	{#each places as { id, title, path, who, hi, doors, near } (id)}
-		<section {id} class="place" data-lay={id === 'items' ? to(path) : undefined} tabindex="-1" aria-labelledby="{id}-title">
+		<section {id} class="place" data-lay={layOf(id, path)} tabindex="-1" aria-labelledby="{id}-title">
 			{@render picture(near, false)}
 			<h2 id="{id}-title" class="raw">{title[l]}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
@@ -81,8 +82,7 @@
 			{:else}
 			<div class="speech">
 				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
-				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
-				{#if id === 'items'}<ItemsPlace list={to(path)} {m} open={doors[0]!.words[l]} />{:else}
+				{#if layOf(id, path)}<ItemsPlace {id} list={layOf(id, path)!} {m} words={id === 'songs' ? m.songs.search : m.item.bag.search} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- `to` resolves the language -->
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
@@ -209,20 +209,10 @@
 		gap: 0.85rem;
 		width: min(50rem, 100% - 1.5rem);
 	}
-	/* A full shelf takes what the window leaves, and scrolls in itself. The script knows how high the header is, which this only guesses. */
-	.speech:has(> :global([data-shelf]:not([hidden]))) {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		max-height: calc(100svh - var(--above) - var(--place-top) - 2.25rem);
-	}
-	.speech:has(:global([data-part='bar']:not([hidden]))) > .hi {
-		display: none;
-	}
 	.speech > * {
 		flex: none;
 	}
-	/* The shelves are components of their own, so this has to reach them too: a press would go through them to the scene. */
+	/* What a place offers can be a component of its own, so this has to reach them too: a press would go through them to the scene. */
 	.speech > :global(*) {
 		pointer-events: auto;
 	}
@@ -342,24 +332,6 @@
 	}
 	/* What has a list stands at the left of a wide window, and the resident is free at the right: `ASIDE` in views.ts. */
 	@media (min-aspect-ratio: 1001/1000) {
-		#songs .speech {
-			/* The name on the greeting stands out above it. */
-			inset: calc(var(--place-top) + 1.2rem) auto 0 clamp(0.75rem, 2vw, 1.5rem);
-			translate: none;
-			display: flex;
-			flex-direction: column;
-			justify-content: flex-end;
-			align-items: center;
-			width: min(36rem, 38vw);
-			/* The script knows only the room of the narrow window. */
-			max-height: none !important;
-			/* The line of the footer is below it. */
-			padding-block-end: 4.15rem;
-			pointer-events: none;
-		}
-		#songs .speech > :global([data-shelf]) {
-			max-height: none;
-		}
 		/* As wide as the words, below whoever says them: `ASIDE` again. */
 		:is(#furniture, #fashion, #photos) .says {
 			width: fit-content;
@@ -476,9 +448,6 @@
 			bottom: 0.75rem;
 			gap: 0.6rem;
 		}
-		.speech:has(> :global([data-shelf]:not([hidden]))) {
-			max-height: calc(100svh - var(--above) - var(--place-top) - 1.1rem);
-		}
 		.says {
 			max-height: 26svh;
 			overflow-y: auto;
@@ -502,15 +471,6 @@
 		.sign b {
 			padding-inline: 0.5rem;
 			font-size: 0.85rem;
-		}
-	}
-	/* The face stays free above a list. */
-	@media (max-aspect-ratio: 1/1) {
-		#songs .speech > :global([data-shelf]) {
-			max-height: 63svh;
-		}
-		#songs .speech:has(:global([data-part='filled']:not([hidden]))) > .hi {
-			display: none;
 		}
 	}
 	/* The names stand side by side also in the longest language. */

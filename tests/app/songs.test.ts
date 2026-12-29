@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { indexOf, problemOfLine } from '../../src/lib/contracts/assets.ts';
 import { isInstrument, isScore, type Score } from '../../src/lib/contracts/songs.ts';
-import type { WebItem } from '../../src/lib/contracts/web.ts';
+import type { Slot, WebItem } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { clockOf, foldInto, lateness, levelAt, levels, limit, songOf, zoneOf } from '../../src/lib/songs/engine.ts';
+import { waysTo, type Way } from '../../src/lib/songs/ways.ts';
 import { clockText } from '../../src/lib/songs/words.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { readForPlayer } from '../../src/lib/server/assets/songs.ts';
@@ -39,36 +40,41 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const m = MESSAGES[locale];
 	const s = m.songs;
 	const path = `/${locale}/items/2`;
-	it('the page of a song has the player, and the price beside it', async () => {
-		const { song, words } = await main(path);
-		const text = words(song!);
-		for (const said of [s.off, s.length('0:07'), s.pace(120, true), s.special, s.invented, s.before, `${s.price}`, s.others, s.season]) expect(text).toContain(said);
-		expect(song!.attributes['data-song']).toBe(`/${locale}/songs/2`);
+	it('the card of a song has one large button, how long it is and its price; what is not sure stands at its end', async () => {
+		const { song, words, text, hear } = await main(path);
+		for (const said of [s.off, `${s.lengthWord} 0:07`, s.pace(120, true)]) expect(words(song!)).toContain(said);
+		for (const said of [s.special, s.invented, s.season, m.method.buy]) expect(text).toContain(said);
+		expect(hear.filter((b) => b.attributes['data-hear'] === `/${locale}/songs/2`)).toHaveLength(1);
 		// Nothing of it is there to be saved.
 		for (const tag of ['audio', 'a']) for (const e of elements(song!, tag)) expect([tag, e.attributes.href?.startsWith('/assets/'), 'download' in e.attributes]).toEqual(['a', false, false]);
 	});
 	it('a song without notes here says so and keeps the rest', async () => {
-		const { song, words } = await main(path, item(() => {}));
+		const { song, words, text, hear } = await main(path, item(() => {}));
 		expect(words(song!)).toContain(s.silent);
-		expect(words(song!)).toContain(s.price);
-		expect(song!.attributes['data-song']).toBeUndefined();
+		expect(text).toContain(m.method.buy);
+		expect(hear).toEqual([]);
 	});
 	it('what is not known is said', async () => {
 		const none = await main(path, item((e) => ((e.acquisition = []), (e.song = { state: 'unknown', value: null, reasons: [] }))));
-		expect(none.words(none.song!)).toContain(s.noWay);
+		expect(none.text).toContain(s.noWay);
 		const free = await main(path, item((e) => (e.acquisition = e.acquisition.filter((a) => a.method !== 'buy'))));
-		expect(free.words(free.song!)).toContain(s.noPrice);
+		expect(free.text).toContain(s.noPrice);
 		const shop = await main(path, item((e) => (e.acquisition = e.acquisition.filter((a) => a.method === 'buy').map((a) => ({ ...a, via: { state: 'not_given' } })))));
-		expect(shop.words(shop.song!)).toContain(s.sellerUnknown);
+		expect(shop.text).toContain(s.sellerUnknown);
 	});
-	it('the same price is told once, with who sells it if that is known', async () => {
-		const costs = [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: [], quantity: { state: 'given', value: 7 } }];
-		const way = (via: object) => ({ method: 'buy', viaKind: 'merchant', via, match: 'not_given', level: null, quantity: { state: 'not_given' }, costs }) as unknown as WebItem['acquisition'][number];
-		const both = await main(path, item((e) => (e.acquisition = [way({ state: 'not_given' }), way({ state: 'resolved', ref: { type: 'character', id: '3' } })])));
-		const text = both.words(both.song!);
-		expect(text.split(s.price)).toHaveLength(2);
-		expect(text).toContain(s.seller);
-		expect(text).not.toContain(s.sellerUnknown);
+	it('the same price without a seller is none of its own where a seller is named with it', () => {
+		const way = (via: object) => ({ method: 'buy', via, level: null, costs: [7] }) as unknown as Way;
+		const sold = way({ state: 'resolved', ref: { type: 'character', id: '3' } });
+		expect(waysTo([way({ state: 'not_given' }), sold]).prices).toEqual([sold]);
+		expect(waysTo([way({ state: 'not_given' })]).prices).toHaveLength(1);
+	});
+	it('beside the card of a song stands the list that the reader came from, with this song chosen', async () => {
+		const list = await main(`/${locale}/items?songs=all`);
+		const href = list.hrefs.find((h) => h?.startsWith(`/${locale}/items/2`))!;
+		expect(href).toContain('from=items%3Fsongs%3Dall');
+		const card = await main(href);
+		expect([card.rows.length, card.hear.length]).toEqual([1, 2]);
+		expect(card.hrefs).toContain(`/${locale}/items?songs=all`);
 	});
 	it('an item that is no song has nothing of it, and an instrument says which part it plays', async () => {
 		const pipe = await main(`/${locale}/items/1`);
@@ -79,8 +85,9 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('the list has each song with its price, and is found from the items and the guide', async () => {
 		const list = await main(`/${locale}/items?songs=all`);
 		expect(list.text).toContain(s.found('1'));
-		expect(list.cards[0]).toContain(`${s.lengthWord} 0:07`);
-		expect(list.cards[0]).toContain(s.price);
+		expect(list.cards.join()).toContain(`${s.lengthWord} 0:07`);
+		// It costs one of several things, which is too much for a few words.
+		expect(list.cards.join()).toContain(s.priceThere);
 		expect(list.hear.map((b) => [b.attributes['data-hear'], 'hidden' in b.attributes])).toEqual([[`/${locale}/songs/2`, true]]);
 		// What works without a script, and what does not.
 		expect(list.text).toContain(s.listOff);
@@ -102,8 +109,12 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a price or a way that is not known is said in the list', async () => {
 		const list = (change: (e: WebItem) => void) => main(`/${locale}/items?songs=all`, item(change));
-		expect((await list((e) => (e.acquisition = []))).text).toContain(s.noWay);
+		expect((await list((e) => (e.acquisition = []))).text).toContain(s.wayUnknown);
 		expect((await list((e) => (e.acquisition = e.acquisition.filter((a) => a.method === 'buy').map((a) => ({ ...a, costs: null }))))).text).toContain(s.priceUnknown);
+		expect((await list((e) => (e.acquisition = e.acquisition.map((a) => ({ ...a, method: 'quest_reward', costs: null }))))).text).toContain(m.method.quest_reward);
+		const plain = (c: Slot) => c.kind === 'target' && !c.conditional && c.target.state === 'resolved';
+		const dear = await list((e) => (e.acquisition = e.acquisition.filter((a) => a.method === 'buy').map((a) => ({ ...a, costs: [{ ...e.acquisition.flatMap((o) => o.costs ?? []).find(plain)!, quantity: { state: 'given', value: 25000 } }] }))));
+		expect(dear.text).toMatch(/25,000/);
 		const silent = await list(() => {});
 		expect(silent.hear).toEqual([]);
 		expect(silent.text).toContain(s.silentShort);

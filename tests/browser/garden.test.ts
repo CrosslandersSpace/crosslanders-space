@@ -75,8 +75,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			const plan = width > height ? 'wide' : 'high';
 			for (const { id } of PLACES.filter(({ id }) => isHosted(id))) {
 				await full.run(`location.hash = '${id}'`);
-				const rows = id === 'items' ? `document.querySelector('#items [data-part="every"] .results')` : `document.querySelector('#${id} [data-shelf] [data-part="rows"]')`;
-				await full.until(`document.querySelector('#${id}').checkVisibility() && (${id !== 'items'} && !${rows} || ${rows}?.childElementCount > 4)`);
+				const rows = id === 'items' ? `document.querySelector('#items [data-part="every"] .results')` : `document.querySelector('#${id} [data-songs] .results')`;
+				await full.until(`document.querySelector('#${id}').checkVisibility() && (${!['items', 'songs'].includes(id)} || ${rows}?.childElementCount > 4)`);
 				const [seen, picture] = await full.run<[number[], number[]]>(`['frame', 'picture'].map((p) => { const { left, top, width, height } = document.querySelector('[data-part="' + p + '"]').getBoundingClientRect(); return [left, top, width, height]; })`);
 				const { x, z } = inGarden(plan, id, LAID[id].host);
 				const { size } = PLANS[plan].places[id];
@@ -90,10 +90,10 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 				const face: Box = { name: 'face', left: up.x - half, right: up.x + half, top: up.y, bottom: down.y };
 				if (face.left < 0 || face.right > width || face.bottom > height) bad.push(`${locale} ${width} ${id}: the face is not in the window`);
 				const answers = `document.querySelector('#${id} [data-screen]')`;
-				for (const state of ['', ...(isTalking(id) ? ['answer'] : []), ...(id === 'items' ? ['card'] : [])]) {
+				for (const state of ['', ...(isTalking(id) ? ['answer'] : []), ...(['items', 'songs'].includes(id) ? ['card'] : [])]) {
 					if (state === 'card') {
 						await full.run(`${rows}.querySelector('a').click()`);
-						await full.until(`document.querySelector('#items [data-pane="facts"]')?.checkVisibility()`);
+						await full.until(`document.querySelector('#${id} [data-pane="facts"]')?.checkVisibility()`);
 					} else if (state) {
 						await full.run(`document.querySelector('#${id} .choices a:not(.go)').click()`);
 						await full.until(`${answers}?.checkVisibility() && document.querySelector('#${id} [data-screen] [data-piece]')`);
@@ -102,11 +102,11 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 					}
 					// The dots of what still loads have no end.
 					await full.run(`Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))`);
-					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .choices a, #${id} .hi, #${id} [data-shelf] > *, #${id} [data-pane], #${id} [data-back], #${id} [data-shelf] button')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
+					const lying = await full.run<Box[]>(`[...document.querySelectorAll('header a, header summary, header button, header input, #${id} .back, #${id} .says, #${id} .asks a, #${id} .bubble, #${id} .choices a, #${id} .hi, #${id} [data-pane], #${id} [data-back]')].filter((e) => e.checkVisibility()).map((e) => { let { left, top, right, bottom } = e.getBoundingClientRect(); for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowY !== 'visible') { const r = p.getBoundingClientRect(); top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom); } return { name: (e.className + ' ' + e.textContent.trim()).slice(0, 30), left, top, right, bottom }; }).filter((b) => b.bottom > b.top)`);
 					for (const other of lying) if (meet(face, other)) bad.push(`${locale} ${width} ${id}${state}: ${other.name} lies on the face, ${Math.round(face.top)} to ${Math.round(face.bottom)} from ${Math.round(other.top)}`);
 					if (state) {
 						await full.run('history.back()');
-						await full.until(state === 'card' ? `!document.querySelector('#items [data-pane="facts"]')` : `!${answers}`);
+						await full.until(state === 'card' ? `!document.querySelector('#${id} [data-pane="facts"]')` : `!${answers}`);
 					}
 				}
 			}

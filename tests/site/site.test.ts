@@ -199,7 +199,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		// What the policy forbids would be missing on the page.
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
 		const parts = [
-			...(/data-waystation=/.test(html) ? ['shelves', 'start'] : []),
+			...(/data-waystation=/.test(html) ? ['home', 'start'] : []),
 			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
