@@ -103,7 +103,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const needed = stop ? neededFor(stop).flatMap((n) => (n.target.state === 'resolved' && n.target.ref.type === 'item' ? [n.target.ref.id] : [])) : [];
 	/** What the screen of a person names: gifts, rewards, goods with what they cost, and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
-	const small = await readSmallPictures(assets, [...new Set([...named, ...needed, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
+	/** The things of the game's sets, and what one gets for them. */
+	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	const small = await readSmallPictures(assets, [...new Set([...named, ...collected, ...needed, ...givenThings, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
 	const givers = Object.values(shownItem?.givers ?? {});
 	const portraits = stop || people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
 	const faces = Object.fromEntries(people ? portraits : [...(stop ? peopleOf(stop) : []), ...givers].flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));

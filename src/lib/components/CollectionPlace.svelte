@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Target, WebCollection } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/**
-	 * What a collection of the game is, and the way back to those that it is in. `within`: those that it stands inside
-	 * on this page, from the outside. What that shows already is not said again.
+	 * The way to the collections that this one is in. `within`: those that it stands inside on this page, from the outside.
+	 * What that shows already is not said again, and what is not known stands at the end of the page.
 	 */
 	let { collection, within = [], page }: { collection: WebCollection; within?: WebCollection[]; page: PageContext } = $props();
 	const m = $derived(page.m.collection);
@@ -15,16 +16,11 @@
 	const above = $derived([
 		{ title: m.group, targets: collection.groups },
 		{ title: m.category, targets: collection.categories }
-	].filter(({ targets }) => targets && !isAround(targets)));
+	].flatMap(({ title, targets }) => (targets && !isAround(targets) ? [{ title, targets }] : [])));
+	const name = $derived(page.nameOf(collection) ?? page.m.unknown);
 </script>
 
-<!-- What it stands in has said the kind of its contents. -->
-{#if within.length === 0}<p>{page.m.questKind}: {m.kind[collection.kind]}</p>{/if}
 {#each above as { title, targets } (title)}
-	{#if targets}
-		<p>
-			{title}:
-			{#each targets as target, i (i)}{i > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{:else}<span class="unknown">{page.m.gap.unknown}</span>{/each}
-		</p>
-	{/if}
+	{#if targets.length === 0}<Aside words="{title}: {page.m.gap.unknown}" about={name} />
+	{:else}<p>{title}: {#each targets as target, i (i)}{i > 0 ? page.m.search.between : ''}<TargetLink {target} {page} />{/each}</p>{/if}
 {/each}

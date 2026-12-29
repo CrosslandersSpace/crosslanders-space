@@ -237,7 +237,6 @@ const en = {
 	collections: 'Collections in the game',
 	/** Words of this site: the export has only codes. */
 	collection: {
-		kind: { set: 'Set', group: 'Group of sets', category: 'Category of groups' },
 		group: 'Group',
 		category: 'Category',
 		grant: 'When the rewards here are given is not confirmed.'
@@ -634,7 +633,6 @@ const ja: Messages = {
 		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
 	collection: {
-		kind: { set: 'セット', group: 'セットをまとめたグループ', category: 'グループをまとめたカテゴリ' },
 		group: 'グループ',
 		category: 'カテゴリ',
 		grant: 'ここに示す報酬を受け取れる条件は未確認です。'

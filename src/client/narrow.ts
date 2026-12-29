@@ -22,6 +22,8 @@ const remember = (words: string) => {
 		// Then the choice is good for this page only.
 	}
 };
+/** The next list of items opens with it: `axis:answer`. */
+export const leadTo = (wish: string) => remember(wish);
 /** Which page of the list is open, for this entry of the history. */
 type Opened = { narrow?: { choice: string; page: number } } | null;
 
@@ -112,6 +114,11 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 	}
 	form.addEventListener('submit', (event) => event.preventDefault());
 	form.addEventListener('change', () => void apply(1));
+	find(root, 'narrow-off').addEventListener('click', () => {
+		for (const field of fields) field.value = '';
+		void apply(1);
+		document.querySelector<HTMLElement>('[popovertarget="narrow"]')?.focus();
+	});
 	onShow(() => draw(null), root);
 
 	const kept = new Map(remembered().split(' ').map((w) => w.split(':') as [string, string]));

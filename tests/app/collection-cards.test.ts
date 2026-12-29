@@ -12,6 +12,8 @@ const to = (id: string): Target => ({ state: 'resolved', ref: { type: 'collectio
 const lamp: Target = { state: 'resolved', ref: { type: 'item', id: '109' } };
 const list = '/en/items/collection';
 const lines = (root: Element) => elements(root, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
+/** What stands in the one place for what is not known. */
+const aboutOf = (page: Element) => elements(page, 'details').filter((d) => 'data-about' in d.attributes).flatMap(lines);
 const headings = (root: Element, name: string) => elements(root, name).map((h) => textOf(h).replace(/\s+/g, ' ').trim());
 
 describe('I03V the collections of the game', () => {
@@ -25,26 +27,28 @@ describe('I03V the collections of the game', () => {
 		// The second is not named by the group, but says that it belongs there.
 		expect(headings(warm!, 'h3')).toEqual(['Clays', 'Benches']);
 		expect(hrefs(warm!)).toEqual(['/en/items/102', '/en/items/103', '/en/items/108', '/en/items/104', '/en/items/108']);
+		// Each thing that can be noted has its stamp and the place of its other marks.
+		const [stamps, marks] = [elements(warm!, 'button').filter((b) => 'data-stamp' in b.attributes), elements(warm!, 'span').flatMap((s) => s.attributes['data-record'] ?? [])];
+		expect(marks).toEqual(['item:102', 'item:103', 'item:104']);
+		expect(stamps).toHaveLength(marks.length);
 		expect(textOf(warm!)).toContain(m.gap.unresolved);
 	});
-	it('says of each what kind it is, and says again nothing that its place shows', async () => {
+	it('says again nothing that its place shows, and what is not known at the end', async () => {
 		const page = await openMain(list, reading);
 		const card = cards(page, 'h2').get('Shore finds')!;
-		expect(lines(card)[0]).toBe(`${m.questKind}: ${m.collection.kind.category}`);
-		expect(headings(card, 'h3')[0]).toBe(`${m.contents} (${m.collection.kind.group})`);
-		expect(lines(card).filter((l) => l === `${m.contents}: ${m.collection.kind.set}`)).toHaveLength(2);
 		expect(lines(card).filter((l) => /^(Group|Category):/.test(l))).toEqual([]);
 		const alone = cards(page, 'h2').get('Spades')!;
-		expect(lines(alone)).toEqual(expect.arrayContaining([`${m.questKind}: ${m.collection.kind.set}`, `${m.collection.group}: ${m.gap.unknown}`, `${m.collection.category}: Shore finds`]));
+		expect(lines(alone)).toContain(`${m.collection.category}: Shore finds`);
+		expect(lines(alone).join()).not.toContain(m.gap.unknown);
+		expect(aboutOf(page)).toEqual(expect.arrayContaining(['Spades', `${m.collection.group}: ${m.gap.unknown}`]));
 		expect(hrefs(alone)).toContain(`${list}#collection-900`);
 		// In a second category that it does not stand in, it says so.
 		const two = structuredClone(reading);
 		(two.entities.find((e) => e.id === '920') as WebCollection).categories!.push({ state: 'unresolved' });
 		expect(lines(await openMain(list, two)).filter((l) => l.startsWith(`${m.collection.category}:`))).toHaveLength(2);
 	});
-	it('says once for a card that the condition of its rewards is not confirmed', async () => {
-		const card = cards(await openMain(list, reading), 'h2').get('Shore finds')!;
-		expect(lines(card).filter((l) => l === m.collection.grant)).toHaveLength(1);
+	it('says once for the page that the condition of the rewards is not confirmed', async () => {
+		expect(aboutOf(await openMain(list, reading)).filter((l) => l === m.collection.grant)).toHaveLength(1);
 		const without = structuredClone(reading);
 		for (const e of without.entities) if (e.type === 'collection') e.rewards = null;
 		expect(lines(await openMain(list, without))).not.toContain(m.collection.grant);
