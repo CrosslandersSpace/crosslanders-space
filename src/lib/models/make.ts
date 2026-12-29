@@ -69,7 +69,7 @@ export const pose = (joints: { up: number; turn?: number }[]): Uint8Array<ArrayB
 	);
 
 /** `colour`: the column of the strip of its material. */
-export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number };
+export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number; /** Of its six sides only this one, as the parts of a wall are. */ only?: 'front' | 'back' };
 /** A GLB of blocks. Each material has a strip of colours of its own. */
 export function model(blocks: Block[], strips: Uint8Array[], width = 16): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
 	const views: Uint8Array[] = [];
@@ -82,9 +82,10 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16): { byte
 		const places: [number, number][] = [];
 		const order: number[] = [];
 		const joints: number[] = [];
-		for (const { least, most, colour, joint } of blocks.filter((b) => b.material === material))
+		for (const { least, most, colour, joint, only } of blocks.filter((b) => b.material === material))
 			for (const axis of [0, 1, 2])
 				for (const side of [least, most]) {
+					if (only && (axis !== 2 || side !== (only === 'front' ? most : least))) continue;
 					const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
 					const first = points.length;
 					for (const [a, b] of [[least, least], [most, least], [most, most], [least, most]] as const) {

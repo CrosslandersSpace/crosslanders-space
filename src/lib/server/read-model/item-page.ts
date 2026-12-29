@@ -5,10 +5,11 @@ import type { AssetIndex } from '../../contracts/assets.ts';
 import type { ItemKind, LabelRef } from '../../contracts/web.ts';
 import { readBack } from '../../back.ts';
 import { viewById } from '../../contracts/views.ts';
-import { MAX_RESULTS, notStatedKind, readConditions, readPlace, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
+import { MAX_RESULTS, notStatedKind, readConditions, readPlace, readSongsPlace, readText, type Conditions, type Place, type ReadConditions } from '../../search-address.ts';
 import type { DyeColours } from '../assets/dye-colours.ts';
 import { textsOf } from './read.ts';
 import { picturedFirst } from './pictured.ts';
+import { readSongs, type SongsContent } from './songs.ts';
 import { readResults, RESULTS_PER_PAGE, type ResultPage } from './search-results.ts';
 import type { Category, KindCount } from './search.ts';
 import type { PageSource } from './source.ts';
@@ -115,11 +116,12 @@ export async function readItems(
 	};
 }
 
-/** The list beside an item: the leaf that its address names (`from`), and otherwise that of its kind on which it stands. */
-export async function readBeside(source: PageSource, id: string, kind: ItemKind | null | undefined, params: URLSearchParams, locale: Locale, pictures: AssetIndex['pictures'] | null = null, coloursOf?: ColoursOf): Promise<SearchContent> {
+/** The list beside an item: the leaf that its address names (`from`), also that of the songs, and otherwise that of its kind on which it stands. */
+export async function readBeside(source: PageSource, id: string, kind: ItemKind | null | undefined, params: URLSearchParams, locale: Locale, pictures: AssetIndex['pictures'] | null = null, coloursOf?: ColoursOf): Promise<SearchContent | SongsContent> {
 	const from = readBack(params);
 	const isNamed = from?.path === viewById('I01V').path;
 	const asked = new URLSearchParams(isNamed ? from.query : kind ? { kind } : {});
+	if (isNamed && readSongsPlace(asked)) return readSongs(source, readText(asked).text, locale);
 	const conditions = readConditions(asked);
 	const leaf = async (): Promise<Place> => {
 		const { query } = await itemQuery(source, conditions);

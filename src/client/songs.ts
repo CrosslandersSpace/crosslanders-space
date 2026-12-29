@@ -1,11 +1,4 @@
-import { songList } from './song-list.ts';
+import { listenToSongs } from './one-song.ts';
 
-/** The page of all songs. What is typed stays in its address. */
-const list = document.querySelector<HTMLElement>('[data-songs]')!;
-songList(list, (text) => {
-	const address = new URL(location.href);
-	if (text === '') address.searchParams.delete('q');
-	else address.searchParams.set('q', text);
-	history.replaceState(history.state, '', address);
-});
-list.querySelector<HTMLElement>('[data-part="off"]')!.hidden = true;
+/** The songs of a screen, in its list or on the card of one. The player, the notes and the sounds come only when somebody asks. */
+listenToSongs();

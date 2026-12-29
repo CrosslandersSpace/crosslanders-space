@@ -51,6 +51,10 @@
 		background: color-mix(in srgb, var(--ink) 40%, transparent);
 		backdrop-filter: blur(6px);
 	}
+	/* A blur over the living scene is made anew with each of its frames. */
+	:global([data-waystation]) .menu::before {
+		backdrop-filter: none;
+	}
 	.back {
 		display: inline-flex;
 		align-items: center;

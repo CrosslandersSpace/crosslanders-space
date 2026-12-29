@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
-import { openModel, openMoves } from '../fixtures/drawn.ts';
+import { openItem, openModel, openMoves } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -31,6 +31,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await tab.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 		await tab.open(site.origin + path);
+		if (path.endsWith('#items')) await openItem(tab, '/ja/items/2');
 		await openModel(tab);
 		return tab;
 	};
@@ -48,7 +49,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		}).map((b) => b.outerHTML)`);
 	const names = (tab: Tab) => tab.run<string[]>(`[...${part('views')}.children].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.dataset.part)`);
 
-	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja?item=2#items']] as const)
+	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja#items']] as const)
 		for (const size of [[1366, 650], [390, 760]] as const)
 			it(`has the choices first and in sight ${where} at ${size.join(' x ')}`, { timeout: PATIENCE }, async () => {
 				const tab = await visit(path, size);
@@ -75,7 +76,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 				await tab.close();
 			});
 
-	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja?item=2#items']] as const)
+	for (const [where, path] of [['on the page of an item', '/ja/items/2'], ['on the card in the scene', '/ja#items']] as const)
 		for (const size of [[1366, 650], [390, 760]] as const)
 			it(`leaves each button where it is while another one works ${where} at ${size.join(' x ')}: a second press must not go past it`, { timeout: PATIENCE }, async () => {
 				const tab = await visit(path, size);
@@ -135,10 +136,11 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 	});
 
 	it('says how to turn behind the question mark, and Escape closes only that', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/ja?item=2#items', [390, 760]);
+		const tab = await visit('/ja#items', [390, 760]);
 		const hint = `document.getElementById('model-how')`;
 		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
 		expect(await tab.run(`${hint}.checkVisibility()`)).toBe(false);
+		await openMoves(tab);
 		await press(tab, `${PLACE}.querySelector('.about')`);
 		expect(await tab.run(`[${hint}.checkVisibility(), ${hint}.textContent]`)).toEqual([true, m.how]);
 		// All that is said about the view is there, and nowhere else.

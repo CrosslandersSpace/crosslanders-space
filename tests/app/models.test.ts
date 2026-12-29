@@ -7,6 +7,7 @@ import { assetPath, indexOf, NO_ASSETS, problemOfLine, readPlace, type AssetLine
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
 import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
@@ -216,6 +217,27 @@ describe('something that is worn', () => {
 		expect(START_BELOW.lift).toBeLessThan(0);
 		// Free to turn: from there up to the usual height and over it.
 		expect(turned({ things: [], ...START_BELOW }, { lift: 60 }).lift).toBe(START_BELOW.lift + 60);
+	});
+	it('is seen at first from the side that takes the dye', () => {
+		/** Upright squares, each seen from the front or from behind. `at`: how far to the front it stands. */
+		const wall = (...sides: { size: number; back?: boolean; dyed?: boolean; at?: number }[]) =>
+			sides.flatMap(({ size, back = false, dyed = false, at = 0 }) => {
+				const [a, b, c, d] = [[0, 0, at], [size, 0, at], [size, size, at], [0, size, at]] as [Face[0], Face[0], Face[0], Face[0]];
+				return ([[a, b, c], [a, c, d]] as Face[]).map((face) => ({ face: back ? ([face[0], face[2], face[1]] as const) : face, dyed }));
+			});
+		expect(dyedSide(wall({ size: 2 }, { size: 2, back: true, dyed: true }), START)).toBe(180);
+		expect(dyedSide(wall({ size: 2, dyed: true }, { size: 2, back: true }), START)).toBe(0);
+		expect(dyedSide(wall({ size: 2, dyed: true }, { size: 2, back: true, dyed: true }), START)).toBe(0);
+		expect(dyedSide(wall({ size: 2 }, { size: 2, back: true }), START)).toBe(0);
+		expect(dyedSide([], START)).toBe(0);
+		// What is hidden does not count: here the dye lies under the front.
+		const covered = wall({ size: 2, at: 0.1 }, { size: 2, dyed: true }, { size: 2, back: true, dyed: true });
+		expect(dyedShare(covered, { turn: 0, lift: 0 })).toBe(0);
+		expect(dyedSide(covered, START)).toBe(180);
+		// A frame keeps its picture in front, though all of its back takes the dye.
+		const frame = wall({ size: 2, dyed: true }, { size: 1.5, at: 0.01 }, { size: 2, back: true, dyed: true });
+		expect(dyedShare(frame, { turn: 0, lift: 0 })).toBeCloseTo(1 - (1.5 / 2) ** 2, 1);
+		expect(dyedSide(frame, START)).toBe(0);
 	});
 	it('has other hair under a hat', async () => {
 		const shown = (await shownOf(lines.map((l) => (l.about.id === '2' ? { ...l, covers: ['hair'], with_hat: { file: HAT_HAIR, bytes: 5, triangles: 3, dye: [], skin: null } } : l))))!;

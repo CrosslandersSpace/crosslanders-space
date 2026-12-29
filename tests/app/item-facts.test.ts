@@ -149,6 +149,23 @@ it('has what a material is for before its other facts, and what furniture is for
 	expect((await order(true)).slice(0, 2)).toEqual(['use-craft', 'system-resource']);
 	expect((await order(false)).slice(0, 2)).toEqual(['system-placement', 'use-craft']);
 });
+it('says of a dye for a surface which one that is, and its own tags only in the tab', async () => {
+	const named = sample.entities.flatMap((e) => (e.type === 'item' && e.id === '2' ? e.classification.map((c) => c.label) : []));
+	const see = async (surface: boolean) => {
+		const { facts } = await open('items/2', 'en', withItem('2', (i) => {
+			i.kind = 'dye';
+			i.uses = [];
+			i.systems = {
+				dye: [{ settings: 1, first: null, dyeing: { state: 'confirmed_source', reasons: [], value: { accepts: [], accent: [], parts: [], dye: named } } }],
+				...(surface && { placement: { state: 'confirmed_source', reasons: [], value: [{ tags: [], surface: 'wall', surfaceState: 'read_in_client', surfaceByTag: [], settings: 1 }] } })
+			};
+		}));
+		expect(factOf(facts, 'system-dye')!.short.length).toBeGreaterThan(0);
+		return firstFacts(facts, 'dye', MESSAGES.en).filter((l) => l.key === 'place').flatMap((l) => l.pieces);
+	};
+	expect(await see(true)).toEqual([{ kind: 'surface', surface: 'wall' }]);
+	expect(await see(false)).toEqual([]);
+});
 it('gives a field that it does not know a fact of its own', async () => {
 	const { item, page } = await open('items/2', 'en');
 	const facts = itemFacts({ ...item, somethingNew: [1] } as Shown, page);

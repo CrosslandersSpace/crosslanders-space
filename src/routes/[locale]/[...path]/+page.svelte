@@ -15,7 +15,6 @@
 	import ListFilter from '../../../lib/components/ListFilter.svelte';
 	import FashionPlace from '../../../lib/components/FashionPlace.svelte';
 	import OutfitView from '../../../lib/components/OutfitView.svelte';
-	import SongList from '../../../lib/components/SongList.svelte';
 	import MoodBoard from '../../../lib/components/MoodBoard.svelte';
 	import OpeningsList from '../../../lib/components/OpeningsList.svelte';
 	import PageLinks from '../../../lib/components/PageLinks.svelte';
@@ -96,7 +95,7 @@
 	const keep = $derived(from ? `&${new URLSearchParams({ from: from.path + from.query })}` : '');
 	/** The screen of the items: the list alone, or an item beside it. */
 	const items = $derived(
-		content.kind === 'search' ? { list: content, itemPage: page }
+		content.kind === 'search' || content.kind === 'songs' ? { list: content, itemPage: page }
 		: content.kind === 'entity' && content.entity.type === 'item' && data.beside ? { list: data.beside, content: { ...content, entity: content.entity }, itemPage: page }
 		: null
 	);
@@ -157,6 +156,8 @@
 			faces={data.faces}
 			model={data.model}
 			hearable={data.hearable}
+			allHearable={data.allHearable}
+			songsSample={data.assetsSample}
 			dialogues={data.dialogues}
 			sample={!data.release}
 			{here}
@@ -209,8 +210,6 @@
 			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
 			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
 			{#if content.entity.type !== 'character'}{@render levels()}{/if}
-		{:else if content.kind === 'songs'}
-			<SongList {content} hearable={data.allHearable} sample={data.assetsSample} {here} {page} />
 		{:else if content.kind === 'quests'}
 			<QuestList {content} {here} {page} />
 			<RelatedPages view={data.view} {page} />
@@ -243,7 +242,7 @@
 				{@render left()}
 			{:else if content.kind === 'errands'}
 				<Errands lists={content.lists} {page} />
-			{:else if content.kind !== 'search'}
+			{:else if content.kind !== 'search' && content.kind !== 'songs'}
 				{#if content.currencies.length > 0}
 					<Currencies lists={content.currencies} selected={content.selected} {here} keep={filter ? filterQuery(null, { text: filter.text, way: filter.way, marks: [] }).replace('?', '&') : ''} {page} />
 				{/if}
@@ -255,7 +254,7 @@
 					<RecordCard {record} {page} />
 				{/each}
 			{/if}
-			<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />
+			{#if content.kind !== 'songs'}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/if}
 			<RelatedPages view={data.view} {page} />
 		{/if}
 	{/if}

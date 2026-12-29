@@ -33,6 +33,13 @@ export const brightest = ({ width, height, points }: Picture, [fromX, toX]: read
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** From the tiles in the scene of the front page. */
+export const openItem = async (tab: Tab, address: string) => {
+	const tile = `document.querySelector('#items [data-pane="list"] a[href^="${address}?"]')`;
+	await tab.until(`Boolean(${tile})`);
+	await tab.run(`${tile}.click()`);
+	await tab.until(`location.pathname === '${address}' && Boolean(document.querySelector('#items [data-pane="facts"]')?.checkVisibility())`);
+};
 /** A machine with a graphics card, or without one, whatever this one has. */
 export const card = (there: boolean) => `(() => {
 	const real = HTMLCanvasElement.prototype.getContext;

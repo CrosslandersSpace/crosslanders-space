@@ -146,6 +146,8 @@ const en = {
 		dye: 'Dyeing',
 		dyeStated: 'Has a place for a dye in the game files',
 		order: 'Order',
+		/** Of the usual order, while no name, shop or colour is asked for. */
+		picturedFirst: 'With a picture first, by kind',
 		orders: { usual: 'Best match, or by number', name: 'By name', price: 'Cheapest first', 'price-down': 'Most expensive first', rarity: 'Rarest first', colour: 'By color' },
 		shop: 'Sold by',
 		colour: 'Color',
@@ -552,6 +554,7 @@ const ja: Messages = {
 		dye: '染色',
 		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
 		order: '並び順',
+		picturedFirst: '画像のあるものから種類順',
 		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順', price: '安い順', 'price-down': '高い順', rarity: 'レア度の高い順', colour: '色順' },
 		shop: '売っている人',
 		colour: '色',
