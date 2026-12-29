@@ -158,6 +158,7 @@
 			small={data.small}
 			faces={data.faces}
 			model={data.model}
+			shownOn={data.shownOn?.name ?? null}
 			hearable={data.hearable}
 			allHearable={data.allHearable}
 			songsSample={data.assetsSample}

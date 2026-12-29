@@ -10,7 +10,7 @@ import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look 
 import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
-import { readLooks, readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
+import { nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, readShown, readWardrobe } from '../../src/lib/server/assets/shown.ts';
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
@@ -147,6 +147,23 @@ describe('what the viewer gets', () => {
 		expect(shown.models).toHaveLength(1);
 		expect(shown.models[0]!.places.map((p) => [p.place, p.dyes])).toEqual([['item', ['1']], ['accent', ['1']]]);
 		expect(shown.dyes['1']!.name).not.toMatch(/^#/);
+	});
+	it('of a dye is the first thing of a list that takes it, coloured with it, and with nothing to choose', async () => {
+		await sampleReader.read(async (source) => {
+			const shown = (await readShown(source, sampleAssets, '1', 'en', ['404', '2']))!;
+			const [thing, dye] = [(await readShown(source, sampleAssets, '2', 'en'))!, await nameOfThing(source, '1', 'en')];
+			expect([shown.id, shown.name, shown.dyed, Object.keys(shown.dyes)]).toEqual(['2', `${thing.name} (${dye})`, { item: '1' }, ['1']]);
+			expect(shown.models.map((m) => m.places.map((p) => [p.place, p.dyes]))).toEqual([[['item', []], ['accent', []]]]);
+			// So the viewer colours it from the start.
+			const [file] = filesOf({ things: [{ id: '2', model: 0, dyes: shown.dyed! }], ...START }, () => shown, null);
+			expect(file!.colours.get(0)).toEqual({ path: shown.dyes['1']!.path, pattern: false });
+			expect(await readDyeSample(source, sampleAssets, '1', ['404'])).toBeNull();
+			expect(await readDyeSample(source, sampleAssets, '2', ['2'])).toBeNull();
+			// Two strips, and nothing says which one is meant.
+			const index = await sampleAssets.index();
+			const twice = { ...sampleAssets, index: async () => ({ ...index, dyes: [...index.dyes, ...index.dyes] }) } as AssetSource;
+			expect(await readDyeSample(source, twice, '1', ['2'])).toBeNull();
+		});
 	});
 	it('is nothing without a model, or without files', async () => {
 		expect(await sampleReader.read((source) => readShown(source, sampleAssets, '1', 'ja'))).toBeNull();
