@@ -89,6 +89,8 @@
 	form {
 		flex: none;
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
 		gap: 0.5rem;
 		width: min(26rem, 100%);
 	}
@@ -103,7 +105,7 @@
 		box-shadow: 0 0.2rem 0 var(--shadow);
 	}
 	input {
-		flex: 1;
+		flex: 1 1 8rem;
 		min-width: 0;
 		padding: 0 1.1rem;
 	}
