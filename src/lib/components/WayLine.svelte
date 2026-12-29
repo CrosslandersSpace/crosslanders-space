@@ -1,0 +1,95 @@
+<script lang="ts">
+	import type { ItemKind, Slot, Target } from '../contracts/web.ts';
+	import { quantityText } from '../display.ts';
+	import { giverOf } from '../givers.ts';
+	import { holdersOf, pieceText, type Piece } from '../item-facts.ts';
+	import type { PageContext } from '../page-context.ts';
+	import type { Picture } from '../server/assets/shown.ts';
+	import Digits from './Digits.svelte';
+	import Giver from './Giver.svelte';
+	import GroupOf from './GroupOf.svelte';
+	import ItemIcon from './ItemIcon.svelte';
+	import Mention from './Mention.svelte';
+	import Pieces from './Pieces.svelte';
+	import TargetLink from './TargetLink.svelte';
+
+	/** One way on a small card, in one line: from whom or where, what one gives, at the end what one gets, and how many more there are. `own`: the sign of the thing itself. */
+	let { pieces, small, more, own, page }: { pieces: Piece[]; small: Record<string, Picture>; more: string; own: { picture: Picture | null; kind: ItemKind }; page: PageContext } = $props();
+	const m = $derived(page.m);
+	// Pages are made once, on the server. Whom a way comes from is found while the part is made.
+	// svelte-ignore state_referenced_locally
+	const offers = pieces.flatMap((p) => (p.kind === 'offer' ? [{ ...p.offer, from: giverOf(p.offer.via), holders: holdersOf(p.offer) }] : []));
+	const rest = $derived(pieces.find((p) => p.kind === 'more'));
+	const pictureOf = (target: Target) => (target.state === 'resolved' && target.ref.type === 'item' ? small[target.ref.id] : undefined);
+	const amountOf = ({ quantity }: Slot) => (quantity.state === 'given' ? String(quantity.value) : '');
+</script>
+
+{#if offers.length === 0}<Pieces {pieces} {small} {more} {page} />{/if}
+{#each offers as o, i (i)}
+	{#if i > 0}<span class="sign">{m.screen.or}</span>{/if}
+	{#if o.holders[0]}<span class="what">{m.item.holder[o.holders[0].kind]}: <TargetLink target={o.holders[0].target} {page} />{o.holders.length > 1 && !rest ? ` ${m.screen.andOthers}` : ''}</span>{/if}
+	{#if o.from}<Giver who={o.from.who} face={o.from.face} sells={o.from.sells} {page} />{/if}
+	<!-- The recipe has the name of the thing itself: what it takes says more. -->
+	{#if o.via.state === 'resolved' && !o.from?.sells && !(o.via.ref.type === 'recipe' && o.costs?.length)}<span class="what"><TargetLink target={o.via} {page} /></span>{/if}
+	{#if o.gives}<span>{m.item.forRecipe}:</span>{/if}
+	{#if o.level !== null}<span>{m.level} {o.level}</span>{/if}
+	{#each o.costs ?? [] as s, j (j)}<span class="cost">{#if j > 0}<span class="sign">+</span>{/if}{#if s.kind === 'target'}<Mention target={s.target} picture={pictureOf(s.target)} amount={amountOf(s)} {page} />{:else}<GroupOf slot={s} {small} amount={amountOf(s)} {page} />{/if}</span>{/each}
+	{#if o.quantity.state === 'given' && o.quantity.value !== 1}
+		{#if o.costs?.length}
+			<span class="gets"><span aria-hidden="true">→</span>{#if own.picture}<img src={own.picture.path} width={own.picture.width} height={own.picture.height} alt="" />{:else}<span class="icon"><ItemIcon kind={own.kind} /></span>{/if}<span class="raw">{m.item.gets(String(o.quantity.value))}</span><b aria-hidden="true"><Digits text={String(o.quantity.value)} {page} /></b></span>
+		{:else}<b class="gets"><Digits text={quantityText(o.quantity, m)} {page} /></b>{/if}
+	{/if}
+{/each}
+{#if offers.length > 0 && rest?.kind === 'more'}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a page of this site -->
+	<a class="more" href={more} aria-label={pieceText(rest, page)} title={pieceText(rest, page)}>+{rest.count}</a>
+{/if}
+
+<style>
+	.what {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.what :global(a) {
+		display: inline;
+		line-height: 2.75rem;
+	}
+	.cost,
+	.gets {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		white-space: nowrap;
+	}
+	.gets {
+		margin-inline-start: auto;
+	}
+	.gets img {
+		width: 1.6rem;
+		height: 1.6rem;
+		object-fit: contain;
+	}
+	.icon :global(svg) {
+		display: block;
+		width: 1.4rem;
+		height: 1.4rem;
+		fill: var(--ink);
+	}
+	.more {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		font-weight: 700;
+	}
+	.gets + .more {
+		margin-inline-start: 0;
+	}
+	.more {
+		margin-inline-start: auto;
+	}
+</style>

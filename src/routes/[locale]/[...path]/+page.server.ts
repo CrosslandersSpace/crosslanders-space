@@ -17,6 +17,7 @@ import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuestMap, readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/read.ts';
 import { readSongs } from '../../../lib/server/read-model/songs.ts';
+import { dyeColours } from '../../../lib/server/assets/dye-colours.ts';
 import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import { neededFor, peopleOf } from '../../../lib/path-needs.ts';
@@ -49,7 +50,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
-				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place, pictured), sections: [] }
+				? { content: songs ? await readSongs(source, readText(url.searchParams).text, locale) : await readItems(source, readConditions(url.searchParams), locale, place, pictured, () => dyeColours(assets)), sections: [] }
 				: view.id === 'G01'
 					? { content: await readGuide(articles, source, guide ?? null, locale, step?.after, step), sections: [] }
 				: view.id === 'G14'
@@ -71,7 +72,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const asked = entityId ?? map?.quest ?? null;
 		const notShown = !content && asked !== null && (await isNotShown(source, view.id, asked));
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
-		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured) : null;
+		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
 		return { release: source.release, owner, content, sections, themes, dialogues: await dialoguesFor(source, content), notShown, beside };
 	});
 	if (entityId !== null && owner !== view.id)
@@ -92,7 +93,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const stops = path ? stopsOf(path) : [];
 	const stop = content.kind === 'guide' && (content.at.show === 'next' || content.at.after !== null) ? stops[stopAfter(stops, content.at.after)]?.step : null;
 	const needed = stop ? neededFor(stop).flatMap((n) => (n.target.state === 'resolved' && n.target.ref.type === 'item' ? [n.target.ref.id] : [])) : [];
-	const small = await readSmallPictures(assets, [...named, ...needed]);
+	const small = await readSmallPictures(assets, [...named, ...needed, ...Object.values(list?.tiles ?? {}).flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])]);
 	const givers = Object.values(shownItem?.givers ?? {});
 	const portraits = stop || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();
 	const faces = Object.fromEntries([...(stop ? peopleOf(stop) : []), ...givers].flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));

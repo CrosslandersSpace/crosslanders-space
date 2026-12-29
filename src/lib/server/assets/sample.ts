@@ -118,7 +118,10 @@ async function make() {
 		const { bytes, ...measures } = model(blocks, [strip([[200, 190, 180]])], 1);
 		lines.push({ about: { type: 'avatar', id: part }, use: 'model', ...(await keep(bytes, 'model/gltf-binary')), ...measures, dye: [], skin: 0, skeleton: poses[0]!.file, covers: [part], differs: [] });
 	}
-	return { index: indexOf(lines, (ref) => labelsOfDye(sample.entities, ref)).index, files };
+	const { index } = indexOf(lines, (ref) => labelsOfDye(sample.entities, ref));
+	// The first of the strip above.
+	for (const dye of index.dyes) dye.colour = '#274879';
+	return { index, files };
 }
 let made: ReturnType<typeof make> | undefined;
 

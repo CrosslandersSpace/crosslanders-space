@@ -6,6 +6,7 @@ import { pageContext } from '../page-context.ts';
 import { categoryWords, sameNameWords } from '../same-name.ts';
 import type { ReadConditions } from '../search-address.ts';
 import type { AssetIndex } from '../contracts/assets.ts';
+import type { DyeColours } from './assets/dye-colours.ts';
 import { pictureOf } from './assets/shown.ts';
 import { itemQuery, orderFor } from './read-model/item-page.ts';
 import { textsOf } from './read-model/read.ts';
@@ -17,8 +18,8 @@ const ALL = 1_000_000;
 
 /** What the pages of the search say, all at once: it is the same search and the same words, only not cut into pages.
  * It is the largest answer of the site, so everything is read for all of them at once. */
-export async function readFound(source: PageSource, conditions: ReadConditions, locale: Locale, pictures: AssetIndex['pictures'] | null = null): Promise<FoundIndex> {
-	const { query } = await itemQuery(source, conditions);
+export async function readFound(source: PageSource, conditions: ReadConditions, locale: Locale, pictures: AssetIndex['pictures'] | null = null, coloursOf?: () => Promise<DyeColours>): Promise<FoundIndex> {
+	const { query } = await itemQuery(source, conditions, coloursOf);
 	const { results } = (await readResults(source, query, locale, { page: 1, release: null }, ALL, orderFor(source, query, locale, pictures)))!;
 	// The page asks for the names of its 50 results. For thousands that would be most of the work.
 	const names = results.length > 0 ? await source.allNames('item', locale) : [];

@@ -9,7 +9,7 @@ import type { PageSource } from './source.ts';
  * Items, for a reader who has not typed a name: first what has a picture, then the rest; both by the order of
  * ITEM_KINDS, and within a kind as the search has them. What has no kind is last of each. Asks only for the kinds that the leaf needs.
  */
-export const picturedFirst = (source: PageSource, query: Omit<NameQuery, 'locale' | 'offset' | 'limit'>, locale: Locale, pictures: AssetIndex['pictures']) => async (offset: number, limit: number): Promise<Found> => {
+export const picturedFirst = (source: PageSource, query: Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'order' | 'only'>, locale: Locale, pictures: AssetIndex['pictures']) => async (offset: number, limit: number): Promise<Found> => {
 	const ask = async (kind?: ItemKind) => (await source.search.find({ ...query, ...(kind && { kind }), locale, offset: 0, limit: MAX_RESULTS, bare: kind !== undefined })).hits;
 	/** With what tells two of the same name apart. The others only say the order. */
 	const all = await ask();

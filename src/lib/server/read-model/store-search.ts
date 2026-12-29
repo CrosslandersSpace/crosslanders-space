@@ -8,6 +8,7 @@ import { CANDIDATES, LARGE_KANA, nearest, nearRule, SMALL_KANA, type Candidate }
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
 import type { OutlineRow } from './outline.ts';
+import type { TileRows } from './tiles.ts';
 import type { CollectionOutline, QuestOutline } from './source.ts';
 import { BETWEEN_WORDS, BY_NUMBER, categoriesOf, countKinds, PLACES, type NameHit, type NameSearch, type KindCount, type UsedCategory, type Category } from './search.ts';
 
@@ -25,7 +26,7 @@ export type Ask = <Row extends { release: string | null }>(sql: string, paramete
 export type CategoryCache = {
 	current?: { release: string; mark: string; categories: Category[]; kinds: KindCount[]; sides: Surface[]; dyes: boolean; options: Map<string, { kind: string; label: number }[]> };
 	/** What the lists can be narrowed by. */
-	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[]; openings?: OpeningRecords; songs?: SongRecord[] };
+	outlines?: { mark: string; lists: Partial<Record<FilteredList, OutlineRow[]>>; quests?: QuestOutline; collections?: CollectionOutline[]; openings?: OpeningRecords; songs?: SongRecord[]; tiles?: TileRows };
 };
 
 /*
@@ -37,7 +38,7 @@ const PUBLISHED = 'published as materialized (select game.visible_release() as i
 const OF_RELEASE = 'release_id = (select id from published)';
 
 /** SQL: `takesDye` of search.ts. */
-const TAKES_DYE = `jsonb_path_exists(e.payload, '$.systems.dye[*].dyeing.value ? (exists(@.accepts[*]) || exists(@.accent[*]) || exists(@.parts[*].accepts[*]))')`;
+export const TAKES_DYE = `jsonb_path_exists(e.payload, '$.systems.dye[*].dyeing.value ? (exists(@.accepts[*]) || exists(@.accent[*]) || exists(@.parts[*].accepts[*]))')`;
 
 /** $1: the release whose categories are known. For it the lists are empty. */
 const CATEGORIES = `
@@ -96,7 +97,7 @@ const BEGINS_WORD = `(strpos(search_key, ' ' || ${spaced('$1::text')}) > 0
 /** One number has the place and, below this, the language: the least one is the best name. */
 const LANGUAGE = 100;
 /** There is a condition that only an item can meet. */
-const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean or $12::text is not null or $13::text is not null)';
+const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text is not null or $11::boolean or $12::text is not null or $13::text is not null or $14::text[] is not null)';
 
 /*
  * $1: the key of the text. $2: it is in a script without spaces. $3: types. $4: the language of the reader.
@@ -104,6 +105,7 @@ const ITEMS_ONLY = '($8::jsonb is not null or $9::text is not null or $10::text 
  * each a list of which one must be there, or a kind of categories of which none may be there; null: none. $9: the way to get an item; null: any.
  * $10: the side on which the client places it; null: any. $11: only what takes a dye.
  * $12: a use of an item; null: any. $13: what kind of item it is; null: any.
+ * $14: only these items; null: all.
  * The text is only ever compared with strpos and starts_with, in which no character is special.
  */
 type Order = { page: string; hits: string };
@@ -169,6 +171,7 @@ allowed as materialized (
 		and (not $11::boolean or ${TAKES_DYE})
 		and ($12::text is null or e.payload -> 'uses' @> jsonb_build_array(jsonb_build_object('use', $12::text)))
 		and ($13::text is null or e.payload ->> 'kind' = $13::text)
+		and ($14::text[] is null or e.entity_id::text = any ($14::text[]))
 		and ($8::jsonb is null or not exists (
 			select from jsonb_array_elements($8::jsonb) c (options)
 			where case jsonb_typeof(c.options)
@@ -318,7 +321,7 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 		kinds: async () => (await load()).kinds,
 		sides: async () => (await load()).sides,
 		dyes: async () => (await load()).dyes,
-		async find({ text, types, categories, method, kind, use, side, dyed, order, locale, offset, limit, bare }) {
+		async find({ text, types, categories, method, kind, use, side, dyed, only, order, locale, offset, limit, bare }) {
 			const known = categories.length > 0 ? await load() : null;
 			const wanted =
 				known &&
@@ -339,7 +342,8 @@ export function createStoreNameSearch(ask: Ask, release: string, cache: Category
 				side ?? null,
 				dyed ?? false,
 				use ?? null,
-				kind ?? null
+				kind ?? null,
+				only ? [...only] : null
 			]);
 			return { total, hits };
 		},

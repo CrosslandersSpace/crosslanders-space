@@ -73,6 +73,12 @@
 			grid-template: minmax(0, 41%) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, max(24rem, 37%));
 			gap: 0 1rem;
 		}
+		/* On a low window what is said of the thing needs the room more. */
+		@media (max-height: 44rem) {
+			.menu:not(:global([data-dyeing])) {
+				grid-template-rows: minmax(0, 35%) minmax(0, 1fr);
+			}
+		}
 		/* Nothing is chosen yet: the tray has the room. */
 		.menu:not(:has(> :global(:is([data-pane='thing'], [data-later])))) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
@@ -162,8 +168,8 @@
 	}
 	/* The small card, whatever opened it. */
 	:global([data-small-card]) {
-		width: min(24rem, 100% - 1.5rem);
-		max-height: min(26rem, 80svh);
+		width: min(26rem, 100% - 1.5rem);
+		max-height: min(30rem, 80svh);
 		margin: 0;
 		padding: 0.75rem;
 		border: 0;
@@ -179,7 +185,7 @@
 		}
 	}
 	/* What stood in the page as a part of its own is the card itself here. */
-	:global([data-small-card] > [data-card]) {
+	:global([data-small-card][data-small-card] > [data-card]) {
 		margin: 0;
 		padding: 0;
 		background: none;

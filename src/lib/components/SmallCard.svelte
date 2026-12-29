@@ -7,7 +7,7 @@
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ItemPage } from '../server/read-model/read.ts';
 	import CardBar from './CardBar.svelte';
-	import Pieces from './Pieces.svelte';
+	import WayLine from './WayLine.svelte';
 	import WaySign from './WaySign.svelte';
 	import WordText from './WordText.svelte';
 
@@ -30,7 +30,7 @@
 				<div>
 					<dt><WaySign of={key} words={title} /></dt>
 					<dd>
-						{#if words && list}<a class="list" href="{own}#{list}">{words}</a>{:else if words}<span>{words}</span>{:else}<Pieces {pieces} {small} more={own} {page} />{/if}
+						{#if words && list}<a class="list" href="{own}#{list}">{words}</a>{:else if words}<span>{words}</span>{:else}<WayLine {pieces} {small} more={own} own={{ picture, kind: item.kind ?? 'other' }} {page} />{/if}
 						{#if mark && doubtMark(mark, m)}<span class="note">{doubtMark(mark, m)}</span>{/if}
 					</dd>
 				</div>
@@ -42,7 +42,7 @@
 
 <style>
 	article {
-		max-width: 24rem;
+		max-width: 26rem;
 		margin: auto;
 		color: var(--ink);
 	}
@@ -63,8 +63,8 @@
 		margin: 0.4rem 0;
 	}
 	dl > div {
-		align-items: start;
 		display: grid;
+		align-items: start;
 		grid-template-columns: auto minmax(0, 1fr);
 		gap: 0 0.6rem;
 	}

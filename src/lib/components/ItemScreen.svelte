@@ -97,7 +97,7 @@
 			{#if item}<p>{place}</p>{:else}{@render heading()}{/if}
 		</div>
 		{#if sample && !item}<p class="note">{m.sampleData}</p>{/if}
-		<ItemSearch content={list} pictures={listPictures} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
+		<ItemSearch content={list} pictures={listPictures} {small} here="/{page.locale}/{items}" chosen={item?.id ?? null} page={listPage} />
 	</GamePane>
 {/snippet}
 <!-- From one thing to the next without a new page. Without it each link is one. -->

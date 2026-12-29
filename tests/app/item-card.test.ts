@@ -88,12 +88,17 @@ describe('what is mentioned beside a thing', () => {
 		expect(flat(one!)).toBe(`${name} 20`);
 	});
 	it('of a group is never one thing alone: the group is named, and what belongs to it stands inside', async () => {
-		const slot = { kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 2 }], matches: [to('item', '1')], quantity: given(6) } as const;
+		const slot = { kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 2 }], matches: [to('item', '1'), to('item', '2')], quantity: given(6) } as const;
 		const { body } = await openPage('/en/items/2', with2(way({ costs: [slot as never] })), sampleArticleSource, pictured);
 		const group = elements(pane(body, 'facts')!, 'summary').find((s) => s.attributes['data-group'] !== undefined)!;
 		expect(flat(group)).toMatch(/ ?6$/);
 		expect(mentions(group)).toHaveLength(0);
-		expect(mentions(elements(group.parent!, 'div').find((d) => d.attributes['data-card'] !== undefined)!)).toHaveLength(1);
+		expect(mentions(elements(group.parent!, 'div').find((d) => d.attributes['data-card'] !== undefined)!)).toHaveLength(2);
+		// Of a single one nothing is to be chosen.
+		const single = await openPage('/en/items/2', with2(way({ costs: [{ ...slot, matches: [to('item', '1')] } as never] })), sampleArticleSource, pictured);
+		const foot = elements(pane(single.body, 'facts')!, 'div').find((d) => d.attributes.class?.split(' ').includes('foot'))!;
+		expect(elements(foot, 'summary').some((s) => s.attributes['data-group'] !== undefined)).toBe(false);
+		expect(flat(mentions(foot)[0]!)).toMatch(/ 6$/);
 	});
 	it('the price is at the foot of the card and not a second time above it', async () => {
 		const { body } = await openPage('/en/items/2', with2(way({ via: to('character', '3'), costs: [cost('1', 20)] })));
@@ -179,5 +184,26 @@ describe('names', () => {
 		const { body } = await openPage('/en/items');
 		const tiles = elements(pane(body, 'list')!, 'ul').find((u) => u.attributes['data-look'] === 'tiles' && u.attributes['data-part'] === undefined)!;
 		for (const a of elements(tiles, 'a').filter((e) => within(e, 'li'))) expect(a.attributes.title).toBeTruthy();
+	});
+});
+
+describe('a tile', () => {
+	it('says what the thing costs and how rare it is, and all of it to who does not see the signs', async () => {
+		const reader = changed((copy) => {
+			const item = copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem;
+			item.acquisition = [way({ costs: [cost('1', 1020), cost('2', 1)], via: to('character', '3') })];
+		});
+		const { body, data } = await openPage('/en/items', reader);
+		const tile = elements(pane(body, 'list')!, 'li').find((li) => elements(li, 'a').some((a) => a.attributes.href?.startsWith('/en/items/2')) && within(li, 'ul'))!;
+		const price = elements(tile, 'span').find((s) => s.attributes.class?.split(' ').includes('price'))!;
+		expect(price.attributes.title).toMatch(/ 1020 \+ .* 1$/);
+		expect(flat(price)).toContain('1,020');
+		expect((data as { content: { shops: unknown[] } }).content.shops).toHaveLength(1);
+		const shops = elements(body, 'select').find((s) => s.attributes.id === 'search-shop')!;
+		expect(elements(shops, 'option')).toHaveLength(2);
+	});
+	it('says nothing of a price that is not known', async () => {
+		const { body } = await openPage('/en/items', with2(way({})));
+		expect(elements(pane(body, 'list')!, 'span').filter((s) => s.attributes.class?.split(' ').includes('price'))).toHaveLength(0);
 	});
 });

@@ -102,7 +102,7 @@
 		display: flex;
 		flex: none;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: start;
 		justify-content: center;
 		gap: 0.3rem;
 		min-height: 3.25rem;

@@ -13,6 +13,8 @@
 	const FEW = 24;
 	const words = $derived(conditionWords(slot, page) ?? slotText(slot, page.m));
 	const things = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
+	/** Of a single thing nothing is to be chosen. */
+	const only = $derived(things.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
 	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
 	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 3));
@@ -23,7 +25,8 @@
 	<span class="words">{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
 {/snippet}
 
-{#if things.length > 0}
+{#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
+{:else if things.length > 0}
 	<details>
 		<summary data-group>{@render face()}</summary>
 		<div class="members" data-card>

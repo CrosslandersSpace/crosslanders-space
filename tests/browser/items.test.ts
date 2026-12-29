@@ -146,6 +146,37 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			await tab.until(`${q(`${CARD} h2`)}.textContent.trim() === ${JSON.stringify(outer)}`);
 			await tab.close();
 		});
+		it('the price of a thing whose name one knows is there after typing it and one press', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items', size);
+			await press(tab, '#search-text');
+			await tab.send('Input.insertText', { text: 'lantern' });
+			await press(tab, '#item-search .words button');
+			await tab.until(`location.search.includes('q=lantern') && ${seen(TILE)}`);
+			await press(tab, TILE);
+			await tab.until(seen(`${FACTS} .foot .price`));
+			expect(await tab.run(`((r) => r.top >= 0 && r.bottom <= innerHeight + 1)(${q(`${FACTS} .foot .price`)}.getBoundingClientRect())`)).toBe(true);
+			await tab.close();
+		});
+		it('all that belong to a tag of the card are listed after one press', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await press(tab, `${FACTS} a[data-rarity], ${FACTS} a[href*="category="]`);
+			await tab.until(`location.search.includes('category=') && ${seen(TILE)}`);
+			await tab.close();
+		});
+		it('with the dyes open one press changes the colour, says what the dye costs, and closes nothing', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await press(tab, '[data-dye-open]');
+			const dye = '[data-dye-tiles] a[data-dye]';
+			await tab.until(seen(dye));
+			const place = await tab.run<string>('location.href');
+			await press(tab, dye);
+			await tab.until(`${q(dye)}.getAttribute('aria-pressed') === 'true' && ${seen('[data-dye-cost] [data-card]')}`);
+			expect(await tab.run(`[...document.querySelectorAll('select[data-place]')].some((c) => c.value === ${q(dye)}.dataset.dye)`)).toBe(true);
+			expect(await tab.run(`[location.href, ${seen(dye)}, ${seen('[data-model] canvas')}]`)).toEqual([place, true, true]);
+			expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+		});
 	});
 	it('without a script a thing that is mentioned is a link to its page', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items/2', WIDE, false);
