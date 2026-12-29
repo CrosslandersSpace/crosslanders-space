@@ -12,8 +12,6 @@ export function limitedAs({ route, params, url }: Asked): Limited | null {
 	// An empty value is what an untouched field sends.
 	const has = (...names: string[]) => names.some((name) => url.searchParams.getAll(name).some((value) => value !== ''));
 	if (route === '/[locale]/search') return has('q', 'type') ? 'searches' : null;
-	// The leaves of a kind are like the pages of a list.
-	if (route === '/[locale]/shelf/[place]') return params.place === 'items' && has('q') ? 'searches' : null;
 	const items = route === '/[locale]/[...path]' && resolveView(params.path ?? '')?.view.id === 'I01V';
 	return items && has('q', 'category', 'method', 'use', 'side', 'dye', 'order') ? 'searches' : null;
 }

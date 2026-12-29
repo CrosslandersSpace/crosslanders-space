@@ -5,6 +5,7 @@ import { searchKey } from '../../contracts/search-key.ts';
 import type { Acquisition, EntityRef, TextRow, WebEntity } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
+import { tilesFrom, type Tile } from './tiles.ts';
 
 export type SongRecord = { ref: EntityRef; song: Claim<SongFacts>; acquisition: Acquisition[]; /** In all languages. */ names: string[] };
 export type SongsContent = {
@@ -13,6 +14,8 @@ export type SongsContent = {
 	songs: (Omit<SongRecord, 'names'> & { /** The names in the form in which they are compared. */ keys: string[]; found: boolean })[];
 	/** What was looked for. */
 	text: string;
+	/** What they cost, by their numbers. */
+	tiles: Record<string, Tile>;
 	texts: PageTexts;
 };
 export function songsIn(entities: WebEntity[], texts: TextRow[]): SongRecord[] {
@@ -29,5 +32,7 @@ export async function readSongs(source: PageSource, text: string, locale: Locale
 		const keys = [...new Set(names.map(searchKey))].sort();
 		return { ...song, keys, found: keys.some((k) => k.includes(key)) || key === '' };
 	});
-	return { kind: 'songs', text, songs, texts: await textsOf(source, songs, [], locale) };
+	const { of } = tilesFrom(await source.tiles());
+	const tiles = Object.fromEntries(songs.flatMap(({ ref: { id } }) => (of.has(id) ? [[id, of.get(id)!]] : [])));
+	return { kind: 'songs', text, songs, tiles, texts: await textsOf(source, [songs, tiles], [], locale) };
 }

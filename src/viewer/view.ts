@@ -1,5 +1,6 @@
 import { START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
+import { TOO_LONG } from '../client/bring.ts';
 import { tell } from '../client/told.ts';
 import { openStage } from './stage.ts';
 
@@ -74,7 +75,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	try {
 		if (given) shown = { models: [], dyes: {}, person: given.wardrobe.person };
 		else {
-			const answer = await fetch(place.dataset.model!);
+			const answer = await fetch(place.dataset.model!, { signal: AbortSignal.timeout(TOO_LONG) });
 			if (!answer.ok) throw new Error(String(answer.status));
 			shown = (await answer.json()) as Shown;
 			// Without a lamp of its own, but it glows or can take a dye that does.

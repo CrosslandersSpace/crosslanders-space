@@ -14,5 +14,5 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, 'tiles'];
 	if (['search', ''].includes(path.join('/'))) return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
-	return [...search, ...(path[0] === 'items' && !address.searchParams.has('songs') ? ['tiles' as const] : []), 'records', 'names', `texts-${locale}`];
+	return [...search, ...(path[0] === 'items' ? ['tiles' as const] : []), 'records', 'names', `texts-${locale}`];
 }

@@ -9,7 +9,7 @@ import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
-import { card } from '../fixtures/drawn.ts';
+import { card, openModel } from '../fixtures/drawn.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -249,6 +249,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		});
 		it('with the dyes open one press changes the colour, says what the dye costs, and closes nothing', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items/2', size);
+			await openModel(tab);
 			await press(tab, '[data-dye-open]');
 			const dye = '[data-dye-tiles] a[data-dye]';
 			await tab.until(seen(dye));
@@ -308,7 +309,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			const tab = await visit('/en/items', size);
 			const tile = (id: string) => `${TILE}[href^="/en/items/${id}"]`;
 			await press(tab, tile('2'));
-			await tab.until(`location.pathname === '/en/items/2' && ${seen('[data-dye-open]')}`);
+			await tab.until(`location.pathname === '/en/items/2' && ${seen('[data-model]')}`);
+			await openModel(tab);
 			await press(tab, '[data-dye-open]');
 			await tab.until(`!!document.querySelector('[data-dyeing]')`);
 			if (size[1] === PHONE[1]) await press(tab, '[data-back]');
