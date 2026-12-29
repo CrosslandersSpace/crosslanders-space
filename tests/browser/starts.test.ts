@@ -76,9 +76,9 @@ describe.runIf(process.env.TEST_BROWSER)('what is drawn in 3D starts', () => {
 		}
 	});
 
-	it('without a graphics card only after a press, because the page would stand still for seconds', { timeout: PATIENCE }, async () => {
+	it.each<[false | 'named', string]>([[false, 'the browser says so'], ['named', 'only the name of what draws tells it']])('without a graphics card only after a press, because the page would stand still for seconds: %s, %s', { timeout: PATIENCE }, async (there) => {
 		const tab = await browser.tab({ apart: true });
-		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: card(false) });
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: card(there) });
 		await tab.open(site.origin + '/en/items/2');
 		const open = '[data-model] [data-part="open"]';
 		await tab.until(`${q(open)}?.checkVisibility() ?? false`);

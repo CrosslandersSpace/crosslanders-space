@@ -6,6 +6,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Flame } from '../lib/contracts/assets.ts';
+import { drawnByProcessor } from '../lib/graphics-card.ts';
 import type { Pack } from '../lib/waystation/pack.ts';
 import { heightIn, HOST, inGarden, LAID, pathsIn, type Placed, type PlanId, PLANS, type Resident, standing } from '../lib/waystation/garden.ts';
 import type { HostedId, PlaceId } from '../lib/waystation/places.ts';
@@ -150,7 +151,8 @@ const DRAWING = { antialias: false, preserveDrawingBuffer: true, powerPreference
 /** Throws without WebGL, and where the processor would have to draw. three writes errors to the console then; the picture that stands there instead is none. */
 export function askToDraw(canvas: HTMLCanvasElement | OffscreenCanvas) {
 	// A canvas keeps to its first answer, so this has what three asks for.
-	if (!canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, ...DRAWING })) throw new Error('no WebGL');
+	const gl = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, ...DRAWING }) as WebGL2RenderingContext | null;
+	if (!gl || drawnByProcessor(gl)) throw new Error('no WebGL');
 }
 
 /**

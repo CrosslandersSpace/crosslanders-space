@@ -165,12 +165,12 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			await tab.until(`told.some((t) => t.is === 'fly' && t.to === 'songs' && t.long > 0)`);
 			expect(await told('complete')).toHaveLength(1);
 			await tab.run('history.back()');
-			await tab.until(`told.at(-1).is === 'fly' && told.at(-1).to === 'home'`);
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'home'`);
 			await press('.sign.world a');
-			await tab.until(`told.at(-1).to === 'world'`);
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'world'`);
 			expect(await told('complete')).toHaveLength(1);
 			await tab.key('Escape');
-			await tab.until(`told.at(-1).to === 'home'`);
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'home'`);
 		});
 		it('draws nothing behind what covers the whole window', { timeout: PATIENCE }, async () => {
 			await screen(1366, 650);
