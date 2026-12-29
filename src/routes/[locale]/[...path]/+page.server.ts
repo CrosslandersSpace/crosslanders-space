@@ -43,7 +43,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (step === null || (step && place.page !== 1)) error(404);
 	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
 	if (asking === null || (asking && place.page !== 1)) error(404);
-	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index()).pictures : null;
+	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index('pictures')).pictures : null;
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
 	const { release, owner, content, sections, themes, dialogues, notShown, beside, person, people } = await readContent(data, async (source) => {
