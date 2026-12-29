@@ -202,7 +202,7 @@
 		position: absolute;
 		inset: auto auto 0.35rem 0.6rem;
 		display: none;
-		max-width: calc(50% - 2.6rem);
+		max-width: calc(100% - 11.2rem);
 		text-align: start;
 		font-size: 0.8125rem;
 		line-height: 1.3;
@@ -336,15 +336,10 @@
 			height: calc(100% - 2.75rem);
 		}
 	}
-	/* Where the row of buttons is not much shorter than the picture is wide, it stands at the other end. */
-	@container (max-width: 27rem) {
-		.on {
-			max-width: calc(100% - 11.2rem);
-		}
-		.look:has(.on) :global(.bar) {
-			justify-content: end;
-			margin-inline-end: 0.6rem;
-		}
+	/* The row of buttons stands at the other end then. */
+	.look:has(.on) :global(.bar) {
+		justify-content: end;
+		margin-inline-end: 0.6rem;
 	}
 	.look {
 		container-type: size;

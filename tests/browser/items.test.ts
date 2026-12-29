@@ -126,13 +126,6 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 	});
 	it.each([WIDE, PHONE])('from a dye to what takes it, in the small card and in the list, on %s', { timeout: PATIENCE }, async (...size) => {
 		const tab = await visit('/en/items/1', size);
-		// On what it is shown stands below the picture, on one line, and over no button.
-		await tab.until(`!!document.querySelector('.look canvas[data-shown]')`);
-		const [on, others] = await tab.run<[DOMRect, DOMRect[]]>(`((box) => [box(document.querySelector('.look .on')), [...document.querySelectorAll('.look canvas, .look .bar button, .look .bar summary')].filter((e) => e.checkVisibility()).map(box)])((e) => e.getBoundingClientRect().toJSON())`);
-		expect(on.height).toBeGreaterThan(10);
-		expect(on.height).toBeLessThan(35);
-		expect(others.length).toBeGreaterThan(1);
-		expect(others.filter((o) => o.left < on.right && o.right > on.left && o.top < on.bottom && o.bottom > on.top)).toEqual([]);
 		await press(tab, `${FACTS} [href='#tab-use']`);
 		await press(tab, '#part-takers-all [data-mention]');
 		await tab.until(seen(`${CARD} [data-card]`));
@@ -141,6 +134,19 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await tab.until(seen(TILE));
 		expect(await tab.run(`[...document.querySelectorAll(${JSON.stringify(TILE)})].map((a) => a.pathname)`)).toEqual(['/en/items/2']);
 		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+	it.each([WIDE, PHONE])('on what a dye is shown stands below the picture, on one line and over no button, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items/2', size);
+		await openModel(tab);
+		// No invented dye has a sample: the line is put there as the page of one writes it, which has no cells, no switch and no other dye to choose.
+		await tab.run(`document.querySelectorAll('.look :is([data-part="cells"], [data-part="lamp"], [data-dye-open])').forEach((e) => e.remove())`);
+		await tab.run(`((look) => look.insertAdjacentHTML('beforeend', '<p class="on ' + [...look.classList].find((c) => c.startsWith('svelte-')) + '">On: A quite usual name</p>'))(document.querySelector('.look'))`);
+		const [on, others] = await tab.run<[DOMRect, DOMRect[]]>(`((box) => [box(document.querySelector('.look .on')), [...document.querySelectorAll('.look canvas, .look .bar button, .look .bar summary')].filter((e) => e.checkVisibility()).map(box)])((e) => e.getBoundingClientRect().toJSON())`);
+		expect(on.height).toBeGreaterThan(10);
+		expect(on.height).toBeLessThan(35);
+		expect(others.length).toBeGreaterThan(1);
+		expect(others.filter((o) => o.left < on.right && o.right > on.left && o.top < on.bottom && o.bottom > on.top)).toEqual([]);
 		await tab.close();
 	});
 	it('on a phone nothing is open at first, and nothing of an item is asked for', { timeout: PATIENCE }, async () => {
