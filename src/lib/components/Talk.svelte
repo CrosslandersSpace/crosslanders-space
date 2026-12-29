@@ -299,6 +299,10 @@
 			line-height: 1.55;
 		}
 	}
+	/* With tabs it is a page of facts: it takes the height that it needs before anything in it moves. */
+	.talk.full:has(> .below :global([data-tabs])) {
+		max-height: calc(100% - var(--place-top) - 2.5rem);
+	}
 	/* Very large letters, or a window as low as a hand: then the page moves. */
 	@media (max-height: 26rem) {
 		.talk:nth-child(n) {

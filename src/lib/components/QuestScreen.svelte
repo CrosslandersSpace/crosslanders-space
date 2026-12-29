@@ -116,7 +116,7 @@
 {#snippet aboutSign()}<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm-1.200 8v7h2.400v-7zm0-3.500v2.300h2.400V6.500z" /></svg>{/snippet}
 
 {#snippet todo()}
-	{#if entity.objectives.length === 0}<p>{q.noTodo}</p>{:else}<h2 class="raw">{m.objectives}</h2>{/if}
+	<h2 class="raw">{m.objectives}</h2>
 	<ObjectiveNotes objectives={entity.objectives} hints={entity.objectives.map((o) => page.hintOf(refOf(entity), o))} {page} />
 	{#each entity.objectives as o (o.position)}
 		<section class="card">
@@ -135,7 +135,6 @@
 	{/each}
 {/snippet}
 {#snippet get()}
-	{#if !hasGet}<p>{q.noGet}</p>{/if}
 	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
 	{#each entity.rewards as slots, i (i)}<Slots {slots} {page} />{/each}
 	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
@@ -166,7 +165,6 @@
 	{/if}
 {/snippet}
 {#snippet linked()}
-	{#if !hasLinks}<p>{q.noLinks}</p>{/if}
 	<QuestConnections quest={entity} {pages} {heading} {page} />
 	<!-- Quests that name this one stand among its connections. -->
 	<Backlinks entity={{ shops: entity.shops, backlinks: entity.backlinks.filter((b) => !isQuestLink(b.kind)) }} {pages} {heading} {dialogues} {page} />
@@ -175,17 +173,16 @@
 	<ul>
 		<li>{m.questKind}: <GameText word={page.kindOf(entity.questKind)} otherwise={m.questKinds[entity.questKind]} {page} /></li>
 		{#if entity.errandGroup && entity.errandGroup.state !== 'not_given'}<li>{m.errandGroup}: <Labels labels={[entity.errandGroup]} {page} /></li>{/if}
-		<li>
+		{#if entity.acceptCandidate || seenOf(entity, ['offered', 'offered_right_after']).length > 0}<li>
 			{m.acceptance}:
-			<span class="unknown">{entity.acceptCondition === 'not_read' ? m.acceptNotRead : m.gap.unknown}</span>
 			{#if entity.acceptCandidate}<ClaimState claim={entity.acceptCandidate} about={m.acceptance} {page} />{/if}
 			<SeenAnswers facts={seenOf(entity, ['offered', 'offered_right_after'])} {page} />
-		</li>
-		<li>
-			{m.repeat}: <span class="unknown">{m.gap.unknown}</span>
+		</li>{/if}
+		{#if entity.repeatWords || entity.statedPeriods?.length}<li>
+			{m.repeat}:
 			{#if entity.repeatWords}<QuestWords claim={entity.repeatWords} about={m.repeat} {page} />{/if}
 			<StatedPeriods periods={entity.statedPeriods} {page} />
-		</li>
+		</li>{/if}
 		{#if entity.memberGate}
 			<li>
 				{m.recorded.member}: {entity.memberGate.value ? m.recorded.memberGate[entity.memberGate.value] : ''}
@@ -219,9 +216,9 @@
 	<GameTabs
 		label={m.screen.tabs.label}
 		tabs={[
-			{ id: 'todo', word: q.tabs.todo, sign: todoSign, body: todo },
-			{ id: 'get', word: q.tabs.get, sign: getSign, body: get },
-			{ id: 'links', word: q.tabs.links, sign: linksSign, body: linked },
+			...(entity.objectives.length > 0 ? [{ id: 'todo', word: q.tabs.todo, sign: todoSign, body: todo }] : []),
+			...(hasGet ? [{ id: 'get', word: q.tabs.get, sign: getSign, body: get }] : []),
+			...(hasLinks ? [{ id: 'links', word: q.tabs.links, sign: linksSign, body: linked }] : []),
 			{ id: 'about', word: m.screen.tabs.about, sign: aboutSign, body: details }
 		]}
 	/>

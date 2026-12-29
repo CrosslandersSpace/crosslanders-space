@@ -44,10 +44,7 @@ export const talkEn = {
 		little: 'I have little to tell about this quest yet.',
 		unknown: 'What the game says about this quest is not known yet.',
 		about: (name: string) => `Who is ${name}?`,
-		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' },
-		noTodo: 'What there is to do is not known.',
-		noGet: 'No reward is known.',
-		noLinks: 'No connection with other quests is known.'
+		tabs: { todo: 'To do', get: 'What you get', links: 'Before and after' }
 	},
 	start: {
 		next: 'What do I do next?',
@@ -113,10 +110,7 @@ export const talkJa: typeof talkEn = {
 		little: 'このクエストについて、お話しできることはまだ少ないのです。',
 		unknown: 'このクエストの説明文は、まだわかっていません。',
 		about: (name) => `${name}について`,
-		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' },
-		noTodo: 'やることはわかっていません。',
-		noGet: 'もらえるものは見つかっていません。',
-		noLinks: 'ほかのクエストとのつながりは見つかっていません。'
+		tabs: { todo: 'やること', get: 'もらえる物', links: 'つながり' }
 	},
 	start: {
 		next: '次は何をする？',
