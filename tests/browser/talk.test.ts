@@ -282,6 +282,12 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					}
 					// Wrongly measured before: only heights were compared, so two boxes side by side counted as one on the other.
 					parts.map((e) => e.getBoundingClientRect()).forEach((r, i, all) => i > 0 && all.slice(0, i).some((o) => o.bottom > r.top + 1 && o.right > r.left + 1) && bad.push('on each other'));
+					// Nor does anything inside of a box lie on what stands beside it there. Without their padding: the name stands on the edge of the bubble, above the words.
+					const inner = (e) => { const [r, c] = [e.getBoundingClientRect(), getComputedStyle(e)]; return { e, top: r.top + parseFloat(c.paddingTop), bottom: r.bottom - parseFloat(c.paddingBottom), left: r.left + parseFloat(c.paddingLeft), right: r.right - parseFloat(c.paddingRight) }; };
+					for (const box of [...talk.querySelectorAll('.bubble, .side, .below, .asks, .below > *')].filter((e) => e.checkVisibility())) {
+						const inside = [...box.children].filter((e) => e.checkVisibility() && !e.matches('.raw') && e.getBoundingClientRect().height > 0).map(inner);
+						inside.forEach((r, i) => inside.slice(0, i).forEach((o) => o.bottom > r.top + 1 && r.bottom > o.top + 1 && o.right > r.left + 1 && r.right > o.left + 1 && bad.push('inside ' + box.className + ' on each other: ' + [o, r].map(({ e }) => e.className || e.tagName).join(' and '))));
+					}
 					if (talk.querySelector('.says').getBoundingClientRect().height < 55) bad.push('hardly any room to read');
 					// Wrongly measured before: a link inside a sentence is as high as its line, as in reading.test.ts.
 					for (const e of talk.querySelectorAll('.choices a, .ways a, button, input, summary')) if (e.checkVisibility() && e.getBoundingClientRect().height < (getComputedStyle(e).display === 'inline' ? 24 : 43.5)) bad.push('small ' + e.outerHTML.slice(0, 80));
@@ -289,8 +295,8 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					const sheet = talk.querySelector('details[open] > .sheet')?.getBoundingClientRect();
 					const sign = talk.querySelector('[data-about] > summary').getBoundingClientRect();
 					if (sheet && (sheet.top < head - 1 || sheet.bottom > sign.top || sheet.left < 0 || sheet.right > innerWidth)) bad.push('sheet ' + [head, sheet.top, sheet.bottom, sign.top].map(Math.round));
-					// Who speaks is seen down to the feet, and the bubble points there. On a phone only the face: the questions stand below the answer.
-					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.45)) bad.push('covers who speaks: ' + Math.round(top));
+					// On a wide window who speaks is free down to the feet. On a phone the face and the shoulders are: there the questions stand below the answer, so the bubble begins higher.
+					if (${JSON.stringify([WORLD, '/en#world', `${WORLD}?ask=crosslands`, `${WORLD}?show=ways`])}.includes(${JSON.stringify(path)}) && innerHeight > 640 - 1 && top < innerHeight * (innerWidth > 1000 ? 0.55 : 0.45)) bad.push((innerWidth > 1000 ? 'covers who speaks: ' : 'covers face or shoulders: ') + Math.round(top));
 					// On every page the face is in sight.
 					if (${mark} === 0 && top < innerHeight * 0.45) bad.push('covers the face: ' + Math.round(top));
 					if (innerWidth > 1000 && asks.left < innerWidth * 0.6) bad.push('the questions cover who speaks: ' + Math.round(asks.left));
