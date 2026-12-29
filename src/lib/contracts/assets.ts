@@ -158,7 +158,7 @@ type Raw = Record<string, unknown>;
 
 const isNumber = (value: unknown, least = 0, most = 100_000): value is number => typeof value === 'number' && value >= least && value <= most;
 const listOf = (value: unknown, right: (one: Raw) => boolean, most = 32) => Array.isArray(value) && value.length <= most && (value as Raw[]).every((one) => typeof one === 'object' && one !== null && right(one));
-const isShine = (value: unknown) => value === undefined || listOf([value], (s) => Array.isArray(s.slots) && s.slots.length > 0 && s.slots.every((n) => isMaterial(n) && n < 16) && isNumber(s.times, 1, 100));
+const isShine = (value: unknown) => value === undefined || listOf([value], (s) => Array.isArray(s.slots) && s.slots.length > 0 && s.slots.every((n) => isMaterial(n) && n < 32) && isNumber(s.times, 1, 100));
 const isKind = (value: unknown) => (FLAMES as readonly unknown[]).includes(value);
 const isColour = (value: unknown) => isPoint(value) && (value as Point).every((n) => isNumber(n, 0, 10));
 function problemOfLamp(l: Raw, about: Raw): string | null {

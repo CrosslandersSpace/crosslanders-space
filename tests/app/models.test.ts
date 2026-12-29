@@ -13,7 +13,7 @@ import { readModelFacts, readShown, readWardrobe } from '../../src/lib/server/as
 import { type AssetSource, giveFile, noAssets, readRange } from '../../src/lib/server/assets/source.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
-import { lit, SHADE } from '../../src/viewer/light.ts';
+import { lit, OWN, SHADE } from '../../src/viewer/light.ts';
 import { readAssets } from '../../tools/assets/read.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
 
@@ -49,7 +49,7 @@ describe('the line of a file', () => {
 		['rarity', { rarity: 'gold' }],
 		['variant', { variant: 0 }],
 		['pattern', { pattern: ['x'] }],
-		['glow', { glow: { slots: [16], times: 4 } }],
+		['glow', { glow: { slots: [32], times: 4 } }],
 		['glow', { glow: { slots: [], times: 4 } }],
 		['glow', { glow: { slots: [14], times: 0 } }],
 		['with_hat', { with_hat: { file: 'x' } }],
@@ -288,24 +288,41 @@ describe('the folder of the makers', () => {
 });
 
 describe('the light of the 3D view', () => {
-	it.each([
-		[[77, 97, 145], [111, 147, 219]],
-		[[54, 87, 117], [81, 135, 183]],
-		[[100, 121, 103], [141, 177, 159]],
-		[[167, 170, 163], [216, 225, 225]]
-	])('shows the dye %j about as bright as the game draws it, %j', (dye, drawn) => {
-		for (const [i, c] of dye.entries()) expect(Math.abs(lit(c / 255) - drawn[i]! / 255)).toBeLessThan(0.045);
+	/** Colours of dyes, and what the running game showed of them in its menus. The tone was fitted to furniture in the sun; the worn things below were not part of that. */
+	type Colour = [number, number, number];
+	const away = (dye: Colour, drawn: Colour, ...how: [Colour?, number?]) => lit(dye.map((c) => c / 255) as Colour, ...how).map((c, i) => Math.abs(c - drawn[i]! / 255));
+	it.each<[Colour, Colour]>([
+		[[87, 27, 33], [128, 12, 33]],
+		[[88, 60, 47], [113, 58, 30]],
+		[[125, 149, 132], [147, 215, 194]],
+		[[135, 147, 83], [170, 212, 64]],
+		[[152, 129, 105], [200, 171, 137]],
+		[[158, 151, 151], [216, 210, 222]],
+		[[193, 192, 174], [243, 231, 207]],
+		[[207, 149, 55], [255, 199, 2]]
+	])('shows the dye %j about as the game does, %j', (dye, drawn) => {
+		for (const [i, off] of away(dye, drawn).entries()) expect(off, String(i)).toBeLessThan(0.11);
 	});
-	it.each([
-		[[221, 162, 128], [164, 132, 111]],
-		[[242, 238, 231], [167, 178, 184]],
-		[[225, 208, 192], [159, 156, 158]]
-	])('has a shade like that of the game, %j in the sun and %j out of it', (sunny, shady) => {
-		for (const [i, c] of sunny.entries()) expect(Math.abs(shady[i]! / c - SHADE[i]!)).toBeLessThan(0.045);
+	it.each<[Colour, Colour]>([
+		[[147, 90, 56], [244, 136, 28]],
+		[[168, 165, 156], [255, 253, 244]],
+		[[125, 108, 93], [197, 173, 147]]
+	])('shows what a person wears brighter, %j as %j', (dye, drawn) => {
+		for (const [i, off] of away(dye, drawn, [1 + OWN, 1 + OWN, 1 + OWN]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+	});
+	it.each<[Colour, Colour]>([
+		[[158, 151, 151], [108, 109, 130]],
+		[[125, 149, 132], [60, 113, 108]],
+		[[193, 192, 174], [135, 147, 145]]
+	])('has a shade like that of the game, %j out of the sun as %j', (dye, shady) => {
+		for (const [i, off] of away(dye, shady, [...SHADE]).entries()) expect(off, String(i)).toBeLessThan(0.08);
+	});
+	it('shows what glows as the lamp of the game', () => {
+		for (const off of away([249, 213, 77], [255, 255, 125], SHADE.map((c) => 5 * c) as Colour, 1)) expect(off).toBeLessThan(0.05);
 	});
 	it('gets brighter without a step and never reaches full white', () => {
-		const all = Array.from({ length: 101 }, (_, i) => lit(i / 100));
-		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.02);
+		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);
+		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.05);
 		expect(all.at(-1)).toBeLessThan(1);
 	});
 });
