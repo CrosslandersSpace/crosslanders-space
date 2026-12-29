@@ -146,6 +146,7 @@
 		font-size: 0.875rem;
 		line-height: 1.25;
 		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 	.rewards {
 		display: flex;
