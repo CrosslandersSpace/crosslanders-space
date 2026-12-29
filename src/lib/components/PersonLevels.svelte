@@ -12,7 +12,7 @@
 	import TargetLink from './TargetLink.svelte';
 
 	/** The levels of a friendship. Its four kinds each have a column, or on a narrow screen a sign: what one gets, does, can buy and learns are never one. */
-	let { levels, products, small, goods, page }: { levels: PersonLevel[]; /** What recipes make. */ products: { recipe: string; output: { type: string; id: string } }[]; small: Record<string, Picture>; /** The list that a number of things in shops opens. null: there is none. */ goods: string | null; page: PageContext } = $props();
+	let { levels, products, small, page }: { levels: PersonLevel[]; /** What recipes make. */ products: { recipe: string; output: { type: string; id: string } }[]; small: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const p = $derived(m.person);
 	const KINDS = ['given', 'quests', 'buys', 'unlocks'] as const;
@@ -26,7 +26,7 @@
 
 {#snippet given(l: PersonLevel)}<PersonRewards slots={l.given} {small} {page} />{/snippet}
 {#snippet quests(l: PersonLevel)}<PersonQuests quests={l.quests} {small} {page} />{/snippet}
-{#snippet buys(l: PersonLevel)}{#each l.buys as { what, count }, i (i)}{#if goods}<button type="button" popovertarget={goods}><Digits text={m.openings.part[what](count)} {page} /></button>{:else}<span><Digits text={m.openings.part[what](count)} {page} /></span>{/if}{/each}{/snippet}
+{#snippet buys(l: PersonLevel)}{#each l.buys as { part: { what, count }, goods }, i (i)}{#if goods}<button type="button" popovertarget="goods-{goods}"><Digits text={m.openings.part[what](count)} {page} /></button>{:else}<span><Digits text={m.openings.part[what](count)} {page} /></span>{/if}{/each}{/snippet}
 {#snippet unlocks(l: PersonLevel)}
 	{#each l.unlocks as { target, feature, parts }, i (i)}
 		{#if !feature}<TargetLink {target} {page} />

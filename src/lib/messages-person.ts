@@ -12,9 +12,9 @@ export const personEn = {
 	unlocks: 'Learn and unlock',
 	/** Above the quests, which only say what is different. */
 	always: 'Every friend quest gives',
-	/** Opened by a number of things in shops: which of them a level brings is not known. */
+	/** Opened by a number of things in shops. The note: as long as the exact list of a level has not been found. */
 	goods: 'Sold here',
-	goodsNote: 'The game files do not say from which level each can be bought, or whether there are more.',
+	goodsNote: 'We don’t know yet which item comes at which level.',
 	find: 'Find somebody',
 	nobody: 'Nobody here has this name.',
 	/** Friend quests that no level lists. */
@@ -35,7 +35,7 @@ export const personJa: typeof personEn = {
 	unlocks: '覚える・使える',
 	always: 'フレンドクエストならどれでも',
 	goods: 'このお店の品',
-	goodsNote: 'どれがどのレベルからか、ほかにもあるかは、ゲームデータにありません。',
+	goodsNote: 'どの品がどのレベルで増えるかは、まだ分かっていません。',
 	find: '人物の名前',
 	nobody: 'この名前の人物はいません。',
 	loose: 'フレンドクエスト（レベル未確認）',

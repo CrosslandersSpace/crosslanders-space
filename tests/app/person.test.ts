@@ -110,7 +110,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		);
 		expect(words(cell(levels[0]!, 'buys')!)).not.toBe('');
 		expect(elements(cell(levels[0]!, 'buys')!, 'button')).toEqual([]);
-		expect(elements(body, 'div').some((e) => e.attributes.id === 'goods')).toBe(false);
+		expect(elements(body, 'div').some((e) => has(e, 'goods'))).toBe(false);
 	});
 	it('no row of a level is there without anything to read in it', async () => {
 		const { levels } = await open(friends());

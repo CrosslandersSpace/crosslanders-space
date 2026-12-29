@@ -81,7 +81,6 @@
 	);
 	/** Of more than one friendship each needs its own table. */
 	const friendships = $derived(person.friendships);
-	const GOODS = 'goods';
 	const byLevel = $derived(friendships.some(({ levels }) => levels.some((l) => l.quests.length > 0)));
 </script>
 
@@ -91,7 +90,7 @@
 	{#if person.always.length > 0}
 		<p class="always"><PersonSign of="friend" />{p.always}{#each person.always as { target, from: least, to }, i (i)}<Mention {target} amount={quantityText({ state: 'given', value: least }, m) + (to === least ? '' : `–${to}`)} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} page={personPage} />{/each}</p>
 	{/if}
-	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} goods={person.goods.length > 0 ? GOODS : null} page={personPage} />{/each}
+	{#each friendships as { id, levels } (id)}<PersonLevels {levels} products={person.texts.products} {small} page={personPage} />{/each}
 	{#if byLevel}<Aside words={m.questMap.levelNote} about={p.quests} />{/if}
 	{#if person.loose.length > 0}
 		<h2 class="loose-title">{p.loose}</h2>
@@ -124,13 +123,14 @@
 		{#if friendships.length > 0 || person.loose.length > 0}
 			<div class="tall"><GameTabs label={p.tabs.label} tabs={[{ id: 'levels', word: p.tabs.levels, sign: levelSign, body: levels }, { id: 'about', word: shop ? p.tabs.shop : p.tabs.about, sign: aboutSign, body: more }]} /></div>
 		{:else}{@render more()}{/if}
-		{#if person.goods.length > 0}
-			<div id={GOODS} class="goods" popover role="dialog" aria-labelledby="goods-title">
-				<div class="goods-head"><h2 id="goods-title">{p.goods}</h2><button type="button" popovertarget={GOODS} popovertargetaction="hide" aria-label={m.item.bag.close}>×</button></div>
-				<p class="note">{p.goodsNote}</p>
-				<PersonGifts things={person.goods} {small} page={personPage} />
+		<!-- Opened by the numbers in the levels. -->
+		{#each person.goods as { key, exact, things } (key)}
+			<div id="goods-{key}" class="goods" popover role="dialog" aria-labelledby="goods-title-{key}">
+				<div class="goods-head"><h2 id="goods-title-{key}">{p.goods}</h2><button type="button" popovertarget="goods-{key}" popovertargetaction="hide" aria-label={m.item.bag.close}>×</button></div>
+				{#if !exact}<p class="note">{p.goodsNote}</p>{/if}
+				<PersonGifts {things} {small} page={personPage} />
 			</div>
-		{/if}
+		{/each}
 		<AboutPage {page} />
 	</GamePane>
 	<GamePane name="list" key="people" label={p.choose}>
