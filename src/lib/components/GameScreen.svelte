@@ -1,0 +1,200 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import card from '../../client/card.ts?worker&url';
+	import { collectDoubts } from '../doubts.ts';
+
+	/**
+	 * One screen of the game: it fills the window, the place stands behind it, and only what lies in it moves.
+	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
+	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
+	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
+	 */
+	let {
+		form,
+		title,
+		back = null,
+		chosen = false,
+		away = false,
+		children
+	}: { form: 'menu' | 'talk'; title?: string; back?: { href: string; words: string } | null; chosen?: boolean; away?: boolean; children: Snippet } = $props();
+	collectDoubts();
+</script>
+
+<!-- What is mentioned in a screen opens as a small card over it. -->
+<svelte:head><script type="module" src={card}></script></svelte:head>
+<div class={['screen', form, { chosen }]} data-screen={form} data-room data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
+	{#if title}<h1 class="raw">{title}</h1>{/if}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
+	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
+	{@render children()}
+</div>
+
+<style>
+	.screen {
+		/* The foot of the page: one line of the site stands there on a wide window. */
+		--foot: 3.25rem;
+		position: relative;
+		height: calc(100svh - var(--above));
+		padding: var(--place-top) clamp(0.75rem, 1.5vw, 1.5rem) var(--foot);
+		color: var(--ink);
+	}
+	/* The place behind it is still there, and leaves the eye to what is read. */
+	.menu::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
+		background: color-mix(in srgb, var(--ink) 40%, transparent);
+		backdrop-filter: blur(6px);
+	}
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		min-height: 2.75rem;
+		padding: 0 1.1rem 0 0.6rem;
+		border-radius: 1.4rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.2rem 0 var(--shadow);
+	}
+	.back:hover {
+		background: var(--chosen);
+	}
+	.back svg {
+		width: 1.4rem;
+	}
+	/* Left what one chooses from, right one card: the thing, and below it what is said of it. */
+	@media (min-width: 52.01rem) {
+		.menu {
+			display: grid;
+			grid-template: minmax(0, 41%) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, max(24rem, 37%));
+			gap: 0 1rem;
+		}
+		/* On a low window what is said of the thing needs the room more. */
+		@media (max-height: 44rem) {
+			.menu:not(:global([data-dyeing])) {
+				grid-template-rows: minmax(0, 35%) minmax(0, 1fr);
+			}
+		}
+		/* Nothing is chosen yet: the tray has the room. */
+		.menu:not(:has(> :global(:is([data-pane='thing'], [data-later])))) > :global([data-pane='list']) {
+			grid-column: 1 / -1;
+		}
+		/* Nobody will bring what the room is kept for. */
+		@media (scripting: none) {
+			.menu:has(> :global([data-later])) > :global([data-pane='list']) {
+				grid-column: 1 / -1;
+			}
+		}
+		/* While dyes are tried the whole card is the thing, its colours, and the price at its foot. */
+		.menu:global([data-dyeing]) {
+			grid-template-rows: minmax(0, 1fr) auto;
+		}
+		/* The list itself stands beside it. */
+		.menu:not([data-away]):has(> :global([data-pane='list'])) > .back {
+			display: none;
+		}
+		.menu > .back {
+			position: absolute;
+			z-index: 1;
+			inset: calc(var(--place-top) + 0.5rem) auto auto clamp(1.25rem, 2vw, 2rem);
+		}
+	}
+	/* The list, or the card of what was chosen. */
+	@media (max-width: 52rem) {
+		.screen {
+			--foot: 0rem;
+			padding-inline: 0;
+		}
+		.menu {
+			display: grid;
+			grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+			padding-block-start: calc(var(--place-top) + 14svh);
+		}
+		.menu.chosen {
+			/* The step back, the thing, and what is said of it. The list waits behind that step. */
+			grid-template: 3.25rem minmax(0, 38fr) minmax(0, 62fr) / minmax(0, 1fr);
+			padding-block-start: var(--place-top);
+		}
+		.menu.chosen:global([data-dyeing]) {
+			grid-template-rows: 3.25rem minmax(0, 1fr) auto;
+		}
+		.menu > .back {
+			position: absolute;
+			z-index: 1;
+			inset: var(--place-top) auto auto 0.75rem;
+		}
+		.menu.chosen > :global([data-pane='list']) {
+			display: none;
+		}
+		/* What lies open beside a list on a wide window was not chosen here. */
+		.menu:not(.chosen):has(> :global([data-pane='list'])) > :global(:is([data-pane='thing'], [data-pane='facts'])) {
+			display: none;
+		}
+	}
+	/* Very large letters, or a window as low as a hand: then the page moves after all, and nothing is cut off. */
+	@media (max-height: 26rem) {
+		.screen {
+			height: auto;
+			min-height: calc(100svh - var(--above));
+		}
+	}
+	/* All is in the window at once, so the footer is one line in the corner, as on the front page. */
+	:global {
+		.shell:has(> main [data-screen]) > footer {
+			width: auto;
+			margin: 0;
+			padding: 0 0.75rem;
+		}
+		@media (min-width: 52.01rem) {
+			:root:has([data-screen]) {
+				scrollbar-gutter: auto;
+			}
+			.shell:has(> main [data-screen]) > footer {
+				position: fixed;
+				z-index: 2;
+				inset: auto auto 0.35rem 1rem;
+				max-width: min(30rem, 100% - 1.5rem);
+				border-radius: 1.4rem;
+			}
+			.shell:has(> main [data-screen]) > footer > details[open] > div {
+				max-height: 60vh;
+				overflow-y: auto;
+			}
+		}
+	}
+	/* The small card, whatever opened it. */
+	:global([data-small-card]) {
+		width: min(26rem, 100% - 1.5rem);
+		max-height: min(30rem, 80svh);
+		margin: 0;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.4rem 1.2rem var(--shadow), 0 0 0 2px var(--ink);
+	}
+	@media (max-width: 52rem) {
+		:global([data-small-card]) {
+			inset: auto 0.75rem 0.75rem;
+			margin: 0 auto;
+		}
+	}
+	/* What stood in the page as a part of its own is the card itself here. */
+	:global([data-small-card][data-small-card] > [data-card]) {
+		margin: 0;
+		padding: 0;
+		background: none;
+	}
+	@media print {
+		.screen {
+			display: block;
+			height: auto;
+			padding: 0;
+		}
+	}
+</style>

@@ -1,5 +1,5 @@
 import type { Locale } from '../contracts/locales.ts';
-import type { QuestionOnShelf, ShelfWord, SongOnShelf } from '../contracts/shelves.ts';
+import type { ShelfWord, SongOnShelf } from '../contracts/shelves.ts';
 import type { Slot, Target } from '../contracts/web.ts';
 import { targetDisplay } from '../contracts/links.ts';
 import { groupDigits, quantityText } from '../display.ts';
@@ -9,13 +9,9 @@ import { pageContext, type PageContext } from '../page-context.ts';
 import { waysTo, type Way } from '../songs/ways.ts';
 import { readAllHearable } from './assets/songs.ts';
 import type { AssetSource } from './assets/source.ts';
-import { readQuestions } from './editorial/questions.ts';
-import type { ArticleSource } from './editorial/source.ts';
 import { readSongs } from './read-model/songs.ts';
 import type { PageSource } from './read-model/source.ts';
 
-/** As many questions as fit under what the resident says. */
-const FEW = 6;
 export const said = (word: Word | null, m: PageContext['m']): ShelfWord => (word ? { text: word.text, ...(word.fallback && { lang: word.fallback }) } : { text: m.unknown });
 export const wordOfTarget = (target: Target, page: PageContext) => said(target.state === 'resolved' ? page.wordOf(target.ref) : null, page.m);
 
@@ -46,24 +42,4 @@ export async function readSongShelf(source: PageSource, assets: AssetSource, loc
 		.filter(({ ref }) => hearable.has(ref.id))
 		.sort((a, b) => Number(page.nameOf(b.ref) !== null) - Number(page.nameOf(a.ref) !== null) || (page.nameOf(a.ref) ?? '').localeCompare(page.nameOf(b.ref) ?? '', locale))
 		.map(({ ref, keys, acquisition }) => ({ id: ref.id, name: said(page.wordOf(ref), page.m), page: page.pathOf(ref)!, keys, get: inBrief(acquisition, page) }));
-}
-
-/** The first question of each topic, so that they are about different things. */
-export async function readQuestionShelf(source: PageSource, articles: ArticleSource, locale: Locale): Promise<QuestionOnShelf[]> {
-	const { topics, texts } = await readQuestions(articles, source, locale);
-	const page = pageContext(locale, messagesFor(locale).messages, texts);
-	return topics
-		.flatMap(({ questions }) => {
-			const first = questions.find((q) => q.summary.kind === 'text' && q.summary.confirmed);
-			if (first?.summary.kind !== 'text') return [];
-			const own = first.lang === locale ? {} : { lang: first.lang };
-			return [
-				{
-					page: `/${locale}/community/questions#${first.id}`,
-					question: { text: first.title, ...own },
-					answer: first.summary.parts.map((p) => (typeof p === 'string' ? { text: p, ...own } : wordOfTarget(p.target, page)))
-				}
-			];
-		})
-		.slice(0, FEW);
 }

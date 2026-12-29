@@ -283,7 +283,7 @@ describe('on the page', () => {
 		expect(shown).not.toContain(`${MESSAGES.en.progression}:`);
 	});
 
-	it('entries with the same name, or with none, have a number', async () => {
+	it('entries with the same name have a number', async () => {
 		const emote = sampleSystems['1'].emote!;
 		const rows = ['101', '102', '103', '104'].map((id) => ({ ref: { type: 'item' as const, id }, systems: { emote } }));
 		const texts = [['101', 'Sample wave'], ['102', 'Sample wave'], ['103', 'Sample bow']].map(([id, text]) => ({
@@ -291,7 +291,10 @@ describe('on the page', () => {
 		}));
 		const page = contextOf({ texts, templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } });
 		const { text } = await words('SectionList', { content: { kind: 'section', section: 'emotes', rows, paging: { page: 1, pages: 1 } }, page });
-		for (const id of ['101', '102', '104']) expect(text).toContain(m.numberHere(id));
+		for (const id of ['101', '102']) expect(text).toContain(m.numberHere(id));
+		// One without a name says only that.
+		expect(text).toContain(MESSAGES.en.nameless);
+		expect(text).not.toContain(m.numberHere('104'));
 		expect(text).not.toContain(m.numberHere('103'));
 	});
 

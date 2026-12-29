@@ -1,8 +1,8 @@
-import { Bone, Box3, Color, Group, type Object3D, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
+import { Bone, Box3, Color, Group, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Scene, Skeleton, SkinnedMesh, type Texture, TextureLoader, Vector3, WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
-import { besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
+import { backOf, besideAt, type Box, type Cells, hang, linesOf, sameView } from '../lib/models/footprint.ts';
 import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
@@ -60,6 +60,8 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 	/** With the lines of the cells. */
 	const inView = new Box3();
 	const marks = openMarks();
+	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
+	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
 	let arrangement: Arrangement = { held: null, cells: null, beside: null };
 	const boxed = (box: Box3): Box => [box.min.toArray() as Point, box.max.toArray() as Point];
 
@@ -102,13 +104,14 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 		camera.far = away + radius * 2;
 		camera.lookAt(middle);
 		camera.updateProjectionMatrix();
-		const floorAt = now.person || arrangement.beside ? 0 : bounds.min.y;
+		// What hangs has no ground under it, but the figure beside it stands on one.
+		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
 		const wide = (away / height) * 0.9;
 		const source = lamp?.of.lights[0];
 		light.night(
 			room.dark
-				? { on: lit, lamp: source ? { at: new Vector3(...source.at).setY(source.at[1] + lamp!.up), colour: new Color(...source.colour).multiplyScalar(source.strength), radius: source.radius, exponent: source.exponent } : null }
+				? { on: lit, lamps: source ? [{ at: new Vector3(...source.at).setY(source.at[1] + lamp!.up), colour: new Color(...source.colour).multiplyScalar(source.strength), radius: source.radius, exponent: source.exponent }] : [] }
 				: null
 		);
 		const over = () => {
@@ -208,12 +211,12 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			const posed = person?.poses.find((p) => p.id === look.person!.pose);
 			const [who, stands] = await Promise.all([person ? body(person.rest) : null, posed ? pose(posed.path) : null]);
 			const all = await Promise.all(
-				filesOf(look, find, person).map(async ({ file, colours: pictures }) => {
+				filesOf(look, find, person).map(async ({ file, colours: pictures, shining }) => {
 					const [thing, colours] = await Promise.all([
 						files.load(file.path, who?.skeleton ?? null),
 						Promise.all([...pictures].map(async ([material, one]) => ({ material, map: one ? await files.picture(one) : null, pattern: one?.pattern })))
 					]);
-					return { file, thing, colours };
+					return { file, thing, colours, shining };
 				})
 			);
 			lamp = null;
@@ -240,18 +243,28 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 				thing.group.position.y = 0;
 				bounds.expandByObject(thing.group);
 			}
+			const behind = who ? null : backOf(held, boxed(bounds));
 			const lines = cells ? linesOf(held, cells) : [];
 			const drawn = new Box3().setFromPoints(lines.flat().map((p) => new Vector3(...p)));
 			const up = beside ? hang(held, Math.min(bounds.min.y, drawn.min.y)) : 0;
 			if (!who) for (const { thing } of all) thing.group.position.y = up;
-			for (const { file, thing } of all)
-				for (const [number, { material }] of thing.materials) light.glow(material, file.lamp?.glow.filter((g) => g.material === number) ?? []);
+			for (const { file, thing, shining } of all)
+				for (const [number, { material }] of thing.materials) {
+					light.glow(material, file.lamp?.glow.filter((g) => g.material === number) ?? []);
+					light.shine(material, shining.get(number) ?? null);
+				}
 			const own = all.find((a) => a.file.lamp)?.file.lamp;
 			// Only for what is seen in the dark.
 			await flames.set(room.dark ? (own?.flames ?? []) : [], flamesOf() ?? {}, up, () => mine === asked);
 			if (mine !== asked) return;
 			lamp = own ? { of: own, up } : null;
 			bounds.translate(new Vector3(0, up, 0));
+			if (behind) {
+				back.position.set(...behind.middle).y += up;
+				back.rotation.x = held === 'ceiling' ? Math.PI / 2 : 0;
+				back.scale.set(...behind.size, 1);
+				scene.add(back);
+			}
 			marks.set(lines, up);
 			inView.copy(bounds);
 			if (lines.length > 0) inView.union(drawn.translate(new Vector3(0, up, 0)));
@@ -278,6 +291,7 @@ export function openStage(canvas: HTMLCanvasElement, find: (id: string) => { mod
 			light.close();
 			flames.clear();
 			marks.close();
+			for (const part of back.children) if (part instanceof Mesh) for (const one of [part.geometry, part.material]) one.dispose();
 			await files.close();
 			for (const one of await Promise.allSettled(bodies.values())) if (one.status === 'fulfilled') one.value.skeleton.dispose();
 			for (const one of await Promise.allSettled(sheets.values())) if (one.status === 'fulfilled') one.value.dispose();

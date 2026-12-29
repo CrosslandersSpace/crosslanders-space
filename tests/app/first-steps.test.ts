@@ -117,7 +117,10 @@ const guide = async (query = '', from = reader, articles?: Article[]) => {
 	return { ...page, path: (page.data?.content as GuideContent | undefined)?.path };
 };
 const m = MESSAGES.en.firstSteps;
-const summaries = (body: Element) => elements(body, 'summary').map(textOf).filter((t) => t.includes('Path 9'));
+const start = MESSAGES.en.talk.start;
+/** What the resident says and shows, without the frame of the site. */
+const screenOf = (body: Element) => elements(body, 'div').find((d) => 'data-screen' in d.attributes)!;
+const linksIn = (e: Element) => elements(e, 'a').map((a) => a.attributes.href);
 
 describe('the path through the first quests', () => {
 	it('begins with the list of the game, goes on with its guidance, and keeps the rest apart', async () => {
@@ -130,48 +133,72 @@ describe('the path through the first quests', () => {
 		expect([path!.guide.id, path!.list?.id]).toEqual(['910', '911']);
 	});
 	it('waits only where the guidance of the game does, in its words, and says no number of days', async () => {
-		const { body, path } = await guide();
+		const { body, path } = await guide('?show=path');
 		expect(path!.parts.map((p) => p.wait?.expression ?? null)).toEqual([null, 'next_calendar_day']);
-		const text = textOf(body);
-		expect(text).toContain(m.waits(1));
-		expect(text.indexOf('Once a day has passed, go on.')).toBeGreaterThan(text.indexOf('Path 904'));
-		expect(text.indexOf('Once a day has passed, go on.')).toBeLessThan(text.indexOf('Path 905'));
-		const without = await guide('', readerOf(withPath((q) => ({ ...q, calendarGuidance: null }))));
-		expect(textOf(without.body)).not.toContain(m.wait);
-		expect(textOf(without.body)).toContain('Once a day has passed, go on.');
+		const text = textOf(screenOf(body));
+		expect(text.split(start.day)).toHaveLength(2);
+		expect(text.indexOf(start.day)).toBeGreaterThan(text.indexOf('Path 904'));
+		expect(text.indexOf(start.day)).toBeLessThan(text.indexOf('Path 905'));
+		const said = 'Once a day has passed, go on.';
+		const day = textOf(screenOf((await guide('?after=904')).body));
+		expect([day.includes(said), day.includes('Path 905'), day.includes(m.waitNote)]).toEqual([true, true, true]);
+		expect(textOf(screenOf((await guide('?after=903')).body))).not.toContain(said);
+		const none = readerOf(withPath((q) => ({ ...q, calendarGuidance: null })));
+		expect(textOf(screenOf((await guide('?show=path', none)).body))).not.toContain(start.day);
+		const without = textOf(screenOf((await guide('?after=904', none)).body));
+		expect([without.includes(said), without.includes(m.waitNote)]).toEqual([true, false]);
 	});
-	it('opens the next step alone, with what it needs, whom, where, and what it may open', async () => {
-		const { body } = await guide();
-		const open = elements(body, 'details').filter((d) => 'open' in d.attributes);
-		expect(open).toHaveLength(1);
-		const text = textOf(open[0]!);
-		for (const words of ['1. Path 901', 'Begin at the well.', m.needs, m.people, 'Talk at the well.', m.opens]) expect(text).toContain(words);
-		// A line that the game repeats is said once.
-		expect(text.split('Follow the road.')).toHaveLength(2);
-		const links = elements(open[0]!, 'a').map((a) => a.attributes.href);
-		expect(links).toEqual(expect.arrayContaining(['/en/items/1', '/en/guide/quests/901', '/en/guide/start?after=901#next']));
-		expect(text).toContain(MESSAGES.en.systems.mark.candidate);
+
+	it('shows the next step alone, with what it needs, whom one meets, and what it may open', async () => {
+		const screen = screenOf((await guide('?show=next')).body);
+		const text = textOf(screen);
+		for (const words of ['Path 901', 'Begin at the well.', m.needs, m.people, m.opens, MESSAGES.en.talk.maybe]) expect(text).toContain(words);
+		expect(text).not.toContain('Path 902');
+		// The most of it that is needed at once, said once.
+		expect(text.match(/×\d/g)).toEqual(['×5']);
+		expect(linksIn(screen)).toEqual(expect.arrayContaining(['/en/items/1', '/en/guide/quests/901', '/en/guide/start?after=901', '/en/guide/start?show=path']));
+		// Each line of what to do stands on the page of the quest.
+		const quest = textOf((await openPage('/en/guide/quests/901', reader)).body);
+		for (const words of ['Talk at the well.', 'Follow the road.']) expect(quest).toContain(words);
 	});
-	it('goes on after the quest in the address, and folds away what is done', async () => {
-		const { body } = await guide('?after=903');
-		const open = elements(body, 'details').filter((d) => 'open' in d.attributes);
-		expect(textOf(open[0]!)).toContain('4. Path 904');
-		expect(summaries(body).some((s) => s.includes('Path 901'))).toBe(false);
-		expect(textOf(body)).toContain(m.done(3));
-		expect(elements(body, 'ol').map((o) => o.attributes.start)).toContain('4');
-		const end = await guide('?after=905');
-		expect(textOf(end.body)).toContain('Rise in the house.');
+
+	it('goes on after the quest in the address, one step at a time, and back', async () => {
+		const screen = screenOf((await guide('?after=903')).body);
+		expect(textOf(screen)).toContain('Path 904');
+		expect(textOf(screen)).not.toContain('Path 901');
+		expect(linksIn(screen)).toEqual(expect.arrayContaining(['/en/guide/start?after=904', '/en/guide/start?after=902']));
+		const end = screenOf((await guide('?after=905')).body);
+		expect(textOf(end)).toContain('Rise in the house.');
+		// Every stop of the map leads to its step, in the order of the path.
+		const map = elements(screenOf((await guide('?show=path')).body), 'ol')[0]!;
+		expect(linksIn(map)).toEqual(['?show=next', '?after=901', '?after=902', '?after=903', '?after=904', '?after=905'].map((q) => `/en/guide/start${q}`));
+		for (const id of ['901', '902', '903', '904', '905']) expect(textOf(map)).toContain(`Path ${id}`);
 	});
+	it('has an answer for a kept address when there is no path', async () => {
+		const none = readerOf({ ...sample, entities: sample.entities.map((e) => (e.type === 'quest' ? { ...e, guideSteps: null } : e)) });
+		for (const show of ['next', 'path', 'open', 'beside', 'waiting']) expect(elements((await guide(`?show=${show}`, none)).body, 'ul', 'ol').every((l) => elements(l, 'li').length > 0), show).toBe(true);
+	});
+	it('says that it ends, where the guidance has no last line', async () => {
+		const short = readerOf(withPath((q) => (q.id === '910' ? { ...q, objectives: q.objectives.slice(0, 4) } : q)));
+		expect(textOf(screenOf((await guide('?after=905', short)).body))).toContain(start.end.split('. ')[0]);
+	});
+	it('has what lies beside the path and what comes later, each by itself', async () => {
+		const beside = textOf(screenOf((await guide('?show=beside')).body));
+		expect([beside.includes('Path 906'), beside.includes('Path 901'), beside.includes(m.besideNote)]).toEqual([true, false, true]);
+		expect(textOf(screenOf((await guide('?show=waiting')).body))).toContain('Path 907');
+		expect(linksIn(screenOf((await guide('?show=more')).body))).toEqual(expect.arrayContaining(['/en/guide/start?show=beside', '/en/guide/start?show=waiting']));
+	});
+
 	it('begins anew for a quest that is not on the path, and has no page for what is no number', async () => {
 		expect((await guide('?after=1')).path!.next).toBe(0);
-		for (const query of ['?after=', '?after=x', '?after=901&place=village']) expect((await guide(query)).status, query).toBe(404);
+		for (const query of ['?after=', '?after=x', '?after=901&place=village', '?after=901&show=path', '?show=all', '?ask=nothing', '?ask=storm&show=next']) expect((await guide(query)).status, query).toBe(404);
 	});
 	it('takes its words from the approved article that begins with the quest, and from no other part of it', async () => {
 		const article = structuredClone(sampleArticles[0]!);
 		const { id } = article.sections[0]!.blocks.find((b) => b.kind === 'text')!;
 		for (const w of article.words) w.texts[id] = [{ term: quest('901') }, ' asks for five seeds.'];
-		const { body, data } = await guide('', reader, [article]);
-		const open = elements(body, 'details').find((d) => 'open' in d.attributes)!;
+		const { body, data } = await guide('?show=next', reader, [article]);
+		const open = screenOf(body);
 		expect(textOf(open)).toContain('Path 901 asks for five seeds.');
 		expect(elements(open, 'a').map((a) => a.attributes.href)).toContain('/en/guide/start?place=village');
 		for (const w of article.words) w.texts[id] = ['Before ', { term: quest('901') }, ' asks for five seeds.'];
@@ -184,12 +211,17 @@ describe('the path through the first quests', () => {
 		expect(alone.path!.parts[0]!.entries.map((e) => e.step?.ref.id)).toEqual(['903', '904']);
 		const none = await guide('', readerOf({ ...sample, entities: sample.entities.map((e) => (e.type === 'quest' ? { ...e, guideSteps: null } : e)) }));
 		expect(none.path).toBeNull();
-		expect(textOf(none.body)).not.toContain(m.title);
+		expect(linksIn(none.body)).not.toContain('/en/guide/start?show=next');
+		expect(textOf(screenOf((await guide('?show=next', readerOf({ ...sample, entities: sample.entities.map((e) => (e.type === 'quest' ? { ...e, guideSteps: null } : e)) }))).body))).toContain(start.none.split('. ')[0]);
 	});
 	it('says what is not confirmed, in both languages of the interface', async () => {
 		for (const locale of ['en', 'ja'] as const) {
-			const text = textOf((await openPage(`/${locale}/guide/start`, reader)).body);
-			for (const words of [MESSAGES[locale].firstSteps.sureAccept, MESSAGES[locale].firstSteps.sureOpens, MESSAGES[locale].firstSteps.waitNote]) expect(text).toContain(words);
+			const { sureAccept, sureOpens, waitNote } = MESSAGES[locale].firstSteps;
+			for (const [query, all] of [['show=next', [sureAccept, sureOpens]], ['after=904', [sureAccept, waitNote]]] as const) {
+				const fold = elements((await openPage(`/${locale}/guide/start?${query}`, reader)).body, 'details').filter((d) => 'data-about' in d.attributes);
+				expect(fold).toHaveLength(1);
+				for (const words of all) expect(textOf(fold[0]!)).toContain(words);
+			}
 		}
 	});
 });

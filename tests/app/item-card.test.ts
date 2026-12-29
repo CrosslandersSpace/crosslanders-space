@@ -1,0 +1,209 @@
+/** The item screen: the list first, one card, few words, and what is mentioned in a small card over it. */
+import { render } from 'svelte/server';
+import type { Component } from 'svelte';
+import { describe, expect, it } from 'vitest';
+import { breaksOf } from '../../src/lib/breaks.ts';
+import { NAME_GAP, withoutGap } from '../../src/lib/contracts/name-gap.ts';
+import { LOCALES } from '../../src/lib/contracts/locales.ts';
+import type { Acquisition, Target, WebItem } from '../../src/lib/contracts/web.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
+import type { AssetSource } from '../../src/lib/server/assets/source.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import type { Reader } from '../../src/lib/server/read-model/reader.ts';
+import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import * as cardRoute from '../../src/routes/[locale]/card/[id]/+page.server.ts';
+import CardPage from '../../src/routes/[locale]/card/[id]/+page@.svelte';
+import { elements, readHtml, textOf, within, type Element } from '../fixtures/html.ts';
+import { changed, openPage } from '../fixtures/pages.ts';
+
+const m = MESSAGES.en;
+const to = (type: 'item' | 'quest' | 'character', id: string): Target => ({ state: 'resolved', ref: { type, id } });
+const given = (value: number) => ({ state: 'given', value }) as const;
+const way = (more: Partial<Acquisition>): Acquisition => ({ method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: given(1), costs: null, ...more }) as Acquisition;
+const cost = (id: string, n: number) => ({ kind: 'target', target: to('item', id), conditional: false, tags: null, quantity: given(n) }) as const;
+/** Item 2 with these ways and no others. */
+const with2 = (...acquisition: Acquisition[]): Reader =>
+	changed((copy) => {
+		(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem).acquisition = acquisition;
+	});
+/** An item of which nothing else is said: what the game says of item 2 takes places of its own. */
+const only900 = (...acquisition: Acquisition[]): Reader =>
+	changed((copy) => {
+		const item = { ...(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem), id: '900', acquisition };
+		delete (item as Partial<WebItem>).systems;
+		copy.entities.push(item);
+	});
+/** Every item has a small picture. */
+const pictured: AssetSource = {
+	...sampleAssets,
+	index: async () => ({
+		...(await sampleAssets.index()),
+		pictures: Object.fromEntries(sample.entities.flatMap((e) => (e.type === 'item' ? [[`item|${e.id}`, [{ file: `${e.id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]] : [])))
+	})
+} as unknown as AssetSource;
+const pane = (root: Element, name: string) => elements(root, 'section').find((s) => s.attributes['data-pane'] === name);
+const mentions = (root: Element) => elements(root, 'a').filter((a) => a.attributes['data-mention'] !== undefined);
+const flat = (e: Element) => textOf(e).replace(/\s+/g, ' ').trim();
+async function card(id: string, data: Reader = sampleReader, assets: AssetSource = sampleAssets): Promise<Element> {
+	const params = { locale: 'en', id };
+	const loaded = await (cardRoute.load as (event: unknown) => unknown)({ params, locals: { data, assets } });
+	const { body } = render(CardPage as unknown as Component, { props: { data: loaded, params } });
+	return elements(readHtml(body), 'article')[0]!;
+}
+
+describe('the list alone', () => {
+	it('opens no item, and keeps the room for its first with the address of it', async () => {
+		const { body, data } = await openPage('/en/items');
+		expect(pane(body, 'list')).toBeDefined();
+		expect([pane(body, 'facts'), pane(body, 'thing')]).toEqual([undefined, undefined]);
+		expect(data).toMatchObject({ model: null, pictures: {}, small: {} });
+		const [room] = elements(body, 'div').filter((d) => d.attributes['data-later'] !== undefined);
+		const first = elements(pane(body, 'list')!, 'ul').find((u) => u.attributes['data-look'] === 'tiles' && u.attributes['data-part'] === undefined)!;
+		expect(room!.attributes['data-later']).toBe(elements(first, 'a')[0]!.attributes.href);
+		expect(textOf(room!)).toBe('');
+	});
+	it('keeps no room where nothing is found', async () => {
+		const { body } = await openPage('/en/items?q=nothing-has-this-name');
+		expect(elements(body, 'div').some((d) => d.attributes['data-later'] !== undefined)).toBe(false);
+	});
+});
+
+describe('what is mentioned beside a thing', () => {
+	it('is its name and number without a picture, and a link that works without a script', async () => {
+		const { body } = await openPage('/en/items/2', with2(way({ costs: [cost('1', 20)] })));
+		const [one] = mentions(pane(body, 'facts')!);
+		expect(one!.attributes).toMatchObject({ href: '/en/items/1', 'data-mention': '/en/card/1' });
+		expect(flat(one!)).toMatch(/\S+.* ?20$/);
+		expect(elements(one!, 'img')).toHaveLength(0);
+	});
+	it('is a picture and a number where there is one, and still has its name for who does not see it', async () => {
+		const { body } = await openPage('/en/items/2', with2(way({ costs: [cost('1', 20)] })), sampleArticleSource, pictured);
+		const [one] = mentions(pane(body, 'facts')!);
+		expect(elements(one!, 'img')).toHaveLength(1);
+		expect(elements(one!, 'img')[0]!.attributes.alt).toBe('');
+		const name = flat(elements(one!, 'span').find((s) => s.attributes.class?.includes('name'))!);
+		expect(name).not.toBe('');
+		expect(flat(one!)).toBe(`${name} 20`);
+	});
+	it('of a group is never one thing alone: the group is named, and what belongs to it stands inside', async () => {
+		const slot = { kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 2 }], matches: [to('item', '1'), to('item', '2')], quantity: given(6) } as const;
+		const { body } = await openPage('/en/items/2', with2(way({ costs: [slot as never] })), sampleArticleSource, pictured);
+		const group = elements(pane(body, 'facts')!, 'summary').find((s) => s.attributes['data-group'] !== undefined)!;
+		expect(flat(group)).toMatch(/ ?6$/);
+		expect(mentions(group)).toHaveLength(0);
+		expect(mentions(elements(group.parent!, 'div').find((d) => d.attributes['data-card'] !== undefined)!)).toHaveLength(2);
+		// Of a single one nothing is to be chosen.
+		const single = await openPage('/en/items/2', with2(way({ costs: [{ ...slot, matches: [to('item', '1')] } as never] })), sampleArticleSource, pictured);
+		const foot = elements(pane(single.body, 'facts')!, 'div').find((d) => d.attributes.class?.split(' ').includes('foot'))!;
+		expect(elements(foot, 'summary').some((s) => s.attributes['data-group'] !== undefined)).toBe(false);
+		expect(flat(mentions(foot)[0]!)).toMatch(/ 6$/);
+	});
+	it('the price is at the foot of the card and not a second time above it', async () => {
+		const { body } = await openPage('/en/items/2', with2(way({ via: to('character', '3'), costs: [cost('1', 20)] })));
+		const facts = pane(body, 'facts')!;
+		const foot = elements(facts, 'div').find((d) => d.attributes.class?.split(' ').includes('foot'))!;
+		expect(mentions(foot)).toHaveLength(1);
+		expect(mentions(elements(facts, 'dl')[0]!)).toHaveLength(0);
+	});
+});
+
+describe('the small card', () => {
+	it('has the name, the ways and the way to the whole item', async () => {
+		const small = await card('2', with2(way({ via: to('character', '3'), costs: [cost('1', 20)], quantity: given(400) })));
+		expect(elements(small, 'h2')).toHaveLength(1);
+		const words = flat(small);
+		// A merchant is a person and not a currency, and what one gives comes before what one gets.
+		expect(words).toContain(m.item.merchant);
+		expect(words.indexOf('20')).toBeLessThan(words.indexOf('400'));
+		expect(elements(small, 'a').at(-1)!.attributes.href).toBe('/en/items/2');
+		// Without a script there is nothing to close.
+		expect(elements(small, 'button').every((b) => b.attributes.hidden !== undefined)).toBe(true);
+	});
+	it('says of many quests how many, with the way to their list, and has sets last', async () => {
+		const quests = Array.from({ length: 9 }, () => way({ method: 'quest_reward', viaKind: 'quest', via: to('quest', '4') }));
+		const set = way({ method: 'reward_table', viaKind: 'reward_table', holders: [{ kind: 'bundle', target: to('item', '1') }] });
+		const small = await card('900', only900(set, ...quests));
+		const link = elements(small, 'a').find((a) => textOf(a) === m.screen.manyQuests(9))!;
+		const { body } = await openPage('/en/items/900', only900(set, ...quests));
+		const at = link.attributes.href!.split('#')[1];
+		expect(link.attributes.href).toBe(`/en/items/900#${at}`);
+		expect(elements(body).some((e) => e.attributes.id === at)).toBe(true);
+		const words = flat(small);
+		expect(words.indexOf(m.item.holder.bundle)).toBeGreaterThan(words.indexOf(m.screen.manyQuests(9)));
+		expect(elements(small, 'dt')).toHaveLength(3);
+	});
+	it('is not there for what is no item', async () => {
+		await expect(card('4')).rejects.toMatchObject({ status: 404 });
+		await expect(card('1e1')).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+describe('what people give', () => {
+	const quest = (level: number | null, n = 2) => way({ method: 'quest_reward', viaKind: 'quest', via: to('quest', '4'), level, quantity: given(n) });
+	const ways = async (reader: Reader) => elements((await openPage('/en/items/2', reader)).body, 'section').find((s) => s.attributes['data-tab-body'] === 'get')!;
+	it('stands under the person, with the quest, the number and the level that it needs', async () => {
+		// The first of two is above already.
+		const giver = (copy: typeof sample) => Object.assign(copy.entities.find((e) => e.type === 'quest' && e.id === '4')!, { giver: to('character', '3') });
+		const reader = changed((copy) => {
+			giver(copy);
+			(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem).acquisition = [quest(3), quest(5), quest(7)];
+		});
+		const body = await ways(reader);
+		const [people] = elements(body, 'ul').filter((u) => u.attributes.class?.split(' ').includes('people'));
+		expect(people!.children.filter((c) => typeof c !== 'string' && (c as Element).name === 'li')).toHaveLength(1);
+		expect(elements(people!, 'a').filter((a) => a.attributes.href === '/en/guide/people/3' || a.attributes.href?.endsWith('/3'))).toHaveLength(1);
+		expect(flat(people!)).toContain(`${m.level} 5`);
+		expect(flat(people!)).toContain('×2');
+	});
+	it('says nothing of a level that is not known', async () => {
+		const list = elements(await ways(with2(quest(null), quest(null, 3), quest(null, 4))), 'ul').find((u) => u.attributes.class?.split(' ').includes('people'))!;
+		expect(flat(list)).not.toContain(m.level);
+	});
+});
+
+describe('names', () => {
+	it('lose the part that the game fills in, from the colon before it on, in every language', () => {
+		for (const locale of LOCALES) {
+			expect(withoutGap(`Box of tins: ${NAME_GAP[locale]} tins`)).toBe('Box of tins');
+			expect(withoutGap(`錫の箱：${NAME_GAP[locale]}枚`)).toBe('錫の箱');
+			expect(withoutGap(`Box ${NAME_GAP[locale]} tins`)).toBe('Box tins');
+			// Better an odd name than none.
+			expect(withoutGap(NAME_GAP[locale])).toBe(NAME_GAP[locale]);
+		}
+		expect(withoutGap('Box: small')).toBe('Box: small');
+	});
+	it('may end a line inside only where a long word in katakana has two words, and are the same name', () => {
+		for (const name of ['ペーパーバスケット', 'ローカットサンダル', 'フック付きペーパーバスケット', 'Round lamp', '丸いランプ', '']) expect(breaksOf(name).join('')).toBe(name);
+		expect(breaksOf('ペーパーバスケット')).toEqual(['ペーパー', 'バスケット']);
+		expect(breaksOf('ランプ')).toEqual(['ランプ']);
+		for (const piece of breaksOf('ローカットサンダル')) expect(piece.length).toBeGreaterThan(2);
+	});
+	it('stand whole on a tile for who hovers it', async () => {
+		const { body } = await openPage('/en/items');
+		const tiles = elements(pane(body, 'list')!, 'ul').find((u) => u.attributes['data-look'] === 'tiles' && u.attributes['data-part'] === undefined)!;
+		for (const a of elements(tiles, 'a').filter((e) => within(e, 'li'))) expect(a.attributes.title).toBeTruthy();
+	});
+});
+
+describe('a tile', () => {
+	it('says what the thing costs and how rare it is, and all of it to who does not see the signs', async () => {
+		const reader = changed((copy) => {
+			const item = copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem;
+			item.acquisition = [way({ costs: [cost('1', 1020), cost('2', 1)], via: to('character', '3') })];
+		});
+		const { body, data } = await openPage('/en/items', reader);
+		const tile = elements(pane(body, 'list')!, 'li').find((li) => elements(li, 'a').some((a) => a.attributes.href?.startsWith('/en/items/2')) && within(li, 'ul'))!;
+		const price = elements(tile, 'span').find((s) => s.attributes.class?.split(' ').includes('price'))!;
+		expect(price.attributes.title).toMatch(/ 1020 \+ .* 1$/);
+		expect(flat(price)).toContain('1,020');
+		expect((data as { content: { shops: unknown[] } }).content.shops).toHaveLength(1);
+		const shops = elements(body, 'select').find((s) => s.attributes.id === 'search-shop')!;
+		expect(elements(shops, 'option')).toHaveLength(2);
+	});
+	it('says nothing of a price that is not known', async () => {
+		const { body } = await openPage('/en/items', with2(way({})));
+		expect(elements(pane(body, 'list')!, 'span').filter((s) => s.attributes.class?.split(' ').includes('price'))).toHaveLength(0);
+	});
+});

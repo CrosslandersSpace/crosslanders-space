@@ -3,12 +3,16 @@
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
 	import ItemShelf from '../../lib/components/ItemShelf.svelte';
-	import QuestionShelf from '../../lib/components/QuestionShelf.svelte';
 	import SongShelf from '../../lib/components/SongShelf.svelte';
+	import Talk from '../../lib/components/Talk.svelte';
+	import TalkChoices from '../../lib/components/TalkChoices.svelte';
 	import { messagesFor } from '../../lib/messages.ts';
+	import { pageContext } from '../../lib/page-context.ts';
 	import type { Stills } from '../../lib/server/assets/waystation.ts';
+	import { firstChoices, isTalking } from '../../lib/talk/first.ts';
+	import { say } from '../../lib/talk/sayings.ts';
 	import { isHosted, PLACES } from '../../lib/waystation/places.ts';
-	import { FOLK, TALK } from '../../lib/waystation/talk.ts';
+	import { TALK } from '../../lib/waystation/talk.ts';
 	import type { PageProps } from './$types';
 
 	/**
@@ -23,7 +27,9 @@
 	const m = $derived(text.messages);
 	const to = (path: string) => `${resolve('/[locale]', { locale: data.locale })}/${path}`;
 	const l = $derived(text.language);
-	const places = $derived(PLACES.flatMap(({ id, title }) => (isHosted(id) ? [{ id, title, near: data.near[id], ...TALK[id] }] : [])));
+	/** The residents say nothing of the release here. */
+	const page = $derived(pageContext(data.locale, m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }));
+	const places = $derived(PLACES.flatMap(({ id, title, path }) => (isHosted(id) ? [{ id, title, path, near: data.near[id], ...TALK[id] }] : [])));
 	const srcset = (stills: Stills['wide']) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
@@ -61,41 +67,30 @@
 		</div>
 	</div>
 	{#if data.outage}<p class="note outage">{m.outage[data.outage]}</p>{/if}
-	{#each places as { id, title, who, hi, asks = [], folk, doors, near } (id)}
+	{#each places as { id, title, path, who, hi, doors, near } (id)}
 		<section {id} class="place" tabindex="-1" aria-labelledby="{id}-title">
 			{@render picture(near, false)}
 			<h2 id="{id}-title" class="raw">{title[l]}</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page -->
 			<a class="back" href="#island" aria-label={m.waystation.back}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 12 10 18 4 20 6 14 12 20 18 18 20 12 14 6 20 4 18 10 12 4 6z" /></svg></a>
+			{#if isTalking(id)}
+				<!-- The first step of the page of this place. Its links bring the next ones here. -->
+				<div class="talking" data-talk>
+					<Talk who={who[l]} pieces={say(hi[l], l)} {page}>{#snippet children(end)}<TalkChoices label={`${who[l]}: ${m.talk.choices}`} choices={firstChoices(id, to(path), l, m)} {end} />{/snippet}</Talk>
+				</div>
+			{:else}
 			<div class="speech">
 				<div class="says hi"><b>{who[l]}</b><p>{hi[l]}</p></div>
-				{#each asks as { answer }, i (i)}
-					<div class="says" id="{id}-{i + 1}" tabindex="-1"><b>{who[l]}</b><p>{answer[l]}</p><small>{m.waystation.own}</small></div>
-				{/each}
-				{#if folk}
-					<div class="says" id="{id}-who" tabindex="-1"><b>{who[l]}</b><p>{folk.answer[l]}</p></div>
-					{#each FOLK as { who: one, about }, i (i)}
-						<div class="says" id="{id}-who-{i + 1}" tabindex="-1"><b>{one[l]}</b><p>{about[l]}</p><small>{m.waystation.own}</small></div>
-					{/each}
-				{/if}
 				{#if id === 'songs'}<SongShelf locale={data.locale} {m} />{/if}
-				{#if id === 'questions'}<QuestionShelf locale={data.locale} {m} />{/if}
 				{#if id === 'items'}<ItemShelf locale={data.locale} {m} open={doors[0]!.words[l]} />{:else}
 				<ul class="asks">
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
-					{#each asks as { ask }, i (i)}<li><a href="#{id}-{i + 1}" data-ask>{ask[l]}</a></li>{/each}
-					{#if folk}<li><a href="#{id}-who" data-ask>{folk.ask[l]}</a></li>{/if}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- `to` resolves the language -->
 					{#each doors as { path, words } (path)}<li><a class="door" href={to(path)}>{words[l]}</a></li>{/each}
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 				</ul>
 				{/if}
-				{#if folk}
-					<ul class="asks folk">
-						{#each FOLK as { who: one }, i (i)}<li><a href="#{id}-who-{i + 1}" data-ask>{one[l]}</a></li>{/each}
-						<li><a class="door" href="#{id}">{m.waystation.others}</a></li>
-					</ul>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				{/if}
 			</div>
+			{/if}
 		</section>
 	{/each}
 </div>
@@ -197,6 +192,13 @@
 		box-shadow: 0 0.2rem 0 var(--shadow);
 		pointer-events: auto;
 	}
+	/* A step that was brought here takes the place of the first one. */
+	.place:has(> :global([data-screen])) > .talking {
+		display: none;
+	}
+	.place > :global([data-screen] > *) {
+		pointer-events: auto;
+	}
 	.speech {
 		position: absolute;
 		left: 50%;
@@ -251,18 +253,7 @@
 		word-break: auto-phrase;
 		text-wrap: pretty;
 	}
-	.says small {
-		display: block;
-		margin-top: 0.3rem;
-	}
-	/* The greeting stays until something is asked, and one answer is there at a time. */
-	.says:not(.hi, :target),
-	.speech:has(.says:target) > .hi,
-	.folk {
-		display: none;
-	}
-	.asks:not(.folk),
-	.speech:has([id*='-who']:target) > .folk {
+	.asks {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
@@ -270,9 +261,6 @@
 		margin: 0;
 		padding: 0;
 		list-style-type: '';
-	}
-	.speech:has([id*='-who']:target) > .asks:not(.folk) {
-		display: none;
 	}
 	.asks li {
 		margin: 0;
@@ -294,10 +282,6 @@
 	.asks a:hover,
 	.back:hover {
 		background: var(--chosen);
-	}
-	.asks a:global([aria-current]) {
-		color: var(--on-dark);
-		background: var(--ink);
 	}
 	.asks .door {
 		color: var(--on-dark);
@@ -475,9 +459,16 @@
 		text-align: center;
 	}
 	@media (max-width: 52rem) {
+		/* With the mark of the test site above it, it still ends with the window of a small phone. */
+		.waystation {
+			min-height: 31rem;
+		}
 		.speech {
 			bottom: 0.75rem;
 			gap: 0.6rem;
+		}
+		.speech:has(> :global([data-shelf]:not([hidden]))) {
+			max-height: calc(100svh - var(--above) - var(--place-top) - 1.1rem);
 		}
 		.says {
 			max-height: 26svh;

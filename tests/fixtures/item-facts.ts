@@ -1,6 +1,5 @@
 import type { Fact, ItemFactsPage, Shown } from '../../src/lib/item-facts.ts';
-import type { Messages } from '../../src/lib/messages.ts';
-import { elements, textOf, type Element } from './html.ts';
+import { tabOf, textOf, type Element } from './html.ts';
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 /** These lists are divided among facts, so their entries can be in another order. */
@@ -27,20 +26,13 @@ export const recordOf = (item: Shown) => {
 };
 
 const flat = (words: string) => words.replace(/\s+/g, '');
-/**
- * The sentences that the page of today says in its boxes about certainty and the block does not. Left out: what
- * stands in place of a missing name, and what is about the site or the reader's own records.
- */
-export function doubtsOf(body: Element, facts: ItemFactsPage, m: Messages): string[] {
-	const said = flat(facts.certainty.map((l) => ('words' in l ? l.words : '')).join(' '));
-	const { mark, state } = m.systems;
-	/** Beside a value the page has a shorter form of the same. */
-	const whole = new Map([[m.systems.notStated, state.not_observed], ...(Object.keys(mark) as (keyof typeof mark)[]).flatMap((k) => [mark[k], `(${mark[k]})`].map((short) => [short, state[k]] as const))].map(([a, b]) => [flat(a), flat(b)]));
-	const others = [...Object.values(m.gap), m.unknown, m.sampleData, m.records.where, m.boards.where].map(flat);
-	return elements(elements(body, 'main')[0] ?? body)
-		.filter((e) => /\b(claim|unknown|note)\b/.test(e.attributes.class ?? '') && e.attributes['data-seen'] === undefined)
-		.map((e) => flat(textOf(e)))
-		.filter((words) => words !== '' && !others.includes(words))
-		.flatMap((words) => (whole.has(words) ? [whole.get(words)!] : words.split(/(?<=[.。])/)))
-		.filter((words) => !said.includes(words) && !said.includes(whole.get(words) ?? words));
+/** The lines about certainty that stand nowhere among the details of the page. */
+export function unsaid(body: Element, facts: ItemFactsPage): string[] {
+	const details = flat(textOf(tabOf(body, 'about')!));
+	// The value can stand between the title and how sure it is.
+	const isSaid = (words: string) => {
+		const at = words.indexOf(': ');
+		return details.includes(flat(words)) || (at > 0 && [words.slice(0, at), words.slice(at + 1)].every((part) => details.includes(flat(part))));
+	};
+	return facts.certainty.flatMap((l) => ('words' in l && !isSaid(l.words) ? [l.words] : []));
 }

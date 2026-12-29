@@ -1,5 +1,6 @@
 import { NAMED_AS, type NamedItem, type Objective, type ObjectiveNumber, type ObjectiveThing, type Quantity, type Slot, type Target, type WebShop } from './contracts/web.ts';
 import type { Messages } from './messages.ts';
+import type { PageContext } from './page-context.ts';
 
 export function quantityText(quantity: Quantity, m: Messages): string {
 	return quantity.state === 'given' ? `×${quantity.value}` : m.quantityUnknown;
@@ -175,3 +176,15 @@ export function objectiveLines({
 export function slotText(slot: Exclude<Slot, { kind: 'target' }>, m: Messages): string {
 	return slot.kind === 'choice' ? (slot.items ? m.choiceOf : m.choice)(slot.options) : m.condition;
 }
+
+/** The names of what a condition asks for, if they are few and all of it has names. null: only that there is a condition can be said. */
+export function conditionWords(slot: Slot, { labelOf, m }: Pick<PageContext, 'labelOf' | 'm'>): string | null {
+	if (slot.kind !== 'condition' || !slot.tags?.length || new Set(slot.tags.map((t) => t.role)).size > 1 || slot.tags[0]!.role === 'no') return null;
+	const words = slot.tags.map(labelOf).map((w) => ('text' in w && !w.nameless ? w.text : null));
+	const named = [...new Set(words)];
+	if (named.length > 2 || named.includes(null)) return null;
+	const [first, second] = named as string[];
+	return second === undefined ? first! : slot.tags[0]!.role === 'any' ? `${first} / ${second}` : m.screen.that(first!, second);
+}
+/** The one thing on the site that meets a condition: its picture can stand for it. */
+export const onlyMatch = (slot: Slot): Target | null => (slot.kind === 'condition' && slot.matches?.length === 1 ? slot.matches[0]! : null);

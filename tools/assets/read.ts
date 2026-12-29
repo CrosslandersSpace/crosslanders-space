@@ -7,6 +7,7 @@ import { indexOf, isOfFigure, isOfWaystation, placeOfFile, problemOfLine, type A
 import { isInstrument, isScore } from '../../src/lib/contracts/songs.ts';
 import type { EntityRef, WebProjection } from '../../src/lib/contracts/web.ts';
 import { unpack } from '../../src/lib/waystation/pack.ts';
+import { colourOf } from './colour.ts';
 import { labelsOfDye } from '../../src/lib/models/labels.ts';
 
 const at = (place: number, text: string) => (bytes: Buffer) => bytes.subarray(place, place + text.length).toString('latin1') === text;
@@ -103,6 +104,19 @@ export async function readAssets(directories: string[], projection: WebProjectio
 			if (line.media === 'application/json') words.add(bytes.toString('utf8'));
 		}
 	}
+	const made = new Map(fine.flatMap(({ line }) => (line.use === 'dye' ? [[line.file, line] as const] : [])));
+	const read = async (file: string) => {
+		const from = files.get(placeOfFile({ file, media: 'image/png' }))?.from;
+		return from === undefined ? null : readFile(from);
+	};
+	for (const dye of index.dyes) {
+		const [strip, pattern] = [await read(dye.file), dye.pattern && (await read(dye.pattern))];
+		if (strip) dye.colour = colourOf(strip, pattern || null, made.get(dye.file)?.for === 'clothing');
+	}
+	// The light of a thing holds for one file of its model. With another release it would be lost without a word.
+	const models = new Set(fine.flatMap(({ line }) => (line.use === 'model' ? [line.file] : [])));
+	const strange = Object.keys(index.lamps).filter((file) => !models.has(file));
+	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
 	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)

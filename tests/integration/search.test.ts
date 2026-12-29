@@ -13,13 +13,14 @@ import {
 	type WebEntity,
 	type WebProjection
 } from '../../src/lib/contracts/web.ts';
-import { notStated, SEARCH_TYPES } from '../../src/lib/search-address.ts';
+import { notStated, SEARCH_TYPES, type Conditions } from '../../src/lib/search-address.ts';
 import { createNameSearch, type NameQuery, type NameSearch } from '../../src/lib/server/read-model/search.ts';
 import { readItems } from '../../src/lib/server/read-model/item-page.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { openPostgresSource } from '../../src/lib/server/read-model/postgres.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
 import type { PageSource } from '../../src/lib/server/read-model/source.ts';
+import { tilesFrom } from '../../src/lib/server/read-model/tiles.ts';
 import type { CategoryCache } from '../../src/lib/server/read-model/store-search.ts';
 import { filesOf, openFiles } from '../../src/lib/test-site/files.ts';
 import type { SearchFile } from '../../src/lib/test-site/parts.ts';
@@ -174,6 +175,28 @@ function invented(seed: number, size: number): WebProjection {
 	};
 }
 
+/** The same with offers: in two currencies, for something to choose, for a recipe, and of merchants that share a name or have none. */
+function withOffers(projection: WebProjection): WebProjection {
+	const ids = (type: EntityRef['type']) => projection.entities.filter((e) => e.type === type).map((e) => e.id);
+	const [currencies, sellers] = [ids('item').slice(0, 2), ids('character').slice(0, 4)];
+	const cost = (id: string, value: number) => ({ kind: 'target' as const, target: to('item', id), conditional: false, tags: null, quantity: { state: 'given' as const, value } });
+	const entities = projection.entities.map((e): WebEntity => {
+		if (e.type !== 'item') return e;
+		const n = Number(e.id);
+		const costs = [[cost(currencies[0]!, n % 9)], [cost(currencies[1]!, n % 5)], [cost(currencies[1]!, 1), cost(currencies[0]!, n % 9)], [{ kind: 'choice' as const, options: 1, items: [to('item', currencies[0]!)], quantity: none }], null];
+		const offers = Array.from({ length: n % 4 }, (_, i) => ({
+			method: 'buy' as const, viaKind: 'merchant' as const, via: (n + i) % 3 === 0 ? none : to('character', sellers[(n + i) % sellers.length]!), match: 'not_given' as const, level: null,
+			quantity: none, costs: costs[(n + 2 * i) % costs.length]!, ...(n % 11 === 0 && { gives: 'recipe' as const })
+		}));
+		return { ...e, acquisition: [...e.acquisition, ...offers] };
+	});
+	const names = new Map([[sellers[0]!, 'Invented Seller'], [sellers[1]!, 'Invented Seller'], [sellers[2]!, null]]);
+	const texts = projection.texts
+		.filter((t) => !(t.ref.type === 'character' && t.field === 'name' && names.get(t.ref.id) === null))
+		.map((t) => (t.ref.type === 'character' && t.field === 'name' ? { ...t, text: names.get(t.ref.id) ?? t.text } : t));
+	return { ...projection, entities, texts, labels: projection.labels.map((l) => (l.label === 2 && l.locale === 'en' ? { ...l, text: 'Rare' } : l)) };
+}
+
 async function load(projection: WebProjection, fingerprint: string): Promise<string> {
 	const projectedRecords: Record<string, number> = {};
 	for (const { type } of projection.entities) projectedRecords[type] = (projectedRecords[type] ?? 0) + 1;
@@ -290,7 +313,7 @@ describe('the search in the store', () => {
 		expect(dyed.total).toBeGreaterThan(0);
 		expect(dyed.total).toBeLessThan(all.total);
 		for (const locale of LOCALES)
-			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }, { order: 'kind' }, { order: 'kind', offset: 7, limit: 9 }, { order: 'kind', kind: 'clothes' }] satisfies Partial<NameQuery>[])
 				await same({ ...ALL, types: ['item'], text, locale, ...conditions });
 	}, 120_000);
 
@@ -308,9 +331,31 @@ describe('the search in the store', () => {
 		const { same } = await compared();
 		// By name too, although no page asks for it.
 		await same({ ...ALL, order: 'name', limit: 500 });
+		await same({ ...ALL, order: 'kind', limit: 500 });
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });
+	}, 120_000);
+
+	it('puts items in order by price and rarity, and by shop, as from memory', async () => {
+		const projection = withOffers(invented(7, 160));
+		await publish(await load(projection, 'a'));
+		const memory = createMemorySource(projection);
+		const store = await openPostgresSource(async () => visitor(db));
+		const { files, parts } = filesOf(projection, [], undefined, 5);
+		const site = openFiles(async (name) => files.get(name)!, async (number) => parts[number]!);
+		const { shops } = tilesFrom(await memory.tiles());
+		expect(shops.length).toBeGreaterThan(0);
+		for (const locale of ['en', 'ja'] as const)
+			for (const text of ['', 'l'])
+				for (const more of [{ order: 'price' }, { order: 'price-down' }, { order: 'rarity' }, { order: 'name', shop: shops[0]!.key }, { shop: shops[0]!.key }, { order: 'price', shop: shops.at(-1)!.key, dyed: true }] satisfies Partial<Conditions>[])
+					for (const page of [1, 2]) {
+						const read = (source: PageSource) => readItems(source, { text, categories: [], method: null, ...more, tooLong: false, ignored: false }, locale, { page, release: null });
+						const plain = (content: Awaited<ReturnType<typeof read>>) => content && { ...content, release: null, texts: null };
+						const expected = plain(await read(memory));
+						expect(plain(await read(store)), JSON.stringify([text, more, page])).toEqual(expected);
+						expect(plain(await site.reader(locale).read(read)), JSON.stringify([text, more, page])).toEqual(expected);
+					}
 	}, 120_000);
 
 	it('suggests for a side only names of things on that side', async () => {

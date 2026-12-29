@@ -153,6 +153,14 @@ function look({ bone, face, weight }: Head, body: Object3D, to: Vector3): void {
 	bone.quaternion.copy(above.invert().multiply(part));
 }
 
+const DRAWING = { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true } as const;
+
+/** Throws without WebGL, and where the processor would have to draw. three writes errors to the console then; the picture that stands there instead is none. */
+export function askToDraw(canvas: HTMLCanvasElement | OffscreenCanvas) {
+	// A canvas keeps to its first answer, so this has what three asks for.
+	if (!canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, premultipliedAlpha: true, ...DRAWING })) throw new Error('no WebGL');
+}
+
 /**
  * The Waystation as it is seen from afar; `complete` adds what is seen from near. A model that is missing leaves its place
  * empty. What needs no model is made while they are still coming. Throws without WebGL, and where the processor would have to draw. In steps, so that the page answers meanwhile.
@@ -162,7 +170,8 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 	const { fire: hearth, train: stop } = PLANS[plan];
 	const ground = groundOf(plan);
 	const { height } = ground;
-	const renderer = new WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
+	askToDraw(canvas);
+	const renderer = new WebGLRenderer({ canvas, ...DRAWING });
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = PCFShadowMap;
 	// What stands on the ground does not leave its place.
@@ -613,14 +622,17 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 				shadows.add(isBatch ? likeBatch(mesh, material) : Object.assign(mesh.clone(false), { material }));
 			}
 			renderer.setRenderTarget(drawn);
-			const all = [renderer.compileAsync(scene, camera), renderer.compileAsync(keep, flat), renderer.compileAsync(bring, flat)];
+			// Some browsers cannot make programs beside the drawing. three would complain there and then wait for nothing.
+			const beside = renderer.extensions.has('KHR_parallel_shader_compile');
+			const ready = async (...what: Parameters<typeof renderer.compile>) => void (beside ? await renderer.compileAsync(...what) : renderer.compile(...what));
+			const all = [ready(scene, camera), ready(keep, flat), ready(bring, flat)];
 			// Shadows know no fog.
 			const { fog } = scene;
 			scene.fog = null;
-			all.push(renderer.compileAsync(shadows, camera, scene));
+			all.push(ready(shadows, camera, scene));
 			scene.fog = fog;
 			renderer.setRenderTarget(null);
-			await Promise.all([...all, renderer.compileAsync(sheet, flat)]);
+			await Promise.all([...all, ready(sheet, flat)]);
 		},
 		/** Ends when everything asked for until now is drawn. The page goes on meanwhile. */
 		async finished(): Promise<void> {

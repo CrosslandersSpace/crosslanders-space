@@ -4,6 +4,8 @@
 	import type { Claim } from '../contracts/systems.ts';
 	import { quantityText } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { aside } from '../doubts.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Tags from './Tags.svelte';
@@ -39,6 +41,13 @@
 			return [{ kind, own, states, settings }];
 		})
 	);
+	const to = aside();
+	/** Of what nothing is known but how often it is there. On a screen of the game that is said at its end. */
+	const isBare = ({ link, nameless }: Shown) => !nameless && !!link.target && link.target.state !== 'resolved' && Object.keys(link).every((k) => ['kind', 'target', 'times', 'byCondition'].includes(k));
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
+	if (to) for (const { kind, own } of groups) for (const row of own.filter(isBare)) to.put([page.m.gap[row.link.target!.state as keyof typeof page.m.gap], ...(row.link.times ? [page.m.sameEntries(row.link.times)] : [])].join(' '), [m.kind[kind]]);
+	const listed = $derived(to ? groups.map((g) => ({ ...g, own: g.own.filter((r) => !isBare(r)) })).filter((g) => g.own.length > 0) : groups);
 	const entriesOf = (kind: LinkKind) => (kind === 'acquire_recycle' || kind === 'acquire_collect' || kind === 'dyes' ? m.entries[kind] : m.entries.other);
 	const amountOf = (kind: LinkKind) => {
 		const { gets, needs } = page.m.item;
@@ -75,9 +84,9 @@
 	{#if link.times}{page.m.sameEntries(link.times)}{/if}
 {/snippet}
 
-{#each groups as { kind, own, states, settings } (kind)}
-	<h3>{#if NAMES_NOTHING.includes(kind)}{m.kind[kind]}{:else}{m.kind[kind]} <Digits text={`(${own.length})`} {page} />{/if}</h3>
-	{#if settings > 1}<p class="note">{m.severalSettings}</p>{/if}
+{#each listed as { kind, own, states, settings } (kind)}
+	<h3>{#if NAMES_NOTHING.includes(kind)}{m.kind[kind]}{:else}{m.kind[kind]}{own.length > 1 ? ' ' : ''}{#if own.length > 1}<Digits text={`(${own.length})`} {page} />{/if}{/if}</h3>
+	{#if settings > 1}<Aside words={m.severalSettings} />{/if}
 	{#if states.length === 1}<ClaimState block claim={states[0]!} {page} />{/if}
 	{#if kind === OWN_COLOUR}<p>{m.ownColourNote}</p>{:else if own.some((r) => Object.keys(r.link).length > 1)}{@render list(own.slice(0, LIMIT), states.length > 1)}{/if}
 	{#if own.length > LIMIT}
@@ -86,8 +95,8 @@
 			{@render list(own.slice(LIMIT), states.length > 1)}
 		</details>
 	{/if}
-	{#if own.some((r) => r.link.published !== undefined)}<p class="note">{m.oneKindNote}</p>{/if}
-	{#if kind === 'song_for'}<p class="note">{m.songNote}</p>{/if}
+	{#if own.some((r) => r.link.published !== undefined)}<Aside words={m.oneKindNote} />{/if}
+	{#if kind === 'song_for'}<Aside words={m.songNote} />{/if}
 {/each}
-{#if rows.some((r) => LISTED_BY_CLIENT.includes(r.link.kind))}<p class="note">{m.listNote}</p>{/if}
-{#if rows.some((r) => r.link.entries !== undefined)}<p class="note">{m.entriesNote}</p>{/if}
+{#if rows.some((r) => LISTED_BY_CLIENT.includes(r.link.kind))}<Aside words={m.listNote} />{/if}
+{#if rows.some((r) => r.link.entries !== undefined)}<Aside words={m.entriesNote} />{/if}

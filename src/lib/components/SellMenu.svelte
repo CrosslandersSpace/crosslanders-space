@@ -2,6 +2,7 @@
 	import { sameSureness } from '../claims.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import TargetLink from './TargetLink.svelte';
 
@@ -23,4 +24,4 @@
 {#each lines as { claim, words, by }, i (i)}
 	<p>{words} {#if by}{m.by}: <TargetLink target={by} {page} />{/if} <ClaimState {claim} {page} /></p>
 {/each}
-<p class="note">{[...(lines.length > 1 ? [m.differs] : []), m.open].join(page.m.systems.space)}</p>
+<Aside words={[...(lines.length > 1 ? [m.differs] : []), m.open].join(page.m.systems.space)} />

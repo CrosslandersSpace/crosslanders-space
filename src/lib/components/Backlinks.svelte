@@ -3,6 +3,7 @@
 	import { listedPath, shopAnchor } from '../contracts/links.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { BacklinkGroups, RelationGroup } from '../server/read-model/read.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
@@ -68,7 +69,7 @@
 		{#if state}<ClaimState block claim={{ state, reasons: [] }} {page} />{/if}
 		{#if shared}
 			<div class="note line">{group.kind === 'building' ? m.buildingsShare : m.recipesShare}<Tags tags={shared} inline {page} /></div>
-		{:else if conditions}<p class="note">{group.kind === 'building' ? m.buildingConditions : m.recipeConditions}</p>{/if}
+		{:else if conditions}<Aside words={group.kind === 'building' ? m.buildingConditions : m.recipeConditions} />{/if}
 		<NamingRows {rows} open={group.paging.page > 1} dialogues={group.kind === 'speaker' ? dialogues : []} {page} />
 		{@render pages(group, m.backlinks[group.kind])}
 	{/each}

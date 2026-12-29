@@ -11,7 +11,9 @@
 	import ItemIcon from './ItemIcon.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
+	import type { Tile } from '../server/read-model/tiles.ts';
 	import TargetLink from './TargetLink.svelte';
+	import TileFoot from './TileFoot.svelte';
 
 	/** `conditional`: there is something to take back. `types`: the results are of different types. */
 	let {
@@ -21,9 +23,13 @@
 		own = false,
 		pictures,
 		icons = {},
+		tiles = {},
+		shades = {},
+		small = {},
 		clear,
 		hrefOf,
 		nearHref,
+		chosen = null,
 		page
 	}: {
 		content: ResultPage;
@@ -35,10 +41,18 @@
 		pictures?: Record<string, Picture>;
 		/** Where there is none: what kind of thing it is. */
 		icons?: Record<string, ItemKind>;
+		/** What a tile says of the thing besides. */
+		tiles?: Record<string, Tile>;
+		/** The colour of a dye. */
+		shades?: Record<string, string>;
+		/** Of what things cost. */
+		small?: Record<string, Picture>;
 		clear: string;
 		hrefOf: (page: number) => string;
 		/** The search for a name that is suggested. */
 		nearHref: (text: string) => string;
+		/** The one that is open beside the list. */
+		chosen?: string | null;
 		page: PageContext;
 	} = $props();
 	const m = $derived(page.m);
@@ -66,11 +80,12 @@
 		{#each content.results as { ref, match, twin, categories, methods, quest } (ref.id)}
 			<li>
 				<!-- The name stands below it. -->
-				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
-				<TargetLink target={{ state: 'resolved', ref }} {page} />
+				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures && shades[ref.id]}<svg class="kind-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill={shades[ref.id]} stroke="currentColor" /></svg>{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
+				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} narrow={pictures !== undefined} {page} />
+				{#if pictures && tiles[ref.id]}<TileFoot tile={tiles[ref.id]!} {small} {page} />{/if}
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
-				{#if types || categories.length > 0}
+				{#if types || (categories.length > 0 && (!pictures || twin))}
 					<ul class="tags note" aria-label={types ? m.search.type : m.search.categories}>
 						{#if types && !saysType(quest)}<li>{typeOf(ref)}</li>{/if}
 						{#if kindOf(quest)}<li><GameText word={kindOf(quest)} {page} /></li>{/if}
@@ -79,7 +94,7 @@
 				{/if}
 				{#if twin}
 					<p class="note">
-						{sameNameWords(m, ref.id, methods)}
+						{sameNameWords(m, methods)}
 						{#if quest?.giver}
 							{m.giver}: <TargetLink target={quest.giver} {page} />
 						{/if}

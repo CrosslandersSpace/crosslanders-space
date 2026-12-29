@@ -14,6 +14,9 @@ export function claimWords(claim: Sureness, { systems: m }: Pick<Messages, 'syst
 	return [state, ...reasons].filter((w) => w !== '').join(m.space);
 }
 
+/** The one word beside a value that is not proven. Of what has no value nothing is said there. */
+export const doubtMark = (state: ClaimState, { about }: Pick<Messages, 'about'>): string => (state === 'candidate' ? about.perhaps : state === 'conflict' ? about.differs : '');
+
 export const sameSureness = (a: Sureness, b: Sureness) =>
 	a.state === b.state && a.reasons.join() === b.reasons.join();
 
