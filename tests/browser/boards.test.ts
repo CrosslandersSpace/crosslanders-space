@@ -12,7 +12,7 @@ import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const m = MESSAGES.en.boards;
-const STUDIO = '/en/items/studio';
+const STUDIO = '/en/items/studio?for=boards';
 /** Other work on the same computer can make a browser slow. */
 const PATIENCE = 120_000;
 const TIME = '2030-01-07T10:00:00.000Z';
@@ -43,7 +43,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the boards of a reader in a browser 
 			// No request says anything about a board: the addresses are those that every reader asks for, without a query.
 			for (const { url, method, body } of tab.sent.filter((s) => !/^(data|blob):/.test(s.url))) {
 				expect([method, body]).toEqual(['GET', undefined]);
-				expect(url.slice(site.origin.length)).toMatch(/^\/(en|ja)\/(items(\/\d+|\/studio)?|names|pieces)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/);
+				expect(url.slice(site.origin.length)).toMatch(/^\/(en|ja)\/(items(\/\d+|\/studio\?for=boards)?|names|pieces)$|^\/_app\/immutable\/[\w./-]+$|^\/favicon\.ico$/);
 			}
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
@@ -60,7 +60,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the boards of a reader in a browser 
 	const at = async (tab: Tab, path: string) => {
 		await tab.open(site.origin + path);
 		await tab.until(`document.querySelector('[data-boards] [data-when="on"]:not([hidden])')`);
-		if (path.endsWith('/studio')) await tab.until(`!document.querySelector('${part('find')}').disabled`);
+		if (path.endsWith('/studio?for=boards')) await tab.until(`!document.querySelector('${part('find')}').disabled`);
 	};
 	const create = async (tab: Tab, name: string, mode = 'decoration') => {
 		await tab.run(`document.querySelector('${part('new')}').open = true`);
@@ -121,7 +121,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the boards of a reader in a browser 
 		await tab.key('Enter');
 		await tab.until(`document.querySelectorAll('.board > li').length === 2`);
 		expect(await layout(tab)).toEqual([]);
-		await at(tab, '/ja/items/studio');
+		await at(tab, '/ja/items/studio?for=boards');
 		await says(tab, 'Porch', 'title');
 		expect(await shown(tab)).toEqual(['1', '1']);
 		expect((await boards(tab))[0]).toMatchObject({ name: 'Porch', mode: 'decoration', pieces: [{ type: 'item', id: '1' }, { type: 'item', id: '1' }] });

@@ -71,7 +71,7 @@ describe('the compact form', () => {
 
 describe('the files of a release', () => {
 	const addresses = (projection: WebProjection, locale: Locale) => [
-		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}`),
+		...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${locale}/${v.path}${v.id === 'I04V' ? '?for=boards' : ''}`),
 		`/${locale}/search?q=a`,
 		...['help?list=controls', 'help?list=settings', 'explore?list=signs', 'social?list=chat_expressions', 'activities?list=events'].map((list) => `/${locale}/guide/${list}`),
 		...projection.entities.flatMap((e) => entityPath({ type: e.type, id: e.id }, locale, e.type === 'quest' && e.errandGroup !== null) ?? []),

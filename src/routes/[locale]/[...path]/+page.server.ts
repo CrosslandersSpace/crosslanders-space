@@ -37,6 +37,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	if (guide === null || (view.id === 'G01' && place.page !== 1)) error(404);
 	const after = view.id === 'G01' ? readFinished(url.searchParams) : null;
 	if (after === undefined || (after !== null && guide)) error(404);
+	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
+	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
 	const { release, owner, content, sections, themes, dialogues, notShown } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
 		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false };

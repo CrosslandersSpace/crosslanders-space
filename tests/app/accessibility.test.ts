@@ -110,7 +110,8 @@ const ADDRESSES = [
 	...['ja', 'de'].flatMap((locale) =>
 		[
 			'',
-			...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/${v.path}`),
+			// The studio has a page for each use of it, none without.
+			...VIEWS.filter((v) => v.entityId !== 'required').flatMap((v) => (v.id === 'I04V' ? ['boards', 'outfit'].map((use) => `/${v.path}?for=${use}`) : `/${v.path}`)),
 			...sample.entities.flatMap((e) => entityPath(e, locale as Locale, isErrand(e))?.slice(3) ?? []),
 			...Object.entries(LISTS).map(([list, path]) => `/${path}?list=${list}`),
 			'/guide/economy?list=unknown',

@@ -46,7 +46,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V-T: trying on in 3D', () => {
 			// Of what is on a board or in an address only the models themselves are asked for, by their content.
 			for (const { url, method } of tab.sent.filter((s) => !/^(data|blob):/.test(s.url))) {
 				expect(method).toBe('GET');
-				expect(url.slice(site.origin.length)).toMatch(/^\/en\/(items\/studio|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
+				expect(url.slice(site.origin.length)).toMatch(/^\/en\/(items\/studio\?for=boards|names|pieces|models)$|^\/_app\/immutable\/[\w./-]+$|^\/assets\/[0-9a-f]{2}\/[0-9a-f]{64}\.(glb|png)$|^\/favicon\.ico$/);
 			}
 			await tab.close();
 		}
@@ -56,7 +56,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V-T: trying on in 3D', () => {
 		const tab = await browser.tab({ apart: true });
 		tabs.push(tab);
 		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: WORN });
-		await tab.open(`${site.origin}/en/items/studio${hash}`);
+		await tab.open(`${site.origin}/en/items/studio?for=boards${hash}`);
 		await tab.until(`!${board('find')}.disabled`);
 		return tab;
 	};
@@ -143,7 +143,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V-T: trying on in 3D', () => {
 		await tab.run(`${PLACE}.querySelector('[data-step=right]').click()`);
 		await tab.run(`${part('share')}.click()`);
 		const address = new URL(await tab.run<string>(`${part('address')}.querySelector('input').value`));
-		expect([address.pathname, address.search]).toEqual(['/en/items/studio', '']);
+		expect([address.pathname, address.search]).toEqual(['/en/items/studio', '?for=boards']);
 		const look = readLook(address.hash.slice('#look='.length))!;
 		expect(look).toMatchObject({ things: [{ id: '1' }], person: { pose: 'walk', skin: null }, turn: 35 });
 		await becomes(tab, () => true);
