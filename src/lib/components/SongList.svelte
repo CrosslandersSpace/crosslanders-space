@@ -185,10 +185,24 @@
 		.results > li:not([hidden]) {
 			grid-template-columns: 2.75rem minmax(0, 1fr) auto;
 		}
-		.get {
-			grid-area: 2 / 2 / auto / -1;
-			justify-content: flex-start;
+		/* The name has the whole width, also with large letters. */
+		.called {
+			grid-column: 2 / -1;
+		}
+		.get,
+		.long {
+			grid-row: 2;
+			margin-block-start: -0.5rem;
 			padding-block-end: 0.35rem;
+		}
+		.get {
+			grid-column: 2;
+			flex-wrap: wrap;
+			justify-content: flex-start;
+		}
+		.long {
+			grid-column: 3;
+			white-space: nowrap;
 		}
 	}
 </style>
