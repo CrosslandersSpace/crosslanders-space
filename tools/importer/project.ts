@@ -572,7 +572,11 @@ export function project(
 
 	/** Left out of what readers see, because the table is probably not in the game. */
 	const isTest = (a: { table_kind?: unknown }) => a.table_kind != null;
+	/** What is sold in any shop, by the category of the export. Without a shop in the release nothing can be said. */
+	const onSale = new Set(source.shops.flatMap((s) => s.stock.map((o) => o.item_id)));
+	const soldKinds = new Set(source.items.flatMap((i) => (onSale.has(i.id) && i.category != null ? [i.category] : [])));
 	for (const item of source.items) {
+		const unsoldKind = soldKinds.size > 0 && item.category != null && !soldKinds.has(item.category);
 		const own = systems.item(item.id, item);
 		entities.push({
 			type: 'item',
@@ -618,6 +622,7 @@ export function project(
 					}),
 					...(a.gives === 'recipe' && { gives: a.gives }),
 					...(a.price_for === 'shops_without_own_price' && { anyShop: true as const }),
+					...(a.price_for === 'shops_without_own_price' && a.gives !== 'recipe' && unsoldKind && { noShopOfKind: true as const }),
 					...(a.shop_reason != null && { shopReason: a.shop_reason }),
 					...(counted !== undefined && { countedInClient: counted })
 				};
