@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { backTo } from '../../../lib/back.ts';
+	import AboutPage from '../../../lib/components/AboutPage.svelte';
+	import GamePane from '../../../lib/components/GamePane.svelte';
+	import GameScreen from '../../../lib/components/GameScreen.svelte';
+	import SearchGroups from '../../../lib/components/SearchGroups.svelte';
 	import SearchResults from '../../../lib/components/SearchResults.svelte';
 	import SiteSearch from '../../../lib/components/SiteSearch.svelte';
 	import { messagesFor } from '../../../lib/messages.ts';
@@ -26,22 +30,40 @@
 
 <svelte:head><title>{m.search.site}{part} – {m.site}</title></svelte:head>
 
-<h1>{m.search.site}</h1>
-{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
-{#key siteQuery(conditions)}
-	<SiteSearch locale={data.locale} {m} {conditions} tooLong={content.tooLong} />
-{/key}
-{#if conditions.text === ''}
-	{#if content.ignored}<p>{m.search.ignored}</p>{/if}
-	<p>{m.search.enter}</p>
-{:else}
-	<SearchResults
-		{content}
-		conditional
-		types
-		clear={here}
-		hrefOf={(n) => here + siteQuery(conditions, n, content.release) + '#found'}
-		nearHref={(text) => here + siteQuery({ ...conditions, text }) + '#found'}
-		{page}
-	/>
-{/if}
+{#snippet list()}<SearchGroups {content} pictures={data.pictures} faces={data.faces} {page} />{/snippet}
+<GameScreen form="menu">
+	<GamePane name="list" key={siteQuery(conditions) || 'all'} label={m.search.site}>
+		<h1 class="raw">{m.search.site}</h1>
+		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
+		{#key siteQuery(conditions)}
+			<SiteSearch locale={data.locale} {m} {conditions} tooLong={content.tooLong} />
+		{/key}
+		{#if conditions.text === ''}
+			{#if content.ignored}<p>{m.search.ignored}</p>{/if}
+			<p>{m.search.enter}</p>
+		{:else}
+			<div class="found">
+				<SearchResults
+					{content}
+					conditional
+					{list}
+					clear={here}
+					hrefOf={(n) => here + siteQuery(conditions, n, content.release) + '#found'}
+					nearHref={(text) => here + siteQuery({ ...conditions, text }) + '#found'}
+					{page}
+				/>
+			</div>
+		{/if}
+		<AboutPage {page} />
+	</GamePane>
+</GameScreen>
+
+<style>
+	/* How many there are is for those who ask. */
+	.found > :global(#found) {
+		margin: 0.35rem 0 0;
+		font-size: 0.8125rem;
+		font-weight: 400;
+		color: var(--quiet);
+	}
+</style>
