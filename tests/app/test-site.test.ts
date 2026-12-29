@@ -167,7 +167,7 @@ describe('the files of a release', () => {
 		asked.push('release', 'search', 'seen-ja');
 		await openPage('/ja/items/1', files.reader('ja'));
 		expect(asked.splice(3).sort()).toEqual(['names', 'records', 'texts-ja']);
-		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'tiles', 'records', 'names', 'texts-ja']]] as const)
+		for (const [path, names] of [['/', asked], ['/ja', asked], ['/ja/items?q=a', [...asked, 'tiles', 'assets']], ['/ja/search?q=a', asked], ['/ja/items/1', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']], ['/ja/guide/quests', [...asked, 'records', 'names', 'texts-ja']], ['/ja/items?songs=all', [...asked, 'tiles', 'assets', 'records', 'names', 'texts-ja']]] as const)
 			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.
 		const { quest } = sample.dialogues[0]!;

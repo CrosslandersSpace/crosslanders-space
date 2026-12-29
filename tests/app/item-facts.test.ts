@@ -8,10 +8,11 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import type { PageContent } from '../../src/lib/server/read-model/read.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { tileRowsIn, tilesOf } from '../../src/lib/server/read-model/tiles.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
-import { joined, recordOf, unsaid } from '../fixtures/item-facts.ts';
-import { elements, textOf, type Element } from '../fixtures/html.ts';
+import { disagreement, joined, recordOf, unsaid } from '../fixtures/item-facts.ts';
+import { elements, tabOf, textOf, type Element } from '../fixtures/html.ts';
 import { changed, longReader, openPage } from '../fixtures/pages.ts';
 
 const isInDetails = (e: Element | null): boolean => e !== null && (e.attributes['data-tab-body'] === 'about' || isInDetails(e.parent));
@@ -42,6 +43,10 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		const { item, facts } = await open(`items/${id}`, locale);
 		expect(joined(all(facts))).toEqual(recordOf(item));
 		expect(factOf(facts, 'other')).toBeUndefined();
+	});
+	it.each(items.map((i) => i.id))('item %s: the lines beside the name and the ways below them agree', async (id) => {
+		const { body, item, facts } = await open(`items/${id}`, locale);
+		expect(disagreement(facts, body, item.kind, m)).toBeNull();
 	});
 	it.each(items.map((i) => i.id))('item %s: every doubt is said among the details, and before them there is at most one word of it', async (id) => {
 		const { body, facts } = await open(`items/${id}`, locale);
@@ -176,16 +181,17 @@ it('puts no price on a tile where no shop is known to sell anything of the kind'
 	};
 	expect([price({}), price({ noShopOfKind: true })]).toEqual([37, null]);
 });
-it('says no price that no shop is known to ask, of a thing for a quest or of a kind that no shop is known to sell, and keeps it in the tab with its doubt', async () => {
+it('says no price that no shop is known to ask, above or below, and among the doubts that the files have one', async () => {
 	const m = MESSAGES.en;
-	const see = async (kind: WebItem['kind'], shops: number, noShopOfKind?: true) => {
+	const see = async (kind: WebItem['kind'], shops: number, ofKind: Pick<WebItem['acquisition'][number], 'noShopOfKind'> = {}) => {
 		const offer = (more: Partial<WebItem['acquisition'][number]>): WebItem['acquisition'][number] => ({
 			method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' },
 			costs: [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: 37 } }], ...more
 		});
 		const change = (i: WebItem) => {
 			i.kind = kind!;
-			i.acquisition = [offer({ anyShop: true, shopReason: 'stock_sent_by_server', ...(noShopOfKind && { noShopOfKind }) }), ...(shops > 0 ? [offer({ via: { state: 'resolved', ref: { type: 'character', id: '3' } } })] : [])];
+			i.purchaseCondition = [{ state: 'unknown', value: null, reasons: ['no_condition_field_in_purchase_options'] }];
+			i.acquisition = [offer({ anyShop: true, shopReason: 'stock_sent_by_server', ...ofKind }), ...(shops > 0 ? [offer({ via: { state: 'resolved', ref: { type: 'character', id: '3' } } })] : [])];
 		};
 		const { facts, body } = await open('items/2', 'en', withItem('2', change));
 		const copy = structuredClone(sample);
@@ -194,12 +200,34 @@ it('says no price that no shop is known to ask, of a thing for a quest or of a k
 			foot: priceIn(firstFacts(facts, kind, m), m) !== null,
 			card: cardWays(facts, kind, m).some((l) => l.key === 'way-buy'),
 			tile: tilesOf(tileRowsIn(copy.entities, copy)).of.get('2')!.price?.costs.length ?? 0,
-			tab: textOf(body).includes('37') && textOf(body).includes(m.item.anyShop)
+			page: textOf(body).includes('37'),
+			listed: elements(body, 'h3').some((e) => e.attributes.id === 'get-buy'),
+			doubt: textOf(body).includes(m.item.standIn),
+			agrees: disagreement(facts, body, kind, m),
+			filter: (await createMemorySource(copy).search.find({ text: '', types: ['item'], categories: [], method: 'buy', locale: 'en', offset: 0, limit: 50 })).hits.some((h) => h.ref.id === '2'),
+			unknownShop: textOf(tabOf(body, 'get') ?? body).includes(m.item.shopOpen),
+			left: factOf(facts, 'other') !== undefined
 		};
 	};
-	expect(await see('quest', 0)).toEqual({ foot: false, card: false, tile: 0, tab: true });
-	expect(await see('quest', 1)).toEqual({ foot: true, card: true, tile: 1, tab: true });
-	expect(await see('clothes', 0)).toEqual({ foot: true, card: true, tile: 1, tab: true });
-	expect(await see('clothes', 0, true)).toEqual({ foot: false, card: false, tile: 0, tab: true });
-	expect(await see('clothes', 1, true)).toEqual({ foot: true, card: true, tile: 1, tab: true });
+	const nowhere = { foot: false, card: false, tile: 0, page: false, listed: false, doubt: true, agrees: null, filter: false, unknownShop: false, left: false };
+	expect(await see('quest', 0)).toEqual(nowhere);
+	expect(await see('clothes', 0, { noShopOfKind: true })).toEqual(nowhere);
+	const bought = { foot: true, card: true, tile: 1, page: true, listed: true, agrees: null, filter: true, unknownShop: false, left: false };
+	expect(await see('quest', 1)).toEqual({ ...bought, doubt: true });
+	// Things of its kind are sold, and nobody knows where this one is.
+	expect(await see('clothes', 0)).toEqual({ ...bought, unknownShop: true, doubt: false });
+});
+it.each([
+	[['Common', 'Uncommon', 'Rare', 'Epic', 'Large'], ['Common – Epic', 'Large']],
+	[['Common', 'Rare', 'Epic'], ['Common', 'Rare', 'Epic']],
+	[['Common', 'Uncommon'], ['Common', 'Uncommon']]
+])('the grades %j are said as %j', async (grades, said) => {
+	const reader = changed((copy) => {
+		copy.labels.push(...grades.map((text, i) => ({ label: 900 + i, locale: 'en' as const, text })));
+		const item = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		item.classification = grades.map((_, i) => ({ kind: 'rarity', label: { state: 'resolved', label: 900 + i } }));
+	});
+	const { body } = await open('items/2', 'en', reader);
+	const top = elements(body, 'ul').find((u) => elements(u).some((e) => e.attributes.title === MESSAGES.en.search.kinds.rarity))!;
+	expect(elements(top, 'li').map((li) => textOf(li).trim())).toEqual(said);
 });

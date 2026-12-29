@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import home from '../../client/home.ts?worker&url';
 	import starter from '../../waystation/start.ts?worker&url';
 	import world from '../../waystation/world.ts?worker&url';
 	import ItemsPlace from '../../lib/components/ItemsPlace.svelte';
@@ -36,6 +37,8 @@
 
 <svelte:head>
 	<title>{m.site}</title>
+	<!-- The screens that are laid into the places, and the steps of a talk. -->
+	<script type="module" src={home}></script>
 	<script type="module" src={starter}></script>
 </svelte:head>
 
@@ -329,6 +332,16 @@
 		font-size: 0.78rem;
 		line-height: 1.35;
 		color: var(--ink-quiet);
+	}
+	@media (min-aspect-ratio: 1001/1000) {
+		/* As wide as the words, below whoever says them, who stands beside the middle of a wide window: `ASIDE` in views.ts. */
+		:is(#furniture, #fashion, #photos) .says {
+			width: fit-content;
+		}
+		:is(#furniture, #fashion) .speech {
+			left: 38%;
+			width: min(50rem, 74%);
+		}
 	}
 	/* Where the places are in the picture. */
 	.world {

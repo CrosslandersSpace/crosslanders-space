@@ -107,7 +107,7 @@
 		const marks = listMarks(groups.flatMap((g) => g.rows.map(({ row }) => row.costs ?? [])));
 		const said = lines.some((l) => l.words !== undefined);
 		return groups
-			.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, marks: marks.shift() })), /** Only its kind is known, and that does not stand above already. */ bare: !said && g.rows.length === 0 && !g.group.rows.some(isKnown) }))
+			.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, marks: marks.shift() })), /** Only its kind is known, and that does not stand above already. */ bare: !said && g.rows.length === 0 && !g.group.rows.some(isKnown), /** Of none of its prices a shop is known: said once, also where the price itself stands above. */ noShop: !g.isRecipe && g.group.rows.some((r) => r.anyShop) && g.group.rows.every((r) => r.gives || r.anyShop) }))
 			.filter((g) => g.rows.length > 0 || g.bare || g.group.paging.pages > 1 || (g.group.kind === 'buy' && !g.isRecipe));
 	});
 	const GET: readonly System[] = ['house', 'building', 'resource', 'harvestSource'];
@@ -212,9 +212,9 @@
 	{#if item.openedBy?.length}<OpenedBy fold claims={item.openedBy} {page} />{/if}
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
-			{#each ways as { group, title, total, isRecipe, rows, bare } (title + group.key)}
+			{#each ways as { group, title, total, isRecipe, rows, bare, noShop } (title + group.key)}
 				{#if bare}<p id={group.key}>{s.onlyKind(title)}</p>
-				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}</h3>{/if}
+				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}{#if noShop} <span class="open">{m.item.shopOpen}</span>{/if}</h3>{/if}
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}
@@ -232,7 +232,7 @@
 						{#each rows as { row: a, count, twins, marks }, i (i)}
 							<li>
 								{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
-								{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{/if}{/each}
+								{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{:else if a.anyShop && !noShop}<span class="open">{m.item.shopOpen}</span>{/if}{/each}
 								{#if a.level !== null}{m.level} {a.level}{/if}
 								{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
 								{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
@@ -360,6 +360,11 @@
 	.ways {
 		list-style-type: '';
 		padding: 0;
+	}
+	.open {
+		font-size: 0.8125rem;
+		font-weight: normal;
+		color: var(--quiet);
 	}
 	.also {
 		margin-inline-start: 0.5rem;
