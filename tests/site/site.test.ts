@@ -282,7 +282,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const response = await fetch(origin + entityPath({ type: 'quest', id: errand.id }, 'ja'), { redirect: 'manual' });
 		expect(response.status).toBe(307);
 		expect(response.headers.get('location')).toBe(entityPath({ type: 'quest', id: errand.id }, 'ja', true));
-		expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store' });
+		expect(Object.fromEntries(response.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf(entityPath({ type: 'quest', id: errand.id }, 'ja')), 'cache-control': 'no-store' });
 		await allClosed();
 	});
 

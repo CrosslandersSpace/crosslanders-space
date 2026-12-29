@@ -149,12 +149,18 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		const tab = await visit('/en/guide/tasks/4');
 		const place = await tab.run<string>('location.href');
 		const reward = '[data-screen] .things a[data-mention]';
-		if (!(await tab.run<boolean>(shown(reward)))) await press(tab, '[data-screen] a[href$="#get"], [data-screen] [role=tab][aria-controls=get]');
+		await press(tab, '[data-tab="get"]');
 		await press(tab, reward);
 		await tab.until(shown('[data-small-card] h2'));
 		expect(await tab.run('location.href')).toBe(place);
 		await press(tab, '[data-small-card] [data-card-close]');
 		await tab.until(`!document.querySelector('[data-small-card]') && document.activeElement.matches(${JSON.stringify(reward)})`);
+		// Several with pictures, on a phone: their names are not seen, and make no box wider. With the focus the last one is seen whole.
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
+		await tab.run(`((a) => { a.classList.add('pictured'); a.querySelector('.name').textContent = 'A long invented name of a thing'; for (let i = 0; i < 3; i++) a.after(a.cloneNode(true)); })(document.querySelector(${JSON.stringify(reward)}))`);
+		expect(await tab.run(`((e) => e.scrollWidth <= e.clientWidth)(document.querySelector('.below'))`)).toBe(true);
+		await tab.run(`document.querySelector('${reward}:last-child').focus({ focusVisible: true })`);
+		expect(await tab.run(`(() => { const [n, b] = [document.querySelector('${reward}:last-child .name'), document.querySelector('.below')].map((e) => e.getBoundingClientRect()); return n.left >= b.left && n.right <= b.right; })()`)).toBe(true);
 		await tab.close();
 	});
 
@@ -320,6 +326,7 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 					if (innerWidth > 1000 && asks.left < innerWidth * 0.6) bad.push('the questions cover who speaks: ' + Math.round(asks.left));
 					// A box that moves says that more follows.
 					for (const e of talk.querySelectorAll('.says, .below, .choices')) if (e.checkVisibility() && e.scrollHeight - e.clientHeight - e.scrollTop > 4 && !e.hasAttribute('data-more')) bad.push('no sign for more: ' + e.className);
+					for (const e of talk.querySelectorAll('.says, .below, .choices')) if (e.checkVisibility() && e.scrollWidth > e.clientWidth + 1) bad.push('a box moves sideways: ' + e.className);
 					if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
 					if (innerWidth > 1000 && document.documentElement.scrollHeight > innerHeight) bad.push('the page scrolls');
 					return [...new Set(bad)];

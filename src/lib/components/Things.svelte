@@ -24,5 +24,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.25rem 0.75rem;
+		position: relative;
+	}
+	/* The name of each stands above the row from its beginning, so that the last one does not stick out of the box. */
+	.things > :global(a) {
+		position: static;
 	}
 </style>
