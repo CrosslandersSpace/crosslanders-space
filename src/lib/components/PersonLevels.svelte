@@ -112,6 +112,9 @@
 	}
 	.made {
 		display: inline-flex;
+		flex-wrap: wrap;
+		min-width: 0;
+		overflow-wrap: anywhere;
 		align-items: center;
 		gap: 0.2rem;
 	}
