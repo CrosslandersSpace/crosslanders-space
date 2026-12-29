@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { sameSureness } from '../claims.ts';
 	import type { ItemLinks } from '../contracts/item-links.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { EntityRef, Quantity, Target, WithheldTexts } from '../contracts/web.ts';
@@ -59,7 +58,8 @@
 	const SAID_THERE: FactKey[] = ['system-placement', 'system-footprint', 'system-dye', 'trade', 'cooperation', 'inspect', 'named'];
 	const m = $derived(page.m);
 	const s = $derived(m.screen);
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	for (const line of facts.certainty) if ('words' in line && !(line.about.length > 0 && line.about.every((key) => SAID_THERE.includes(key)))) aside()?.put(line.words, line.about.map((key) => titleOf(key)));
 	// svelte-ignore state_referenced_locally
 	const nameless = item.classification.filter((c) => !isNamed(c.label)).length;

@@ -17,7 +17,8 @@
 		about,
 		page
 	}: { claim: Sureness; block?: boolean; said?: Sureness[]; about?: string; page: PageContext } = $props();
-	// svelte-ignore state_referenced_locally -- pages are made once, on the server
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
 	const there = putAside(claimWords(claim, page.m), about === undefined ? undefined : [about]);
 	const m = $derived(page.m.systems);
 	const words = $derived.by(() => {
