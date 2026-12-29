@@ -33,6 +33,8 @@ export type ModelLine = File & {
 	differs: Difference[];
 	/** By its own colours. A dye replaces them, and this with them. */
 	glow?: Shine;
+	/** What it is on in the game, if not on the ground: `ceiling`, `wall` ... */
+	on?: string;
 	/** Of what a person wears, with the rest below. */
 	slot?: string;
 	/** Parts of the body that it stands for. Two with a common part exclude each other. */
@@ -73,7 +75,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 	glow?: Shine;
 };
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
-export type PictureLine = File & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
+/** With the form that it shows, as at a model. */
+export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
 /** The notes of a song. The player makes the sound of them in the browser. */
 export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
 /** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
@@ -230,19 +233,20 @@ export function problemOfLine(line: unknown): string | null {
 	const more = l.pattern as Raw | undefined;
 	if (l.use === 'dye' && more && !isFile(more)) return 'pattern';
 	if ((l.use === 'dye' || l.use === 'model') && !isShine(l.glow)) return 'glow';
+	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
+	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
+	if (l.rarity !== undefined && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
 	if (l.use !== 'model') return isCount(l.width, 4096) && isCount(l.height, 4096) ? null : 'size';
 	if (!isCount(l.triangles, 200_000)) return 'triangles';
 	const box = l.box as unknown[];
 	if (!Array.isArray(box) || box.length !== 2 || !box.every(isPoint) || (box as Point[])[0]!.some((n, i) => n > (box as Point[])[1]![i]!)) return 'box';
 	if (!isDye(l.dye)) return 'dye';
 	if (l.skeleton !== null && typeof l.skeleton !== 'string') return 'skeleton';
+	if (l.on !== undefined && typeof l.on !== 'string') return 'on';
 	if (l.slot !== undefined && typeof l.slot !== 'string') return 'slot';
 	if (l.covers !== undefined && !(Array.isArray(l.covers) && l.covers.every((c) => typeof c === 'string'))) return 'covers';
 	if (l.skin !== undefined && l.skin !== null && !isMaterial(l.skin)) return 'skin';
 	if (l.pattern !== undefined && !(Array.isArray(l.pattern) && l.pattern.every(isMaterial))) return 'pattern';
-	if (l.variant !== undefined && !isCount(l.variant, 1000)) return 'variant';
-	if (l.stage !== undefined && !(STAGES as readonly unknown[]).includes(l.stage)) return 'stage';
-	if (l.rarity !== undefined && !(RARITIES as readonly unknown[]).includes(l.rarity)) return 'rarity';
 	if (l.state !== undefined && l.state !== 'made') return 'state';
 	if (l.marking !== undefined && !isMaterial(l.marking)) return 'marking';
 	const hat = l.with_hat as Raw | undefined;
@@ -324,7 +328,8 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 		else if (line.use === 'instrument') index.instruments.push(line);
 		else if (line.use === 'picture') (index.pictures[key] ??= []).push(line);
 	}
-	for (const forms of Object.values(index.models)) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));
+	// The usual form comes first: a page that wants one picture takes that.
+	for (const forms of [...Object.values(index.models), ...Object.values(index.pictures)] as Pick<ModelLine, 'variant'>[][]) forms.sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0));
 	for (const some of Object.values(index.waystation.stills)) some.sort((a, b) => a.width - b.width);
 	index.fills.push(...bodies);
 	return { index, leftOut };

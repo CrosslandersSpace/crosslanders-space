@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MAX_NAME } from '../boards/model.ts';
-	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { BOARDS } from '../waystation/places.ts';
 	import BoardModes from './BoardModes.svelte';
 
 	/** The boards of the reader on the page of an item. The script fills it in; the server knows nothing of them. */
@@ -22,5 +22,5 @@
 	<p data-part="status" role="status"></p>
 	<p class="note" data-when="on" hidden>{t.where}</p>
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
-	<p class="links"><a href="/{page.locale}/{viewById('I04V').path}">{t.panel.open}</a></p>
+	<p class="links"><a href="/{page.locale}/{BOARDS}">{t.panel.open}</a></p>
 </details>

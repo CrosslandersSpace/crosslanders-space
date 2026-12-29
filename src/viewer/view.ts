@@ -86,7 +86,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		if (signal.aborted) return;
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
-		const start = person ? START_PERSON : shown.held === 'ceiling' ? START_BELOW : START;
+		const start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
 		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
@@ -107,7 +107,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const withCells = cellsButton?.ariaPressed === 'true' && !cellsButton.hidden;
 			const line = place.querySelector<HTMLElement>('[data-part="size"]');
 			if (line) line.hidden = !withCells || line.textContent === '';
-			stage.arrange({ held: shown.held ?? null, cells: (withCells && shown.cells) || null, beside: (same && shown.beside) || null });
+			stage.arrange({ held: shown.held ?? null, cells: (withCells && shown.cells) || null, beside: (same && shown.beside) || null, below: shown.held === 'ceiling' || shown.below === true });
 		};
 		arrange();
 		enter();
