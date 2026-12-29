@@ -134,12 +134,17 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		expect([await at(tab), asked(tab), await tab.run(shown('#items [data-pane="thing"], #items [data-later]')), await tab.run(shown('#items .hi'))]).toEqual(['/en#items', ['/en/items'], false, true]);
 		await tab.run('window.same = true');
 		const title = await tab.run('document.title');
+		const around = `[...document.querySelectorAll('.sign a:not([href^="#"]), a.door, a.site, a.records-link, a.find, .links a')].map((a) => a.href)`;
+		const led = await tab.run<string[]>(around);
+		expect(led.length).toBeGreaterThan(5);
 
 		await press(tab, tile);
 		await tab.until(shown(card));
 		const thing = await tab.run<string>('location.pathname');
 		expect([await at(tab), await tab.run(shown(tile)), await tab.run(shown('#items .hi'))]).toEqual([`${thing}#items`, true, false]);
 		expect(thing).toMatch(/^\/en\/items\/\d+$/);
+		// The links around it lead where they did before the address changed.
+		expect(await tab.run(around)).toEqual(led);
 		// One button leads back at a time: this one to the list.
 		expect(await tab.run(shown('#items > .back'))).toBe(false);
 		await press(tab, back);

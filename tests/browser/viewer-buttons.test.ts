@@ -140,6 +140,7 @@ describe.runIf(process.env.TEST_BROWSER)('the buttons of the 3D view', () => {
 		const hint = `document.getElementById('model-how')`;
 		await tab.run(`${CANVAS}.scrollIntoView({ block: 'center', behavior: 'instant' })`);
 		expect(await tab.run(`${hint}.checkVisibility()`)).toBe(false);
+		await openMoves(tab);
 		await press(tab, `${PLACE}.querySelector('.about')`);
 		expect(await tab.run(`[${hint}.checkVisibility(), ${hint}.textContent]`)).toEqual([true, m.how]);
 		// All that is said about the view is there, and nowhere else.
