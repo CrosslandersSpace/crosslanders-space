@@ -898,7 +898,7 @@ export const frPlaza = {
 		world: { title: 'Monde et histoires', line: 'Le monde, ses habitants, l’histoire' },
 		start: { title: 'Premiers pas', line: 'Les bases du jeu' },
 		items: { title: 'Objets', line: 'Obtenir, fabriquer, utiliser' },
-		furniture: { title: 'Décorations et maison', line: 'Placer et assortir' },
+		furniture: { title: 'Déco et maison', line: 'Placer et assortir' },
 		fashion: { title: 'Mode', line: 'Essayer des tenues' },
 		photos: { title: 'Photos', line: 'Regarder et partager' },
 		questions: { title: 'Questions', line: 'Demander et répondre' },

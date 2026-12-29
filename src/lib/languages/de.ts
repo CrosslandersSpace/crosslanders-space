@@ -896,7 +896,7 @@ export const dePlaza = {
 		C03: 'Probleme'
 	},
 	places: {
-		world: { title: 'Welt und Geschichten', line: 'Wissen, Bewohner, Storys' },
+		world: { title: 'Welt und Storys', line: 'Wissen, Bewohner, Storys' },
 		start: { title: 'Erste Schritte', line: 'So läuft das Spiel' },
 		items: { title: 'Gegenstände', line: 'Bekommen und nutzen' },
 		furniture: { title: 'Deko und Zuhause', line: 'Aufstellen und mischen' },
@@ -904,7 +904,7 @@ export const dePlaza = {
 		photos: { title: 'Fotos', line: 'Ansehen und teilen' },
 		questions: { title: 'Fragen', line: 'Fragen und antworten' },
 		songs: { title: 'Lieder anhören', line: 'Vor dem Kauf hören' },
-		records: { title: 'Meine Notizen', line: 'Was du schon hast' }
+		records: { title: 'Notizen', line: 'Was du schon hast' }
 	},
 	talk: {
 		world: {

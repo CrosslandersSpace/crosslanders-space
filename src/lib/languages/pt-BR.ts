@@ -903,7 +903,7 @@ export const ptBRPlaza = {
 		photos: { title: 'Fotos', line: 'Ver e compartilhar' },
 		questions: { title: 'Perguntas', line: 'Perguntar e responder' },
 		songs: { title: 'Ouvir músicas', line: 'Antes de comprar' },
-		records: { title: 'Minhas anotações', line: 'O que tenho e o que anotei' }
+		records: { title: 'Anotações', line: 'O que tenho e o que anotei' }
 	},
 	talk: {
 		world: {
