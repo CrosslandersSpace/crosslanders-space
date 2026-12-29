@@ -11,7 +11,7 @@ export const talkEn = {
 	maybe: 'perhaps',
 	world: {
 		ways: 'Where do I find …?',
-		waysHi: 'This Waystation has a place for everything. Where shall I take you?',
+		waysHi: 'Where shall I take you?',
 		more: 'Ask something else',
 		moreHi: 'Of course. What is it about?',
 		deeper: 'Tell me more',
@@ -69,7 +69,7 @@ export const talkJa: typeof talkEn = {
 	maybe: 'たぶん',
 	world: {
 		ways: 'どこに何がありますか？',
-		waysHi: 'ここには、いろいろな場所がありますよ。どちらへご案内しましょう？',
+		waysHi: 'どちらへご案内しましょう？',
 		more: 'ほかのことを聞く',
 		moreHi: 'もちろん。何のお話にしましょう？',
 		deeper: 'もっと詳しく',

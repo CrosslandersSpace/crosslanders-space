@@ -123,6 +123,8 @@
 		}
 		if (show === 'path') return { pieces: say(stops.length > 0 ? m.pathHi : m.none, language), choices: [], back: here, ...(stops.length > 0 && { below: 'path' as const }), doubts: [words.waitNote, words.sureAccept] };
 		if (show === 'places') return { pieces: say(m.placesHi, language), choices: written.map(({ place }): Choice => ({ href: `${here}?place=${place}`, words: own.places[place] })), back: here };
+		// An address that somebody kept, while the path of today has none of it.
+		if (show !== null && show !== 'lists' && show !== 'more' && !path?.[show === 'open' ? 'features' : show].length) return { pieces: say(own.none, language), choices: [more], back: here };
 		if (show === 'open') return { pieces: say(m.openHi, language), choices: [{ href: quests + OPENINGS, words: words.allFeatures, go: true }], back: `${here}?show=more`, below: 'open', doubts: [words.sureOpens] };
 		if (show === 'beside') return { pieces: say(m.besideHi, language), choices: [], back: `${here}?show=more`, below: 'beside', doubts: [words.besideNote] };
 		if (show === 'waiting') return { pieces: say(m.waitingHi, language), choices: [], back: `${here}?show=more`, below: 'waiting', doubts: [words.waitNote] };
@@ -168,6 +170,6 @@
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
 	<Talk who={TALK.start.who[language]} pieces={step.pieces} heading={step.heading ?? null} doubts={[...(content.sample ? [own.sample] : []), ...(step.doubts ?? [])]} below={step.below ? below : undefined} {about} {page}>
-		<TalkChoices label={page.m.talk.choices} choices={step.choices} />
+		{#snippet children(end)}<TalkChoices label={page.m.talk.choices} choices={step.choices} {end} />{/snippet}
 	</Talk>
 </GameScreen>

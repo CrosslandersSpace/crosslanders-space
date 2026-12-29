@@ -176,7 +176,7 @@ async function go(to: URL, push: boolean): Promise<void> {
 		const languages = '.shell > header summary:has(.short) + ul';
 		const [mine, theirs] = [document.querySelector(languages), page.querySelector(languages)];
 		if (mine && theirs) mine.replaceChildren(...document.importNode(theirs, true).childNodes);
-		if (push) history.pushState(null, '', address + (to.hash || (place ? `#${place.id}` : '')));
+		if (push) history.pushState(null, '', address + (place ? `#${place.id}` : to.hash));
 		shown = address;
 		bringScripts(page);
 		focusOn(old ?? made);

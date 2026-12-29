@@ -156,7 +156,9 @@ describe('a kept page', () => {
 		const giver = sample.entities.find((e) => e.type === 'character')!.id;
 		for (const [path, choices] of [
 			['/en/guide/quests', ['kind=campaign', `giver=${giver}`, 'linked=quest', 'linked=nothing', 'map=groups', 'map=groups&only=x']],
-			['/en/guide/start', ['place=x', 'part=x']]
+			['/en/guide/start', ['place=x', 'part=x', 'show=next', 'show=path', 'ask=storm']],
+			['/en/guide/world', ['ask=crosslands', 'show=people', 'show=ways']],
+			['/en/community/questions', ['show=topics', 'topic=moving']]
 		] as const) {
 			await ask(path, { pages });
 			expect((await ask(path, { pages })).made).toBe(0);

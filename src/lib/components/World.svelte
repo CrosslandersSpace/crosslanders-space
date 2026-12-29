@@ -124,6 +124,7 @@
 		}
 		if (show === 'people' || show === 'spirits') {
 			const [residents, spirits] = [named.filter(isResident), named.filter((t) => !isResident(t))];
+			if ((show === 'people' ? residents : spirits).length === 0) return { pieces: say(page.m.articles.none, language), choices: [], back: here };
 			return {
 				pieces: say(show === 'people' ? m.world.peopleHi : m.world.spiritsHi, language),
 				choices: show === 'people' && spirits.length > 0 ? [{ href: `${here}?show=spirits`, words: m.world.spirits(spirits.length) }] : [],
@@ -135,7 +136,7 @@
 		if (show === 'ways')
 			return {
 				pieces: say(m.world.waysHi, language),
-				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], small: p.line[language], go: true })),
+				choices: PLACES.filter((p) => p.id !== 'world').map((p): Choice => ({ href: `/${page.locale}/${p.path}`, words: p.title[language], sign: p.id })),
 				back: here
 			};
 		if (show === 'more') {
@@ -163,8 +164,10 @@
 <GameScreen form="talk" {title} {back}>
 	{#key content}
 		<Talk who={world.who[language]} pieces={step.pieces} heading={step.heading ?? null} face={step.face ?? null} doubts={step.doubts ?? []} below={step.below ? below : undefined} {page}>
-			{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
-			<TalkChoices label={m.choices} choices={step.choices} />
+			{#snippet children(end)}
+				{#if step.far}<TalkChoices label={own.howFar} shown choices={step.far} />{/if}
+				<TalkChoices label={m.choices} choices={step.choices} {end} />
+			{/snippet}
 		</Talk>
 	{/key}
 </GameScreen>

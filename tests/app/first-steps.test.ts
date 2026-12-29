@@ -174,6 +174,10 @@ describe('the path through the first quests', () => {
 		expect(linksIn(map)).toEqual(['?show=next', '?after=901', '?after=902', '?after=903', '?after=904', '?after=905'].map((q) => `/en/guide/start${q}`));
 		for (const id of ['901', '902', '903', '904', '905']) expect(textOf(map)).toContain(`Path ${id}`);
 	});
+	it('has an answer for a kept address when there is no path', async () => {
+		const none = readerOf({ ...sample, entities: sample.entities.map((e) => (e.type === 'quest' ? { ...e, guideSteps: null } : e)) });
+		for (const show of ['next', 'path', 'open', 'beside', 'waiting']) expect(elements((await guide(`?show=${show}`, none)).body, 'ul', 'ol').every((l) => elements(l, 'li').length > 0), show).toBe(true);
+	});
 	it('says that it ends, where the guidance has no last line', async () => {
 		const short = readerOf(withPath((q) => (q.id === '910' ? { ...q, objectives: q.objectives.slice(0, 4) } : q)));
 		expect(textOf(screenOf((await guide('?after=905', short)).body))).toContain(start.end.split('. ')[0]);
