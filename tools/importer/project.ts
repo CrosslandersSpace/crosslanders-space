@@ -337,15 +337,15 @@ export function project(
 		source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(withoutNumbers(i.inspect_texts, i.inspect_numbers) ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
 	);
 	/** The same with numbers: one text for each set of numbers, since a label has one text in a language. */
-	const told = new Map<string, Map<string, Told>>();
-	for (const one of source.items.flatMap((i) => toldAt(i.inspect_numbers))) told.set(one.key, (told.get(one.key) ?? new Map<string, Told>()).set(one.word, one));
+	const numbered = new Map<string, Map<string, Told>>();
+	for (const one of source.items.flatMap((i) => toldAt(i.inspect_numbers))) numbered.set(one.key, (numbered.get(one.key) ?? new Map<string, Told>()).set(one.word, one));
 	const itemText = (t: SourceText) => (t.dataset === 'glossary' && t.field === 'text' && itemTexts.has(t.id) ? `item|${t.id}` : null);
 	for (const list of texts.values())
 		for (const t of list) {
 			available.add(`${t.dataset}|${t.id}|${t.field}`);
 			const word = looseText(t) ?? itemText(t);
 			if (word) loose.add(word);
-			if (t.dataset === 'glossary' && t.field === 'text') for (const one of told.get(t.id)?.keys() ?? []) loose.add(one);
+			if (t.dataset === 'glossary' && t.field === 'text') for (const one of numbered.get(t.id)?.keys() ?? []) loose.add(one);
 		}
 
 	/** Internal tag → number of its label in this release. */
@@ -1070,7 +1070,7 @@ export function project(
 			const questKind = isQuestKindWord(word) && usedKinds.has(QUEST_KIND_WORDS[word]) ? QUEST_KIND_WORDS[word] : null;
 			const ofItems = itemText(t);
 			if (t.dataset === 'glossary' && t.field === 'text' && !t.text_state && !t.display_state)
-				for (const { word, numbers } of told.get(t.id)?.values() ?? []) {
+				for (const { word, numbers } of numbered.get(t.id)?.values() ?? []) {
 					const text = showGaps(fillGaps(plainText(t.text, locale), numbers), locale);
 					const label = labelNumbers.get(word);
 					if (label !== undefined && textProblem(wordsOf(text)) === null) labels.push({ label, locale, text });

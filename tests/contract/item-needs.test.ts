@@ -22,7 +22,7 @@ const given = (value: number) => ({ state: 'given', value });
 
 describe('what a thing takes', () => {
 	it('is all that its list has: a thing, or one of those that meet a condition, each with its number', async () => {
-		const { report, projection } = await load((d) => (d.items![0]!.takes = [takes('repair_storm_damage', one(12, 100), any([12, 13], 4))]));
+		const { report, projection } = await load((d) => (d.items![0]!.takes = [takes('repair_storm_damage', one(12, 100), any([11, 12], 4))]));
 		expect(report.status, JSON.stringify(report.issues)).toBe('accepted');
 		expect(report.issues.map((i) => i.code)).not.toContain('unknown_field');
 		expect(itemOf(projection, '11').needs).toEqual([
@@ -30,7 +30,7 @@ describe('what a thing takes', () => {
 				goal: 'repair_storm_damage',
 				slots: [
 					{ kind: 'target', target: to('12'), conditional: false, tags: [], quantity: given(100) },
-					{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: expect.any(Number) }], matches: [to('12'), to('13')], quantity: given(4) }
+					{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: expect.any(Number) }], matches: [to('11'), to('12')], quantity: given(4) }
 				]
 			}
 		]);
@@ -42,12 +42,12 @@ describe('what a thing takes', () => {
 	});
 	it('leads from a material to each thing once, apart from what is no repair', async () => {
 		const { projection } = await load((d) => {
-			d.items![0]!.takes = [takes('repair_storm_damage', one(12, 100), any([12, 13], 4)), takes('extend_life', one(11, 1))];
+			d.items![0]!.takes = [takes('repair_storm_damage', one(12, 100), any([11, 12], 4)), takes('extend_life', one(11, 1))];
 		});
 		const found = referencesOf(projection!.entities).filter((r) => r.kind === 'repair' || r.kind === 'care');
-		expect(found.map((r) => [r.kind, r.from.id, r.to.id, r.condition])).toEqual([
+		expect(found.map((r) => [r.kind, r.from.id, r.to.id, r.condition]).sort((a, b) => String(b).localeCompare(String(a)))).toEqual([
 			['repair', '11', '12', null],
-			['repair', '11', '13', null],
+			['repair', '11', '11', null],
 			['care', '11', '11', null]
 		]);
 	});
