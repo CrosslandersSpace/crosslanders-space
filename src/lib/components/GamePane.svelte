@@ -44,9 +44,6 @@
 		scrollbar-width: thin;
 		padding: 0.75rem 1rem 1rem;
 	}
-	:global([data-dyeing]) .facts > .moves {
-		display: none;
-	}
 	/* What opens in it gets no more than half. */
 	.foot {
 		flex: none;
@@ -54,6 +51,12 @@
 		overflow-y: auto;
 		padding: 0 1rem;
 		border-block-start: 1px solid var(--line);
+	}
+	:global([data-dyeing]) .facts > .moves {
+		display: none;
+	}
+	:global([data-dyeing]) .facts > .foot {
+		max-height: none;
 	}
 	/* The price and the reader's own marks share a line, until the marks are opened. */
 	.foot {

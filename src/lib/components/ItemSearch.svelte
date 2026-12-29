@@ -226,7 +226,7 @@
 			{/if}
 		</div>
 		<button class="apply" type="submit" form="item-search">{m.search.submit}</button>
-		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
+		<p class="links"><a href="{here}{SONGS}">{m.songs.list}</a> <a href="/{page.locale}/{viewById('I03V').path}">{viewById('I03V').title[page.locale === 'ja' ? 'ja' : 'en']}</a> <a href="/{page.locale}/{viewById('I04V').path}">{viewById('I04V').title[page.locale === 'ja' ? 'ja' : 'en']}</a></p>
 		{@render mine?.()}
 	</div>
 {/key}
@@ -457,7 +457,9 @@
 		box-sizing: content-box;
 		min-height: 2.6em;
 		max-height: 2.6em;
-		padding-block: 0;
+		/* It reaches into the picture above it, so that the name alone is high enough for a finger too. */
+		margin-block-start: -0.85rem;
+		padding-block: 0.85rem 0;
 	}
 	:global([data-screen] [data-look='tiles'] .note) {
 		margin: 0;

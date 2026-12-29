@@ -107,8 +107,16 @@
 		.look:has([data-dye-open]:not([hidden])) .model [data-part='dyes'] {
 			display: none;
 		}
+		[data-dyeing] .look {
+			background: var(--paper);
+		}
 		[data-dyeing] .look .model.model {
 			height: 50%;
+			background: var(--stage);
+		}
+		.look .model:has(.rest[open]) .window {
+			flex: none;
+			height: calc(100cqh - 3.25rem);
 		}
 		/* What opens below the picture then moves the colours down, and lies over none of them. */
 		[data-dyeing] .look .model.model:has(.rest[open]),
@@ -119,9 +127,9 @@
 			flex: none;
 			height: calc(50cqh - 3.25rem);
 		}
-		/* A model comes by itself, and who wears it is chosen with the other rare things. */
+		/* A model comes by itself, and who wears it is chosen with the other rare things. The size stands there while the cells do. */
 		.look .model [data-part='close'],
-		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar) {
+		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar, [data-part='size']) {
 			display: none;
 		}
 		[data-dyeing] .look,

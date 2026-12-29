@@ -4,7 +4,7 @@ import { START } from '../../src/lib/models/scene.ts';
 import type { Tab } from './browser.ts';
 
 /** What lies over the picture is no part of it. */
-const SIGNS = `document.querySelector('[data-model] .window .steps')`;
+const SIGNS = `document.querySelector('[data-model] .steps')`;
 const CANVAS = `document.querySelector('[data-model] canvas')`;
 export type Picture = { width: number; height: number; points: Uint8Array };
 export const look = async (tab: Tab): Promise<Picture> => {
@@ -27,6 +27,10 @@ export const look = async (tab: Tab): Promise<Picture> => {
 };
 export const rgb = ({ width, points }: Picture, x: number, y: number) => [...points.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)] as [number, number, number];
 
+/** What turns and zooms lies behind the round button beside the picture. */
+export const openMoves = async (tab: Tab) => {
+	await click(tab, `document.querySelector('[data-model] .rest summary')`, `document.querySelector('[data-model] .rest').open`);
+};
 /** With a real mouse, so what lies over the element takes the press. The drawing starts again; `then` says when it is done. */
 export const click = async (tab: Tab, element: string, then = `'still' in ${CANVAS}.dataset`) => {
 	const [x, y] = await tab.run<[number, number]>(`((e) => {

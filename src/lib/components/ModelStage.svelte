@@ -94,7 +94,7 @@
 	}
 	/* The picture, and below it one row. */
 	.quiet .window {
-		flex: 1 0 calc(100% - 3.25rem);
+		flex: 1 1 0;
 		min-height: 6rem;
 	}
 	.bar {
@@ -110,6 +110,17 @@
 	}
 	.bar > :global([data-part='views']) {
 		margin: 0;
+	}
+	/* All in one row, if the words allow it. Else the picture gives the room. */
+	@media (max-width: 52rem) {
+		.bar {
+			gap: 0.2rem;
+			padding-inline: 0.25rem;
+		}
+		.bar :global(:is(button, a):not([data-step], .about)) {
+			padding-inline: 0.6rem;
+			font-size: 0.8125rem;
+		}
 	}
 	.rest summary {
 		display: grid;

@@ -63,15 +63,17 @@
 	}
 	dl > div {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: fit-content(40%) minmax(0, 1fr);
 		align-items: start;
 		gap: 0 0.75rem;
 	}
 	dt {
 		display: flex;
 		align-items: center;
+		min-width: 0;
 		min-height: 2.75rem;
 		font-weight: 400;
+		overflow-wrap: anywhere;
 	}
 	dd {
 		display: flex;
