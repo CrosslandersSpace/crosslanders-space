@@ -24,6 +24,7 @@ import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import { neededFor, peopleOf } from '../../../lib/path-needs.ts';
 import { stopAfter, stopsOf } from '../../../lib/path-stops.ts';
 import { portraitsOf, type Portrait } from '../../../lib/server/editorial/stories.ts';
+import type { EntityRef } from '../../../lib/contracts/web.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
@@ -75,8 +76,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
 		const whose = content?.kind === 'entity' && content.entity.type === 'character' ? content.entity : null;
-		const person = whose && (await readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale));
-		const people = whose || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale) : null;
+		const open = whose ? (all: EntityRef[]) => readPerson(source, whose.id, whose.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
+		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
+		const person = people?.person ?? null;
 		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside };
 	});
 	if (entityId !== null && owner !== view.id)
