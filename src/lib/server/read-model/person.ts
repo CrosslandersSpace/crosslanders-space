@@ -20,6 +20,8 @@ export type PersonLevel = {
 	buys: OpenedPart[];
 	/** Recipes, functions and all else that is unlocked. `parts`: without what is in `buys`. */
 	unlocks: { target: Target; feature: Pick<Feature, 'name' | 'use'> | null; parts: OpenedPart[] }[];
+	/** Things that ask for this level themselves before they can be used, as a badge does. That the level gives them is not said. */
+	usable: Target[];
 };
 /** One offer of the person's own shop. `price`: null as in `costsOf`. */
 export type Good = { target: Target; price: TilePrice | null };
@@ -86,6 +88,13 @@ export async function readPerson(source: PageSource, person: string, progression
 	);
 	// The same thing for the same price is one, in however many places of the shop it stands.
 	const goods = [...new Map(offers.map((good) => [JSON.stringify(good), good])).values()];
+	/** Only where the level alone is asked for: of several nothing says whether one is enough. */
+	const usable = (await source.openings()).things.flatMap(({ ref, gates }) =>
+		gates.flatMap(({ gate: { what, needs, by } }) => {
+			const [only] = by;
+			return ref.type === 'item' && what === 'use' && !needs && by.length === 1 && 'level' in only!.opener && only!.opener.target.state === 'resolved' ? [{ ref, of: only!.opener.target.ref.id, level: only!.opener.level }] : [];
+		})
+	);
 	let unnamed = 0;
 	const friendships = records.map(({ id, levels }) => {
 		return {
@@ -107,7 +116,8 @@ export async function readPerson(source: PageSource, person: string, progression
 							return [];
 						}
 						return [{ target: feature ? { state: 'not_given' as const } : target, feature: feature && { name: feature.name, use: feature.use }, parts: others }];
-					})
+					}),
+					usable: usable.filter((u) => u.of === id && u.level === l.level).map(({ ref }) => ({ state: 'resolved', ref }))
 				};
 			})
 		};
