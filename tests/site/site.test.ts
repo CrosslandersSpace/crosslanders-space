@@ -374,7 +374,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const searches = await Promise.all(Array.from({ length: LIMITS.searches.limit + 1 }, () => by(ben, '/de/search?q=a')));
 		expect(searches.map((r) => r.status).sort()).toEqual([...Array(LIMITS.searches.limit).fill(200), 429]);
 		const page = searches.find((r) => r.status === 429)!;
-		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
+		expect(Object.fromEntries(page.headers)).toMatchObject({ ...HEADERS, 'content-security-policy': policyOf('/de/search?q=a'), 'cache-control': 'no-store', 'retry-after': String(LIMITS.searches.period), 'content-type': expect.stringMatching(/^text\/html/) });
 		const html = await page.text();
 		expect(html).toContain(REFUSED.de.text(LIMITS.searches.period));
 		expect(html).toContain('<html lang="de">');

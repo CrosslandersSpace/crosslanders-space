@@ -2,6 +2,7 @@
  * The screen of a person in a real browser, with the invented records of the sample (`npm run build`).
  * Runs only with TEST_BROWSER, because it needs that build and Chrome or Edge.
  */
+import { globSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
@@ -82,7 +83,9 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of a person', () => {
 
 	it('typing a name leaves those who have it, and says when nobody does', { timeout: PATIENCE }, async () => {
 		const tab = await visit(1366, 650, false);
-		// The sample has one person: here are as many as a real release has.
+		// The sample has too few people for a field: here it is, with the script that comes with it.
+		const [finder] = globSync('.svelte-kit/output/client/_app/immutable/workers/people-*.js');
+		await tab.run(`import(${JSON.stringify(finder!.replaceAll('\\', '/').replace('.svelte-kit/output/client', ''))}).then(() => true)`);
 		await tab.run(`(() => {
 			const people = document.querySelector('.people');
 			people.insertAdjacentHTML('beforebegin', '<form data-people><input id="find" type="search"></form><p data-nobody="Nobody"></p>');
