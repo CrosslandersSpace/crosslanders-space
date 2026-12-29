@@ -690,6 +690,28 @@ export const zhHans = {
 	asList: (n, things) => `${things}与列表${n}相同`,
 	levels: (n) => `等级列表（${n}）`,
 	everyLevel: '每个等级：',
+	needs: {
+		goal: { repair_storm_damage: '风暴后的修复', tree_medicine: '树药', clear_overgrowth: '用于清除', extend_life: '用于延长寿命' },
+		repair: '风暴后修复时需要',
+		care: '照料时需要',
+		which: '适用哪一种未确认',
+		things: (n) => `${n}个物品`
+	},
+	compare: {
+		title: '对比',
+		mark: (name) => `对比：${name}`,
+		go: (n) => `对比${n}个`,
+		clear: '结束对比',
+		full: '最多三个。',
+		one: '再选一个。',
+		remove: (name) => `移除：${name}`,
+		rows: { price: '价格', way: '获得方式', cells: '占用格数（深 × 宽）', surface: '摆放在哪里', colour: '颜色' },
+		same: '全部相同',
+		nothing: '未确认',
+		ground: '占地面积（俯视图）',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `高${height}`
+	},
 	backlinksTitle: '在其他页面提到',
 	backlinks: {
 		quest: '在这些任务的目标里',
@@ -700,6 +722,8 @@ export const zhHans = {
 		unknown_relation: '有关联，方式未确认',
 		recipe: '这些配方的材料',
 		building: '这些建筑的材料',
+		repair: '风暴后修复时需要',
+		care: '照料时需要',
 		default_dye: '最初用这种染料的物品',
 		unlock: '要先解锁这件物品，才能有',
 		recipe_unlock: '配方是这些的奖励',

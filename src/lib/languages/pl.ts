@@ -696,6 +696,28 @@ export const pl = {
 	asList: (n, things) => `${things}: tak jak na liście ${n}`,
 	levels: (n) => `Lista poziomów (${n})`,
 	everyLevel: 'Na każdym poziomie:',
+	needs: {
+		goal: { repair_storm_damage: 'Naprawa po burzy', tree_medicine: 'Lekarstwo drzewne', clear_overgrowth: 'Aby to usunąć', extend_life: 'Aby dłużej przetrwało' },
+		repair: 'Potrzebne do napraw po burzy',
+		care: 'Potrzebne do pielęgnacji',
+		which: 'Nie potwierdzono, która z nich obowiązuje',
+		things: (n) => `Przedmioty: ${n}`
+	},
+	compare: {
+		title: 'Porównanie',
+		mark: (name) => `Porównaj: ${name}`,
+		go: (n) => `Porównaj ${n}`,
+		clear: 'Zakończ porównanie',
+		full: 'Najwyżej trzy.',
+		one: 'Wybierz jeszcze jeden.',
+		remove: (name) => `Usuń z porównania: ${name}`,
+		rows: { price: 'Cena', way: 'Jak zdobyć', cells: 'Miejsce w polach (głębokość × szerokość)', surface: 'Gdzie ustawić', colour: 'Kolory' },
+		same: 'tak samo u wszystkich',
+		nothing: 'Niepotwierdzone',
+		ground: 'Miejsce na ziemi, widok z góry',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `wysokość ${height}`
+	},
 	backlinksTitle: 'Wymienione na innych stronach',
 	backlinks: {
 		quest: 'W celach tych zadań',
@@ -706,6 +728,8 @@ export const pl = {
 		unknown_relation: 'Powiązane, nie potwierdzono jak',
 		recipe: 'Materiał tych instrukcji',
 		building: 'Materiał tych budynków',
+		repair: 'Potrzebne do napraw po burzy',
+		care: 'Potrzebne do pielęgnacji',
 		default_dye: 'Przedmioty, które na początku mają ten barwnik',
 		unlock: 'Ten przedmiot trzeba odblokować przed',
 		recipe_unlock: 'Instrukcja jest nagrodą za',

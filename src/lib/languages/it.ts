@@ -691,6 +691,28 @@ export const it = {
 	asList: (n, things) => `gli stessi ${things} dell’elenco ${n}`,
 	levels: (n) => `Elenco dei livelli (${n})`,
 	everyLevel: 'A ogni livello:',
+	needs: {
+		goal: { repair_storm_damage: 'Riparazione dopo una tempesta', tree_medicine: 'Medicina degli alberi', clear_overgrowth: 'Per toglierlo', extend_life: 'Per farlo durare di più' },
+		repair: 'Serve per le riparazioni dopo una tempesta',
+		care: 'Serve per la cura',
+		which: 'Quale delle due valga non è confermato',
+		things: (n) => count(n, 'oggetto', 'oggetti')
+	},
+	compare: {
+		title: 'Confronto',
+		mark: (name) => `Confronta: ${name}`,
+		go: (n) => `Confronta ${n}`,
+		clear: 'Smetti di confrontare',
+		full: 'Tre al massimo.',
+		one: 'Scegline un altro.',
+		remove: (name) => `Togli: ${name}`,
+		rows: { price: 'Prezzo', way: 'Come ottenerlo', cells: 'Spazio in caselle (profondità × larghezza)', surface: 'Dove collocarlo', colour: 'Colori' },
+		same: 'uguale per tutti',
+		nothing: 'Non confermato',
+		ground: 'Lo spazio a terra, dall’alto',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `altezza ${height}`
+	},
 	backlinksTitle: 'Nominato in altre pagine',
 	backlinks: {
 		quest: 'È negli obiettivi di queste missioni',
@@ -701,6 +723,8 @@ export const it = {
 		unknown_relation: 'Collegato, non è confermato come',
 		recipe: 'Materiale di questi schemi',
 		building: 'Materiale di questi edifici',
+		repair: 'Serve per le riparazioni dopo una tempesta',
+		care: 'Serve per la cura',
 		default_dye: 'Oggetti che hanno all’inizio questa tintura',
 		unlock: 'Questo oggetto va sbloccato per',
 		recipe_unlock: 'Lo schema è una ricompensa di',

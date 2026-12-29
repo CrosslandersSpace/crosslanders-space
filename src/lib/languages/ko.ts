@@ -690,6 +690,28 @@ export const ko = {
 	asList: (n, things) => `목록 ${n}과 같은 ${things}개`,
 	levels: (n) => `레벨 목록 (${n})`,
 	everyLevel: '모든 레벨에서:',
+	needs: {
+		goal: { repair_storm_damage: '폭풍 후 수리', tree_medicine: '나무 약', clear_overgrowth: '치우기', extend_life: '수명 늘리기' },
+		repair: '폭풍 후 수리에 필요',
+		care: '돌보는 데 필요',
+		which: '어느 쪽이 적용되는지는 미확인',
+		things: (n) => `${n}개`
+	},
+	compare: {
+		title: '비교',
+		mark: (name) => `비교: ${name}`,
+		go: (n) => `${n}개 비교`,
+		clear: '비교 그만하기',
+		full: '최대 3개입니다.',
+		one: '하나 더 고르세요.',
+		remove: (name) => `빼기: ${name}`,
+		rows: { price: '가격', way: '얻는 방법', cells: '차지하는 칸 (깊이 × 너비)', surface: '놓을 수 있는 곳', colour: '색' },
+		same: '모두 같음',
+		nothing: '미확인',
+		ground: '바닥에서 차지하는 넓이, 위에서 본 모습',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `높이 ${height}`
+	},
 	backlinksTitle: '다른 페이지에 나오는 곳',
 	backlinks: {
 		quest: '이 퀘스트들의 목표에 나옴',
@@ -700,6 +722,8 @@ export const ko = {
 		unknown_relation: '연결은 있지만 어떤 관계인지 미확인',
 		recipe: '이 레시피들의 재료',
 		building: '이 건물들의 재료',
+		repair: '폭풍 후 수리에 필요',
+		care: '돌보는 데 필요',
 		default_dye: '처음 색이 이 염료인 아이템',
 		unlock: '이 아이템을 잠금 해제해야 쓸 수 있는 것',
 		recipe_unlock: '이것의 레시피를 보상으로 주는 퀘스트',

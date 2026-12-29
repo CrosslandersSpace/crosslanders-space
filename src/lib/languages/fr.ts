@@ -691,6 +691,28 @@ export const fr = {
 	asList: (n, things) => `les ${things} mêmes que dans la liste ${n}`,
 	levels: (n) => `Liste des niveaux (${n})`,
 	everyLevel: 'À chaque niveau\u00a0:',
+	needs: {
+		goal: { repair_storm_damage: 'Réparation après une tempête', tree_medicine: 'Médicament pour arbres', clear_overgrowth: 'Pour l’enlever', extend_life: 'Pour prolonger sa durée' },
+		repair: 'Nécessaire aux réparations après une tempête',
+		care: 'Nécessaire à l’entretien',
+		which: 'Laquelle des deux s’applique n’est pas confirmé',
+		things: (n) => count(n, 'objet', 'objets')
+	},
+	compare: {
+		title: 'Comparaison',
+		mark: (name) => `Comparer\u00a0: ${name}`,
+		go: (n) => `Comparer ${n}`,
+		clear: 'Arrêter de comparer',
+		full: 'Trois au maximum.',
+		one: 'Choisis-en encore un.',
+		remove: (name) => `Retirer\u00a0: ${name}`,
+		rows: { price: 'Prix', way: 'Comment l’obtenir', cells: 'Place en cases (profondeur × largeur)', surface: 'Où le placer', colour: 'Couleurs' },
+		same: 'pareil pour tous',
+		nothing: 'Non confirmé',
+		ground: 'La place au sol, vue de dessus',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `hauteur ${height}`
+	},
 	backlinksTitle: 'Cité sur d’autres pages',
 	backlinks: {
 		quest: 'Figure dans les objectifs de ces quêtes',
@@ -701,6 +723,8 @@ export const fr = {
 		unknown_relation: 'Lié, on ne sait pas comment',
 		recipe: 'Matériau de ces plans',
 		building: 'Matériau de ces bâtiments',
+		repair: 'Nécessaire aux réparations après une tempête',
+		care: 'Nécessaire à l’entretien',
 		default_dye: 'Objets dont c’est la première couleur',
 		unlock: 'Cet objet doit être déverrouillé pour',
 		recipe_unlock: 'Le plan est une récompense de',

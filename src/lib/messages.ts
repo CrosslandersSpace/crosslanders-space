@@ -12,11 +12,13 @@ import { boardsEn, boardsJa } from './messages-boards.ts';
 import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
+import { needsEn, needsJa } from './messages-needs.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
 import { personEn, personJa } from './messages-person.ts';
+import { compareEn, compareJa } from './messages-compare.ts';
 import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
 import { loreEn, loreJa } from './messages-lore.ts';
@@ -87,12 +89,14 @@ const en = {
 	about: aboutEn,
 	screen: screenEn,
 	person: personEn,
+	compare: compareEn,
 	seen: seenEn,
 	people: peopleEn,
 	rights: rightsEn,
 	aboutSite: siteEn,
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
+	needs: needsEn,
 	listed: listedEn,
 	openings: openingsEn,
 	talk: talkEn,
@@ -271,6 +275,8 @@ const en = {
 		unknown_relation: 'Named by these, in a way that is not confirmed',
 		recipe: 'Material in these recipes',
 		building: 'Material for these buildings',
+		repair: needsEn.repair,
+		care: needsEn.care,
 		default_dye: 'Items that have this dye at first',
 		unlock: 'Can be used only when this item is unlocked',
 		recipe_unlock: 'Quests with its recipe as a reward',
@@ -495,12 +501,14 @@ const ja: Messages = {
 	about: aboutJa,
 	screen: screenJa,
 	person: personJa,
+	compare: compareJa,
 	seen: seenJa,
 	people: peopleJa,
 	rights: rightsJa,
 	aboutSite: siteJa,
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
+	needs: needsJa,
 	listed: listedJa,
 	openings: openingsJa,
 	talk: talkJa,
@@ -663,6 +671,8 @@ const ja: Messages = {
 		unknown_relation: 'このクエストを挙げているクエスト(つながりの種類は未確認)',
 		recipe: '材料に使うレシピ',
 		building: '材料に使う建築物',
+		repair: needsJa.repair,
+		care: needsJa.care,
 		default_dye: '初期の染料として設定されているアイテム',
 		unlock: '使うために解放が必要なアイテム',
 		recipe_unlock: 'このアイテムのレシピが報酬のクエスト',

@@ -691,6 +691,28 @@ export const ptBR = {
 	asList: (n, things) => `os mesmos ${things} da lista ${n}`,
 	levels: (n) => `Lista de níveis (${n})`,
 	everyLevel: 'Em cada nível:',
+	needs: {
+		goal: { repair_storm_damage: 'Conserto depois de uma tempestade', tree_medicine: 'Remédio Arbóreo', clear_overgrowth: 'Para tirar', extend_life: 'Para durar mais' },
+		repair: 'Necessário para consertos depois de uma tempestade',
+		care: 'Necessário para os cuidados',
+		which: 'Não está confirmado qual das duas vale',
+		things: (n) => count(n, 'item', 'itens')
+	},
+	compare: {
+		title: 'Comparação',
+		mark: (name) => `Comparar: ${name}`,
+		go: (n) => `Comparar ${n}`,
+		clear: 'Parar de comparar',
+		full: 'Três no máximo.',
+		one: 'Escolha mais um.',
+		remove: (name) => `Tirar: ${name}`,
+		rows: { price: 'Preço', way: 'Como conseguir', cells: 'Espaço em quadrados (profundidade × largura)', surface: 'Onde colocar', colour: 'Cores' },
+		same: 'igual em todos',
+		nothing: 'Não confirmado',
+		ground: 'O espaço no chão, visto de cima',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `altura ${height}`
+	},
 	backlinksTitle: 'Citado em outras páginas',
 	backlinks: {
 		quest: 'Está nos objetivos destas missões',
@@ -701,6 +723,8 @@ export const ptBR = {
 		unknown_relation: 'Ligado, não está confirmado como',
 		recipe: 'Material destes projetos',
 		building: 'Material destas construções',
+		repair: 'Necessário para consertos depois de uma tempestade',
+		care: 'Necessário para os cuidados',
 		default_dye: 'Itens cuja primeira cor é este pigmento',
 		unlock: 'Este item precisa ser desbloqueado para',
 		recipe_unlock: 'O projeto é recompensa de',

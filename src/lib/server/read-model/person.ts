@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import type { Feature, OpenedPart } from '../../contracts/openings.ts';
-import type { EntityRef, Slot, Target } from '../../contracts/web.ts';
+import type { WebProgression, EntityRef, Slot, Target } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
 import { costsOf, type TilePrice } from './tiles.ts';
@@ -63,9 +63,9 @@ export async function readPeopleWithLevels(source: PageSource, locale: Locale, b
 	return { people, person, texts: person?.texts ?? (await textsOf(source, people.map((ref) => ({ ref })), [], locale)) };
 }
 
-/** `progressions`: those that the person names. `shops`: the positions of the person's own. `people`: who is named beside it. */
-export async function readPerson(source: PageSource, person: string, progressions: Target[], shops: number[], locale: Locale, people: EntityRef[] = []): Promise<Person> {
-	const records = (await source.progressionRecords(progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))).map((r) => r.record).filter((r) => r.progressionKind === 'character');
+/** `progressions`: those that the person names, as the page has read them. `shops`: the positions of the person's own. `people`: who is named beside it. */
+export async function readPerson(source: PageSource, person: string, progressions: WebProgression[], shops: number[], locale: Locale, people: EntityRef[] = []): Promise<Person> {
+	const records = progressions.filter((r) => r.progressionKind === 'character');
 	const listed = new Set(records.flatMap((r) => r.levels.flatMap((l) => l.quests.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])))));
 	const own = await source.names({ type: 'quest', questKind: 'friendship_arc', giver: person }, locale, 0, ALL);
 	const quests = new Map(

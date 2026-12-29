@@ -691,6 +691,28 @@ export const es = {
 	asList: (n, things) => `las mismas ${things} que en la lista ${n}`,
 	levels: (n) => `Lista de niveles (${n})`,
 	everyLevel: 'En cada nivel:',
+	needs: {
+		goal: { repair_storm_damage: 'Reparación tras una tormenta', tree_medicine: 'Medicamento de árboles', clear_overgrowth: 'Para quitarlo', extend_life: 'Para que dure más' },
+		repair: 'Necesario para reparar tras una tormenta',
+		care: 'Necesario para cuidar esto',
+		which: 'Cuál de los dos se aplica está sin confirmar',
+		things: (n) => count(n, 'objeto', 'objetos')
+	},
+	compare: {
+		title: 'Comparación',
+		mark: (name) => `Comparar: ${name}`,
+		go: (n) => `Comparar ${n}`,
+		clear: 'Dejar de comparar',
+		full: 'Tres como máximo.',
+		one: 'Elige uno más.',
+		remove: (name) => `Quitar: ${name}`,
+		rows: { price: 'Precio', way: 'Cómo conseguirlo', cells: 'Espacio en casillas (fondo × ancho)', surface: 'Dónde colocarlo', colour: 'Colores' },
+		same: 'igual en todos',
+		nothing: 'Sin confirmar',
+		ground: 'El suelo que ocupan, desde arriba',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `alto ${height}`
+	},
 	backlinksTitle: 'Nombrado en otras páginas',
 	backlinks: {
 		quest: 'Está en los objetivos de estas misiones',
@@ -701,6 +723,8 @@ export const es = {
 		unknown_relation: 'Relacionado, sin confirmar cómo',
 		recipe: 'Material de estas recetas',
 		building: 'Material de estos edificios',
+		repair: 'Necesario para reparar tras una tormenta',
+		care: 'Necesario para cuidar esto',
 		default_dye: 'Objetos cuyo primer color es este tinte',
 		unlock: 'Hay que desbloquear este objeto para',
 		recipe_unlock: 'Su receta es recompensa de',

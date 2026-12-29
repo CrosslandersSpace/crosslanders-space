@@ -692,6 +692,28 @@ export const de = {
 	asList: (n, things) => `Dieselben ${things} wie in Liste ${n}`,
 	levels: (n) => `Liste der Stufen (${n})`,
 	everyLevel: 'Auf jeder Stufe:',
+	needs: {
+		goal: { repair_storm_damage: 'Reparatur nach einem Sturm', tree_medicine: 'Baummedizin', clear_overgrowth: 'Um es zu entfernen', extend_life: 'Damit es länger hält' },
+		repair: 'Nötig für Reparaturen nach einem Sturm',
+		care: 'Nötig zur Pflege',
+		which: 'Welches davon gilt, ist nicht bestätigt',
+		things: (n) => `${n} Gegenstände`
+	},
+	compare: {
+		title: 'Vergleich',
+		mark: (name) => `Vergleichen: ${name}`,
+		go: (n) => `${n} vergleichen`,
+		clear: 'Vergleich beenden',
+		full: 'Höchstens drei.',
+		one: 'Wähle noch eins dazu.',
+		remove: (name) => `Herausnehmen: ${name}`,
+		rows: { price: 'Preis', way: 'So bekommt man es', cells: 'Platzbedarf in Feldern (Tiefe × Breite)', surface: 'Wo man es platzieren kann', colour: 'Farben' },
+		same: 'bei allen gleich',
+		nothing: 'Nicht bestätigt',
+		ground: 'Die Fläche am Boden, von oben',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `Höhe ${height}`
+	},
 	backlinksTitle: 'Auf anderen Seiten genannt',
 	backlinks: {
 		quest: 'In den Zielen dieser Quests',
@@ -702,6 +724,8 @@ export const de = {
 		unknown_relation: 'Hier genannt, auf eine Art, die nicht bestätigt ist',
 		recipe: 'Material in diesen Anleitungen',
 		building: 'Material für diese Gebäude',
+		repair: 'Nötig für Reparaturen nach einem Sturm',
+		care: 'Nötig zur Pflege',
 		default_dye: 'Gegenstände, die am Anfang diese Farbe haben',
 		unlock: 'Nur nutzbar, wenn dieser Gegenstand freigeschaltet ist',
 		recipe_unlock: 'Quests mit der Anleitung als Belohnung',

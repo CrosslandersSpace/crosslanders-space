@@ -126,7 +126,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : said(data.view.title, data.locale));
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared ? m.compare.title : said(data.view.title, data.locale));
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
@@ -154,6 +154,8 @@
 		<ItemScreen
 			{...items}
 			listPictures={data.listPictures}
+			compared={data.compared}
+			pictures={data.pictures}
 			{heading}
 			picture={items.content ? (data.pictures[items.content.entity.id] ?? null) : null}
 			looks={data.looks}

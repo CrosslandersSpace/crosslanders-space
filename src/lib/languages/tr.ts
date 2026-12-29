@@ -690,6 +690,28 @@ export const tr = {
 	asList: (n, things) => `${things}: liste ${n} ile aynı`,
 	levels: (n) => `Seviye listesi (${n})`,
 	everyLevel: 'Her seviyede:',
+	needs: {
+		goal: { repair_storm_damage: 'Fırtına sonrası onarım', tree_medicine: 'Ağaç İlacı', clear_overgrowth: 'Kaldırmak için', extend_life: 'Daha uzun dayanması için' },
+		repair: 'Fırtına sonrası onarım için gerekli',
+		care: 'Bakım için gerekli',
+		which: 'Hangisinin geçerli olduğu doğrulanmadı',
+		things: (n) => `${n} eşya`
+	},
+	compare: {
+		title: 'Karşılaştırma',
+		mark: (name) => `Karşılaştır: ${name}`,
+		go: (n) => `${n} eşyayı karşılaştır`,
+		clear: 'Karşılaştırmayı bitir',
+		full: 'En fazla üç.',
+		one: 'Bir tane daha seç.',
+		remove: (name) => `Çıkar: ${name}`,
+		rows: { price: 'Fiyat', way: 'Nasıl alınır', cells: 'Kapladığı kare (derinlik × genişlik)', surface: 'Nereye konur', colour: 'Renkler' },
+		same: 'hepsinde aynı',
+		nothing: 'Doğrulanmadı',
+		ground: 'Yerde kapladığı alan, yukarıdan',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `yükseklik ${height}`
+	},
 	backlinksTitle: 'Diğer sayfalarda anılıyor',
 	backlinks: {
 		quest: 'Şu görevlerin hedeflerinde',
@@ -700,6 +722,8 @@ export const tr = {
 		unknown_relation: 'Bağlı, nasıl olduğu doğrulanmadı',
 		recipe: 'Şu tariflerin malzemesi',
 		building: 'Şu binaların malzemesi',
+		repair: 'Fırtına sonrası onarım için gerekli',
+		care: 'Bakım için gerekli',
 		default_dye: 'Başta bu boyayı taşıyan eşyalar',
 		unlock: 'Şunlar için bu eşyanın kilidi açılmalı',
 		recipe_unlock: 'Tarifi şunların ödülü',

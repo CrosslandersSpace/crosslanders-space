@@ -690,6 +690,28 @@ export const zhHant = {
 	asList: (n, things) => `${things}與清單${n}相同`,
 	levels: (n) => `等級清單（${n}）`,
 	everyLevel: '每個等級：',
+	needs: {
+		goal: { repair_storm_damage: '風暴後的修復', tree_medicine: '樹藥', clear_overgrowth: '用於清除', extend_life: '用於延長壽命' },
+		repair: '風暴後修復時需要',
+		care: '照料時需要',
+		which: '適用哪一種未確認',
+		things: (n) => `${n}個物品`
+	},
+	compare: {
+		title: '對比',
+		mark: (name) => `對比：${name}`,
+		go: (n) => `對比${n}個`,
+		clear: '結束對比',
+		full: '最多三個。',
+		one: '再選一個。',
+		remove: (name) => `移除：${name}`,
+		rows: { price: '價格', way: '獲得方式', cells: '佔用格數（深 × 寬）', surface: '擺放在哪裡', colour: '顏色' },
+		same: '全部相同',
+		nothing: '未確認',
+		ground: '佔地面積（俯視圖）',
+		size: (depth, width) => `${depth} × ${width}`,
+		high: (height) => `高${height}`
+	},
 	backlinksTitle: '在其他頁面提到',
 	backlinks: {
 		quest: '在這些任務的目標裡',
@@ -700,6 +722,8 @@ export const zhHant = {
 		unknown_relation: '有關聯，方式未確認',
 		recipe: '這些製作方法的材料',
 		building: '這些建築的材料',
+		repair: '風暴後修復時需要',
+		care: '照料時需要',
 		default_dye: '最初用這種染料的物品',
 		unlock: '要先解鎖這件物品，才能有',
 		recipe_unlock: '製作方法是這些的獎勵',
