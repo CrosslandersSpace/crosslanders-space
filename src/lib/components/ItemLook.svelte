@@ -110,9 +110,18 @@
 		[data-dyeing] .look .model.model {
 			height: 50%;
 		}
+		/* What opens below the picture then moves the colours down, and lies over none of them. */
+		[data-dyeing] .look .model.model:has(.rest[open]),
+		[data-dyeing] .look .model:has(.rest[open]) [data-part='stage']:not([hidden]) {
+			height: auto;
+		}
+		[data-dyeing] .look .model:has(.rest[open]) .window.window {
+			flex: none;
+			height: calc(50cqh - 3.25rem);
+		}
 		/* A model comes by itself, and who wears it is chosen with the other rare things. */
 		.look .model [data-part='close'],
-		[data-screen]:not([data-dyeing]) .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar) {
+		[data-screen] .look .model:not(:has(.rest[open])) [data-part='stage'] > :not(.window, .bar) {
 			display: none;
 		}
 		[data-dyeing] .look,

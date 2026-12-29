@@ -44,6 +44,9 @@
 		scrollbar-width: thin;
 		padding: 0.75rem 1rem 1rem;
 	}
+	:global([data-dyeing]) .facts > .moves {
+		display: none;
+	}
 	/* What opens in it gets no more than half. */
 	.foot {
 		flex: none;

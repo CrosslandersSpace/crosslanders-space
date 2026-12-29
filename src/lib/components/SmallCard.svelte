@@ -22,15 +22,14 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
 <article data-card={item.id}>
-	<CardBar {page}><h2>{#if word}<WordText {word} {page} />{:else}{m.unknown}{/if}</h2></CardBar>
+	<CardBar {picture} {page}><h2>{#if word}<WordText {word} {page} />{:else}{m.unknown}{/if}</h2></CardBar>
 	<div class="body">
-		{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" />{/if}
 		<dl>
 			{#each ways as { key, title, pieces, words, mark, list } (key)}
 				<div>
 					<dt><WaySign of={key} words={title} /></dt>
 					<dd>
-						{#if words && list}<a class="list" href="{own}#{list}">{words}</a>{:else if words}<span>{words}</span>{:else}<WayLine {pieces} {small} more={own} own={{ picture, kind: item.kind ?? 'other' }} {page} />{/if}
+						{#if words && list}<a class="list" href="{own}#{list}">{words}</a>{#if picture}<img class="gets" src={picture.path} width={picture.width} height={picture.height} alt="" />{/if}{:else if words}<span>{words}</span>{:else}<WayLine {pieces} {small} more={own} own={{ picture, kind: item.kind ?? 'other' }} {page} />{/if}
 						{#if mark && doubtMark(mark, m)}<span class="note">{doubtMark(mark, m)}</span>{/if}
 					</dd>
 				</div>
@@ -51,10 +50,10 @@
 		align-items: center;
 		gap: 0.75rem;
 	}
-	img {
-		flex: none;
-		width: 5.5rem;
-		height: 5.5rem;
+	.gets {
+		width: 1.6rem;
+		height: 1.6rem;
+		margin-inline-start: auto;
 		object-fit: contain;
 	}
 	dl {
@@ -78,8 +77,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 0.6rem;
+		gap: 0 0.4rem;
 		margin: 0;
+	}
+	/* The sign of the shop before it says the same. */
+	dd :global(.giver small) {
+		position: absolute;
+		clip-path: inset(50%);
 	}
 	.list {
 		display: inline-flex;

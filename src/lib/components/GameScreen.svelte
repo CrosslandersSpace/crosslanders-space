@@ -89,9 +89,9 @@
 				grid-column: 1 / -1;
 			}
 		}
-		/* While dyes are tried the whole card is the thing and its colours. */
+		/* While dyes are tried the whole card is the thing, its colours, and the price at its foot. */
 		.menu:global([data-dyeing]) {
-			grid-template-rows: minmax(0, 1fr) 0;
+			grid-template-rows: minmax(0, 1fr) auto;
 		}
 		/* The list itself stands beside it. */
 		.menu:not([data-away]):has(> :global([data-pane='list'])) > .back {
@@ -120,7 +120,7 @@
 			padding-block-start: var(--place-top);
 		}
 		.menu.chosen:global([data-dyeing]) {
-			grid-template-rows: 3.25rem minmax(0, 1fr) 0;
+			grid-template-rows: 3.25rem minmax(0, 1fr) auto;
 		}
 		.menu > .back {
 			position: absolute;

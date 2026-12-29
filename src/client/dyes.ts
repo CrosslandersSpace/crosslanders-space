@@ -95,6 +95,10 @@ function connect(look: HTMLElement): void {
 	ready();
 	new MutationObserver(ready).observe(model, { childList: true, subtree: true });
 }
-const all = () => document.querySelectorAll<HTMLElement>('[data-look-of]').forEach(connect);
+const all = () => {
+	// The next thing comes with its colours closed.
+	for (const screen of document.querySelectorAll('[data-dyeing]')) if (!screen.querySelector('[data-dye-open][aria-expanded="true"]')) screen.removeAttribute('data-dyeing');
+	document.querySelectorAll<HTMLElement>('[data-look-of]').forEach(connect);
+};
 all();
 document.addEventListener('screen-in', all);

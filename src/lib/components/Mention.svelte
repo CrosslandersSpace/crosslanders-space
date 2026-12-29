@@ -25,12 +25,17 @@
 		{#if amount}<b><Digits text={amount} {page} /></b>{/if}
 	</a>
 {:else}
-	<span class="plain"><TargetLink {target} {page} />{#if amount} <b><Digits text={amount} {page} /></b>{/if}</span>
+	<span class="plain"><TargetLink {target} {page} />{#if amount}<b><Digits text={amount} {page} /></b>{/if}</span>
 {/if}
 
 <style>
+	/* Without a picture it is a word that can be pressed, not a line of text. */
 	.mention {
 		position: relative;
+		padding-inline: 0.5rem;
+		border-radius: 0.9rem;
+		text-decoration: none;
+		color: var(--ink);
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
@@ -39,14 +44,15 @@
 	}
 	.pictured {
 		padding-inline: 0.25rem;
-		border-radius: 0.9rem;
-		text-decoration: none;
-		color: var(--ink);
 	}
-	.pictured:is(:hover, :focus-visible) {
+	.mention:not(.pictured) {
 		background: var(--button);
 	}
+	.mention:is(:hover, :focus-visible) {
+		background: var(--chosen);
+	}
 	img {
+		flex: none;
 		width: 2.25rem;
 		height: 2.25rem;
 		object-fit: contain;
@@ -68,6 +74,11 @@
 	}
 	.pictured:not(:hover, :focus-visible) .name {
 		clip-path: inset(50%);
+	}
+	.plain {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 	}
 	.plain > :global(a) {
 		display: inline-flex;

@@ -18,11 +18,13 @@
 	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
 	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 3));
+	/** One picture of several things would look like the only one, so the words stay beside it. */
+	const speaks = $derived(pictures.length === 0 || (pictures.length === 1 && things.length > 1));
 </script>
 
 {#snippet face()}
 	{#each pictures as p, i (i)}<img src={p.path} width={p.width} height={p.height} alt="" />{/each}
-	<span class="words">{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
+	<span class={['words', { quiet: !speaks }]}>{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
@@ -64,9 +66,28 @@
 		background: var(--chosen);
 	}
 	img {
+		flex: none;
 		width: 2.25rem;
 		height: 2.25rem;
 		object-fit: contain;
+	}
+	/* Read out always, seen on hover and focus. */
+	.quiet {
+		position: absolute;
+		z-index: 3;
+		inset: auto auto calc(100% + 0.15rem) 0;
+		width: max-content;
+		max-width: 14rem;
+		padding: 0.25rem 0.7rem;
+		border-radius: 0.9rem;
+		font-size: 0.8125rem;
+		line-height: 1.35;
+		color: var(--on-dark);
+		background: var(--ink);
+		pointer-events: none;
+	}
+	:not(:hover, :focus-visible) > .quiet {
+		clip-path: inset(50%);
 	}
 	img + img {
 		margin-inline-start: -1.2rem;

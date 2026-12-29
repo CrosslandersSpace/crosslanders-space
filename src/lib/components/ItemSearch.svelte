@@ -454,8 +454,10 @@
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		overflow: hidden;
+		box-sizing: content-box;
 		min-height: 2.6em;
 		max-height: 2.6em;
+		padding-block: 0;
 	}
 	:global([data-screen] [data-look='tiles'] .note) {
 		margin: 0;

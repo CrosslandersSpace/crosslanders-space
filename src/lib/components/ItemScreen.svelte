@@ -112,6 +112,8 @@
 			<!-- The script shows it after a step from one thing to the next. -->
 			<button class="step" type="button" data-step-back hidden><span aria-hidden="true">‹</span> <span data-part="name"></span></button>
 			<ItemTop {item} title={heading} {facts} choices={list.categories} {small} page={itemPage} />
+			<!-- What stands in a home and plays has its look in the place of the thing. -->
+			{#if item.song && model}<div class="player beside"><SongPlayer {item} {hearable} page={itemPage} /></div>{/if}
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
 			<ItemTabs {item} {facts} {here} {keep} {dialogues} page={itemPage}>
@@ -119,7 +121,7 @@
 			</ItemTabs>
 		</GamePane>
 		<GamePane name="thing" key={item.id} label={s.thing}>
-			{#if item.song}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
+			{#if item.song && !model}<div class="player"><SongPlayer {item} {hearable} page={itemPage} /></div>
 			{:else}<ItemLook id={item.id} kind={iconOf(item.kind, item.classification.map((c) => c.kind))} {picture} {model} systems={item.systems} page={itemPage} />{/if}
 		</GamePane>
 	{/if}
@@ -161,6 +163,11 @@
 		border-radius: 1.6rem;
 		background: var(--paper);
 		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	.beside {
+		height: auto;
+		padding-inline: 0;
+		box-shadow: none;
 	}
 	.player :global(.song) {
 		margin: 0;
