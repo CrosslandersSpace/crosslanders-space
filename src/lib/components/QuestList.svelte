@@ -204,6 +204,11 @@
 		gap: 0.4rem;
 	}
 	form input {
+		box-sizing: border-box;
+		min-height: 2.75rem;
+		border: 1px solid var(--quiet);
+		color: var(--ink);
+		background: var(--paper);
 		flex: 1 1 12rem;
 		max-width: 26rem;
 		margin: 0;

@@ -12,7 +12,9 @@
 	let { rows, small, twins, page }: { rows: { ref: EntityRef; systems: ItemSystems }[]; small: Record<string, Picture>; twins: Set<string | null>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const p = $derived(m.places);
+	/** A mark without a name says nothing to a player. */
 	const wordOf = (label: LabelRef) => {
+		if ('label' in label && label.state === 'no_text') return [];
 		const word = page.labelOf(label);
 		return 'text' in word ? [word.text] : [];
 	};
@@ -64,4 +66,4 @@
 </script>
 
 <PersonGifts {things} {small} all numbered {page} />
-{#if things.some((t) => t.line?.includes('+'))}<Aside words={p.more} />{/if}
+{#if things.some((t) => t.line?.includes('+') || ('pay' in t && (t.pay?.length ?? 0) > 4))}<Aside words={p.more} />{/if}

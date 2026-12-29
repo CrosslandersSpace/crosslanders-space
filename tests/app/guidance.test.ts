@@ -122,7 +122,7 @@ describe('on the page', () => {
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')} ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`${m.number('16')}: ${m.sameTitleCount(1)} rewards`);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});

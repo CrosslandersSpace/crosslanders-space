@@ -104,7 +104,7 @@
 	<!-- Made anew for every address: a choice that was taken back must not stay in a field. -->
 	{#key hrefWith({})}
 		<!-- What was found is below the form: the address leads there. -->
-		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
+		<form class={['search', open && 'short']} role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
 			{#each filter.chosen as k (k.key)}<input type="hidden" name="kind" value={k.key} />{/each}
 			{#if open}
@@ -206,6 +206,36 @@
 	}
 	[popover]::backdrop {
 		background: var(--veil);
+	}
+	/* The field, and beside it the button for all else. */
+	.short {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		max-width: none;
+		margin: 0 0 0.5rem;
+	}
+	.short > .line {
+		flex: 0 1 26rem;
+		min-width: min(100%, 14rem);
+	}
+	.short > details {
+		margin: 0;
+	}
+	.short > details[open] {
+		flex: 1 0 100%;
+		max-width: 26rem;
+	}
+	.short > details > summary {
+		width: fit-content;
+		box-sizing: border-box;
+		min-height: 2.75rem;
+		padding: 0.5rem 1rem;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		background: var(--button);
 	}
 	/* The field and its button are one thing. */
 	.line {

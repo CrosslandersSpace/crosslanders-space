@@ -72,23 +72,23 @@
 {#if features.length > 0}
 	<h2 id="features">{m.features} ({features.length})</h2>
 	{#if hasNumbers}<Aside words={m.partNote} />{/if}
-	{#each named as all, i (i)}{@render card(all)}{/each}
+	<div class="cards">{#each named as all, i (i)}{@render card(all)}{/each}</div>
 	{#if nameless.length > 0}
 		<details>
 			<summary>{m.allUnnamed(nameless.length)}</summary>
-			{#each nameless as one, i (i)}{@render card([one])}{/each}
+			<div class="cards">{#each nameless as one, i (i)}{@render card([one])}{/each}</div>
 		</details>
 	{/if}
 {/if}
 {#if items.length > 0}
 	<h2 id="items">{m.items} ({items.length})</h2>
-	<ul>
+	<ul class="links">
 		{#each items as { ref, by } (ref.id)}<li><TargetLink target={{ state: 'resolved', ref }} {page} /><Openers {by} {page} /></li>{/each}
 	</ul>
 {/if}
 {#if gated.length > 0}
 	<h2 id="gated">{m.gated} ({gated.length})</h2>
-	<ul>
+	<ul class="links">
 		{#each gated as { ref, what, by }, i (i)}
 			<li><TargetLink target={{ state: 'resolved', ref }} {page} /> – {m.what[what]}<Openers {by} {page} /></li>
 		{/each}

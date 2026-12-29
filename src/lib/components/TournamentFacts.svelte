@@ -3,6 +3,7 @@
 	import type { WebTournament } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Labels from './Labels.svelte';
@@ -44,8 +45,7 @@
 
 {#if listed}
 	{#if record.sameTitle.length > 0}
-		<p>{m.number(record.id)}</p>
-		<p>{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}</p>
+		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about="{page.nameOf(record) ?? ''} {m.number(record.id)}" />
 	{/if}
 	<p class="part">{m.entry} <ClaimState claim={record.entry} {said} {page} /></p>
 	{@render entry()}

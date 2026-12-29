@@ -17,7 +17,9 @@
 	const p = $derived(m.places.home);
 	const textOf = (field: 'name' | 'title' | 'description', level: number) => page.textOf(progression, field, levelPart(level));
 	const about = $derived(progression.levels[0] && sameOnAllLevels(progression, page) ? textOf('description', progression.levels[0].level) : null);
+	/** A mark without a name says nothing to a player. */
 	const wordOf = (label: LabelRef) => {
+		if ('label' in label && label.state === 'no_text') return [];
 		const word = page.labelOf(label);
 		return 'text' in word ? [word.text] : [];
 	};

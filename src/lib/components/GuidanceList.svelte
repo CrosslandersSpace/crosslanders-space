@@ -40,7 +40,7 @@
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
 {#if tournaments.some((r) => r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#if type === 'landmark'}
-	<ul class="links">
+	<ul class="places">
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
 	</ul>
 {:else}
@@ -61,3 +61,32 @@
 	{/each}
 	</div>
 {/if}
+
+<style>
+	.places {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	.places li {
+		margin: 0;
+		border-radius: 0.9rem;
+		background: var(--button);
+	}
+	.places li:hover {
+		background: var(--chosen);
+	}
+	.places :global(a) {
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding: 0.3rem 0.8rem;
+		font-size: 0.875rem;
+		line-height: 1.3;
+		text-decoration: none;
+		color: var(--ink);
+	}
+</style>
