@@ -1,6 +1,7 @@
 import { RARITIES } from '../../contracts/assets.ts';
 import { languagesFor } from '../../contracts/locales.ts';
 import type { Acquisition, EntityRef, LabelRef, Quantity, Slot, Target, WebEntity, WebProjection } from '../../contracts/web.ts';
+import { isStandIn } from '../../item-facts.ts';
 import type { ShopKey } from '../../search-address.ts';
 import { takesDye } from './search.ts';
 
@@ -54,7 +55,7 @@ export function tileRowsIn(entities: WebEntity[], { labels, texts }: Pick<WebPro
 						id: e.id,
 						dyed: takesDye(e),
 						classes: e.classification.flatMap(({ kind, label }) => (kind === 'rarity' || kind === 'series' ? { kind, label } : [])),
-						buy: e.acquisition.filter((a) => a.method === 'buy').map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
+						buy: e.acquisition.filter((a) => a.method === 'buy' && !isStandIn(a, e.kind)).map(({ via, quantity, costs, gives }) => ({ via, quantity, costs, ...(gives && { gives }) }))
 					}
 				]
 	);
