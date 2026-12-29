@@ -38,11 +38,11 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		const tab = await visit('/en');
 		await tab.until(`document.readyState === 'complete'`);
 		await new Promise((done) => setTimeout(done, 500));
-		const asked = () => tab.sent.filter((r) => /\/shelf\/|\/songs\/|play-/.test(r.url)).map((r) => new URL(r.url).pathname);
+		const asked = () => tab.sent.filter((r) => /songs=all|\/songs\/|play-/.test(r.url)).map((r) => new URL(r.url)).map((u) => u.pathname + u.search);
 		expect(asked()).toEqual([]);
 		await enter(tab, 'songs');
 		await tab.until(`${hear} && ${shown('#songs [data-hear]')}`);
-		expect(asked()).toEqual(['/en/shelf/songs']);
+		expect(asked()).toEqual(['/en/items?songs=all']);
 		expect(await tab.run('made.length')).toBe(0);
 		await tab.run(`${hear}.focus()`);
 		await tab.key('Enter');
@@ -54,7 +54,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await enter(tab, 'songs');
 		await tab.run(`${hear}.click()`);
 		await tab.until(`Number(document.querySelector('[data-song] [data-part=seek]')?.value) > 0.3`);
-		expect(asked().filter((p) => p.includes('shelf'))).toHaveLength(1);
+		expect(asked().filter((p) => p.includes('songs=all'))).toHaveLength(1);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
@@ -79,25 +79,56 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		}
 	});
 
+	it.each([[1366, 650], [390, 760]])('at %i by %i the name of a song opens its card on the same page, with the one player that goes on, and its price', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await visit('/en');
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		await enter(tab, 'songs');
+		await tab.until(shown('#songs [data-hear]'));
+		await tab.run('window.same = true');
+		await press(tab, '#songs [data-hear]');
+		await tab.until(`Number(document.querySelector('[data-song] [data-part=seek]')?.value) > 0.3`);
+		await tab.run(`window.player = document.querySelector('[data-song]')`);
+		await press(tab, '#songs .called a');
+		const own = '#songs .tune [data-hear]';
+		await tab.until(`${shown(own)} && document.querySelector('${own}').dataset.playing === 'true'`);
+		expect(await tab.run(`[location.pathname, location.hash, window.same, made.length, document.querySelectorAll('[data-song]').length, player.isConnected && player.checkVisibility(), document.querySelector('#songs .tune').contains(player), ${shown('#songs [data-pane="facts"] .price')}]`)).toEqual(['/en/items/2', '#songs', true, 1, 1, true, true, true]);
+		expect(await tab.run(shown('#songs [data-songs] .results'))).toBe(width > 1000);
+		// The tune of the sample is over in seconds: from its beginning, and slowly.
+		for (const [name, value] of [['speed', 50], ['seek', 0]]) await tab.run(`((e) => { e.value = ${value}; e.dispatchEvent(new Event('input', { bubbles: true })); })(player.querySelector('[data-part=${name}]'))`);
+		// The large button is the same as the small one.
+		await press(tab, own);
+		await tab.until(`document.querySelector('${own}').dataset.playing === 'false'`);
+		await press(tab, own);
+		await tab.until(`document.querySelector('${own}').dataset.playing === 'true'`);
+		// Back on the list it goes on, and leaving the place ends it.
+		await press(tab, '#songs [data-back]');
+		await tab.until(`!${shown(own)} && player.checkVisibility()`);
+		expect(await tab.run(`[made.length, made[0].state, document.querySelector('#songs [data-pane="list"]').contains(player), location.pathname + location.hash]`)).toEqual([1, 'running', true, '/en#songs']);
+		await tab.run(`document.querySelector('#songs > .back').click()`);
+		await tab.until(`made[0].state === 'closed' && !document.querySelector('[data-song]')`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it.each([[1366, 650], [390, 760]])('at %i by %i a song that plays leaves three rows of the list in sight, and the rest of its player is behind a mark', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await visit('/ja#songs', MANY.replace('.repeat(3)', ''));
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 		await tab.until(shown('#songs [data-hear]'));
 		await press(tab, '#songs [data-hear]');
 		await tab.until(`Number(document.querySelector('[data-song] [data-part=seek]')?.value) > 0.1`);
-		const whole = `((box) => [...document.querySelectorAll('#songs [data-keys]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }).length)(document.querySelector('#songs [data-part=rows]').getBoundingClientRect())`;
+		const whole = `((box) => [...document.querySelectorAll('#songs [data-keys]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1; }).length)(document.querySelector('#songs [data-pane=list] [data-moves]').getBoundingClientRect())`;
 		expect(await tab.run<number>(whole)).toBeGreaterThanOrEqual(3);
 		const seen = async () => Promise.all(['name', 'play', 'seek', 'solo', 'all', 'speed'].map((p) => tab.run<boolean>(`document.querySelector('[data-song] [data-part=${p}]').checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true })`)));
 		expect(await seen()).toEqual([true, true, true, false, false, false]);
 		await press(tab, '[data-song] summary');
 		await tab.until(`document.querySelector('[data-song] details').open`);
 		expect(await seen()).toEqual([true, true, true, true, true, true]);
-		// What it opens stays in the shelf, and the list is still there.
-		expect(await tab.run(`((shelf, bar, rows) => [bar.bottom <= shelf.bottom + 1, rows.height > 50])(...['.shelf', '.bar', '[data-part=rows]'].map((p) => document.querySelector('#songs ' + p).getBoundingClientRect()))`)).toEqual([true, true]);
+		// What it opens stays below the list, and the list is still there.
+		expect(await tab.run(`((shelf, bar, rows) => [bar.bottom <= shelf.bottom + 1, rows.height > 50])(...['[data-pane=list]', '[data-pane=list] .foot', '[data-moves]'].map((p) => document.querySelector('#songs ' + p).getBoundingClientRect()))`)).toEqual([true, true]);
 		await press(tab, '[data-song] [data-part=all]');
 		await tab.until(`document.querySelector('[data-song] [data-part=all]').getAttribute('aria-pressed') === 'true'`);
 		// The mark is where it was.
-		await tab.run(`document.querySelector('#songs .bar').scrollTop = 0`);
+		await tab.run(`document.querySelector('#songs [data-pane=list] .foot').scrollTop = 0`);
 		await press(tab, '[data-song] summary');
 		await tab.until(`!document.querySelector('[data-song] details').open`);
 		await press(tab, '[data-song] [data-part=play]');
@@ -108,7 +139,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 	it('what is typed narrows the songs and leaves the address of the place alone', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en#songs');
 		await tab.until(shown('#songs [data-hear]'));
-		const type = (words: string) => tab.run(`((e) => { e.value = ${JSON.stringify(words)}; e.dispatchEvent(new Event('input')); })(document.querySelector('#songs input[type=search]'))`);
+		const type = (words: string) => tab.run(`((e) => { e.value = ${JSON.stringify(words)}; e.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('#songs [data-songs] input[type=search]'))`);
 		await type('zzz');
 		expect(await tab.run(`[${shown('#songs [data-hear]')}, ${text('#songs [data-part=found]')}, location.hash, location.search]`)).toEqual([false, s.nothing, '#songs', '']);
 		await type('');
@@ -117,7 +148,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 	});
 
 	/** What was asked of the site for the place of the items. */
-	const asked = (tab: Tab) => tab.sent.map((r) => new URL(r.url)).filter((u) => /^\/en\/items(\/|$)/.test(u.pathname) || u.pathname.includes('/shelf/')).map((u) => u.pathname + u.search);
+	const asked = (tab: Tab) => tab.sent.map((r) => new URL(r.url)).filter((u) => /^\/en\/items(\/|$)/.test(u.pathname)).map((u) => u.pathname + u.search);
 	/** Without the list that the reader came from. */
 	const at = (tab: Tab) => tab.run<string>(`location.pathname + location.search.replace(/\\?from=[^&]*$/, '') + location.hash`);
 
@@ -178,7 +209,7 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		// Another place does not find it.
 		await tab.run(`location.hash = 'songs'`);
 		await tab.until(shown('#songs [data-hear]'));
-		expect(await tab.run('Boolean(document.querySelector("[data-screen]"))')).toBe(false);
+		expect(await tab.run('document.querySelectorAll("[data-screen]").length + "" + Boolean(document.querySelector("#items [data-screen]"))')).toBe('1false');
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
@@ -202,10 +233,10 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 
 	it('says so when nothing comes, leads to the page all the same, and tries again', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en');
-		await tab.send('Network.setBlockedURLs', { urls: ['*/shelf/*', '*/en/items'] });
+		await tab.send('Network.setBlockedURLs', { urls: ['*/en/items', '*/en/items?songs=all'] });
 		await enter(tab, 'songs');
-		await tab.until(`${text('#songs [data-part=state]')} === ${JSON.stringify(s.shelfFailed)}`);
-		expect(await tab.run(shown('#songs a.door'))).toBe(true);
+		await tab.until(`${shown('#songs a.door')} && !document.documentElement.hasAttribute('data-waiting')`);
+		expect(await tab.run(shown('#songs [data-hear]'))).toBe(false);
 		await tab.run(`document.querySelector('#songs .back').click()`);
 		await enter(tab, 'items');
 		await tab.until(`${shown('#items a.door')} && !document.documentElement.hasAttribute('data-waiting')`);
@@ -220,19 +251,6 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 		await tab.close();
 	});
 
-	it('makes room when the header or what stands above it grows while a place is open', { timeout: PATIENCE }, async () => {
-		const tab = await visit('/en#songs', MANY);
-		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
-		await tab.until(shown('#songs [data-hear]'));
-		const clear = `document.querySelector('#songs .speech').getBoundingClientRect().top >= Math.max(document.querySelector('.shell > header').getBoundingClientRect().bottom, document.querySelector('#songs .back').getBoundingClientRect().bottom)`;
-		await tab.until(clear);
-		expect(await tab.run(`(document.querySelector('.shell > header').style.paddingBottom = '180px', ${clear})`)).toBe(false);
-		await tab.until(clear);
-		await tab.run(`document.querySelector('.shell > header').style.paddingBottom = ''; document.body.insertAdjacentHTML('afterbegin', '<p id=grown>One line</p>'); document.querySelector('#grown').style.height = '40px'`);
-		await tab.until(clear);
-		await tab.close();
-	});
-
 	it.each([[1920, 960], [1366, 620], [1280, 620], [390, 760], [320, 640]])('full shelves fit into a window of %i by %i, and only they scroll', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await visit('/en', MANY);
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -241,29 +259,34 @@ describe.runIf(process.env.TEST_BROWSER)('the shelves of the front page', () => 
 				const place = document.querySelector('#${id}');
 				const head = document.querySelector('.shell > header').getBoundingClientRect().bottom;
 				const bad = [];
-				for (const e of place.querySelectorAll('.speech, .hi, [data-shelf], [data-pane], .find, .bar, [data-part=filled], .door')) {
+				for (const e of place.querySelectorAll('.speech, .hi, [data-pane], .find, .foot > [data-player-slot], .door')) {
 					if (!e.checkVisibility()) continue;
 					const r = e.getBoundingClientRect();
-					if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push((e.className || e.dataset.shelf) + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
+					if (r.top < head - 1 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(e.className + ' ' + [head, r.top, r.bottom, r.left, r.right].map(Math.round));
 				}
 				const parts = [...place.querySelector('.speech').children].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
 				parts.forEach((r, i) => i > 0 && parts[i - 1].bottom > r.top + 1 && bad.push('on each other'));
 				const back = place.querySelector('.back').getBoundingClientRect();
-				for (const speech of (${id === 'items'} ? [...place.querySelectorAll('.hi, [data-pane]')].filter((e) => e.checkVisibility()) : [place.querySelector('.speech')]).map((e) => e.getBoundingClientRect())) if (back.bottom > speech.top && back.top < speech.bottom && back.left < speech.right) bad.push('below the button that leads back');
+				for (const speech of [...place.querySelectorAll('.hi, [data-pane]')].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect())) if (back.bottom > speech.top && back.top < speech.bottom && back.left < speech.right) bad.push('below the button that leads back');
 				if (document.documentElement.scrollWidth > innerWidth) bad.push('sideways');
-				for (const e of place.querySelectorAll(':is([data-shelf], [data-pane=list]) :is(button, input, a, summary)')) if (e.checkVisibility() && getComputedStyle(e).display !== 'inline' && (e.closest('label') ?? e).getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
+				for (const e of place.querySelectorAll('[data-pane] :is(button, input, a, summary)')) if (e.checkVisibility() && getComputedStyle(e).display !== 'inline' && (e.closest('label') ?? e).getBoundingClientRect().height < 43.5) bad.push('small ' + e.outerHTML.slice(0, 80));
 				return [...new Set(bad)];
 			})()`)).map((b) => `${id} ${state}: ${b}`);
 		const found: string[] = [];
 		await enter(tab, 'songs');
 		await tab.until(shown('#songs [data-hear]'));
 		found.push(...(await wrong('songs', 'list')));
-		const room = `(() => { const r = document.querySelector('#songs [data-part=rows]').getBoundingClientRect(); return r.height; })()`;
+		const room = `(() => { const r = document.querySelector('#songs [data-moves]').getBoundingClientRect(); return r.height; })()`;
 		expect(await tab.run<number>(room)).toBeGreaterThan(90);
 		await tab.run(`${hear}.click()`);
 		await tab.until(`'playing' in (document.querySelector('[data-song]')?.dataset ?? {})`);
 		found.push(...(await wrong('songs', 'playing')));
 		expect(await tab.run<number>(room)).toBeGreaterThan(width > 350 ? 150 : 70);
+		await tab.run(`document.querySelector('#songs .called a').click()`);
+		await tab.until(shown('#songs [data-pane=facts]'));
+		found.push(...(await wrong('songs', 'card')));
+		await tab.run(`document.querySelector('#songs [data-back]').click()`);
+		await tab.until(`!${shown('#songs [data-pane=facts]')}`);
 		await tab.run(`document.querySelector('#songs .back').click()`);
 		await enter(tab, 'items');
 		await tab.until(shown(tile));

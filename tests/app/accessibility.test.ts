@@ -398,8 +398,8 @@ it('pages load no script but those for the island, for the records of the reader
 	const root = new URL('../../', import.meta.url);
 	for (const file of globSync('src/**/*.svelte', { cwd: root })) {
 		const text = read(file.replaceAll('\\', '/'));
-		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its shelves until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, and the people beside a person can be found by name.
-		const own = /(RecordScript|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPlayer|SongList|SongShelf|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
+		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its places until a place is opened. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, and the people beside a person can be found by name.
+		const own = /(RecordScript|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|ItemsPlace|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
 		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}

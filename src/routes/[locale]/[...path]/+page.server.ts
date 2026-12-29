@@ -93,8 +93,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const model = opened !== null ? await readModelFacts(assets, opened) : null;
 	/** Large on the page of an item. */
 	const pictures = opened !== null ? await readPictures(assets, [opened], 1024) : {};
-	const list = content.kind === 'search' ? content : beside;
-	const listPictures = list ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
+	const list = content.kind === 'search' || content.kind === 'songs' ? content : beside;
+	const listPictures = list?.kind === 'search' ? await readPictures(assets, list.results.map((r) => r.ref.id), 160) : {};
 	const shownItem = opened !== null && content.kind === 'entity' ? content : null;
 	const named = shownItem?.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) ?? [];
 	const path = content.kind === 'guide' ? content.path : null;
@@ -110,7 +110,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const hearable = opened !== null ? await readHearable(assets, opened) : null;
 	const figure = view.id === 'I04V' && (await hasFigure(assets));
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
-	const allHearable = content.kind === 'songs' ? await readAllHearable(assets) : [];
+	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
 	return { view, content, sections, themes, dialogues, person, people, model, pictures, beside, listPictures, small, faces, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
 };

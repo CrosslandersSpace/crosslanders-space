@@ -20,9 +20,9 @@ export const STILLS = {
 export const NEAR_STILLS = { wide: { plan: 'wide', across: 1.13, down: 1 }, high: { plan: 'high', across: 1.25, down: 1 } } as const satisfies Record<string, { plan: PlanId; across: number; down: number }>;
 /**
  * So far from the middle of the picture somebody stands, in parts of its width; more is further right. The panel of a
- * place lies at the other side of a wide window: the shelves at the left, and at the items also a card at the right.
+ * place lies at the other side of a wide window: the lists at the left, and at the items and the songs also a card at the right.
  */
-const ASIDE: Partial<Record<PlaceId, number>> = { items: 0.06, songs: 0.16, furniture: -0.12, fashion: -0.12 };
+const ASIDE: Partial<Record<PlaceId, number>> = { items: 0.06, songs: 0.06, furniture: -0.12, fashion: -0.12 };
 /** Of the height of the window from its upper edge: so much is the header, and the eyes are not above the second one. */
 const HEADER: Record<PlanId, readonly [header: number, eyes: number]> = { wide: [0.14, 0.24], high: [0.13, 0.19] };
 

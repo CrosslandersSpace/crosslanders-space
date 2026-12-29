@@ -378,7 +378,7 @@ function listen(): void {
 		{ capture: true }
 	);
 }
-/** The shelves of the front page bring this too. It works once. */
+/** The front page brings this too. It works once. */
 if (!('steps' in document.documentElement.dataset)) {
 	document.documentElement.dataset['steps'] = '';
 	listen();
