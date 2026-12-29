@@ -20,7 +20,7 @@ export const songsEn = {
 	partsTitle: 'Parts and instruments',
 	/** `{part}`: filled by the script. */
 	instrument: 'Instrument for: {part}',
-	getting: 'Loading the sounds ({size} MB)…',
+	getting: 'Loading the sounds…',
 	missing: 'The sounds could not be loaded.',
 	part: { melody: 'Melody', lead: 'Lead', harmony: 'Harmony', bass: 'Bass', rhythm: 'Rhythm', special: 'Special part' } satisfies Record<SongPart, string>,
 	about: 'The notes and the instruments are from the game. It is no recording of the game: the echo of places and the distance are missing, and so is what some instruments add by themselves. Nobody has compared it with the game yet.',
@@ -86,7 +86,7 @@ export const songsJa: SongMessages = {
 	volume: '音量',
 	partsTitle: 'パートと楽器',
 	instrument: '{part}の楽器',
-	getting: '音を読み込んでいます（{size} MB）…',
+	getting: '音を読み込んでいます…',
 	missing: '音を読み込めませんでした。',
 	part: { melody: 'メロディ', lead: 'リード', harmony: 'ハーモニー', bass: 'ベース', rhythm: 'リズム', special: '特別なパート' },
 	about: '楽譜と楽器の音はゲームのものです。ゲーム内の演奏の録音ではありません。場所による響きや距離、一部の楽器が自動で加える音は再現していません。ゲーム内の演奏との聴き比べはまだです。',
