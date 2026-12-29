@@ -62,7 +62,7 @@ describe.runIf(process.env.TEST_BROWSER)('what is drawn in 3D starts', () => {
 
 	it.each<[string, string, string, string | null, string | null]>([
 		['the outfits, by their address', '/en/items/studio?for=outfit', '[data-fashion]', null, null],
-		['the outfits, by the link on the page of the boards', '/en/items/studio', '[data-fashion]', 'main a[href$="?for=outfit"]', null],
+		['the outfits, by the link on the page of the boards', '/en/items/studio?for=boards', '[data-fashion]', 'main a[href$="?for=outfit"]', null],
 		['one piece of clothing', '/en/items/2', '[data-model]', null, GARMENT],
 		['one piece of furniture', '/en/items/2', '[data-model]', null, null],
 		['one piece of furniture, by a tile of the list', '/en/items', '[data-model]', `[data-pane='list'] .results > li > a[href^="/en/items/2"]`, null]
