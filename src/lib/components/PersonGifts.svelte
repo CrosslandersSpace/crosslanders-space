@@ -70,7 +70,8 @@
 		width: 1.6rem;
 		height: 1.6rem;
 	}
-	.bare > a {
+	/* Twice, because the rule for all tiles is as strong as once. */
+	.bare.bare > a {
 		display: grid;
 		box-sizing: border-box;
 		max-height: none;

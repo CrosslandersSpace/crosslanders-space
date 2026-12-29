@@ -288,6 +288,10 @@
 		display: grid;
 		place-items: center;
 	}
+	/* High enough for a finger. */
+	.quests li :global(a) {
+		padding-block: 0.3rem;
+	}
 	.quests small {
 		display: block;
 		font-size: 0.75rem;
