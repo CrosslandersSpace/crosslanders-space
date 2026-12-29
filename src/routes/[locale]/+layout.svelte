@@ -22,8 +22,8 @@
 	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
 	/** A page that is a screen of the game fills it too. */
 	const room = $derived(page.status === 200 && (page.data.beside || page.data.people || ['search', 'world', 'guide', 'questions'].includes(page.data.content?.kind)));
-	/** The home page and the search page have the whole form, but not when there is an error instead. */
-	const compact = $derived(page.status !== 200 || (!searching && page.route.id !== '/[locale]'));
+	/** The search page has the whole form, but not when there is an error instead. */
+	const compact = $derived(page.status !== 200 || !searching);
 	/** What was looked for is not typed again after an error. */
 	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>

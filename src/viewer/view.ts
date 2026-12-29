@@ -1,4 +1,4 @@
-import { START, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
+import { START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { tell } from '../client/told.ts';
 import { openStage } from './stage.ts';
@@ -70,10 +70,15 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const answer = await fetch(place.dataset.model!);
 			if (!answer.ok) throw new Error(String(answer.status));
 			shown = (await answer.json()) as Shown;
+			// Without a lamp of its own, but it glows or can take a dye that does.
+			if (darkButton && !darkButton.dataset.lamp && (shown.models.some((m) => m.glow) || Object.values(shown.dyes).some((d) => d.glow))) {
+				darkButton.dataset.lamp = 'glow';
+				darkButton.hidden = false;
+			}
 		}
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
-		const start = person ? START_PERSON : START;
+		const start = person ? START_PERSON : shown.held === 'ceiling' ? START_BELOW : START;
 		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {

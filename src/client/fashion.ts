@@ -193,6 +193,7 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 					...(coversOf(id) ? [] : [element('small', {}, f.flat)])
 				);
 				made.dataset.id = id;
+				made.toggleAttribute('data-glows', Boolean(wardrobe?.models[id]?.glow));
 				return element('li', {}, made);
 			}),
 			...(shown.length === 0 ? [element('li', {}, text ? f.nothing : f.empty)] : [])
@@ -225,16 +226,19 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 					return [
 						element(
 							'div',
-							{ className: 'colors', role: 'group', id: `colors-${at}`, ariaLabel: words },
+							{ className: 'colors', role: 'group', id: `colors-${at}`, ariaLabel: words, ...(ids.some((one) => wardrobe!.dyes[one]?.glow) && { ariaDescription: find(place, 'about-glow').textContent }) },
 							dye(null, f.asItComes, f.asItComes),
 							...ids.map((one) => {
-								const name = nameOf(one).textContent!;
+								const glows = wardrobe!.dyes[one]?.glow;
+								const name = glows ? `${nameOf(one).textContent} ✦` : nameOf(one).textContent!;
 								const strip = wardrobe!.dyes[one]?.path;
 								if (!strip) return dye(one, name, name);
 								const picture = element('img', { alt: '', loading: 'lazy', width: 44, height: 44 });
 								picture.addEventListener('load', () => paint(picture), { once: true });
 								picture.src = strip;
-								return dye(one, name, picture);
+								const made = dye(one, name, picture);
+								made.toggleAttribute('data-glows', Boolean(glows));
+								return made;
 							})
 						)
 					];
@@ -352,6 +356,7 @@ export function connectFashion(place: HTMLElement, shared: Boards | null) {
 		openViewer(place, { wardrobe, look: { ...view, things: inViewer() }, turning: !asked });
 	}
 	open.addEventListener('click', () => show(true));
+	place.addEventListener('model-look', () => (find(place, 'dark').hidden = find(place, 'stage').hidden));
 	place.addEventListener('model-look', () => {
 		if (!document.getElementById('part-figure')) drawParts();
 		const look = readLook(place.dataset.look!);

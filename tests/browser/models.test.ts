@@ -200,8 +200,7 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
-	it('has the two tones that were measured in the drawings of the game, and shadows', { timeout: PATIENCE }, async () => {
-		const colour = [77, 97, 145] as const;
+	it.each([[77, 97, 145], [102, 242, 109]] as const)('has the two tones that were measured in pictures of the game, and shadows, with the colour %i %i %i', { timeout: PATIENCE }, async (...colour) => {
 		const block = (least: Block['least'], most: Block['most']): Block => ({ least, most, material: 0, colour: 0 });
 		/** The colours that are drawn in more than some points of the picture. */
 		const drawn = async (blocks: Block[]) => {
@@ -222,8 +221,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 			expect(tab.complaints).toEqual([]);
 			await tab.close();
 			const like = (wanted: number[]) => Object.entries(many).reduce((sum, [c, points]) => sum + (c.split(',').every((v, i) => Math.abs(Number(v) - wanted[i]!) <= 2) ? points : 0), 0);
-			const sunny = colour.map((c) => lit(c / 255) * 255);
-			return { size, sunny: like(sunny), shady: like(sunny.map((c, i) => c * SHADE[i]!)) };
+			const [r, g, b] = colour.map((c) => c / 255) as [number, number, number];
+			const tone = (light?: typeof SHADE) => like(lit([r, g, b], light).map((c) => c * 255));
+			return { size, sunny: tone(), shady: tone(SHADE) };
 		};
 		// From the start its front and its top are in the sun, and its right side is not.
 		const cube = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5])]);

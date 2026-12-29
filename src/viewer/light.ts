@@ -2,29 +2,72 @@ import {
 	Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
+import type { Shining } from '../lib/models/outfit.ts';
 
 /**
  * The one light of the 3D view and of the pictures of the items. It needs only three.js, so a script without a page can
- * use it too. It follows what was measured in the game's own drawings:
- * - A face in the sun is about 1.5 times as bright (in sRGB) as its colour in the dye strip; white stays below full white.
- * - There are two tones with a clear edge between them. A face in the shade has 0.71, 0.77 and 0.83 of the red, green and
- *   blue that it has in the sun (three pairs of points, each within 0.04 of that).
+ * use it too. The tone is MEASURED on 19 colours of furniture in pictures of the running game's menus, on things whose dye
+ * is known; it is not read from the game's files, and where the 1.37 comes from is open. The menus' light is a little
+ * green and blue; that is left out, so greens and woods are a little warmer here:
+ * - The colour of the dye strip counts as light (linear). It is 1.82 times as bright, and every channel is 1.37 times as
+ *   far from the brightness of the colour, so what is dark in one channel gets darker there, down to nothing: the game
+ *   does that too, seen on six of the 19. Near white it bends.
+ * - No strong colour was measured whose brightest channel is above 207 of 255. There the 1.37 fades out until, from 235 on,
+ *   no channel is lost that the colour has. This is NOT measured. All 19 colours stay as they were.
+ * - There are two tones with a clear edge between them. The shade has 0.26, 0.30 and 0.36 of the light.
+ * - What a person wears adds 0.6 of its own colour to all light (1.6 in the sun). This is read from its shader, and the pictures agree.
+ * - A resident of the world takes 1.25 instead of 1.37, and none of the 0.6. This is FITTED to two pictures of two bears,
+ *   not read from the game: 14 colours, mean error 0.039 (0 to 1); 0.050 with 1.37, 0.077 with the tone before. One bear, in
+ *   shade, alone asks for 1.31; the other, too bright in its picture, for 1.10. Another resident in plain daylight, or the
+ *   second bear in shade, would test it.
  * - Lines go around things and along their edges, in a dark tone of their own colour.
  * Corners that see little of the sky are a little darker. This and the width of the lines are not measured.
  * The light turns with the camera, as if the thing stood on a turntable.
  */
-const LIT = 1.5;
-const KNEE = 0.7;
-export const SHADE = [0.71, 0.77, 0.83] as const;
+type Tone = { bright: number; strong: number; resident: number; knee: number; shade: readonly [number, number, number]; own: number; linear: boolean };
+const TONES = {
+	menus: { bright: 1.82, strong: 1.37, resident: 1.25, knee: 0.857, shade: [0.26, 0.3, 0.36], own: 0.6, linear: true },
+	/** The tone before: measured in the drawings that the game has of some things, which are flatter than the things. */
+	drawings: { bright: 1.5, strong: 1, resident: 1, knee: 0.7, shade: [0.71, 0.77, 0.83], own: 0, linear: false }
+} satisfies Record<string, Tone>;
+/** The one switch between them. */
+const TONE: Tone = TONES.menus;
+export const SHADE = TONE.shade;
+/** How far a colour is spread from its brightness: that of a thing, and that of a resident. The only place for both. */
+export const STRONG = { thing: TONE.strong, resident: TONE.resident } as const;
+/** What a thing that a person wears has of its colour without any light. */
+export const OWN = TONE.own;
+/** The part of its colour with which a thing glows at night. */
+const ALWAYS = 0.6;
+/** How much each channel counts for the brightness of a colour. */
+const PARTS = [0.2126, 0.7152, 0.0722] as const;
 /** Where the sun stands, seen from the camera when it looks straight ahead: to the left, up, towards the eye. */
 export const SUN = new Vector3(-0.65, 0.75, 0.45).normalize();
 /** The radius of the sun: how soft the edge of its shadows is. */
 const WIDE = 0.035;
 
-/** One channel of a colour in sRGB, 0 to 1, as it looks in the sun. */
-export function lit(channel: number): number {
-	const c = channel * LIT;
-	return c < KNEE ? c : 1 - (1 - KNEE) * Math.exp((KNEE - c) / (1 - KNEE));
+type Three = readonly [number, number, number];
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const coded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+const bent = (c: number) => (c < TONE.knee ? c : 1 - (1 - TONE.knee) * Math.exp((TONE.knee - c) / (1 - TONE.knee)));
+/** Where the measured strong colours end, and from where on nothing of `strong` may take a channel away. */
+const MEASURED = { until: linear(207 / 255), none: linear(235 / 255), weak: 0.5 } as const;
+/** How far a (linear) colour is spread: `strong` as far as it was measured. The same as `held` below. */
+export function held(colour: Three, strong: number): number {
+	const grey = colour.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
+	const weak = 1 - Math.min(...colour) / Math.max(grey, 1e-6);
+	if (weak <= MEASURED.weak) return strong;
+	const least = (strong * MEASURED.weak + ((1 - strong * MEASURED.weak) * (weak - MEASURED.weak)) / (1 - MEASURED.weak)) / weak;
+	const past = Math.min(Math.max((Math.max(...colour) - MEASURED.until) / (MEASURED.none - MEASURED.until), 0), 1);
+	return strong + (least - strong) * past;
+}
+/** A colour in sRGB, 0 to 1, as it is shown in the sun, or in so much `light`. The same as `toned` below. */
+export function lit(colour: Three, light: Three = [1, 1, 1], strong: number = STRONG.thing): Three {
+	if (!TONE.linear) return colour.map((c, i) => bent(c * TONE.bright) * light[i]!) as unknown as Three;
+	const seen = colour.map((c, i) => linear(c) * light[i]! * TONE.bright);
+	const grey = seen.reduce((sum, c, i) => sum + c * PARTS[i]!, 0);
+	const spread = held(colour.map(linear) as unknown as Three, strong);
+	return seen.map((c) => bent(coded(Math.max(grey + spread * (c - grey), 0)))) as unknown as Three;
 }
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -46,6 +89,8 @@ function directions(sun: number, sky: number): { from: Vector3; isSun: boolean }
 
 const n = (value: number) => value.toFixed(6);
 const vec = (c: readonly number[]) => `vec3(${c.map(n).join(', ')})`;
+/** So many lamps shine at the same time. */
+export const LAMPS = 6;
 const HEAD = `
 uniform int phase;
 uniform mat4 toBeam;
@@ -61,17 +106,26 @@ uniform vec3 sunFrom;
 uniform vec3 upwards;
 uniform float night;
 uniform float lampOn;
-uniform vec3 lampAt;
-uniform vec3 lampColour;
-uniform float lampRadius;
-uniform float lampExponent;
+uniform vec3 lampAt[${LAMPS}];
+uniform vec3 lampColour[${LAMPS}];
+uniform float lampRadius[${LAMPS}];
+uniform float lampExponent[${LAMPS}];
 uniform vec3 glows[4];
-/** How much of the light of the lamp comes to this point. */
-float lampHere(vec3 facing) {
-	vec3 to = lampAt + vViewPosition;
-	float part = dot(to, to) / (lampRadius * lampRadius);
-	if (lampOn == 0.0 || part >= 1.0) return 0.0;
-	return lampOn * pow(1.0 - part, lampExponent) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+uniform int shineSlots;
+uniform float shineTimes;
+uniform bool shineInPattern;
+uniform float own;
+uniform float strongHere;
+/** The light of the lamps that comes to this point. */
+vec3 lampsHere(vec3 facing) {
+	vec3 all = vec3(0.0);
+	for (int i = 0; i < ${LAMPS}; i++) {
+		vec3 to = lampAt[i] + vViewPosition;
+		float part = dot(to, to) / (lampRadius[i] * lampRadius[i]);
+		if (lampOn == 0.0 || part >= 1.0) continue;
+		all += lampColour[i] * lampOn * pow(1.0 - part, lampExponent[i]) * mix(0.25, 1.0, smoothstep(0.0, 0.12, dot(facing, normalize(to))));
+	}
+	return all;
 }
 /** x: how much of the sun is seen, y: how much of the sky. */
 vec2 lightAt() {
@@ -80,15 +134,31 @@ vec2 lightAt() {
 	if (here.a < 0.5) for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) here += texture2D(lightHere, (gl_FragCoord.xy + vec2(x, y)) / lightSize);
 	return here.a < 0.5 ? vec2(1.0) : vec2(here.r / here.a, here.b > 0.0 ? here.g / here.b : 1.0);
 }
-vec3 inSun(vec3 colour) {
-	vec3 c = sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(LIT)};
-	vec3 soft = 1.0 - ${n(1 - KNEE)} * exp((${n(KNEE)} - max(c, ${n(KNEE)})) / ${n(1 - KNEE)});
-	return mix(soft, c, vec3(lessThan(c, vec3(${n(KNEE)}))));
+vec3 bent(vec3 c) {
+	vec3 soft = 1.0 - ${n(1 - TONE.knee)} * exp((${n(TONE.knee)} - max(c, ${n(TONE.knee)})) / ${n(1 - TONE.knee)});
+	return mix(soft, c, vec3(lessThan(c, vec3(${n(TONE.knee)}))));
 }
+/** How far a (linear) colour is spread. */
+float held(vec3 colour, float strong) {
+	float weak = 1.0 - min(min(colour.r, colour.g), colour.b) / max(dot(colour, ${vec(PARTS)}), 0.000001);
+	if (weak <= ${n(MEASURED.weak)}) return strong;
+	float least = mix(strong * ${n(MEASURED.weak)}, 1.0, (weak - ${n(MEASURED.weak)}) / ${n(1 - MEASURED.weak)}) / weak;
+	return mix(strong, least, clamp((max(max(colour.r, colour.g), colour.b) - ${n(MEASURED.until)}) / ${n(MEASURED.none - MEASURED.until)}, 0.0, 1.0));
+}
+/** What is shown of a (linear) colour in this light, in sRGB. */
+vec3 toned(vec3 colour, vec3 light, float strong) {
+	${
+		TONE.linear
+			? `vec3 seen = colour * light * ${n(TONE.bright)};
+	return bent(sRGBTransferOETF(vec4(max(mix(vec3(dot(seen, ${vec(PARTS)})), seen, held(colour, strong)), 0.0), 1.0)).rgb);`
+			: `return bent(sRGBTransferOETF(vec4(colour, 1.0)).rgb * ${n(TONE.bright)}) * light;`
+	}
+}
+vec3 toned(vec3 colour, vec3 light) { return toned(colour, light, strongHere); }
 `;
 const BODY = `
 if (phase == 0) { gl_FragColor = vec4(normal, vViewPosition.z); return; }
-if (phase == 4) { gl_FragColor = vec4(inSun(diffuseColor.rgb), 1.0); return; }
+if (phase == 4) { gl_FragColor = vec4(toned(diffuseColor.rgb, vec3(1.0 + own)), 1.0); return; }
 if (phase == 1) { gl_FragColor = vec4(0.0); return; }
 if (phase == 2) {
 	vec3 at = (toBeam * vec4(normal * beamLift - vViewPosition, 1.0)).xyz * 0.5 + 0.5;
@@ -102,7 +172,7 @@ vec2 light = lightAt();
 float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal, sunFrom));
 #ifdef IS_GROUND
 	if (night > 0.0) {
-		vec3 pool = lampColour * lampHere(normal);
+		vec3 pool = lampsHere(normal);
 		float most = max(max(pool.r, pool.g), pool.b);
 		gl_FragColor = vec4(sRGBTransferEOTF(vec4(min(pool / max(most, 0.001), vec3(1.0)) * vec3(0.48, 0.42, 0.39), 1.0)).rgb, min(most, 1.0) * 0.8);
 	} else {
@@ -110,31 +180,39 @@ float sunny = smoothstep(0.35, 0.65, light.x) * smoothstep(0.0, 0.05, dot(normal
 	gl_FragColor = vec4(sRGBTransferEOTF(vec4(0.13, 0.13, 0.21, 1.0)).rgb, dark);
 	}
 #else
-	vec3 shown = inSun(diffuseColor.rgb);
+	vec3 here = mix(${vec(SHADE)}, vec3(1.0), sunny) * mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
 	if (metalnessFactor > 0.0) {
 		// Broad bands, as metal is drawn: bright towards the sun and the sky above, dark below.
 		vec3 to = reflect(-normalize(vViewPosition), normal);
 		float high = dot(to, upwards);
 		float bright = 0.62 + 0.3 * smoothstep(-0.05, 0.05, high) + 0.45 * smoothstep(0.86, 0.9, dot(to, sunFrom));
-		shown = mix(shown, min(shown * bright, vec3(1.0)), metalnessFactor);
+		here *= mix(1.0, bright, metalnessFactor);
 	}
-	shown *= mix(${vec(SHADE)}, vec3(1.0), sunny);
-	shown *= mix(vec3(0.66, 0.68, 0.76), vec3(1.0), smoothstep(0.1, 0.85, light.y));
+	vec3 shown = toned(diffuseColor.rgb, here + own);
 	if (night > 0.0) {
-		vec3 near = min(lampColour * lampHere(normal), vec3(1.0));
-		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + inSun(diffuseColor.rgb) * near;
+		vec3 near = min(lampsHere(normal), vec3(1.0));
+		shown = shown * vec3(0.2, 0.23, 0.36) * (1.0 - near) + toned(diffuseColor.rgb, vec3(1.0)) * near;
 		#ifdef USE_MAP
 			float column = floor(vMapUv.x * float(textureSize(map, 0).x));
 			for (int i = 0; i < 4; i++) if (glows[i].x == column) {
-				vec3 bright = diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn);
-				float most = max(max(bright.r, bright.g), bright.b);
-				// What is brighter than white goes a little towards it and keeps its colour.
-				bright = mix(bright / max(most, 1.0), vec3(1.0), 0.35 * smoothstep(1.0, 12.0, most));
-				shown = max(shown, sRGBTransferOETF(vec4(bright, 1.0)).rgb);
+				shown = max(shown, toned(diffuseColor.rgb * mix(glows[i].z, glows[i].y, lampOn), vec3(${n(ALWAYS)})));
 			}
 		#endif
 	}
-	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, diffuseColor.a);
+	float alpha = diffuseColor.a;
+	#ifdef USE_MAP
+		if (shineSlots != 0 || shineInPattern) {
+			float times = 1.0;
+			if (shineInPattern) {
+				times += (shineTimes - 1.0) * clamp((1.0 - alpha) * 255.0 / 127.0, 0.0, 1.0);
+				alpha = 1.0;
+			} else if (((shineSlots >> int(vMapUv.x * float(textureSize(map, 0).x))) & 1) == 1) times = shineTimes;
+			// The game makes all light but that of the sun so many times as strong: by day that of the shade. The one lamp
+			// that was measured keeps more of its weakest channel than other things do.
+			if (times > 1.0) shown = max(shown, toned(diffuseColor.rgb * times, night > 0.0 ? vec3(${n(ALWAYS)}) : ${vec(SHADE)}, 1.0));
+		}
+	#endif
+	gl_FragColor = vec4(sRGBTransferEOTF(vec4(shown, 1.0)).rgb, alpha);
 #endif
 `;
 /**
@@ -187,14 +265,15 @@ export const MOVING: Quality = { sun: 3, sky: 0, map: 1024, line: 1.6 };
 export const RESTING: Quality = { sun: 8, sky: 88, map: 1024, line: 1.6 };
 export const PICTURE: Quality = { sun: 16, sky: 240, map: 2048, line: 1.6 };
 
-/** What is there instead of the sun. `on`: how much of the lamp, 0 to 1. `at`: in the scene. */
-export type Night = { on: number; lamp: { at: Vector3; colour: Color; radius: number; exponent: number } | null };
+/** What is there instead of the sun. `on`: how much of the lamps, 0 to 1. `at`: in the scene. Those after the first `LAMPS` are left out. */
+export type Night = { on: number; lamps: { at: Vector3; colour: Color; radius: number; exponent: number }[] };
 /** A column of the strip of a material that is so many times as bright, on and off. */
 export type Glow = { slot: number; on: number; off: number };
 
-/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. */
-export function openLight(renderer: WebGLRenderer, scene: Scene) {
+/** Draws `scene` in this light. No other light may be in it, and only materials of the kind `MeshStandardMaterial`. `who`: what the scene shows. */
+export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof typeof STRONG = 'thing') {
 	const uniforms = {
+		strongHere: { value: STRONG[who] },
 		phase: { value: 0 },
 		toBeam: { value: new Matrix4() },
 		beamFrom: { value: new Vector3() },
@@ -209,19 +288,24 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		upwards: { value: new Vector3() },
 		night: { value: 0 },
 		lampOn: { value: 0 },
-		lampAt: { value: new Vector3() },
-		lampColour: { value: new Color() },
-		lampRadius: { value: 1 },
-		lampExponent: { value: 1 }
+		lampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
+		lampColour: { value: Array.from({ length: LAMPS }, () => new Color()) },
+		lampRadius: { value: Array.from({ length: LAMPS }, () => 1) },
+		lampExponent: { value: Array.from({ length: LAMPS }, () => 1) }
 	};
 	const glows = new WeakMap<Material, { value: Vector3[] }>();
 	const glowOf = (material: Material) => {
 		if (!glows.has(material)) glows.set(material, { value: Array.from({ length: 4 }, () => new Vector3(-1, 0, 0)) });
 		return glows.get(material)!;
 	};
+	const shines = new WeakMap<Material, { shineSlots: { value: number }; shineTimes: { value: number }; shineInPattern: { value: boolean }; own: { value: number } }>();
+	const shineOf = (material: Material) => {
+		if (!shines.has(material)) shines.set(material, { shineSlots: { value: 0 }, shineTimes: { value: 1 }, shineInPattern: { value: false }, own: { value: 0 } });
+		return shines.get(material)!;
+	};
 	let night: Night | null = null;
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
-		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) });
+		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material));
 		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
@@ -263,6 +347,8 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		scene.traverseVisible((mesh) => {
 			if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
 			const { material } = mesh;
+			// Only what a person wears is bent by a body, and a resident, who has no light of their own.
+			shineOf(material).own.value = mesh.geometry.hasAttribute('skinIndex') && who === 'thing' ? OWN : 0;
 			if (!ready.has(material)) {
 				ready.add(material);
 				material.onBeforeCompile = (shader) => patch(shader, material);
@@ -293,12 +379,13 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		uniforms.upwards.value.copy(inView(new Vector3(0, 1, 0)));
 		uniforms.night.value = night ? 1 : 0;
 		uniforms.lampOn.value = night?.on ?? 0;
-		uniforms.lampColour.value.set(0);
-		if (night?.lamp) {
-			uniforms.lampAt.value.copy(night.lamp.at).applyMatrix4(camera.matrixWorldInverse);
-			uniforms.lampColour.value.copy(night.lamp.colour);
-			uniforms.lampRadius.value = night.lamp.radius;
-			uniforms.lampExponent.value = night.lamp.exponent;
+		for (let i = 0; i < LAMPS; i++) {
+			const lamp = night?.lamps[i];
+			uniforms.lampColour.value[i]!.copy(lamp?.colour ?? new Color(0));
+			if (!lamp) continue;
+			uniforms.lampAt.value[i]!.copy(lamp.at).applyMatrix4(camera.matrixWorldInverse);
+			uniforms.lampRadius.value[i] = lamp.radius;
+			uniforms.lampExponent.value[i] = lamp.exponent;
 		}
 		const into = (where: WebGLRenderTarget, phase: number, from: PerspectiveCamera | OrthographicCamera, fresh: boolean) => {
 			uniforms.phase.value = phase;
@@ -380,6 +467,13 @@ export function openLight(renderer: WebGLRenderer, scene: Scene) {
 		},
 		glow(material: Material, faces: Glow[]): void {
 			for (const [i, at] of glowOf(material).value.entries()) at.set(faces[i]?.slot ?? -1, faces[i]?.on ?? 0, faces[i]?.off ?? 0);
+		},
+		/** What glows by itself, by day too. null: nothing. */
+		shine(material: Material, to: Shining | null): void {
+			const { shineSlots, shineTimes, shineInPattern } = shineOf(material);
+			shineInPattern.value = !!to?.isPattern;
+			shineSlots.value = !to || to.isPattern ? 0 : to.glow.slots.reduce((bits, slot) => bits | (1 << slot), 0);
+			shineTimes.value = to?.glow.times ?? 1;
 		},
 		/** All of it at once. */
 		draw(...how: Parameters<typeof steps>): void {

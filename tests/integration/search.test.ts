@@ -313,7 +313,7 @@ describe('the search in the store', () => {
 		expect(dyed.total).toBeGreaterThan(0);
 		expect(dyed.total).toBeLessThan(all.total);
 		for (const locale of LOCALES)
-			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }] satisfies Partial<NameQuery>[])
+			for (const conditions of [...USES.map((use) => ({ use })), ...ITEM_KINDS.map((kind) => ({ kind })), { kind: 'clothes', use: 'quest', order: 'name' }, { use: 'craft', method: 'buy', order: 'name' }, { dyed: true }, { order: 'name' }, { dyed: true, order: 'name', side: 'wall' }, { order: 'name', categories: [categories[0]!.key], method: 'buy' }, { order: 'name', offset: 7, limit: 9 }, { order: 'kind' }, { order: 'kind', offset: 7, limit: 9 }, { order: 'kind', kind: 'clothes' }] satisfies Partial<NameQuery>[])
 				await same({ ...ALL, types: ['item'], text, locale, ...conditions });
 	}, 120_000);
 
@@ -331,6 +331,7 @@ describe('the search in the store', () => {
 		const { same } = await compared();
 		// By name too, although no page asks for it.
 		await same({ ...ALL, order: 'name', limit: 500 });
+		await same({ ...ALL, order: 'kind', limit: 500 });
 		for (const method of ACQUISITION_METHODS) await same({ ...ALL, method, text: 'l' });
 		for (const types of [['quest'], ['recipe'], ['character', 'recipe'], []] as const)
 			for (const text of ['', 'l', 'ランプ']) for (const locale of LOCALES) await same({ ...ALL, types, text, locale });

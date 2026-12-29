@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { PlaceId } from '../waystation/places.ts';
+	import type { HostedId } from '../waystation/places.ts';
 
-	let { id }: { id: PlaceId } = $props();
-	const SHAPES: Record<PlaceId, string> = {
+	let { id }: { id: HostedId } = $props();
+	const SHAPES: Record<HostedId, string> = {
 		world: 'M3 4h13v9H9l-4 3.5V13H3zm15 4h3v9h-2v3l-3.6-3H10v-2h8z',
 		start: 'M11 3h2v2h6l2.5 2.5L19 10h-6v2h-2v-2H5V5h6zM11 14h2v7h-2z',
 		items: 'M4 4c3 0 5.5.6 7 2v14c-1.5-1.2-4-1.8-7-1.8zm16 0c-3 0-5.5.6-7 2v14c1.500-1.200 4-1.800 7-1.800z',

@@ -1,4 +1,4 @@
-import type { DyePlace } from '../contracts/assets.ts';
+import type { DyePlace, Shine } from '../contracts/assets.ts';
 import type { Dyed, Look, Model, ModelFile, Person } from './scene.ts';
 
 /** Without one of these a person has a hole. */
@@ -31,8 +31,10 @@ export function wear(covers: (string[] | null)[]): (number | null)[] {
 }
 
 export type Colouring = { path: string; pattern: boolean };
-/** The files that a look needs, each with the pictures of colours for its materials. null: its own. */
-export function filesOf({ things }: Look, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, person: Person | null): { file: ModelFile; colours: Map<number, Colouring | null> }[] {
+/** `isPattern`: the alpha of the picture says where, not the columns. */
+export type Shining = { glow: Shine; isPattern: boolean };
+/** The files that a look needs, each with the pictures of colours for its materials, null for its own, and what of them glows. */
+export function filesOf({ things }: Look, find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }, person: Person | null): { file: ModelFile; colours: Map<number, Colouring | null>; shining: Map<number, Shining> }[] {
 	const chosen = things.map(({ id, model, dyes }) => ({ shown: find(id), model: find(id).models[model]!, dyes }));
 	const models = filled(
 		chosen.map((c) => c.model),
@@ -50,6 +52,17 @@ export function filesOf({ things }: Look, find: (id: string) => { models: Model[
 			colours: new Map<number, Colouring | null>([
 				...file.places.map(({ place, material }) => [material, dyeAt(place) ? { path: dyeAt(place)!.path, pattern: false } : null] as const),
 				...file.pattern.map((material) => [material, pattern ? { path: pattern, pattern: true } : null] as const)
+			]),
+			shining: new Map<number, Shining>([
+				...file.places.flatMap(({ place, material }) => {
+					const dye = dyeAt(place);
+					const glow = dye ? dye.glow : file.glow;
+					return glow ? [[material, { glow, isPattern: false }] as const] : [];
+				}),
+				...file.pattern.flatMap((material) => {
+					const dye = dyeAt('item');
+					return dye?.pattern && dye.glow ? [[material, { glow: dye.glow, isPattern: true }] as const] : [];
+				})
 			])
 		};
 	});
