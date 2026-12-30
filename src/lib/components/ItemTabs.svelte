@@ -43,6 +43,7 @@
 	import SongFine from './SongFine.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ViaLink from './ViaLink.svelte';
 
 	/**
 	 * All that the site has about an item, in four tabs: how to get it, what it is for, how to place or wear it, and the details.
@@ -234,7 +235,7 @@
 			{#each rows as { row: a, count, twins, marks }, i (i)}
 				<li>
 					{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
-					{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{:else if a.anyShop && !noShop}<span class="open">{m.item.shopOpen}</span>{/if}{/each}
+					{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<ViaLink via={a.via} level={a.level} {page} />{:else if a.anyShop && !noShop}<span class="open">{m.item.shopOpen}</span>{/if}{/each}
 					{#if a.level !== null}{m.level} {a.level}{/if}
 					{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
 					{@render sameNamed(twins)}
