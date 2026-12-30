@@ -148,12 +148,12 @@ describe('the approval', () => {
 		const { data, body } = await openPage(`/${locale}/guide/start?ask=friendship`);
 		const { articles } = data.content as { articles: { translation: string; lang: string }[] };
 		expect(articles[0]).toMatchObject({ translation: state, lang });
-		const said = messagesFor(locale).articles.translation[state](lang === 'ja' ? '日本語' : 'English');
+		const said = messagesFor(locale).messages.articles.translation[state](lang === 'ja' ? '日本語' : 'English');
 		expect(textOf(body)).toContain(said);
 	});
 	it('falls back to the original where no translation is approved', async () => {
 		const { body } = await village([change((a) => (a.words = a.words.slice(0, 1)))], 'de');
-		expect(textOf(body)).toContain(messagesFor('de').articles.translation.missing('日本語'));
+		expect(textOf(body)).toContain(messagesFor('de').messages.articles.translation.missing('日本語'));
 		expect(textOf(body)).toContain('これは記事の見本です。');
 	});
 });
