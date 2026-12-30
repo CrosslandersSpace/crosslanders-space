@@ -293,6 +293,36 @@ describe('ways that a player can use', () => {
 		const alone = await card('900', only(sources));
 		expect(elements(alone, 'dd').map(flat)).toEqual([m.screen.whereOpen]);
 	});
+	it('say of what one makes that how one learns it is open, and not that nobody knows how to get it', async () => {
+		const made = way({ method: 'craft', viaKind: 'not_given', costs: [cost('1', 25)] });
+		const open = way({ method: 'reward_table', viaKind: 'reward_table', via: { state: 'unresolved' }, costs: null });
+		const get = async (more: Partial<WebItem>, ...ways: Acquisition[]) => {
+			const { body } = await openPage('/en/items/900', only({ openedBy: [], moreSources: [], ...more }, ...ways));
+			const part = elements(body, 'section').find((s) => s.attributes['data-tab-body'] === 'get');
+			return { part: part ? flat(part) : '', top: flat(elements(pane(body, 'facts')!, 'dl')[0]!), ids: elements(body).flatMap((e) => (e.attributes.id === 'get-craft' ? [e.name] : [])) };
+		};
+		const alone = await get({}, made);
+		expect(alone.part).toContain(m.screen.madeOpen);
+		expect(alone.ids).toHaveLength(1);
+		const both = await get({}, made, open);
+		expect(both.part).toContain(m.screen.madeOpen);
+		expect(both.part).not.toContain(m.screen.whereOpen);
+		expect(both.part.indexOf(m.screen.onlyKind(m.method.reward_table))).toBeGreaterThan(both.part.indexOf(m.screen.madeOpen));
+		for (const { top } of [alone, both]) expect(top).not.toContain(m.screen.whereOpen);
+		// Said of nothing that has a recipe, that something opens, or that is sold as well.
+		const recipe = { ...made, viaKind: 'recipe', via: { state: 'resolved', ref: { type: 'recipe', id: '6' } } } as Acquisition;
+		for (const other of [await get({}, recipe), await get({}, made, way({ via: to('character', '3'), costs: [cost('1', 5)] })), await get({ openedBy: undefined }, open)]) expect(other.part).not.toContain(m.screen.madeOpen);
+	});
+	it('leave what a thing belongs to to its tags, which say it once', async () => {
+		const TIER = 903;
+		const reader = changed((copy) => {
+			copy.labels.push({ label: TIER, locale: 'en', text: 'Invented step 1' });
+			copy.entities.push({ ...(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem), id: '900', acquisition: [], uses: [], systems: undefined, classification: [{ kind: 'tier', label: { state: 'resolved', label: TIER } }] } as WebItem);
+		});
+		const facts = pane((await openPage('/en/items/900', reader)).body, 'facts')!;
+		const above = flat(facts).split(m.screen.tabs.about)[0]!;
+		expect(above.split('Invented step 1')).toHaveLength(2);
+	});
 	it('stand from few to many where they differ only in how much of one thing they take', () => {
 		const takes = (id: string, n: number) => way({ method: 'craft', viaKind: 'not_given', costs: [cost(id, n)] });
 		const [a, b, c, other, open] = [takes('1', 150), takes('1', 400), takes('1', 50), takes('2', 7), way({})];

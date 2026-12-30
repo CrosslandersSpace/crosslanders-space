@@ -217,6 +217,7 @@ export const pl = {
 		takers: 'Co można tym farbować',
 		seeAll: (n) => `Zobacz wszystkie (${n})`,
 		whereOpen: 'Nie wiadomo jeszcze, gdzie to zdobyć.',
+		madeOpen: 'Robi się to samemu. Nie wiadomo jeszcze, jak się tego nauczyć.',
 		gathering: {
 			fish: 'Złów wędką, na przykład na molo rybackim',
 			catch: 'Złap, rzucając dzwonek',

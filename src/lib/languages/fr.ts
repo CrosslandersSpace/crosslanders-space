@@ -212,6 +212,7 @@ export const fr = {
 		takers: 'Ce que cela peut teindre',
 		seeAll: (n) => `Voir les ${n}`,
 		whereOpen: 'On ne sait pas encore où l’obtenir.',
+		madeOpen: 'Cela se fabrique. On ne sait pas encore comment on apprend à le faire.',
 		gathering: {
 			fish: 'À pêcher avec la canne à pêche, par exemple au quai de pêche',
 			catch: 'À attraper en lançant une clochette',
