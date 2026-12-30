@@ -2,6 +2,7 @@ import type { Locale } from '../contracts/locales.ts';
 import type { EntityRef, WebEntity, WebProjection } from '../contracts/web.ts';
 import { cutDetail, entityKey } from '../server/read-model/lists.ts';
 import { createMemorySource, entityFactsOf, relationsIn } from '../server/read-model/memory.ts';
+import { ITEM_GROUPS, itemFile, textGroup } from './names.ts';
 import type { CollectionOutline, EntityFacts, ItemDetail, PageSource, ProgressionOutline, Window } from '../server/read-model/source.ts';
 
 /**
@@ -9,9 +10,6 @@ import type { CollectionOutline, EntityFacts, ItemDetail, PageSource, Progressio
  * release for each took longer than everything else. What is asked for beyond this is answered by the whole release.
  */
 
-/** So many that one is small. */
-export const ITEM_GROUPS = 64;
-export const itemFile = (id: string) => `items-${Number(id) % ITEM_GROUPS}` as const;
 /** All that a page can say of each item, with its lists in full. */
 export type ItemsFile = { id: string; detail: ItemDetail }[];
 /** Of what is not in the file of the search. `held`: its own name is not for readers. */
@@ -33,13 +31,6 @@ export const aroundOf = (entities: WebEntity[], isKnown: (key: string) => boolea
 	collections: entities.flatMap((e) => (e.type === 'collection' ? [{ id: e.id, kind: e.kind, categories: e.categories, groups: e.groups }] : []))
 });
 
-/** Those of which a page shows one at a time, and most of what is written is about them. */
-const WRITTEN_APART: readonly string[] = ['item', 'quest'] satisfies EntityRef['type'][];
-/** So many that one is small. */
-export const TEXT_GROUPS = 8;
-/** What is written of a thing beside its name. null: it is with all that is written of the others. */
-export const textGroup = ({ type, id }: EntityRef): number | null => (WRITTEN_APART.includes(type) ? Number(id) % TEXT_GROUPS : null);
-export const ownFile = (locale: Locale, group: number) => `own-${locale}-${group}` as const;
 type Written = Pick<WebProjection, 'texts' | 'templates' | 'labels' | 'kinds'>;
 
 export type ItemParts = {

@@ -2,8 +2,8 @@ import { languageOf } from '../browser-language.ts';
 import { isLocale } from '../contracts/locales.ts';
 import { readCompared } from '../compare-address.ts';
 import type { FileName } from './files.ts';
-import { questFile, type GuideFile } from './guide.ts';
-import { itemFile, ownFile, textGroup } from './items.ts';
+import type { GuideFile } from './guide.ts';
+import { itemFile, ownFile, questFile, textGroup, wordsFile } from './names.ts';
 
 type Ahead = readonly ('around' | GuideFile)[];
 /** The lists of the guide, and the page of one of their things. The quests are cut by their number. */
@@ -30,6 +30,11 @@ const ONLY_NAMES = ['quests', 'people'];
  * readers come for or do next, so what it needs comes with every page. It is small.
  */
 export function filesFor(address: URL, languages: readonly string[]): FileName[] {
+	const first = address.pathname.split('/')[1];
+	const words = wordsFile(isLocale(first) ? first : languageOf(languages));
+	return [...(words ? [words] : []), ...dataFor(address, languages)];
+}
+function dataFor(address: URL, languages: readonly string[]): FileName[] {
 	const [, first, ...path] = address.pathname.split('/');
 	// Without a language `/` leads to the one of the browser.
 	const locale = isLocale(first) ? first : languageOf(languages);
@@ -39,7 +44,9 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	const ownOf = (type: 'item' | 'quest', id: string) => ownFile(locale, textGroup({ type, id })!);
 	const compared = readCompared(address.searchParams);
 	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list, ...(compared.length > 0 ? ['around' as const, ...new Set(compared.map(itemFile)), `said-${locale}` as const, ...new Set(compared.map((id) => ownOf('item', id)))] : [])];
-	if (['search', ''].includes(path.join('/'))) return search;
+	// The home shows no name of a thing. What a search needs comes when it is there.
+	if (path.join('/') === '') return ['release', 'assets-place'];
+	if (path.join('/') === 'search') return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
 	if (path[0] === 'items' && /^\d+$/.test(path[1] ?? '')) return [...search, ...list, 'assets-models', 'assets-songs', 'around', itemFile(path[1]!), `said-${locale}`, ownOf('item', path[1]!)];
 	const [section, place = '', id] = path;

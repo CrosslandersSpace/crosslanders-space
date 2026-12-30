@@ -2,7 +2,7 @@
 	import { iconOf } from '../item-icon.ts';
 	import type { Word } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
-	import { apart, groupsOf } from '../result-groups.ts';
+	import { apart, groupsOf, picturedFirst } from '../result-groups.ts';
 	import { categoryWords } from '../same-name.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ResultPage, SearchResult } from '../server/read-model/search-results.ts';
@@ -12,7 +12,7 @@
 	import TypeSign from './TypeSign.svelte';
 
 	/** What the search of the whole site has found: a picture or a sign, the name, and of things with one name what tells them apart. */
-	let { content, pictures, faces, page }: { content: ResultPage; /** Of the items. */ pictures: Record<string, Picture>; /** Of the people. */ faces: Record<string, Picture>; page: PageContext } = $props();
+	let { content, answered = false, pictures, faces, page }: { content: ResultPage; /** What the word means stands above them. */ answered?: boolean; /** Of the items. */ pictures: Record<string, Picture>; /** Of the people. */ faces: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const nameOf = ({ ref }: SearchResult) => page.wordOf(ref)?.text;
 	/** What can tell one from another: words of the game, or our own. */
@@ -23,7 +23,7 @@
 	const plain = (r: SearchResult) => factsOf(r).map((words) => words.map((w) => ('text' in w ? w.text : '')));
 	const twinsOf = (r: SearchResult, all: SearchResult[]) => apart(plain(r), all.filter((o) => o !== r && o.twin && nameOf(o) === nameOf(r)).map(plain)).map(([i, words]) => words.map((j) => factsOf(r)[i]![j]!));
 	const pictureOf = ({ ref }: SearchResult) => (ref.type === 'item' ? pictures[ref.id] : ref.type === 'character' ? faces[ref.id] : undefined);
-	const groups = $derived(groupsOf(content).map(({ group, all }) => ({ group, all: all.map((r) => ({ r, picture: pictureOf(r), facts: r.twin ? twinsOf(r, all) : [] })) })));
+	const groups = $derived(picturedFirst(groupsOf(content), (r) => pictureOf(r) !== undefined, answered).map(({ group, all }) => ({ group, all: all.map((r) => ({ r, picture: pictureOf(r), facts: r.twin ? twinsOf(r, all) : [] })) })));
 </script>
 
 <div class="room"><div class="groups">

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { NO_ASSETS } from '../../src/lib/contracts/assets.ts';
 import { noAssets, type AssetSource } from '../../src/lib/server/assets/source.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
+import { picturedFirst } from '../../src/lib/result-groups.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 
 const answerIn = async (q: string, ...more: Parameters<typeof openPage> extends [string, ...infer R] ? R : never) => {
@@ -62,4 +63,18 @@ it('of two people with one name it is the only one with a portrait, and the othe
 	expect(others.some((h) => h.startsWith('/en/guide/people/3'))).toBe(true);
 	expect(others.some((h) => h.startsWith('/en/guide/people/903'))).toBe(false);
 	for (const both of [assets('3', '903'), assets()]) expect((await answerIn('Sample Neighbour', twins, undefined, both)).of).toBeUndefined();
+});
+
+it('puts what has a picture first, and people without a portrait behind the items if the word is answered already', () => {
+	const seen = (row: string) => row.endsWith('*');
+	const groups = [
+		{ group: 'character' as const, all: ['p1', 'p2'] },
+		{ group: 'item' as const, all: ['a', 'b*', 'c', 'd*'] },
+		{ group: 'quest' as const, all: ['q'] }
+	];
+	const order = (answered: boolean, all: typeof groups | { group: 'character' | 'quest'; all: string[] }[] = groups) => picturedFirst<string>(all, seen, answered).map((g) => [g.group, ...g.all].join(' '));
+	expect(order(true)).toEqual(['item b* d* a c', 'character p1 p2', 'quest q']);
+	expect(order(false)).toEqual(['character p1 p2', 'item b* d* a c', 'quest q']);
+	expect(order(true, [{ group: 'character', all: ['p1', 'p2*'] }, groups[1]!, groups[2]!] as typeof groups)[0]).toBe('character p2* p1');
+	expect(order(true, [{ group: 'character', all: ['p'] }, { group: 'quest', all: ['q'] }])).toEqual(['character p', 'quest q']);
 });

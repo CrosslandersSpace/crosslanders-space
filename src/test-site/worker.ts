@@ -15,6 +15,8 @@ declare const __VERSION__: {
 	data: Record<'release' | 'search' | 'tiles' | 'records' | NameFile | 'articles' | AssetFile, string> & Partial<Record<FileName, string>>;
 	/** The folder of the parts of the names. Its name has the digest of them all. */
 	parts: string;
+	/** What the scripts of the pages say, for each language. */
+	words: Record<string, string>;
 	/** The styles and scripts of the pages, and the large ones that no page needs to be read. */
 	files: string[];
 	large: string[];
@@ -32,7 +34,7 @@ const worker = self as unknown as {
 };
 
 const HERE = OURS + __VERSION__.id;
-const kept = new Set([...__VERSION__.files, ...__VERSION__.large, ...Object.values(__VERSION__.data)]);
+const kept = new Set([...__VERSION__.files, ...__VERSION__.large, ...Object.values(__VERSION__.words), ...Object.values(__VERSION__.data)]);
 
 /** For the page that starts the site: it says that it is still trying. */
 async function dropped(): Promise<void> {
@@ -123,9 +125,9 @@ function restAhead(address: URL): Promise<void> {
 	if (!isLocale(locale)) return Promise.resolve();
 	if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve();
 	return (ahead ??= (async () => {
-		const { data, large } = __VERSION__;
+		const { data, large, words } = __VERSION__;
 		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
-		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, ...NAME_FILES.map((name) => data[name]), ...large]) {
+		for (const file of [words[locale]!, data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, ...NAME_FILES.map((name) => data[name]), ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}
