@@ -367,8 +367,8 @@ describe('the names of the game', () => {
 		const { body } = await open('/de/guide/crafting/7');
 		const [title] = elements(body, 'h1');
 		const [name] = elements(title!, 'span');
-		expect(textOf(title!)).toBe(`Recipe: ${textOf(name!)}`);
-		expect([languageOf(title!), languageOf(name!)]).toEqual(['en', name!.attributes.lang]);
+		expect(textOf(title!)).toBe(`Anleitung: ${textOf(name!)}`);
+		expect([languageOf(title!), languageOf(name!)]).toEqual(['de', name!.attributes.lang]);
 		expect(name!.attributes.lang).toMatch(/^(ja|en)$/);
 	});
 	it('keep their own language in every part of a hint', () => {
@@ -398,7 +398,7 @@ it('pages load no script but those for the island, for the records of the reader
 		const text = read(file.replaceAll('\\', '/'));
 		// Those of a model and of a song only wait for a button. The one of the island waits until the page is complete, and that of its places until a place is opened. Questions about a thing bring their titles when one comes to them. A talk goes on from step to step, and a menu from thing to thing and from tab to tab, as the search does to what it has found. A screen opens what it mentions, the dyes stand beside a model, the people beside a person can be found by name, and things of a list can be laid aside to be compared.
 		const own = /(CompareBar|RecordScript|CollectionScreen|GameScreen|GameTabs|ItemLook|ItemScreen|PersonScreen|PeopleScreen|ModelView|SongPart|DialogueScript|QuestionsAbout|TalkScripts|\[locale\][\\/]\+page|search[\\/]\+page)\.svelte$/.exec(file);
-		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'RecordScript' ? 'url' : own[1] === 'ItemScreen' || own[1] === 'CollectionScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'CompareBar' ? 'compare' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
+		expect(text.match(/<script(?! lang="ts">)[^>]*>/g) ?? [], file).toEqual(own?.[1] === 'RecordScript' ? ['<script type="module" src={words}>', '<script type="module" src={url}>'] : own?.[1] === 'PersonScreen' ? ['<script type="module" src={screen}>', '<script type="module" src={finder}>'] : own?.[1]?.startsWith('[locale]') ? ['<script type="module" src={home}>', '<script type="module" src={starter}>'] : own?.[1] === 'TalkScripts' ? ['<script type="module" src={screen}>', '<script type="module" src={starter}>'] : own ? [`<script type="module" src={${own[1] === 'ItemScreen' || own[1] === 'CollectionScreen' || own[1] === 'PeopleScreen' || own[1]!.startsWith('search') ? 'screen' : own[1] === 'GameScreen' ? 'card' : own[1] === 'CompareBar' ? 'compare' : own[1] === 'ItemLook' ? 'dyes' : 'starter'}}>`] : []);
 		expect(text, file).not.toMatch(/\son[a-z]+=\{|\bbind:|\$state\(|\$effect\(|onMount/);
 	}
 });

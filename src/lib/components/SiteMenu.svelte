@@ -2,10 +2,11 @@
 	import { resolve } from '$app/paths';
 	import type { Locale } from '../contracts/locales.ts';
 	import { AXES, VIEWS } from '../contracts/views.ts';
+	import { said } from '../languages/plaza.ts';
 	import type { Messages } from '../messages.ts';
 
 	/** All pages in one place, whatever stands on the island. It opens without a script. */
-	let { locale, language, m, here }: { locale: Locale; language: 'en' | 'ja'; m: Messages; here: string } = $props();
+	let { locale, m, here }: { locale: Locale; m: Messages; here: string } = $props();
 </script>
 
 <details class="menu">
@@ -20,7 +21,7 @@
 				<p id="menu-{axis}">{m.axes[axis]}</p>
 				<ul>
 					{#each VIEWS.filter((v) => v.axis === axis && v.entityId !== 'required') as view (view.id)}
-						<li><a href={resolve('/[locale]/[...path]', { locale, path: view.path })} aria-current={here === view.path ? 'page' : undefined}>{view.title[language]}</a></li>
+						<li><a href={resolve('/[locale]/[...path]', { locale, path: view.path })} aria-current={here === view.path ? 'page' : undefined}>{said(view.title, locale)}</a></li>
 					{/each}
 				</ul>
 			</nav>

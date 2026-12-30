@@ -25,6 +25,7 @@ import Dialogue from '../../src/routes/[locale]/dialogue/[quest]/+page.svelte';
 import About from '../../src/routes/[locale]/about/+page.svelte';
 import Rights from '../../src/routes/[locale]/rights/+page.svelte';
 import Search from '../../src/routes/[locale]/search/+page.svelte';
+import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
 import { page } from './app.ts';
 import { readHtml, type Element } from './html.ts';
 
@@ -85,8 +86,8 @@ export async function openPage(
 	const show = (component: unknown, props: Record<string, unknown>) => render(component as Component, { props });
 	const finish = (output: { head: string; body: string }): Rendered => ({
 		title: /<title>(.*?)<\/title>/s.exec(output.head)?.[1] ?? '',
-		html: output.body,
-		body: readHtml(output.body),
+		html: inTheirLanguage(output.body),
+		body: readHtml(inTheirLanguage(output.body)),
 		data: page.data,
 		status: page.status
 	});
