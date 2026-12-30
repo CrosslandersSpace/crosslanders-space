@@ -19,6 +19,7 @@ import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
 import { questionsEn, questionsJa } from './messages-questions.ts';
 import { personEn, personJa } from './messages-person.ts';
+import { placesEn, placesJa } from './messages-places.ts';
 import { compareEn, compareJa } from './messages-compare.ts';
 import { aboutEn, aboutJa, screenEn, screenJa } from './messages-screen.ts';
 import { songsEn, songsJa } from './messages-songs.ts';
@@ -89,6 +90,7 @@ const en = {
 	item: itemEn,
 	about: aboutEn,
 	screen: screenEn,
+	places: placesEn,
 	person: personEn,
 	compare: compareEn,
 	seen: seenEn,
@@ -154,6 +156,9 @@ const en = {
 		dyeStated: 'Has a place for a dye in the game files',
 		order: 'Order',
 		/** Of the usual order, while no name, shop or colour is asked for. */
+		/** Of the pictures in the list. */
+		size: 'Picture size',
+		sizes: { small: 'Small', usual: 'Medium', large: 'Large' },
 		picturedFirst: 'With a picture first, by kind',
 		/** Of one kind, of a set, or of what takes a dye. */
 		byPart: 'By type, with a picture first',
@@ -333,7 +338,6 @@ const en = {
 		quality: 'Quality',
 		players: 'Players, oneself included'
 	},
-	withoutPage: 'names a thing that has no page on this site',
 	oneOf: 'One of',
 	photoSubject: (n: number) => `Photo subject ${n}`,
 	unitUnknown: 'unit not confirmed',
@@ -504,6 +508,7 @@ const ja: Messages = {
 	item: itemJa,
 	about: aboutJa,
 	screen: screenJa,
+	places: placesJa,
 	person: personJa,
 	compare: compareJa,
 	seen: seenJa,
@@ -567,6 +572,8 @@ const ja: Messages = {
 		dye: '染色',
 		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
 		order: '並び順',
+		size: '画像の大きさ',
+		sizes: { small: '小', usual: '中', large: '大' },
 		picturedFirst: '画像のあるものから種類順',
 		byPart: '種類ごと、画像のあるものから',
 		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順', price: '安い順', 'price-down': '高い順', rarity: 'レア度の高い順', colour: '色順' },
@@ -728,7 +735,6 @@ const ja: Messages = {
 		quality: '品質',
 		players: 'プレイヤーの人数 (自分を含む)'
 	},
-	withoutPage: 'このサイトにページがないものが指定されています',
 	oneOf: 'いずれか',
 	photoSubject: (n) => `被写体${n}`,
 	unitUnknown: '単位は未確認',

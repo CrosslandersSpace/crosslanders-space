@@ -78,7 +78,6 @@ export const ptBR = {
 			cost_condition: 'algo que cumpre uma condição de preço',
 			recipient: 'quem recebe, segundo a lista'
 		},
-		sameOffers: (n) => `${n} lojas com vendedor ${unknown} têm exatamente as mesmas ofertas.`,
 		salesNote: 'O que os arquivos do jogo informam para a venda de um item. O preço de compra é outro número e está com quem vende.',
 		salesOptions: 'Várias opções são formas diferentes de vender. Moedas diferentes não são somadas.',
 		soldFor: 'Itens que dão isto quando vendidos',
@@ -611,6 +610,8 @@ export const ptBR = {
 		dye: 'Tingir',
 		dyeStated: 'Os arquivos do jogo informam onde tingir',
 		order: 'Organizar',
+		size: 'Tamanho das imagens',
+		sizes: { small: 'Pequeno', usual: 'Médio', large: 'Grande' },
 		picturedFirst: 'Com imagem primeiro, depois por tipo',
 		byPart: 'Por tipo, primeiro com imagem',
 		orders: { usual: 'Por correspondência, ou por número', name: 'Por nome', price: 'Preço: do menor ao maior', 'price-down': 'Preço: do maior ao menor', rarity: 'Raros primeiro', colour: 'Por cor' },
@@ -787,7 +788,6 @@ export const ptBR = {
 		quality: 'qualidade',
 		players: 'jogadores, contando você'
 	},
-	withoutPage: 'se refere a algo que não tem página aqui',
 	oneOf: 'um entre',
 	photoSubject: (n) => `Assunto da foto ${n}`,
 	unitUnknown: 'unidade não confirmada',

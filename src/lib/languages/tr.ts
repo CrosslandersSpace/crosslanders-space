@@ -77,7 +77,6 @@ export const tr = {
 			cost_condition: 'fiyat koşuluna uyan bir şey',
 			recipient: 'listeye göre alan kişi'
 		},
-		sameOffers: (n) => `Satıcısı doğrulanmayan ${n} dükkânda tamamen aynı ürünler var.`,
 		salesNote: 'Oyun dosyalarının bir eşyanın satışı için yazdığı. Satın alma fiyatı başka bir sayıdır ve satıcının yanındadır.',
 		salesOptions: 'Birden çok seçenek, farklı satış yollarıdır. Farklı para birimleri toplanmaz.',
 		soldFor: 'Satılınca bunu veren eşyalar',
@@ -610,6 +609,8 @@ export const tr = {
 		dye: 'Boyama',
 		dyeStated: 'Oyun dosyaları nerede boyandığını yazıyor',
 		order: 'Sırala',
+		size: 'Resim boyutu',
+		sizes: { small: 'Küçük', usual: 'Orta', large: 'Büyük' },
 		picturedFirst: 'Önce resimliler, sonra türe göre',
 		byPart: 'Türe göre, önce görselliler',
 		orders: { usual: 'Uyuma veya numaraya göre', name: 'Ada göre', price: 'Fiyat: artan', 'price-down': 'Fiyat: azalan', rarity: 'Önce nadirler', colour: 'Renge göre' },
@@ -786,7 +787,6 @@ export const tr = {
 		quality: 'kalite',
 		players: 'oyuncu, sen dahil'
 	},
-	withoutPage: 'burada sayfası olmayan bir şeyi anıyor',
 	oneOf: 'şunlardan biri:',
 	photoSubject: (n) => `Fotoğraf konusu ${n}`,
 	unitUnknown: 'birimi doğrulanmadı',

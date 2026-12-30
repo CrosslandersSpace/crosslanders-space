@@ -1,4 +1,5 @@
 <script lang="ts">
+	import sizes from '../../client/tile-size.ts?worker&url';
 	import { said } from '../languages/plaza.ts';
 	import { alike } from '../alike.ts';
 	import { optionText } from '../hints.ts';
@@ -90,6 +91,8 @@
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 
+<!-- As soon as it is there: the list is still being read in. -->
+<svelte:head><script type="module" async src={sizes}></script></svelte:head>
 {#snippet classes(group: { kind: CategoryChoice['kind']; choices: { key: string; word: ReturnType<typeof nameOf>; count: number | null }[] })}
 	<label for="search-{group.kind}">{m.search.kinds[group.kind]}</label>
 	<select form="item-search" id="search-{group.kind}" name="category" aria-describedby={group.kind === 'season' ? 'search-season-note' : undefined}>
@@ -206,6 +209,15 @@
 				<option value={use} selected={use === conditions.use}>{m.use[use]}</option>
 			{/each}
 		</select>
+		</div>
+		<div data-with-script hidden>
+			<label for="tile-size">{m.search.size}</label>
+			<!-- No part of the search: it narrows nothing. -->
+			<select id="tile-size" data-tile-size autocomplete="off">
+				<option value="small">{m.search.sizes.small}</option>
+				<option value="" selected>{m.search.sizes.usual}</option>
+				<option value="large">{m.search.sizes.large}</option>
+			</select>
 		</div>
 		</div>
 		<div class="few">
@@ -419,9 +431,15 @@
 	}
 	/* A tray of pictures. The one that is open has an edge. */
 	:global([data-screen] .results[data-look='tiles']) {
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.25rem), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--tile, 6.25rem)), 1fr));
 		gap: 0.4rem;
 		margin: 0;
+	}
+	:global([data-tiles='small'] [data-screen]) {
+		--tile: 4.75rem;
+	}
+	:global([data-tiles='large'] [data-screen]) {
+		--tile: 9rem;
 	}
 	:global([data-screen] [data-look='tiles'] > li) {
 		padding: 0.3rem;

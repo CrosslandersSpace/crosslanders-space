@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
-import { awayFrom, middleAt } from '../lib/models/closer.ts';
+import { awayFrom, middleAt, nearIn } from '../lib/models/closer.ts';
 import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, otherSide, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
@@ -34,7 +34,7 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 
 /** What a look is made of. */
 export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
-	/** The first view is near to the first thing, as with a dye on its sample: its colour is what one wants to see. */ closer?: boolean };
+	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 const UP = new Vector3(0, 1, 0);
@@ -117,6 +117,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const piece = new Box3();
 	/** The `near` with which the piece fills the picture. */
 	let nearest = 1;
+	/** The same in the pose of now, seen from the side of the first view: `of` is that pose. */
+	let fitted = { near: 1, of: '', turn: 0, lift: 0 };
 	const marks = openMarks();
 	/** Shows the other side of a person. `reflected`: what it shows, null if that is out of date. */
 	let mirror: HTMLCanvasElement | null = null;
@@ -160,12 +162,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
 		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, aspect))) };
 	}
-	/** The camera where a look has it. Says how far away that is. */
-	function aim(look: Look, aspect: number): number {
+	/** The camera where a look has it, about a point: of all things, if nothing else is said. Says how far away it is. */
+	function aim(look: Look, aspect: number, about?: Vector3): number {
 		const all = whole(aspect);
 		const { radius } = all;
+		const middle = about ?? all.middle;
 		const away = all.away / look.near;
-		const middle = new Vector3(...middleAt(look.near, nearest, piece.getCenter(new Vector3()).toArray(), all.middle.toArray()));
 		const turn = (look.turn * Math.PI) / 180;
 		const lift = (look.lift * Math.PI) / 180;
 		camera.aspect = aspect;
@@ -208,7 +210,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		// The lines need it on every screen.
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
-		const away = aim(now, width / height);
+		const centre = middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
+		const away = aim({ ...now, near: nearIn(now.near, nearest, fitted.near) }, width / height, new Vector3(...centre));
 		// What hangs has no ground under it, but the figure beside it stands on one.
 		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
@@ -424,14 +427,20 @@ export function openStage(canvas: HTMLCanvasElement) {
 			if (mine !== asked) return look;
 			if (made !== from) {
 				nearest = 1;
-				if (from.closer && !guest) {
-					const points = pointsOf(all[0]!);
-					piece.setFromPoints(points.map((p) => new Vector3(...p)));
-					const { clientWidth: width, clientHeight: height } = canvas;
-					if (width > 0 && height > 0) camera.aspect = width / height;
-					const tall = Math.tan(HALF);
-					look = turned({ ...look, near: whole(camera.aspect).away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), look, tall, tall * camera.aspect) }, {});
-					nearest = look.near;
+				fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+			}
+			const inPose = look.person?.pose ?? '';
+			if (from.closer && !guest && (made !== from || fitted.of !== inPose)) {
+				const points = pointsOf(all[0]!);
+				piece.setFromPoints(points.map((p) => new Vector3(...p)));
+				const { clientWidth: width, clientHeight: height } = canvas;
+				if (width > 0 && height > 0) camera.aspect = width / height;
+				const tall = Math.tan(HALF);
+				const { near } = turned({ ...look, near: whole(camera.aspect).away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect) }, {});
+				fitted = { ...fitted, near, of: inPose };
+				if (made !== from) {
+					look = { ...look, near };
+					nearest = near;
 				}
 			}
 			now = look;

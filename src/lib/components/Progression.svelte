@@ -7,6 +7,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
 	import type { FestivalQuest } from '../server/read-model/source.ts';
+	import Aside from './Aside.svelte';
 	import BeaconStates from './BeaconStates.svelte';
 	import BuildingLimits from './BuildingLimits.svelte';
 	import ClaimState from './ClaimState.svelte';
@@ -22,15 +23,16 @@
 	import UnlockName from './UnlockName.svelte';
 	import WordText from './WordText.svelte';
 
-	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. */
+	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. `anchored`: links lead to its heading, if nothing around it takes them. */
 	let {
 		progression,
 		listed = false,
 		note = null,
 		closed = false,
 		said = [],
+		anchored = true,
 		page
-	}: { progression: WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] }; listed?: boolean; note?: string | null; closed?: boolean; said?: Sureness[]; page: PageContext } = $props();
+	}: { progression: WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] }; listed?: boolean; note?: string | null; closed?: boolean; said?: Sureness[]; anchored?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const word = $derived(page.nameOf(progression) === null ? null : page.wordOf(progression));
 	const OPEN_LIMIT = 5;
@@ -56,7 +58,7 @@
 </script>
 
 <!-- On a page for its kind a progression needs neither the word for it nor its kind again. -->
-<h2 id={progressionAnchor(progression.id)}>
+<h2 id={anchored ? progressionAnchor(progression.id) : undefined}>
 	{#if !listed || !festival}{m.progression}:{/if}
 	<GameText {word} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
 	{#if listed && !word}{m.systems.numberHere(progression.id)}{/if}
@@ -86,9 +88,9 @@
 {/if}
 {#if progression.friendLevels}<p>{m.recorded.friendship}: <ClaimState claim={progression.friendLevels} {page} /></p>{/if}
 <SeenAnswers facts={seenOf(progression, ['between_players'])} {page} />
-{#if note}<p class="note">{note}</p>{/if}
-{#if noSum}<p class="note">{m.pointsNoSum}</p>{/if}
-{#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
+{#if note}<Aside words={note} />{/if}
+{#if noSum}<Aside words={m.pointsNoSum} />{/if}
+{#if progression.levels.some((l) => l.quests.length > 0)}<Aside words={m.questMap.levelNote} />{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
 {#if together}
 	<p class="part">{m.everyLevel}</p>
@@ -149,7 +151,7 @@
 {#if festivalQuests.length > 0}
 	<h3>{m.backlinks.festival_quest}</h3>
 	{#each legendOf(festivalQuests) as claim, i (i)}<ClaimState block {claim} {page} />{/each}
-	<p class="note">{m.recorded.festivalQuestsNote}</p>
+	<Aside words={m.recorded.festivalQuestsNote} />
 	<FestivalQuests quests={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ...q, state: null } : q))} {page} />
 {/if}
 {#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}

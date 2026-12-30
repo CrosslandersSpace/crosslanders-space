@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { setHeaders } from '../../src/lib/server/headers';
 
-const headersOf = (dev: boolean, headers = new Headers(), tag: string | null = null, view = 'G02') => {
+const headersOf = (dev: boolean, headers = new Headers(), tag: string | null = null, view = 'C02') => {
 	setHeaders(headers, { dev, tag, view });
 	return headers;
 };
@@ -21,11 +21,11 @@ describe('the headers of every page', () => {
 		expect(headers.get('referrer-policy')).toBe('no-referrer');
 	});
 
-	it('allow a script of this site only where the reader can note something or a resident answers, and a request only for the names, the results, the next step and a model', () => {
+	it('allow a script of this site only where a page is a screen of the game or the reader can note something, and a request only for the names, the results, the next step and a model', () => {
 		const rules = (view: string) => headersOf(false, new Headers(), null, view).get('content-security-policy')!.split('; ').filter((r) => /^(script|connect)-/.test(r));
 		for (const { id } of VIEWS)
 			expect(rules(id), id).toEqual(
-				['I01V', 'I02V', 'I03V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01'].includes(id) ? ["script-src 'self'", "connect-src 'self' blob:"] : id === 'G07' ? ["script-src 'self'"] : []
+				['C02', 'C03'].includes(id) ? [] : ["script-src 'self'", "connect-src 'self' blob:"]
 			);
 		// What it finds comes without a new page, and can be an item with its model.
 		expect(rules('dialogue')).toEqual(["script-src 'self'", "connect-src 'self' blob:"]);

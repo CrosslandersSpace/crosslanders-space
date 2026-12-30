@@ -3,7 +3,7 @@ import { MESSAGES } from '../../src/lib/messages.ts';
 import { GROUPS } from '../../src/lib/filters.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
 import { landmark, names, world } from '../fixtures/guide.ts';
-import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
+import { follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
 import { elements, textOf, type Element } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
@@ -16,7 +16,7 @@ const noPresence = (root: Element) => expect(optionsOf(root).join(' ')).not.toMa
 
 describe('G08 homes and building', () => {
 	it('finds a building by name, kind and material, and keeps a possible material apart', async () => {
-		const found = async (query: string) => [...cards(await openMain(`/en/guide/living?list=buildings&${query}`), 'h3').keys()];
+		const found = async (query: string) => elements(await openMain(`/en/guide/living?list=buildings&${query}`), 'ul').filter((u) => u.attributes['data-look'] === 'tiles').flatMap((u) => elements(u, 'li')).map((l) => textOf(elements(l, 'a')[0]!));
 		expect(await found('q=hut')).toEqual(['Reed hut']);
 		expect(await found('q=reed&by=material')).toEqual(['Reed hut']);
 		expect(await found('q=clay&by=material')).toEqual([]);
@@ -72,8 +72,8 @@ describe('G08 homes and building', () => {
 		expect(words(await openMain('/en/guide/crafting'))).not.toContain(m.boards.themes);
 	});
 	it('G08-T: a number of the game files says what it is of, and is no limit on a plot', async () => {
-		const houses = await openMain('/en/guide/living?list=houses');
-		expect(words(houses)).toContain(`${m.systems.houseNumber}: 2`);
+		const [house] = hrefs(await openMain('/en/guide/living?list=houses')).filter((h) => /^\/en\/items\/\d/.test(h));
+		expect(words(await openMain(house!))).toContain(`${m.systems.houseNumber}: 2`);
 		const building = words(await openMain('/en/items/111'));
 		expect(building).toContain(m.item.limitOpen);
 		expect(building).toContain(m.systems.surfaceState.not_read);
@@ -90,7 +90,9 @@ describe('G08 homes and building', () => {
 		const page = await openMain('/en/guide/living?list=buildings');
 		// The only form is the one that narrows the list.
 		expect(elements(page, 'form').map((f) => f.attributes.method)).toEqual(['get']);
-		expect(hrefs(page).map((h) => h.split('?')[0])).toEqual(expect.arrayContaining(['/en/items/111', '/en/items/101']));
+		expect(hrefs(page).map((h) => h.split('?')[0])).toEqual(expect.arrayContaining(['/en/items/111']));
+		// What it takes is a picture on the tile, and a link on the screen of the thing.
+		expect(hrefs(await openMain('/en/items/111')).map((h) => h.split('?')[0])).toContain('/en/items/101');
 	});
 });
 
@@ -155,11 +157,11 @@ describe('G10 activities, festivals and tournaments', () => {
 
 describe('G11 exploring and travel', () => {
 	it('finds a place by its name in any language, and has the ways to travel beside it', async () => {
-		expect(await entries('/en/guide/explore?q=pier')).toEqual(['Heron pier']);
-		expect(await entries('/en/guide/explore?q=桟橋')).toEqual(['Heron pier']);
+		expect(await entries('/en/guide/explore?list=landmarks&q=pier')).toEqual(['Heron pier']);
+		expect(await entries('/en/guide/explore?list=landmarks&q=桟橋')).toEqual(['Heron pier']);
 		// Why it is there: the page shows another name.
-		expect(words(await openMain('/en/guide/explore?q=桟橋'))).toContain(m.search.foundAs('日本語'));
-		expect(words(await openMain('/en/guide/explore?q=pier'))).not.toContain(m.filter.foreign(1));
+		expect(words(await openMain('/en/guide/explore?list=landmarks&q=桟橋'))).toContain(m.search.foundAs('日本語'));
+		expect(words(await openMain('/en/guide/explore?list=landmarks&q=pier'))).not.toContain(m.filter.foreign(1));
 		expect(await entries('/en/guide/explore?list=mounts')).toEqual(['Dapple goat']);
 		expect(follow(await openMain('/en/items/114'), m.filter.toList(m.systems.sections.mounts))).toBe('/en/guide/explore?list=mounts');
 	});
@@ -190,7 +192,7 @@ describe('G12 social and emotes', () => {
 	it('narrows them to those for several people, and offers no mark for what the files do not state', async () => {
 		expect(await entries('/en/guide/social?kind=emote_kind:several')).toEqual(['Quick hop']);
 		const page = await openMain('/en/guide/social');
-		expect(words(page)).toContain(m.systems.motionPersons(3));
+		expect(words(page)).toContain(m.places.persons(3));
 		expect(optionsOf(page)).toContain('emote_kind:several');
 		expect(optionsOf(page)).not.toContain('emote_kind:music');
 		expect(words(await openMain('/en/guide/social?kind=emote_kind:music'))).toContain(m.search.ignored);
@@ -211,11 +213,11 @@ describe('G12 social and emotes', () => {
 
 describe('G13 controls and settings', () => {
 	it('finds tutorials by what the game is played with, and has no field for a name they do not have', async () => {
-		expect(await entries('/en/guide/help?kind=input:touch')).toEqual([m.guidance.tutorialNamed('Tilt the stick to walk.', '801')]);
-		expect(await entries('/en/guide/help?kind=input:default')).toEqual([m.guidance.tutorialNamed('Rest when you are tired.', '802')]);
-		const page = await openMain('/en/guide/help');
+		expect(await entries('/en/guide/help?list=tutorials&kind=input:touch')).toEqual([m.guidance.tutorialNamed('Tilt the stick to walk.', '801')]);
+		expect(await entries('/en/guide/help?list=tutorials&kind=input:default')).toEqual([m.guidance.tutorialNamed('Rest when you are tired.', '802')]);
+		const page = await openMain('/en/guide/help?list=tutorials');
 		expect(elements(page, 'input').filter((i) => i.attributes.name === 'q')).toEqual([]);
-		expect(words(await openMain('/en/guide/help?q=walk'))).toContain(m.search.ignored);
+		expect(words(await openMain('/en/guide/help?list=tutorials&q=walk'))).toContain(m.search.ignored);
 	});
 	it('G13-T: without a known device no button is claimed', async () => {
 		for (const locale of ['en', 'ja'] as const) {
@@ -262,7 +264,7 @@ describe('the narrowed lists', () => {
 			texts: [...world.texts, ...names('landmark', Object.fromEntries(ids.map((id) => [id, `Bay ${id}`])))]
 		};
 		const seen = [];
-		for (const page of [1, 2, 3]) seen.push(...(await entries(`/en/guide/explore?q=bay&page=${page}`, many)).filter((n) => n.startsWith('Bay')));
+		for (const page of [1, 2, 3]) seen.push(...(await entries(`/en/guide/explore?list=landmarks&q=bay&page=${page}`, many)).filter((n) => n.startsWith('Bay')));
 		expect(seen).toHaveLength(120);
 		expect(new Set(seen).size).toBe(120);
 	});

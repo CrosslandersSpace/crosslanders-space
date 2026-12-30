@@ -11,7 +11,10 @@ describe('whether a page is one window', () => {
 		['/[locale]/[...path]', { content: { kind: 'entity', entity: { type: 'quest' } } }, 'room'],
 		['/[locale]/[...path]', { content: { kind: 'entity', entity: { type: 'item' } }, beside: {} }, 'room'],
 		['/[locale]/[...path]', { content: { kind: 'records' }, view: { id: 'I03V' } }, 'room'],
-		['/[locale]/[...path]', { content: { kind: 'links' }, beside: null, people: null }, null],
+		['/[locale]/[...path]', { content: { kind: 'links' }, beside: null, people: null }, 'room'],
+		['/[locale]/[...path]', { content: { kind: 'merchants' } }, 'room'],
+		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'A01' } }, 'room'],
+		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'A02' } }, null],
 		['/[locale]/rights', {}, null],
 		[null, {}, null]
 	] as const)('%s %j: %s', (route, data, fills) => {

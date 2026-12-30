@@ -177,6 +177,30 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		expect(asked(tab, /\/(items|card)\/\d/)).toEqual([]);
 		await tab.close();
 	});
+	it.each([WIDE, PHONE])('the pictures of the list are as large as one chose, also in a new page, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items', size as unknown as typeof WIDE);
+		const FIELD = '[data-tile-size]';
+		const width = () => tab.run<number>(`Math.round(document.querySelector('[data-look=tiles] > li').getBoundingClientRect().width)`);
+		const usual = await width();
+		await press(tab, '[popovertarget="narrow"]');
+		await tab.until(seen(FIELD));
+		const choose = (value: string) => tab.run(`((s) => { s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })(${q(FIELD)})`);
+		await choose('small');
+		const small = await width();
+		expect(small).toBeLessThan(usual);
+		await choose('large');
+		const large = await width();
+		expect(large).toBeGreaterThan(usual);
+		await tab.open(await tab.run<string>('location.href'));
+		await tab.until(`document.readyState === 'complete' && ${q(FIELD)}.value === 'large'`);
+		expect(await width()).toBe(large);
+		expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+		// It is no condition of the search.
+		expect(await tab.run(`[...new FormData(${q('#item-search')}).keys()].join()`)).not.toContain('size');
+		await choose('');
+		expect([await width(), await tab.run('localStorage.length')]).toEqual([usual, 0]);
+	});
+
 	it('without a script the list has the whole width, and its tiles are links', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items', WIDE, false);
 		const [list, window, tiles] = await tab.run<[number, number, number]>(`[${q(LIST)}.getBoundingClientRect().width, innerWidth, document.querySelectorAll(${JSON.stringify(TILE)}).length]`);

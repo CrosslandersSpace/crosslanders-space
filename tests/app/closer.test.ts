@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../../src/lib/contracts/assets.ts';
-import { awayFrom, FILLED, middleAt } from '../../src/lib/models/closer.ts';
+import { awayFrom, FILLED, middleAt, nearIn } from '../../src/lib/models/closer.ts';
 
 const MIDDLE: Point = [1, 2, 3];
 /** The corners of a box, from half its size. */
@@ -24,4 +24,10 @@ describe('the first view of a dye on its sample', () => {
 		// A thing alone is its own whole.
 		expect([at(0.94, 1), at(3, 1)]).toEqual([0.5, 0.5]);
 	});
+});
+
+it('in another pose the first step still shows the piece, and 1 still shows all', () => {
+	expect([nearIn(4, 4, 2), nearIn(1, 4, 2), nearIn(0.5, 4, 2), nearIn(4, 4, 4), nearIn(2, 1, 1)]).toEqual([2, 1, 0.5, 4, 2]);
+	// Nowhere farther by coming closer, also where the piece is all that there is.
+	expect(nearIn(3, 4, 0.9)).toBe(1);
 });

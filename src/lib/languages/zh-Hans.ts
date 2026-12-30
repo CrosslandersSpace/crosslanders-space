@@ -77,7 +77,6 @@ export const zhHans = {
 			cost_condition: '符合价格条件的东西',
 			recipient: '列表里的接收者'
 		},
-		sameOffers: (n) => `有${n}家卖家${unknown}的商店，商品完全相同。`,
 		salesNote: '这是游戏文件里写的出售所得。购买价格是另一个数字，写在卖家那里。',
 		salesOptions: '多个选项是不同的出售方式。不同的货币不会相加。',
 		soldFor: '出售后能得到它的物品',
@@ -610,6 +609,8 @@ export const zhHans = {
 		dye: '染色',
 		dyeStated: '游戏文件里写有染色地点',
 		order: '排序',
+		size: '图片大小',
+		sizes: { small: '小', usual: '中', large: '大' },
 		picturedFirst: '有图片的在前，然后按种类',
 		byPart: '按种类，有图片的在前',
 		orders: { usual: '按匹配程度，或按编号', name: '按名称', price: '价格：从低到高', 'price-down': '价格：从高到低', rarity: '稀有的在前', colour: '按颜色' },
@@ -786,7 +787,6 @@ export const zhHans = {
 		quality: '品质',
 		players: '玩家人数，包括你'
 	},
-	withoutPage: '指的是这里没有页面的东西',
 	oneOf: '其中之一',
 	photoSubject: (n) => `拍摄对象${n}`,
 	unitUnknown: '单位未确认',

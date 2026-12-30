@@ -102,13 +102,15 @@ const screenNow = () => document.querySelector<HTMLElement>(SCREEN);
 const placeAt = (hash: string) => (front ? document.getElementById(hash.slice(1).split('-')[0]!) : null);
 /** `part`: what the end of the address names, if it is in the screen. `from`: what was open. Back on the list the reader is where they left it. */
 function focusOn(screen: HTMLElement, part = '', from = ''): void {
-	const left = from !== '' && !screen.querySelector("[data-pane='facts']") && [...screen.querySelectorAll<HTMLElement>("[data-pane='list'] a[href]")].find((a) => a.getAttribute('href') === from);
-	if (left) return left.focus();
 	const named = part.length > 1 ? screen.querySelector<HTMLElement>(`#${CSS.escape(part.slice(1))}`) : null;
+	// A search leads to what was found, though the button of its own list has the address that was open.
+	const left = !named && from !== '' && !screen.querySelector("[data-pane='facts']") && [...screen.querySelectorAll<HTMLElement>("[data-pane='list'] a[href]")].find((a) => a.getAttribute('href') === from);
+	if (left) return left.focus();
 	const title = named ?? screen.querySelector<HTMLElement>('h1, h2') ?? screen;
 	title.tabIndex = -1;
 	title.focus({ preventScroll: true });
-	named?.scrollIntoView({ block: 'nearest' });
+	// What was found below a form that fills a small window would itself be out of sight.
+	named?.scrollIntoView({ block: named.getBoundingClientRect().top < innerHeight / 3 ? 'nearest' : 'start' });
 }
 
 /** The title and the languages that the header leads to are those of what is shown. */
@@ -191,7 +193,7 @@ async function bringFirst(): Promise<void> {
 		if (panes.length === 0) return;
 		// The list has the title of this page.
 		panes.forEach(lowerTitles);
-		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] .results a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
+		for (const tile of document.querySelectorAll(`${SCREEN} [data-pane='list'] :is(.results, [data-tiles]) a[href]`)) if (tile.getAttribute('href') === address) tile.setAttribute('aria-current', 'true');
 		room.replaceWith(...panes);
 		bringScripts(page);
 		say('screen-in', panes);

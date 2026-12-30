@@ -39,8 +39,10 @@ describe.each(LOCALES)('in %s', (locale) => {
 		for (const number of ['7', '3', '90', '15 %', '-15 %']) expect(text).toContain(number);
 	});
 	it('a guild has the texts about its state, and says that they are not about now', async () => {
-		const text = words(below((await openPage(`/${locale}/guide/guild`)).body, m.details.stateTexts));
-		for (const said of [m.details.stateTextsNote, m.systems.reason.selection_rule_not_in_config, m.details.stateList(`1${m.search.between}3`), m.details.stateLevels(1, 2)]) expect(text).toContain(said);
+		const { body } = await openPage(`/${locale}/guide/guild`);
+		for (const said of [m.details.stateTextsNote, m.systems.reason.selection_rule_not_in_config]) expect(foldOf(body)).toContain(said);
+		const text = words(below(body, m.details.stateTexts));
+		for (const said of [m.details.stateList(`1${m.search.between}3`), m.details.stateLevels(1, 2)]) expect(text).toContain(said);
 	});
 	it('a quest calls what is not proven a candidate, beside what is not confirmed', async () => {
 		const { body } = await openPage(`/${locale}/guide/tasks/4`);

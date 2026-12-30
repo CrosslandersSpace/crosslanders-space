@@ -23,7 +23,7 @@
 	const there = $derived(record.type === 'landmark' ? seenOf(record, ['is_there']) : []);
 	/** The list that this record is from: a page about one name should not be the end of the way. */
 	const list = $derived(
-		page.pathOf(record)?.replace(/\/[^/]+$/, record.type === 'tournament' ? '?list=tournaments' : '')
+		page.pathOf(record)?.replace(/\/[^/]+$/, { tournament: '?list=tournaments', landmark: '?list=landmarks', tutorial: '?list=tutorials', announcement: '' }[record.type])
 	);
 </script>
 

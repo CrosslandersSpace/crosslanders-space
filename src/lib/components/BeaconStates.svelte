@@ -2,6 +2,7 @@
 	import type { BeaconStates } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { placesInLists } from '../state-texts.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import GameText from './GameText.svelte';
 
@@ -14,7 +15,7 @@
 <h3>{m.beaconStates}</h3>
 <ClaimState block {claim} {page} />
 {#if claim.value}
-	<p class="note">{m.beaconNow}</p>
+	<Aside words={m.beaconNow} />
 	<details>
 		<summary>{m.beaconList(claim.value.length)}</summary>
 		<ul>

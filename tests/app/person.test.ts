@@ -101,7 +101,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect('popover' in goods.attributes).toBe(true);
 		expect(words(goods)).toContain(p.goodsNote);
 		expect(elements(goods, 'li').length).toBeGreaterThan(0);
-		expect(elements(goods, 'p').filter((e) => has(e, 'foot')).length).toBeGreaterThan(0);
+		expect(elements(goods, 'p').filter((e) => has(e, 'tile-foot')).length).toBeGreaterThan(0);
 	});
 	it('what levels unlock without a name or anything known is in no row, and is counted at the end', async () => {
 		const { body, levels } = await open(
