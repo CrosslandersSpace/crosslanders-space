@@ -15,6 +15,7 @@
 	import type { Hearable } from '../server/assets/songs.ts';
 	import type { SearchContent } from '../server/read-model/item-page.ts';
 	import type { Compared } from '../server/read-model/compared.ts';
+	import type { Goes } from '../server/read-model/goes.ts';
 	import type { PageContent } from '../server/read-model/read.ts';
 	import Aside from './Aside.svelte';
 	import CompareBar from './CompareBar.svelte';
@@ -60,6 +61,7 @@
 		allHearable = [],
 		songsSample = false,
 		dialogues = [],
+		goes = null,
 		sample,
 		here,
 		keep = '',
@@ -88,6 +90,8 @@
 		allHearable?: string[];
 		songsSample?: boolean;
 		dialogues?: string[];
+		/** Where one goes on from it. */
+		goes?: Goes | null;
 		sample: boolean;
 		here: string;
 		keep?: string;
@@ -155,7 +159,7 @@
 			{#if item.song}<SongNotes {item} sample={hearable?.sample ?? null} page={itemPage} />{/if}
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
-			<ItemTabs {item} {facts} {here} {keep} {dialogues} page={itemPage}>
+			<ItemTabs {item} {facts} {here} {keep} {dialogues} {goes} page={itemPage}>
 				{#snippet needs(side)}{#if side === 'own'}<PlantLikes {item} choices={list.kind === 'songs' ? [] : list.categories} {small} page={itemPage} />{/if}<ItemNeeds {item} {side} {small} page={itemPage} />{/snippet}
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>

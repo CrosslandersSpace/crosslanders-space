@@ -123,7 +123,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
-		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames };
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
@@ -161,7 +161,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			look = { ...look, ...start };
 			if (signal.aborted) return;
 		}
-		await stage.show(look, from);
+		look = await stage.show(look, from);
+		start = { ...start, near: look.near };
 		if (signal.aborted) return;
 		enter();
 		button.hidden = true;
@@ -252,6 +253,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				'click',
 				() => {
 					button.ariaPressed = String(button.ariaPressed !== 'true');
+					// Beside a figure all is seen, not only the piece.
+					if (from.closer && button === sameButton) look = { ...look, near: button.ariaPressed === 'true' ? 1 : start.near };
 					rearrange();
 				},
 				{ signal }
