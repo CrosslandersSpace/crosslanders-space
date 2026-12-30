@@ -44,7 +44,6 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import ViaLink from './ViaLink.svelte';
-	import WhereLine from './WhereLine.svelte';
 
 	/**
 	 * All that the site has about an item, in four tabs: how to get it, what it is for, how to place or wear it, and the details.
@@ -132,7 +131,7 @@
 	const GET: readonly System[] = ['house', 'building', 'resource', 'harvestSource'];
 	const USE: readonly System[] = ['offering', 'mount', 'emote'];
 	const DETAILS: readonly System[] = ['placement', 'footprint', 'dye'];
-	const hasGet = $derived(!!item.stands?.length || ways.length > 0 || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
+	const hasGet = $derived(ways.length > 0 || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
 	const hasUse = $derived(item.uses.length > 0 || someOf(item.moreUses).length > 0 || USE.some((u) => item.systems?.[u]) || item.sell.length > 0 || !!item.instrument?.value || !!item.howToUse?.some((c) => c.value) || item.backlinks.some((b) => b.kind === 'repair' || b.kind === 'care') || !!goes?.takers.length);
 	/** An offering has the preferences that the list of gifts has: they are said once, there. */
 	const giftsBelow = $derived.by(() => {
@@ -253,7 +252,6 @@
 {/snippet}
 
 {#snippet get()}
-	<WhereLine stands={item.stands} {page} />
 	{#if item.openedBy?.length}<OpenedBy fold claims={item.openedBy} {page} />{/if}
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>

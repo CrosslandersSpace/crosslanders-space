@@ -5,6 +5,7 @@ import { askedWhere, SHOP_WORDS, WHERE } from '../../src/lib/where-words.ts';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { MESSAGES } from '../../src/lib/messages.ts';
+import { NO_ASSETS } from '../../src/lib/contracts/assets.ts';
 import { noAssets } from '../../src/lib/server/assets/source.ts';
 import * as cardRoute from '../../src/routes/[locale]/card/[id]/+page.server.ts';
 import CardPage from '../../src/routes/[locale]/card/[id]/+page@.svelte';
@@ -37,15 +38,12 @@ describe('the line that says where', () => {
 		for (const words of ['Sample wilds', WHERE.en.changes]) expect(textOf(lineIn(card)!)).toContain(words);
 		expect(linksIn(lineIn(card)!)).toEqual(['/en/guide/explore/15']);
 		const own = await openPage('/en/items/1');
-		const get = tabOf(own.body, 'get')!;
-		expect(lineIn(get)).toBeDefined();
-		expect(textOf(get).startsWith(textOf(lineIn(get)!))).toBe(true);
+		// Above the tabs, so that it is in sight.
+		expect(lineIn(own.body)).toBeDefined();
+		expect(lineIn(tabOf(own.body, 'get')!)).toBeUndefined();
+		expect(textOf(own.body)).toContain(WHERE.en.basis);
 	});
-	it('opens the ways to a thing of which nothing else is known, and is not there where no map has it', async () => {
-		const only = changed((copy) => {
-			for (const e of copy.entities) if (e.type === 'item' && e.id === '1') Object.assign(e, { acquisition: [], openedBy: null, moreSources: null, systems: undefined });
-		});
-		expect(lineIn(tabOf((await openPage('/en/items/1', only)).body, 'get')!)).toBeDefined();
+	it('is not there where no map has it', async () => {
 		for (const none of [null, undefined, []]) {
 			const nowhere = changed((copy) => {
 				for (const e of copy.entities) if ('stands' in e) Object.assign(e, { stands: none });
@@ -78,6 +76,11 @@ it('a landmark says where it is, and shows who and what is there', async () => {
 	const heading = elements(body, 'h2').find((h) => textOf(h) === WHERE.en.here);
 	expect(heading).toBeDefined();
 	for (const own of ['/en/guide/people/3', '/en/items/1']) expect(linksIn(body)).toContain(own);
+	// The face of a person, and the picture of a thing.
+	const picture = (type: 'character' | 'item', id: string) => ({ about: { type, id }, use: 'picture' as const, file: id.padStart(64, '0'), media: 'image/webp' as const, bytes: 1, width: 128, height: 128 });
+	const assets = { ...noAssets, index: async () => ({ ...NO_ASSETS, pictures: { 'character|3': [picture('character', '3')], 'item|1': [picture('item', '1')] } }) };
+	const seen = await openPage('/en/guide/explore/15', placed, undefined, assets);
+	for (const own of ['/en/guide/people/3', '/en/items/1']) expect(elements(elements(seen.body, 'a').find((a) => a.attributes.href?.startsWith(own))!, 'img'), own).toHaveLength(1);
 });
 
 describe('the search', () => {

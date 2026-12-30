@@ -22,6 +22,7 @@
 <style>
 	.way {
 		display: grid;
+		flex: none;
 		place-items: center;
 		width: 2rem;
 		height: 2rem;

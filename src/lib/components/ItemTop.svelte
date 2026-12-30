@@ -11,6 +11,7 @@
 	import ItemTags from './ItemTags.svelte';
 	import RecordText from './RecordText.svelte';
 	import WaySign from './WaySign.svelte';
+	import WhereLine from './WhereLine.svelte';
 
 	/** The name, what it belongs to, the sentence of the game, and at most three facts. What it costs is at the foot of the card, and all else in the tabs below. */
 	let { item, title, first, facts, choices = [], small = {}, page }: { item: Shown; title: Snippet; /** Below the name, before all that is said. */ first?: Snippet; facts: ItemFactsPage; /** What the list can be asked for. */ choices?: CategoryChoice[]; /** Of the things that are named here. */ small?: Record<string, Picture>; page: PageContext } = $props();
@@ -22,6 +23,7 @@
 </script>
 
 {@render title()}
+<WhereLine stands={item.stands} {page} />
 {@render first?.()}
 <ItemTags {item} {choices} {page} />
 {#if about}<div class="said"><RecordText of={item} field={about} {page} /></div>{/if}

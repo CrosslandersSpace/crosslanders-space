@@ -66,6 +66,10 @@
 		border-radius: 1.6rem;
 		background: var(--stage);
 	}
+	/* Alone in a wide window it would be a long empty bar. */
+	[data-answer='shops'] {
+		max-width: 32rem;
+	}
 	.answer > :global([data-card]) {
 		max-width: none;
 	}
