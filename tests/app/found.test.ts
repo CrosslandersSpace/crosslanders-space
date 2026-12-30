@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FoundIndex, FoundWord } from '../../src/lib/contracts/found.ts';
 import { LOCALE_NAMES, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
-import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
+import type { Slot, WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import type { OwnRecord } from '../../src/lib/records/model.ts';
 import { fitting, type Wish } from '../../src/lib/records/overview.ts';
@@ -75,8 +75,11 @@ describe('all results of a search for items', () => {
 	}, 60_000);
 
 	it('say what a thing costs, how rare it is, and what it is where it has no picture', async () => {
-		const { items, coins, grades } = await askFor(readerOf(sample), 'en', '');
-		const { data } = await openPage('/en/items', readerOf(sample));
+		const pay = (amount: number): Slot => ({ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: amount } });
+		const offer = lantern.acquisition.find((a) => a.method === 'buy' && !a.gives)!;
+		const priced = readerOf({ ...sample, entities: sample.entities.map((e) => (e === lantern ? { ...lantern, acquisition: [{ ...offer, costs: [pay(1200), pay(3)] }] } : e)) });
+		const { items, coins, grades } = await askFor(priced, 'en', '');
+		const { data } = await openPage('/en/items', priced);
 		const { tiles } = data.content as { tiles: Record<string, Tile> };
 		const nameOf = (id: string) => sample.texts.find((t) => t.ref.type === 'item' && t.ref.id === id && t.field === 'name' && t.locale === 'en')?.text;
 		for (const { id, costs = [], grade, kind } of items) {

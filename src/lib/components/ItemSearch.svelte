@@ -157,15 +157,6 @@
 			</select>
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
 		</div>
-		<div data-with-script hidden>
-			<label for="tile-size">{m.search.size}</label>
-			<!-- No part of the search: it narrows nothing. -->
-			<select id="tile-size" data-tile-size autocomplete="off">
-				<option value="small">{m.search.sizes.small}</option>
-				<option value="" selected>{m.search.sizes.usual}</option>
-				<option value="large">{m.search.sizes.large}</option>
-			</select>
-		</div>
 		{#if content.colours.length > 0}
 			<div>
 			<label for="search-colour">{m.search.colour}</label>
@@ -217,6 +208,15 @@
 				<option value={use} selected={use === conditions.use}>{m.use[use]}</option>
 			{/each}
 		</select>
+		</div>
+		<div data-with-script hidden>
+			<label for="tile-size">{m.search.size}</label>
+			<!-- No part of the search: it narrows nothing. -->
+			<select id="tile-size" data-tile-size autocomplete="off">
+				<option value="small">{m.search.sizes.small}</option>
+				<option value="" selected>{m.search.sizes.usual}</option>
+				<option value="large">{m.search.sizes.large}</option>
+			</select>
 		</div>
 		</div>
 		<div class="few">
