@@ -222,7 +222,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
 		// Its own, what the header shows, and what is there while the figure is loaded and when it cannot be.
 		const over = (state: string) => tab.run(`${part('open')}.hidden = false, ${state}, ((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))(
-			[...${PLACE}.querySelectorAll('.view button, .tools button, h1, [data-part=open], [data-part=status]'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link)')]
+			[...${PLACE}.querySelectorAll('.view button, .tools button, h1, [data-part=open], [data-part=status]'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link), .shell > footer')]
 				.filter((e) => e.checkVisibility() && e.closest('details:not([open]) > :not(summary)') === null)
 				.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent.trim() }; }))`);
 		expect(await over(`${part('status')}.textContent = ${JSON.stringify(f.loading)}`)).toEqual([]);
