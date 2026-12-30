@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Cells } from './footprint.ts';
 
@@ -6,6 +6,8 @@ import type { Cells } from './footprint.ts';
 export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[];
 	/** How it looks in the dark, if it lights or glows. */
 	lamp?: Lamp;
+	/** What of it goes round. */
+	turning?: Turning;
 	/** What glows by itself while it has its own colours. */
 	glow?: Shine;
 };
@@ -62,6 +64,11 @@ export const START = { turn: 30, lift: 18, near: 1 };
 export const START_BELOW = { ...START, lift: -18 };
 /** A person: from the height of the eyes, with a bit of room above and below. */
 export const START_PERSON = { turn: 20, lift: 4, near: 0.94 };
+/** What a mirror behind a person shows: the back of who is seen from the front, and the front of who is seen from behind. */
+export const otherSide = (look: Look): Look => {
+	const front = Math.cos(((look.turn - START_PERSON.turn) * Math.PI) / 180) >= 0;
+	return { ...look, ...START_PERSON, turn: START_PERSON.turn + (front ? 180 : 0) };
+};
 export const LIFT = { least: -20, most: 85 };
 export const NEAR = { least: 0.5, most: 6 };
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));

@@ -555,6 +555,8 @@ export const pl = {
 		sameNote: 'Wszystko widać z tej samej odległości, oprócz tego, co za duże. Wysokość tego, co wisi, wybrała ta strona.',
 		dark: 'Ciemny pokój',
 		lamp: 'Światło',
+		moves: 'Wpraw w ruch',
+		movesNote: 'Prędkość i kierunek obrotu są częściowo założone.',
 		darkNote: 'Wygląd w ciemności jest przybliżony. Zasięg światła częściowo wywnioskowano.',
 		dyes: 'Kolory',
 		place: (place) => (place === 'item' ? 'Barwnik' : place === 'accent' ? 'Barwnik koloru akcentu' : `Barwnik części ${place.slice(5)}`),
