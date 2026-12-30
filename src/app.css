@@ -136,11 +136,11 @@ main {
 	padding: clamp(1rem, 3vw, 2.25rem);
 	padding-block-start: clamp(0.5rem, 2vw, 1.25rem);
 }
-.shell > main:has([data-room]) > * {
+.shell > main:is(.room > *, :has([data-room])) > * {
 	margin: 0;
 }
 /* A place that fills the window itself says so with `data-room`: no paper, no width and no space around it. */
-.shell > main:has([data-room]),
+.shell > main:is(.room > *, :has([data-room])),
 .island > main {
 	width: 100%;
 	padding: 0;
@@ -161,6 +161,15 @@ footer {
 	align-items: center;
 	gap: 0.5rem;
 	padding: 0.6rem clamp(0.75rem, 2vw, 1.5rem);
+}
+/*
+ * Its parts stand at the end of the line, so while a slow device reads the page in, each would push those before it.
+ * They are seen when the last of them is there. (A browser asks `:has` of an element again when a part of it is read in
+ * completely, so nothing above the whole page may wait for it: the server says that with a class.)
+ */
+.shell > header.searched:not(:has(> .search)),
+.shell > header:not(.searched, :has(> nav)) {
+	visibility: hidden;
 }
 .shell > header > p {
 	flex-basis: 100%;
@@ -263,7 +272,7 @@ footer {
 	grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
 }
 /* The header of the front page lies in the sky. */
-.shell:has([data-room]) > header,
+.shell:is(.room, :has([data-room])) > header,
 .shell.island > header {
 	position: absolute;
 	z-index: 2;
@@ -286,7 +295,7 @@ footer {
 	padding-block-end: 0.5rem;
 }
 @media (min-width: 52.01rem) {
-	:root:has(.island) {
+	:root:is([data-fills], :has(.island)) {
 		scrollbar-gutter: auto;
 	}
 	.island > footer {
@@ -302,16 +311,16 @@ footer {
 	}
 }
 /* A place that fills the window needs the room of the header for itself. The footer says what its lines say, the menu leads to the search and to the records. */
-.shell:has([data-room]) > header > p {
+.shell:is(.room, :has([data-room])) > header > p {
 	display: none;
 }
 @media (max-width: 80rem) {
-	.shell:has([data-room]) > header > .search {
+	.shell:is(.room, :has([data-room])) > header > .search {
 		display: none;
 	}
 }
 @media (max-width: 60rem) {
-	.shell:has([data-room]) > header > .records-link {
+	.shell:is(.room, :has([data-room])) > header > .records-link {
 		display: none;
 	}
 }
