@@ -50,7 +50,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	locals.data = reader;
 	locals.articles = articles;
-	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}`) });
+	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}${TEST_SITE ? ' data-marked' : ''}`) });
 	try {
 		const { response, tag } = await answer(
 			{ request, url, params, route: event.route.id, data: event.isDataRequest },
