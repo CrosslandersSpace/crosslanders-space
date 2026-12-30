@@ -91,6 +91,14 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await tab.until(`${PLACE}.dataset.look.startsWith('~') || ${thing('1')}.ariaPressed === 'false'`);
 	});
 
+	it.each([[1366, 650], [1366, 768], [1920, 960]])('is all in one window of %i by %i, and the line of the site covers nothing of it', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit({ size });
+		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
+		expect(await tab.run(`[document.documentElement.scrollHeight <= innerHeight, document.documentElement.clientWidth]`)).toEqual([true, size[0]]);
+		await tab.run(`${part('status')}.textContent = 'x'`);
+		expect(await tab.run(`((foot) => [...${PLACE}.querySelectorAll('button, [data-part="status"], h1, input')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.right > foot.left && r.left < foot.right && r.bottom > foot.top && r.top < foot.bottom; }).map((e) => e.outerHTML))(document.querySelector('.shell > footer').getBoundingClientRect())`)).toEqual([]);
+	});
+
 	it('saves an outfit, and saves changes into the same one', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await press(tab, thing('1'));

@@ -215,6 +215,13 @@
 	[data-part='stage'][hidden] ~ .before {
 		inset-inline-end: 0.75rem;
 	}
+	/* The line of the site stands in that corner. */
+	@media (min-width: 52.01rem) {
+		.before,
+		.off {
+			inset-block-end: 3.5rem;
+		}
+	}
 	.before > * {
 		margin: 0;
 		pointer-events: auto;
