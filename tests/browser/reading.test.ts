@@ -271,7 +271,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 				expect(await tab.run(`document.querySelector('.menu a[href$="/items/collection"]').checkVisibility()`), at).toBe(true);
 			}
 		// The button of the field is there while it is open, also for a finger.
-		await open('/en/guide/quests');
+		await open('/en/about');
 		await press(...(await middle('.shell > header .search input')));
 		await tab.run(`document.querySelector('.shell > header .search input').value = 'a'`);
 		await press(...(await middle('.shell > header .search button')));

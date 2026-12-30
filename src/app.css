@@ -947,6 +947,10 @@ article li {
 	margin-block: 0 0.25rem;
 	font-size: 1rem;
 }
+/* The letters are smaller here, and a link still has to be high enough for a finger. */
+[data-screen] .cards > .card li a {
+	padding-block: 0.3rem;
+}
 [data-screen] .cards > .card > p {
 	margin-block: 0.25rem;
 }
