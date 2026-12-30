@@ -96,7 +96,7 @@
 {/snippet}
 
 {#if entity.type === 'recipe'}
-	<RecipeOptions recipe={entity} level={2} {page} />
+	<RecipeOptions recipe={entity} {page} />
 {:else if about}
 	<h2>{m.description}</h2>
 	<RecordText of={entity} field={about} {page} />

@@ -16,7 +16,7 @@
 	import Things from './Things.svelte';
 
 	/** Shared goals, bounties, controls, settings, signs or phrases of the chat. What holds for all is said once, above them. */
-	let { section, records, page }: { section: ListedSection; records: ListedEntity[]; page: PageContext } = $props();
+	let { section, records, current = null, page }: { section: ListedSection; records: ListedEntity[]; /** The one that is open beside the list. */ current?: { type: string; id: string } | null; page: PageContext } = $props();
 	const m = $derived(page.m.listed);
 	const NOTES = {
 		shared_goals: 'sharedGoals',
@@ -50,9 +50,9 @@
 <Aside words={m[NOTES[section]]} />
 {#each counts as claim (claim.state)}<Legend titles={[section === 'bounties' ? m.goal : m.contribution]} {claim} {page} />{/each}
 {#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
-{#if goals.length > 0}<div class="cards">{#each goals as record (record.id)}
+{#if goals.length > 0}<div class="cards" data-tiles>{#each goals as record (record.id)}
 	<section class="card">
-		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} /></h3>
+		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} current={record.type === current?.type && record.id === current.id} {page} /></h3>
 		{#if record.type === 'bounty'}
 			<StatedPeriods periods={record.statedPeriods} noted {page} />
 			<p>{m.goal}: {#if record.goal.value}<TargetLink target={record.goal.value.goal} {page} />{/if} <ClaimState claim={record.goal} said={counts} {page} /></p>
@@ -85,3 +85,9 @@
 		{/if}
 	</section>
 {/each}
+
+<style>
+	.cards .card:has(> h3 > :global([aria-current])) {
+		background: var(--chosen);
+	}
+</style>

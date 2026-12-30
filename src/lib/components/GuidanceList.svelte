@@ -12,7 +12,7 @@
 	import TutorialTexts from './TutorialTexts.svelte';
 
 	/** Records of one type. What holds for all of them is said once, above them. */
-	let { records, page }: { records: GuidanceEntity[]; page: PageContext } = $props();
+	let { records, current = null, page }: { records: GuidanceEntity[]; /** The one that is open beside the list. */ current?: string | null; page: PageContext } = $props();
 	const m = $derived(page.m.guidance);
 	const type = $derived(records[0]?.type);
 	const targetOf = ({ type, id }: GuidanceEntity) => ({ state: 'resolved', ref: { type, id } }) as const;
@@ -38,14 +38,14 @@
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
 {#if tournaments.some((r) => r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#if type === 'landmark'}
-	<ul class="places">
-		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
+	<ul class="places" data-tiles>
+		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} current={record.id === current} {page} /></li>{/each}
 	</ul>
 {:else}
-	<div class="cards">
+	<div class="cards" data-tiles>
 	{#each records as record (record.id)}
 		<section class="card">
-			<h3><TargetLink target={targetOf(record)} {page} /></h3>
+			<h3><TargetLink target={targetOf(record)} current={record.id === current} {page} /></h3>
 			{#if record.type === 'tournament'}
 				<StatedPeriods periods={record.statedPeriods} noted {page} />
 				<TournamentFacts {record} listed said={[...entry, ...rewards]} {page} />
@@ -75,6 +75,10 @@
 		background: var(--button);
 	}
 	.places li:hover {
+		background: var(--chosen);
+	}
+	.places li:has(> :global([aria-current])),
+	.cards .card:has(> h3 > :global([aria-current])) {
 		background: var(--chosen);
 	}
 	.places :global(a) {

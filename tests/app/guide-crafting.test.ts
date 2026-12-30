@@ -10,6 +10,8 @@ const open = async (address: string) => (await openPage(address, reader)).body;
 const main = (body: Element) => elements(body, 'main')[0]!;
 /** The things on the tiles of a list. */
 const listed = (body: Element) => elements(main(body), 'ul').filter((u) => u.attributes['data-look'] === 'tiles').flatMap((u) => elements(u, 'li')).flatMap((l) => elements(l, 'a').slice(0, 1)).map(textOf);
+/** What stands with its number on the card of a recipe. */
+const things = (body: Element) => elements(elements(body, 'section').find((s) => s.attributes['data-pane'] === 'facts')!, 'a').filter((a) => a.attributes['data-mention']).map(textOf);
 const hrefs = (body: Element) => elements(main(body), 'a').map((a) => a.attributes.href!);
 const follow = (body: Element, words: string) => {
 	const link = elements(main(body), 'a').find((a) => textOf(a).includes(words));
@@ -46,8 +48,7 @@ describe('G07 crafting', () => {
 		const both = readerOf({ ...world, entities: [...world.entities, recipe(204, 108, [pay(101, given(7))], { outputQuantity: given(3) }), recipe(205, 109, [pay(101)])] });
 		const page = async (id: number) => main((await openPage(`/en/guide/crafting/${id}`, both)).body);
 		const known = await page(204);
-		expect(textOf(elements(known, 'p').find((p) => textOf(p).startsWith(m.output))!)).toBe(`${m.output}: Tin coin ×3`);
-		expect(elements(known, 'li').map(textOf)).toContain('Marsh reed ×7');
+		expect(things(known)).toEqual(['Tin coin ×3', 'Marsh reed ×7']);
 		const unknown = textOf(await page(205));
 		expect(unknown).toContain(`Glass coin ${m.quantityUnknown}`);
 		expect(unknown).toContain(`Marsh reed ${m.quantityUnknown}`);
@@ -64,10 +65,10 @@ describe('G07 crafting', () => {
 	});
 	it('G07-T: recipes that need each other show their own materials and nothing further down', async () => {
 		const lamp = main(await open('/en/guide/crafting/201'));
-		expect(elements(lamp, 'li').map(textOf)).toEqual(['Marsh reed ×4', 'Long bench ×1']);
+		expect(things(lamp).slice(1)).toEqual(['Marsh reed ×4', 'Long bench ×1']);
 		const bench = main(await open('/en/guide/crafting/202'));
-		expect(textOf(bench)).toContain('Round lamp ×2');
-		expect(textOf(bench)).not.toContain('×4');
+		expect(things(bench)).toContain('Round lamp ×2');
+		expect(things(bench).join()).not.toContain('×4');
 		const both = await open('/en/guide/crafting?by=material&q=o');
 		expect(listed(both).length).toBeLessThanOrEqual(3);
 	});

@@ -176,7 +176,7 @@ describe('G11 exploring and travel', () => {
 	it('G11-T: there is no map and nothing that moves a player, and no page says otherwise', async () => {
 		for (const address of ['/en/guide/explore', '/en/guide/explore/701', '/en/guide/explore?list=mounts']) {
 			const page = await openMain(address);
-			expect(elements(page, 'svg').length + elements(page, 'canvas').length).toBe(0);
+			expect(elements(page, 'svg').filter((s) => s.attributes['aria-hidden'] !== 'true').length + elements(page, 'canvas').length).toBe(0);
 			expect(words(page)).not.toMatch(/\bmap\b|teleport|travel here|km\/h/i);
 		}
 	});

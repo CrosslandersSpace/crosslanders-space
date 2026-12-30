@@ -83,6 +83,10 @@
 		text-align: start;
 		border-block-end: 1px solid var(--line);
 	}
+	/* A number stays in one piece. Only what a level brings may break. */
+	tbody :is(th, td:not(:nth-child(2))) {
+		white-space: nowrap;
+	}
 	thead th {
 		font-size: 0.8125rem;
 	}

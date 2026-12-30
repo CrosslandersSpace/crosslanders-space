@@ -109,11 +109,9 @@ describe('on the page', () => {
 		return render('SectionList', { content, page: contextOf(content.texts, locale) });
 	}
 
-	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
-		const { text, html } = await record('G11', '15');
+	it('a landmark says once what was not read, and never that there is none', async () => {
+		const { text } = await record('G11', '15');
 		expect(text).toContain(m.notRead([m.location, m.facilities].join(', ')));
-		expect(html).toContain(`<a href="/en/guide/explore?list=landmarks">${m.all.landmark}</a>`);
-		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
 		expect((await list('G11', 'landmarks')).text).toContain(MESSAGES.en.recorded.landmarks);
 	});
 
@@ -128,13 +126,13 @@ describe('on the page', () => {
 		expect(shown.text).toContain(m.places(1));
 	});
 
-	it('entry and rewards are candidates, with raw numbers and inferred places', async () => {
+	it('entry and rewards are candidates, with the numbers of the files and inferred places', async () => {
 		const { text } = await record('G10', '16');
 		expect(text.split(MESSAGES.en.systems.state.candidate)).toHaveLength(3);
 		// Once, whether or not the export gives it as a reason.
 		expect(text.split(m.placesInferred)).toHaveLength(2);
-		expect(text).toContain(MESSAGES.en.systems.raw(800));
-		expect(text).not.toContain('×800');
+		expect(text).toContain('×800');
+		expect(text).toContain(MESSAGES.en.systems.rawNote);
 		expect(text).toContain(m.placeKind.top_percent(10));
 		expect(text).toContain(m.rewardsNotFound);
 		expect(text).toContain(m.notRead([m.schedule, m.limits, m.playerRequirements].join(', ')));

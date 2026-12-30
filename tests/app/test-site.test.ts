@@ -162,9 +162,9 @@ describe('the files of a release', () => {
 			const asked: FileName[] = [];
 			await openPage(address, (await opened(projection, asked)).reader('ja'), undefined, sampleAssets);
 			expect(asked.filter((name) => ['records', 'texts-ja'].includes(name) || name.startsWith('names')), address).toEqual([]);
-			// Quests that a level lists and that are of no friendship are asked for by the page of the person itself.
+			// Quests that a level lists and that are of no friendship are asked for by the page of the person itself. So is the thing that a recipe makes.
 			const ahead = filesFor(new URL(address, 'https://x'), ['ja']);
-			if (/\/guide\/|\/items/.test(address)) expect(asked.filter((name) => !ahead.includes(name) && !name.startsWith('assets-') && !(address.includes('/people/') && name.startsWith('quests-'))), address).toEqual([]);
+			if (/\/guide\/|\/items/.test(address)) expect(asked.filter((name) => !ahead.includes(name) && !name.startsWith('assets-') && !(address.includes('/people/') && name.startsWith('quests-')) && !(address.includes('/crafting/') && name.startsWith('items-'))), address).toEqual([]);
 		}
 	});
 

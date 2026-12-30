@@ -16,7 +16,7 @@
 	import SaleTiles from './SaleTiles.svelte';
 	import SystemTiles from './SystemTiles.svelte';
 
-	let { content, small = {}, page }: { content: SectionContent; small?: Record<string, Picture>; page: PageContext } = $props();
+	let { content, small = {}, current = null, page }: { content: SectionContent; small?: Record<string, Picture>; /** The record that is open beside the list. */ current?: { type: string; id: string } | null; page: PageContext } = $props();
 	const m = $derived(page.m.systems);
 	const NOTES = {
 		goods: null,
@@ -113,11 +113,11 @@
 {#each lines as line, i (i)}<Legend {...line} {page} />{/each}
 {#if leftOut}<Aside words={m.withoutLine(m.acquisition)} />{/if}
 {#if 'records' in content}
-	<GuidanceList records={content.records} {page} />
+	<GuidanceList records={content.records} current={current?.id ?? null} {page} />
 {:else if content.section === 'events'}
 	<EventList events={content.events} {page} />
 {:else if 'listed' in content}
-	<ListedList section={content.section} records={content.listed} {page} />
+	<ListedList section={content.section} records={content.listed} {current} {page} />
 {:else if content.section === 'goods'}
 	<GoodsList goods={content.goods} filter={content.filter!} {page} />
 {:else if content.section === 'currencies'}
