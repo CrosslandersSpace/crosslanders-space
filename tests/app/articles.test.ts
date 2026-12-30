@@ -149,7 +149,8 @@ describe('the approval', () => {
 		const { articles } = data.content as { articles: { translation: string; lang: string }[] };
 		expect(articles[0]).toMatchObject({ translation: state, lang });
 		const said = messagesFor(locale).messages.articles.translation[state](lang === 'ja' ? '日本語' : 'English');
-		expect(textOf(body)).toContain(said);
+		// `textOf` has one plain space for every space, also for the one that French has before a colon.
+		expect(textOf(body)).toContain(said.replace(/\s+/g, ' '));
 	});
 	it('falls back to the original where no translation is approved', async () => {
 		const { body } = await village([change((a) => (a.words = a.words.slice(0, 1)))], 'de');
