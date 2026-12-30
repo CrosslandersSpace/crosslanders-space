@@ -24,7 +24,7 @@
 
 {#snippet face()}
 	{#each pictures as p, i (i)}<img src={p.path} width={p.width} height={p.height} alt="" />{/each}
-	<span class={['words', { quiet: !speaks }]}>{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
+	<span class={['words', { quiet: !speaks }]} data-bubble={speaks ? undefined : ''}>{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
@@ -40,11 +40,9 @@
 {:else}<span class="face">{@render face()}</span>{/if}
 
 <style>
-	details {
-		position: relative;
-	}
 	summary,
 	.face {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
@@ -87,6 +85,11 @@
 		pointer-events: none;
 	}
 	:not(:hover, :focus-visible) > .quiet {
+		/* As in `Mention`. */
+		inset: 0;
+		translate: none !important;
+		width: auto;
+		overflow: hidden;
 		clip-path: inset(50%);
 	}
 	img + img {

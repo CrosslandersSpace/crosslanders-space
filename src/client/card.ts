@@ -101,6 +101,25 @@ async function show(address: string, at: HTMLElement | null, whole: string): Pro
 	}
 }
 
+/** The name over a picture stays in the part that it is in: moved from the edge, and below the picture where there is no room above. */
+function keepInside(event: Event): void {
+	const mark = (event.target as Element).closest('a[data-mention], summary[data-group]');
+	const name = mark?.querySelector<HTMLElement>('[data-bubble]');
+	if (!mark || !name) return;
+	name.style.translate = '';
+	let part = mark.parentElement;
+	while (part && getComputedStyle(part).overflowY === 'visible') part = part.parentElement;
+	const at = part?.getBoundingClientRect() ?? { left: 0, top: 0 };
+	const { clientWidth, clientHeight } = part ?? document.documentElement;
+	const own = name.getBoundingClientRect();
+	const x = Math.max(at.left - own.left, Math.min(0, at.left + clientWidth - own.right));
+	const below = mark.getBoundingClientRect().bottom - own.top;
+	const y = own.top >= at.top ? 0 : own.bottom + below <= at.top + clientHeight ? below : at.top - own.top;
+	if (x || y) name.style.translate = `${x}px ${y}px`;
+}
+document.addEventListener('pointerover', keepInside);
+document.addEventListener('focusin', keepInside);
+
 document.addEventListener(
 	'click',
 	(event) => {
