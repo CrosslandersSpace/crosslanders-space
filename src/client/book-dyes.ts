@@ -23,12 +23,16 @@ export type Dyes = {
 	close(): boolean;
 	/** The thing at the side is another one. `change`: the colour of something on a board is being chosen. */
 	begin(id: string, name: string, change?: { from: string | null; to(dye: string | null, dyeing: Dyeing): void }): void;
+	/** The colours of something that the figure wears. On a phone they stand in `host`. */
+	of(worn: Worn): void;
 	/** Nothing is at the side any more. */
 	end(): void;
 	/** The colour of the thing at the side. */
 	now(): { dye: string | null; dyeing: Dyeing } | null;
 	paint(): void;
 };
+/** `places`: what else of it takes a dye. `everywhere`: gives a dye to all that is worn. */
+export type Worn = { id: string; name: string; dyeing: Dyeing; host: HTMLElement; places: { words: string; isOn: boolean; go(): void }[]; everywhere(dye: string | null): void };
 type Way = 'finished' | 'dyes';
 
 export function openDyes(root: HTMLElement, page: Page): Dyes {
@@ -62,11 +66,14 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 		return dot;
 	};
 
-	async function show(): Promise<void> {
-		const dyeing = asked();
-		if (!thing || !dyeing) return;
+	async function show(worn?: Worn): Promise<void> {
+		const dyeing = worn?.dyeing ?? asked();
+		const about = worn ?? thing;
+		if (!about || !dyeing) return;
 		close();
-		const { id, name, change } = thing;
+		const { id, name } = about;
+		const change = worn ? undefined : thing?.change;
+		const host = worn?.host ?? facts;
 		const over = new AbortController();
 		const sheet = element('section', { className: 'dye-sheet', ariaLabel: `${w.dyeing}: ${name}` });
 		const paints: (() => void)[] = [];
@@ -74,7 +81,7 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 		open = mine;
 		root.classList.add('dyeing');
 		button()?.setAttribute('aria-expanded', 'true');
-		if (narrow.matches) facts.prepend(sheet);
+		if (narrow.matches) host.prepend(sheet);
 		else {
 			list.after(sheet);
 			list.inert = true;
@@ -99,7 +106,7 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 				drawing.unobserve(target);
 				void dyeing.draw((target as HTMLElement).dataset.dye || null, canvas, over.signal).then((was) => was && (canvas.dataset.drawn = ''), () => {});
 			}
-		}, { root: narrow.matches ? facts : sheet, rootMargin: '150px 0px' });
+		}, { root: narrow.matches ? host : sheet, rootMargin: '150px 0px' });
 		over.signal.addEventListener('abort', () => drawing.disconnect());
 
 		const cardOf = (dye: { id: string; name: string } | null) => {
@@ -162,6 +169,11 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 			made.dataset.hue = one;
 			return made;
 		};
+		const everywhereShown = ({ everywhere }: Worn) => {
+			const one = element('button', { type: 'button', className: 'everywhere', textContent: w.everywhere });
+			one.addEventListener('click', () => everywhere(dyeing.chosen()));
+			return one;
+		};
 		const present = new Set(family.values());
 		const ways = element('div', { className: 'views' }, ...(['finished', 'dyes'] as const).map((one) => switchOf(w.dyeWays[one], '', () => way === one, () => {
 			way = one;
@@ -175,11 +187,13 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 			button()?.focus();
 		});
 		sheet.dataset.way = way;
+		if (worn) sheet.dataset.worn = '';
 		sheet.append(
 			element('header', {}, back, element('h2', {}, name, element('small', { textContent: page.fill(w.colourCount, { n: dyes.length + 1 }) })), ways),
 			...(change ? [element('p', { className: 'for-board', textContent: w.colourOnBoard })] : []),
 			element('div', { className: 'hues' }, switchOf(w.all, '', () => colour === '' && !owned && !plain, () => ([colour, owned, plain] = ['', false, false])), ...COLOURS.filter((c) => present.has(c)).map(familyShown), switchOf(w.dyesHad, '', () => owned, () => (owned = !owned)), ...(dyes.some((d) => d.pattern) ? [switchOf(w.noPattern, '', () => plain, () => (plain = !plain))] : [])),
-			element('p', { className: 'dye-line' }, w.dyeNow, said),
+			...(worn && worn.places.length > 1 ? [element('div', { className: 'hues' }, ...worn.places.map(({ words, isOn, go }) => { const one = element('button', { type: 'button', textContent: words }); one.setAttribute('aria-pressed', String(isOn)); one.addEventListener('click', go); return one; }))] : []),
+			element('p', { className: 'dye-line' }, w.dyeNow, said, ...(worn ? [everywhereShown(worn)] : [])),
 			cards,
 			none
 		);
@@ -216,7 +230,7 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 		{ capture: true }
 	);
 	// Another grade of the same thing looks otherwise.
-	stage.addEventListener('change', (event) => (event.target as HTMLElement).matches('[data-looks] input') && open && setTimeout(show, 300));
+	stage.addEventListener('change', (event) => (event.target as HTMLElement).matches('[data-looks] input') && open && setTimeout(() => void show(), 300));
 	narrow.addEventListener('change', close);
 	return {
 		close,
@@ -233,6 +247,7 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 			dyeing.choose(change.from);
 			void show();
 		},
+		of: (worn) => void show(worn),
 		end() {
 			close();
 			thing = null;

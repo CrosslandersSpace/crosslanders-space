@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bookWords } from '../../src/lib/book/words.ts';
 import { BOOK_KINDS, type BookSource } from '../../src/lib/contracts/book.ts';
 import { model, strip } from '../../src/lib/models/make.ts';
@@ -15,6 +15,7 @@ import { buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { noFirst, withDetails } from '../fixtures/details.ts';
+import { becomes, openDyes, press } from '../fixtures/hand.ts';
 import { fixture, withPackage } from '../fixtures/package.ts';
 import { claim } from '../fixtures/systems.ts';
 
@@ -29,7 +30,7 @@ const BOOK: BookSource = {
 		{ id: '12', kind: 'decor', in: [['lights'], ['small', 'kitchen']], where: ['home'], does: ['light'] },
 		{ id: '9021', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9022', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
-		{ id: '9023', kind: 'fashion' },
+		{ id: '9023', kind: 'fashion', in: [['hats', 'caps']] },
 		{ id: '9024', kind: 'dyes' },
 		{ id: '9025', kind: 'dyes' }
 	],
@@ -85,28 +86,6 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.open(site.origin + path);
 		await tab.until(`document.querySelector('[data-test-mark], .test-mark')`);
 		return tab;
-	};
-	/** Where the first one that is seen lies. It fails if something else lies on it. */
-	const press = async (tab: Tab, selector: string) => {
-		const find = `[...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.checkVisibility())`;
-		await tab.until(find);
-		const { x, y, free } = await tab.run<{ x: number; y: number; free: boolean }>(`(() => {
-			const e = ${find};
-			e.scrollIntoView({ block: 'nearest' });
-			const { left, top, width, height } = e.getBoundingClientRect();
-			const [x, y] = [left + width / 2, top + height / 2];
-			const there = document.elementFromPoint(x, y);
-			return { x, y, free: e === there || e.contains(there) };
-		})()`);
-		expect(free, `${selector} can be hit`).toBe(true);
-		for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
-	};
-	/** Without a graphics card the picture stays until the reader asks for more, as on the machines of GitHub. */
-	const openDyes = async (tab: Tab) => {
-		const find = `document.querySelector('[data-part=look] [data-look-of] [data-part=open]')`;
-		await tab.until(`${find} && (!${find}.hidden || document.querySelector('[data-dye-open]')?.checkVisibility())`);
-		if (await tab.run(`!${find}.hidden && !${find}.disabled`)) await press(tab, '[data-part=look] [data-look-of] [data-part=open]');
-		await press(tab, '[data-dye-open]');
 	};
 	const card = (id: string) => `[data-part=list] [data-id="${id}"]`;
 	const shown = (tab: Tab) => tab.run<string[]>(`[...new Set([...document.querySelectorAll('[data-part=list] [data-id]')].map((e) => e.dataset.id))].sort()`);
@@ -214,8 +193,6 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
-	/** Says what it was instead if it does not come. */
-	const becomes = (tab: Tab, what: string, wanted: string) => vi.waitFor(async () => expect(await tab.run(what)).toBe(wanted), { timeout: 20_000, interval: 50 });
 	const drawn = (dye: string) => `document.querySelector('.dye-cards [data-dye="${dye}"] canvas[data-drawn]')`;
 	it.each([['a wide window', WIDE], ['a phone', PHONE]])('shows the thing itself in every colour, dyes it at a press, and goes back to the list, in %s', { timeout: PATIENCE }, async (_, size) => {
 		const tab = await visit('/en/book/decor', size);

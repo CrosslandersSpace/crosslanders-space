@@ -6,13 +6,18 @@ import type { Locale } from '../contracts/locales.ts';
 const ja = {
 	title: 'アイテム図鑑', back: '戻る', search: '名前でさがす', find: 'さがす', filter: '絞り込み', test: 'テスト版・非公式', menu: '言語とこのサイトについて', close: '閉じる', found: 'さがした結果',
 	kinds: { decor: '装飾', fashion: 'ファッション', finds: '収集品', tools: '道具', materials: '素材', currencies: '通貨', supplies: '消耗品', recipes: 'レシピ', dyes: '染料', emotes: 'エモートと称号', music: '音楽', gifts: 'ギフト', quests: 'クエスト' } satisfies Record<BookKind, string>,
-	sections: { seats: 'イスとベッド', tables: 'テーブル', storage: '収納', lights: '照明', rugs: 'ラグ', floor: '床に置くもの', small: '小物', walls: '壁飾り', ceiling: '天井飾り', plants: '植物と自然', stations: '作業台', devices: '仕掛け', building: '建材', houses: '家と部屋' } satisfies Record<BookSection, string>,
+	sections: { seats: 'イスとベッド', tables: 'テーブル', storage: '収納', lights: '照明', rugs: 'ラグ', floor: '床に置くもの', small: '小物', walls: '壁飾り', ceiling: '天井飾り', plants: '植物と自然', stations: '作業台', devices: '仕掛け', building: '建材', houses: '家と部屋', hair: '髪とヒゲ', hats: '帽子とかぶりもの', face: 'メガネとマスク', tops: 'トップス', dresses: 'ワンピースとつなぎ', bottoms: 'ボトムス', shoes: '靴', backpacks: 'リュック', gliders: 'グライダー' } satisfies Record<BookSection, string>,
 	parts: {
 		'small.food': '食べ物と飲み物', 'small.kitchen': '食器とキッチン', 'small.books': '本と文房具', 'small.electric': '家電と音響', 'small.figures': 'おもちゃと置物', 'small.green': '鉢植えと花', 'small.tools': '道具', 'small.boxes': '箱と積めるもの',
 		'walls.pictures': '絵とポスター', 'walls.ornaments': '飾り', 'walls.mirrors': '鏡とフック', 'walls.signs': '看板', 'walls.fittings': '壁の設備', 'walls.tiles': '壁タイル',
-		'building.floors': '床と土台', 'building.walls': '壁', 'building.posts': '柱', 'building.doors': 'ドア', 'building.windows': '窓', 'building.stairs': '階段', 'building.roofs': '屋根', 'building.fences': '柵と門'
+		'building.floors': '床と土台', 'building.walls': '壁', 'building.posts': '柱', 'building.doors': 'ドア', 'building.windows': '窓', 'building.stairs': '階段', 'building.roofs': '屋根', 'building.fences': '柵と門',
+		'hair.hair': '髪', 'hair.beard': 'ヒゲ', 'hats.caps': '帽子', 'hats.ears': '耳・ツノ・髪飾り', 'hats.covers': '頭をおおうもの', 'face.glasses': 'メガネとゴーグル', 'face.masks': 'マスク', 'face.others': '補聴器・そのほか',
+		'tops.shirts': 'シャツ', 'tops.sweaters': 'セーター', 'tops.jackets': '上着', 'tops.vests': 'ベストと鎧', 'tops.aprons': 'エプロン', 'tops.swim': '水着とタオル', 'dresses.dresses': 'ワンピース', 'dresses.suits': 'つなぎと着ぐるみ',
+		'bottoms.pants': 'パンツ', 'bottoms.shorts': 'ショートパンツ', 'bottoms.skirts': 'スカート', 'bottoms.swim': '水着', 'shoes.sneakers': 'スニーカー', 'shoes.boots': 'ブーツ', 'shoes.leather': '革靴・そのほか', 'shoes.sandals': 'サンダルとスリッパ', 'shoes.feet': '足もと'
 	} as Record<string, string>,
-	view: '表示', views: { pictures: '絵', ways: '入手方法', sets: 'セット' }, making: 'ムードボードを作る',
+	view: '表示', views: { pictures: '絵', ways: '入手方法', sets: 'セット' }, making: 'ムードボードを作る', fitting: '試着する', outfits: 'コーデ', outfitName: 'コーデ{n}', newOutfit: '新しいコーデ', nameOfOutfit: 'コーデの名前', foldOutfits: '試着をたたむ', unfoldOutfits: '試着を開く', removeOutfit: 'このコーデを消す',
+	wear: '着る', wearSo: 'この色で着る', takeOffIt: '外す', tookOff: '外したもの：', nothingWorn: '＋で着せてみましょう', noModel: '人物には表示できません', has: 'もつ', undo: 'ひとつ戻す', pose: 'ポーズ', skin: '肌', dark: '暗い所', usual: 'もとの色', tone: '肌の色{n}', everywhere: '全身に使う', placeItem: '全体の色', placeAccent: '差し色', placePart: '部分{n}',
+	missingN: '足りないもの {n}点', saved: '保存済み', share: '共有リンク', copied: 'リンクをコピーしました', shared: '届いたコーデ', keepIt: '自分のコーデに入れる', badLook: 'このリンクのコーデは読めませんでした。',
 	all: 'すべて', owned: '持っているか', notYet: 'まだ', have: '持っている', style: '雰囲気', where: '置ける場所',
 	places: { home: '自宅', waystation: 'ウェイステーション', wilderness: '荒野' } satisfies Record<BookPlace, string>, undecided: '未定',
 	buy: '買う', craft: '作る', recipe: 'レシピ', learned: 'レシピ解放済み', noRecipe: 'レシピなし', isLearned: '解放済み',
@@ -29,13 +34,18 @@ export type BookWords = typeof ja;
 const en: BookWords = {
 	title: 'Item book', back: 'Back', search: 'Search by name', find: 'Search', filter: 'Filter', test: 'Unofficial test version', menu: 'Language and about this site', close: 'Close', found: 'Results',
 	kinds: { decor: 'Decorations', fashion: 'Fashion', finds: 'Collectibles', tools: 'Tools', materials: 'Materials', currencies: 'Currencies', supplies: 'Supplies', recipes: 'Recipes', dyes: 'Dyes', emotes: 'Emotes and titles', music: 'Music', gifts: 'Gifts', quests: 'Quests' },
-	sections: { seats: 'Chairs and beds', tables: 'Tables', storage: 'Storage', lights: 'Lights', rugs: 'Rugs', floor: 'On the floor', small: 'Small things', walls: 'Wall decor', ceiling: 'Ceiling decor', plants: 'Plants and nature', stations: 'Crafting stations', devices: 'Devices', building: 'Building parts', houses: 'Houses and rooms' },
+	sections: { seats: 'Chairs and beds', tables: 'Tables', storage: 'Storage', lights: 'Lights', rugs: 'Rugs', floor: 'On the floor', small: 'Small things', walls: 'Wall decor', ceiling: 'Ceiling decor', plants: 'Plants and nature', stations: 'Crafting stations', devices: 'Devices', building: 'Building parts', houses: 'Houses and rooms', hair: 'Hair and beards', hats: 'Hats and headwear', face: 'Glasses and masks', tops: 'Tops', dresses: 'Dresses and suits', bottoms: 'Bottoms', shoes: 'Shoes', backpacks: 'Backpacks', gliders: 'Gliders' },
 	parts: {
 		'small.food': 'Food and drink', 'small.kitchen': 'Tableware and kitchen', 'small.books': 'Books and stationery', 'small.electric': 'Electronics and sound', 'small.figures': 'Toys and figures', 'small.green': 'Potted plants and flowers', 'small.tools': 'Tools', 'small.boxes': 'Boxes and stacks',
 		'walls.pictures': 'Pictures and posters', 'walls.ornaments': 'Ornaments', 'walls.mirrors': 'Mirrors and hooks', 'walls.signs': 'Signs', 'walls.fittings': 'Fittings', 'walls.tiles': 'Wall tiles',
-		'building.floors': 'Floors and bases', 'building.walls': 'Walls', 'building.posts': 'Posts', 'building.doors': 'Doors', 'building.windows': 'Windows', 'building.stairs': 'Stairs', 'building.roofs': 'Roofs', 'building.fences': 'Fences and gates'
+		'building.floors': 'Floors and bases', 'building.walls': 'Walls', 'building.posts': 'Posts', 'building.doors': 'Doors', 'building.windows': 'Windows', 'building.stairs': 'Stairs', 'building.roofs': 'Roofs', 'building.fences': 'Fences and gates',
+		'hair.hair': 'Hair', 'hair.beard': 'Beards', 'hats.caps': 'Hats', 'hats.ears': 'Ears, horns and hair ornaments', 'hats.covers': 'Hoods and helmets', 'face.glasses': 'Glasses and goggles', 'face.masks': 'Masks', 'face.others': 'Hearing aids and others',
+		'tops.shirts': 'Shirts', 'tops.sweaters': 'Sweaters', 'tops.jackets': 'Jackets', 'tops.vests': 'Vests and armour', 'tops.aprons': 'Aprons', 'tops.swim': 'Swimwear and towels', 'dresses.dresses': 'Dresses', 'dresses.suits': 'Overalls and costumes',
+		'bottoms.pants': 'Trousers', 'bottoms.shorts': 'Shorts', 'bottoms.skirts': 'Skirts', 'bottoms.swim': 'Swimwear', 'shoes.sneakers': 'Sneakers', 'shoes.boots': 'Boots', 'shoes.leather': 'Leather shoes and others', 'shoes.sandals': 'Sandals and slippers', 'shoes.feet': 'Feet'
 	},
-	view: 'View', views: { pictures: 'Pictures', ways: 'How to get', sets: 'Sets' }, making: 'Make a mood board',
+	view: 'View', views: { pictures: 'Pictures', ways: 'How to get', sets: 'Sets' }, making: 'Make a mood board', fitting: 'Try on', outfits: 'Outfits', outfitName: 'Outfit {n}', newOutfit: 'New outfit', nameOfOutfit: 'Name of the outfit', foldOutfits: 'Fold the fitting room', unfoldOutfits: 'Open the fitting room', removeOutfit: 'Delete this outfit',
+	wear: 'Put on', wearSo: 'Wear in this colour', takeOffIt: 'Take off', tookOff: 'Taken off: ', nothingWorn: 'Put something on with +', noModel: 'Cannot be shown on the figure', has: 'Have', undo: 'One step back', pose: 'Pose', skin: 'Skin', dark: 'Dark room', usual: 'Usual colour', tone: 'Skin tone {n}', everywhere: 'Use on everything', placeItem: 'Main colour', placeAccent: 'Accent', placePart: 'Part {n}',
+	missingN: 'Still missing: {n}', saved: 'Saved', share: 'Share link', copied: 'The link was copied', shared: 'Shared outfit', keepIt: 'Add to my outfits', badLook: 'The outfit in this link could not be read.',
 	all: 'All', owned: 'Owned', notYet: 'Not yet', have: 'Owned', style: 'Style', where: 'Can be placed',
 	places: { home: 'Home', waystation: 'Waystation', wilderness: 'Wilderness' }, undecided: 'Not sure yet',
 	buy: 'Buy', craft: 'Craft', recipe: 'Recipe', learned: 'Recipe unlocked', noRecipe: 'No recipe', isLearned: 'Unlocked',

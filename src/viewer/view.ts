@@ -2,7 +2,7 @@ import { otherSide, START, START_BELOW, START_PERSON, turned, writeLook, type Lo
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { TOO_LONG } from '../client/bring.ts';
 import { figureIn, keepFigure, keptFigure } from '../client/figure.ts';
-import type { Dyeing } from '../client/dyeing.ts';
+import type { Dyeing, DyesOf } from '../client/dyeing.ts';
 import { tell } from '../client/told.ts';
 import { openStage, type Source } from './stage.ts';
 
@@ -132,7 +132,9 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined || (!given && shown.person !== null) };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
-		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
+		// What is on the back is seen from behind.
+		const isBehind = !given && shown.models[0]?.covers.length === 1 && shown.models[0].covers[0] === 'back';
+		let start = person ? { ...START_PERSON, turn: START_PERSON.turn + (isBehind ? 180 : 0) } : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
 		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn(keptFigure(), person) }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
@@ -329,15 +331,38 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				)
 			);
 		}
+		const inDye = (dyes: Partial<Record<DyePlace, string>>, at: DyePlace, dye: string | null) => {
+			const now = { ...dyes };
+			if (dye) now[at] = dye;
+			else delete now[at];
+			return now;
+		};
+		if (given)
+			place.addEventListener(
+				'model-dyes-of',
+				(event) => {
+					const { id, at, dyes, choose, give } = (event as CustomEvent<DyesOf>).detail;
+					const { models, dyes: strips } = given.wardrobe;
+					const which = () => look.things.findIndex((t) => t.id === id);
+					if (which() < 0 || !models[id]?.places.some((p) => p.place === at)) return;
+					const there = dyes.filter((d) => Object.hasOwn(strips, d.id));
+					const back = models[id].covers.every((c) => c === 'back');
+					give({
+						place: at,
+						dyes: there.map((d) => ({ ...d, pattern: strips[d.id]!.pattern !== null && models[id]!.pattern.length > 0 })),
+						chosen: () => look.things[which()]?.dyes[at] ?? null,
+						choose,
+						form: () => 0,
+						draw: (dye, to, until) => stage.sample({ ...look, things: look.things.map((t) => (t.id === id ? { ...t, dyes: inDye(t.dyes, at, dye) } : t)) }, from, which(), { ...START_PERSON, turn: START_PERSON.turn + (back ? 180 : 0) }, to, AbortSignal.any([signal, until])),
+						tints: () => stage.tints(which(), at, new Map(there.map((d) => [d.id, strips[d.id]!.path])))
+					});
+				},
+				{ signal }
+			);
 		const [main] = rows;
 		if (main && !given) {
 			const { place: at, dyes } = main;
-			const dyedIn = (dye: string | null): Look => {
-				const now = { ...look.things[0]!.dyes };
-				if (dye) now[at] = dye;
-				else delete now[at];
-				return { ...look, things: [{ ...look.things[0]!, dyes: now }] };
-			};
+			const dyedIn = (dye: string | null): Look => ({ ...look, things: [{ ...look.things[0]!, dyes: inDye(look.things[0]!.dyes, at, dye) }] });
 			const dyeing: Dyeing = {
 				place: at,
 				dyes: dyes.map((id) => ({ id, name: shown.dyes[id]!.name, pattern: shown.dyes[id]!.pattern !== null && shown.models.some((m) => m.pattern.length > 0) })),

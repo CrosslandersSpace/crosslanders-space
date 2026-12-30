@@ -1,8 +1,9 @@
-import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
+import type { Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
 import { PLACES, type BookPlace } from '../lib/contracts/book.ts';
 import { add, MAX_NAME, newBoard, remove, rename, setColour, type Board, type Change, type Piece } from '../lib/boards/model.ts';
 import { openBoards } from '../lib/boards/store.ts';
+import { missingShown, type Priced } from './book-missing.ts';
 import type { DyedPictures } from './dyed-pictures.ts';
 import type { Dyeing } from './dyeing.ts';
 import { element } from './page.ts';
@@ -23,7 +24,7 @@ export type BoardSide = {
 	/** The names of the dyes are there. */
 	named(): void;
 };
-type Page = {
+type Page = Priced & {
 	w: BookWords;
 	/** Opens it so that its colour can be chosen. */
 	look(id: string, dye: string | null, change: (dye: string | null, dyeing: Dyeing) => void): void;
@@ -32,15 +33,8 @@ type Page = {
 	repaint(): void;
 	tell(words: string): void;
 	hasIt(id: string): boolean;
-	rowOf(id: string): BookRow | undefined;
 	pictureOf(id: string, size?: number): HTMLElement;
-	costShown(cost: BookCost): HTMLElement;
 	wordOf(id: string): Word;
-	fill(words: string, values: Record<string, number>): string;
-	hasDye(dye: string): boolean;
-	noteDye(dye: string): void;
-	/** The name of a dye, as soon as it is known. */
-	dyeName(dye: string): Word | undefined;
 	pictures: DyedPictures;
 	onMarks(show: () => void): void;
 };
@@ -150,35 +144,8 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		more.ariaLabel = `${w.put}: ${name}`;
 		return element('li', { className: page.hasIt(id) ? '' : 'lacks' }, open, ...(page.hasIt(id) ? [] : [element('i', { textContent: w.notYet })]), element('span', { className: 'steps' }, less, element('b', { textContent: String(own.length) }), more));
 	}
-	/** What is still missing, once as bought and once as made. */
-	function missing(board: Board): HTMLElement | null {
-		const wanted = [...kindsOn(board)].filter((id) => !page.hasIt(id)).map((id) => ({ row: page.rowOf(id), times: board.pieces.filter((p) => p.id === id).length }));
-		const dyes = [...new Set(board.pieces.flatMap((p) => dyeOf(p) ?? []))];
-		const dyeShown = (dye: string) => {
-			const word = page.dyeName(dye);
-			const one = element('button', { type: 'button', className: 'used', textContent: word?.[0] ?? '…', ...(word?.[1] && { lang: word[1] }) });
-			one.setAttribute('aria-pressed', String(page.hasDye(dye)));
-			one.addEventListener('click', () => page.noteDye(dye));
-			return one;
-		};
-		if (wanted.length === 0 && dyes.length === 0) return null;
-		const sum = (way: 'buy' | 'craft') => {
-			const total = new Map<string, BookCost>();
-			let n = 0;
-			for (const { row, times } of wanted) {
-				const price: BookPrice | undefined = row?.[way];
-				if (!price) continue;
-				n += times;
-				for (const cost of price.costs) {
-					const key = `${cost.id}${cost.any ? '*' : ''}`;
-					total.set(key, { ...cost, amount: (total.get(key)?.amount ?? 0) + cost.amount * times });
-				}
-			}
-			return n === 0 ? [] : [element('dt', { textContent: fill(way === 'buy' ? w.toBuy : w.toCraft, { n }) }), element('dd', {}, ...[...total.values()].map(page.costShown))];
-		};
-		const without = wanted.reduce((n, { row, times }) => (row?.buy || row?.craft ? n : n + times), 0);
-		return element('details', { className: 'needs' }, element('summary', { textContent: w.missing }), element('dl', {}, ...sum('buy'), ...sum('craft'), ...(dyes.length > 0 ? [element('dt', { textContent: w.dyesUsed }), element('dd', {}, ...dyes.map(dyeShown))] : [])), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : []));
-	}
+	const missing = (board: Board) =>
+		missingShown(page, [...kindsOn(board)].filter((id) => !page.hasIt(id)).map((id) => ({ id, times: board.pieces.filter((p) => p.id === id).length })), [...new Set(board.pieces.flatMap((p) => dyeOf(p) ?? []))]);
 	/** Which of them stand open, so that a new pin does not close them. */
 	const open = new Set<string>();
 	function boardShown(board: Board, at: number): HTMLElement {

@@ -7,6 +7,7 @@ import { keyOf, type RecordRef } from '../lib/records/model.ts';
 import { thingsOf, type Thing, type Things } from '../lib/records/overview.ts';
 import { newKey, problemOf, type Boards } from './boards.ts';
 import { byName } from './choices.ts';
+import { isEasy } from './easy.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, say, shownIn } from './page.ts';
 import { loadPieces } from './pieces.ts';
@@ -18,11 +19,6 @@ import { openViewer } from './viewer.ts';
 
 const HASH = '#look=';
 const refOf = (id: string): RecordRef => ({ type: 'item', id });
-/** On a slow or counted line, and on a weak device, the figure comes only when the reader asks for it. */
-function isEasy(): boolean {
-	const { connection, deviceMemory } = navigator as { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number };
-	return !connection?.saveData && !/2g|3g/.test(connection?.effectiveType ?? '') && (deviceMemory ?? 8) >= 4;
-}
 /** The first colors of a strip that stand for something. The rest of it are marks of the game files. */
 function paint(picture: HTMLImageElement) {
 	const canvas = element('canvas', { width: 16, height: 1 });

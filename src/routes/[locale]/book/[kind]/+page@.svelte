@@ -2,8 +2,9 @@
 	import { resolve } from '$app/paths';
 	import starter from '../../../../client/book.ts?worker&url';
 	import { bookWords } from '../../../../lib/book/words.ts';
+	import Fitting from '../../../../lib/components/book/Fitting.svelte';
 	import BookHead from '../../../../lib/components/book/BookHead.svelte';
-	import { COLLECTED, type BookKind } from '../../../../lib/contracts/book.ts';
+	import { COLLECTED, isSorted, type BookKind } from '../../../../lib/contracts/book.ts';
 	import { dataElement } from '../../../../lib/json.ts';
 	import type { PageProps } from './$types';
 
@@ -11,17 +12,18 @@
 	const { words, lang } = $derived(bookWords(data.locale));
 	const kind = $derived(data.list.kind);
 	const isDecor = $derived(kind === 'decor');
+	const sorted = $derived(isSorted(kind));
 	const title = $derived(kind === 'all' ? words.found : words.kinds[kind]);
 	/** Always there above the list. On a phone they stand behind the button. */
-	const ABOVE = $derived([['own', kind === 'recipes' ? words.learned : words.owned], ['style', words.style], ['place', words.where]] as const);
-	const MORE = $derived([['recipe', words.recipe], ['way', words.way], ['does', words.does], ['size', words.size], ['grade', words.grade], ['set', words.set], ['material', words.material]] as const);
+	const ABOVE = $derived([['own', kind === 'recipes' ? words.learned : words.owned], ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
+	const MORE = $derived([['recipe', words.recipe], ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ['set', words.set], ['material', words.material]] as [string, string][]);
 </script>
 
 <svelte:head>
 	<title>{title} - {words.title}</title>
 	<script type="module" src={starter}></script>
 </svelte:head>
-<div class={['book', kind, { plain: !isDecor }]} {lang} data-book>
+<div class={['book', kind, { plain: !sorted }]} {lang} data-book>
 	<div class="top">
 		<BookHead locale={data.locale} {lang} {words} {title} {kind} back={resolve('/[locale]/book', { locale: data.locale })} release={data.release} outage={data.outage}>
 			{#snippet count()}<span class="count" data-part="count" data-collected={COLLECTED.includes(kind as BookKind) ? '' : undefined}></span>{/snippet}
@@ -30,19 +32,17 @@
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path d="m15 15 6 6" /></svg>
 					<input type="search" name="q" data-part="search" placeholder={words.search} aria-label={words.search} autocomplete="off" enterkeyhint="search" />
 				</form>
-				<button type="button" class={['dark', { phone: !isDecor }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>
-				{#if isDecor}
+				<button type="button" class={['dark', { phone: !sorted }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>
+				{#if sorted}
 					<div class="views" role="group" aria-label={words.view} data-filter="view"></div>
-					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h4v5H8zM15 8h1M15 12h1M8 16h8" /></svg>{words.making}</button>
+					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h4v5H8zM15 8h1M15 12h1M8 16h8" /></svg>{isDecor ? words.making : words.fitting}</button>
 				{/if}
 			{/snippet}
 		</BookHead>
 		<div class="bar" data-part="bar">
 			<div class="group" role="group" aria-label={kind === 'recipes' ? words.learned : words.owned} data-filter="own"></div>
-			{#if isDecor}
-				<div class="group wide" role="group" aria-label={words.style} data-filter="style"></div>
-				<div class="group" role="group" aria-label={words.where} data-filter="place"></div>
-			{/if}
+			{#if sorted}<div class="group wide" role="group" aria-label={words.style} data-filter="style"></div>{/if}
+			{#if isDecor}<div class="group" role="group" aria-label={words.where} data-filter="place"></div>{/if}
 		</div>
 	</div>
 	<nav data-part="index" aria-label={title} hidden></nav>
@@ -52,20 +52,20 @@
 		<div class="stage" data-part="stage"></div>
 		<div class="facts" data-part="facts"></div>
 	</aside>
-	{#if isDecor}<aside class="board-side" data-part="boards" aria-label={words.board} hidden></aside>{/if}
+	{#if sorted}<aside class="board-side" data-part="boards" aria-label={isDecor ? words.board : words.outfits} hidden>{#if !isDecor}<Fitting locale={data.locale} {words} />{/if}</aside>{/if}
 	<p class="status" role="status" data-part="status"></p>
 	<dialog data-part="panel" aria-label={words.filter}>
 		<div class="sheet">
 			<button type="button" class="shut" data-close aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
 			<div class="choices">
-				{#if isDecor}
+				{#if sorted}
 					<div class="phone"><h3>{words.view}</h3><div class="options" role="group" aria-label={words.view} data-filter="view"></div></div>
-					<div class="phone"><button type="button" class="make" data-make aria-pressed="false">{words.making}</button></div>
+					<div class="phone"><button type="button" class="make" data-make aria-pressed="false">{isDecor ? words.making : words.fitting}</button></div>
 				{/if}
 				{#each ABOVE as [filter, name] (filter)}
-					{#if isDecor || filter === 'own'}<div class="phone"><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>{/if}
+					<div class="phone"><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>
 				{/each}
-				{#if isDecor}
+				{#if sorted}
 					{#each MORE as [filter, name] (filter)}<div><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>{/each}
 				{/if}
 			</div>
@@ -89,6 +89,7 @@
 		--night: #26364a;
 		--lit: #ffffff26;
 		--star: #dd8f12;
+		--own: #2f7d5f;
 		--c0: #e2673f;
 		--c1: #5b8fd8;
 		--c2: #58a86b;
@@ -628,6 +629,9 @@
 			left: 1rem;
 			writing-mode: vertical-rl;
 			text-orientation: upright;
+			/* Five of them end above the name. */
+			font-size: 0.68rem;
+			letter-spacing: -0.12em;
 		}
 		&.making .piece .only {
 			inset-inline: auto 0.4rem;
@@ -711,6 +715,13 @@
 		}
 		&.making .way .pin {
 			top: calc(50% - 1.15rem);
+		}
+		&.making .way .stars {
+			position: static;
+			writing-mode: vertical-rl;
+			text-orientation: upright;
+			font-size: 0.6rem;
+			letter-spacing: -0.12em;
 		}
 		.way .count {
 			font-size: 0.8rem;
@@ -858,6 +869,25 @@
 			display: block;
 			padding: 0.5rem 0;
 			color: var(--link);
+		}
+		/* On a phone the colours stand below the figure, which stays in sight. */
+		.fit > .dye-sheet {
+			flex: none;
+			padding: 0.8rem;
+			border-radius: 1.2rem;
+			color: var(--ink);
+			background: var(--paper);
+		}
+		.fit:has(> .dye-sheet) > :is(.outfits, .worn, .chosen-one, .foot) {
+			display: none;
+		}
+		.fit:has(> .dye-sheet) > .figure-place {
+			position: sticky;
+			z-index: 3;
+			top: 0;
+			flex: 0 0 17rem;
+			order: -1;
+			box-shadow: 0 0.4rem 0 var(--ink);
 		}
 		.facts > .dye-sheet ~ * {
 			display: none;
@@ -1284,6 +1314,169 @@
 		.tab.more {
 			font-size: 1.5rem;
 		}
+
+		/* The fitting room. */
+		.outfits {
+			display: flex;
+			flex: none;
+			flex-wrap: wrap;
+			gap: 0.4rem;
+		}
+		.outfits button {
+			min-width: 2.75rem;
+			max-width: 12rem;
+			min-height: 2.5rem;
+			padding: 0 0.8rem;
+			overflow: hidden;
+			border: 0;
+			border-radius: 0.8rem;
+			font: inherit;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			color: inherit;
+			background: var(--lit);
+			cursor: pointer;
+		}
+		.outfits button[aria-pressed='true'] {
+			color: var(--ink);
+			background: var(--paper);
+		}
+		.figure-choices button {
+			min-height: 2.5rem;
+			padding: 0 0.8rem;
+			border: 0;
+			border-radius: 0.8rem;
+			font: inherit;
+			font-size: 0.9rem;
+			color: var(--ink);
+			background: var(--veil);
+			box-shadow: inset 0 0 0 1px var(--ink);
+			cursor: pointer;
+		}
+		.figure-choices .tone {
+			width: 2.5rem;
+			padding: 0;
+			border: 3px solid var(--paper);
+			border-radius: 50%;
+			background: var(--tone);
+		}
+		.figure-choices button[aria-pressed='true'] {
+			box-shadow: 0 0 0 3px var(--ink);
+		}
+		/* All that is worn is in one row, however much it is. */
+		.worn {
+			display: flex;
+			flex: none;
+			gap: 0.45rem;
+			margin: 0;
+			padding: 0.2rem 0.2rem 0.4rem;
+			list-style: none;
+		}
+		.worn li {
+			flex: 0 1 3.4rem;
+			min-width: 0;
+		}
+		.worn .none {
+			flex: 1;
+		}
+		.worn button {
+			position: relative;
+			width: 100%;
+			aspect-ratio: 1;
+			padding: 0.2rem;
+			border: 0;
+			border-radius: 0.8rem;
+			background: var(--paper);
+			cursor: pointer;
+		}
+		.worn button[aria-pressed='true'] {
+			box-shadow: 0 0 0 3px var(--star);
+		}
+		.worn img {
+			width: 100%;
+			height: 100%;
+		}
+		.worn i {
+			position: absolute;
+			right: -0.3rem;
+			bottom: -0.4rem;
+			padding: 0.05rem 0.45rem;
+			border-radius: 0.6rem;
+			font-size: 0.7rem;
+			font-style: normal;
+			color: var(--on-dark);
+			background: var(--go);
+		}
+		.worn .has {
+			background: var(--own);
+		}
+		.chosen-one {
+			display: flex;
+			flex: none;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.4rem;
+		}
+		.chosen-one p {
+			flex: 1;
+			min-width: 8rem;
+			margin: 0;
+		}
+		.chosen-one small {
+			display: block;
+			color: inherit;
+			opacity: 0.85;
+		}
+		.fit .foot {
+			flex: none;
+			margin: 0;
+		}
+		.fit .foot > .needs {
+			flex-basis: 100%;
+		}
+		.fit .line {
+			display: flex;
+			flex: 1;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.4rem;
+			margin: 0;
+		}
+		.fit .line input {
+			flex: 1;
+			min-width: 6rem;
+			height: 2.5rem;
+			padding: 0 0.6rem;
+			border: 0;
+			border-radius: 0.6rem;
+			font: inherit;
+			color: inherit;
+			background: var(--lit);
+		}
+		.saved {
+			opacity: 0.85;
+			color: inherit;
+		}
+		.everywhere {
+			min-height: 2.5rem;
+			margin-left: 1rem;
+			padding: 0 1rem;
+			border: 0;
+			border-radius: 1.25rem;
+			font: inherit;
+			color: var(--on-dark);
+			background: var(--ink);
+			cursor: pointer;
+		}
+		.dye-sheet[data-worn] :is(.pin, .pins),
+		&.fashion .pins {
+			display: none !important;
+		}
+		&.fashion .pinned .pin {
+			color: var(--go);
+			background: var(--paper);
+			box-shadow: inset 0 0 0 3px var(--go);
+		}
 	}
 	.folded .board-side {
 		width: auto;
@@ -1470,6 +1663,9 @@
 				left: 0.9rem;
 				writing-mode: vertical-rl;
 				text-orientation: upright;
+				/* Five of them end above the name. */
+				font-size: 0.68rem;
+				letter-spacing: -0.12em;
 			}
 			.piece > .count ~ .stars {
 				top: 1.9rem;
@@ -1531,6 +1727,8 @@
 			}
 			.tabs {
 				display: flex;
+				align-items: center;
+				min-height: 3.2rem;
 			}
 			.tab {
 				display: flex;

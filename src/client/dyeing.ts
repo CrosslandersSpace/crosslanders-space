@@ -15,6 +15,13 @@ export type Dyeing = {
 	/** What the dyes look like on it, the colour that covers the most first. */
 	tints(): Promise<Map<string, string[]>>;
 };
+/** Of one of several things that are worn together. `choose`: the page dresses the figure itself. */
+export type DyesOf = { id: string; at: DyePlace; dyes: { id: string; name: string }[]; choose(dye: string | null): void; give(dyeing: Dyeing): void };
+export function dyeingOf(place: Element, asked: Omit<DyesOf, 'give'>): Dyeing | null {
+	let given: Dyeing | null = null;
+	place.dispatchEvent(new CustomEvent<DyesOf>('model-dyes-of', { detail: { ...asked, give: (dyeing) => (given = dyeing) } }));
+	return given;
+}
 /** Asks the view in `place`. Null: nothing is shown there, or it takes no dye. */
 export function dyeingIn(place: Element): Dyeing | null {
 	let given: Dyeing | null = null;

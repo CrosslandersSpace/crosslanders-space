@@ -57,6 +57,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const asking = view.id === 'C01' ? readQuestionPlace(url.searchParams) : undefined;
 	if (asking === null || (asking && place.page !== 1)) error(404);
 	const pictured = view.id === 'I01V' || view.id === 'I02V' ? (await assets.index('pictures')).pictures : null;
+	// With the book the figure stands beside its list of clothes.
+	if (view.id === 'I04V' && locals.book && (!url.searchParams.has('for') || url.searchParams.get('for') === 'outfit') && (await hasFigure(assets))) redirect(307, `/${locale}/book/fashion?fit`);
 	// There is no page before the outfits. What stands behind the # goes along, so an outfit that was sent opens there.
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
 	const shop = readShopPlace(url.searchParams);

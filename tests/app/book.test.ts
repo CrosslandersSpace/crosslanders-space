@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bookOf, namesOf, thingsIn } from '../../src/lib/book/make.ts';
 import { bookWords } from '../../src/lib/book/words.ts';
-import { BOOK_KINDS, bookProblems, DOES, PARTS, SECTIONS, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
+import { BOOK_KINDS, bookProblems, DOES, PARTS, SECTIONS_OF, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
 import type { Acquisition, Slot, WebEntity, WebItem } from '../../src/lib/contracts/web.ts';
 import { dataElement } from '../../src/lib/json.ts';
 import { publishedOf } from '../../src/lib/contracts/articles.ts';
@@ -20,7 +20,7 @@ const chair: BookClass = { id: '2', kind: 'decor', in: [['seats']], where: ['hom
 
 describe('the file of the classes', () => {
 	it('is fine with the words of the lists', () => {
-		expect(bookProblems(source([chair, { id: '3', kind: 'decor', in: [['lights'], ['walls', 'signs']], does: ['light'], style: 'homey', size: 'small', rank: 1, of: '2', rarity: 2 }, { id: '4', kind: 'fashion' }], { faces: { seats: '2', homey: '3' }, tiles: { decor: [{ file: 'a-1.webp', high: 50, left: 0, low: -3 }] } }))).toEqual([]);
+		expect(bookProblems(source([chair, { id: '3', kind: 'decor', in: [['lights'], ['walls', 'signs']], does: ['light'], style: 'homey', size: 'small', rank: 1, of: '2', rarity: 2 }, { id: '4', kind: 'fashion', in: [['tops', 'shirts'], ['gliders']], style: 'comfy', rarity: 6 }], { faces: { seats: '2', homey: '3', gliders: '4', comfy: '4' }, tiles: { decor: [{ file: 'a-1.webp', high: 50, left: 0, low: -3 }] } }))).toEqual([]);
 	});
 	it.each([
 		['an unknown kind', { id: '3', kind: 'boats' }],
@@ -29,14 +29,17 @@ describe('the file of the classes', () => {
 		['a section for what is no decoration', { id: '3', kind: 'music', in: [['seats']] }],
 		['a section without its part', { id: '3', kind: 'decor', in: [['walls']] }],
 		['a part of another section', { id: '3', kind: 'decor', in: [['walls', 'food']] }],
+		['clothes without a section', { id: '3', kind: 'fashion' }],
+		['clothes in a section of the decorations', { id: '3', kind: 'fashion', in: [['seats']] }],
+		['clothes in a style of the decorations', { id: '3', kind: 'fashion', in: [['gliders']], style: 'homey' }],
 		['a place that is none', { id: '3', kind: 'decor', in: [['seats']], where: ['moon'] }],
-		['the same thing twice', { id: '2', kind: 'fashion' }],
+		['the same thing twice', { id: '2', kind: 'fashion', in: [['gliders']] }],
 		['something that is no ID', { id: '../3', kind: 'fashion' }]
 	])('is refused with %s', (_, wrong) => {
 		expect(bookProblems(source([chair, wrong as unknown as BookClass]))).toEqual([`item ${wrong.id}`]);
 	});
 	it('is refused with a face or a picture that is not there', () => {
-		expect(bookProblems(source([chair], { faces: { seats: '9' }, tiles: { decor: [{ file: '../a.webp', high: 1, left: 1, low: 1 }] } }))).toEqual(['face seats', 'tile decor']);
+		expect(bookProblems(source([chair], { faces: { seats: '9', tops: '2' }, tiles: { decor: [{ file: '../a.webp', high: 1, left: 1, low: 1 }] } }))).toEqual(['face seats', 'face tops', 'tile decor']);
 	});
 });
 
@@ -85,7 +88,7 @@ describe('the words of the book', () => {
 		const { words, lang } = bookWords(locale);
 		expect(lang).toBe(locale === 'ja' ? 'ja' : 'en');
 		for (const kind of BOOK_KINDS) expect(words.kinds[kind]).toBeTruthy();
-		for (const section of SECTIONS) expect(words.sections[section]).toBeTruthy();
+		for (const section of Object.values(SECTIONS_OF).flat()) expect(words.sections[section]).toBeTruthy();
 		for (const [section, parts] of Object.entries(PARTS)) for (const p of parts) expect(words.parts[`${section}.${p}`], `${section}.${p}`).toBeTruthy();
 		for (const does of DOES) expect(words.doing[does]).toBeTruthy();
 	});

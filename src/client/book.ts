@@ -1,12 +1,13 @@
 import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
-import { BOOK_KINDS, DOES, PARTS, PLACES, SECTIONS, SIZES, STYLES, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
+import { BOOK_KINDS, DOES, isSorted, PARTS, PLACES, SECTIONS_OF, SIZES, STYLES_OF, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
 import type { BookData } from '../lib/server/book.ts';
 import type { Locale } from '../lib/contracts/locales.ts';
 import { softBreaks } from '../lib/languages/breaks.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
 import { openBook, type BoardSide } from './book-boards.ts';
 import { openDyes } from './book-dyes.ts';
+import { openOutfits, type OutfitSide } from './book-outfits.ts';
 import { openDyed } from './dyed-pictures.ts';
 import { pageFrom } from './bring.ts';
 import { markOf, noMarks, openMarks, recipeMark, type Mark, type Marks } from './book-marks.ts';
@@ -25,6 +26,8 @@ const language = document.documentElement.lang;
 const number = new Intl.NumberFormat(language);
 const fill = (words: string, values: Record<string, number>) => words.replace(/\{(\w)\}/g, (_, k: string) => number.format(values[k]!));
 const isDecor = data.kind === 'decor';
+/** Decorations and clothes: they have sections, sets and styles, and take a dye. */
+const sorted = isSorted(data.kind) ? data.kind : null;
 const locale = location.pathname.split('/')[1]!;
 
 const wordOf = (id: string): Word => data.names.items[id] ?? [`#${id}`];
@@ -37,7 +40,7 @@ const pictureOf = (id: string, size = 100) => {
 
 // ——— What is chosen ———
 
-const VIEWS = isDecor ? (['pictures', 'ways', 'sets'] as const) : (['pictures'] as const);
+const VIEWS = sorted ? (['pictures', 'ways', 'sets'] as const) : (['pictures'] as const);
 const FILTERS = ['view', 'own', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does'] as const;
 type Filter = (typeof FILTERS)[number];
 type Chosen = Record<Filter, string> & { q: string };
@@ -71,7 +74,7 @@ const fits = (r: BookRow, but?: Filter) => {
 
 // ——— What the reader has ———
 
-const status = part('status');
+const status = root.querySelector<HTMLElement>(':scope > [data-part="status"]')!;
 const tell = (words: string) => {
 	status.textContent = words;
 	setTimeout(() => status.textContent === words && (status.textContent = ''), 4000);
@@ -103,7 +106,7 @@ function cardsOf(rows: BookRow[]): Card[] {
 /** Without its colour or form, if it stands for several. */
 const cardName = ({ row, same }: Card): Word => {
 	const [text, lang] = wordOf(row.id);
-	const short = same.length > 1 ? text.replace(/\s*[((][^()()]*[))]\s*$/, '') : text;
+	const short = same.length > 1 ? text.replace(/\s*[((][^()()]*[))]\s*$|\s+[A-Z]$/, '') : text;
 	return lang ? [short, lang] : [short];
 };
 const costsShown = (price: BookPrice | undefined) =>
@@ -122,6 +125,8 @@ const circle = (mark: Mark, name: string, learned = false) => {
 /** What follows the marks and the boards without a new list. */
 let paints: (() => void)[] = [];
 let boards: BoardSide | null = null;
+/** With clothes the side is the fitting room. */
+let fitting: OutfitSide | null = null;
 const paint = () => {
 	for (const one of paints) one();
 };
@@ -154,12 +159,25 @@ function cardShown(card: Card): HTMLElement {
 	}
 	if (row.stars) shown.append(starsOf(row));
 	if (row.where?.length === 1) shown.append(element('i', { className: 'only', textContent: w.places[row.where[0]!] }));
-	if (isDecor) pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
+	pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
 	return shown;
 }
 /** The plus, while a board is made, and how many are on it. On the board itself they are taken off again, each colour by itself. */
 function pinsOn(shown: HTMLElement, ids: string[], name: string, put: () => void) {
+	if (!sorted) return;
 	const button = element('button', { type: 'button', className: 'pin' });
+	if (!isDecor) {
+		const worn = () => ids.filter((id) => (fitting?.countOn([id]) ?? 0) > 0);
+		button.addEventListener('click', () => (worn().length > 0 ? fitting!.takeOff(worn()) : put()));
+		shown.append(button);
+		paints.push(() => {
+			const isWorn = worn().length > 0;
+			button.textContent = isWorn ? '−' : '+';
+			button.ariaLabel = `${isWorn ? w.takeOffIt : w.wear}: ${name}`;
+			shown.classList.toggle('pinned', isWorn);
+		});
+		return;
+	}
 	const other = element('i', { className: 'other' });
 	const pins = element('i', { className: 'pins' });
 	button.textContent = '+';
@@ -211,14 +229,14 @@ const byWord = (a: Word, b: Word) => Number(a[1] !== undefined) - Number(b[1] !=
 
 type Block = { key: string; name: Word; face: string | undefined; parts: { name: string | null; rows: BookRow[] }[] };
 function blocksOf(rows: BookRow[]): Block[] {
-	const inSections = (all: BookRow[]) => SECTIONS.flatMap((section) => {
+	const inSections = (all: BookRow[]) => (sorted ? SECTIONS_OF[sorted] : []).flatMap((section: BookSection) => {
 		const own = all.flatMap((row) => (row.in ?? []).filter(([s]) => s === section).map(([, p]) => ({ row, p })));
 		if (own.length === 0) return [];
 		const list = (PARTS as Partial<Record<BookSection, readonly string[]>>)[section];
 		const parts = list ? list.flatMap((p) => { const some = own.filter((o) => o.p === p).map((o) => o.row); return some.length > 0 ? [{ name: w.parts[`${section}.${p}`]!, rows: some }] : []; }) : [{ name: null, rows: own.map((o) => o.row) }];
 		return [{ section, parts }];
 	});
-	if (!isDecor) {
+	if (!sorted) {
 		if (data.kind !== 'all' && data.kind !== 'recipes') return [{ key: data.kind, name: [w.kinds[data.kind]], face: undefined, parts: [{ name: null, rows }] }];
 		return BOOK_KINDS.flatMap((kind: BookKind) => {
 			const own = rows.filter((r) => r.kind === kind);
@@ -317,7 +335,7 @@ function choicesOf(f: Filter): Choice[] {
 	const fromLabels = (labels: (number | undefined)[]) => [...new Set(labels)].flatMap((l) => { const words = labelOf(l); return words ? [{ value: String(l), words }] : []; });
 	if (f === 'view') return VIEWS.map((v) => ({ value: v, words: word(w.views[v]) }));
 	if (f === 'own') return [every, { value: 'no', words: word(w.notYet) }, { value: 'yes', words: word(data.kind === 'recipes' ? w.isLearned : w.have) }];
-	if (f === 'style') return [every, ...STYLES.flatMap((s) => { const words = labelOf(data.styles[s]); return words ? [{ value: s, words, face: data.faces[s] }] : []; })];
+	if (f === 'style') return [every, ...(sorted ? STYLES_OF[sorted] : []).flatMap((s) => { const words = labelOf(data.styles[s]); return words ? [{ value: s, words, face: data.faces[s] }] : []; })];
 	if (f === 'place') return [every, ...PLACES.map((p) => ({ value: p, words: word(w.places[p]) }))];
 	if (f === 'set') return [every, ...fromLabels(data.rows.map((r) => r.set)).sort((a, b) => byWord(a.words, b.words)), { value: 'none', words: word(w.noSet) }];
 	if (f === 'recipe') return [every, { value: 'yes', words: word(w.isLearned) }, { value: 'no', words: word(w.notYet) }, { value: 'none', words: word(w.noRecipe) }];
@@ -390,9 +408,10 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 	own.addEventListener('click', () => toggle(markFor(row)));
 	const recipe = row.recipe && data.kind !== 'recipes' ? element('button', { type: 'button', className: 'wide', textContent: w.learned }) : null;
 	recipe?.addEventListener('click', () => toggle(recipeMark(row.recipe!)));
-	const pin = isDecor ? element('button', { type: 'button', className: 'wide pinning' }) : null;
+	const pin = sorted ? element('button', { type: 'button', className: 'wide pinning' }) : null;
 	pin?.addEventListener('click', () => {
 		const now = dyes?.now();
+		if (fitting && fitting.countOn([row.id], now ? now.dye : undefined) > 0) return fitting.takeOff([row.id]);
 		boards!.put(row.id, now?.dye, now?.dyeing);
 	});
 	lookPaint = () => {
@@ -402,8 +421,8 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		recipe?.setAttribute('aria-pressed', String(marks.has(recipeMark(row.recipe!))));
 		if (pin) {
 			pin.hidden = !boards?.making();
-			const n = boards?.countOn([row.id], dyes?.now()?.dye ?? null) ?? 0;
-			pin.textContent = `+ ${w.put}${n > 0 ? `（${number.format(n)}）` : ''}`;
+			const n = boards?.countOn([row.id], isDecor || dyes?.now() ? (dyes?.now()?.dye ?? null) : undefined) ?? 0;
+			pin.textContent = isDecor ? `+ ${w.put}${n > 0 ? `（${number.format(n)}）` : ''}` : n > 0 ? `− ${w.takeOffIt}` : `+ ${(fitting?.countOn([row.id]) ?? 0) > 0 ? w.wearSo : w.wear}`;
 		}
 		for (const button of swatches) button.classList.toggle('have', hasIt(button.dataset.id!));
 	};
@@ -438,21 +457,21 @@ let lookPaint: (() => void) | null = null;
 const dyeMark = (dye: string) => markOf({ id: dye, kind: 'dyes' });
 /** The names of the dyes are with the list of the dyes, and nobody needs them before a board has one. */
 let dyeWords: Record<string, Word> | null = null;
+let dyesComing: Promise<Record<string, Word>> | null = null;
+const readDyes = () =>
+	(dyesComing ??= fetch(`/${locale}/book/dyes`, { headers: { accept: 'text/html' } })
+		.then(async (answer) => {
+			if (!answer.ok) throw new Error(String(answer.status));
+			dyeWords = (JSON.parse(pageFrom(await answer.text(), answer.url).querySelector('[data-part="data"]')!.textContent!) as BookData).names.items;
+			boards?.named();
+			return dyeWords;
+		})
+		.catch(() => ((dyesComing = null), {})));
 function dyeName(dye: string): Word | undefined {
-	if (!dyeWords) {
-		dyeWords = {};
-		void fetch(`/${locale}/book/dyes`, { headers: { accept: 'text/html' } })
-			.then(async (answer) => {
-				if (!answer.ok) return;
-				dyeWords = (JSON.parse(pageFrom(await answer.text(), answer.url).querySelector('[data-part="data"]')!.textContent!) as BookData).names.items;
-				boards?.named();
-			})
-			.catch(() => {});
-	}
-	return dyeWords[dye];
+	if (!dyeWords) void readDyes();
+	return dyeWords?.[dye];
 }
-/** Only decorations and clothes take a dye. */
-const dyes = isDecor
+const dyes = sorted
 	? openDyes(root, {
 			w,
 			fill,
@@ -469,12 +488,14 @@ const looking = openLook(part('look'), () => {
 	lookPaint = null;
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	root.classList.remove('looking');
+	fitting?.turn();
 });
 function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2]): void {
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	list.querySelector(`[data-id="${same[0]!.id}"]`)?.classList.add('chosen');
 	root.classList.add('looking');
 	looking.show(row.id, `/${locale}/book/look/${row.id}`, data.pictures[row.id], factsOf(row, (r) => look(r, same), same));
+	fitting?.turn();
 	dyes?.begin(row.id, wordOf(row.id)[0], change);
 	lookPaint?.();
 }
@@ -508,8 +529,21 @@ const reading = openMarks().then(
 /** A press before the boards are read counts as soon as they are. */
 let early: HTMLElement | null = null;
 for (const button of root.querySelectorAll<HTMLElement>('[data-make]')) button.addEventListener('click', () => !boards && (early = button));
-if (isDecor)
-	void Promise.all([openDyed(), reading]).then(([pictures]) => openBook(root, { w, pictures, hasDye: (dye) => marks.has(dyeMark(dye)), noteDye: (dye) => toggle(dyeMark(dye)), dyeName, look: (id, dye, to) => { const row = byId.get(id); if (row) look(row, row.of ? data.rows.filter((r) => r.of === row.of) : [row], { from: dye, to }); }, place: (place) => { chosen.place = place ?? ''; changed(); }, repaint, tell, hasIt, rowOf, pictureOf, costShown, wordOf, fill, onMarks: (show) => marks.onShow(show) }))
+const shared = { w, fill, tell, repaint, hasIt, rowOf, pictureOf, costShown, wordOf, dyeName, hasDye: (dye: string) => marks.has(dyeMark(dye)), noteDye: (dye: string) => toggle(dyeMark(dye)), onMarks: (show: () => void) => marks.onShow(show) };
+const lookAt = (id: string, change?: Parameters<typeof look>[2]) => {
+	const row = byId.get(id);
+	if (row) look(row, row.of ? data.rows.filter((r) => r.of === row.of) : [row], change);
+};
+const openBoards = async () => {
+	const [pictures] = await Promise.all([openDyed(), reading]);
+	return openBook(root, { ...shared, pictures, look: (id, dye, to) => lookAt(id, { from: dye, to }), place: (place) => { chosen.place = place ?? ''; changed(); } });
+};
+const openFitting = async () => {
+	await reading;
+	return (fitting = await openOutfits(root, { ...shared, dyes: dyes!, dyeWords: readDyes, look: lookAt }));
+};
+if (sorted)
+	void (isDecor ? openBoards() : openFitting())
 		.then((side) => {
 			boards = side;
 			repaint();

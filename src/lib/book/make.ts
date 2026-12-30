@@ -79,7 +79,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			delete c.rank;
 			delete c.rarity;
 			const item = items.get(c.id)!;
-			const [style, size, set, grade] = (['decor_style', 'decor_size', 'series', 'rarity'] as const).map((kind) => labelOf(item, kind));
+			const [style, size, set, grade] = ([c.kind === 'fashion' ? 'clothing_style' : 'decor_style', 'decor_size', 'series', 'rarity'] as const).map((kind) => labelOf(item, kind));
 			if (c.style && style !== undefined) styles![c.style] ??= style;
 			if (c.size && size !== undefined) sizes![c.size] ??= size;
 			if (all.rarity !== undefined && grade !== undefined) grades.set(grade, all.rarity);
