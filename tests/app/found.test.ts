@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FoundIndex, FoundWord } from '../../src/lib/contracts/found.ts';
 import { LOCALE_NAMES, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import type { Slot, WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
+import { setFirst } from '../../src/lib/same-name.ts';
 import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import type { OwnRecord } from '../../src/lib/records/model.ts';
@@ -27,7 +28,7 @@ function rowsOf({ language, categories, between, items }: FoundIndex, locale: Lo
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain(unmarked([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', [...(same ? [same] : []), ...own.map((i) => withMark(categories[i]!))].join(between)].join('')))
+		plain(unmarked([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', [...own.map((i) => withMark(categories[i]!)), ...(same ? [same] : [])].join(between)].join('')))
 	);
 }
 /** What all pages of the site say, one after the other. */
@@ -119,4 +120,10 @@ describe('the results narrowed by what is noted', () => {
 		expect(ids({ axis: 'owned', answer: 'yes' }, { axis: 'obtained', answer: 'yes' })).toEqual([]);
 		expect(ids()).toEqual(['5', '3', '2', '1']);
 	});
+});
+
+it('things of one name are told apart by their set first', () => {
+	const [a, b, c] = [1, 2, 3].map((label) => ({ state: 'resolved', label }) as const);
+	expect(setFirst([a!, b!, c!], [{ ...c! }])).toEqual([c, a, b]);
+	expect(setFirst([a!, b!])).toEqual([a, b]);
 });

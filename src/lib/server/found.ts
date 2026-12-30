@@ -4,7 +4,7 @@ import type { Word } from '../hints.ts';
 import { unmarked } from '../languages/mark.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext } from '../page-context.ts';
-import { categoryWords, sameNameWords } from '../same-name.ts';
+import { categoryWords, sameNameWords, setFirst } from '../same-name.ts';
 import type { ReadConditions } from '../search-address.ts';
 import type { AssetIndex } from '../contracts/assets.ts';
 import type { DyeColours } from './assets/dye-colours.ts';
@@ -66,7 +66,7 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 			...(!picture && (colours.has(ref.id) ? { shade: colours.get(ref.id)! } : { kind: iconOf(kind, labels.flatMap((l) => ('label' in l ? known.filter((c) => c.label === l.label).map((c) => c.kind) : []))) })),
 			...(tile && footOf(tile)),
 			// Its picture says what it is; two of one name are told apart by their words too.
-			categories: twin ? categoryWords(page, labels).map(placeOf) : [],
+			categories: twin ? categoryWords(page, setFirst(labels, tile?.series)).map(placeOf) : [],
 			...(match && { match: { words: unmarked(m.search.foundAs(LOCALE_NAMES[match.locale])), text: match.text, language: match.locale } }),
 			...(twin && { same: unmarked(sameNameWords(m, methods)) })
 		};

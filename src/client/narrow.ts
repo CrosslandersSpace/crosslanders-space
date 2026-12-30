@@ -81,12 +81,13 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
-		/** One line, as on the page: how one gets it, and its categories. */
-		const apart = element('p', { className: 'apart note' }, same ?? '');
+		/** One line, as on the page: its categories, and how one gets it. */
+		const apart = element('p', { className: 'apart note' });
 		for (const [n, i] of categories.entries()) {
 			const { text, language } = index!.categories[i]!;
-			apart.append(n > 0 || same ? index!.between : '', language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
+			apart.append(n > 0 ? index!.between : '', language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
 		}
+		if (same) apart.append(categories.length > 0 ? index!.between : '', same);
 		return element(
 			'li',
 			{},

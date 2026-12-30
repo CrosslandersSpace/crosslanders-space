@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { PageContext } from '../page-context.ts';
-	import { categoryWords, sameNameWords } from '../same-name.ts';
+	import { categoryWords, sameNameWords, setFirst } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
@@ -80,7 +80,7 @@
 				{#if match}<FoundAs {match} {page} />{/if}
 				{#if pictures && twin}
 					<!-- Its picture tells it apart first. One line of words, and all of them on its card. -->
-					<p class="apart note">{sameNameWords(m, methods)}{#each categoryWords(page, categories) as word, i (i)}{i > 0 || methods?.length ? m.search.between : ''}<GameText {word} {page} />{/each}</p>
+					<p class="apart note">{#each categoryWords(page, setFirst(categories, tiles[ref.id]?.series)) as word, i (i)}{i > 0 ? m.search.between : ''}<GameText {word} {page} />{/each}{categories.length > 0 && methods?.length ? m.search.between : ''}{sameNameWords(m, methods)}</p>
 				{:else if categories.length > 0 && !pictures}
 					<ul class="tags note" aria-label={m.search.categories}>
 						{#each categoryWords(page, categories) as word, i (i)}<li><GameText {word} {page} /></li>{/each}
