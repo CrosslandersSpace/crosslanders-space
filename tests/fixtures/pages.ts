@@ -81,7 +81,7 @@ export async function openPage(
 	const quest = /^dialogue\/([^/]+)$/.exec(path)?.[1];
 	const params = quest === undefined ? { locale, path } : { locale, quest };
 	const load = async (loader: unknown) =>
-		(await (loader as (event: unknown) => unknown)({ params, url, locals: { data, articles, assets } })) as Record<string, unknown>;
+		(await (loader as (event: unknown) => unknown)({ params, url, route: page.route, parent: async () => page.data, locals: { data, articles, assets } })) as Record<string, unknown>;
 	const show = (component: unknown, props: Record<string, unknown>) => render(component as Component, { props });
 	const finish = (output: { head: string; body: string }): Rendered => ({
 		title: /<title>(.*?)<\/title>/s.exec(output.head)?.[1] ?? '',

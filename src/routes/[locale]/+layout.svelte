@@ -7,6 +7,7 @@
 	import SiteSearch from '../../lib/components/SiteSearch.svelte';
 	import { LOCALE_NAMES, LOCALES } from '../../lib/contracts/locales.ts';
 	import { viewById } from '../../lib/contracts/views.ts';
+	import { fillsWindow } from '../../lib/fills.ts';
 	import { messagesFor } from '../../lib/messages.ts';
 	import { TEST_SITE } from '../../lib/test-site/mode.ts';
 	import { readText } from '../../lib/search-address.ts';
@@ -18,20 +19,20 @@
 	const records = viewById('I03V');
 	const path = $derived(page.params.path ?? '');
 	const searching = $derived(page.route.id === '/[locale]/search');
-	/** The front page: the place itself fills the window. */
-	const island = $derived(page.status === 200 && page.route.id === '/[locale]');
-	/** A page that is a screen of the game fills it too. */
-	const room = $derived(page.status === 200 && (searching || page.data.beside || page.data.people || page.data.view?.id === 'I03V' || ['search', 'songs', 'world', 'guide', 'questions'].includes(page.data.content?.kind) || page.data.content?.entity?.type === 'quest' || page.route.id === '/[locale]/dialogue/[quest]'));
+	/** The front page is the place itself, and a page that is a screen of the game fills the window too. */
+	const fills = $derived(page.status === 200 ? fillsWindow(page.route.id, page.data) : null);
+	const island = $derived(fills === 'island');
+	const room = $derived(fills === 'room');
 	/** The search page has the whole form, but not when there is an error instead. */
 	const compact = $derived(page.status !== 200 || !searching);
 	/** What was looked for is not typed again after an error. */
 	const sought = $derived(page.status === 200 ? '' : readText(new URLSearchParams(page.url.search)).text);
 </script>
 
-<div class={['shell', { island }]} lang={text.language}>
+<div class={['shell', { island, room }]} lang={text.language}>
 	{#if !island}<Backdrop stills={data.stills} />{/if}
 	<a class="skip" href="#content">{m.skip}</a>
-	<header>
+	<header class={{ searched: compact }}>
 		<a class="site" href={resolve('/[locale]', { locale: data.locale })}>{m.site}</a>
 		<!-- What the reader has noted and its backup are reached from everywhere. -->
 		<a class="records-link" href={resolve('/[locale]/[...path]', { locale: data.locale, path: records.path })} aria-current={path === records.path ? 'page' : undefined}>{records.title[text.language]}</a>

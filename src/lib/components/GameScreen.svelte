@@ -187,25 +187,26 @@
 			min-height: calc(100svh - var(--above));
 		}
 	}
+	/* The class of the shell and the mark of the page are there before the first part of it. `:has` holds only when all of it is read in, and then everything moved. */
 	/* All is in the window at once, so the footer is one line in the corner, as on the front page. */
 	:global {
-		.shell:has(> main [data-screen]) > footer {
+		.shell:is(.room, :has(> main [data-screen])) > footer {
 			width: auto;
 			margin: 0;
 			padding: 0 0.75rem;
 		}
 		@media (min-width: 52.01rem) {
-			:root:has([data-screen]) {
+			:root:is([data-fills], :has([data-screen])) {
 				scrollbar-gutter: auto;
 			}
-			.shell:has(> main [data-screen]) > footer {
+			.shell:is(.room, :has(> main [data-screen])) > footer {
 				position: fixed;
 				z-index: 2;
 				inset: auto auto 0.35rem 1rem;
 				max-width: min(30rem, 100% - 1.5rem);
 				border-radius: 1.4rem;
 			}
-			.shell:has(> main [data-screen]) > footer > details[open] > div {
+			.shell:is(.room, :has(> main [data-screen])) > footer > details[open] > div {
 				max-height: 60vh;
 				overflow-y: auto;
 			}
