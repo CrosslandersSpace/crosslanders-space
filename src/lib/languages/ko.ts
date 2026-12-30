@@ -1,3 +1,4 @@
+import { reasonsOf } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -904,7 +905,52 @@ export const ko = {
 		contribution: '기여',
 		progressPoints: (n) => `받는 이의 레벨 점수: ${n}`,
 		raw: (n) => `(게임 파일: ${n})`,
-		levelPoints: '점수'
+		levelPoints: '점수',
+		reason: reasonsOf({ inferred: '추정입니다.', open: '미확인입니다.', partly: '일부는 미확인입니다.', textOnly: '게임 안의 글만 근거입니다.', material: '바닥·벽·천장·지붕의 재료입니다.', place: '놓을 수 있는 곳이 적혀 있지 않습니다.', notPlaced: '플레이어는 놓을 수 없는 것으로 보입니다.', differ: '두 가지 내용이 서로 맞지 않습니다.', materials: '재료가 적혀 있지 않습니다.', way: '얻는 방법을 찾지 못했습니다.', rewardOf: '보상이지만 무엇의 보상인지 찾지 못했습니다.', recipient: '받는 이가 적혀 있지 않습니다.', noBeacon: '등대에 바치는 공물이 아닙니다.', amount: '실제로 받는 양은 미확인입니다.', seasons: '계절이 여러 개입니다.', rarities: '희귀도가 여러 개입니다.', combined: '조건이 어떻게 합쳐지는지는 미확인입니다.', more: '다른 조건이 있는지는 미확인입니다.', condition: '조건이 적혀 있지 않습니다.', rank: '순위인지 참가자 비율인지는 추정입니다.', rewards: '보상이 적혀 있지 않습니다.', rewardsGone: '보상을 찾지 못했습니다.', unknownThing: '이 사이트가 모르는 것이 적혀 있습니다.', oneOf: '조건에 맞는다는 것만 적혀 있습니다.', sold: '그곳에서 살 수 있는지는 미확인입니다.', station: '만드는 곳이 적혀 있지 않습니다.', sourceOpen: '조건은 있지만 얻는 방법이 적혀 있지 않습니다.', world: '가질 수 있는 것이 아니라 세계에 놓인 것으로 보입니다.', category: '분류가 적혀 있지 않습니다.', shared: '둘 중 어느 것인지는 미확인입니다.', ranking: '최종 순위가 정해지는 방식은 미확인입니다.', levelNeeded: '이 레벨부터 쓸 수 있습니다. 레벨 보상인지는 미확인입니다.', noLevel: '보상이지만 주는 레벨을 찾지 못했습니다.', levels: '서로 다른 레벨이 두 개 적혀 있습니다. 어느 쪽이 맞는지는 미확인입니다.', dyes: '처음 염료는 있지만 쓸 수 있는 염료가 적혀 있지 않습니다.', noDyeing: '염색할 수 있는지 적혀 있지 않습니다.', firstDye: '처음 염료가 적혀 있지 않습니다.', notDyed: '염색하지 않는다는 표시가 있습니다. 그 효과는 미확인입니다.', unlocksDye: '이것으로 해금되는 염료를 찾지 못했습니다.', dyeTaker: '이 염료를 쓸 수 있는 것을 찾지 못했습니다.', dates: '날짜가 적혀 있지 않습니다.', useOpen: '이 글이 말하는 쓰임새는 미확인입니다.', step: '이 단계의 도구가 정말 필요한지는 미확인입니다.', tool: '도구가 필요한지는 미확인입니다.', doing: '이것으로 무엇을 할 수 있는지는 미확인입니다.', questGives: '퀘스트에 적혀 있지만 받을 수 있는지는 미확인입니다.', opener: '무엇으로 해금되는지 찾지 못했습니다.', offered: '게임의 목록에 없습니다(버전 16.0.2).', friends: '어느 친구 레벨의 목록에도 없습니다(버전 16.0.2).', recipes: '어떤 레시피가 있는지 적혀 있지 않습니다.', speed: '속도가 적혀 있지 않습니다.', whichList: '어떤 목록이 언제 쓰이는지 적혀 있지 않습니다.', whichRecipe: '어떤 레시피인지 적혀 있지 않습니다.', accept: '퀘스트를 받는 데 이 레벨이 필요한지는 미확인입니다.', acceptOwn: '조건이 있습니다. 받기 위한 조건인지는 미확인입니다.', anew: '언제 새로 시작되는지는 미확인입니다.', effect: '게임 안에서의 효과는 미확인입니다.', time: '시간이 적혀 있지 않습니다.', players: '플레이어 사이의 친구 관계에 대한 것인지 적혀 있지 않습니다.', always: '항상 이만큼 걸리는지는 적혀 있지 않습니다.', which: '그중 어느 것인지 적혀 있지 않습니다.', same: '같은 존재인지는 적혀 있지 않습니다.', seen: '그곳에서 본 것일 뿐 규칙은 아닙니다.', target: '얼마나 필요한지는 미확인입니다.', limitTime: '두 번째 상한이 어느 기간에 대한 것인지는 미확인입니다.', name: '플레이어에게 보이는 이름이 없습니다.', noSide: '이 사이트는 어느 쪽으로도 정하지 않습니다.', key: '처음 설정된 키가 없습니다.', option: '글이 없는 선택지가 있습니다.', hint: '어느 글이 힌트인지는 미확인입니다.' }),
+		meaning: { confirmed_source: '게임에 적혀 있는 내용입니다.', confirmed_observation: '게임에서 확인했습니다.', candidate: '확정된 것이 아닙니다.', conflict: '두 가지 내용이 서로 맞지 않습니다.', unknown: '미확인입니다.', not_observed: `적혀 있지 않습니다. ${notNone}`, not_applicable: '이 항목들에는 해당하지 않습니다.' },
+		silent: (titles) => `적혀 있지 않은 항목: ${titles}. ${notNone}`,
+		withoutLine: (title) => `'${title}' 줄이 없으면 적혀 있지 않은 것입니다.`,
+		nav: '이 페이지의 내용',
+		onThisPage: '이 페이지의 항목',
+		base: { G06: '상인', G07: '레시피', G08: '레벨', G09: '레벨', G10: '축제' },
+		notes: { building: '지금 지을 수 있는지는 미확인입니다.', placement: '장소마다 개수 상한이 있는지는 미확인입니다.', footprint: '칸 수로 센 값입니다.', mount: '겉모습은 미확인입니다.', emote: '겉모습은 미확인입니다.', house: '먼저 필요한 것이 있는지는 미확인입니다.', resource: '계절은 분류일 뿐입니다. 언제 어디서 나오는지는 미확인입니다.', harvestSource: '무엇이 나오는지와 언제 다시 나타나는지는 미확인입니다.', offering: '등대에 모두 얼마가 필요한지는 적혀 있지 않습니다.', dye: '게임에서는 색이 조금 다를 수 있습니다.' },
+		eachRarity: '이 희귀도마다 하나씩 있습니다.',
+		surfaceNotRead: '놓을 수 있는 곳은 미확인입니다.',
+		contributionUnit: '이 수가 무엇을 센 것인지는 미확인입니다.',
+		optionsNote: '각각 다른 방법입니다.',
+		clientSurface: '게임이 실제로 무엇을 허용하는지는 미확인입니다.',
+		support: { title: '받칠 수 있는 것', ground: '땅', noGround: '땅은 해당하지 않습니다.', any: '그쪽 면에서 물건을 받치는 모든 것', anyOnTop: '위에 물건을 놓을 수 있는 모든 것', selected: '다음에 해당하는 것', allowed: '이 중 하나에 맞아야 함', excluded: '이 중 어느 것에도 맞지 않아야 함', enough: { one_cell: '한 칸만 받쳐지면 됩니다.', every_cell: '모든 칸이 받쳐져야 합니다.' }, holds: '다른 물건을 받치는 면', sides: { above: '위', beside: '옆', below: '아래' }, holdsNothing: '다른 물건은 받치지 못합니다.', basis: '게임의 작동 방식에서 읽은 내용입니다.' },
+		placementOpen: (ground, tagged) => `미확인: ${[...(ground ? ['다른 가구 위에도 놓을 수 있는지'] : []), ...(tagged ? ['어떤 장소가 허용되는지'] : []), '장소마다 개수 상한이 있는지'].join(', ')}.`,
+		seenOnTitle: '게임이 꾸민 장소에서 바로 아래에 있던 것',
+		seenOn: { furniture: '가구', rug: '깔개', building_part: '건물의 일부', other_item: '다른 아이템', no_item: '가질 수 없는 것' },
+		seenAsTitle: '게임이 꾸민 장소에 놓인 모습',
+		seenAs: { as_given: '적힌 방향 그대로', quarter_turn: '90도 돌린 방향', same_either_way: '어느 방향이든 같음', differs: '다른 크기' },
+		turns: { quarter_turns: '90도씩 돌릴 수 있음', by_wall: '벽을 등지고 놓임' },
+		footprintRead: '이 칸을 모두 차지합니다. 게임의 작동 방식에서 읽은 내용입니다.',
+		axesRead: '깊이·너비·높이는 게임의 작동 방식에서 읽은 내용입니다.',
+		inRewardList: '보상',
+		phase: { enter: '시작', loop: '반복', exit: '끝', once: '한 번' },
+		motionBasis: '길이는 게임에서 확인하지 않았습니다.',
+		motionPersons: (n) => `${n}명이 합니다.`,
+		motionMusic: '음악에 맞춥니다. 어떻게 맞추는지는 미확인입니다.',
+		emoteKinds: { several: '여럿이 함께', music: '음악에 맞춤' },
+		movementOpen: '탈것마다 속도가 다른지는 미확인입니다.',
+		houseNumber: '번호',
+		recipientCount: (n) => `받는 이: ${n}`,
+		statedFor: { friend: (level) => `친구용${level === null ? '' : `(친구 레벨 ${level}부터)`}`, player: (level) => `다른 플레이어용${level === null ? '' : `(친구 레벨 ${level}부터)`}` },
+		amount: (n) => `수: ${n}. 무엇을 센 것인지는 미확인입니다.`,
+		rawNote: '실제로 받는 수는 미확인입니다.',
+		aimUnknown: '대상과 수량 미확인',
+		festivalLevels: '레벨 수',
+		festivalRewards: '레벨 보상',
+		festivalNote: '축제가 언제 열리는지는 적혀 있지 않습니다.',
+		rolePermissions: '권한',
+		rolePermissionsNote: '이 역할이 할 수 있는 일은 미확인입니다.',
+		roleLimits: '하루 상한',
+		roleLimit: { proposals: '제안', stashes: '보관', storageDeletes: '보관함에서 삭제한 아이템' },
+		roleLimitsNote: '게임이 실제로 이 상한을 지키는지는 미확인입니다.',
+		roleLimitsNotRead: '하루 상한은 미확인입니다.',
+		filledMark: '밑줄: 이 사이트가 채운 값'
 	},
 	questMap: { atLevel: '이 레벨에 적힌 퀘스트', levelNote: '레벨에는 퀘스트가 적혀 있을 뿐입니다. 그때 수락할 수 있는지는 미확인입니다.' },
 	listed: { giftReactions: '선물에 대해 하는 말', mayTell: '이야기의 내용을 알게 될 수 있습니다.', showTexts: '글 보기' },
@@ -917,7 +963,10 @@ export const ko = {
 		unknown,
 		sources: '출처',
 		gameFiles: '게임 파일'
-	}
+	},
+	guidance: { tutorial: (id) => `튜토리얼 ${id}`, tutorialNamed: (begin, id) => `‘${begin}’ – 튜토리얼 ${id}`, announcement: (id) => `공지 ${id}`, notRead: (titles) => `미확인 항목: ${titles}`, open: '아직 모르는 것', all: { landmark: '모든 랜드마크', tournament: '모든 대회', tutorial: '모든 튜토리얼', announcement: '모든 공지' }, button: '[버튼]은 버튼을 나타냅니다. 어느 버튼인지는 기기와 설정에 따라 다릅니다.', location: '위치', discovery: '발견 방법', facilities: '시설', landmarks: '이곳들의 위치와 시설은 미확인입니다.', tournaments: '열리는지와 언제 열리는지는 미확인입니다.', number: (id) => `번호 ${id}`, sameTitle: '이름이 같은 대회', sameTitleCount: (n) => `이름이 같은 대회가 ${n}개 더 있습니다. 다른 점:`, differs: { description: '설명', entry: '제출물', rewards: '보상' }, differsIn: '다른 점:', noDifference: '차이를 찾지 못함', entry: '제출하는 것', checks: '제출하려면:', checkStart: (length) => `대회가 시작된 뒤(종료 ${length} 전)에 얻은 것입니다.`, checkBetter: { lower: '이미 제출한 것보다 좋습니다. 낮을수록 좋습니다.', higher: '이미 제출한 것보다 좋습니다. 높을수록 좋습니다.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}시간` : seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`), checksTitle: '제출할 수 있는 것', checksNote: '다른 조건이 있는지는 미확인입니다.', checksNotRead: '제출할 수 있는 것은 미확인입니다.', rewards: '순위별 보상', places: (n) => `순위별 보상: ${n}`, placeKind: { rank: (n) => `${n}위`, top_percent: (n) => `상위 ${n}%` }, placesInferred: '순위인지 참가자 비율인지는 추정입니다.', rewardsNotFound: '이 순위의 보상을 찾지 못했습니다.', schedule: '열리는 시기', limits: '제한', playerRequirements: '참가에 필요한 것', tutorials: '튜토리얼의 글을 단계와 기기별로 보여 줍니다. 기기는 추정입니다.', untitled: '제목이 없습니다. 따옴표 안은 각각의 첫 부분입니다.', texts: '글', step: (n) => `${n}단계`, message: (n) => `글 ${n}`, input: { default: '공통', gamepad: '컨트롤러', keyboard: '키보드와 마우스', touch: '터치 화면' }, hint: '힌트', conditions: '표시되는 조건', conditionsRead: { tests_read: '지금 보이는지는 게임 상황에 따라 다릅니다.', tests_partly_read: '언제 표시되는지는 미확인입니다.' }, playerGroup: '대상 플레이어', feature: '설명하는 내용', announcements: '게임 안의 글이며 공식 사이트의 최신 소식이 아닙니다. 언제 어디에 표시되는지는 미확인입니다.', numberNotRead: '어느 지역이나 기간에 대한 것인지는 미확인입니다.', buttonText: '버튼의 글', noText: '글이 있지만 표시할 수 없습니다.' },
+	periods: { about: { beacon_offering: '등대에 바치는 공물', festival_quests: '축제 퀘스트', friend_gems: '다른 플레이어를 만나 얻는 보석', tournament: '대회', other: '글에서 말하는 것' }, period: { daily: '매일', weekly: '매주', hourly: '매시간', monthly: '매월' }, meaning: { starts: (period) => `시작: ${period}`, comes_again: (period) => period, limit: (period) => `상한: ${period}`, used_up: (period) => `다 쓰면 끝(${period})`, day_changes: (period) => `날짜와 함께 바뀜(${period})` }, note: '게임 안의 글에 있는 내용입니다. 정확히 언제 새로 시작되는지는 미확인입니다.' },
+	stories: { main: '메인 이야기', story: '이야기', from: { path: '첫 퀘스트', levels: '레벨에 있는 퀘스트:', open: '이야기 속 순서 미확인' }, path: '게임이 권하는 순서입니다.', levels: '레벨 순서입니다. 그 레벨에서 받을 수 있는지는 미확인입니다.', open: '이름순입니다. 이야기 속 순서는 적혀 있지 않습니다.', dialogue: '대화 읽기', record: '선물, 레벨 등', others: '이 인물의 모든 퀘스트' }
 } satisfies InterfaceWords;
 
 export const koPlaza = {

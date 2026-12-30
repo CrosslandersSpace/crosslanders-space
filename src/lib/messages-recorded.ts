@@ -10,7 +10,7 @@ export const recordedEn = {
 	/** Behind the ways to buy an item. */
 	purchase: 'Condition for buying it',
 	/** Heading for the tags of an item. */
-	marks: 'Trading and playing together',
+	marks: 'Marks about trading and playing together',
 	/** The same without a tag. */
 	marksSeen: 'Trading and playing together',
 	trade: 'Trading',
@@ -95,7 +95,7 @@ export const recordedJa: typeof recordedEn = {
 	inspectWhen: 'いつ表示されるかは未確認です。',
 	inspectOpen: 'どれがいつ表示されるかは未確認です。',
 	purchase: '購入の条件',
-	marks: '取引と協力',
+	marks: '取引と協力についての印',
 	marksSeen: '取引と協力',
 	trade: '取引',
 	tradeMark: { tradable: '「取引できる」', not_tradable: '「取引できない」' },

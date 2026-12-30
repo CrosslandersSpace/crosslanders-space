@@ -1,3 +1,4 @@
+import { reasonsOf } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -905,7 +906,52 @@ export const ptBR = {
 		contribution: 'Contribuição',
 		progressPoints: (n) => `Pontos para os níveis de quem recebe: ${n}`,
 		raw: (n) => `(arquivos do jogo: ${n})`,
-		levelPoints: 'Pontos'
+		levelPoints: 'Pontos',
+		reason: reasonsOf({ inferred: 'Isto foi deduzido.', open: 'Não confirmado.', partly: 'Uma parte não está confirmada.', textOnly: 'Só um texto do jogo diz isso.', material: 'É um material para pisos, paredes, tetos ou telhados.', place: 'Não está indicado onde dá para colocar.', notPlaced: 'Provavelmente não dá para colocar.', differ: 'Duas informações não coincidem.', materials: 'Nenhum material está indicado.', way: 'Nenhuma forma de conseguir foi encontrada.', rewardOf: 'É uma recompensa, mas não foi encontrado de quê.', recipient: 'Não está indicado quem recebe.', noBeacon: 'Não é uma oferenda para um farol.', amount: 'Quanto se recebe de verdade não está confirmado.', seasons: 'Tem várias estações.', rarities: 'Tem várias raridades.', combined: 'Como as condições se combinam não está confirmado.', more: 'Não está confirmado se há outras condições.', condition: 'Nenhuma condição está indicada.', rank: 'Se é uma posição ou uma parte dos participantes foi deduzido.', rewards: 'Nenhuma recompensa está indicada.', rewardsGone: 'As recompensas não foram encontradas.', unknownThing: 'Cita algo que este site não conhece.', oneOf: 'Só está indicado que cumpre uma condição.', sold: 'Não está confirmado se é vendido ali.', station: 'Não está indicado onde se fabrica.', sourceOpen: 'Há uma condição, mas não está indicado como conseguir.', world: 'Parece ser parte do mundo, não algo para ter.', category: 'Nenhuma categoria está indicada.', shared: 'Não está confirmado de qual das duas coisas se trata.', ranking: 'Como se define a classificação final não está confirmado.', levelNeeded: 'Dá para usar a partir deste nível. Não está confirmado se o nível dá isso.', noLevel: 'É uma recompensa, mas nenhum nível que a dê foi encontrado.', levels: 'Há dois níveis diferentes indicados. Não está confirmado qual vale.', dyes: 'Tem um pigmento inicial. Não está indicado quais aceita.', noDyeing: 'Não está indicado se dá para tingir.', firstDye: 'Nenhum pigmento inicial está indicado.', notDyed: 'Está marcado para não tingir. O efeito não está confirmado.', unlocksDye: 'Nenhum pigmento que isto desbloqueie foi encontrado.', dyeTaker: 'Nada que aceite este pigmento foi encontrado.', dates: 'As datas não estão indicadas.', useOpen: 'O uso de que este texto fala não está confirmado.', step: 'Não está confirmado se é mesmo preciso uma ferramenta deste grau.', tool: 'Não está confirmado se é preciso uma ferramenta.', doing: 'O que dá para fazer com isto não está confirmado.', questGives: 'A missão cita isto. Não está confirmado se ela dá.', opener: 'Não foi encontrado o que desbloqueia isto.', offered: 'O jogo não lista isto (versão 16.0.2).', friends: 'Nenhum nível de amizade oferece isto (versão 16.0.2).', recipes: 'Não está indicado quais projetos há.', speed: 'A velocidade não está indicada.', whichList: 'Não está indicado qual lista vale e quando.', whichRecipe: 'Não está indicado qual projeto é.', accept: 'Não está confirmado se este nível é preciso para aceitar a missão.', acceptOwn: 'Há uma condição. Não está confirmado se é para aceitar.', anew: 'Quando recomeça não está confirmado.', effect: 'O efeito no jogo não está confirmado.', time: 'Nenhum tempo está indicado.', players: 'Não está indicado se é sobre amizade entre jogadores.', always: 'Não está indicado se sempre dura isso.', which: 'Não está indicado qual deles é.', same: 'Não está indicado se são a mesma figura.', seen: 'É só o que foi visto ali, não uma regra.', target: 'Quanto é preciso não está confirmado.', limitTime: 'Não está confirmado para que período vale o segundo limite.', name: 'Não tem um nome que os jogadores vejam.', noSide: 'Este site não toma partido.', key: 'Nenhuma tecla vem definida no início.', option: 'Uma opção não tem texto.', hint: 'Não está confirmado qual texto é a dica.' }),
+		meaning: { confirmed_source: 'É o que consta no jogo.', confirmed_observation: 'Foi verificado no jogo.', candidate: 'Não está comprovado.', conflict: 'Duas informações não coincidem.', unknown: 'Não está confirmado.', not_observed: `Não está indicado. ${notNone}`, not_applicable: 'Não se aplica a estas entradas.' },
+		silent: (titles) => `Não indicado: ${titles}. ${notNone}`,
+		withoutLine: (title) => `Onde falta “${title}”, não está indicado.`,
+		nav: 'Partes desta página',
+		onThisPage: 'Entradas desta página',
+		base: { G06: 'Comerciantes', G07: 'Projetos', G08: 'Níveis', G09: 'Níveis', G10: 'Festas' },
+		notes: { building: 'Não está confirmado se dá para construir agora.', placement: 'Não está confirmado se há um máximo por lugar.', footprint: 'Contado em quadrados da grade.', mount: 'A aparência não está confirmada.', emote: 'A aparência não está confirmada.', house: 'Não está confirmado se é preciso algo antes.', resource: 'A estação serve só para classificar. Quando e onde se encontra não está confirmado.', harvestSource: 'O que dá e quando reaparece não está confirmado.', offering: 'Não está indicado de quanto um farol precisa no total.', dye: 'No jogo as cores podem ser um pouco diferentes.' },
+		eachRarity: 'Existe em cada uma destas raridades.',
+		surfaceNotRead: 'Onde dá para colocar não está confirmado.',
+		contributionUnit: 'O que este número conta não está confirmado.',
+		optionsNote: 'Cada opção é uma forma diferente.',
+		clientSurface: 'O que o jogo permite no fim não está confirmado.',
+		support: { title: 'O que pode segurar', ground: 'o chão', noGround: 'O chão não conta.', any: 'tudo o que segura coisas desse lado', anyOnTop: 'tudo o que tem espaço em cima', selected: 'algo deste tipo', allowed: 'Um destes precisa servir', excluded: 'Nenhum destes pode servir', enough: { one_cell: 'Basta um quadrado apoiado.', every_cell: 'Todos os quadrados precisam de apoio.' }, holds: 'Segura outras coisas', sides: { above: 'em cima', beside: 'dos lados', below: 'embaixo' }, holdsNothing: 'Não segura outras coisas.', basis: 'Isto foi lido do funcionamento do jogo.' },
+		placementOpen: (ground, tagged) => `Não confirmado: ${[...(ground ? ['se pode ficar também sobre outros móveis'] : []), ...(tagged ? ['que lugares são permitidos'] : []), 'se há um máximo por lugar'].join('; ')}.`,
+		seenOnTitle: 'Em lugares decorados pelo jogo, logo abaixo',
+		seenOn: { furniture: 'um móvel', rug: 'um tapete', building_part: 'uma parte de uma construção', other_item: 'outro item', no_item: 'nada que se possa ter' },
+		seenAsTitle: 'Em lugares decorados pelo jogo',
+		seenAs: { as_given: 'como indicado', quarter_turn: 'girado 90°', same_either_way: 'igual dos dois jeitos', differs: 'de outro tamanho' },
+		turns: { quarter_turns: 'gira de 90° em 90°', by_wall: 'fica de costas para a parede' },
+		footprintRead: 'Ocupa todos estes quadrados. Isto foi lido do funcionamento do jogo.',
+		axesRead: 'Profundidade, largura e altura foram lidas do funcionamento do jogo.',
+		inRewardList: 'uma recompensa',
+		phase: { enter: 'início', loop: 'parte repetida', exit: 'fim', once: 'parte única' },
+		motionBasis: 'As durações não foram verificadas no jogo.',
+		motionPersons: (n) => (n === 1 ? 'Para 1 pessoa.' : `Para ${n} pessoas.`),
+		motionMusic: 'Segue a música. Como faz isso não está confirmado.',
+		emoteKinds: { several: 'para várias pessoas', music: 'segue a música' },
+		movementOpen: 'Não está confirmado se as montarias têm velocidades diferentes.',
+		houseNumber: 'Número',
+		recipientCount: (n) => `Quem recebe: ${n}`,
+		statedFor: { friend: (level) => `Para um amigo${level === null ? '' : ` a partir do nível de amizade ${level}`}`, player: (level) => `Para outro jogador${level === null ? '' : ` a partir do nível de amizade ${level}`}` },
+		amount: (n) => `Quantidade: ${n}. O que ela conta não está confirmado.`,
+		rawNote: 'Quanto se recebe de verdade não está confirmado.',
+		aimUnknown: 'alvo e quantidade não confirmados',
+		festivalLevels: 'Número de níveis',
+		festivalRewards: 'Recompensas dos níveis',
+		festivalNote: 'Não está indicado quando uma festa acontece.',
+		rolePermissions: 'Permissões',
+		rolePermissionsNote: 'O que a função pode fazer não está confirmado.',
+		roleLimits: 'Limites por dia',
+		roleLimit: { proposals: 'Propostas', stashes: 'Depósitos', storageDeletes: 'Itens apagados do depósito' },
+		roleLimitsNote: 'Não está confirmado se o jogo aplica estes limites.',
+		roleLimitsNotRead: 'Os limites por dia não estão confirmados.',
+		filledMark: 'sublinhado: preenchido aqui'
 	},
 	questMap: { atLevel: 'Missões deste nível', levelNote: 'Os níveis só citam a missão. Não está confirmado se dá para aceitá-la ali.' },
 	listed: { giftReactions: 'O que esta pessoa diz sobre presentes', mayTell: 'Pode contar o que acontece em uma história.', showTexts: 'Mostrar os textos' },
@@ -918,7 +964,10 @@ export const ptBR = {
 		unknown: 'Não confirmado',
 		sources: 'Fonte',
 		gameFiles: 'Arquivos do jogo'
-	}
+	},
+	guidance: { tutorial: (id) => `Tutorial ${id}`, tutorialNamed: (begin, id) => `“${begin}” – Tutorial ${id}`, announcement: (id) => `Anúncio ${id}`, notRead: (titles) => `Não confirmado: ${titles}.`, open: 'Ainda em aberto', all: { landmark: 'Todos os pontos de referência', tournament: 'Todos os torneios', tutorial: 'Todos os tutoriais', announcement: 'Todos os anúncios' }, button: '[botão] representa um botão. Qual é depende do aparelho e das configurações.', location: 'a localização', discovery: 'como se descobre', facilities: 'o que há lá', landmarks: 'Onde ficam estes lugares e o que há lá não está confirmado.', tournaments: 'Não está confirmado se nem quando acontecem.', number: (id) => `N.º ${id}`, sameTitle: 'Torneios com o mesmo título', sameTitleCount: (n) => `Mais ${n} com este título. Aqui muda:`, differs: { description: 'descrição', entry: 'o que se entrega', rewards: 'recompensas' }, differsIn: 'muda:', noDifference: 'nenhuma diferença encontrada', entry: 'O que se entrega', checks: 'Para entregar algo:', checkStart: (length) => `Você conseguiu depois do início do torneio, ${length} antes do fim.`, checkBetter: { lower: 'É melhor do que o que você já entregou. Menos é melhor.', higher: 'É melhor do que o que você já entregou. Mais é melhor.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`), checksTitle: 'o que dá para entregar', checksNote: 'Não está confirmado se há outras condições.', checksNotRead: 'O que dá para entregar não está confirmado.', rewards: 'Recompensas por posição', places: (n) => `Recompensas por posição: ${n}`, placeKind: { rank: (n) => `Posição ${n}`, top_percent: (n) => `Melhores ${n}%` }, placesInferred: 'Se é uma posição ou uma parte dos participantes foi deduzido.', rewardsNotFound: 'As recompensas desta posição não foram encontradas.', schedule: 'quando acontece', limits: 'os limites', playerRequirements: 'o que é preciso para participar', tutorials: 'Os textos dos tutoriais, por passo e aparelho. O aparelho foi deduzido.', untitled: 'Não têm título. Entre aspas está o começo de cada um.', texts: 'Textos', step: (n) => `Passo ${n}`, message: (n) => `Texto ${n}`, input: { default: 'Para todos', gamepad: 'Controle', keyboard: 'Teclado e mouse', touch: 'Tela sensível ao toque' }, hint: 'Dica', conditions: 'Quando aparece', conditionsRead: { tests_read: 'Ver isto agora depende do jogo.', tests_partly_read: 'Quando aparece não está confirmado.' }, playerGroup: 'para quais jogadores é', feature: 'o que explica', announcements: 'Textos do jogo, não as notícias do site oficial. Quando e onde aparecem não está confirmado.', numberNotRead: 'Não está confirmado para que região ou período é.', buttonText: 'Texto do botão', noText: 'Há um texto, mas não pode ser mostrado.' },
+	periods: { about: { beacon_offering: 'Oferendas ao farol', festival_quests: 'Missões de uma festa', friend_gems: 'Gemas por encontrar outros', tournament: 'Torneio', other: 'Algo que o texto cita' }, period: { daily: 'todo dia', weekly: 'toda semana', hourly: 'toda hora', monthly: 'todo mês' }, meaning: { starts: (period) => `começa ${period}`, comes_again: (period) => period, limit: (period) => `com limite: ${period}`, used_up: (period) => `se esgota: ${period}`, day_changes: (period) => `muda com a data (${period})` }, note: 'Um texto do jogo diz isso. Quando exatamente recomeça não está confirmado.' },
+	stories: { main: 'A história principal', story: 'História', from: { path: 'As primeiras missões', levels: 'Nos níveis de', open: 'Lugar na história não confirmado' }, path: 'Na ordem que o jogo sugere.', levels: 'Por nível. Não está confirmado se dá para aceitar uma missão no nível dela.', open: 'Por nome. A ordem delas na história não está indicada.', dialogue: 'Ler o diálogo', record: 'Presentes, níveis e mais', others: 'Todas as missões deste personagem' }
 } satisfies InterfaceWords;
 
 export const ptBRPlaza = {

@@ -1,3 +1,4 @@
+import { reasonsOf } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -904,7 +905,52 @@ export const zhHant = {
 		contribution: '貢獻',
 		progressPoints: (n) => `計入接收者等級的點數：${n}`,
 		raw: (n) => `（遊戲檔案：${n}）`,
-		levelPoints: '點數'
+		levelPoints: '點數',
+		reason: reasonsOf({ inferred: '這是推斷。', open: '未確認。', partly: '其中一部分未確認。', textOnly: '只有遊戲內的文字這樣說。', material: '這是地板、牆壁、天花板或屋頂的材料。', place: '沒有寫明可以擺放在哪裡。', notPlaced: '玩家很可能無法擺放它。', differ: '兩處內容不一致。', materials: '沒有寫明材料。', way: '沒有找到獲得方式。', rewardOf: '這是獎勵，但沒有找到由什麼給予。', recipient: '沒有寫明誰接收。', noBeacon: '這不是給燈塔的供品。', amount: '實際獲得的數量未確認。', seasons: '它有多個季節。', rarities: '它有多個稀有度。', combined: '各條件如何組合未確認。', more: '是否還有其他條件未確認。', condition: '沒有寫明條件。', rank: '是名次還是參加者的比例，屬於推斷。', rewards: '沒有寫明獎勵。', rewardsGone: '沒有找到獎勵。', unknownThing: '其中提到了本站不了解的東西。', oneOf: '只寫明它符合某個條件。', sold: '那裡是否出售未確認。', station: '沒有寫明在哪裡製作。', sourceOpen: '有條件，但沒有寫明獲得方式。', world: '它看起來是世界中的物體，而不是可以擁有的東西。', category: '沒有寫明類別。', shared: '指的是兩者中的哪一個未確認。', ranking: '最終排名如何決定未確認。', levelNeeded: '從這個等級起可以使用。是否由該等級給予未確認。', noLevel: '這是獎勵，但沒有找到給予它的等級。', levels: '寫有兩個不同的等級。哪一個正確未確認。', dyes: '它有初始染料，但沒有寫明能用哪些染料。', noDyeing: '沒有寫明能否染色。', firstDye: '沒有寫明初始染料。', notDyed: '它標有不染色的標記，其作用未確認。', unlocksDye: '沒有找到由它解鎖的染料。', dyeTaker: '沒有找到能用這種染料的東西。', dates: '沒有寫明日期。', useOpen: '這段文字所說的用途未確認。', step: '是否真的需要這一階的工具未確認。', tool: '是否需要工具未確認。', doing: '可以用它做什麼未確認。', questGives: '任務中提到了它。任務是否給予未確認。', opener: '沒有找到由什麼解鎖。', offered: '遊戲的清單中沒有它（版本16.0.2）。', friends: '任何友誼等級的清單中都沒有它（版本16.0.2）。', recipes: '沒有寫明有哪些製作方法。', speed: '沒有寫明速度。', whichList: '沒有寫明何時使用哪個清單。', whichRecipe: '沒有寫明是哪個製作方法。', accept: '接受任務是否需要這個等級未確認。', acceptOwn: '它有一個條件，是否是接受條件未確認。', anew: '何時重新開始未確認。', effect: '在遊戲中的效果未確認。', time: '沒有寫明時間。', players: '沒有寫明是否指玩家之間的好友關係。', always: '沒有寫明是否每次都這麼長。', which: '沒有寫明是其中哪一個。', same: '沒有寫明是否為同一存在。', seen: '這只是在那裡看到的情況，不是規則。', target: '需要多少未確認。', limitTime: '第二個上限對應哪段時間未確認。', name: '它沒有玩家能看到的名稱。', noSide: '本站不作判斷。', key: '初始沒有設定按鍵。', option: '有一個選項沒有文字。', hint: '哪段文字是提示未確認。' }),
+		meaning: { confirmed_source: '這是遊戲中寫明的內容。', confirmed_observation: '已在遊戲中確認。', candidate: '這尚未證實。', conflict: '兩處內容不一致。', unknown: '這未確認。', not_observed: `沒有寫明。${notNone}`, not_applicable: '不適用於這些條目。' },
+		silent: (titles) => `沒有寫明：${titles}。${notNone}`,
+		withoutLine: (title) => `沒有「${title}」一行的，即沒有寫明。`,
+		nav: '本頁內容',
+		onThisPage: '本頁條目',
+		base: { G06: '商人', G07: '製作方法', G08: '等級', G09: '等級', G10: '節日' },
+		notes: { building: '目前能否建造未確認。', placement: '每個地點是否有數量上限未確認。', footprint: '按網格的格數計算。', mount: '外觀未確認。', emote: '外觀未確認。', house: '事先是否需要什麼未確認。', resource: '季節只是分類。何時何地能找到未確認。', harvestSource: '能得到什麼、何時再次出現未確認。', offering: '沒有寫明燈塔總共需要多少。', dye: '遊戲中的顏色可能略有不同。' },
+		eachRarity: '以下每個稀有度都有。',
+		surfaceNotRead: '可以擺放在哪裡未確認。',
+		contributionUnit: '這個數字計算的是什麼未確認。',
+		optionsNote: '每個選項都是不同的方式。',
+		clientSurface: '遊戲最終允許什麼未確認。',
+		support: { title: '可以支撐它的東西', ground: '地面', noGround: '地面不算。', any: '在那一面能支撐物品的任何東西', anyOnTop: '上面能放東西的任何物品', selected: '符合以下條件的物品', allowed: '須符合其中之一', excluded: '不得符合其中任何一項', enough: { one_cell: '有一格得到支撐即可。', every_cell: '每一格都要得到支撐。' }, holds: '可以支撐其他物品', sides: { above: '上面', beside: '側面', below: '下面' }, holdsNothing: '不能支撐其他物品。', basis: '這是從遊戲的運作方式中讀取的。' },
+		placementOpen: (ground, tagged) => `未確認：${[...(ground ? ['能否放在其他家具上'] : []), ...(tagged ? ['允許哪些地點'] : []), '每個地點是否有數量上限'].join('；')}。`,
+		seenOnTitle: '在遊戲佈置好的地點，正下方的東西',
+		seenOn: { furniture: '家具', rug: '地毯', building_part: '建築的一部分', other_item: '其他物品', no_item: '不能擁有的東西' },
+		seenAsTitle: '在遊戲佈置好的地點的擺法',
+		seenAs: { as_given: '按標明的方向', quarter_turn: '旋轉90度', same_either_way: '兩個方向都一樣', differs: '尺寸不同' },
+		turns: { quarter_turns: '可以每次旋轉90度', by_wall: '背對牆壁' },
+		footprintRead: '它佔用所有這些格子。這是從遊戲的運作方式中讀取的。',
+		axesRead: '深、寬、高是從遊戲的運作方式中讀取的。',
+		inRewardList: '獎勵',
+		phase: { enter: '開始', loop: '重複部分', exit: '結束', once: '單次部分' },
+		motionBasis: '時長沒有在遊戲中確認過。',
+		motionPersons: (n) => `由${n}人進行。`,
+		motionMusic: '它會配合音樂。如何配合未確認。',
+		emoteKinds: { several: '多人進行', music: '配合音樂' },
+		movementOpen: '各坐騎的速度是否不同未確認。',
+		houseNumber: '編號',
+		recipientCount: (n) => `誰接收：${n}`,
+		statedFor: { friend: (level) => `給好友${level === null ? '' : `（友誼等級${level}起）`}`, player: (level) => `給其他玩家${level === null ? '' : `（友誼等級${level}起）`}` },
+		amount: (n) => `數量：${n}。計算的是什麼未確認。`,
+		rawNote: '實際獲得的數量未確認。',
+		aimUnknown: '目標和數量未確認',
+		festivalLevels: '等級數',
+		festivalRewards: '等級獎勵',
+		festivalNote: '沒有寫明節日何時舉行。',
+		rolePermissions: '權限',
+		rolePermissionsNote: '該職位可以做什麼未確認。',
+		roleLimits: '每日上限',
+		roleLimit: { proposals: '提案', stashes: '存入', storageDeletes: '從倉庫刪除的物品' },
+		roleLimitsNote: '遊戲是否真的執行這些上限未確認。',
+		roleLimitsNotRead: '每日上限未確認。',
+		filledMark: '下劃線：由本站補充'
 	},
 	questMap: { atLevel: '這個等級的任務', levelNote: '等級裡只是寫有任務。能否在那時接受未確認。' },
 	listed: { giftReactions: '關於禮物說的話', mayTell: '可能透露故事的內容。', showTexts: '顯示文字' },
@@ -917,7 +963,10 @@ export const zhHant = {
 		unknown: '未確認',
 		sources: '來源',
 		gameFiles: '遊戲檔案'
-	}
+	},
+	guidance: { tutorial: (id) => `教學 ${id}`, tutorialNamed: (begin, id) => `「${begin}」 – 教學 ${id}`, announcement: (id) => `公告 ${id}`, notRead: (titles) => `未確認：${titles}。`, open: '尚未清楚', all: { landmark: '所有地標', tournament: '所有錦標賽', tutorial: '所有教學', announcement: '所有公告' }, button: '[按鈕]代表一個按鈕。具體是哪個取決於裝置和設定。', location: '位置', discovery: '發現方式', facilities: '那裡的設施', landmarks: '這些地點在哪裡、那裡有什麼未確認。', tournaments: '是否舉行、何時舉行未確認。', number: (id) => `編號 ${id}`, sameTitle: '同名錦標賽', sameTitleCount: (n) => `另有${n}個同名。不同之處：`, differs: { description: '說明', entry: '提交的物品', rewards: '獎勵' }, differsIn: '不同之處：', noDifference: '沒有發現不同', entry: '提交什麼', checks: '提交的條件：', checkStart: (length) => `在錦標賽開始之後獲得（開始時間為結束前${length}）。`, checkBetter: { lower: '比已經提交的更好。數值越小越好。', higher: '比已經提交的更好。數值越大越好。' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}小時` : seconds % 60 === 0 ? `${seconds / 60}分鐘` : `${seconds}秒`), checksTitle: '可以提交什麼', checksNote: '是否還有其他條件未確認。', checksNotRead: '可以提交什麼未確認。', rewards: '按名次的獎勵', places: (n) => `按名次的獎勵：${n}`, placeKind: { rank: (n) => `第${n}名`, top_percent: (n) => `前${n}%` }, placesInferred: '是名次還是參加者的比例，屬於推斷。', rewardsNotFound: '沒有找到該名次的獎勵。', schedule: '舉行時間', limits: '限制', playerRequirements: '參加所需的條件', tutorials: '按步驟和裝置列出教學的文字。裝置屬於推斷。', untitled: '它們沒有標題。引號內是各自的開頭。', texts: '文字', step: (n) => `步驟${n}`, message: (n) => `文字${n}`, input: { default: '通用', gamepad: '手柄', keyboard: '鍵盤和鼠標', touch: '觸摸屏' }, hint: '提示', conditions: '顯示條件', conditionsRead: { tests_read: '現在是否顯示取決於遊戲情況。', tests_partly_read: '何時顯示未確認。' }, playerGroup: '面向哪些玩家', feature: '說明的內容', announcements: '這是遊戲內的文字，不是官方網站的最新消息。何時何地顯示未確認。', numberNotRead: '適用於哪個地區或時期未確認。', buttonText: '按鈕上的文字', noText: '有文字，但無法顯示。' },
+	periods: { about: { beacon_offering: '給燈塔的供品', festival_quests: '節日任務', friend_gems: '與他人相遇獲得的寶石', tournament: '錦標賽', other: '文字中提到的東西' }, period: { daily: '每天', weekly: '每周', hourly: '每小時', monthly: '每月' }, meaning: { starts: (period) => `${period}開始`, comes_again: (period) => period, limit: (period) => `上限：${period}`, used_up: (period) => `用完為止（${period}）`, day_changes: (period) => `隨日期變化（${period}）` }, note: '這是遊戲內文字所說。具體何時重新開始未確認。' },
+	stories: { main: '主線故事', story: '故事', from: { path: '最初的任務', levels: '等級中的任務：', open: '在故事中的位置未確認' }, path: '按遊戲建議的順序。', levels: '按等級排列。能否在該等級接受任務未確認。', open: '按名稱排列。沒有寫明在故事中的順序。', dialogue: '閱讀對話', record: '禮物、等級等', others: '該角色的所有任務' }
 } satisfies InterfaceWords;
 
 export const zhHantPlaza = {

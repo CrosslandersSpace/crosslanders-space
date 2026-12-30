@@ -70,7 +70,8 @@ export const whyEn = {
 	name: 'It has no name that players see.',
 	noSide: 'This site takes no side.',
 	key: 'No key is set for it at first.',
-	option: 'One option has no text.'
+	option: 'One option has no text.',
+	hint: 'Which text is the hint is not confirmed.'
 };
 export type Why = Record<keyof typeof whyEn, string>;
 export const whyJa: Why = {
@@ -142,7 +143,8 @@ export const whyJa: Why = {
 	name: 'プレイヤーに見える名称がありません。',
 	noSide: 'このサイトではどちらとも決めていません。',
 	key: '初期設定のキーはありません。',
-	option: '文章のない選択肢があります。'
+	option: '文章のない選択肢があります。',
+	hint: 'どの文章がヒントかは未確認です。'
 };
 
 const OF: Record<ClaimReason, keyof Why> = {
@@ -169,7 +171,7 @@ const OF: Record<ClaimReason, keyof Why> = {
 	no_rewards_given: 'rewards',
 	reward_table_not_in_config: 'rewardsGone',
 	target_without_crosslanders_id: 'unknownThing',
-	description_and_hint_not_told_apart: 'open',
+	description_and_hint_not_told_apart: 'hint',
 	condition_types_not_understood: 'open',
 	no_condition: 'condition',
 	no_movement_value_per_mount_in_files: 'speed',

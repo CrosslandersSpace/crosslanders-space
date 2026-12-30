@@ -1,3 +1,4 @@
+import { reasonsOf } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -905,7 +906,52 @@ export const es = {
 		contribution: 'Contribución',
 		progressPoints: (n) => `Puntos para los niveles de quien la recibe: ${n}`,
 		raw: (n) => `(archivos del juego: ${n})`,
-		levelPoints: 'Puntos'
+		levelPoints: 'Puntos',
+		reason: reasonsOf({ inferred: 'Esto se dedujo.', open: 'Sin confirmar.', partly: 'Una parte está sin confirmar.', textOnly: 'Solo lo dice un texto del juego.', material: 'Es un material para suelos, paredes, techos o tejados.', place: 'No se indica dónde se puede colocar.', notPlaced: 'Probablemente no se puede colocar.', differ: 'Dos datos no coinciden.', materials: 'No se indican materiales.', way: 'No se encontró ninguna forma de conseguirlo.', rewardOf: 'Es una recompensa, pero no se encontró de qué.', recipient: 'No se indica quién la recibe.', noBeacon: 'No es una ofrenda para un faro.', amount: 'Cuánto se recibe de verdad está sin confirmar.', seasons: 'Tiene varias estaciones.', rarities: 'Tiene varias rarezas.', combined: 'Cómo se combinan las condiciones está sin confirmar.', more: 'Si hay más condiciones está sin confirmar.', condition: 'No se indica ninguna condición.', rank: 'Se dedujo si es un puesto o un porcentaje de participantes.', rewards: 'No se indican recompensas.', rewardsGone: 'No se encontraron las recompensas.', unknownThing: 'Nombra algo que este sitio no conoce.', oneOf: 'Solo se indica que cumple una condición.', sold: 'Si se vende ahí está sin confirmar.', station: 'No se indica dónde se fabrica.', sourceOpen: 'Hay una condición, pero no se indica cómo conseguirlo.', world: 'Parece parte del mundo, no algo que se posee.', category: 'No se indica ninguna categoría.', shared: 'Cuál de las dos cosas es está sin confirmar.', ranking: 'Cómo se decide la clasificación final está sin confirmar.', levelNeeded: 'Se puede usar desde este nivel. Si el nivel lo da está sin confirmar.', noLevel: 'Es una recompensa, pero no se encontró el nivel que la da.', levels: 'Se indican dos niveles distintos. Cuál vale está sin confirmar.', dyes: 'Tiene un tinte inicial. No se indica qué tintes admite.', noDyeing: 'No se indica si se puede teñir.', firstDye: 'No se indica ningún tinte inicial.', notDyed: 'Está marcado para no teñirse. Qué efecto tiene está sin confirmar.', unlocksDye: 'No se encontró ningún tinte que desbloquee.', dyeTaker: 'No se encontró nada que admita este tinte.', dates: 'No se indican las fechas.', useOpen: 'Qué uso indica este texto está sin confirmar.', step: 'Si hace falta de verdad una herramienta de este grado está sin confirmar.', tool: 'Si hace falta una herramienta está sin confirmar.', doing: 'Qué se puede hacer con esto está sin confirmar.', questGives: 'La misión lo nombra. Si lo da está sin confirmar.', opener: 'No se encontró qué lo desbloquea.', offered: 'El juego no lo incluye en su lista (versión 16.0.2).', friends: 'Ningún nivel de amistad lo ofrece (versión 16.0.2).', recipes: 'No se indica qué recetas hay.', speed: 'No se indica su velocidad.', whichList: 'No se indica qué lista se usa ni cuándo.', whichRecipe: 'No se indica qué receta es.', accept: 'Si hace falta este nivel para aceptar la misión está sin confirmar.', acceptOwn: 'Tiene una condición. Si es para aceptarla está sin confirmar.', anew: 'Cuándo se reinicia está sin confirmar.', effect: 'Qué hace en el juego está sin confirmar.', time: 'No se indica ningún tiempo.', players: 'No se indica si trata de la amistad entre jugadores.', always: 'No se indica si siempre dura eso.', which: 'No se indica cuál de ellos es.', same: 'No se indica si son la misma figura.', seen: 'Solo es lo que se vio allí, no una regla.', target: 'Cuánto hace falta está sin confirmar.', limitTime: 'Para qué tiempo vale el segundo límite está sin confirmar.', name: 'No tiene un nombre visible para los jugadores.', noSide: 'Este sitio no toma partido.', key: 'No tiene ninguna tecla asignada al principio.', option: 'Una opción no tiene texto.', hint: 'Cuál de los textos es la pista está sin confirmar.' }),
+		meaning: { confirmed_source: 'Así figura en el juego.', confirmed_observation: 'Se comprobó en el juego.', candidate: 'No está demostrado.', conflict: 'Dos datos no coinciden.', unknown: 'Está sin confirmar.', not_observed: `No se indica. ${notNone}`, not_applicable: 'No se aplica a estas entradas.' },
+		silent: (titles) => `No se indica: ${titles}. ${notNone}`,
+		withoutLine: (title) => `Donde falta «${title}», no se indica.`,
+		nav: 'Partes de esta página',
+		onThisPage: 'Entradas de esta página',
+		base: { G06: 'Comerciantes', G07: 'Recetas', G08: 'Niveles', G09: 'Niveles', G10: 'Fiestas' },
+		notes: { building: 'Si se puede construir ahora está sin confirmar.', placement: 'Si hay un máximo por lugar está sin confirmar.', footprint: 'Contado en casillas de la cuadrícula.', mount: 'Qué aspecto tiene está sin confirmar.', emote: 'Qué aspecto tiene está sin confirmar.', house: 'Si hace falta algo antes está sin confirmar.', resource: 'La estación solo lo clasifica. Cuándo y dónde se encuentra está sin confirmar.', harvestSource: 'Qué da y cuándo reaparece está sin confirmar.', offering: 'No se indica cuánto necesita un faro en total.', dye: 'En el juego los colores pueden verse algo distintos.' },
+		eachRarity: 'Existe en cada una de estas rarezas.',
+		surfaceNotRead: 'Dónde se pueden colocar está sin confirmar.',
+		contributionUnit: 'Qué cuenta este número está sin confirmar.',
+		optionsNote: 'Cada opción es una forma distinta.',
+		clientSurface: 'Qué permite al final el juego está sin confirmar.',
+		support: { title: 'Qué puede sostenerlo', ground: 'el suelo', noGround: 'El suelo no cuenta.', any: 'todo lo que sostiene cosas por ese lado', anyOnTop: 'todo lo que admite cosas encima', selected: 'algo de este tipo', allowed: 'Uno de estos tiene que cumplirse', excluded: 'Ninguno de estos puede cumplirse', enough: { one_cell: 'Basta con que se sostenga una casilla.', every_cell: 'Tienen que sostenerse todas las casillas.' }, holds: 'Sostiene otras cosas', sides: { above: 'arriba', beside: 'a los lados', below: 'debajo' }, holdsNothing: 'No sostiene otras cosas.', basis: 'Esto se leyó del funcionamiento del juego.' },
+		placementOpen: (ground, tagged) => `Sin confirmar: ${[...(ground ? ['si puede ir también sobre otros muebles'] : []), ...(tagged ? ['qué lugares se permiten'] : []), 'si hay un máximo por lugar'].join('; ')}.`,
+		seenOnTitle: 'En lugares que decoró el juego, justo debajo',
+		seenOn: { furniture: 'un mueble', rug: 'una alfombra', building_part: 'una parte de un edificio', other_item: 'otro objeto', no_item: 'nada que se pueda poseer' },
+		seenAsTitle: 'En lugares que decoró el juego',
+		seenAs: { as_given: 'como se indica', quarter_turn: 'girado 90°', same_either_way: 'igual de las dos formas', differs: 'de otro tamaño' },
+		turns: { quarter_turns: 'gira de 90° en 90°', by_wall: 'mira hacia fuera de la pared' },
+		footprintRead: 'Ocupa todas estas casillas. Se leyó del funcionamiento del juego.',
+		axesRead: 'Fondo, ancho y alto se leyeron del funcionamiento del juego.',
+		inRewardList: 'una recompensa',
+		phase: { enter: 'inicio', loop: 'parte que se repite', exit: 'final', once: 'parte única' },
+		motionBasis: 'Las duraciones no se comprobaron en el juego.',
+		motionPersons: (n) => (n === 1 ? 'Para 1 persona.' : `Para ${n} personas.`),
+		motionMusic: 'Sigue la música. Cómo lo hace está sin confirmar.',
+		emoteKinds: { several: 'para varias personas', music: 'sigue la música' },
+		movementOpen: 'Si las monturas tienen velocidades distintas está sin confirmar.',
+		houseNumber: 'Número',
+		recipientCount: (n) => `Quién la recibe: ${n}`,
+		statedFor: { friend: (level) => `Para amigos${level === null ? '' : ` desde el nivel de amistad ${level}`}`, player: (level) => `Para otros jugadores${level === null ? '' : ` desde el nivel de amistad ${level}`}` },
+		amount: (n) => `Cantidad: ${n}. Qué cuenta está sin confirmar.`,
+		rawNote: 'Cuánto se recibe de verdad está sin confirmar.',
+		aimUnknown: 'objetivo y cantidad sin confirmar',
+		festivalLevels: 'Número de niveles',
+		festivalRewards: 'Recompensas de los niveles',
+		festivalNote: 'No se indica cuándo se celebra una fiesta.',
+		rolePermissions: 'Permisos',
+		rolePermissionsNote: 'Qué puede hacer el rol está sin confirmar.',
+		roleLimits: 'Límites por día',
+		roleLimit: { proposals: 'Propuestas', stashes: 'Depósitos', storageDeletes: 'Objetos borrados del almacén' },
+		roleLimitsNote: 'Si el juego aplica estos límites está sin confirmar.',
+		roleLimitsNotRead: 'Los límites por día están sin confirmar.',
+		filledMark: 'subrayado: completado aquí'
 	},
 	questMap: { atLevel: 'Misiones de este nivel', levelNote: 'Los niveles solo nombran la misión. No está confirmado que se pueda aceptar ahí.' },
 	listed: { giftReactions: 'Lo que dice sobre los regalos', mayTell: 'Puede contar lo que pasa en una historia.', showTexts: 'Mostrar los textos' },
@@ -918,7 +964,10 @@ export const es = {
 		unknown: 'Sin confirmar',
 		sources: 'Fuente',
 		gameFiles: 'Archivos del juego'
-	}
+	},
+	guidance: { tutorial: (id) => `Tutorial ${id}`, tutorialNamed: (begin, id) => `«${begin}» – Tutorial ${id}`, announcement: (id) => `Anuncio ${id}`, notRead: (titles) => `Sin confirmar: ${titles}.`, open: 'Aún abierto', all: { landmark: 'Todos los puntos de referencia', tournament: 'Todos los torneos', tutorial: 'Todos los tutoriales', announcement: 'Todos los anuncios' }, button: '[botón] representa un botón. Cuál es depende de tu dispositivo y tus ajustes.', location: 'la ubicación', discovery: 'cómo se descubre', facilities: 'qué hay allí', landmarks: 'Dónde están estos lugares y qué hay allí está sin confirmar.', tournaments: 'Si se celebra alguno y cuándo está sin confirmar.', number: (id) => `N.º ${id}`, sameTitle: 'Torneos con el mismo título', sameTitleCount: (n) => `${n} más con este título. Aquí cambia:`, differs: { description: 'descripción', entry: 'lo que se entrega', rewards: 'recompensas' }, differsIn: 'cambia:', noDifference: 'no se encontró ninguna diferencia', entry: 'Qué se entrega', checks: 'Para entregar algo:', checkStart: (length) => `Lo conseguiste después de empezar el torneo, ${length} antes del final.`, checkBetter: { lower: 'Es mejor que lo que ya entregaste. Menos es mejor.', higher: 'Es mejor que lo que ya entregaste. Más es mejor.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`), checksTitle: 'qué se puede entregar', checksNote: 'Si hay más condiciones está sin confirmar.', checksNotRead: 'Qué se puede entregar está sin confirmar.', rewards: 'Recompensas por puesto', places: (n) => `Recompensas por puesto: ${n}`, placeKind: { rank: (n) => `Puesto ${n}`, top_percent: (n) => `Mejor ${n} %` }, placesInferred: 'Se dedujo si es un puesto o un porcentaje de participantes.', rewardsNotFound: 'No se encontraron las recompensas de este puesto.', schedule: 'cuándo se celebra', limits: 'los límites', playerRequirements: 'qué hace falta para participar', tutorials: 'Los textos de los tutoriales, por paso y dispositivo. El dispositivo se dedujo.', untitled: 'No tienen título. Entre comillas está el principio de cada uno.', texts: 'Textos', step: (n) => `Paso ${n}`, message: (n) => `Texto ${n}`, input: { default: 'Para todos', gamepad: 'Mando', keyboard: 'Teclado y ratón', touch: 'Pantalla táctil' }, hint: 'Pista', conditions: 'Cuándo se muestra', conditionsRead: { tests_read: 'Que lo veas ahora depende del juego.', tests_partly_read: 'Cuándo se muestra está sin confirmar.' }, playerGroup: 'para qué jugadores es', feature: 'qué explica', announcements: 'Textos del juego, no las noticias del sitio oficial. Cuándo y dónde se muestran está sin confirmar.', numberNotRead: 'Para qué región o periodo es está sin confirmar.', buttonText: 'Texto del botón', noText: 'Hay un texto, pero no se puede mostrar.' },
+	periods: { about: { beacon_offering: 'Ofrendas al faro', festival_quests: 'Misiones de una fiesta', friend_gems: 'Gemas por encontrarse con otros', tournament: 'Torneo', other: 'Algo que nombra el texto' }, period: { daily: 'cada día', weekly: 'cada semana', hourly: 'cada hora', monthly: 'cada mes' }, meaning: { starts: (period) => `empieza ${period}`, comes_again: (period) => period, limit: (period) => `con límite: ${period}`, used_up: (period) => `se agota: ${period}`, day_changes: (period) => `cambia con la fecha (${period})` }, note: 'Lo dice un texto del juego. Cuándo se reinicia exactamente está sin confirmar.' },
+	stories: { main: 'La historia principal', story: 'Historia', from: { path: 'Las primeras misiones', levels: 'En los niveles de', open: 'Lugar en la historia sin confirmar' }, path: 'En el orden que sugiere el juego.', levels: 'Por sus niveles. Si se puede aceptar una misión en su nivel está sin confirmar.', open: 'Por nombre. No se indica su orden en la historia.', dialogue: 'Leer el diálogo', record: 'Regalos, niveles y más', others: 'Todas las misiones de este personaje' }
 } satisfies InterfaceWords;
 
 export const esPlaza = {

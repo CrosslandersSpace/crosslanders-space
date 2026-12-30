@@ -1,3 +1,4 @@
+import { reasonsOf } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -904,7 +905,52 @@ export const tr = {
 		contribution: 'Katkı',
 		progressPoints: (n) => `Alanın seviyeleri için puan: ${n}`,
 		raw: (n) => `(oyun dosyaları: ${n})`,
-		levelPoints: 'Puan'
+		levelPoints: 'Puan',
+		reason: reasonsOf({ inferred: 'Bu bir çıkarımdır.', open: 'Doğrulanmadı.', partly: 'Bir kısmı doğrulanmadı.', textOnly: 'Bunu yalnızca oyundaki bir metin söylüyor.', material: 'Zemin, duvar, tavan veya çatı malzemesidir.', place: 'Nereye konabileceği belirtilmemiş.', notPlaced: 'Büyük olasılıkla oyuncular bunu koyamaz.', differ: 'İki bilgi birbirini tutmuyor.', materials: 'Malzeme belirtilmemiş.', way: 'Elde etmenin bir yolu bulunamadı.', rewardOf: 'Bu bir ödül, ama neyin ödülü olduğu bulunamadı.', recipient: 'Kimin aldığı belirtilmemiş.', noBeacon: 'Bir fener için adak değildir.', amount: 'Gerçekte ne kadar alındığı doğrulanmadı.', seasons: 'Birden fazla mevsimi var.', rarities: 'Birden fazla nadirliği var.', combined: 'Koşulların nasıl birleştiği doğrulanmadı.', more: 'Başka koşul olup olmadığı doğrulanmadı.', condition: 'Koşul belirtilmemiş.', rank: 'Sıra mı, katılımcı oranı mı olduğu bir çıkarımdır.', rewards: 'Ödül belirtilmemiş.', rewardsGone: 'Ödüller bulunamadı.', unknownThing: 'Bu sitenin bilmediği bir şeyin adı geçiyor.', oneOf: 'Yalnızca bir koşulu karşıladığı belirtilmiş.', sold: 'Orada satılıp satılmadığı doğrulanmadı.', station: 'Nerede üretildiği belirtilmemiş.', sourceOpen: 'Bir koşul var, ama nasıl elde edildiği belirtilmemiş.', world: 'Sahip olunacak bir şey değil, dünyanın bir parçası gibi görünüyor.', category: 'Kategori belirtilmemiş.', shared: 'İki şeyden hangisi olduğu doğrulanmadı.', ranking: 'Son sıralamanın nasıl belirlendiği doğrulanmadı.', levelNeeded: 'Bu seviyeden itibaren kullanılabilir. Seviyenin verip vermediği doğrulanmadı.', noLevel: 'Bu bir ödül, ama onu veren bir seviye bulunamadı.', levels: 'İki farklı seviye belirtilmiş. Hangisinin geçerli olduğu doğrulanmadı.', dyes: 'Başlangıçta bir boyası var. Hangi boyaları aldığı belirtilmemiş.', noDyeing: 'Boyanıp boyanamadığı belirtilmemiş.', firstDye: 'Başlangıç boyası belirtilmemiş.', notDyed: 'Boyanmaz olarak işaretli. Bunun etkisi doğrulanmadı.', unlocksDye: 'Bunun açtığı bir boya bulunamadı.', dyeTaker: 'Bu boyayı alan bir şey bulunamadı.', dates: 'Tarihleri belirtilmemiş.', useOpen: 'Bu metnin anlattığı kullanım doğrulanmadı.', step: 'Bu kademede bir aletin gerçekten gerekip gerekmediği doğrulanmadı.', tool: 'Alet gerekip gerekmediği doğrulanmadı.', doing: 'Bununla ne yapılabildiği doğrulanmadı.', questGives: 'Görevde adı geçiyor. Görevin verip vermediği doğrulanmadı.', opener: 'Bunu neyin açtığı bulunamadı.', offered: 'Oyunun listesinde yok (sürüm 16.0.2).', friends: 'Hiçbir arkadaşlık seviyesi bunu sunmuyor (sürüm 16.0.2).', recipes: 'Hangi tariflerin olduğu belirtilmemiş.', speed: 'Hızı belirtilmemiş.', whichList: 'Hangi listenin ne zaman geçerli olduğu belirtilmemiş.', whichRecipe: 'Hangi tarif olduğu belirtilmemiş.', accept: 'Görevi kabul etmek için bu seviyenin gerekip gerekmediği doğrulanmadı.', acceptOwn: 'Bir koşulu var. Kabul etmekle ilgili olup olmadığı doğrulanmadı.', anew: 'Ne zaman yenilendiği doğrulanmadı.', effect: 'Oyundaki etkisi doğrulanmadı.', time: 'Süre belirtilmemiş.', players: 'Oyuncular arasındaki arkadaşlıkla ilgili olup olmadığı belirtilmemiş.', always: 'Her zaman bu kadar sürüp sürmediği belirtilmemiş.', which: 'Bunlardan hangisi olduğu belirtilmemiş.', same: 'Aynı varlık olup olmadıkları belirtilmemiş.', seen: 'Bu yalnızca orada görülendir, kural değildir.', target: 'Ne kadar gerektiği doğrulanmadı.', limitTime: 'İkinci sınırın hangi süre için geçerli olduğu doğrulanmadı.', name: 'Oyuncuların gördüğü bir adı yok.', noSide: 'Bu site bir taraf seçmiyor.', key: 'Başlangıçta atanmış bir tuş yok.', option: 'Bir seçeneğin metni yok.', hint: 'Hangi metnin ipucu olduğu doğrulanmadı.' }),
+		meaning: { confirmed_source: 'Oyunda böyle belirtilmiş.', confirmed_observation: 'Oyunda kontrol edildi.', candidate: 'Bu kesin değil.', conflict: 'İki bilgi birbirini tutmuyor.', unknown: 'Bu doğrulanmadı.', not_observed: `Belirtilmemiş. ${notNone}`, not_applicable: 'Bu kayıtlar için geçerli değil.' },
+		silent: (titles) => `Belirtilmemiş: ${titles}. ${notNone}`,
+		withoutLine: (title) => `“${title}” satırı yoksa belirtilmemiştir.`,
+		nav: 'Bu sayfanın bölümleri',
+		onThisPage: 'Bu sayfadaki kayıtlar',
+		base: { G06: 'Tüccarlar', G07: 'Tarifler', G08: 'Seviyeler', G09: 'Seviyeler', G10: 'Festivaller' },
+		notes: { building: 'Şu anda inşa edilip edilemediği doğrulanmadı.', placement: 'Yer başına bir sınır olup olmadığı doğrulanmadı.', footprint: 'Izgara kareleriyle sayılır.', mount: 'Görünüşü doğrulanmadı.', emote: 'Görünüşü doğrulanmadı.', house: 'Öncesinde bir şey gerekip gerekmediği doğrulanmadı.', resource: 'Mevsim yalnızca sınıflamadır. Ne zaman ve nerede bulunduğu doğrulanmadı.', harvestSource: 'Ne verdiği ve ne zaman yeniden çıktığı doğrulanmadı.', offering: 'Bir fenerin toplam ne kadar istediği belirtilmemiş.', dye: 'Oyunda renkler biraz farklı görünebilir.' },
+		eachRarity: 'Bu nadirliklerin her birinde vardır.',
+		surfaceNotRead: 'Nereye konabildikleri doğrulanmadı.',
+		contributionUnit: 'Bu sayının neyi saydığı doğrulanmadı.',
+		optionsNote: 'Her seçenek ayrı bir yoldur.',
+		clientSurface: 'Oyunun sonuçta neye izin verdiği doğrulanmadı.',
+		support: { title: 'Neyin üzerinde durabilir', ground: 'zemin', noGround: 'Zemin sayılmaz.', any: 'o yandan eşya taşıyan her şey', anyOnTop: 'üstüne eşya konabilen her şey', selected: 'bu türden bir şey', allowed: 'Bunlardan biri uymalı', excluded: 'Bunların hiçbiri uymamalı', enough: { one_cell: 'Bir karenin desteklenmesi yeter.', every_cell: 'Her karenin desteklenmesi gerekir.' }, holds: 'Başka eşyaları taşır', sides: { above: 'üstte', beside: 'yanlarda', below: 'altta' }, holdsNothing: 'Başka eşya taşımaz.', basis: 'Bu, oyunun işleyişinden okundu.' },
+		placementOpen: (ground, tagged) => `Doğrulanmadı: ${[...(ground ? ['başka mobilyaların üstünde durup duramadığı'] : []), ...(tagged ? ['hangi yerlere izin verildiği'] : []), 'yer başına sınır olup olmadığı'].join('; ')}.`,
+		seenOnTitle: 'Oyunun döşediği yerlerde, hemen altında',
+		seenOn: { furniture: 'mobilya', rug: 'halı', building_part: 'bir binanın parçası', other_item: 'başka bir eşya', no_item: 'sahip olunabilen bir şey değil' },
+		seenAsTitle: 'Oyunun döşediği yerlerde',
+		seenAs: { as_given: 'belirtildiği gibi', quarter_turn: '90° döndürülmüş', same_either_way: 'iki yönde de aynı', differs: 'başka boyutta' },
+		turns: { quarter_turns: '90° adımlarla döner', by_wall: 'sırtı duvara dönüktür' },
+		footprintRead: 'Bu karelerin hepsini kaplar. Oyunun işleyişinden okundu.',
+		axesRead: 'Derinlik, genişlik ve yükseklik oyunun işleyişinden okundu.',
+		inRewardList: 'bir ödül',
+		phase: { enter: 'başlangıç', loop: 'tekrar eden bölüm', exit: 'bitiş', once: 'tek bölüm' },
+		motionBasis: 'Süreler oyunda kontrol edilmedi.',
+		motionPersons: (n) => `${n} kişilik.`,
+		motionMusic: 'Müziğe uyar. Bunu nasıl yaptığı doğrulanmadı.',
+		emoteKinds: { several: 'birden fazla kişi için', music: 'müziğe uyar' },
+		movementOpen: 'Bineklerin hızlarının farklı olup olmadığı doğrulanmadı.',
+		houseNumber: 'Numara',
+		recipientCount: (n) => `Kim alır: ${n}`,
+		statedFor: { friend: (level) => `Bir arkadaş için${level === null ? '' : ` (arkadaşlık seviyesi ${level} ve üstü)`}`, player: (level) => `Başka bir oyuncu için${level === null ? '' : ` (arkadaşlık seviyesi ${level} ve üstü)`}` },
+		amount: (n) => `Miktar: ${n}. Neyi saydığı doğrulanmadı.`,
+		rawNote: 'Gerçekte ne kadar alındığı doğrulanmadı.',
+		aimUnknown: 'hedef ve miktar doğrulanmadı',
+		festivalLevels: 'Seviye sayısı',
+		festivalRewards: 'Seviye ödülleri',
+		festivalNote: 'Festivallerin ne zaman olduğu belirtilmemiş.',
+		rolePermissions: 'İzinler',
+		rolePermissionsNote: 'Rolün neler yapabildiği doğrulanmadı.',
+		roleLimits: 'Günlük sınırlar',
+		roleLimit: { proposals: 'Öneriler', stashes: 'Depolamalar', storageDeletes: 'Depodan silinen eşyalar' },
+		roleLimitsNote: 'Oyunun bu sınırları uygulayıp uygulamadığı doğrulanmadı.',
+		roleLimitsNotRead: 'Günlük sınırlar doğrulanmadı.',
+		filledMark: 'altı çizili: burada dolduruldu'
 	},
 	questMap: { atLevel: 'Bu seviyenin görevleri', levelNote: 'Seviyeler görevi yalnızca anıyor. Orada kabul edilebildiği doğrulanmadı.' },
 	listed: { giftReactions: 'Hediyeler için söyledikleri', mayTell: 'Bir hikâyede olanları açık edebilir.', showTexts: 'Metinleri göster' },
@@ -917,7 +963,10 @@ export const tr = {
 		unknown: 'Doğrulanmadı',
 		sources: 'Kaynak',
 		gameFiles: 'Oyun dosyaları'
-	}
+	},
+	guidance: { tutorial: (id) => `Eğitim ${id}`, tutorialNamed: (begin, id) => `“${begin}” – Eğitim ${id}`, announcement: (id) => `Duyuru ${id}`, notRead: (titles) => `Doğrulanmadı: ${titles}.`, open: 'Henüz açık', all: { landmark: 'Tüm sembol yapılar', tournament: 'Tüm turnuvalar', tutorial: 'Tüm eğitimler', announcement: 'Tüm duyurular' }, button: '[düğme] bir düğmeyi gösterir. Hangisi olduğu cihaza ve ayarlara bağlıdır.', location: 'konumu', discovery: 'nasıl keşfedildiği', facilities: 'orada neler olduğu', landmarks: 'Bu yerlerin nerede olduğu ve orada neler olduğu doğrulanmadı.', tournaments: 'Yapılıp yapılmadığı ve zamanı doğrulanmadı.', number: (id) => `No. ${id}`, sameTitle: 'Aynı başlıklı turnuvalar', sameTitleCount: (n) => `Bu başlıkta ${n} tane daha var. Buradaki fark:`, differs: { description: 'açıklama', entry: 'teslim edilen', rewards: 'ödüller' }, differsIn: 'fark:', noDifference: 'fark bulunamadı', entry: 'Ne teslim edilir', checks: 'Teslim etmek için:', checkStart: (length) => `Turnuva başladıktan sonra elde edildi (bitişten ${length} önce).`, checkBetter: { lower: 'Daha önce teslim ettiğinden iyi. Düşük olan daha iyidir.', higher: 'Daha önce teslim ettiğinden iyi. Yüksek olan daha iyidir.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600} saat` : seconds % 60 === 0 ? `${seconds / 60} dakika` : `${seconds} saniye`), checksTitle: 'ne teslim edilebilir', checksNote: 'Başka koşul olup olmadığı doğrulanmadı.', checksNotRead: 'Neyin teslim edilebildiği doğrulanmadı.', rewards: 'Sıraya göre ödüller', places: (n) => `Sıraya göre ödüller: ${n}`, placeKind: { rank: (n) => `${n}. sıra`, top_percent: (n) => `İlk %${n}` }, placesInferred: 'Sıra mı, katılımcı oranı mı olduğu bir çıkarımdır.', rewardsNotFound: 'Bu sıranın ödülleri bulunamadı.', schedule: 'ne zaman yapıldığı', limits: 'sınırları', playerRequirements: 'katılmak için gerekenler', tutorials: 'Eğitim metinleri, adıma ve cihaza göre. Cihaz bir çıkarımdır.', untitled: 'Başlıkları yoktur. Tırnak içinde her birinin başlangıcı yazar.', texts: 'Metinler', step: (n) => `Adım ${n}`, message: (n) => `Metin ${n}`, input: { default: 'Hepsi için', gamepad: 'Oyun kolu', keyboard: 'Klavye ve fare', touch: 'Dokunmatik ekran' }, hint: 'İpucu', conditions: 'Ne zaman gösterilir', conditionsRead: { tests_read: 'Şu anda görünüp görünmemesi oyuna bağlıdır.', tests_partly_read: 'Ne zaman gösterildiği doğrulanmadı.' }, playerGroup: 'hangi oyuncular için olduğu', feature: 'neyi açıkladığı', announcements: 'Oyundaki metinlerdir, resmî sitenin haberleri değil. Ne zaman ve nerede gösterildikleri doğrulanmadı.', numberNotRead: 'Hangi bölge veya süre için olduğu doğrulanmadı.', buttonText: 'Düğmedeki yazı', noText: 'Bir metin var, ama gösterilemiyor.' },
+	periods: { about: { beacon_offering: 'Fenere adaklar', festival_quests: 'Festival görevleri', friend_gems: 'Başkalarıyla karşılaşınca alınan mücevherler', tournament: 'Turnuva', other: 'Metinde adı geçen bir şey' }, period: { daily: 'her gün', weekly: 'her hafta', hourly: 'her saat', monthly: 'her ay' }, meaning: { starts: (period) => `${period} başlar`, comes_again: (period) => period, limit: (period) => `sınırlı: ${period}`, used_up: (period) => `tükenir: ${period}`, day_changes: (period) => `tarihle değişir (${period})` }, note: 'Oyundaki bir metin söylüyor. Tam olarak ne zaman yenilendiği doğrulanmadı.' },
+	stories: { main: 'Ana hikâye', story: 'Hikâye', from: { path: 'İlk görevler', levels: 'Şunun seviyelerinde:', open: 'Hikâyedeki yeri doğrulanmadı' }, path: 'Oyunun önerdiği sırayla.', levels: 'Seviyelerine göre. Bir görevin kendi seviyesinde kabul edilip edilemediği doğrulanmadı.', open: 'Ada göre. Hikâyedeki sıraları belirtilmemiş.', dialogue: 'Diyaloğu oku', record: 'Hediyeler, seviyeler ve dahası', others: 'Bu karakterin tüm görevleri' }
 } satisfies InterfaceWords;
 
 export const trPlaza = {

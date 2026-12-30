@@ -154,7 +154,7 @@ describe('on the page', () => {
 	});
 
 	it('announcements are texts of the client, and the page says that they are not the current ones', async () => {
-		for (const [locale, words] of [['en', 'not the current announcements of the official site'], ['ja', '公式サイトの現在の告知ではありません']] as const) {
+		for (const [locale, words] of [['en', 'not the news of the official site'], ['ja', '公式サイトの最新のお知らせではありません']] as const) {
 			expect((await list('G15', 'announcements', locale)).text).toContain(words);
 			const { text } = await record('G15', '19', locale);
 			expect(text).toContain(words);
@@ -165,7 +165,7 @@ describe('on the page', () => {
 			expect((await list('G15', 'announcements', locale)).text.split(own.guidance.numberNotRead)).toHaveLength(2);
 			// Region, period and whether it is shown now, in one sentence and without empty headings.
 			expect(text).toContain(own.guidance.announcements);
-			expect(own.guidance.announcements).toMatch(locale === 'en' ? /region or whether.*period is not confirmed/ : /地域と、現在表示.*期間は未確認/);
+			expect(own.guidance.announcements).toMatch(locale === 'en' ? /When and where they are shown is not confirmed/ : /表示される時期と地域は未確認/);
 		}
 	});
 

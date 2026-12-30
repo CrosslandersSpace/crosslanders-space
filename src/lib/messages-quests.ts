@@ -30,7 +30,7 @@ export const questsEn = {
 	noGiver: 'Without “Given by”, who gives it is not stated.',
 	inOrder: 'This is not the order in the game.',
 	list: 'List of quests',
-	notInRelease: (what: string) => `Not confirmed: ${what}.`,
+	notInRelease: (what: string) => `Missing here: ${what}.`,
 	/** The files were read, and have nothing at the place for it. */
 	noneInFiles: (what: string) => `None: ${what}.`,
 	/** Of a quest that gives something, above what comes before it. */
@@ -73,7 +73,7 @@ export const questsJa: QuestMessages = {
 	noGiver: '「依頼主」がないものは、依頼主の記載がありません。',
 	inOrder: 'ゲーム内の順序ではありません。',
 	list: 'クエストの一覧',
-	notInRelease: (what) => `未確認の項目: ${what}`,
+	notInRelease: (what) => `ここに情報がない項目: ${what}`,
 	noneInFiles: (what) => `なし: ${what}`,
 	relation: {
 		completion_requires: 'このクエストの完了に、完了が必要なクエスト',
