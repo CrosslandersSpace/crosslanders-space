@@ -170,7 +170,7 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
 	const assets = made === undefined ? null : withoutCovered(await readAssets(made, projection));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
-	const { files, parts } = filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
+	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
 	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release; ${assets.saved} large pictures left out, because a model stands over them`);
 
 	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, projection), join(ROOT, 'src'));
