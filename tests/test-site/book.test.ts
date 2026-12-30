@@ -101,6 +101,13 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		expect(free, `${selector} can be hit`).toBe(true);
 		for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
 	};
+	/** Without a graphics card the picture stays until the reader asks for more, as on the machines of GitHub. */
+	const openDyes = async (tab: Tab) => {
+		const find = `document.querySelector('[data-part=look] [data-look-of] [data-part=open]')`;
+		await tab.until(`${find} && (!${find}.hidden || document.querySelector('[data-dye-open]')?.checkVisibility())`);
+		if (await tab.run(`!${find}.hidden && !${find}.disabled`)) await press(tab, '[data-part=look] [data-look-of] [data-part=open]');
+		await press(tab, '[data-dye-open]');
+	};
 	const card = (id: string) => `[data-part=list] [data-id="${id}"]`;
 	const shown = (tab: Tab) => tab.run<string[]>(`[...new Set([...document.querySelectorAll('[data-part=list] [data-id]')].map((e) => e.dataset.id))].sort()`);
 	const count = (tab: Tab, words: string) => tab.until(`document.querySelector('[data-part=count]').textContent === ${JSON.stringify(words)}`);
@@ -213,7 +220,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 	it.each([['a wide window', WIDE], ['a phone', PHONE]])('shows the thing itself in every colour, dyes it at a press, and goes back to the list, in %s', { timeout: PATIENCE }, async (_, size) => {
 		const tab = await visit('/en/book/decor', size);
 		await press(tab, `${card('11')} .open`);
-		await press(tab, '[data-dye-open]');
+		await openDyes(tab);
 		for (const dye of ['', '9024', '9025']) await tab.until(drawn(dye));
 		// Each is drawn in its own colour: the middle of the block.
 		const middle = (dye: string) => tab.run<number[]>(`((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data])(${drawn(dye)})`);
@@ -252,7 +259,7 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.until(`document.querySelector('.board')`);
 		await press(tab, `${card('11')} .pin`);
 		await press(tab, `${card('11')} .open`);
-		await press(tab, '[data-dye-open]');
+		await openDyes(tab);
 		await tab.until(drawn('9025'));
 		for (const dye of ['9024', '9024', '9025']) await press(tab, `.dye-cards [data-dye="${dye}"] .pin`);
 		const board = `[...document.querySelectorAll('.cork li')].map((e) => e.querySelector('.thing').title + ' ' + e.querySelector('.steps b').textContent).join('; ')`;

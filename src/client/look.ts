@@ -49,8 +49,8 @@ function connect(place: HTMLElement, wait: number): void {
 	looks?.addEventListener('change', follow);
 	// It says that it is there just before it makes its choices.
 	place.addEventListener('model-look', () => setTimeout(follow));
-	// In the middle of a screen the thing itself stands: it comes by itself, over its picture.
-	if (place.closest('[data-look-of]') && place.checkVisibility() && !sparing()) {
+	// In the middle of a screen the thing itself stands: it comes by itself, over its picture. Who came to change its colour has asked for it.
+	if (place.closest('[data-look-of]') && place.checkVisibility() && (place.closest('[data-asked]') || !sparing())) {
 		if (wait === 0) return open.click();
 		open.disabled = true;
 		setTimeout(() => {

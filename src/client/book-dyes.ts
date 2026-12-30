@@ -224,9 +224,12 @@ export function openDyes(root: HTMLElement, page: Page): Dyes {
 			const isSame = thing?.id === id;
 			thing = { id, name, ...(change && { change }) };
 			close();
-			first = !isSame;
+			stage.toggleAttribute('data-asked', change !== undefined);
 			const dyeing = isSame ? asked() : null;
-			if (!dyeing || !change) return;
+			first = !dyeing;
+			if (!change) return;
+			// Its picture stands there, and the model waits to be asked for.
+			if (!dyeing) return isSame ? stage.querySelector<HTMLElement>('[data-part="open"]:not([hidden])')?.click() : undefined;
 			dyeing.choose(change.from);
 			void show();
 		},
