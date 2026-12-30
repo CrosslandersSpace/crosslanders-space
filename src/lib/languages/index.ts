@@ -39,6 +39,8 @@ export const OPEN = [
 	'rights', 'aboutSite', 'footer.rights', 'footer.aboutText',
 	// The articles themselves are in Japanese and English.
 	'articles', 'stories', 'dialogue',
+	// A heading on the page of an item, waiting for its translation.
+	'possibleRewards',
 	// Of these every language has the words that most pages show, and the long notes are English.
 	'places', 'guidance', 'listed', 'periods', 'questMap', 'recorded', 'seen', 'systems'
 ] as const;

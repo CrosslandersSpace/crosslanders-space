@@ -117,9 +117,11 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const collected = isPictured(content) ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
 	/** What one gets for them. */
 	const goneTo = goes ? [...(goes.set?.things ?? []), ...goes.takers.flatMap((t) => t.things)].flatMap(({ target }) => (target.state === 'resolved' ? target.ref.id : [])) : [];
-	/** What a plant likes, or the plants that like a thing: they are chosen by their looks. Decorations often have no picture made so small, and these are few and load only when their tab is open. */
+	/** What a recipe, a request or a contest asks for, and what one gets. */
+	const askedFor = (content.kind === 'entity' && !['item', 'quest', 'character'].includes(content.entity.type)) || content.kind === 'section' || content.kind === 'errands' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	/** What a plant likes, or the plants that like a thing: they are chosen by their looks. These few may also have a large picture, if no small one was made. */
 	const liked = shownItem?.entity.type === 'item' ? [...(shownItem.entity.plant?.likes ?? []).flatMap((l) => l.examples), ...(shownItem.entity.likedBy?.examples ?? [])].flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])) : [];
-	const small = { ...(await readPictures(assets, liked, 128)), ...(await readSmallPictures(assets, [...new Set([...named, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])])) };
+	const small = { ...(await readPictures(assets, liked, 128)), ...(await readSmallPictures(assets, [...new Set([...named, ...askedFor, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])])) };
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? [...content.rows.map((r) => r.giver), ...content.givers.map((g): Target => ({ state: 'resolved', ref: g.ref }))] : [])];
 	const portraits = people || givers.length > 0 || content.kind === 'merchants' ? await portraitsOf(assets) : new Map<string, Portrait>();

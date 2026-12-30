@@ -31,6 +31,9 @@ const COLLECTIONS_PER_PAGE = 70;
 export const RELATIONS_PER_PAGE = 50;
 /** An errand takes many lines. */
 export const ERRANDS_PER_PAGE = 20;
+/** Of an aim in the list of errands: if more things fit, the list has a few of them and their number, and the page of the errand has them all. */
+export const MATCHES_IN_LIST = 40;
+export const MATCHES_OF_MANY = 4;
 /** Progressions that belong to no character. */
 const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 

@@ -305,8 +305,8 @@ describe('a list of things that several entries share', () => {
 		const entity = groupRelations({ ...lamp, systems: undefined, seenInGame: undefined, moreSources: null, moreUses: null, acquisition: ['7', '8', '9'].map(via), uses: [] }, null, 1);
 		const html = show(ItemParts, { entity, page: named });
 		expect(elements(html, 'a').filter((a) => a.attributes.href === '/en/items/2')).toHaveLength(1);
-		expect(elements(html, 'p').filter((p) => p.attributes.id === 'list-1')).toHaveLength(1);
-		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map(textOf)).toEqual([m.asList(1, 3), m.asList(1, 3)]);
+		expect(elements(html, 'details').filter((d) => d.attributes.id === 'list-1')).toHaveLength(1);
+		expect(elements(html, 'a').filter((a) => a.attributes.href === '#list-1').map((a) => a.attributes['data-group'] !== undefined)).toEqual([true, true]);
 		// What each of them costs stays with it.
 		expect(times(textOf(tabOf(html, 'get')!), '×2')).toBe(3);
 	});

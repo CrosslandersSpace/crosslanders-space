@@ -32,10 +32,10 @@
 {:else}
 	<h2>{m.contribution}</h2>
 	{#if counted}
-		<Slots slots={[counted.condition]} {page} />
+		<Slots slots={[counted.condition]} pictured {page} />
 		{#if counted.second}
 			<h3>{m.second}</h3>
-			<Slots slots={[counted.second]} {page} />
+			<Slots slots={[counted.second]} pictured {page} />
 			<p class="unknown">{m.secondOpen}</p>
 		{/if}
 		{#if counted.expression}<p class="unknown">{m.expressionOpen}</p>{/if}

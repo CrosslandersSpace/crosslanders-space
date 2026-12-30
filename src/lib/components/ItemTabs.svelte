@@ -220,6 +220,31 @@
 	{/if}
 {/snippet}
 
+{#snippet wayRows(rows: (typeof ways)[number]['rows'], kind: string, title: string, noShop: boolean)}
+	{#if rows.length > 0 && GIVEN.includes(kind)}
+		{#each rows as { row, count }, i (i)}{#if count > 1}<Aside about={title} words={sameOf(row.via, count)} />{/if}{/each}
+		<GivenWays rows={rows.map((r) => r.row)} {page}>
+			{#snippet after(a)}
+				{#each holdersOf(a) as { kind, target }, h (h)}{m.item.holder[kind]}: <TargetLink {target} {page} />{/each}
+				{#if a.costs?.length}<Slots slots={a.costs} pictured {page} />{/if}
+			{/snippet}
+		</GivenWays>
+	{:else if rows.length > 0}
+		<ul class="ways">
+			{#each rows as { row: a, count, twins, marks }, i (i)}
+				<li>
+					{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
+					{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{:else if a.anyShop && !noShop}<span class="open">{m.item.shopOpen}</span>{/if}{/each}
+					{#if a.level !== null}{m.level} {a.level}{/if}
+					{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
+					{@render sameNamed(twins)}
+					{#if a.costs}<Slots slots={a.costs} pictured {marks} {page} />{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
 {#snippet get()}
 	{#if item.openedBy?.length}<OpenedBy fold claims={item.openedBy} {page} />{/if}
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
@@ -230,29 +255,12 @@
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}
-				{#if GIVEN.includes(group.kind)}
-					{#each rows as { row, count }, i (i)}{#if count > 1}<Aside about={title} words={sameOf(row.via, count)} />{/if}{/each}
-					<GivenWays rows={rows.map((r) => r.row)} {page}>
-						{#snippet after(a)}
-							{#each holdersOf(a) as { kind, target }, h (h)}{m.item.holder[kind]}: <TargetLink {target} {page} />{/each}
-							{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
-							{#if a.costs?.length}<Slots slots={a.costs} {page} />{/if}
-						{/snippet}
-					</GivenWays>
-				{:else if rows.length > 0}
-					<ul class="ways">
-						{#each rows as { row: a, count, twins, marks }, i (i)}
-							<li>
-								{#if count > 1}<Aside about={title} words={sameOf(a.via, count)} />{/if}
-								{#each holdersOf(a) as { kind, target }, h (h)}{h > 0 ? m.search.between : ''}{m.item.holder[kind]}: <TargetLink {target} {page} />{:else}{#if a.via.state === 'resolved'}<TargetLink target={a.via} {page} />{:else if a.anyShop && !noShop}<span class="open">{m.item.shopOpen}</span>{/if}{/each}
-								{#if a.level !== null}{m.level} {a.level}{/if}
-								{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
-								{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
-								{@render sameNamed(twins)}
-								{#if a.costs}<Slots slots={a.costs} {marks} {page} />{/if}
-							</li>
-						{/each}
-					</ul>
+				<!-- What surely gives it, and then what gives something of a group that it belongs to. -->
+				{@render wayRows(rows.filter((r) => r.row.match !== 'tags'), group.kind, title, noShop)}
+				{#if rows.some((r) => r.row.match === 'tags')}
+					{#if !byCondition(group)}<Aside about={title} words={m.meetsCondition} />{/if}
+					<h4>{m.possibleRewards}</h4>
+					{@render wayRows(rows.filter((r) => r.row.match === 'tags'), group.kind, title, noShop)}
 				{/if}
 				<ListsWith entity={refOf(item)} way={group.kind === 'buy' && !isRecipe ? 'offer' : null} {page} />
 				{#if !isRecipe}{@render pages(group, title)}{/if}
@@ -312,7 +320,7 @@
 	{@render needs?.('for')}
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
-			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
+			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} pictured {page} />{/each}
 			{#if sellHint}<p class="hint" data-part="sell-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500v11h-13V10zm2.200 0h5.600V7.500a2.800 2.800 0 0 0-5.600 0z" /></svg>{sellHint}</p>{/if}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 			<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
