@@ -46,8 +46,7 @@ function dataFor(address: URL, languages: readonly string[]): FileName[] {
 	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list, ...(compared.length > 0 ? ['around' as const, ...new Set(compared.map(itemFile)), `said-${locale}` as const, ...new Set(compared.map((id) => ownOf('item', id)))] : [])];
 	// The home shows no name of a thing. What a search needs comes when it is there.
 	if (path.join('/') === '') return ['release', 'assets-place'];
-	// This site's own answers are searched too.
-	if (path.join('/') === 'search') return [...search, 'articles'];
+	if (path.join('/') === 'search') return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
 	if (path[0] === 'items' && /^\d+$/.test(path[1] ?? '')) return [...search, ...list, 'assets-models', 'assets-songs', 'around', itemFile(path[1]!), `said-${locale}`, ownOf('item', path[1]!)];
 	const [section, place = '', id] = path;

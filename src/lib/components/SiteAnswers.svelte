@@ -5,8 +5,8 @@
 	import type { HostedId } from '../waystation/places.ts';
 	import PlaceIcon from './PlaceIcon.svelte';
 
-	/** What this site says about the typed words. The best one is said at once; `brief`: something else is said already, so these are only named. */
-	let { site, brief = false, page }: { site: SiteAnswers; brief?: boolean; page: PageContext } = $props();
+	/** What this site says about the typed words. The best one is said at once; `brief`: there are things of that name too, so these are only named; `row`: beside each other, so that the things stay in sight. */
+	let { site, brief = false, row = false, page }: { site: SiteAnswers; brief?: boolean; row?: boolean; page: PageContext } = $props();
 	/** Whose place it is. */
 	const signOf = (href: string): HostedId => (href.includes('/community/') ? 'questions' : href.includes('/guide/world') ? 'world' : href.includes('/items/studio') ? 'fashion' : href.includes('/items') ? 'items' : 'start');
 	const wordsOf = (says: NonNullable<SiteAnswers['answers'][number]['says']>): { text: string; lang?: Locale | undefined }[] =>
@@ -17,7 +17,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the server makes the path -->
-<ul class="ways" data-site-answers>
+<ul class={['ways', { row }]} data-site-answers>
 	{#each site.answers as { href, title, lang, says }, i (href)}
 		<li class={{ best: i === 0 && says && !brief }}>
 			<PlaceIcon id={signOf(href)} />
@@ -36,6 +36,11 @@
 		margin: 0.5rem 0;
 		padding: 0;
 		list-style-type: '';
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		margin: 0.35rem 0 0.2rem;
 	}
 	li {
 		position: relative;

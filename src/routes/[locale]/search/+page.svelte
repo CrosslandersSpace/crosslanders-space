@@ -41,7 +41,7 @@
 <!-- From here to a result and back without a new page. Without it each link is one. -->
 <svelte:head><title>{m.search.site}{part} – {m.site}</title><script type="module" src={screen}></script></svelte:head>
 
-{#snippet own()}{#if data.site && ofSite}<SiteAnswers site={data.site} brief={data.answer !== null} page={ofSite} />{/if}{/snippet}
+{#snippet own()}{#if data.site && ofSite}<SiteAnswers site={data.site} brief={content.total > 0} row={content.total > 0 && !data.answer} page={ofSite} />{/if}{/snippet}
 <!-- Where somebody can help whom the search cannot. -->
 {#snippet ways()}
 	<ul class="links">
@@ -49,7 +49,7 @@
 	</ul>
 {/snippet}
 {#snippet list()}
-	<div class={{ answered: data.answer || data.site }}>
+	<div class={{ answered: data.answer }}>
 		{#if data.answer || data.site}
 			<div>
 				{#if data.answer}<SearchAnswer answer={data.answer} {page} />{/if}

@@ -18,6 +18,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const { locale } = params;
 	if (!isLocale(locale) || !place) error(404);
 	const conditions = readSiteConditions(url.searchParams);
+	// This site's own answers are searched too: asked for beside the names, not after them. Who needs them asks again.
+	if (conditions.text !== '' && conditions.type === null) articles.articles('C01').catch(() => {});
 	const { release, content, answer, site } = await readContent(data, async (source) => {
 		const content = await readSiteSearch(source, conditions, locale, place);
 		const [answer, site] = content ? await Promise.all([readAnswer(source, assets, content, locale), readSiteAnswers(source, articles, content, locale, messagesFor(locale).messages)]) : [null, null];

@@ -49,12 +49,20 @@ describe('the beginner guide', () => {
 		}
 	});
 	it('leads only to lists and pages that are there', async () => {
+		// The sample has no clothes and no dyes, and a list of a kind that a release does not have is none.
+		const [first] = sample.entities.filter((e) => e.type === 'item');
+		const more = [{ id: '901', kind: 'clothes' }, { id: '902', kind: 'dye' }] as const;
+		const data = readerOf({
+			...sample,
+			entities: [...sample.entities, ...more.map((over) => ({ ...first!, ...over }))],
+			texts: [...sample.texts, ...more.map(({ id }) => ({ ref: { type: 'item' as const, id }, part: null, field: 'name' as const, locale: 'en' as const, text: `Sample ${id}` }))]
+		});
 		for (const { id } of TALK.start.asks!) {
 			const { body } = await openPage(`/en/guide/start?ask=${id}`);
 			const links = elements(body, 'ul').filter((u) => u.attributes.class?.split(' ').includes('ways')).flatMap((u) => elements(u, 'a')).map((a) => a.attributes.href!);
 			expect(links.length, id).toBeGreaterThan(0);
 			for (const href of links) {
-				const { status, body: list } = await openPage(href);
+				const { status, body: list } = await openPage(href, data);
 				expect([href, status]).toEqual([href, 200]);
 				expect(textOf(list), href).not.toContain(MESSAGES.en.search.ignored);
 			}
