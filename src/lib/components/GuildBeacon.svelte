@@ -97,7 +97,11 @@
 		width: 60%;
 		height: 0.7em;
 		border-radius: 0.35em;
+	}
+	/* The map of the quests has boxes with an edge, and its rule holds for every drawing. */
+	.bar rect {
 		fill: var(--go);
+		stroke: none;
 	}
 	ul {
 		display: grid;
