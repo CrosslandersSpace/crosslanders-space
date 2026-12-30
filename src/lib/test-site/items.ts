@@ -41,7 +41,7 @@ export type ItemParts = {
 	texts(): Promise<Pick<WebProjection, 'texts' | 'templates' | 'labels' | 'kinds'>>;
 	items(file: ReturnType<typeof itemFile>): Promise<ItemsFile>;
 };
-export type ItemSource = Pick<PageSource, 'detail' | 'facts' | 'words' | 'progressions' | 'collectionOutline' | 'notShown'>;
+export type ItemSource = Pick<PageSource, 'detail' | 'items' | 'facts' | 'words' | 'progressions' | 'collectionOutline' | 'notShown'>;
 
 export function itemSource({ lineOf, around, texts, items }: ItemParts, locale: Locale, whole: () => Promise<PageSource>): ItemSource {
 	let others: Promise<Map<string, Other>> | undefined;
@@ -63,6 +63,11 @@ export function itemSource({ lineOf, around, texts, items }: ItemParts, locale: 
 			if (!some) return (await whole()).detail(ref, window);
 			const found = some.find((i) => i.id === ref.id);
 			return found && cutDetail(found.detail, window);
+		},
+		items: async (ids, window) => {
+			const all = await Promise.all(ids.map((id) => items(itemFile(id)).catch(() => null)));
+			if (all.includes(null)) return (await whole()).items(ids, window);
+			return ids.flatMap((id, i) => all[i]!.flatMap((of) => (of.id === id ? [cutDetail(of.detail, window) as ItemDetail] : [])));
 		},
 		facts: async (refs) => (await linesOf(refs)).map(({ ref, errand, output }) => ({ ref, errand, output })),
 		words: async (wanted, its) => {

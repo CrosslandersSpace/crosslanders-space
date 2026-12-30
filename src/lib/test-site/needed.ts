@@ -1,5 +1,6 @@
 import { languageOf } from '../browser-language.ts';
 import { isLocale } from '../contracts/locales.ts';
+import { readCompared } from '../compare-address.ts';
 import type { FileName } from './files.ts';
 import { itemFile } from './items.ts';
 
@@ -14,7 +15,8 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	const search: FileName[] = ['release', 'assets-place', 'search', `seen-${locale}`];
 	// Which things have a picture decides the order of the list, so the page waits for that file too.
 	const list: FileName[] = path[0] === 'items' ? ['tiles', 'assets-pictures'] : [];
-	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list];
+	const compared = readCompared(address.searchParams);
+	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list, ...(compared.length > 0 ? ['around' as const, ...new Set(compared.map(itemFile)), `texts-${locale}` as const] : [])];
 	if (['search', ''].includes(path.join('/'))) return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
 	if (path[0] === 'items' && /^\d+$/.test(path[1] ?? '')) return [...search, ...list, 'assets-models', 'assets-songs', 'around', itemFile(path[1]!), `texts-${locale}`];
