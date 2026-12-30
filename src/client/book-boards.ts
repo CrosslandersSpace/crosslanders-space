@@ -6,6 +6,7 @@ import { openBoards } from '../lib/boards/store.ts';
 import type { DyedPictures } from './dyed-pictures.ts';
 import type { Dyeing } from './dyeing.ts';
 import { element } from './page.ts';
+import { whenLetGo } from './still.ts';
 
 /*
  * The mode in which mood boards are made. It goes beside every way of showing the list: only it puts a plus and a minus
@@ -73,9 +74,12 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 	const take = (all: Board[]) => {
 		boards = all.filter((b) => b.mode === 'decoration').sort((a, b) => (a.created < b.created ? -1 : 1));
 		if (!boards.some((b) => b.key === left.here)) left.here = boards.at(-1)?.key ?? null;
+		later();
+	};
+	const later = whenLetGo(() => {
 		show();
 		page.repaint();
-	};
+	});
 	const here = () => boards.find((b) => b.key === left.here);
 	const write = (task: Promise<Board[]>) => void task.then(take, () => page.tell(w.failed));
 	const change = (board: Board, how: Change) => write(store.change(board.key, how));
@@ -133,10 +137,14 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 				const keys = own.map((p) => p.key);
 				const paint = () => change(board, (b) => keys.reduce((now, key) => setColour(key, 'item', to)(now), b));
 				paint();
-				if (to) void page.pictures.draw(id, to, dyeing).then(show, () => {});
+				if (to) void page.pictures.draw(id, to, dyeing).then(later, () => {});
 			});
 		});
-		const less = buttonFor('−', 'step', () => change(board, remove(own.at(-1)!.key)));
+		const less = buttonFor('−', 'step', () => change(board, (b) => {
+			// Pressed twice before it is drawn again, it takes two.
+			const last = b.pieces.findLast((p) => p.id === id && dyeOf(p) === dye);
+			return last ? remove(last.key)(b) : b;
+		}));
 		less.ariaLabel = `${w.takeOff}: ${name}`;
 		const more = buttonFor('+', 'step', () => change(board, pinned(id, dye)));
 		more.ariaLabel = `${w.put}: ${name}`;
@@ -252,7 +260,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 			page.repaint();
 			if (left.making && here()?.place) page.place(here()!.place);
 		});
-	page.onMarks(show);
+	page.onMarks(later);
 	store.watch(() => void store.all().then(take, () => {}));
 	const countOn = (board: Board | undefined, ids: string[], dye?: string | null) => board?.pieces.filter((p) => ids.includes(p.id) && (dye === undefined || dyeOf(p) === dye)).length ?? 0;
 	if (left.making && !start.some((b) => b.mode === 'decoration')) asking = { then: null };
@@ -260,9 +268,9 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		making: () => left.making,
 		countOn: (ids, dye) => (left.making ? countOn(here(), ids, dye) : 0),
 		isElsewhere: (ids) => left.making && boards.some((b) => b.key !== left.here && countOn(b, ids) > 0),
-		named: show,
+		named: later,
 		put: (id, dye = null, dyeing) => {
-			if (dye && dyeing) void page.pictures.draw(id, dye, dyeing).then(show, () => {});
+			if (dye && dyeing) void page.pictures.draw(id, dye, dyeing).then(later, () => {});
 			const board = here();
 			if (board) return change(board, pinned(id, dye));
 			asking = { then: { id, dye } };

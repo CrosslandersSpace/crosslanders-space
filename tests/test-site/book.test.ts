@@ -276,6 +276,29 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
+	it('loses no press while a board is kept and drawn anew', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/decor');
+		await press(tab, '.top [data-make]');
+		await press(tab, '.question button:nth-of-type(4)');
+		await tab.until(`document.querySelector('.board')`);
+		await press(tab, `${card('11')} .pin`);
+		const n = `document.querySelector('.cork .steps b')?.textContent ?? ''`;
+		await becomes(tab, n, '1');
+		const more = `document.querySelector('.cork .step:last-child')`;
+		const { x, y } = await tab.run<{ x: number; y: number }>(`(({ left, top, width, height }) => ({ x: left + width / 2, y: top + height / 2 }))(${more}.getBoundingClientRect())`);
+		const mouse = (type: string) => tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		// One is held down while another one is kept.
+		await mouse('mousePressed');
+		await tab.run(`${more}.click()`);
+		await tab.run('new Promise((done) => setTimeout(done, 500))');
+		await mouse('mouseReleased');
+		await becomes(tab, n, '3');
+		// Pressed again before the first is kept.
+		await tab.run(`((less) => { less.click(); less.click(); })(document.querySelector('.cork .step:first-child'))`);
+		await becomes(tab, n, '1');
+		await tab.close();
+	});
+
 	it('asks before a board is deleted', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book/decor');
 		await press(tab, '.top [data-make]');
