@@ -31,6 +31,16 @@ it('gives no answer to a part of a name, on a later page, or if two things have 
 	expect((await answerIn('Sample Lantern', twins)).of).toBeUndefined();
 });
 
+it('gives none of a thing of which nothing can be said yet: neither a picture nor a way to get it', async () => {
+	const bare = changed((copy) => {
+		const item = copy.entities.find((e) => e.type === 'item' && e.id === '2')!;
+		if (item.type === 'item') item.acquisition = [];
+	});
+	const { of, linked } = await answerIn('Sample Lantern', bare);
+	expect(of).toBeUndefined();
+	expect(linked).toContain('/en/card/2');
+});
+
 it('of two people with one name it is the only one with a portrait, and the other stays among the results', async () => {
 	const twins = changed((copy) => {
 		const person = copy.entities.find((e) => e.type === 'character' && e.id === '3')!;

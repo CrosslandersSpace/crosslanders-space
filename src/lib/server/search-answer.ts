@@ -1,6 +1,7 @@
 import type { Locale } from '../contracts/locales.ts';
 import { searchKey } from '../contracts/search-key.ts';
 import { viewById } from '../contracts/views.ts';
+import { isStandIn } from '../item-facts.ts';
 import type { AssetSource } from './assets/source.ts';
 import { readSmallPictures } from './assets/shown.ts';
 import { readPage } from './read-model/read.ts';
@@ -12,7 +13,7 @@ import { facesOf, readCard } from './small-card.ts';
 /**
  * What the typed word means: the first result, if its name is that word and no other thing of its kind has the name.
  * Of people with one name it is the one with a portrait, if only one has any; the others stay among the results.
- * It is then said at once, above the others. null: the results are only a choice.
+ * It is then said at once, above the others. null: the results are only a choice, or there is nothing to say of it yet.
  */
 export async function readAnswer(source: PageSource, assets: AssetSource, { results, paging, conditions, texts }: SiteSearchContent, locale: Locale) {
 	const wanted = searchKey(conditions.text);
@@ -30,13 +31,16 @@ export async function readAnswer(source: PageSource, assets: AssetSource, { resu
 	}
 	if (type === 'item') {
 		const card = await readCard(source, assets, id, locale);
-		return card && { of: 'item' as const, id, card };
+		if (!card || (!card.picture && !card.item.acquisition.some((a) => !isStandIn(a, card.item.kind)))) return null;
+		return { of: 'item' as const, id, card };
 	}
 	if (type !== 'character') return null;
 	const content = await readPage(source, viewById('G05'), id, locale);
 	if (content?.kind !== 'entity' || content.entity.type !== 'character') return null;
 	const loved = (content.entity.gifts ?? []).flatMap((g) => (g.preference === 'favorite' ? g.direct : [])).flatMap((t) => (t.state === 'resolved' ? [t.ref] : []));
 	const gifts = [...new Map(loved.map((ref) => [ref.id, ref])).values()];
-	return { of: 'character' as const, id, texts: content.texts, face: (await facesOf(assets, [id]))[id] ?? null, gifts, small: await readSmallPictures(assets, gifts.map((g) => g.id)) };
+	const face = (await facesOf(assets, [id]))[id] ?? null;
+	if (!face && gifts.length === 0) return null;
+	return { of: 'character' as const, id, texts: content.texts, face, gifts, small: await readSmallPictures(assets, gifts.map((g) => g.id)) };
 }
 export type Answer = NonNullable<Awaited<ReturnType<typeof readAnswer>>>;
