@@ -9,9 +9,10 @@
 	import { firstFacts, isKnown, saidFirst } from '../item-brief.ts';
 	import { factTitle, holdersOf, openOf, type FactKey, type ItemFactsPage, type System } from '../item-facts.ts';
 	import { PLACED, WORN } from '../messages-screen.ts';
-	import type { PageContext } from '../page-context.ts';
+	import { pageContext, type PageContext } from '../page-context.ts';
 	import { SONGS } from '../search-address.ts';
 	import { isOfSystem, seenAt } from '../seen.ts';
+	import type { Goes as GoesOn } from '../server/read-model/goes.ts';
 	import type { ItemPage, RelationGroup } from '../server/read-model/read.ts';
 	import type { Snippet } from 'svelte';
 	import AboutPage from './AboutPage.svelte';
@@ -21,6 +22,7 @@
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
 	import GameTabs from './GameTabs.svelte';
+	import Goes from './Goes.svelte';
 	import GivenWays from './GivenWays.svelte';
 	import InferredAnswers from './InferredAnswers.svelte';
 	import ItemLimit from './ItemLimit.svelte';
@@ -53,9 +55,11 @@
 		here,
 		keep = '',
 		dialogues,
+		goes = null,
 		boards,
+		needs,
 		page
-	}: { item: ItemPage & WithheldTexts; facts: ItemFactsPage; here: string; keep?: string; dialogues: string[]; boards?: Snippet; page: PageContext } = $props();
+	}: { item: ItemPage & WithheldTexts; facts: ItemFactsPage; here: string; keep?: string; dialogues: string[]; goes?: GoesOn | null; boards?: Snippet; /** What it takes, or the things that take it. */ needs?: Snippet<['own' | 'for']>; page: PageContext } = $props();
 	flatten();
 	/** The parts among the details say all that they know where they stand. */
 	const SAID_THERE: FactKey[] = ['system-placement', 'system-footprint', 'system-dye', 'trade', 'cooperation', 'inspect', 'named'];
@@ -78,6 +82,7 @@
 	}
 
 	const about = $derived(aboutField(item, page));
+	const goesPage = $derived(goes && pageContext(page.locale, page.m, goes.texts));
 	const refOf = ({ type, id }: ItemPage): EntityRef => ({ type, id });
 	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? null) : null);
@@ -115,7 +120,7 @@
 	const USE: readonly System[] = ['offering', 'mount', 'emote'];
 	const DETAILS: readonly System[] = ['placement', 'footprint', 'dye'];
 	const hasGet = $derived(ways.length > 0 || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
-	const hasUse = $derived(item.uses.length > 0 || someOf(item.moreUses).length > 0 || USE.some((u) => item.systems?.[u]) || item.sell.length > 0 || !!item.instrument?.value || !!item.howToUse?.some((c) => c.value));
+	const hasUse = $derived(item.uses.length > 0 || someOf(item.moreUses).length > 0 || USE.some((u) => item.systems?.[u]) || item.sell.length > 0 || !!item.instrument?.value || !!item.howToUse?.some((c) => c.value) || item.backlinks.some((b) => b.kind === 'repair' || b.kind === 'care') || !!goes?.takers.length);
 	/** An offering has the preferences that the list of gifts has: they are said once, there. */
 	const giftsBelow = $derived.by(() => {
 		if (item.systems?.offering?.length !== 1) return null;
@@ -140,7 +145,7 @@
 	}
 	const looks = $derived(classes.map(({ kind, labels }) => ({ kind, labels: labels.filter(isNamed) })).filter((c) => c.labels.length > 0));
 	const isWorn = $derived(!!item.kind && WORN.includes(item.kind));
-	const hasPlace = $derived(isWorn || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
+	const hasPlace = $derived(isWorn || !!goes?.set || !!item.needs || !!item.said || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
 	/** About a part that the game files say nothing of, so that the page does not have it. */
 	const seenElsewhere = $derived((item.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, item.systems)));
 
@@ -253,6 +258,7 @@
 {/snippet}
 
 {#snippet use()}
+	{#if goes && goesPage}<Goes {goes} dye={item.id} page={goesPage} />{/if}
 	<ItemTexts {item} only="use" description={about ? (page.textOf(item, about)?.text ?? null) : null} {page} />
 	{#if item.uses.length > 0 || someOf(item.moreUses).length > 0}
 		<Fold id="part-uses" title={m.uses}>
@@ -297,6 +303,7 @@
 		</Fold>
 	{/if}
 	{#if item.systems}<ItemSystems systems={item.systems} just={USE} seen={item} {waysListed} {giftsBelow} {page} />{/if}
+	{@render needs?.('for')}
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
 			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
@@ -315,12 +322,14 @@
 {/snippet}
 
 {#snippet place()}
+	{#if goes && goesPage}<Goes {goes} page={goesPage} />{/if}
 	<dl class="values">
 		{#each placed as fact (fact.key)}
 			<div><dt>{factTitle(fact.key, m)}</dt><dd><Pieces pieces={fact.short} small={{}} more="#tab-about" {page} /></dd></div>
 		{/each}
 		{#each looks as { kind, labels } (kind)}<div><dt>{m.search.kinds[kind]}</dt><dd><Labels {labels} {page} /></dd></div>{/each}
 	</dl>
+	{@render needs?.('own')}
 	{@render boards?.()}
 {/snippet}
 

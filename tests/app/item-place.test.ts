@@ -71,7 +71,8 @@ describe('the list of the items', () => {
 		for (const tile of all) {
 			const own = elements(tile, 'span').find((s) => s.attributes['data-record'])!.attributes['data-record'] === 'item:1';
 			expect(elements(tile, 'img')).toHaveLength(own ? 1 : 0);
-			expect(elements(tile, 'svg')).toHaveLength(own ? 0 : 1);
+			// The mark for comparing is a sign too, but none of the thing.
+			expect(elements(tile, 'svg').length - elements(tile, 'button').flatMap((b) => elements(b, 'svg')).length).toBe(own ? 0 : 1);
 			expect(textOf(elements(tile, 'a')[0]!)).not.toBe('');
 			if (own) expect(elements(tile, 'img')[0]!.attributes).toMatchObject({ width: '512', loading: 'lazy', alt: '' });
 		}

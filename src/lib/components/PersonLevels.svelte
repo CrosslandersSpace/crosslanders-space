@@ -18,9 +18,9 @@
 	const KINDS = ['given', 'quests', 'buys', 'unlocks'] as const;
 	/** The thing that a recipe makes says more than the recipe. */
 	const madeBy = (recipe: Target) => (recipe.state === 'resolved' && products.find((r) => r.recipe === recipe.ref.id && r.output.type === 'item')?.output.id) || null;
-	const kindsOf = (l: PersonLevel) => KINDS.filter((kind) => l[kind].length > 0);
+	const kindsOf = (l: PersonLevel) => KINDS.filter((kind) => l[kind].length > 0 || (kind === 'unlocks' && l.usable.length > 0));
 	/** A kind that no level has leaves its room to the others, and a level without any says nothing. */
-	const kinds = $derived(KINDS.filter((kind) => levels.some((l) => l[kind].length > 0)));
+	const kinds = $derived(KINDS.filter((kind) => levels.some((l) => kindsOf(l).includes(kind))));
 	const shown = $derived(levels.filter((l) => kindsOf(l).length > 0));
 </script>
 
@@ -28,6 +28,7 @@
 {#snippet quests(l: PersonLevel)}<PersonQuests quests={l.quests} {small} {page} />{/snippet}
 {#snippet buys(l: PersonLevel)}{#each l.buys as { what, count }, i (i)}{#if goods}<button type="button" popovertarget={goods}><Digits text={m.openings.part[what](count)} {page} /></button>{:else}<span><Digits text={m.openings.part[what](count)} {page} /></span>{/if}{/each}{/snippet}
 {#snippet unlocks(l: PersonLevel)}
+	{#each l.usable as target, i (i)}<Mention {target} picture={target.state === 'resolved' ? small[target.ref.id] : undefined} {page} />{/each}
 	{#each l.unlocks as { target, feature, parts }, i (i)}
 		{#if !feature}<TargetLink {target} {page} />
 		{:else if parts.length === 0}<span>{#if feature.use}{m.openings.use[feature.use]}{:else}<FeatureName name={feature.name} {page} />{/if}</span>{/if}

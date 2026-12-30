@@ -79,7 +79,23 @@ describe('the list alone', () => {
 		const wanted = kinds.map((_, i) => i).sort((a, b) => Number(has(b)) - Number(has(a)) || placeOf(a) - placeOf(b) || a - b);
 		expect([...new Set(got)]).toEqual(wanted.map((i) => String(900001 + i)));
 		const usual = async (address: string) => textOf(elements(elements((await openPage(address)).body, 'select').find((s) => s.attributes.name === 'order')!, 'option')[0]!);
-		expect([await usual('/en/items'), await usual('/en/items?kind=dye'), await usual('/en/items?q=a')]).toEqual([m.search.picturedFirst, m.search.picturedFirst, m.search.orders.usual]);
+		expect([await usual('/en/items'), await usual('/en/items?kind=furniture'), await usual('/en/items?q=a')]).toEqual([m.search.picturedFirst, m.search.byPart, m.search.orders.usual]);
+	});
+	it('stands by parts where it is of one kind: the largest first, what has none last, each below its name', async () => {
+		const [HATS, SHOES] = [901, 902];
+		const wear = changed((copy) => {
+			const one = copy.entities.find((e): e is WebItem => e.type === 'item')!;
+			copy.labels.push({ label: HATS, locale: 'en', text: 'Invented hats' }, { label: SHOES, locale: 'en', text: 'Invented shoes' });
+			const parts = [null, HATS, SHOES, SHOES, HATS, SHOES];
+			copy.entities.push(...parts.map((part, i): WebItem => ({ ...structuredClone(one), id: String(900001 + i), kind: 'clothes', classification: part ? [{ kind: 'clothing_part', label: { state: 'resolved', label: part } }] : [] })));
+		});
+		const listOf = async (address: string) => {
+			const { body } = await openPage(address, wear, undefined, { ...sampleAssets, index: async () => ({ ...(await sampleAssets.index()), pictures: { 'item|900006': [{ file: '0'.repeat(64), media: 'image/webp', width: 160, height: 160 }] } }) } as unknown as AssetSource);
+			const list = pane(body, 'list')!;
+			return [elements(list, 'h3').map(flat), elements(list, 'a').flatMap((a) => /^\/en\/items\/(\d+)\?/.exec(a.attributes.href ?? '')?.[1] ?? [])];
+		};
+		expect(await listOf('/en/items?kind=clothes')).toEqual([['Invented shoes', 'Invented hats', m.item.kinds.clothes], ['900006', '900003', '900004', '900002', '900005', '900001']]);
+		for (const one of ['/en/items', '/en/items?kind=clothes&order=name', '/en/items?kind=clothes&category=clothing_part%3Ainvented-hats']) expect((await listOf(one))[0], one).toEqual([]);
 	});
 	it('keeps no room where nothing is found', async () => {
 		const { body } = await openPage('/en/items?q=nothing-has-this-name');

@@ -35,6 +35,7 @@ export const talkEn = {
 		/** A small part on the page of a thing. */
 		title: 'Questions',
 		about: 'Questions about this',
+		aboutPerson: 'Questions about this person',
 		aboutFound: (n: number) => (n === 1 ? 'This site has one answer about it.' : `This site has ${n} answers about it.`),
 		aboutNone: 'There is no answer about it yet. Other words may help, or a topic. Questions from players will come later.',
 		hintFirst: 'Stuck? First try the Quest Hint of the game: buy it at a vending machine, pin this quest, and use it.'
@@ -86,6 +87,7 @@ export const talkJa: typeof talkEn = {
 		ours: 'このサイトの答え',
 		title: '質問',
 		about: 'これについての質問',
+		aboutPerson: 'この人物についての質問',
 		aboutFound: (n) => `これについて、このサイトの答えが${n}つあります。`,
 		aboutNone: 'これについての答えは、まだありません。別の言葉か、話題からさがしてみてください。プレイヤー同士の質問は、あとで始まります。',
 		hintFirst: '迷ったら、まずゲーム内の「クエストのヒント」を。自販機で買い、このクエストをピン留めして使います。'

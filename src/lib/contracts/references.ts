@@ -5,7 +5,8 @@ import { NAMED_AS, type EntityRef, type Slot, type Tags, type Target, type WebEn
  * How a record names another one, for the page of the named one. Only what that page does not have in its
  * own record. `quest`: in an objective; `speaker`: as who speaks in its texts, also if it is who gives it;
  * `completion`: as a quest that completion refers to; `recipe`: among the materials; `building`: among the
- * materials of what is built; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
+ * materials of what is built; `repair`: as what repairing a thing after a storm takes, and `care` as what else keeps it up, both also if
+ * it is one of several that will do; `default_dye`: as the dye that an item has at first; `recipe_unlock`: as what the recipe of a
  * reward makes; `harvest`: as the tool; `sale`: as what selling gives; `guild_role`: in the settings of a role; `guide_step`: as a step of its guidance;
  * `festival_quest`: as the festival that it is likely for;
  * `quest_counterpart`: as what an objective is done with; `quest_handed_out`: as what an objective may hand out;
@@ -23,6 +24,8 @@ export const REFERENCE_KINDS = [
 	'unknown_relation',
 	'recipe',
 	'building',
+	'repair',
+	'care',
 	'default_dye',
 	'unlock',
 	'recipe_unlock',
@@ -116,6 +119,8 @@ export function referencesOf(entities: WebEntity[]): ReferenceRow[] {
 			for (const { kind, target } of e.relations ?? [])
 				add(kind === 'unknown' ? 'unknown_relation' : kind, target, ['quest']);
 		} else if (e.type === 'item') {
+			for (const { goal, slots } of e.needs ?? [])
+				for (const [target] of named(slots)) add(goal === 'repair_storm_damage' ? 'repair' : 'care', target, ['item']);
 			for (const links of e.moreUses ?? [])
 				claimed(links, (all) => all.map((l) => (l.kind === 'unlocks' ? l.target : null)), (t, state) => add('unlock', t, ['item'], { state }));
 			for (const o of e.systems?.offering ?? [])

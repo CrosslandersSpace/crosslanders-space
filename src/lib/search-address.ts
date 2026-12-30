@@ -20,6 +20,8 @@ export type Conditions = {
 	side?: Surface;
 	/** Only what takes a dye by the settings that the release has. */
 	dyed?: true;
+	/** Only what takes this dye by the settings that the release has. In the address it is `dye` too. */
+	takes?: string;
 	/** Of a dye: the family of the colour that it is known by. */
 	colour?: Colour;
 	/** Who sells it: the first of the merchants of this name. */
@@ -118,6 +120,7 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 	const on = params.get('side') || undefined;
 	const side = SURFACES.find((known) => known === on);
 	const dye = params.get('dye') || undefined;
+	const takes = dye !== undefined && /^[1-9][0-9]{0,11}$/.test(dye) ? dye : undefined;
 	const shade = params.get('colour') || undefined;
 	const colour = COLOURS.find((known) => known === shade);
 	const seller = params.get('shop') || undefined;
@@ -132,15 +135,16 @@ export function readConditions(params: URLSearchParams): ReadConditions {
 		...(use && { use }),
 		...(side && { side }),
 		...(dye === 'stated' && { dyed: true as const }),
+		...(takes && { takes }),
 		...(colour && { colour }),
 		...(shop && { shop }),
 		...(order && { order }),
-		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== 'stated' || colour !== shade || shop !== seller || order !== sorted
+		ignored: categories.length < named.length || method !== wanted || kind !== sort || use !== asked || side !== on || (dye ?? 'stated') !== (takes ?? 'stated') || colour !== shade || shop !== seller || order !== sorted
 	};
 }
 
 /** The one spelling of the conditions in an address, with `?`, or nothing. */
-export function searchQuery({ text, categories, method, kind, use, side, dyed, colour, shop, order }: Conditions, page = 1, release = ''): string {
+export function searchQuery({ text, categories, method, kind, use, side, dyed, takes, colour, shop, order }: Conditions, page = 1, release = ''): string {
 	const params = new URLSearchParams();
 	if (text) params.set('q', text);
 	if (kind) params.set('kind', kind);
@@ -148,7 +152,7 @@ export function searchQuery({ text, categories, method, kind, use, side, dyed, c
 	if (method) params.set('method', method);
 	if (use) params.set('use', use);
 	if (side) params.set('side', side);
-	if (dyed) params.set('dye', 'stated');
+	if (takes || dyed) params.set('dye', takes ?? 'stated');
 	if (colour) params.set('colour', colour);
 	if (shop) params.set('shop', shop);
 	if (order) params.set('order', order);

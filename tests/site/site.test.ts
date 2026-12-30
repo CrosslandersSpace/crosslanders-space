@@ -204,6 +204,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
+			...(/ data-compare-bar[ =>]/.test(html) ? ['compare'] : []),
 			...(/ data-people[ =>]/.test(html) ? ['people'] : []),
 			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : []),
 			...(/ data-questions-about[ =>]/.test(html) ? ['questions-about'] : []),

@@ -96,7 +96,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		expect(await becomes((now) => now !== own)).toBe(true);
 		await choose('item', '');
 		expect(await becomes((now) => now === own)).toBe(true);
-		expect(tab.sent.filter((r) => /\/assets\/.*png$/.test(r.url))).toHaveLength(1);
+		// The face of a resident comes when it is near the window: that is no strip of colours.
+		const pictures = await tab.run<string[]>('[...document.images].map((i) => i.src)');
+		expect(tab.sent.map((r) => r.url).filter((url) => /\/assets\/.*png$/.test(url) && !pictures.includes(url))).toHaveLength(1);
 		await tab.close();
 	});
 
@@ -173,6 +175,40 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await choose('skin', 'skin-1', (now) => now !== walking);
 		await choose('skin', '', (now) => now === walking);
 		await choose('pose', 'stand', (now) => now === standing);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it.each([[1366, 768], [390, 760]])('begins near to what a dye is shown on, and shows all of it from farther away, at %i x %i', { timeout: PATIENCE }, async (width, height) => {
+		const shirt = model([{ least: [-0.3, 1, -0.15], most: [0.3, 1.5, 0.15], material: 0, colour: 0, joint: 0 }], [strip([[200, 40, 40]])], 1);
+		const body = model([{ least: [-0.2, 0, -0.1], most: [0.2, 1.8, 0.1], material: 0, colour: 0, joint: 0 }], [strip([[240, 230, 220]])], 1);
+		const file = (path: string) => ({ path, bytes: 1, places: [], skin: null, pattern: [], box: shirt.box, differs: [], withHat: null, form: { stage: null, rarity: null } });
+		const shown: Shown = { id: '2', name: 'Shirt', models: [{ ...file('/invented/shirt'), covers: ['shirt'] }], dyes: {}, dyed: {}, person: { rest: '/invented/rest', poses: [{ id: 'stand', path: '/invented/rest' }], skins: [], fills: [{ ...file('/invented/body'), covers: ['torso'] }] } };
+		const files = { '/invented/shirt': shirt.bytes, '/invented/body': body.bytes, '/invented/rest': pose([{ up: 0 }, { up: 1.5 }]) };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+		await show(tab);
+		/** How much of the picture the shirt takes, up or across, and how far its middle is from the middle of the picture. */
+		const shirtIn = async () => {
+			const picture = await look(tab);
+			const red = Array.from({ length: picture.width * picture.height }, (_, i) => i).filter((i) => ((r, g, b) => r > 90 && r > 2.2 * g && r > 2.2 * b)(...rgb(picture, i % picture.width, Math.floor(i / picture.width))));
+			expect(red.length).toBeGreaterThan(100);
+			const [down, across] = [red.map((i) => Math.floor(i / picture.width) / picture.height), red.map((i) => (i % picture.width) / picture.width)].map((all) => [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))] as const);
+			return { filled: Math.max(down![1] - down![0], across![1] - across![0]), off: Math.max(Math.abs(down![0] + down![1] - 1), Math.abs(across![0] + across![1] - 1)) / 2 };
+		};
+		const press = async (step: string, times = 1) => {
+			await tab.run(`(delete ${CANVAS}.dataset.still, Array.from({ length: ${times} }, () => document.querySelector('.model [data-step="${step}"]').click()))`);
+			return shirtIn();
+		};
+		const near = await shirtIn();
+		expect(near.filled).toBeGreaterThan(0.7);
+		expect(near.filled).toBeLessThan(0.95);
+		expect(near.off).toBeLessThan(0.08);
+		const far = await press('farther', 12);
+		expect(far.filled).toBeLessThan(near.filled / 2);
+		const again = await press('reset');
+		expect(again.filled).toBeCloseTo(near.filled, 1);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
