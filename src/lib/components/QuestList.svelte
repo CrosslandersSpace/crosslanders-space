@@ -226,6 +226,7 @@
 		color: var(--ink);
 		background: var(--paper);
 		flex: 1 1 12rem;
+		min-width: 0;
 		max-width: 26rem;
 		margin: 0;
 		padding-inline: 1rem;

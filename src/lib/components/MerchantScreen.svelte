@@ -90,7 +90,7 @@
 		{#if chosen}<p class="title">{title}</p>{:else}{@render heading()}{/if}
 		{#if sample && !chosen}<p class="note">{m.sampleData}</p>{/if}
 		<div class="head">
-			{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips {page} />{/if}
+			{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips slides {page} />{/if}
 			<ListFilter {filter} list={null} {here} behind {page} />
 		</div>
 		{#if coins.length > 0}
@@ -172,22 +172,6 @@
 	.head > :global(:is(p, ul, details)) {
 		width: 100%;
 		margin-block: 0.25rem;
-	}
-	/* In many languages the parts are too long for a phone: they are one line that moves sideways. */
-	@media (max-width: 52rem) {
-		.head > :global(nav) {
-			width: 100%;
-			min-width: 0;
-		}
-		.head.head :global(nav ul) {
-			flex-wrap: nowrap;
-			padding: 0.2rem;
-			overflow-x: auto;
-			scrollbar-width: thin;
-		}
-		.head :global(nav li) {
-			flex: none;
-		}
 	}
 	/* One line that moves sideways. The name of what is pointed at stands above it, outside of what is cut off. */
 	.pay {
