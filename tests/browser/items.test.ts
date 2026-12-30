@@ -147,7 +147,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await tab.close();
 	});
 	it('the page says before its first part whether it fills the window', { timeout: PATIENCE }, async () => {
-		const pages = ['items', 'items/2', 'search', 'songs', 'world', 'guide', 'questions', 'people', 'collection', 'outfits', 'rights', 'about', '', 'items/999999', 'nothing/here'];
+		const pages = ['items', 'items/2', 'items/studio', 'items/studio?for=outfit', 'search', 'songs', 'world', 'guide', 'questions', 'people', 'collection', 'outfits', 'rights', 'about', '', 'items/999999', 'nothing/here'];
 		const said = await Promise.all(pages.map(async (path) => {
 			const answer = await fetch(`${site.origin}/en/${path}`, { headers: { accept: 'text/html' } });
 			const html = await answer.text();

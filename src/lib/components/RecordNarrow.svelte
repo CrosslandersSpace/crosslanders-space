@@ -21,6 +21,7 @@
 	data-found="/{page.locale}/found{searchQuery(conditions)}"
 	data-item="/{page.locale}/{viewById('I02V').path}/"
 	data-after={withBack('', page.back)}
+	data-lay={page.m.compare.mark('{name}')}
 >
 	<p data-part="narrow-status" role="status"></p>
 	<div data-part="narrowed" hidden>

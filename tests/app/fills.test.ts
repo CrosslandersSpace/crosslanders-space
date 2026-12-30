@@ -15,6 +15,8 @@ describe('whether a page is one window', () => {
 		['/[locale]/[...path]', { content: { kind: 'merchants' } }, 'room'],
 		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'A01' } }, 'room'],
 		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'A02' } }, null],
+		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'I04V' }, fashion: true }, 'room'],
+		['/[locale]/[...path]', { content: { kind: 'not_connected' }, view: { id: 'I04V' }, fashion: false }, null],
 		['/[locale]/rights', {}, null],
 		[null, {}, null]
 	] as const)('%s %j: %s', (route, data, fills) => {

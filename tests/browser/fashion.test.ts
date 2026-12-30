@@ -91,6 +91,14 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await tab.until(`${PLACE}.dataset.look.startsWith('~') || ${thing('1')}.ariaPressed === 'false'`);
 	});
 
+	it.each([[1366, 650], [1366, 768], [1920, 960]])('is all in one window of %i by %i, and the line of the site covers nothing of it', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit({ size });
+		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
+		expect(await tab.run(`[document.documentElement.scrollHeight <= innerHeight, document.documentElement.clientWidth]`)).toEqual([true, size[0]]);
+		await tab.run(`${part('status')}.textContent = 'x'`);
+		expect(await tab.run(`((foot) => [...${PLACE}.querySelectorAll('button, [data-part="status"], h1, input')].filter((e) => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.right > foot.left && r.left < foot.right && r.bottom > foot.top && r.top < foot.bottom; }).map((e) => e.outerHTML))(document.querySelector('.shell > footer').getBoundingClientRect())`)).toEqual([]);
+	});
+
 	it('saves an outfit, and saves changes into the same one', { timeout: PATIENCE }, async () => {
 		const tab = await visit();
 		await press(tab, thing('1'));
@@ -214,7 +222,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		await tab.until(`'shown' in ${PLACE}.querySelector('canvas').dataset`);
 		// Its own, what the header shows, and what is there while the figure is loaded and when it cannot be.
 		const over = (state: string) => tab.run(`${part('open')}.hidden = false, ${state}, ((all) => all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5).map((b) => [a.text, b.text])))(
-			[...${PLACE}.querySelectorAll('.view button, .tools button, h1, [data-part=open], [data-part=status]'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link)')]
+			[...${PLACE}.querySelectorAll('.view button, .tools button, h1, [data-part=open], [data-part=status]'), ...document.querySelectorAll('.shell > header :is(.site, summary, form, p, .records-link), .shell > footer')]
 				.filter((e) => e.checkVisibility() && e.closest('details:not([open]) > :not(summary)') === null)
 				.map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { left, right, top, bottom, text: e.textContent.trim() }; }))`);
 		expect(await over(`${part('status')}.textContent = ${JSON.stringify(f.loading)}`)).toEqual([]);

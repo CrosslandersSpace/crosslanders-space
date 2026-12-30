@@ -115,7 +115,8 @@
 		position: relative;
 		display: grid;
 		grid-template: minmax(0, 1fr) minmax(0, 46%) / minmax(0, 1fr);
-		height: max(calc(100svh - var(--above, 0px)), 38rem);
+		--least: 38rem;
+		height: max(calc(100svh - var(--above, 0px)), var(--least));
 		padding-block-start: var(--place-top, 0rem);
 		color: var(--ink);
 	}
@@ -230,6 +231,21 @@
 	}
 	[data-part='stage'][hidden] ~ .before {
 		inset-inline-end: 0.75rem;
+	}
+	/* The line of the site stands in that corner. */
+	@media (min-width: 52.01rem) {
+		.before,
+		.off {
+			/* Where the window is lower than the place, that line stands higher. */
+			inset-block-end: calc(3.5rem + max(0px, var(--least) - 100svh + var(--above, 0px)));
+		}
+		/* The mirror hangs just above it there. */
+		@media (max-height: 36rem) {
+			.before,
+			.off {
+				inset-inline-start: 6.5rem;
+			}
+		}
 	}
 	.before > * {
 		margin: 0;
@@ -520,7 +536,7 @@
 	}
 	@media (orientation: landscape) and (max-height: 36rem) {
 		.fashion {
-			height: max(calc(100svh - var(--above, 0px)), 24rem);
+			--least: 24rem;
 		}
 	}
 	/* While it waits: three dots, and words only for who does not see them. */

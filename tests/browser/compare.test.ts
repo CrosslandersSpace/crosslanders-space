@@ -44,6 +44,28 @@ describe.runIf(process.env.TEST_BROWSER)('things of the list beside each other',
 	const address = (tab: Tab) => tab.run<string>('location.pathname + location.search');
 	const isWithin = 'document.documentElement.scrollWidth <= innerWidth';
 
+	it.each([WIDE, PHONE])('lays things aside in a list that is narrowed by what is noted too, on %s', async (...size) => {
+		const tab = await visit('/en/items', size as unknown as Size);
+		await tab.until(seen(MARK));
+		const names = (part: string) => tab.run<string[]>(`[...document.querySelectorAll('[data-part="${part}"] [data-compare]')].map((e) => e.dataset.compare + ' ' + e.ariaLabel)`);
+		const every = await names('every');
+		const [a, b] = (await idsOf(tab)) as [string, string];
+		await press(tab, mark(a));
+		await tab.run(`{ const e = document.querySelector('#narrow-owned'); e.value = 'none'; e.dispatchEvent(new Event('change', { bubbles: true })); }`);
+		const row = (id: string) => `[data-part='narrow-rows'] [data-compare='${id}']`;
+		await tab.until(seen(row(a)));
+		expect(await names('narrow-rows')).toEqual(every);
+		// What was laid aside before is marked here as well.
+		expect(await pressed(tab)).toEqual([a]);
+		expect(await tab.run(`((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })(${q(row(b))})`)).toBe(true);
+		await press(tab, row(b));
+		await press(tab, GO);
+		await tab.until(seen(CARD));
+		expect(await address(tab)).toBe(`/en/items?compare=${a},${b}`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	}, PATIENCE);
+
 	it.each([WIDE, PHONE, SMALL])('opens two that were marked, and goes back to the same list, on %s', async (...size) => {
 		const tab = await visit('/en/items', size as unknown as Size);
 		await tab.until(seen(MARK));

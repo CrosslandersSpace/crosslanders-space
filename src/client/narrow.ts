@@ -77,6 +77,14 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		drawn.replaceChildren(disc);
 		return [drawn];
 	};
+	/** The button of the page's own rows, which lays one aside to compare. Without that there is none here either. */
+	const lay = (id: string, name: string): Element[] => {
+		const mark = every.querySelector('[data-compare]')?.cloneNode(true) as HTMLElement | undefined;
+		if (!mark) return [];
+		mark.dataset.compare = id;
+		mark.ariaLabel = root.dataset.lay!.replace('{name}', () => name);
+		return [mark];
+	};
 	const row = (item: FoundItem) => {
 		const { id, name, picture, categories, match, same } = item;
 		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, tileBreaks(name.text, name.language ?? index!.language)) : m.nameless);
@@ -96,6 +104,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 			link,
 			...languageMark(m, name?.language),
 			...foot(item),
+			...lay(id, name?.text ?? m.nameless),
 			place,
 			...(match ? [foundAs(match)] : []),
 			...(same || categories.length > 0 ? [apart] : [])
@@ -103,6 +112,8 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 	};
 	const paged = connectPaged(part, m, (n) => t.count(n, index!.items.length), row, (page) => {
 		history.replaceState({ ...(history.state as Opened), narrow: { choice: choice(), page } }, '');
+		// Which of them are laid aside is said by compare.ts.
+		document.dispatchEvent(new Event('rows-in'));
 		listed();
 	});
 
