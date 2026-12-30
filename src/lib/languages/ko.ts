@@ -549,6 +549,8 @@ export const ko = {
 		sameNote: '너무 크지 않으면 모두 같은 거리에서 보여 줍니다. 거는 높이는 이 사이트가 정했습니다.',
 		dark: '어두운 방',
 		lamp: '등불',
+		moves: '움직이기',
+		movesNote: '도는 속도와 방향은 일부 추정한 것입니다.',
 		darkNote: '어두울 때의 모습은 근삿값입니다. 빛이 닿는 거리는 일부 추정입니다.',
 		dyes: '색',
 		place: (place) => (place === 'item' ? '염료' : place === 'accent' ? '강조 색 염료' : `부분 ${place.slice(5)} 염료`),

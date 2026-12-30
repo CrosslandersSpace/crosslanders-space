@@ -77,7 +77,7 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const files = new Map<string, Release['files'][number]>();
 	const words = new Set<string>();
 	const wanted = fine.flatMap(({ line, directory }) => {
-		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light') return [];
+		if (line.use === 'skin' || line.use === 'no_model' || line.use === 'light' || line.use === 'turn') return [];
 		if (line.use === 'flame') return [line.shape, line.noise].map((file) => ({ line: file, directory }));
 		if (!isOfFigure(line) && !isOfWaystation(line) && there(line.about) === null) return [];
 		const more = line.use === 'model' ? line.with_hat : line.use === 'dye' ? line.pattern : undefined;
@@ -117,6 +117,8 @@ export async function readAssets(directories: string[], projection: WebProjectio
 	const models = new Set(fine.flatMap(({ line }) => (line.use === 'model' ? [line.file] : [])));
 	const strange = Object.keys(index.lamps).filter((file) => !models.has(file));
 	if (strange.length > 0) problems.push(`light for models of another release: ${strange.length} of ${Object.keys(index.lamps).length}, the first ${strange[0]}`);
+	const turning = Object.keys(index.turns).filter((file) => !models.has(file));
+	if (turning.length > 0) problems.push(`turning parts for models of another release: ${turning.length} of ${Object.keys(index.turns).length}, the first ${turning[0]}`);
 	for (const { flames } of Object.values(index.lamps)) for (const { kind } of flames) if (!index.flames[kind]) problems.push(`flame ${kind}: missing`);
 	// Of an instrument that readers can see, each file has to be there too.
 	for (const { sounds } of index.instruments)
