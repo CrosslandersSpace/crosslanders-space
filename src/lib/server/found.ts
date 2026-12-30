@@ -1,6 +1,7 @@
 import type { FoundIndex, FoundItem, FoundWord } from '../contracts/found.ts';
 import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 import type { Word } from '../hints.ts';
+import { unmarked } from '../languages/mark.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext } from '../page-context.ts';
 import { categoryWords, sameNameWords } from '../same-name.ts';
@@ -36,21 +37,21 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 	for (const { id, text, fallback } of names) texts.texts.push({ ref: { type: 'item', id }, part: null, field: 'name', text, fallback });
 	const { messages: m } = messagesFor(locale);
 	const page = pageContext(locale, m, texts);
-	const wordOf = ({ text, fallback, ours }: Word): FoundWord => ({ text, ...(ours ? { language: null } : fallback && { language: fallback }) });
+	const wordOf = ({ text, fallback, ours }: Word): FoundWord => ({ text: unmarked(text), ...(ours ? { language: null } : fallback && { language: fallback }) });
 
 	const categories: FoundWord[] = [];
 	const placesOf = new Map<string, number>();
 	const placeOf = (word: ReturnType<typeof page.labelOf>) => {
 		const key = JSON.stringify(word);
 		if (!placesOf.has(key)) {
-			placesOf.set(key, categories.push('text' in word ? wordOf(word) : { text: m.gap[word.gap], language: null }) - 1);
+			placesOf.set(key, categories.push('text' in word ? wordOf(word) : { text: unmarked(m.gap[word.gap]), language: null }) - 1);
 		}
 		return placesOf.get(key)!;
 	};
 	const places = { coin: new Map(coinsOf.map(({ ref }, i) => [ref.id, i])), grade: new Map(gradesOf.map(({ label }, i) => [JSON.stringify(label), i])) };
 	const footOf = ({ price, rarity }: Tile): Pick<FoundItem, 'costs' | 'pieces' | 'grade'> => ({
 		...(price && price.costs.length > 0 && { costs: price.costs.map(({ target, amount }): [number, number] => [places.coin.get(target.ref.id)!, amount]) }),
-		...(price && price.costs.length > 0 && price.quantity.state === 'given' && price.quantity.value !== 1 && { pieces: quantityText(price.quantity, m) }),
+		...(price && price.costs.length > 0 && price.quantity.state === 'given' && price.quantity.value !== 1 && { pieces: unmarked(quantityText(price.quantity, m)) }),
 		...(rarity.length === 1 && rarity[0]!.step && { grade: places.grade.get(JSON.stringify(rarity[0]!.label))! })
 	});
 	const items = results.map(({ ref, kind, match, twin, categories: labels, methods }): FoundItem => {
@@ -66,18 +67,18 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 			...(tile && footOf(tile)),
 			// Its picture says what it is; two of one name are told apart by their words too.
 			categories: twin ? categoryWords(page, labels).map(placeOf) : [],
-			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
-			...(twin && { same: sameNameWords(m, methods) })
+			...(match && { match: { words: unmarked(m.search.foundAs(LOCALE_NAMES[match.locale])), text: match.text, language: match.locale } }),
+			...(twin && { same: unmarked(sameNameWords(m, methods)) })
 		};
 	});
 	const coins = coinsOf.map(({ ref }) => {
 		const picture = pictures && pictureOf(pictures, ref.id, 128);
 		// As on the page: a large one would weigh more than all else of the row.
-		return { name: page.nameOf(ref) ?? m.unknown, ...(picture && picture.width <= 256 && { picture: picture.path }) };
+		return { name: unmarked(page.nameOf(ref) ?? m.unknown), ...(picture && picture.width <= 256 && { picture: picture.path }) };
 	});
 	const grades = gradesOf.map(({ label, step }) => {
 		const word = page.labelOf(label);
-		return { step, ...('text' in word && { name: word.text }) };
+		return { step, ...('text' in word && { name: unmarked(word.text) }) };
 	});
-	return { language: locale, numbers: m.tag, between: m.search.between, categories, coins, grades, items };
+	return { language: locale, numbers: unmarked(m.tag), between: unmarked(m.search.between), categories, coins, grades, items };
 }

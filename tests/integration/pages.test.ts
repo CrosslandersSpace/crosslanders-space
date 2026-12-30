@@ -18,6 +18,7 @@ import { readConditions, SEARCH_TYPES } from '../../src/lib/search-address.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readRelease } from '../../src/lib/server/load.ts';
 import type { SearchContent } from '../../src/lib/server/read-model/item-page.ts';
+import { readComparedItems } from '../../src/lib/server/read-model/compared.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { BETWEEN_WORDS } from '../../src/lib/server/read-model/search.ts';
 import { RELATIONS, type Held } from '../../src/lib/server/read-model/outline.ts';
@@ -329,6 +330,8 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 			for (const [view, all] of [['G03', quests.slice(0, 12)], ['G04', quests.slice(0, 12)], ['G05', people]] as const)
 				for (const id of all) await both(`leads to a dialogue ${view} ${id} ${locale}`, async (s) => dialoguesFor(s, await readPage(s, viewById(view), id, locale, 1, null)));
 			const { names, withheld } = await both(`names ${locale}`, (s) => readNames(s, locale));
+			const some = projection.entities.flatMap((e) => (e.type === 'item' ? [e.id] : [])).slice(0, 3);
+			for (const compared of [some, [...some].reverse(), [some[0]!, '999999', some[1] ?? '999998']]) await both(`beside each other ${compared} ${locale}`, (s) => readComparedItems(s, compared, locale));
 			for (const type of ['item', 'recipe'] as const)
 				expect([...names[type].map(([id]) => id), ...withheld[type]].sort()).toEqual(projection.entities.flatMap((e) => (e.type === type && !withdrawn.some((w) => w.field === null && w.ref.type === type && w.ref.id === e.id) ? e.id : [])).sort());
 			const pieces = await both(`pieces ${locale}`, (s) => readPieces(s, locale));
@@ -748,7 +751,7 @@ type Refusal = { status: number; body: { outage?: string } };
 async function open(data: Reader, address: string): Promise<SearchPage> {
 	const url = new URL(address, 'http://localhost');
 	const [locale, ...path] = url.pathname.slice(1).split('/');
-	const event = { params: { locale, path: path.join('/') }, url, locals: { data, articles: noArticles, assets: noAssets } } as never;
+	const event = { params: { locale, path: path.join('/') }, url, route: { id: path[0] === 'search' ? '/[locale]/search' : '/[locale]/[...path]' }, parent: async () => ({}), locals: { data, articles: noArticles, assets: noAssets } } as never;
 	try {
 		return (await (path[0] === 'search' ? loadSearch(event) : loadView(event))) as unknown as SearchPage;
 	} finally {

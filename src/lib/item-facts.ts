@@ -8,6 +8,7 @@ import { countSame, quantityText, slotText } from './display.ts';
 import { aboutField, hasGaps } from './gaps.ts';
 import { systemNotes, type Say } from './item-notes.ts';
 import type { Messages } from './messages.ts';
+import { spoken } from './hints.ts';
 import type { PageContext } from './page-context.ts';
 import { isOfSystem, seenAt } from './seen.ts';
 import type { ItemPage } from './server/read-model/read.ts';
@@ -118,7 +119,7 @@ const SEEN_ABOUT: Partial<Record<SeenWhat, FactKey>> = {
 	can_be_sold: 'trade'
 };
 /** These have a place of their own here, or none on the page. */
-const NOT_LEFT = ['kind', 'gathering', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems', 'needs', 'said'];
+const NOT_LEFT = ['kind', 'gathering', 'testWays', 'standInPrice', 'type', 'id', 'withheld', 'seenInGame', 'systems', 'needs', 'said', 'plant', 'likedBy'];
 
 const isThere = (value: unknown) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0);
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -554,7 +555,7 @@ export function factTitle(key: FactKey, m: Messages): string {
 /** The words of a piece, for those who do not see its picture or its sign. */
 export function pieceText(piece: Piece, page: PageContext): string {
 	const { m } = page;
-	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? m.unknown) : m.gap[target.state]);
+	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.spokenOf(target.ref) ?? m.unknown) : m.gap[target.state]);
 	const slotOf = (slot: Slot) => `${slot.kind === 'target' ? nameOf(slot.target) : slotText(slot, m)} ${quantityText(slot.quantity, m)}`;
 	switch (piece.kind) {
 		case 'offer': {
@@ -574,7 +575,7 @@ export function pieceText(piece: Piece, page: PageContext): string {
 			return [...(piece.preference ? [`${m.preference[piece.preference]}:`] : []), nameOf(piece.target), ...(piece.quantity ? [quantityText(piece.quantity, m)] : [])].join(' ');
 		case 'label': {
 			const word = page.labelOf(piece.label);
-			return 'text' in word ? word.text : m.gap[word.gap];
+			return 'text' in word ? spoken(word) : m.gap[word.gap];
 		}
 		case 'cells':
 			return m.systems.cells(piece.depth, piece.width, piece.height);

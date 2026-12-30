@@ -59,7 +59,7 @@
 	</div>
 	<div class="tools" data-part="tools" hidden>
 		<button type="button" data-part="dark" data-lamp="glow" aria-pressed="false" hidden><span aria-hidden="true">☾</span> <span class="word">{f.dark}</span></button>
-		<button type="button" data-part="undo" disabled>{f.undo}</button>
+		<button type="button" data-part="undo" title={f.undo} disabled><span aria-hidden="true">↶</span> <span class="word">{f.undo}</span></button>
 		<button type="button" data-part="save-open">{f.save}</button>
 		<button type="button" data-part="share">{f.share}</button>
 	</div>
@@ -327,6 +327,8 @@
 		font-size: 0.8125rem;
 		line-height: 1.3;
 		overflow-wrap: anywhere;
+		hyphens: auto;
+		hyphenate-limit-chars: 10 4 3;
 	}
 	.things :global(img) {
 		width: 100%;
@@ -402,12 +404,12 @@
 	.fashion :global(canvas[data-dark]) {
 		background: #1d2336;
 	}
-	[data-part='dark'] {
+	.tools button {
 		white-space: nowrap;
 	}
 	/* Only its sign where there is little room. */
 	@media (max-width: 72rem) {
-		[data-part='dark'] .word {
+		.tools .word {
 			position: absolute;
 			width: 1px;
 			height: 1px;
@@ -462,17 +464,12 @@
 	}
 	/* On a phone the moon says it, below the others; the word is still there for who does not see it. */
 	@media (max-width: 30rem) {
+		.tools button {
+			padding-inline: 0.6rem;
+		}
 		.tools [data-part='dark'] {
 			position: absolute;
 			inset: calc(100% + 0.5rem) 0 auto auto;
-		}
-		.tools .word {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
 		}
 	}
 	/* On the smallest phone the title, four buttons and the steps have to share very little. */

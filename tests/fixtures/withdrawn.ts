@@ -50,7 +50,7 @@ export function sourceWithout(projection: WebProjection, subjects: Subject[]): P
 	return {
 		release: memory.release,
 		search: memory.search,
-		resultFacts: memory.resultFacts, detail: memory.detail, entities: memory.entities, facts: memory.facts, count: memory.count,
+		resultFacts: memory.resultFacts, detail: memory.detail, items: memory.items, entities: memory.entities, facts: memory.facts, count: memory.count,
 		questOutline: memory.questOutline, records: memory.records, progressions: memory.progressions,
 		progressionRecords: memory.progressionRecords, errandOutline: memory.errandOutline, errands: memory.errands,
 		systemItems: memory.systemItems, systemsOf: memory.systemsOf, sales: memory.sales, goods: memory.goods, outline: memory.outline,

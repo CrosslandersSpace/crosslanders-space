@@ -139,6 +139,8 @@ export interface PageSource {
 	resultFacts(refs: EntityRef[]): Promise<ResultFacts[]>;
 	/** Of items, quests and characters, whose lists can be long. */
 	detail(ref: EntityRef, window: Window): Promise<ItemDetail | QuestDetail | CharacterDetail | undefined>;
+	/** Of several items at once, in this order, without those that are not there. */
+	items(ids: string[], window: Window): Promise<ItemDetail[]>;
 	entities(refs: EntityRef[]): Promise<WebEntity[]>;
 	facts(refs: EntityRef[]): Promise<EntityFacts[]>;
 	words(wanted: WordsWanted, locale: Locale): Promise<Words>;

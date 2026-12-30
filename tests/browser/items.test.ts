@@ -31,6 +31,14 @@ async function priced(pictured: boolean): Promise<string> {
 	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures: pictured ? pictures : {} }) } as unknown as AssetSource;
 	return (await openPage('/en/items/2', reader, sampleArticleSource, assets)).html;
 }
+/** The card of a plant that likes what item 2 is, as the site makes it. The sample has no plant. */
+async function planted(): Promise<string> {
+	const reader = changed((copy) => {
+		const one = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '1')!;
+		one.plant = { highest: 3, likes: [{ tags: [{ role: 'all', state: 'resolved', label: 1 }], examples: [{ state: 'resolved', ref: { type: 'item', id: '2' } }] }] };
+	});
+	return (await openPage('/en/items/1', reader, sampleArticleSource, sampleAssets)).html;
+}
 /** The thing with several looks, as the site makes it: `grades` of an invented item without a model. Each picture is a dot. */
 async function graded(locale: string, grades: string[]): Promise<string> {
 	const index = await sampleAssets.index();
@@ -79,8 +87,8 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
 	};
 	/** In place of the card of the sample. The styles are those of the site. */
-	const put = async (tab: Tab, pictured: boolean) => {
-		await tab.run(`((html) => { const now = document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector(${JSON.stringify("[data-pane='facts']")}), true); document.querySelector(${JSON.stringify(FACTS)}).replaceWith(now); document.dispatchEvent(new CustomEvent('screen-in', { detail: [now] })); })(${JSON.stringify(await priced(pictured))})`);
+	const put = async (tab: Tab, html: string) => {
+		await tab.run(`((html) => { const now = document.importNode(new DOMParser().parseFromString(html, 'text/html').querySelector(${JSON.stringify("[data-pane='facts']")}), true); document.querySelector(${JSON.stringify(FACTS)}).replaceWith(now); document.dispatchEvent(new CustomEvent('screen-in', { detail: [now] })); })(${JSON.stringify(html)})`);
 	};
 	const THING = `[data-screen] > [data-pane='thing']`;
 	const putThing = (tab: Tab, html: string) =>
@@ -263,7 +271,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			it('is a sign or a word with its number, opens on the same screen, and closes in three ways', { timeout: PATIENCE }, async () => {
 				const tab = await visit('/en/items/2', size);
 				await tab.until(seen(`${FACTS} h1`));
-				await put(tab, pictured);
+				await put(tab, await priced(pictured));
 				const mention = `${FACTS} .foot a[data-mention]`;
 				await tab.until(seen(mention));
 				expect(await tab.run(`[!!${q(`${mention} img`)}, getComputedStyle(${q(mention)}).textDecorationLine, ${q(mention)}.textContent.replace(/\\s+/g, ' ').trim().endsWith(' 20')]`)).toEqual([pictured, 'none', true]);
@@ -309,7 +317,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			it('of a group says what belongs to it, and one of them opens in the same card with a way back', { timeout: PATIENCE }, async () => {
 				const tab = await visit('/en/items/2', size);
 				await tab.until(seen(`${FACTS} h1`));
-				await put(tab, pictured);
+				await put(tab, await priced(pictured));
 				const group = `${FACTS} .foot summary[data-group]`;
 				await tab.until(seen(group));
 				expect(await tab.run(`!!${q(`${group} img`)}`)).toBe(pictured);
@@ -324,6 +332,31 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 				await tab.until(`${name} === ${JSON.stringify(outer)}`);
 				await tab.close();
 			});
+		});
+		it('the name over a picture stays in its panel at every edge and scrolls nothing sideways, with the mouse and the keyboard', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await tab.until(seen(`${FACTS} h1`));
+			await put(tab, await priced(true));
+			// Rows full of them, from one edge to the other, the first at the very top; the names are long. Those of the price stand in the foot.
+			await tab.run(`((moves, all) => { const row = document.createElement('div'); row.dataset.rows = ''; row.style.cssText = 'display:flex;flex-wrap:wrap'; for (let i = 0; i < 24; i++) row.append(all[i % 2].cloneNode(true)); moves.prepend(row); document.querySelectorAll('[data-pane="facts"] [data-bubble]').forEach((e) => { e.textContent = 'The young plant of a bunny cactus'; }); })(${q(`${FACTS} [data-moves]`)}, [${q(`${FACTS} .foot a[data-mention]`)}, ${q(`${FACTS} .foot details`)}])`);
+			const marks = `[...document.querySelectorAll('[data-pane="facts"] :is([data-rows], .foot) :is(a[data-mention], summary[data-group])')].filter((e) => !e.closest('[data-card]'))`;
+			const many = await tab.run<number>(`${marks}.length`);
+			expect(many).toBeGreaterThan(24);
+			/** Seen, in the part that would cut it, and that part no wider than it is. */
+			const inside = (i: number) =>
+				tab.run(`((mark) => { const name = mark.querySelector('[data-bubble]'); let part = mark.parentElement; while (getComputedStyle(part).overflowY === 'visible') part = part.parentElement; const [n, p] = [name, part].map((e) => e.getBoundingClientRect()); return [getComputedStyle(name).clipPath, n.width > 60, n.left >= p.left - 0.5, n.right <= p.left + part.clientWidth + 0.5, n.top >= p.top - 0.5, n.bottom <= p.bottom + 0.5, part.scrollWidth - part.clientWidth, part.scrollLeft]; })(${marks}[${i}])`);
+			const good = ['none', true, true, true, true, true, 0, 0];
+			for (let i = 0; i < many; i++) {
+				const [x, y] = await tab.run<[number, number]>(`((e) => { e.scrollIntoView({ block: 'nearest', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })(${marks}[${i}])`);
+				await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+				expect([i, await inside(i)]).toEqual([i, good]);
+			}
+			await tab.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+			for (let i = 0; i < many; i++) {
+				await tab.run(`${marks}[${i}].focus({ focusVisible: true })`);
+				expect([i, await inside(i)]).toEqual([i, good]);
+			}
+			await tab.close();
 		});
 		it('the price of a thing whose name one knows is there after typing it and one press', { timeout: PATIENCE }, async () => {
 			const tab = await visit('/en/items', size);
@@ -380,6 +413,28 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			const tab = await visit('/en/items/2', size);
 			await press(tab, `${FACTS} a[data-rarity], ${FACTS} a[href*="category="]`);
 			await tab.until(`location.search.includes('category=') && ${seen(TILE)}`);
+			await tab.close();
+		});
+		it('from what a plant likes one press leads to all that are so, on the same screen, and the back of the browser to the plant', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/1', size);
+			await tab.until(seen(`${FACTS} h1`));
+			await put(tab, await planted());
+			await press(tab, `${FACTS} a[data-tab="place"]`);
+			const liked = `${FACTS} [data-tab-body="place"] .plant .kinds`;
+			// One of them opens in the small card.
+			const place = await tab.run<string>('location.href');
+			await press(tab, `${liked} a[data-mention]`);
+			await tab.until(seen(`${CARD} h2`));
+			expect(await tab.run('location.href')).toBe(place);
+			await tab.key('Escape');
+			await tab.until(`!${seen(CARD)}`);
+			await tab.run('window.same = true');
+			await press(tab, `${liked} a[href*="category="]`);
+			await tab.until(`location.pathname === '/en/items' && location.search.startsWith('?category=') && ${seen(TILE)}`);
+			expect(await tab.run(`[window.same, [...document.querySelectorAll(${JSON.stringify(TILE)})].map((a) => a.getAttribute('href').split('?')[0])]`)).toEqual([true, ['/en/items/2']]);
+			await tab.run('history.back()');
+			await tab.until(`location.href === ${JSON.stringify(place)} && ${seen(`${FACTS} h1`)}`);
+			expect(await tab.run('window.same')).toBe(true);
 			await tab.close();
 		});
 		it('with the dyes open one press changes the colour, says what the dye costs, and closes nothing', { timeout: PATIENCE }, async () => {

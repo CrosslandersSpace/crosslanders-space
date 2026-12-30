@@ -43,8 +43,12 @@ body {
 	/* Long names and compound words wrap instead of widening the page. */
 	overflow-wrap: anywhere;
 }
-/* Only on the public test site. */
-:root:has(.test-mark) {
+/* Its words are the longest: at a syllable, where the browser knows them. */
+body:lang(de) {
+	hyphens: auto;
+}
+/* Only on the public test site. The page says it itself: a browser would ask `:has` again only when all of it is read in. */
+:root[data-marked] {
 	--above: 1.5rem;
 }
 .test-mark {
@@ -197,6 +201,8 @@ footer {
 }
 .shell > header > .site {
 	margin-inline-end: auto;
+	/* A name: a browser with a German dictionary would divide it, and need a third line. */
+	hyphens: manual;
 	font-size: 1.15rem;
 	font-weight: 800;
 }
@@ -205,6 +211,10 @@ footer {
 	padding-block: 0.5rem;
 }
 .shell > header .short {
+	display: none;
+}
+/* A closed menu is not laid out: Chrome does that for its own reading of the page, and on a phone it holds up everything else. */
+.shell > :is(header, footer) details:not([open]) > :not(summary) {
 	display: none;
 }
 /* What a button of the header opens lies over the page, below the whole header: below its button it could begin outside the window. */
@@ -313,6 +323,15 @@ footer {
 @media (max-width: 80rem) {
 	.shell:is(.room, :has([data-room])) > header > .search {
 		display: none;
+	}
+}
+/* "Português (Brasil)" would need a second line beside the rest, which lies over the page. */
+@media (max-width: 68rem) {
+	.shell > header .long {
+		display: none;
+	}
+	.shell > header .short {
+		display: inline;
 	}
 }
 @media (max-width: 60rem) {

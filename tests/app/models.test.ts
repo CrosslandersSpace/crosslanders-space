@@ -362,6 +362,10 @@ describe('fewer files', () => {
 		expect(fewer([shape('2'), picture('2', 'a', 160), picture('2', 'b', 1024)])).toEqual([{ 'item|2': [160, 1024] }, 'ab', 0]);
 		expect(fewer([shape('2'), picture('2', 'a', 512), picture('2', 'b', 1024), picture('1', 'b', 1024)])).toEqual([{ 'item|2': [512], 'item|1': [1024] }, 'ab', 0]);
 	});
+	it('leaves out what is smaller than a sharp small one of the same form, also where no model is', () => {
+		expect(fewer([picture('1', 'a', 160), picture('1', 'b', 256), picture('1', 'c', 512), picture('2', 'd', 160), picture('2', 'e', 184), picture('2', 'f', 512)])).toEqual([{ 'item|1': [256, 512], 'item|2': [160, 184, 512] }, 'bcdef', 1]);
+		expect(fewer([picture('1', 'a', 160), picture('1', 'b', 160, 2), picture('1', 'c', 256, 2)])).toEqual([{ 'item|1': [160, 256] }, 'ac', 1]);
+	});
 	it('stops while there is still room, and says how many files there are', () => {
 		expect(tooMuch({ files: 19_500, largest: 1 })).toBeNull();
 		expect(tooMuch({ files: 19_501, largest: 1 })).toMatch(/19501.*20000.*19500/);
