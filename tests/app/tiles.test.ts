@@ -9,6 +9,7 @@ import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { byColour, familyOf } from '../../src/lib/colours.ts';
 import { colourOf } from '../../tools/assets/colour.ts';
 import { strip } from '../../src/lib/models/make.ts';
+import { byPart } from '../../src/lib/server/read-model/pictured.ts';
 import { tilesOf, type TileRow } from '../../src/lib/server/read-model/tiles.ts';
 
 const to = (type: 'item' | 'character', id: number) => ({ state: 'resolved', ref: { type, id: String(id) } }) as const;
@@ -152,5 +153,16 @@ describe('the colour of a dye', () => {
 		const families = { '#c82828': 'red', '#e88a2a': 'orange', '#f0d040': 'yellow', '#4c9a3c': 'green', '#2c8c86': 'teal', '#3c64c8': 'blue', '#7c4cb4': 'purple', '#ee9cbc': 'pink', '#6a4428': 'brown', '#ffffff': 'white', '#7c7c7c': 'grey', '#000000': 'black' };
 		expect(Object.fromEntries(Object.keys(families).map((c) => [c, familyOf(c)]))).toEqual(families);
 		expect(['#000000', '#3c64c8', '#a0b8ff', '#c82828'].sort(byColour)).toEqual(['#c82828', '#a0b8ff', '#3c64c8', '#000000']);
+	});
+});
+
+describe('the parts of a list of one kind', () => {
+	const sorts = new Map(['1', '2', '3', '4', '5', '6'].map((id, i) => [id, { kind: i < 5 ? ('dye' as const) : ('other' as const), part: [7, 7, 8, null, null, 9][i]! }]));
+	const ids = ['1', '2', '3', '4', '5', '6'];
+	it('stand by their size, and without a name last', () => {
+		expect(byPart(ids, sorts)).toEqual(['1', '2', '3', '4', '5', '6']);
+	});
+	it('come last of their kind if nothing in them can be seen', () => {
+		expect(byPart(ids, sorts, (id) => ['3', '5'].includes(id))).toEqual(['3', '4', '5', '1', '2', '6']);
 	});
 });

@@ -608,6 +608,8 @@ export const fr = {
 		dye: 'Teinture',
 		dyeStated: 'Les fichiers du jeu indiquent où le teindre',
 		order: 'Trier',
+		size: 'Taille des images',
+		sizes: { small: 'Petite', usual: 'Moyenne', large: 'Grande' },
 		picturedFirst: 'Avec image d’abord, puis par type',
 		byPart: 'Par type, avec image d’abord',
 		orders: { usual: 'Par pertinence, ou par numéro', name: 'Par nom', price: 'Prix\u00a0: croissant', 'price-down': 'Prix\u00a0: décroissant', rarity: 'Rares d’abord', colour: 'Par couleur' },

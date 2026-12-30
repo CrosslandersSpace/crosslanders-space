@@ -607,6 +607,8 @@ export const zhHans = {
 		dye: '染色',
 		dyeStated: '游戏文件里写有染色地点',
 		order: '排序',
+		size: '图片大小',
+		sizes: { small: '小', usual: '中', large: '大' },
 		picturedFirst: '有图片的在前，然后按种类',
 		byPart: '按种类，有图片的在前',
 		orders: { usual: '按匹配程度，或按编号', name: '按名称', price: '价格：从低到高', 'price-down': '价格：从高到低', rarity: '稀有的在前', colour: '按颜色' },

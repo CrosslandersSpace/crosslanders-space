@@ -608,6 +608,8 @@ export const ptBR = {
 		dye: 'Tingir',
 		dyeStated: 'Os arquivos do jogo informam onde tingir',
 		order: 'Organizar',
+		size: 'Tamanho das imagens',
+		sizes: { small: 'Pequeno', usual: 'Médio', large: 'Grande' },
 		picturedFirst: 'Com imagem primeiro, depois por tipo',
 		byPart: 'Por tipo, primeiro com imagem',
 		orders: { usual: 'Por correspondência, ou por número', name: 'Por nome', price: 'Preço: do menor ao maior', 'price-down': 'Preço: do maior ao menor', rarity: 'Raros primeiro', colour: 'Por cor' },
