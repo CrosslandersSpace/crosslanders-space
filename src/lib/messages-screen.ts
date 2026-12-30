@@ -61,6 +61,11 @@ export const screenEn = {
 	other: (n: number) => `No. ${n} of this name`,
 	twins: (n: number) => (n === 1 ? 'One more has the same name' : `${n} more have the same name`),
 	series: 'Belongs to',
+	/** Above the pictures of the others of its set. */
+	sameSet: 'From the same set',
+	/** Of a dye. */
+	takers: 'What you can dye with it',
+	seeAll: (n: number) => `See all ${n}`,
 	aboutList: 'About this list',
 	board: 'Plan with it',
 	cardBack: 'Back',
@@ -109,6 +114,9 @@ export const screenJa: typeof screenEn = {
 	other: (n) => `同じ名前の${n}つ目`,
 	twins: (n) => `同じ名前のものがほかに${n}つあります`,
 	series: '仲間',
+	sameSet: '同じセットのもの',
+	takers: 'これで染められるもの',
+	seeAll: (n) => `${n}点すべて見る`,
 	aboutList: 'この一覧について',
 	board: 'これで計画する',
 	cardBack: '戻る',

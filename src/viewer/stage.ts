@@ -3,8 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
+import { awayFrom, middleAt } from '../lib/models/closer.ts';
 import { filesOf } from '../lib/models/outfit.ts';
-import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START } from '../lib/models/scene.ts';
+import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
@@ -27,7 +28,8 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 }
 
 /** What a look is made of. */
-export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180 };
+export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
+	/** The first view is near to the first thing, as with a dye on its sample: its colour is what one wants to see. */ closer?: boolean };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 const UP = new Vector3(0, 1, 0);
@@ -48,8 +50,25 @@ function facesOf({ group, materials }: Loaded, { places, pattern }: ModelFile): 
 	return faces;
 }
 
+/** All corners of a thing as it stands now. Of something that is worn only what has the dye, because the skin comes with it. */
+function pointsOf({ thing: { group, materials }, colours, file }: { thing: Loaded; colours: { material: number; map: unknown }[]; file: ModelFile }): Point[] {
+	const dyed = new Set(colours.flatMap(({ material, map }) => (map ? [materials.get(material)?.material] : [])));
+	const skin = materials.get(file.skin ?? -1)?.material;
+	const points: Point[] = [];
+	group.updateMatrixWorld(true);
+	group.traverse((part) => {
+		if (!(part instanceof Mesh)) return;
+		const material = (part as Mesh).material as MeshStandardMaterial;
+		if (part instanceof SkinnedMesh && (dyed.size > 0 ? !dyed.has(material) : material === skin)) return;
+		const at = new Vector3();
+		for (let i = 0; i < part.geometry.attributes.position!.count; i++) points.push(part.getVertexPosition(i, at).applyMatrix4(part.matrixWorld).toArray() as Point);
+	});
+	return points;
+}
+
 type Body = { root: Group; skeleton: Skeleton };
 const FIELD = 30;
+const HALF = (FIELD * Math.PI) / 360;
 const jointOf = ({ name }: Object3D) => (/^j\d+$/.test(name) ? Number(name.slice(1)) : null);
 
 /**
@@ -84,6 +103,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const bounds = new Box3();
 	/** With the lines of the cells. */
 	const inView = new Box3();
+	/** Of the first thing alone, without the figure: its arms belong to a shirt too. */
+	const piece = new Box3();
+	/** The `near` with which the piece fills the picture. */
+	let nearest = 1;
 	const marks = openMarks();
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
@@ -117,6 +140,13 @@ export function openStage(canvas: HTMLCanvasElement) {
 		SUN.copy(HOME).applyAxisAngle(UP, (side * Math.PI) / 180);
 		if (low) SUN.y *= -1;
 	}
+	/** From where all is seen that is there, before anybody goes nearer. */
+	function whole(): { middle: Vector3; radius: number; away: number } {
+		const same = arrangement.beside && sameView(boxed(inView));
+		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
+		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
+		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, camera.aspect))) };
+	}
 	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
 		const { clientWidth: width, clientHeight: height } = canvas;
@@ -125,11 +155,10 @@ export function openStage(canvas: HTMLCanvasElement) {
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
 		camera.aspect = width / height;
-		const same = arrangement.beside && sameView(boxed(inView));
-		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
-		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
-		const half = (FIELD * Math.PI) / 360;
-		const away = radius / Math.sin(Math.atan(Math.tan(half) * Math.min(1, camera.aspect))) / now.near;
+		const all = whole();
+		const { radius } = all;
+		const away = all.away / now.near;
+		const middle = new Vector3(...middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), all.middle.toArray()));
 		const turn = (now.turn * Math.PI) / 180;
 		const lift = (now.lift * Math.PI) / 180;
 		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
@@ -244,15 +273,15 @@ export function openStage(canvas: HTMLCanvasElement) {
 			};
 			next();
 		},
-		/** Only the last one asked for is shown. */
-		async show(look: Look, from: Source): Promise<void> {
+		/** Only the last one asked for is shown. The answer is the look with the distance from which it is seen, which the first view of a sample finds itself. */
+		async show(look: Look, from: Source): Promise<Look> {
 			const mine = ++asked;
 			const { find } = from;
 			const person = look.person ? from.person : null;
 			const posed = person?.poses.find((p) => p.id === look.person!.pose);
 			const [who, stands] = await Promise.all([person ? body(person.rest) : null, posed ? pose(posed.path) : null]);
 			// What nobody waits for any more is not loaded.
-			if (mine !== asked) return;
+			if (mine !== asked) return look;
 			const parts = filesOf(look, find, person);
 			const all = await Promise.all(
 				parts.map(async ({ file, colours: pictures, shining }) => {
@@ -263,7 +292,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 					return { file, thing, colours, shining };
 				})
 			);
-			if (mine !== asked) return;
+			if (mine !== asked) return look;
 			lamp = null;
 			const { held, cells, beside } = arrangement;
 			const guests = beside ? filesOf({ ...look, things: [] }, find, beside) : [];
@@ -271,7 +300,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const [stood, clothes] = guest
 				? await Promise.all([pose(beside.poses[0]!.path), Promise.all(guests.map(({ file }) => files.load(file.path, guest.skeleton)))])
 				: [null, []];
-			if (mine !== asked) return;
+			if (mine !== asked) return look;
 			for (const part of [...scene.children]) if (part instanceof Group) scene.remove(part);
 			bounds.makeEmpty();
 			if (who) bounds.copy(stand(who, stands, all.map((a) => a.thing), [0, 0]));
@@ -302,7 +331,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 			const own = all.find((a) => a.file.lamp)?.file.lamp;
 			// Only for what is seen in the dark.
 			await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
-			if (mine !== asked) return;
+			if (mine !== asked) return look;
 			lamp = own ? { of: own, up } : null;
 			side = from.side ?? 0;
 			bounds.translate(new Vector3(0, up, 0));
@@ -321,12 +350,25 @@ export function openStage(canvas: HTMLCanvasElement) {
 				bounds.union(around);
 				inView.union(around);
 			}
+			if (made !== from) {
+				nearest = 1;
+				if (from.closer && !guest) {
+					const points = pointsOf(all[0]!);
+					piece.setFromPoints(points.map((p) => new Vector3(...p)));
+					const { clientWidth: width, clientHeight: height } = canvas;
+					if (width > 0 && height > 0) camera.aspect = width / height;
+					const tall = Math.tan(HALF);
+					look = turned({ ...look, near: whole().away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), look, tall, tall * camera.aspect) }, {});
+					nearest = look.near;
+				}
+			}
 			now = look;
 			draw();
-			if (made === from) return;
+			if (made === from) return look;
 			made = from;
 			// The thing before is not seen again soon. The figure and its poses stay.
 			void files.keep(new Set([...parts, ...guests].flatMap(({ file, colours: pictures }) => [file.path, ...[...pictures.values()].flatMap((one) => one?.path ?? [])])));
+			return look;
 		},
 		/** Nothing is shown until the next `show`, and what is on its way does not come. */
 		empty(): void {

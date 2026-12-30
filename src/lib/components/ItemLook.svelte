@@ -197,16 +197,17 @@
 		width: 9rem;
 		fill: var(--paper);
 	}
-	/* In the corner where the size of a thing stands. Only while the thing is there. */
+	/* Beside the button below the thing, never over it. Only while the thing is there. */
 	.on {
 		position: absolute;
-		inset: 0.6rem auto auto 0.6rem;
+		inset: auto auto 0.35rem 0.6rem;
 		display: none;
-		max-width: 38%;
+		max-width: calc(100% - 11.2rem);
 		text-align: start;
-		line-height: 1.35;
+		font-size: 0.8125rem;
+		line-height: 1.3;
 		margin: 0;
-		padding: 0.15rem 0.9rem;
+		padding: 0.25rem 0.7rem;
 		border-radius: 1.2rem;
 		background: var(--paper);
 		pointer-events: none;
@@ -334,6 +335,11 @@
 		.many .still {
 			height: calc(100% - 2.75rem);
 		}
+	}
+	/* The row of buttons stands at the other end then. */
+	.look:has(.on) :global(.bar) {
+		justify-content: end;
+		margin-inline-end: 0.6rem;
 	}
 	.look {
 		container-type: size;
