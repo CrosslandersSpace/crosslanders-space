@@ -261,6 +261,19 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			await tab.until(`document.querySelector('[data-part="picture"]').getAnimations().length === 0`);
 			expect(await wide()).toBeCloseTo(before, 0);
 		});
+		it('stands at the place already when it comes after the press', { timeout: PATIENCE }, async () => {
+			await screen(1366, 650);
+			await visit(`globalThis.Worker = class { constructor() { globalThis.ready = () => this.onmessage({ data: 'ready' }); } postMessage(what) { told.push(what); } terminate() {} };`);
+			await tab.until(`told.some((t) => t.is === 'open')`);
+			await press('.sign.fashion a');
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'fashion'`);
+			expect((await told('fly')).at(-1)).toMatchObject({ long: 0 });
+			await tab.run('ready()');
+			await comes();
+			await tab.key('Escape');
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'home'`);
+			expect((await told('fly')).at(-1)!.long).toBeGreaterThan(0);
+		});
 		it('draws nothing behind what covers the whole window', { timeout: PATIENCE }, async () => {
 			await screen(1366, 650);
 			await visit();

@@ -39,7 +39,8 @@ const show = (long: number) => {
 		else link.removeAttribute('aria-current');
 	}
 	const to = opened();
-	wish({ is: 'fly', to, long });
+	// Who does not see the scene yet has the picture of the place by then: it does not go there once more.
+	wish({ is: 'fly', to, long: isAlive ? long : 0 });
 	nearer?.cancel();
 	nearer = undefined;
 	if (to === 'home') return;
