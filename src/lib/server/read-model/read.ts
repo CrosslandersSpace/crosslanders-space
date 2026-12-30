@@ -285,9 +285,8 @@ export type ItemsTogether = { entities: ItemPage[]; givers: Givers; texts: PageT
 export async function readItemsTogether(source: PageSource, ids: string[], locale: Locale): Promise<ItemsTogether> {
 	const window = { list: null, page: 1, size: RELATIONS_PER_PAGE };
 	const entities: ItemPage[] = [];
-	for (const id of ids) {
-		const found = await source.detail({ type: 'item', id }, window);
-		const item = found?.type === 'item' ? itemPage(found, window) : null;
+	for (const found of await source.items(ids, window)) {
+		const item = itemPage(found, window);
 		if (!item) continue;
 		await placeInCollections(source, item);
 		entities.push(item);

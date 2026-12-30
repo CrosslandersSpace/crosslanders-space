@@ -15,6 +15,7 @@ import { flameMaterial } from '../viewer/flames.ts';
 import { AGAIN, ARCHED, COPY, GROUND_COLOUR, GROUND_TOOLS, LINES, SKY, SPARKS_GLOW, SPARKS_RISE } from './shaders.ts';
 import { FIRELIGHT, giveTone, SUNSHINE, type Tone } from './tone.ts';
 import { type Bundle, bodyOf, bundled, joined, type Kind, likeBatch, Palette, Standing } from './merge.ts';
+import { glancesOf } from './glance.ts';
 import { texturesFromHere } from './textures.ts';
 
 /** Numbers that look random and are the same each time, so that the pictures and the scene agree. */
@@ -157,7 +158,6 @@ const SHORT = 1.4;
 /** So far a head turns away from the body, in radians, and a body turns in a second. */
 const NECK = 0.95;
 const SPIN = 3.2;
-const UNDER_HAT: Resident = 'clothingbear';
 
 /** The head of somebody, and which way its face looks in the axes of its bone. */
 type Head = { bone: Bone; face: Vector3; weight: number };
@@ -525,8 +525,7 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 		moves.now = action;
 		action.reset().play().crossFadeFrom(moves.rest, 0.3, false);
 	};
-	/** Whoever stands near, or the fire. */
-	const targets = () => [new Vector3(0, 1.4, 0), ...alive.map(({ name }) => residents[name].position.clone().setY(1.5))];
+	const stands = () => Object.fromEntries(alive.map(({ name }) => [name, residents[name].position])) as Record<Resident, Vector3>;
 	const toCamera = (name: Resident) => Math.atan2(camera.position.x - residents[name].position.x, camera.position.z - residents[name].position.z);
 	/** `passed` in seconds. The host turns to the camera, the others look at each other now and then. */
 	const gaze = (passed: number, now: number) => {
@@ -539,15 +538,9 @@ export async function buildScene(canvas: HTMLCanvasElement | OffscreenCanvas, co
 			const { head, glance } = one;
 			if (!head) continue;
 			if (now > glance.until) {
-				const near = targets().filter((t) => t.distanceTo(spotted.position) > 1 && t.distanceTo(spotted.position) < 9);
+				const near = glancesOf(one.name, stands(), host ? null : camera.position);
 				glance.to = glance.to || near.length === 0 ? null : near[Math.floor(part() * near.length)]!;
 				glance.until = now + within(1.6, glance.to ? 3.5 : 7);
-				// A head under a wide hat only turns, and stays as high as towards the visitor: from above nothing else is seen of the face.
-				if (glance.to && !host && one.name === UNDER_HAT) {
-					const { x, y, z } = spotted.position;
-					const flat = (to: Vector3) => Math.hypot(to.x - x, to.z - z);
-					glance.to = glance.to.clone().setY(y + ((camera.position.y - y) * flat(glance.to)) / flat(camera.position));
-				}
 			}
 			// From above a hat would hide a face: whoever has nothing else to look at looks up at the visitor.
 			const to = isHost || (!host && !glance.to) ? camera.position : glance.to;

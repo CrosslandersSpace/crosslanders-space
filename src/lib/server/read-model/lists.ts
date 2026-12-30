@@ -187,7 +187,7 @@ export function collectionCards(all: CollectionOutline[]): { pages: CollectionCa
 
 /** The page of a relation list that is asked for: only the list named in the address leaves its first page. */
 const pageIn = (key: string, { list, page }: Window) => (key === list ? page : 1);
-const cut = <Row>(all: Row[], key: string, window: Window): Cut<Row> => {
+export const cut = <Row>(all: Row[], key: string, window: Window): Cut<Row> => {
 	const start = (pageIn(key, window) - 1) * window.size;
 	return { total: all.length, rows: all.slice(start, start + window.size) };
 };

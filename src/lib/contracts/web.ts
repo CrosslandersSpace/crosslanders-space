@@ -10,6 +10,7 @@ import type { GiftXp, QuestCandidates, Speaker, StateTexts } from './details.ts'
 import type { GuidanceEntity } from './guidance.ts';
 import type { ItemLinks, RecipeStations } from './item-links.ts';
 import type { ItemNeeds } from './item-needs.ts';
+import type { PlantLikes } from './plant-likes.ts';
 import type { ListedEntity } from './listed.ts';
 import type { Openings, QuestOpenings, Unlock } from './openings.ts';
 import type { Playable } from './songs.ts';
@@ -227,7 +228,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks & ItemNeeds & Openings & Playable & SeenInGame;
+} & ItemFacts & ItemLinks & ItemNeeds & PlantLikes & Openings & Playable & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;

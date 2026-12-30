@@ -223,7 +223,7 @@ describe('the search in the store', () => {
 		const memory = createNameSearch(projection);
 		const store = await openSearch();
 		// Few names, so that a pair is soon a common one here.
-		const { files, parts: cut } = filesOf(projection, [], undefined, 5);
+		const { files, parts: cut } = await filesOf(projection, [], undefined, 5);
 		expect((files.get('search') as SearchFile).common.length).toBeGreaterThan(10);
 		const site = openFiles(async (name) => files.get(name), async (number) => cut[number]!);
 		/** In the language of the page, as a reader searches. */
@@ -342,7 +342,7 @@ describe('the search in the store', () => {
 		await publish(await load(projection, 'a'));
 		const memory = createMemorySource(projection);
 		const store = await openPostgresSource(async () => visitor(db));
-		const { files, parts } = filesOf(projection, [], undefined, 5);
+		const { files, parts } = await filesOf(projection, [], undefined, 5);
 		const site = openFiles(async (name) => files.get(name)!, async (number) => parts[number]!);
 		const { shops } = tilesFrom(await memory.tiles());
 		expect(shops.length).toBeGreaterThan(0);

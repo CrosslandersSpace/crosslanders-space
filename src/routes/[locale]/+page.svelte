@@ -313,10 +313,11 @@
 		padding: 0.15rem 0.7rem 0.2rem;
 		border-radius: 0.7rem;
 		background: var(--paper);
-		visibility: hidden;
+		/* Not laid out before somebody asks: the first letters of a page cost a phone the most. */
+		display: none;
 	}
 	.sign a:is(:hover, :focus-visible) small {
-		visibility: visible;
+		display: block;
 	}
 	.sign:is(:hover, :focus-within) {
 		z-index: 1;
