@@ -15,7 +15,7 @@
 </script>
 
 {#if things.length > 0}
-	<p class="things">{#each things as { target, quantity }, i (i)}<Mention {target} picture={pictureOf(target)} amount={quantityText(quantity, page.m)} {page} />{/each}</p>
+	<p class="things">{#each things as { target, quantity }, i (i)}<Mention {target} picture={pictureOf(target)} amount={quantity.state === 'given' ? quantityText(quantity, page.m) : ''} {page} />{#if quantity.state !== 'given'}<small>{page.m.quantityUnknown}</small>{/if}{/each}</p>
 {/if}
 {#if others.length > 0}<Slots slots={others} pictured {page} />{/if}
 
@@ -23,6 +23,7 @@
 	.things {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.25rem 0.75rem;
 		position: relative;
 	}
