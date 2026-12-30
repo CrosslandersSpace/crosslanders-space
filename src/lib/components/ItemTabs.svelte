@@ -95,6 +95,12 @@
 	const someOf = (claims: ItemLinks['moreUses']) => (claims ?? []).filter((c) => c.value);
 	const lines = $derived(firstFacts(facts, item.kind, m));
 	const isSaid = $derived(saidFirst(lines));
+	/** What keeps one from selling it, if all of its settings say the same. */
+	const sellHint = $derived.by(() => {
+		const short = m.recorded.sellMenu.short;
+		const said = new Set((item.sellMenu ?? []).map(({ claim: { value } }) => (value?.listed === false ? short.none : value?.listed && value.unlock?.of ? short[value.unlock.of] : null)));
+		return said.size === 1 ? [...said][0]! : null;
+	});
 	/** From people: a level that one has reached, a quest that one has done, and what a level opens. */
 	const GIVEN: readonly string[] = ['level_reward', 'quest_reward', 'level_unlock'];
 	/** The ways of which something is known. That there are others is said among the details. What many of them cost can be the same long list. */
@@ -307,6 +313,7 @@
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
 			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
+			{#if sellHint}<p class="hint" data-part="sell-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 10V7.500a5 5 0 0 1 10 0V10h1.500v11h-13V10zm2.200 0h5.600V7.500a2.800 2.800 0 0 0-5.600 0z" /></svg>{sellHint}</p>{/if}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 			<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
 		</Fold>
@@ -376,6 +383,18 @@
 		font-size: 0.8125rem;
 		font-weight: normal;
 		color: var(--quiet);
+	}
+	.hint {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		margin: 0.25rem 0;
+	}
+	.hint svg {
+		flex: none;
+		width: 1.1rem;
+		height: 1.1rem;
+		fill: currentcolor;
 	}
 	.also {
 		margin-inline-start: 0.5rem;
