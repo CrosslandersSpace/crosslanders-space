@@ -127,6 +127,21 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.close();
 	});
 
+	it.each([390, 360])('says for every language how high its mark is on a phone, %i wide', { timeout: PATIENCE }, async (width) => {
+		const tab = await visit('/en');
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 760, deviceScaleFactor: 1, mobile: true });
+		const wrong: unknown[] = [];
+		for (const locale of Object.keys(TEST_WORDS)) {
+			await visit(`/${locale}/rights`, tab);
+			await tab.until(MARK);
+			// What the script measures is put away: this is about what the style sheet says.
+			const [said, is] = await tab.run<[number, number]>(`((root) => { root.style.removeProperty('--above'); const probe = document.createElement('div'); probe.style.height = 'var(--above)'; document.body.append(probe); return [probe.offsetHeight, document.querySelector('.test-mark').offsetHeight]; })(document.documentElement)`);
+			if (said !== is) wrong.push([locale, said, is]);
+		}
+		expect(wrong).toEqual([]);
+		await tab.close();
+	});
+
 	it('takes a new version with its own data, throws the old one away, and goes back the same way', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);
