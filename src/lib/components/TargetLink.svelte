@@ -16,7 +16,7 @@
 	<span class="unknown">{page.m.gap[shown.state]}</span>
 {:else if shown.href}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-	<a href={shown.href} aria-current={current ? 'true' : undefined} title={narrow ? shown.word.text : undefined}>{#if narrow && breaksOf(shown.word.text).length > 1}<span lang={languageOf(shown.word, page.locale)}>{#each breaksOf(shown.word.text) as piece, i (i)}{#if i > 0}<wbr />{/if}{piece}{/each}</span>{:else}<WordText word={shown.word} {page} />{/if}</a>
+	<a href={shown.href} aria-current={current ? 'true' : undefined} title={narrow ? shown.word.text : undefined}>{#if narrow && breaksOf(shown.word.text).length > 1}<span lang={languageOf(shown.word, page.locale)}>{#each breaksOf(shown.word.text) as piece, i (i)}{#if i > 0}<wbr />{/if}{piece}{/each}</span>{:else}<WordText word={shown.word} {narrow} {page} />{/if}</a>
 {:else}
 	<WordText word={shown.word} {page} />
 {/if}{#if shown.known}<ShownIn languages={[shown.word.fallback]} {page} />{/if}

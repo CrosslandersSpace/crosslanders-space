@@ -3,6 +3,7 @@
 	import { said } from '../languages/plaza.ts';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
+	import { inLanguage } from '../languages/mark.ts';
 	import { viewById } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { ALL_QUESTS, questQuery } from '../quest-address.ts';
@@ -98,7 +99,7 @@
 					...(c.sample ? [own.sample] : []),
 					own.worldNote,
 					...(steps.length > 0 ? [own.howFarNote] : []),
-					`${own.translation[article.translation](LOCALE_NAMES[article.lang])} · ${own.revision(article.revision)}`
+					`${own.translation[article.translation](inLanguage(LOCALE_NAMES[article.lang], article.lang))} · ${own.revision(article.revision)}`
 				]
 			};
 		}

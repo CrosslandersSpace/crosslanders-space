@@ -2,6 +2,7 @@
 	import type { Locale } from '../contracts/locales.ts';
 	import { said } from '../languages/plaza.ts';
 	import { LOCALE_NAMES } from '../contracts/locales.ts';
+	import { inLanguage } from '../languages/mark.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { filterQuery, NO_FILTER } from '../filters.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -57,7 +58,7 @@
 			pieces: written.length > 0 ? written.flatMap(sayArticle) : say(said(TALK.start.asks!.find((a) => a.id === ask)!.answer, language), language),
 			links: linksOf(ask, page.locale, language, page.m),
 			...shared,
-			doubts: written.map((a) => `${own.translation[a.translation](LOCALE_NAMES[a.lang])} · ${own.revision(a.revision)}`)
+			doubts: written.map((a) => `${own.translation[a.translation](inLanguage(LOCALE_NAMES[a.lang], a.lang))} · ${own.revision(a.revision)}`)
 		};
 	});
 	const back = $derived({ href: step.back, words: step.back.endsWith('#island') ? page.m.talk.plaza : page.m.talk.back });

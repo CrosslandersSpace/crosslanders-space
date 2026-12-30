@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
 import { searchKey } from '../../src/lib/contracts/search-key.ts';
-import { softBreaks } from '../../src/lib/languages/breaks.ts';
+import { softBreaks, tileBreaks } from '../../src/lib/languages/breaks.ts';
 import { filled, placesOf } from '../../src/lib/languages/fill.ts';
 import { GAME_WORDS } from '../../src/lib/languages/game-words.ts';
 import { INTERFACE, OPEN } from '../../src/lib/languages/index.ts';
@@ -130,6 +130,12 @@ describe('a page with words that are still English', () => {
 		expect(page(`<header>${notice}</header><p>Alles</p><footer>${notice}<p>${en('Law')}</p></footer>`)).toBe('<header></header><p>Alles</p><footer><p lang="en">Law</p></footer>');
 		expect(page(`<header>${notice}</header><p>${en('Some')}</p>`)).toBe(`<header>${notice}</header><p lang="en">Some</p>`);
 	});
+	it('has the notice for what is in sight, and not for what is folded, hidden or the title of the window', () => {
+		const has = (html: string) => page(`<p data-partly>!</p>${html}`).includes('data-partly');
+		const word = `<p>${en('Some')}</p>`;
+		for (const html of [`<title>${en('Some')}</title>`, `<div hidden>${word}</div>`, `<details><summary>Mehr</summary><div>${word}</div></details>`, `<template>${word}</template>`]) expect(has(html), html).toBe(false);
+		for (const html of [word, `<details><summary>${en('More')}</summary>x</details>`, `<details class="a" open><summary>Mehr</summary>${word}</details>`, `<details><summary>x</summary>y</details>${word}`, `<p title="not hidden ">${en('Some')}</p>`]) expect(has(html), html).toBe(true);
+	});
 	it('says the language of a name of the game that is put together with our words, and has no notice for it', () => {
 		const notice = '<p data-partly>Einiges ist Englisch.</p>';
 		expect(page(`${notice}<h1>Lied: ${inLanguage('Lamp', 'en')}</h1><p title="${inLanguage('灯', 'ja')} 2">${inLanguage('灯', 'ja')}</p>`)).toBe('<h1>Lied: <span lang="en">Lamp</span></h1><p title="灯 2" lang="ja">灯</p>');
@@ -156,5 +162,14 @@ describe('a very long German name', () => {
 		expect(softBreaks('Allzweckjacke', 'de', 12)).toBe('Allzweck\u00adjacke');
 		// Short enough for a line of a phone.
 		expect(softBreaks('Leitungsrohr', 'de')).toBe('Leitungsrohr');
+	});
+	it('can break with a hyphen on a small tile in every word that is longer than a line', () => {
+		const shown = (name: string, language = 'de') => tileBreaks(name, language).replaceAll('\u00ad', '|');
+		expect(shown('Gartenversteck')).toBe('Garten|versteck');
+		expect(shown('Eingelassene Tür')).toBe('Eingelassene Tür');
+		expect(shown('Hineingelassene Tür')).toBe('Hineinge|lassene Tür');
+		expect(shown('Extraordinario farol', 'es')).toBe('Extraor|dinario farol');
+		expect(shown('ペーパーバスケット', 'ja')).toBe('ペーパーバスケット');
+		expect(searchKey(tileBreaks('Hineingelassene Tür', 'de'))).toBe(searchKey('Hineingelassene Tür'));
 	});
 });
