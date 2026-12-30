@@ -5,15 +5,17 @@ import { cp, mkdir, readFile, readdir, rm, writeFile, stat } from 'node:fs/promi
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'vite';
+import type { AssetIndex } from '../../src/lib/contracts/assets.ts';
 import { problemsOf, publishedOf, type Article } from '../../src/lib/contracts/articles.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
 import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
 import { CONTACT } from '../../src/lib/messages-rights.ts';
+import { isLater } from '../../src/lib/test-site/names.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
 import { withoutCovered } from '../assets/fewer.ts';
-import { readAssets } from '../assets/read.ts';
+import { readAssets, type Release } from '../assets/read.ts';
 import { internalWords, leaksIn } from './leaks.ts';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -158,6 +160,17 @@ type Wanted = {
 	built?: boolean;
 	say?: (words: string) => void;
 };
+/** The name of a file is its digest. A part of it is enough to tell some ten thousand apart, and a list of them is a quarter as long. */
+const SHORT = 16;
+export function withShortNames<R extends Pick<Release, 'index' | 'files'>>(release: R): R {
+	const digest = /[0-9a-f]{64}/;
+	const all = new Set(release.files.flatMap(({ to }) => digest.exec(to)?.[0] ?? []));
+	const short = (name: string) => name.slice(0, SHORT);
+	if (new Set([...all].map(short)).size < all.size) throw new Refused('two files would have the same short name');
+	const index = JSON.parse(JSON.stringify(release.index).replace(/"([0-9a-f]{64})"/g, (text, name: string) => (all.has(name) ? `"${short(name)}"` : text))) as AssetIndex;
+	return { ...release, index, files: release.files.map(({ from, to }) => ({ from, to: to.replace(digest, short) })) };
+}
+
 export async function buildSite({ directory, articles: file, assets: made, out = OUT, built = false, say = () => {} }: Wanted) {
 	const { projection, texts, report } = await importPackage(directory);
 	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
@@ -168,7 +181,7 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
 	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
-	const assets = made === undefined ? null : withoutCovered(await readAssets(made, projection));
+	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection)));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
 	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
 	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release; ${assets.saved} large pictures left out, because a model stands over them`);
@@ -208,7 +221,7 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const isLarge = new Map(await Promise.all(own.sort().map(async (path) => [path, (await stat(join(out, 'files', path))).size > LARGE] as const)));
 	const version = { data, parts: folder, files: own.filter((path) => !isLarge.get(path)), large: own.filter((path) => isLarge.get(path)) };
 	const start = join(out, 'files/index.html');
-	await writeFile(start, (await readFile(start, 'utf8')).replace(NOTHING_AHEAD, JSON.stringify({ data, files: version.files })));
+	await writeFile(start, (await readFile(start, 'utf8')).replace(NOTHING_AHEAD, JSON.stringify({ data: Object.fromEntries(Object.entries(data).filter(([name]) => !isLater(name))), files: version.files })));
 	const worker = (id: string) =>
 		script(out, 'src/test-site/worker.ts', 'sw.js', {
 			define: { __VERSION__: JSON.stringify({ id, ...version }) },

@@ -29,8 +29,11 @@ export default defineConfig(({ mode }) => ({
 					}
 				]
 			}
-		: // The public test site has no database: its server runs in the browser of the reader.
-			{ alias: mode === 'test-site' ? [{ find: 'pg', replacement: fileURLToPath(new URL('src/test-site/nothing.ts', import.meta.url)) }] : [] },
+		: // The public test site has no database and no invented sample: its server runs in the browser of the reader.
+			{ alias: mode === 'test-site' ? [
+							{ find: 'pg', replacement: fileURLToPath(new URL('src/test-site/nothing.ts', import.meta.url)) },
+							{ find: /^\.{1,2}\/(?:.*\/)?(?:sample|postgres|connect)\.ts$/, replacement: fileURLToPath(new URL('src/test-site/no-server.ts', import.meta.url)) }
+						] : [] },
 	test: {
 		include: ['tests/**/*.test.ts'],
 		environment: 'node',

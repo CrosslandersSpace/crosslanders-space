@@ -79,6 +79,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 /** With the form that it shows, as at a model. */
 export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
+/** What a page needs of it. */
+export type ShownPicture = Omit<PictureLine, 'bytes'>;
 /** The notes of a song. The player makes the sound of them in the browser. */
 export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
 /** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
@@ -260,7 +262,7 @@ export function problemOfLine(line: unknown): string | null {
 export type AssetIndex = {
 	models: Record<string, ModelLine[]>;
 	sounds: Record<string, SoundLine[]>;
-	pictures: Record<string, PictureLine[]>;
+	pictures: Record<string, ShownPicture[]>;
 	scores: Record<string, ScoreLine>;
 	/** In the order of the makers. */
 	instruments: InstrumentLine[];
