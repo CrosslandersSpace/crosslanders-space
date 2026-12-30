@@ -145,7 +145,7 @@
 	}
 	const looks = $derived(classes.map(({ kind, labels }) => ({ kind, labels: labels.filter(isNamed) })).filter((c) => c.labels.length > 0));
 	const isWorn = $derived(!!item.kind && WORN.includes(item.kind));
-	const hasPlace = $derived(isWorn || !!goes?.set || !!item.needs || !!item.said || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
+	const hasPlace = $derived(isWorn || !!goes?.set || !!item.needs || !!item.said || !!item.plant || !!item.likedBy || placed.length > 0 || (!!item.kind && PLACED.includes(item.kind)));
 	/** About a part that the game files say nothing of, so that the page does not have it. */
 	const seenElsewhere = $derived((item.seenInGame ?? []).filter((f) => isOfSystem(f.what) && !seenAt(f.what, item.systems)));
 
@@ -163,7 +163,7 @@
 	});
 	/** Then it is said once among the details. */
 	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
-	const sameOf = (target: Target, count: number) => [nameOf(target), m.sameEntries(count)].filter(Boolean).join(' ');
+	const sameOf = (target: Target, count: number) => [target.state === 'resolved' ? page.spokenOf(target.ref) : null, m.sameEntries(count)].filter(Boolean).join(' ');
 	const amount = (quantity: Quantity, words: (amount: string) => string) => (quantity.state === 'given' ? words(quantityText(quantity, m)) : '');
 	/** How the list of the group can be asked for this item: as something named, or as what meets a condition. */
 	const listWith = ({ kind, rows }: ItemPage['uses'][number]): keyof typeof m.item.find | null => {

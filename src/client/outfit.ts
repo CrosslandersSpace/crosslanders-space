@@ -1,14 +1,13 @@
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import type { NameIndex } from '../lib/contracts/names.ts';
 import * as model from '../lib/boards/model.ts';
-import { boardMessagesOf } from '../lib/messages-boards.ts';
-import { messagesOf } from '../lib/messages-records.ts';
 import { wear } from '../lib/models/outfit.ts';
 import { readLook, type Look, type Wardrobe } from '../lib/models/scene.ts';
 import { thingsOf, type Things } from '../lib/records/overview.ts';
 import { newKey } from './boards.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, say, shownIn } from './page.ts';
+import { said } from './said.ts';
 import type { Studio } from './studio.ts';
 import { tell } from './told.ts';
 import { openViewer } from './viewer.ts';
@@ -21,8 +20,8 @@ const HASH = '#look=';
  * no browser sends. `studio` null: this browser keeps no boards.
  */
 export function connectOutfit(place: HTMLElement, studio: Studio | null) {
-	const m = boardMessagesOf(document).outfit;
-	const r = messagesOf(document);
+	const m = said().boards.outfit;
+	const r = said().records;
 	const open = find<HTMLButtonElement>(place, 'open');
 	const keep = find<HTMLButtonElement>(place, 'keep');
 	const stage = find(place, 'stage');

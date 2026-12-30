@@ -1,3 +1,5 @@
+import { filled } from './languages/fill.ts';
+import { INTERFACE } from './languages/index.ts';
 import { talkEn, talkJa } from './messages-talk.ts';
 import { filterEn, filterJa } from './messages-filter.ts';
 import type { Locale } from './contracts/locales.ts';
@@ -11,6 +13,7 @@ import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { needsEn, needsJa } from './messages-needs.ts';
+import { plantsEn, plantsJa } from './messages-plants.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
@@ -33,7 +36,7 @@ import { systemsEn, systemsJa } from './messages-systems.ts';
 
 const en = {
 	/** The language of these words, as in `lang`. */
-	tag: 'en',
+	tag: 'en' as Locale,
 	site: "Crosslanders' Space",
 	unofficial: 'Unofficial fan project. Internal development shell.',
 	language: 'Language',
@@ -48,7 +51,8 @@ const en = {
 		others: 'Other questions'
 	},
 	skip: 'Skip to the content',
-	notTranslated: 'The interface is not translated into this language yet and is shown in English.',
+	/** Only on a page where that is so. */
+	notTranslated: 'Some words here are still in English.',
 	axes: { guide: 'Guide', items: 'Item catalog', gallery: 'Photos', community: 'Community' },
 	notConnected: 'This page exists, but no content is connected to it yet.',
 	sampleData: 'Invented sample data. It says nothing about the game.',
@@ -94,6 +98,7 @@ const en = {
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	needs: needsEn,
+	plants: plantsEn,
 	listed: listedEn,
 	openings: openingsEn,
 	talk: talkEn,
@@ -436,7 +441,7 @@ const en = {
 		lastUpdated: 'Last updated',
 		gameVersion: 'Supported game version',
 		updates: 'Update history',
-		about: 'About',
+		about: 'About this site',
 		brief: 'Unofficial fan site',
 		unknown: capital(statesEn.unknown),
 		rights: ['Not affiliated with Spry Fox.', 'All rights belong to their owners.'],
@@ -466,7 +471,7 @@ const ja: Messages = {
 		others: 'ほかの質問'
 	},
 	skip: '本文へ移動',
-	notTranslated: 'この言語の画面表示はまだありません。英語で表示しています。',
+	notTranslated: 'ここには、まだ英語のままの言葉があります。',
 	axes: { guide: 'ガイド', items: 'アイテム図鑑', gallery: 'みんなの写真', community: 'コミュニティ' },
 	notConnected: 'このページには、まだ内容が接続されていません。',
 	sampleData: '架空のサンプルデータです。実際のゲームの内容ではありません。',
@@ -508,6 +513,7 @@ const ja: Messages = {
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	needs: needsJa,
+	plants: plantsJa,
 	listed: listedJa,
 	openings: openingsJa,
 	talk: talkJa,
@@ -835,13 +841,11 @@ const ja: Messages = {
 
 export const MESSAGES = { en, ja };
 
-/** A language without its own interface text uses English and says so. */
-export function messagesFor(locale: Locale): {
-	messages: Messages;
-	language: 'en' | 'ja';
-	fallback: boolean;
-} {
-	const own = locale === 'ja' || locale === 'en';
-	const language = own ? locale : 'en';
-	return { messages: MESSAGES[language], language, fallback: !own };
+const made = new Map<Locale, Messages>();
+/** Each word in the language of the reader, or in English and marked: `inTheirLanguage` says on the page which ones. */
+export function messagesFor(locale: Locale): { messages: Messages; language: Locale } {
+	if (locale === 'ja' || locale === 'en') return { messages: MESSAGES[locale], language: locale };
+	const messages = made.get(locale) ?? { ...filled(MESSAGES.en, INTERFACE[locale]), tag: locale, site: en.site };
+	made.set(locale, messages);
+	return { messages, language: locale };
 }

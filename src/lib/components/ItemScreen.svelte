@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { said } from '../languages/plaza.ts';
 	import type { Snippet } from 'svelte';
 	import screen from '../../client/screen.ts?worker&url';
 	import { viewById } from '../contracts/views.ts';
@@ -24,6 +25,7 @@
 	import GamePane from './GamePane.svelte';
 	import GameScreen from './GameScreen.svelte';
 	import ItemNeeds from './ItemNeeds.svelte';
+	import PlantLikes from './PlantLikes.svelte';
 	import ItemPrice from './ItemPrice.svelte';
 	import ItemLook from './ItemLook.svelte';
 	import ItemSearch from './ItemSearch.svelte';
@@ -110,14 +112,14 @@
 	const away = $derived(from && from.path !== items ? from : null);
 	const back = $derived(
 		!item ? (compared ? { href: listHref, words: s.toList } : null)
-		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
+		: away ? { href: backHref(away, page.locale), words: m.filter.back(away.view ? said(away.view.title, page.locale) : m.search.site) }
 		: { href: listHref, words: s.toList }
 	);
 	const facts = $derived(item && itemFacts(item, itemPage));
 	const price = $derived(item && facts && priceIn(firstFacts(facts, item.kind, m), m));
 	const word = $derived(item && itemPage.wordOf(item));
 	const hasGap = $derived(!!item && (word?.gap === true || hasGaps(itemPage, textsShown(item, false, itemPage))));
-	const place = $derived(list.kind === 'songs' ? m.songs.list : viewById('I01V').title[page.locale === 'ja' ? 'ja' : 'en']);
+	const place = $derived(list.kind === 'songs' ? m.songs.list : said(viewById('I01V').title, page.locale));
 	const first = $derived(list.kind === 'songs' ? byName(list.songs.filter((s) => s.found), listPage)[0]?.ref : list.results[0]?.ref);
 </script>
 
@@ -159,7 +161,7 @@
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if hasGap}<Aside words={m.systems.template} />{/if}
 			<ItemTabs {item} {facts} {here} {keep} {dialogues} {goes} page={itemPage}>
-				{#snippet needs(side)}<ItemNeeds {item} {side} {small} page={itemPage} />{/snippet}
+				{#snippet needs(side)}{#if side === 'own'}<PlantLikes {item} choices={list.kind === 'songs' ? [] : list.categories} {small} page={itemPage} />{/if}<ItemNeeds {item} {side} {small} page={itemPage} />{/snippet}
 				{#snippet boards()}<BoardPanel id={item.id} {page} />{/snippet}
 			</ItemTabs>
 		</GamePane>

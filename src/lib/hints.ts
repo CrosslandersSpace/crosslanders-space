@@ -1,3 +1,4 @@
+import { inLanguage } from './languages/mark.ts';
 import { languagesFor, LOCALE_NAMES, type Locale } from './contracts/locales.ts';
 import type { EntityRef, HintArg, LabelGap, Objective, TemplateRow } from './contracts/web.ts';
 
@@ -10,6 +11,8 @@ import type { EntityRef, HintArg, LabelGap, Objective, TemplateRow } from './con
 export type Word = { text: string; fallback: Locale | null; name?: string; ours?: boolean; nameless?: boolean; gap?: boolean };
 /** The language of a word, for `lang`. Words of the interface need none: it is the one around them. */
 export const languageOf = (word: Word, locale: Locale) => (word.ours ? undefined : (word.fallback ?? locale));
+/** A word that is put together with words of the interface, in one text. */
+export const spoken = ({ text, fallback, name, ours }: Word) => (ours || !fallback ? text : name ? text.replace(name, () => inLanguage(name, fallback)) : inLanguage(text, fallback));
 /** For a choice in a form, which can have no element inside. */
 export const optionText = ({ text, fallback }: Word) => (fallback ? `${text} [${LOCALE_NAMES[fallback]}]` : text);
 

@@ -47,6 +47,7 @@ import { listedDatasets, LISTED_SCHEMA } from './listed-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
 import { itemLinks, recipeStations } from './item-links-source.ts';
 import { itemNeeds } from './item-needs-source.ts';
+import { plantLikes } from './plant-likes-source.ts';
 import { levelFeature, openedBy, questUnlocks } from './openings-source.ts';
 import { playable } from './songs-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
@@ -117,7 +118,6 @@ const items = object({
 	config_names: list(key),
 	catalog: optional(nullable(key)),
 	category: optional(nullable(key)),
-	labels: ignored,
 	preview: ignored,
 	series_en: ignored,
 	series_ja: ignored,
@@ -177,6 +177,7 @@ const items = object({
 	...itemSystems,
 	...itemLinks,
 	...itemNeeds,
+	...plantLikes,
 	inferred_from_game: inferredFromGame,
 	...openedBy,
 	...playable,

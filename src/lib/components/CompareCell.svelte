@@ -36,7 +36,14 @@
 	.way :global(.giver small) {
 		display: none;
 	}
+	/* Where a column is narrow the height has a line of its own. */
 	.room {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0 0.3em;
+	}
+	.room small {
 		white-space: nowrap;
 	}
 	small {
