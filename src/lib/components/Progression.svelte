@@ -23,7 +23,7 @@
 	import UnlockName from './UnlockName.svelte';
 	import WordText from './WordText.svelte';
 
-	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. `anchored`: links lead to its heading, if nothing around it takes them. */
+	/** `listed`: on a page for one kind, where only what has no known kind needs to say so. `note`: what its list has not said. `closed`: many levels wait to be opened. `said`: what its list has explained. `anchored`: links lead to its heading, if nothing around it takes them. `limits`: how much one can place stands here and not around it. */
 	let {
 		progression,
 		listed = false,
@@ -31,8 +31,9 @@
 		closed = false,
 		said = [],
 		anchored = true,
+		limits = true,
 		page
-	}: { progression: WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] }; listed?: boolean; note?: string | null; closed?: boolean; said?: Sureness[]; anchored?: boolean; page: PageContext } = $props();
+	}: { progression: WebProgression & { aims?: Target[]; festivalQuests?: FestivalQuest[] }; listed?: boolean; note?: string | null; closed?: boolean; said?: Sureness[]; anchored?: boolean; limits?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const word = $derived(page.nameOf(progression) === null ? null : page.wordOf(progression));
 	const OPEN_LIMIT = 5;
@@ -92,7 +93,7 @@
 {#if noSum}<Aside words={m.pointsNoSum} />{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<Aside words={m.questMap.levelNote} />{/if}
 <!-- What one asks first: it would stand below all levels. -->
-{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
+{#if limits && progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
 {#if together}
 	<p class="part">{m.everyLevel}</p>
