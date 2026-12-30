@@ -3,7 +3,7 @@ import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { VIEWS } from '../../src/lib/contracts/views.ts';
-import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import type { WebEntity, WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
 import { connectTo } from '../../src/lib/server/connect.ts';
 import { readHealth } from '../../src/lib/server/health.ts';
 import { createStoreReader } from '../../src/lib/server/read-model/reader.ts';
@@ -21,7 +21,11 @@ beforeAll(async () => {
 	/** One item more, so that three can stand beside each other. */
 	const third = { ...sample.entities.find((e) => e.type === 'item' && e.id === '2')!, id: THIRD };
 	const named = sample.texts.flatMap((t) => (t.ref.type === 'item' && t.ref.id === '2' && t.part === null ? [{ ...t, ref: { ...t.ref, id: THIRD } }] : []));
-	const projection: WebProjection = { ...sample, release: { gameVersion: '1.0' }, entities: [...sample.entities, third], texts: [...sample.texts, ...named] };
+	const thing = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+	// The first item is a plant that likes the second one.
+	const plant: Partial<WebItem> = { plant: { highest: 3, likes: [{ tags: [{ role: 'all', state: 'resolved', label: 1 }], examples: [thing('2')] }] } };
+	const entities = sample.entities.map((e): WebEntity => (e.type !== 'item' ? e : e.id === '1' ? { ...e, ...plant } : e));
+	const projection: WebProjection = { ...sample, release: { gameVersion: '1.0' }, entities: [...entities, third], texts: [...sample.texts, ...named] };
 	const projectedRecords: Record<string, number> = {};
 	for (const { type } of [...projection.entities, ...projection.shops]) projectedRecords[type] = (projectedRecords[type] ?? 0) + 1;
 	const sha256 = '1'.padStart(64, '0');
@@ -55,6 +59,8 @@ const ADDRESSES = [
 	'/en/found?q=a&method=craft',
 	'/en/found?category=rarity%3Asample-grade',
 	'/en/names',
+	// The first item, quest and person, and the item that has the most beside it.
+	'/en/items/2',
 	...(['item', 'quest', 'character'] as const).map(page),
 	...VIEWS.filter((v) => v.entityId !== 'required').map((v) => `/en/${v.path}`)
 ];

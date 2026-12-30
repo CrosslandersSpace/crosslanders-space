@@ -34,6 +34,7 @@ import { kindOfItem } from './item-kind.ts';
 import { projectGuidance } from './guidance.ts';
 import { projectListed } from './listed.ts';
 import { itemLinksReader } from './item-links.ts';
+import { plantLikesReader } from './plant-likes.ts';
 import { itemNeedsReader, numbersOfText, toldAt, withoutNumbers, type Told } from './item-needs.ts';
 import { openingsReader } from './openings.ts';
 import { songsReader } from './songs.ts';
@@ -546,6 +547,7 @@ export function project(
 	};
 	const links = itemLinksReader(resolver);
 	const needsOf = itemNeedsReader(resolver);
+	const liked = plantLikesReader(source.items, resolver, (id) => available.has(`items|${id}|name`));
 	const saidAt = (item: Source['items'][number]) => {
 		const said = toldAt(item.inspect_numbers).map(({ word }) => wordRef(word));
 		return said.length > 0 ? { said } : {};
@@ -609,6 +611,7 @@ export function project(
 			maxStack: quantity(item.max_stack),
 			classification: [
 				...byRank(item.classification),
+				...liked.uses(item).map((tag) => ({ kind: 'decor_utility' as const, tag, name_key: tag })),
 				...(item.shown_terms ?? []).map((tag) => ({ kind: 'shown_term' as const, tag, name_key: tag })),
 				// The word of a series that the item is in by nothing else.
 				...(item.series_term == null ? [] : [{ kind: 'series' as const, tag: item.series_term, name_key: item.series_term }]),
@@ -677,6 +680,7 @@ export function project(
 			...links.item(item.id, item, knownOfLinks),
 			...needsOf(item),
 			...saidAt(item),
+			...liked.of(item),
 			...seen.inferred(item.inferred_from_game, 'items[]'),
 			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
 			...later('song', knowsSongs.song, item.song, songs.song),
