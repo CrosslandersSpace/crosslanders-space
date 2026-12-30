@@ -62,6 +62,11 @@ export const START = { turn: 30, lift: 18, near: 1 };
 export const START_BELOW = { ...START, lift: -18 };
 /** A person: from the height of the eyes, with a bit of room above and below. */
 export const START_PERSON = { turn: 20, lift: 4, near: 0.94 };
+/** What a mirror behind a person shows: the back of who is seen from the front, and the front of who is seen from behind. */
+export const otherSide = (look: Look): Look => {
+	const front = Math.cos(((look.turn - START_PERSON.turn) * Math.PI) / 180) >= 0;
+	return { ...look, ...START_PERSON, turn: START_PERSON.turn + (front ? 180 : 0) };
+};
 export const LIFT = { least: -20, most: 85 };
 export const NEAR = { least: 0.5, most: 6 };
 const between = (n: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, n));

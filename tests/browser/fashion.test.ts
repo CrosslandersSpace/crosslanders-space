@@ -147,6 +147,37 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(plain.dark).toBeLessThan(plain.day / 2);
 	});
 
+	it('has the other side in the mirror, which costs nothing while one turns, and turns there with the mouse', { timeout: PATIENCE }, async () => {
+		/** How often something is copied into the mirror. */
+		const COUNT = `(() => { const real = CanvasRenderingContext2D.prototype.drawImage; window.copied = 0; CanvasRenderingContext2D.prototype.drawImage = function (...all) { if (this.canvas.closest?.('[data-part=mirror]')) window.copied++; return real.apply(this, all); }; })()`;
+		const tab = await visit({ hash: '#look=2.0~20,4,0.94~stand', scripts: [COUNT] });
+		const canvas = `${PLACE}.querySelector('canvas')`;
+		const [mirror, copied] = [part('mirror'), () => tab.run<number>('copied')];
+		const still = () => tab.until(`'still' in ${canvas}.dataset`);
+		const turn = () => tab.run<number>(`Number(${PLACE}.dataset.look.split('~')[1].split(',')[0])`);
+		await still();
+		const box = await tab.run<{ x: number; y: number; width: number; height: number }>(`${mirror}.getBoundingClientRect().toJSON()`);
+		expect(await tab.run(`getComputedStyle(${mirror}).visibility`)).toBe('visible');
+		// Somebody stands in it, with room around.
+		const [middle, corner] = await tab.run<[number, number]>(`((c) => { const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); const at = (x, y) => data[(Math.floor(y) * c.width + Math.floor(x)) * 4 + 3]; return [at(c.width / 2, c.height / 2), at(2, 2)]; })(${mirror}.querySelector('canvas'))`);
+		expect(middle).toBeGreaterThan(200);
+		expect(corner).toBe(0);
+		const first = await copied();
+		for (let i = 0; i < 4; i++) {
+			await press(tab, `${PLACE}.querySelector('[data-step=left]')`);
+			await still();
+		}
+		expect([await turn(), await copied()]).toEqual([320, first]);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x: box.x + box.width / 2, y: box.y + box.height / 2, button: 'left', clickCount: 1 });
+		await tab.until(`copied === ${first + 1}`);
+		expect(await turn()).toBe(200);
+		await still();
+		// Other clothes are in it too.
+		await press(tab, thing('1'));
+		await wearing(tab, '1');
+		await tab.until(`copied === ${first + 2}`);
+	});
+
 	it('goes on without WebGL, with the same choices', { timeout: PATIENCE }, async () => {
 		const tab = await visit({ scripts: [NO_WEBGL] });
 		await tab.until(`${part('status')}.textContent !== ${JSON.stringify(f.loading)} && ${part('stage')}.hidden`);

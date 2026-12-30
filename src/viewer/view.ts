@@ -1,4 +1,4 @@
-import { START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
+import { otherSide, START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { TOO_LONG } from '../client/bring.ts';
 import { tell } from '../client/told.ts';
@@ -75,6 +75,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		leave = null;
 		const canvas = place.querySelector('canvas')!;
 		for (const name of ['shown', 'still', 'dark']) delete canvas.dataset[name];
+		delete reflection?.dataset.drawn;
 		if (canvas !== only?.canvas) return;
 		canvas.replaceWith(canvas.cloneNode());
 		putAway();
@@ -96,6 +97,8 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const sameButton = place.querySelector<HTMLElement>('[data-part="same"]');
 	const darkButton = place.querySelector<HTMLElement>('[data-part="dark"]');
 	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
+	const mirror = place.querySelector<HTMLElement>('[data-part="mirror"]');
+	const reflection = mirror?.querySelector('canvas');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
 		({ canvas, stage } = stageIn(place));
@@ -151,6 +154,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		};
 		arrange();
 		enter();
+		stage.mirror(reflection ?? null);
 		// Without its size nothing can be drawn.
 		part('stage').hidden = false;
 		place.querySelector('[data-part="views"]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
@@ -176,6 +180,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		};
 		const step = (name: string) => turnTo(name === 'reset' ? { ...look, ...start } : turned(look, STEP[name]!));
 		for (const control of place.querySelectorAll<HTMLElement>('[data-step]')) control.addEventListener('click', () => step(control.dataset.step!), { signal });
+		mirror?.addEventListener('click', () => turnTo({ ...look, turn: otherSide(look).turn }), { signal });
 		canvas.addEventListener(
 			'keydown',
 			(event) => {

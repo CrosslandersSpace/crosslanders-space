@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
-import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { LIFT, NEAR, otherSide, readLook, START, START_BELOW, START_PERSON, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
 import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
@@ -459,5 +459,17 @@ describe('the light of the 3D view', () => {
 		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);
 		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.05);
 		expect(all.at(-1)).toBeLessThan(1);
+	});
+});
+
+describe('the mirror', () => {
+	const at = (turn: number, more = {}) => otherSide({ things: [], ...START_PERSON, turn, ...more });
+	it('has the back while one sees the front, and the front while one sees the back', () => {
+		for (const turn of [0, 20, 109, 291, 359]) expect(at(turn).turn, String(turn)).toBe(START_PERSON.turn + 180);
+		for (const turn of [111, 180, 200, 289]) expect(at(turn).turn, String(turn)).toBe(START_PERSON.turn);
+	});
+	it('always has the whole figure, with the same clothes and pose', () => {
+		const person = { pose: 'walk', skin: null };
+		expect(at(20, { near: 5, lift: 80, person })).toEqual({ things: [], ...START_PERSON, turn: 200, person });
 	});
 });
