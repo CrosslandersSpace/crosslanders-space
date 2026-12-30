@@ -21,7 +21,6 @@
 			.map((l) => ({ level: l.level, word: textOf('title', l.level) ?? textOf('name', l.level), points: l.points.state === 'given' ? l.points.value : null }))
 			.filter((l) => l.word || l.points !== null)
 	);
-	const most = $derived(Math.max(1, ...levels.map((l) => l.points ?? 0)));
 	/** Each text once, with the charges at which any list has it. */
 	const states = $derived(
 		(progression.beaconStates?.value ?? []).map(({ title, body, shownIn }) => {
@@ -42,7 +41,7 @@
 					<tr>
 						<th scope="row">{level}</th>
 						<td>{#if word}<GameText {word} {page} />{/if}</td>
-						<td>{#if points !== null}<svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width={(points / most) * 100} height="10" /></svg> <Digits text={String(points)} {page} />{/if}</td>
+						<td>{#if points !== null}<Digits text={String(points)} {page} />{/if}</td>
 					</tr>
 				{/each}
 			</tbody>
@@ -70,6 +69,9 @@
 <Fold title={p.allStates}><Progression {progression} listed limits={false} anchored={false} {page} /></Fold>
 
 <style>
+	.beacon > div {
+		container-type: inline-size;
+	}
 	@media (min-width: 60rem) {
 		.beacon {
 			display: grid;
@@ -96,16 +98,11 @@
 		overflow-wrap: break-word;
 		font-size: 0.8125rem;
 	}
-	.bar {
-		display: inline-block;
-		width: 60%;
-		height: 0.7em;
-		border-radius: 0.35em;
-	}
-	/* The map of the quests has boxes with an edge, and its rule holds for every drawing. */
-	.bar rect {
-		fill: var(--go);
-		stroke: none;
+	/* With very large letters even one word is too wide. */
+	@container (max-width: 14em) {
+		thead th {
+			overflow-wrap: anywhere;
+		}
 	}
 	ul {
 		display: grid;
