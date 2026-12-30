@@ -150,6 +150,8 @@ const en = {
 		order: 'Order',
 		/** Of the usual order, while no name, shop or colour is asked for. */
 		picturedFirst: 'With a picture first, by kind',
+		/** Of one kind, of a set, or of what takes a dye. */
+		byPart: 'By type, with a picture first',
 		orders: { usual: 'Best match, or by number', name: 'By name', price: 'Cheapest first', 'price-down': 'Most expensive first', rarity: 'Rarest first', colour: 'By color' },
 		shop: 'Sold by',
 		colour: 'Color',
@@ -560,6 +562,7 @@ const ja: Messages = {
 		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
 		order: '並び順',
 		picturedFirst: '画像のあるものから種類順',
+		byPart: '種類ごと、画像のあるものから',
 		orders: { usual: '一致度順(名称の指定がなければ番号順)', name: '名称順', price: '安い順', 'price-down': '高い順', rarity: 'レア度の高い順', colour: '色順' },
 		shop: '売っている人',
 		colour: '色',

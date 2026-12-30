@@ -20,7 +20,7 @@ const choice: Slot = { kind: 'choice', options: 2, items: [to('item', 1), to('it
 type Offer = TileRow['buy'][number];
 const offer = (costs: Slot[] | null, seller?: number, more: Partial<Offer> = {}): Offer => ({ via: seller ? to('character', seller) : { state: 'not_given' }, quantity: { state: 'not_given' }, costs, ...more });
 const label = (n: number): LabelRef => ({ state: 'resolved', label: n });
-const row = (id: number, buy: Offer[], grades: number[] = []): TileRow => ({ id: String(id), dyed: false, classes: grades.map((n) => ({ kind: 'rarity', label: label(n) })), buy });
+const row = (id: number, buy: Offer[], grades: number[] = []): TileRow => ({ id: String(id), kind: null, dyed: false, dyeing: [], classes: grades.map((n) => ({ kind: 'rarity', label: label(n) })), buy });
 const made = (items: TileRow[]) =>
 	tilesOf({
 		items,

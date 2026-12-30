@@ -65,12 +65,13 @@ const onSide = (source: PageSource, side: Surface, locale: Locale) => async () =
 };
 
 /** With the conditions and orders that only the tiles know. */
-export type ResultQuery = Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'only' | 'order'> & Pick<Conditions, 'shop' | 'colour' | 'order'> & { colours?: DyeColours };
+export type ResultQuery = Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'order'> & Pick<Conditions, 'shop' | 'colour' | 'order'> & { colours?: DyeColours };
 async function findArranged(source: PageSource, { shop, colour, order, colours = new Map(), ...query }: ResultQuery, locale: Locale, offset: number, limit: number): Promise<Found> {
 	const byName = order === 'name' && { order };
 	if (!shop && !colour && (!order || byName)) return source.search.find({ ...query, ...byName, locale, offset, limit });
 	const tiles = tilesFrom(await source.tiles());
-	const inShop = (id: string) => !shop || (tiles.of.get(id)?.shops.includes(shop) ?? false);
+	const among = query.only && new Set(query.only);
+	const inShop = (id: string) => (!shop || (tiles.of.get(id)?.shops.includes(shop) ?? false)) && (!among || among.has(id));
 	const only = colour ? [...colours].flatMap(([id, shade]) => (familyOf(shade) === colour && inShop(id) ? id : [])) : shop && [...tiles.of.keys()].filter(inShop);
 	const asked = { ...query, ...(only && { only }), locale };
 	const shades = (a: string, b: string) => {
