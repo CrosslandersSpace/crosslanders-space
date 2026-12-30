@@ -28,6 +28,16 @@
 		padding-block: 0.35rem;
 		background: var(--paper);
 	}
+	/* They share the width, so they wait until all of them are there and what they open follows, but not long. */
+	nav:not(:has(+ section)) {
+		animation: waits 0.8s;
+	}
+	@keyframes waits {
+		from,
+		to {
+			visibility: hidden;
+		}
+	}
 	nav a {
 		flex: 1 1 2.75rem;
 		min-width: 2.75rem;

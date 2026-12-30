@@ -2,9 +2,6 @@
  * The screen of the items in a real browser: the list first, one card beside it, what is mentioned in a small card over it.
  * Presses are those of a real mouse. Runs only with TEST_BROWSER, because it needs the build and Chrome or Edge.
  */
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
@@ -13,6 +10,7 @@ import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 import { card, openModel } from '../fixtures/drawn.ts';
+import { inHalves } from '../fixtures/halves.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -123,28 +121,22 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await tab.close();
 	});
 	it.each([['/en/items', '<div class="later'], ['/en/items/2', `data-pane="list"`], ['/en/items/2', 'class="search compact'], ['/en/items?dye=1', 'id="found"'], ['/en/items?dye=1', 'class="search compact']])('%s: nothing moves when the page comes in two parts', { timeout: PATIENCE }, async (path, cut) => {
-		let halves = 0;
-		// The same site, which stops for a while in the middle of the page.
-		const slow = createServer(async (request, response) => {
-			const answer = await fetch(site.origin + request.url, { headers: { accept: request.headers.accept ?? '*/*' } });
-			const body = Buffer.from(await answer.arrayBuffer());
-			response.writeHead(answer.status, Object.fromEntries([...answer.headers].filter(([name]) => !/^(content-(length|encoding)|transfer-encoding|connection)$/.test(name))));
-			const found = request.url === path && request.headers.accept?.includes('text/html') ? body.indexOf(cut) : -1;
-			const at = body.lastIndexOf('<', found);
-			if (found < 0) return void response.end(body);
-			response.write(body.subarray(0, at));
-			await sleep(1500);
-			halves++;
-			response.end(body.subarray(at));
-		});
-		await new Promise<void>((ready) => slow.listen(0, '127.0.0.1', ready));
-		const tab = await visit(path, WIDE, true, '', `http://127.0.0.1:${(slow.address() as AddressInfo).port}`);
+		const slow = await inHalves(site.origin, path, cut);
+		const tab = await visit(path, WIDE, true, '', slow.origin);
 		await tab.until(`!!${q(FACTS)} && ${still}`);
-		expect(halves).toBeGreaterThan(0);
+		expect(slow.halves()).toBeGreaterThan(0);
 		expect(await tab.run<number>('moved')).toBeLessThan(0.01);
 		await tab.close();
-		slow.closeAllConnections();
-		await new Promise((done) => slow.close(done));
+		await slow.close();
+	});
+	it('the tabs of the card are as wide as they stay, on a phone too', { timeout: PATIENCE }, async () => {
+		const slow = await inHalves(site.origin, '/en/items/2', ' data-tab="', { last: true, pause: 300 });
+		const tab = await visit('/en/items/2', PHONE, true, `window.tabs = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => (tabs += e.sources.filter((s) => s.node?.parentElement?.closest('[data-tabs] > nav')).length))).observe({ type: 'layout-shift', buffered: true })`, slow.origin);
+		await tab.until(`${seen(`${FACTS} [role="tab"]`)} && ${still}`);
+		expect(slow.halves()).toBeGreaterThan(0);
+		expect(await tab.run('tabs')).toBe(0);
+		await tab.close();
+		await slow.close();
 	});
 	it('the page says before its first part whether it fills the window', { timeout: PATIENCE }, async () => {
 		const pages = ['items', 'items/2', 'search', 'songs', 'world', 'guide', 'questions', 'people', 'collection', 'outfits', 'rights', 'about', '', 'items/999999', 'nothing/here'];
