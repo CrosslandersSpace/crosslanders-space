@@ -211,6 +211,7 @@ export const ko = {
 		takers: '이것으로 염색할 수 있는 것',
 		seeAll: (n) => `${n}개 모두 보기`,
 		whereOpen: '어디서 얻는지는 아직 모릅니다.',
+		madeOpen: '직접 만듭니다. 만드는 법을 어떻게 배우는지는 아직 모릅니다.',
 		gathering: {
 			fish: '낚싯대로 잡기(예: 낚시터)',
 			catch: '종을 던져 잡기',

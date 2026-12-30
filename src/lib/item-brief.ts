@@ -4,6 +4,7 @@ import { countSame } from './display.ts';
 import { factTitle, holdersOf, type Fact, type FactKey, type ItemFactsPage, type Offer, type Piece } from './item-facts.ts';
 import { PLACED, WORN } from './messages-screen.ts';
 import type { Messages } from './messages.ts';
+import type { ItemPage } from './server/read-model/read.ts';
 
 /** Which facts of an item come first, on its page and on its card on the front page. */
 const startsWith = (...starts: string[]) => (f: Fact) => starts.some((s) => f.key.startsWith(s));
@@ -98,7 +99,8 @@ export function firstFacts({ first, second, gathering }: ItemFactsPage, kind: It
 	const placed = pick(['system-placement', 'system-footprint', 'system-dye']).filter((f) => f.key !== 'system-dye' || f.short.some((p) => p.kind === 'dyed'));
 	const isPlaced = placed.some((f) => f.key !== 'system-dye');
 	const uses = all.filter((f) => isUse(f) && f.key !== 'system-building' && f.short.some(isShown));
-	const last = isPlaced && (kind ? PLACED.includes(kind) : uses.length === 0) ? placed : uses.length > 0 ? uses.slice(0, 1) : placed.length > 0 ? placed : pick(['class-food', 'class-resource_family', 'class-clothing_part', 'class-series', 'class-tier']).slice(0, 1);
+	// What it belongs to is said by the tags below the name, and not here again.
+	const last = isPlaced && (kind ? PLACED.includes(kind) : uses.length === 0) ? placed : uses.length > 0 ? uses.slice(0, 1) : placed;
 	if (last.length === 0) return lines;
 	const marks = last.map(markOf);
 	return [
@@ -111,6 +113,12 @@ export function firstFacts({ first, second, gathering }: ItemFactsPage, kind: It
 
 /** What it costs: to buy it, and otherwise to make it. It has a place of its own at the foot of the card. */
 export const priceIn = (lines: FirstFact[], m: Messages): FirstFact | null => lines.find((l) => l.key === 'way-buy' && l.title !== m.item.recipe && l.pieces.length > 0) ?? lines.find((l) => l.key === 'way-craft' && l.pieces.length > 0) ?? null;
+
+/** What it takes to make it is known, and nothing that says where one learns that: no recipe, and nothing that opens it. A shop that sells it is a way without that. */
+export const isMadeOnly = ({ acquisition, openedBy, moreSources }: Pick<ItemPage, 'acquisition' | 'openedBy' | 'moreSources'>): boolean => {
+	const rows = acquisition.flatMap((g) => g.rows.filter(isKnown).map((row) => ({ kind: g.kind, row })));
+	return rows.length > 0 && rows.every(({ kind, row }) => kind === 'craft' && !row.gives && row.via.state !== 'resolved' && holdersOf(row).length === 0) && !openedBy?.length && !moreSources?.some((c) => c.value);
+};
 
 /** Whether the lines beside the name say all of an offer already. What fits a condition, and where the recipe is, stands only in the tab. */
 export const saidFirst = (lines: FirstFact[]) => {

@@ -212,6 +212,7 @@ export const es = {
 		takers: 'Qué se puede teñir con esto',
 		seeAll: (n) => `Ver los ${n}`,
 		whereOpen: 'Todavía no se sabe dónde se consigue.',
+		madeOpen: 'Se fabrica. Todavía no se sabe cómo se aprende a hacerlo.',
 		gathering: {
 			fish: 'Se pesca con la caña, por ejemplo en el muelle de pesca',
 			catch: 'Se atrapa lanzando una campana',

@@ -35,6 +35,8 @@ export const screenEn = {
 	onlyKind: (ways: string) => `${ways} – where exactly is not known yet`,
 	/** It is in a list of rewards, and what gives them is not known. "Reward" would sound like more. */
 	whereOpen: 'Where to get it is not known yet.',
+	/** The record has what it takes to make it, and names no recipe and nothing that opens one. */
+	madeOpen: 'You make it yourself. How you learn to make it is not known yet.',
 	/** What one does for it, in the words of the tasks of the game. */
 	gathering: {
 		fish: 'Catch it with a fishing rod, at the pier for example',
@@ -92,6 +94,7 @@ export const screenJa: typeof screenEn = {
 	noUse: '使いみちはまだわかっていません。',
 	onlyKind: (ways) => `${ways}（くわしい場所はまだわかっていません）`,
 	whereOpen: 'くわしい場所はまだわかっていません。',
+	madeOpen: '自分で作ります。どうすれば作れるようになるかは、まだわかっていません。',
 	gathering: {
 		fish: '釣り桟橋などで釣る',
 		catch: 'ベルを投げて捕まえる',

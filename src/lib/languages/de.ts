@@ -213,6 +213,7 @@ export const de = {
 		takers: 'Was sich damit färben lässt',
 		seeAll: (n) => `Alle ${n} ansehen`,
 		whereOpen: 'Wo man es bekommt, ist noch nicht bekannt.',
+		madeOpen: 'Man stellt es selbst her. Wodurch man es herstellen kann, ist noch nicht bekannt.',
 		gathering: {
 			fish: 'Mit der Angelrute fangen, zum Beispiel am Angelsteg',
 			catch: 'Mit einer geworfenen Glocke fangen',
