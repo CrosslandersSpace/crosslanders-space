@@ -1,16 +1,16 @@
 import type { Locale } from '../contracts/locales.ts';
 import type { MESSAGES } from '../messages.ts';
-import { de, dePlaza } from './de.ts';
-import { es, esPlaza } from './es.ts';
-import { esES, esESPlaza } from './es-ES.ts';
-import { fr, frPlaza } from './fr.ts';
-import { it, itPlaza } from './it.ts';
-import { ko, koPlaza } from './ko.ts';
-import { pl, plPlaza } from './pl.ts';
-import { ptBR, ptBRPlaza } from './pt-BR.ts';
-import { tr, trPlaza } from './tr.ts';
-import { zhHans, zhHansPlaza } from './zh-Hans.ts';
-import { zhHant, zhHantPlaza } from './zh-Hant.ts';
+import { de, dePlaza, why as deWhy } from './de.ts';
+import { es, esPlaza, why as esWhy } from './es.ts';
+import { esES, esESPlaza, why as esESWhy } from './es-ES.ts';
+import { fr, frPlaza, why as frWhy } from './fr.ts';
+import { it, itPlaza, why as itWhy } from './it.ts';
+import { ko, koPlaza, why as koWhy } from './ko.ts';
+import { pl, plPlaza, why as plWhy } from './pl.ts';
+import { ptBR, ptBRPlaza, why as ptBRWhy } from './pt-BR.ts';
+import { tr, trPlaza, why as trWhy } from './tr.ts';
+import { zhHans, zhHansPlaza, why as zhHansWhy } from './zh-Hans.ts';
+import { zhHant, zhHantPlaza, why as zhHantWhy } from './zh-Hant.ts';
 import { words as deScript } from './script/de.ts';
 import { words as esScript } from './script/es.ts';
 import { words as esESScript } from './script/es-ES.ts';
@@ -22,6 +22,7 @@ import { words as ptBRScript } from './script/pt-BR.ts';
 import { words as trScript } from './script/tr.ts';
 import { words as zhHansScript } from './script/zh-Hans.ts';
 import { words as zhHantScript } from './script/zh-Hant.ts';
+import { reasonsOf } from '../messages-why.ts';
 import type { Missing, Partly } from './fill.ts';
 import type { Plaza, PlazaWords } from './plaza.ts';
 
@@ -36,9 +37,7 @@ export type InterfaceWords = Partly<English>;
 /** What may be English for now, for every language: whole parts, or single words by their place (`part.word`). */
 export const OPEN = [
 	// Words of the law: they stay so until somebody who knows them has read them.
-	'rights', 'footer.rights', 'footer.aboutText',
-	// New ones, waiting for their translation.
-	'possibleRewards', 'recorded.sellMenu', 'recorded.limitOthers', 'recorded.limitLevels', 'recorded.limitLevel'
+	'rights', 'footer.rights', 'footer.aboutText'
 ] as const;
 type Open = (typeof OPEN)[number] | `${(typeof OPEN)[number]}.${string}`;
 
@@ -48,7 +47,7 @@ const words = <Own extends InterfaceWords>(own: Own & Checked<English, Own, Open
 const plaza = <Own extends PlazaWords>(own: Own & Checked<Plaza, Own, never>): PlazaWords => own;
 
 export const INTERFACE: Partial<Record<Locale, InterfaceWords>> = {
-	de: words({ ...de, ...deScript }), es: words({ ...es, ...esScript }), 'es-ES': words({ ...esES, ...esESScript }), fr: words({ ...fr, ...frScript }), it: words({ ...it, ...itScript }), ko: words({ ...ko, ...koScript }), pl: words({ ...pl, ...plScript }), 'pt-BR': words({ ...ptBR, ...ptBRScript }), tr: words({ ...tr, ...trScript }), 'zh-Hans': words({ ...zhHans, ...zhHansScript }), 'zh-Hant': words({ ...zhHant, ...zhHantScript })
+	de: words({ ...de, ...deScript, systems: { ...de.systems, reason: reasonsOf(deWhy) } }), es: words({ ...es, ...esScript, systems: { ...es.systems, reason: reasonsOf(esWhy) } }), 'es-ES': words({ ...esES, ...esESScript, systems: { ...esES.systems, reason: reasonsOf(esESWhy) } }), fr: words({ ...fr, ...frScript, systems: { ...fr.systems, reason: reasonsOf(frWhy) } }), it: words({ ...it, ...itScript, systems: { ...it.systems, reason: reasonsOf(itWhy) } }), ko: words({ ...ko, ...koScript, systems: { ...ko.systems, reason: reasonsOf(koWhy) } }), pl: words({ ...pl, ...plScript, systems: { ...pl.systems, reason: reasonsOf(plWhy) } }), 'pt-BR': words({ ...ptBR, ...ptBRScript, systems: { ...ptBR.systems, reason: reasonsOf(ptBRWhy) } }), tr: words({ ...tr, ...trScript, systems: { ...tr.systems, reason: reasonsOf(trWhy) } }), 'zh-Hans': words({ ...zhHans, ...zhHansScript, systems: { ...zhHans.systems, reason: reasonsOf(zhHansWhy) } }), 'zh-Hant': words({ ...zhHant, ...zhHantScript, systems: { ...zhHant.systems, reason: reasonsOf(zhHantWhy) } })
 };
 export const PLAZA: Partial<Record<Locale, PlazaWords>> = {
 	de: plaza(dePlaza), es: plaza(esPlaza), 'es-ES': plaza(esESPlaza), fr: plaza(frPlaza), it: plaza(itPlaza), ko: plaza(koPlaza), pl: plaza(plPlaza), 'pt-BR': plaza(ptBRPlaza), tr: plaza(trPlaza), 'zh-Hans': plaza(zhHansPlaza), 'zh-Hant': plaza(zhHantPlaza)

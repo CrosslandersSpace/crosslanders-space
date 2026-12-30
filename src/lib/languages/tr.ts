@@ -1,4 +1,4 @@
-import { reasonsOf } from '../messages-why.ts';
+import type { Why } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -78,11 +78,11 @@ export const tr = {
 			cost_condition: 'fiyat koşuluna uyan bir şey',
 			recipient: 'listeye göre alan kişi'
 		},
-		salesNote: 'Oyun dosyalarının bir eşyanın satışı için yazdığı. Satın alma fiyatı başka bir sayıdır ve satıcının yanındadır.',
+		salesNote: 'Bir eşyanın satılınca ne getirdiği. Satın alma fiyatı tüccarlarda yazar.',
 		salesOptions: 'Birden çok seçenek, farklı satış yollarıdır. Farklı para birimleri toplanmaz.',
 		soldFor: 'Satılınca bunu veren eşyalar',
 		goods: {
-			note: 'Oyun dosyalarındaki dükkânların sattıkları veya aldıkları, ve satılınca bir şey verenler. Şu anda mümkün olup olmadığı doğrulanmadı.',
+			note: 'Tüccarların sattığı ya da kabul ettiği ve satılınca bir şey getiren eşyalar. Şu anda mümkün olup olmadığı doğrulanmadı.',
 			choose: 'Satın al, sat veya değiştir',
 			every: 'Tümü',
 			deals: { buy: 'Satın Al', sell: 'Sat', exchange: 'Değiştir', exchange_condition: 'Koşullu değişim' },
@@ -97,7 +97,7 @@ export const tr = {
 			first: (n, all) => `${all} üründen ${n} tanesi. Eşyanın sayfasında hepsi var.`
 		},
 		currency: {
-			note: 'Oyun dosyalarındaki dükkânların ödeme olarak aldıkları, en yaygından başlayarak. Her biri nasıl alındığına, neye yaradığına ve kimin aldığına götürür.',
+			note: 'Tüccarların ödeme olarak kabul ettikleri, en yaygından başlayarak.',
 			takenBy: (n) => `Alanlar: ${n}`,
 			some: (n) => `Her türden en çok ${n}. Eşyanın sayfasında fiyatlarla birlikte hepsi var. Şu anda mümkün olup olmadığı doğrulanmadı.`,
 			all: (kind, n) => `${kind}: ${n} kaydın tümü`,
@@ -119,7 +119,7 @@ export const tr = {
 			goal: 'Hedef türü',
 			input: 'Şu kontrollerin metinleri',
 			event_part: 'Metinlerin konusu',
-			emote_kind: 'Oyun dosyalarında yazan'
+			emote_kind: 'Oyunda belirtilen'
 		},
 		roles: { gifts: 'Hediye zevki', levels: 'Arkadaşlık seviyeleri', quests: 'Görev veriyor', shop: 'Dükkânı var' },
 		back: (title) => `Listeye dön: ${title}`,
@@ -145,9 +145,9 @@ export const tr = {
 			other: 'Diğer'
 		},
 		bag: { search: 'Ada göre ara', all: 'Tümü', close: 'Kapat' },
-		testWays: (n) => `Oyun dosyalarında ${n} alma yolu daha var; adları oyunu yapanların denemelerini andıran tablolarda. Burada yer almıyorlar ve oyunda oldukları doğrulanmadı.`,
+		testWays: (n) => `Oyunu yapanların denemelerine benzeyen başka yollar: ${n}. Burada yer almıyorlar ve oyunda oldukları doğrulanmadı.`,
 		limitTitle: 'Sınır',
-		limit: (n) => (n.state === 'given' ? `Oyun dosyaları bu eşya için ${n.value} sınırını yazıyor.` : 'Bu eşyanın sınırı doğrulanmadı.'),
+		limit: (n) => (n.state === 'given' ? `Bu eşyanın sınırı: ${n.value}` : 'Bu eşyanın sınırı doğrulanmadı.'),
 		limitOpen: 'Bunun bir yığının boyutu mu, yoksa sahip olabileceğin en çok miktar mı olduğu doğrulanmadı.',
 		limitSeen: ({ meaning, value }, sure, days) => `${sure ? checked : 'Oyunda görüldü'}: ${meaning === 'holding_limit' ? `en çok ${value} tane taşıyabilirsin` : `bir yığında en çok ${value} tane olur`} (bildirildi: ${days})`,
 		limitRead: {
@@ -155,21 +155,21 @@ export const tr = {
 			one_stack: (n) => `Bir yığında en çok ${n} tane olur (${program}).`
 		},
 		limitDiffers: {
-			observed_value_differs: `${conflict}: Dosyalardaki sayı ile oyunda görülen farklı. Hangisinin doğru olduğu doğrulanmadı.`,
+			observed_value_differs: `${conflict}: belirtilen sayı ile oyunda görülen sayı aynı değil. Hangisinin geçerli olduğu doğrulanmadı.`,
 			observed_meaning_differs: `${conflict}: Oyunda görülenler sayının anlamında uyuşmuyor. Bir yığının boyutu mu, yoksa sahip olabileceğin en çok miktar mı olduğu doğrulanmadı.`,
 			client: `${conflict}: Oyunda görülen ile işleyişten okunan, sayının anlamında uyuşmuyor. Bir yığının boyutu mu, yoksa sahip olabileceğin en çok miktar mı olduğu doğrulanmadı.`
 		},
-		limitPartly: 'Oyun dosyalarında bu eşya için birkaç ayar var ve bu yalnızca bir kısmı için geçerli. Gerisi doğrulanmadı.',
+		limitPartly: 'Bu yalnızca bazı durumlarda geçerli. Diğerleri için doğrulanmadı.',
 		gets: (amount) => `verdiği: ${amount}`,
 		holder: { quest_step: 'Görev', tournament: 'Turnuva', shared_goal: 'Topluluk hedefi', bounty: 'Mükâfat', beacon_offering: 'Fener adağı', bundle: 'Paket' },
 		holderOpen: 'Hepsinin ödül listesinde var. Her zaman verip vermedikleri doğrulanmadı.',
 		forRecipe: 'tarif',
 		forRecipeOpen: '“Tarif” yazan fiyat, eşyanın değil, onu üretmek için gereken tarifin fiyatıdır.',
-		anyShop: 'Dükkânsız fiyat, oyun dosyalarının kendi fiyatı olmayan her dükkân için yazdığıdır. Bir dükkânın satıp satmadığı ve hangisi olduğu doğrulanmadı.',
+		anyShop: 'Tüccarı yazmayan fiyat, bütün dükkânlarda ortak olandır. Bir dükkânın satıp satmadığı ve hangisi olduğu doğrulanmadı.',
 		shopOpen: 'Dükkân doğrulanmadı',
-		standIn: 'Oyun dosyalarında kendi fiyatı olmayan her dükkân için bu fiyat da var. Bir dükkânın böyle sattığı doğrulanmadı, bu yüzden alma yolu sayılmıyor.',
+		standIn: 'Bütün dükkânlarda ortak bir fiyat da var. Satan bir dükkân olduğu doğrulanmadı, bu yüzden alma yolu sayılmıyor.',
 		shopNotFound: 'Dükkânsız bir fiyat için dükkân bulunamadı.',
-		countedInClient: (n) => `Dosyalarda alınan miktar yoksa oyun ${n} sayıyor. O kadar alındığı doğrulanmadı.`,
+		countedInClient: (n) => `Sayı belirtilmeyen yerde oyun ${n} sayar. Gerçekten o kadar alınıp alınmadığı doğrulanmadı.`,
 		needs: { quest: (amount) => `gereken: ${amount}`, craft: (amount) => `kullanılan: ${amount}`, buy: (amount) => `fiyatı: ${amount}` },
 		allByCondition: 'Buradaki her şey bir koşula uyuyor olarak listelenmiş.',
 		forPieces: (amount) => `karşılığı: ${amount}`,
@@ -300,22 +300,22 @@ export const tr = {
 			song_for: 'Bu şarkıyı çalmak veya katılmak için'
 		},
 		entries: {
-			acquire_recycle: (n) => `Oyun dosyalarında bunu veren kayıtlar: ${n}`,
-			acquire_collect: (n) => `Oyun dosyalarında bunu veren kayıtlar: ${n}`,
-			dyes: (n) => `Oyun dosyalarında bunu kabul eden kayıtlar: ${n}`,
-			other: (n) => `Oyun dosyalarındaki kayıtlar: ${n}`
+			acquire_recycle: (n) => `Bunu veren kayıtlar: ${n}`,
+			acquire_collect: (n) => `Bunu veren kayıtlar: ${n}`,
+			dyes: (n) => `Bunu kabul eden kayıtlar: ${n}`,
+			other: (n) => `Kayıtlar: ${n}`
 		},
-		nameless: (conditions, entries) => `Oyun dosyalarında, burada adı olmayan ${conditions} koşul için kayıtlar: ${entries}`,
+		nameless: (conditions, entries) => `Burada adı olmayan ${conditions} koşulun kayıtları: ${entries}`,
 		entriesNote: 'Burada yayımlanmayanlar da sayılır. Bunların listesi yok.',
 		colours: { item: 'eşya için', accent: 'vurgu rengi için', part: 'bir parça için' },
 		listNote: `Oyunun listesi böyle gösteriyor (${program}).`,
 		list: { gestures: 'Hareketler', gestures_with_a_friend: 'İki kişilik hareketler', moods: 'Ruh Halleri', badges: 'Profil rozetleri' },
 		oneKind: (n) => `Koşula uyan tek bir eşya türü. Bu sitede ${n} eşya uyuyor.`,
-		oneKindNote: 'Oyun dosyaları hangi tür olduğunu söylemiyor.',
+		oneKindNote: 'Hangi tür olduğu belirtilmemiş.',
 		oneOf: 'şunlardan biri:',
 		ownColourNote: `Burada eşya ve boyası tek kayıttır. Oyun, rengi yalnızca eşyaya sahip olana boya olarak sunar (${program}). Kimse oynayarak doğrulamadı.`,
 		songNote: 'Çalınca veya katılınca ne alındığı doğrulanmadı.',
-		severalSettings: 'Oyun dosyalarında bu eşya için birkaç ayar var. Her satır hepsi için geçerli değil.',
+		severalSettings: 'Her satır her durumda geçerli değildir.',
 		field: 'Geri dönüştürme, teslim etme, neyi boyadığı ve ne için gerektiği',
 		stations: 'Muhtemelen burada üretilir',
 		stationsField: 'Muhtemelen üretildiği yer'
@@ -324,7 +324,7 @@ export const tr = {
 		accepts: 'Kabul ettiği boyalar',
 		accent: 'Vurgu rengi için boyalar',
 		part: (n) => `Parça ${n}`,
-		partNote: 'Parçalar oyun dosyalarındaki gibi numaralı. Hangisinin hangisi olduğu doğrulanmadı.',
+		partNote: 'Bir numaranın hangi parçayı gösterdiği doğrulanmadı.',
 		severalConditions: 'Birden çok koşulun nasıl birleştiği doğrulanmadı.',
 		first: 'Baştaki renkler',
 		dyeTags: 'Boya olarak kullanılır. Boya koşullarının aradığı etiketler',
@@ -335,16 +335,16 @@ export const tr = {
 		giftXpBase: 'normal',
 		giftXpFavorite: 'favori hediye',
 		giftXpPercent: { like: 'sevilince yüzde', dislike: 'sevilmeyince yüzde' },
-		giftXpNote: 'Oyun dosyalarındaki sayılar. Nasıl birleştikleri doğrulanmadı, bu yüzden site hesap yapmıyor.',
+		giftXpNote: 'Bu sayıların nasıl birleştiği doğrulanmadı.',
 		stateTexts: 'Durum metinleri',
-		stateTextsNote: 'Yalnızca oyun dosyalarındaki metinler. Şimdiki durumu söylemez.',
+		stateTextsNote: 'Bunlar yalnızca metin. Hiçbiri şu anki durumu söylemez.',
 		stateList: (numbers) => `Liste ${numbers}`,
 		stateLevels: (from, to) => (from === to ? `Seviye ${from}` : `Seviye ${from}–${to}`),
 		recipes: 'Ödül olarak tarifler',
 		recipeUnknown: 'tarif doğrulanmadı',
 		refresh: 'Yenilenme',
 		refreshOpen: 'zamanı doğrulanmadı',
-		namedAs: 'Oyun dosyalarının sözleri',
+		namedAs: 'Yazıldığı ad',
 		period: { one_time: '“bir kez”', daily: '“günlük”', weekly: '“haftalık”', unknown },
 		calledInText: 'Metinlerde anılan',
 		calledNote: 'Adı metinler veriyor. Ayarları kim veya ne olduğunu söylemiyor.',
@@ -353,11 +353,11 @@ export const tr = {
 	openings: {
 		title: 'Ne neyin kilidini açar',
 		find: 'Kilidi neyin açtığını ara',
-		note: 'Oyun dosyalarından okundu. Oynarken çevrimiçi kararlaştırılanlar eksik. Oyunun sırasıyla değil, ada göre.',
+		note: 'Yalnızca çevrimiçi kararlaştırılanlar burada yok. Ada göre sıralı.',
 		features: 'Özellikler ve ürünler',
 		items: 'Kilidi bir seviye veya görevle açılan eşyalar',
 		gated: 'Seviye isteyenler ve kişiler',
-		open: 'Kilitli, ama oyun dosyaları nedenini söylemiyor',
+		open: 'Bir şey kapalı ve onu neyin açtığı belirtilmemiş',
 		unnamed: (n) => `Oyunda adı yok (burada ${n} numara)`,
 		unnamedOne: 'Oyunda adı yok',
 		allUnnamed: (n) => `oyunda adı olmayan ${n} tane daha`,
@@ -372,7 +372,7 @@ export const tr = {
 			quests: (n) => `${n} görev`,
 			default: (n) => `türü belirtilmemiş ${n} tane`
 		},
-		partNote: 'Sayılar oyunun özetinden. Ne oldukları yalnızca oyun dosyaları söylüyorsa yazılır.',
+		partNote: 'Sayılar oyunun kendi özetinden. Hangileri olduğu yalnızca belirtilen yerde yazar.',
 		made: 'Burada üretilir',
 		use: {
 			send_direct_messages: 'Başka birine yazmak',
@@ -382,7 +382,7 @@ export const tr = {
 			teleport_to_player: 'Başka birinin yanına ışınlanmak',
 			see_presence: 'Başka birinin orada olup olmadığını görmek'
 		},
-		useNote: 'Oyunun istediği budur. Dosyalar çevrimiçi başka bir şey gerekip gerekmediğini söylemiyor.',
+		useNote: 'Oyun bunu ister. Çevrimiçinde daha fazlasını isteyip istemediği doğrulanmadı.',
 		step: 'Yazılan adım',
 		reward: 'Ödülün anlamına göre',
 		what: { use: 'Kullanmak', give_gifts: 'Hediye vermek', menu_option: 'Bir menü seçeneği', relationship: 'Bu kişiyle ilişki' },
@@ -396,7 +396,7 @@ export const tr = {
 		back: 'Geri',
 		plaza: 'Meydana',
 		choices: 'Ne sormak istersin?',
-		own: 'Sakinlerin sözlerini, oyunun metinlerine ve verilerine dayanarak bu site yazdı. Yalnızca işaretli satırlar oyundan.',
+		own: 'Sakinlerin sözlerini bu site, oyunun anlattıklarına dayanarak yazdı. Yalnızca işaretli satırlar oyundandır.',
 		quote: 'Oyunun metni',
 		maybe: 'Belki',
 		world: {
@@ -461,9 +461,9 @@ export const tr = {
 		invented: 'Bu şarkı, diğer örnek veriler gibi uydurma.',
 		pace: (beats, changes) => `Tempo: dakikada ${beats} vuruş${changes ? ', arada değişir' : ''}`,
 		partsOf: 'Partiler',
-		sellerUnknown: 'Oyun verileri kimin sattığını söylemiyor.',
-		noPrice: 'Oyun verilerinde bu şarkının fiyatı yok.',
-		noWay: 'Oyun verileri bu şarkının nasıl alındığını söylemiyor.',
+		sellerUnknown: 'Kimin sattığı belirtilmemiş.',
+		noPrice: 'Fiyatı belirtilmemiş.',
+		noWay: 'Nasıl alındığı belirtilmemiş.',
 		season: 'Yalnızca belli zamanlarda olup olmadığı doğrulanmadı.',
 		prefers: 'Bu enstrümanın çaldığı parti',
 		prefersNote: 'Bunlardan şarkıda bulunan ilkini çalar.',
@@ -481,9 +481,9 @@ export const tr = {
 		notSold: 'Başka yolla',
 		priceUnknown: 'Fiyatı doğrulanmadı',
 		listOff: 'Burada dinlemek için JavaScript gerekir. Gerisi onsuz da çalışır.',
-		sellerMissing: 'Bir kartta satıcı yoksa oyun verileri söylemiyordur.',
-		listNote: 'Hepsi oyun dosyalarından, oynarken görülmedi. Oyunun sırasıyla değil, ada göre.',
-		noneHere: 'Bu verilerde şarkı yok.',
+		sellerMissing: 'Kartta satıcı yazmıyorsa şarkıyı kimin sattığı belirtilmemiştir.',
+		listNote: 'Oyunda denenmedi. Ada göre sıralı.',
+		noneHere: 'Burada şarkı yok.',
 		wayUnknown: `Alma yolu: ${notStated}`,
 		priceThere: 'Fiyat: kartta'
 	},
@@ -507,7 +507,7 @@ export const tr = {
 		natureOf: { person: 'İnsan', spirit: 'Ruh', both_stated: 'hem insan hem ruh, her biri oyunun bir metninde', person_by_tag: 'oyunun bir metnine göre ruh, oyunun açıklamadığı bir etikete göre insan', spirit_by_tag: 'oyunun bir metnine göre insan, oyunun açıklamadığı bir etikete göre ruh' },
 		byText: 'Oyunun bir metninde böyle yazıyor.',
 		relations: 'Görevlerinde başka kimler var',
-		relationsNote: 'Bunlar yalnızca oyun dosyalarındaki bağlar. Birbirlerinin nesi olduklarını veya hikâyenin neresi olduğunu söylemez.',
+		relationsNote: 'Karakterlerin birbirini nereden tanıdığı ya da bunun hikâyenin hangi anında olduğu belirtilmemiş.',
 		relation: {
 			speaks: 'Bu kişinin verdiği bir görevde konuşuyor',
 			aim: 'Bu kişinin verdiği bir görevin hedefinde',
@@ -546,7 +546,7 @@ export const tr = {
 		cells: (width, depth, height) => `Genişlik ${width} × derinlik ${depth} × yükseklik ${height} kare`,
 		likely: (what) => `belki: ${what}`,
 		cellNote: 'Bir kare yarım metredir. Kareler kapladığı yeri gösterir, modelin boyutunu değil.',
-		severalCells: 'Oyun dosyalarında birkaç boyut var, bu yüzden gösterilmiyor.',
+		severalCells: 'Birkaç boyutu var, bu yüzden hiçbiri çizilmedi.',
 		noGrid: 'Karelerin yeri doğrulanmadı, bu yüzden gösterilmiyor.',
 		sameNote: 'Çok büyük olanlar dışında her şey aynı uzaklıktan görünür. Asılı olanların yüksekliğini bu site seçti.',
 		dark: 'Karanlık oda',
@@ -558,7 +558,7 @@ export const tr = {
 		place: (place) => (place === 'item' ? 'Boya' : place === 'accent' ? 'Vurgu rengi boyası' : `Parça ${place.slice(5)} boyası`),
 		original: 'Baştaki gibi',
 		person: 'Karakter',
-		personNote: 'Diğer giysiler, oyun dosyalarının söylediği kadarıyla yeni bir karakterinkilerdir.',
+		personNote: 'Diğer giysiler yeni bir karakterinkilerdir.',
 		pose: 'Poz',
 		poseNumber: 'Poz 0',
 		stand: 'ayakta',
@@ -570,8 +570,8 @@ export const tr = {
 		skin: 'Ten rengi',
 		tone: 'Ton 0',
 		accent: 'Bu boyaların çoğunun oyunda ikinci bir rengi var. Gösterilmiyor.',
-		dyeNote: 'Bu boyalar oyun dosyalarındaki koşullara uyuyor. Oynayarak denenmedi.',
-		note: 'Bu site oyun dosyalarından yaptı. Yüzey, ışık ve hareket oyunda farklı görünebilir.',
+		dyeNote: 'Bu boyalar koşula uyuyor. Oyunda denenmediler.',
+		note: 'Yüzeyler, ışık ve hareket oyunda farklı görünebilir.',
 		invented: 'Bu model, diğer örnek veriler gibi uydurma.',
 		gaps: (what) => `Oyunda farklı görünür: ${what.join(', ')}`,
 		form: 'Biçim',
@@ -609,7 +609,7 @@ export const tr = {
 		method: 'Alma yolu',
 		side: 'Nereye konur',
 		dye: 'Boyama',
-		dyeStated: 'Oyun dosyaları nerede boyandığını yazıyor',
+		dyeStated: 'Boyanabilir olarak belirtilen',
 		order: 'Sırala',
 		size: 'Resim boyutu',
 		sizes: { small: 'Küçük', usual: 'Orta', large: 'Büyük' },
@@ -663,7 +663,7 @@ export const tr = {
 	sell: 'Satınca',
 	costs: 'Fiyat',
 	entryNumber: (n) => `(kayıt ${n})`,
-	listedTwice: 'Burada iki kez yazan ödül, oyun dosyalarında da iki kez yazıyor. İki kez alınıp alınmadığı doğrulanmadı.',
+	listedTwice: 'İki kez yazan bir ödülün iki kez alınıp alınmadığı doğrulanmadı.',
 	sameEntries: (n) => `(${n} kayıt, burada aynı)`,
 	sameTags: (n) => `(${n} etiket)`,
 	namelessConditions: (n, more) => `${more ? 've ' : ''}adı doğrulanmayan ${n} koşul`,
@@ -683,7 +683,7 @@ export const tr = {
 	giftHint: 'Hediye ipucu',
 	giftHintNote: 'Oyunun sözleri. Hangi eşyalar olduğu doğrulanmadı.',
 	giftAccept: 'Hediye kabul etme koşulları',
-	giftAcceptNote: 'Oyun dosyalarındaki bir ayar. Bir hediyenin ne sıklıkla kabul edildiği ve ne sağladığı doğrulanmadı.',
+	giftAcceptNote: 'Bir hediyenin ne sıklıkla kabul edildiği ve ne sağladığı doğrulanmadı.',
 	collections: 'Oyunun koleksiyonları',
 	collection: { group: 'Grup', category: 'Kategori', grant: 'Ödüllerin ne zaman verildiği doğrulanmadı.' },
 	contents: 'İçindekiler',
@@ -765,7 +765,7 @@ export const tr = {
 	buildingConditions: 'Ardından bir koşul geliyorsa, o bina için uyan her şey olur. Bu eşya uyuyor olarak listelenmiş.',
 	ownShops: 'Sattıkları',
 	errandGroup: 'Ayak işi listesi',
-	errandNote: 'Oyun dosyalarındaki ayak işleri, kendi listelerine göre gruplu. Listelerin ne zaman değiştiği ve şu anda hangilerinin mümkün olduğu doğrulanmadı.',
+	errandNote: 'Listelerin ne zaman değiştiği ve şu anda hangi ayak işlerinin mümkün olduğu doğrulanmadı.',
 	repeat: 'Tekrarlanabilir',
 	acceptNotRead: 'Bu görevin yorumlanmamış koşulları var. Kabul etmeyle ilgili olmayabilirler.',
 	role: { all: 'hepsi', any: 'şunlardan biri', no: 'geçerli olmamalı' },
@@ -792,7 +792,7 @@ export const tr = {
 	oneOf: 'şunlardan biri:',
 	photoSubject: (n) => `Fotoğraf konusu ${n}`,
 	unitUnknown: 'birimi doğrulanmadı',
-	countsTo: (n, files) => `Görev listesi ${n} olana dek sayar (${program}).${files ? ' Bu sayı oyun dosyalarında var.' : ' Oyun dosyalarında sayı yok.'}`,
+	countsTo: (n, files) => `Görev listesi ${n} olana dek sayar${files ? '' : ` (${program})`}.`,
 	objectiveOpen: 'Yalnızca doğrulanan koşullar burada. Başkaları da olabilir.',
 	objectiveNothingMark: 'doğrulanan başka bir şey yok',
 	objectiveNothing: `Doğrulanan başka koşul yok. ${notNone}`,
@@ -825,7 +825,7 @@ export const tr = {
 	},
 	target: 'Hedef',
 	recipeOf: (name) => `Tarif: ${name}`,
-	recipeWays: (n) => `Oyun dosyalarında ${n} malzeme listesi var. Birinin yetip yetmediği doğrulanmadı.`,
+	recipeWays: (n) => `${n} malzeme listesi var. Birinin yetip yetmediği doğrulanmadı.`,
 	output: 'Sonuç',
 	station: 'Burada üretilir',
 	byCurrency: 'Para birimine göre dükkânlar',
@@ -833,7 +833,7 @@ export const tr = {
 	currency: 'Para birimi',
 	currencies: 'Para birimleri',
 	currencyNote: 'Bu para birimini alan dükkânlar, tüm ürünleriyle. Bazılarının fiyatı başka bir şeydir.',
-	stockNote: 'Oyun dosyalarından bilinen ürünler. Şu anda satılıp satılmadıkları doğrulanmadı.',
+	stockNote: 'Bu ürünlerin şu anda satılıp satılmadığı doğrulanmadı.',
 	progression: 'Seviyeler',
 	progressionKinds: { character: 'Karakter', festival: 'Festival', guild: 'Lonca', house: 'Ev', unknown, not_given: unknown },
 	progressionCharacter: 'Karakter',
@@ -909,7 +909,6 @@ export const tr = {
 		progressPoints: (n) => `Alanın seviyeleri için puan: ${n}`,
 		raw: (n) => `(belirtilen: ${n})`,
 		levelPoints: 'Puan',
-		reason: reasonsOf({ inferred: 'Bu bir çıkarımdır.', open: 'Doğrulanmadı.', partly: 'Bir kısmı doğrulanmadı.', textOnly: 'Bunu yalnızca oyundaki bir metin söylüyor.', material: 'Zemin, duvar, tavan veya çatı malzemesidir.', place: 'Nereye konabileceği belirtilmemiş.', notPlaced: 'Büyük olasılıkla oyuncular bunu koyamaz.', differ: 'İki bilgi birbirini tutmuyor.', materials: 'Malzeme belirtilmemiş.', way: 'Elde etmenin bir yolu bulunamadı.', rewardOf: 'Bu bir ödül, ama neyin ödülü olduğu bulunamadı.', recipient: 'Kimin aldığı belirtilmemiş.', noBeacon: 'Bir fener için adak değildir.', amount: 'Gerçekte ne kadar alındığı doğrulanmadı.', seasons: 'Birden fazla mevsimi var.', rarities: 'Birden fazla nadirliği var.', combined: 'Koşulların nasıl birleştiği doğrulanmadı.', more: 'Başka koşul olup olmadığı doğrulanmadı.', condition: 'Koşul belirtilmemiş.', rank: 'Sıra mı, katılımcı oranı mı olduğu bir çıkarımdır.', rewards: 'Ödül belirtilmemiş.', rewardsGone: 'Ödüller bulunamadı.', unknownThing: 'Bu sitenin bilmediği bir şeyin adı geçiyor.', oneOf: 'Yalnızca bir koşulu karşıladığı belirtilmiş.', sold: 'Orada satılıp satılmadığı doğrulanmadı.', station: 'Nerede üretildiği belirtilmemiş.', sourceOpen: 'Bir koşul var, ama nasıl elde edildiği belirtilmemiş.', world: 'Sahip olunacak bir şey değil, dünyanın bir parçası gibi görünüyor.', category: 'Kategori belirtilmemiş.', shared: 'İki şeyden hangisi olduğu doğrulanmadı.', ranking: 'Son sıralamanın nasıl belirlendiği doğrulanmadı.', levelNeeded: 'Bu seviyeden itibaren kullanılabilir. Seviyenin verip vermediği doğrulanmadı.', noLevel: 'Bu bir ödül, ama onu veren bir seviye bulunamadı.', levels: 'İki farklı seviye belirtilmiş. Hangisinin geçerli olduğu doğrulanmadı.', dyes: 'Başlangıçta bir boyası var. Hangi boyaları aldığı belirtilmemiş.', noDyeing: 'Boyanıp boyanamadığı belirtilmemiş.', firstDye: 'Başlangıç boyası belirtilmemiş.', notDyed: 'Boyanmaz olarak işaretli. Bunun etkisi doğrulanmadı.', unlocksDye: 'Bunun açtığı bir boya bulunamadı.', dyeTaker: 'Bu boyayı alan bir şey bulunamadı.', dates: 'Tarihleri belirtilmemiş.', useOpen: 'Bu metnin anlattığı kullanım doğrulanmadı.', step: 'Bu kademede bir aletin gerçekten gerekip gerekmediği doğrulanmadı.', tool: 'Alet gerekip gerekmediği doğrulanmadı.', doing: 'Bununla ne yapılabildiği doğrulanmadı.', questGives: 'Görevde adı geçiyor. Görevin verip vermediği doğrulanmadı.', opener: 'Bunu neyin açtığı bulunamadı.', offered: 'Oyunun listesinde yok (sürüm 16.0.2).', friends: 'Hiçbir arkadaşlık seviyesi bunu sunmuyor (sürüm 16.0.2).', recipes: 'Hangi tariflerin olduğu belirtilmemiş.', speed: 'Hızı belirtilmemiş.', whichList: 'Hangi listenin ne zaman geçerli olduğu belirtilmemiş.', whichRecipe: 'Hangi tarif olduğu belirtilmemiş.', accept: 'Görevi kabul etmek için bu seviyenin gerekip gerekmediği doğrulanmadı.', acceptOwn: 'Bir koşulu var. Kabul etmekle ilgili olup olmadığı doğrulanmadı.', anew: 'Ne zaman yenilendiği doğrulanmadı.', effect: 'Oyundaki etkisi doğrulanmadı.', time: 'Süre belirtilmemiş.', players: 'Oyuncular arasındaki arkadaşlıkla ilgili olup olmadığı belirtilmemiş.', always: 'Her zaman bu kadar sürüp sürmediği belirtilmemiş.', which: 'Bunlardan hangisi olduğu belirtilmemiş.', same: 'Aynı varlık olup olmadıkları belirtilmemiş.', seen: 'Bu yalnızca orada görülendir, kural değildir.', target: 'Ne kadar gerektiği doğrulanmadı.', limitTime: 'İkinci sınırın hangi süre için geçerli olduğu doğrulanmadı.', name: 'Oyuncuların gördüğü bir adı yok.', noSide: 'Bu site bir taraf seçmiyor.', key: 'Başlangıçta atanmış bir tuş yok.', option: 'Bir seçeneğin metni yok.', hint: 'Hangi metnin ipucu olduğu doğrulanmadı.' }),
 		meaning: { confirmed_source: 'Oyunda böyle belirtilmiş.', confirmed_observation: 'Oyunda kontrol edildi.', candidate: 'Bu kesin değil.', conflict: 'İki bilgi birbirini tutmuyor.', unknown: 'Bu doğrulanmadı.', not_observed: `Belirtilmemiş. ${notNone}`, not_applicable: 'Bu kayıtlar için geçerli değil.' },
 		silent: (titles) => `Belirtilmemiş: ${titles}. ${notNone}`,
 		withoutLine: (title) => `“${title}” satırı yoksa belirtilmemiştir.`,
@@ -971,11 +970,12 @@ export const tr = {
 	periods: { about: { beacon_offering: 'Fenere adaklar', festival_quests: 'Festival görevleri', friend_gems: 'Başkalarıyla karşılaşınca alınan mücevherler', tournament: 'Turnuva', other: 'Metinde adı geçen bir şey' }, period: { daily: 'her gün', weekly: 'her hafta', hourly: 'her saat', monthly: 'her ay' }, meaning: { starts: (period) => `${period} başlar`, comes_again: (period) => period, limit: (period) => `sınırlı: ${period}`, used_up: (period) => `tükenir: ${period}`, day_changes: (period) => `tarihle değişir (${period})` }, note: 'Oyundaki bir metin söylüyor. Tam olarak ne zaman yenilendiği doğrulanmadı.' },
 	stories: { main: 'Ana hikâye', story: 'Hikâye', from: { path: 'İlk görevler', levels: 'Şunun seviyelerinde:', open: 'Hikâyedeki yeri doğrulanmadı' }, path: 'Oyunun önerdiği sırayla.', levels: 'Seviyelerine göre. Bir görevin kendi seviyesinde kabul edilip edilemediği doğrulanmadı.', open: 'Ada göre. Hikâyedeki sıraları belirtilmemiş.', dialogue: 'Diyaloğu oku', record: 'Hediyeler, seviyeler ve dahası', others: 'Bu karakterin tüm görevleri' },
 	seen: { title: 'Oyunda görülen', checked: 'Oyunda kontrol edildi', conflict: 'Çelişki', inGame: 'oyunda görülen', inFiles: 'oyunda belirtilen', ask: { works_as_text_says: 'Metnin söylediği gibi çalışır', on_floor: 'Yere konabilir', on_wall: 'Duvara asılabilir', on_ceiling: 'Tavana asılabilir', on_table: 'Masaya konabilir', at_waystation: 'Ara Durak’a konabilir', footprint_width: 'Kare olarak genişlik', footprint_depth: 'Kare olarak derinlik', same_speed_as: 'Aynı hızda: {of}', stated_source: 'Oyunun kendi sözleriyle nereden geldiği', one_player_can_harvest: 'Tek kişi toplayabilir', more_with_two_players: 'İki kişi toplarsa daha çok verir', can_be_gifted: 'Hediye edilebilir', can_be_sold: 'Satılabilir', back_next_day: 'Ertesi gün yeniden orada', can_be_given: '{level}. seviye bir arkadaşa verilebilir', points_added: 'Eklenen puanlar', target_number: 'Bu hedefin istediği sayı', shown_number: 'Bu hedefte gösterilen sayı', learned_recipe: 'Öğrenilen tarif', offered_right_after: 'Hemen öncesinde: {of}', offered: '{of} ile {level}. seviyede sunulur', shown_in_game: 'Oyunda gösterilir', usable_as_member: 'Keyif Kulübü üyelerine açık', shown_at_station: '{of} menüsünde görünür', reward_quantity: 'Bu ödülün miktarı', discovered_by: 'Nasıl keşfedilir', is_there: 'Bu yerde bulunur: {of}', level_points: '{level}. seviyenin puanları', between_players: 'Bunlar oyuncular arası arkadaşlık seviyeleridir', unlocked: '{level}. seviyede açılır: {of}', awarded_quantity: 'Alınan miktar', other_song_counts: 'Başka şarkı çalan da sayılır', proposals_per_day: 'Günlük öneri', stashes_per_day: 'Günlük depolama', storage_deletes_per_day: 'Günde depodan silinen eşya' }, something: 'bir şey (hangisi olduğu doğrulanmadı)', yes: 'evet', no: 'hayır', noNumber: 'sayı gösterilmiyor', discovered: { entering_area: 'alanına girerek', interacting: 'etkileşime girerek' }, quoted: (words) => `“${words}”`, reported: (days) => `(bildirim: ${days})`, between: '; ', end: '.', filesDiffer: 'Belirtilen ile görülen birbirini tutmuyor. Hangisinin geçerli olduğu doğrulanmadı.', seenDiffer: 'Görülenler birbirini tutmuyor. Hangisinin geçerli olduğu doğrulanmadı.', hiddenDiffer: 'Bununla uyuşmayan başka bir bilgi var. Hangisinin geçerli olduğu doğrulanmadı.', about: { objective: 'bu hedef', entry: 'bu kayıt', text: 'bu metin', thing: 'burada adı geçen şey', level: 'bu seviye' }, only: (about) => `Yalnızca şunun için: ${about.join(' ve ')}.`, exception: 'Oyunda kontrol edilenler doğrulanmıştır.', partly: 'Bu yalnızca bazılarında görüldü.', open: { offered_right_after: 'O görevin bunun için bir koşul olup olmadığı doğrulanmadı.', offered: 'Başka koşul olup olmadığı doğrulanmadı.', shown_at_station: 'Neden görünmediği doğrulanmadı.' } },
-	recorded: { howToUse: 'Nasıl kullanılır', inspect: 'İncelerken çıkan metinler', inspectWhen: 'Oyunun bunu ne zaman gösterdiği doğrulanmadı.', inspectOpen: 'Oyunun hangisini ne zaman gösterdiği doğrulanmadı.', purchase: 'Satın alma koşulu', marks: 'Takas ve birlikte oynama işaretleri', marksSeen: 'Takas ve birlikte oynama', trade: 'Takas', tradeMark: { tradable: '“takas edilebilir”', not_tradable: '“takas edilemez”' }, tradeOpen: 'Neyin nasıl takas edilebildiği doğrulanmadı.', giftMenu: { offered: 'hediye olarak seçilebilir', notOffered: 'hediye olarak seçilemez' }, saleOpen: 'Satılıp satılamadığı doğrulanmadı.', sellMenu: { listed: 'Satış menüsünde var.', notListed: 'Satış menüsünde yok.', after: { materials: 'Malzeme satışı açılınca satış menüsünde görünür.', clothes: 'Kıyafet satışı açılınca satış menüsünde görünür.', other: 'Bir şey açılınca satış menüsünde görünür.' }, by: 'Bunu açan', differs: 'Birkaç türü var. Hangisinin satılabildiği doğrulanmadı.', open: 'Oyunun sonuçta neye izin verdiği doğrulanmadı.' }, saleServerOpen: 'Oyunun sonuçta neye izin verdiği doğrulanmadı.', limits: { house: 'Bir eve ne kadar sığar', waystation: 'Bir Ara Durak’a ne kadar sığar' }, limitsNote: 'Her sayı kendi seviyesinden itibaren geçerlidir. Oyunun daha fazlasını reddedip reddetmediği doğrulanmadı.', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: 'Birbirinden farklı birkaç türü var.', cooperation: 'Birlikte oynama', cooperationMark: { cooperative_source: '“birlikte toplanır”' }, respawn: 'Yeniden çıkana kadar geçen süre', beaconStates: 'Bu metinlerin adını verdiği durumlar', beaconList: (n) => `Durum listesi (${n})`, beaconNow: 'Şu an hangi durumun geçerli olduğu belirtilmemiş.', inList: (list, at) => `liste ${list}, ${at}`, inNoList: (at) => `liste doğrulanmadı, ${at}`, friendship: 'Bir arkadaşlığın seviyeleri', roleItems: 'Bu rol için', period: 'Ne kadar sürer', days: (n) => `${n} gün`, statedBy: { announcement: 'bir duyurudan', progression: 'seviyelerinden' }, periodOpen: 'saat dilimi, bölge', activity: 'Etkinlik hakkında ne söylüyor', activityNote: 'Bunun ayrı bir etkinlik olup olmadığı doğrulanmadı.', activityPart: { participation: 'Katılım', rules: 'Kurallar', rewards: 'Ödüller' }, seeAbove: (title) => `bkz. “${title}”`, inDescription: 'açıklamada', inTitle: 'başlıkta', inButton: 'düğmede', onSign: 'bir tabelada', inMessage: (n) => `${n}. metinde`, inTexts: 'yukarıdaki metinlerde', hiddenText: 'burada gösterilmeyen bir metinde', pause: 'Bir süre ne zaman durur', numbers: 'Sayılarının ne anlama geldiği doğrulanmadı.', found: 'Nasıl keşfedilir', foundGuidance: 'Genel olarak yer keşfetme', box: (sides) => `Alanının boyutu: ${sides} (kare)`, boxOpen: 'Bu alanın ne işe yaradığı doğrulanmadı.', facilitiesSeen: 'Orada kim ve ne var', names: (n) => `${n} adı var. Hangisinin nerede olduğu belirtilmemiş.`, landmarks: 'Bu yerlerin nerede olduğu doğrulanmadı.', member: 'Üyelik', memberGate: { cozy_club_named: 'Keyif Kulübü üyeliği gerekip gerekmediği doğrulanmadı.', cozy_club_needed: 'Keyif Kulübü üyeliği gerekir.' }, special: 'Özel etkinlik', specialSaid: 'Bir festivale veya başka bir özel etkinliğe aittir.', likelyFestival: 'Olası festival', festivalQuestsNote: 'Başkaları olup olmadığı doğrulanmadı.', sameName: (n) => `(bu adda ${n} görev)`, sameNameNote: 'Aynı adlı görevler arkasında listelenir.' },
+	recorded: { howToUse: 'Nasıl kullanılır', inspect: 'İncelerken çıkan metinler', inspectWhen: 'Oyunun bunu ne zaman gösterdiği doğrulanmadı.', inspectOpen: 'Oyunun hangisini ne zaman gösterdiği doğrulanmadı.', purchase: 'Satın alma koşulu', marks: 'Takas ve birlikte oynama işaretleri', marksSeen: 'Takas ve birlikte oynama', trade: 'Takas', tradeMark: { tradable: '“takas edilebilir”', not_tradable: '“takas edilemez”' }, tradeOpen: 'Neyin nasıl takas edilebildiği doğrulanmadı.', giftMenu: { offered: 'hediye olarak seçilebilir', notOffered: 'hediye olarak seçilemez' }, saleOpen: 'Satılıp satılamadığı doğrulanmadı.', sellMenu: { listed: 'Satış menüsünde var.', notListed: 'Satış menüsünde yok.', after: { materials: 'Malzeme satışı açılınca satış menüsünde görünür.', clothes: 'Kıyafet satışı açılınca satış menüsünde görünür.', other: 'Bir şey açılınca satış menüsünde görünür.' }, by: 'Bunu açan', differs: 'Birkaç türü var. Hangisinin satılabildiği doğrulanmadı.', open: 'Oyunun sonuçta neye izin verdiği doğrulanmadı.', short: { materials: 'Ancak malzeme satışı açılınca', clothes: 'Ancak kıyafet satışı açılınca', none: 'Satış menüsünde yok' } }, saleServerOpen: 'Oyunun sonuçta neye izin verdiği doğrulanmadı.', limits: { house: 'Bir eve ne kadar sığar', waystation: 'Bir Ara Durak’a ne kadar sığar' }, limitsNote: 'Her sayı kendi seviyesinden itibaren geçerlidir. Oyunun daha fazlasını reddedip reddetmediği doğrulanmadı.', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: 'Birbirinden farklı birkaç türü var.', cooperation: 'Birlikte oynama', cooperationMark: { cooperative_source: '“birlikte toplanır”' }, respawn: 'Yeniden çıkana kadar geçen süre', beaconStates: 'Bu metinlerin adını verdiği durumlar', beaconList: (n) => `Durum listesi (${n})`, beaconNow: 'Şu an hangi durumun geçerli olduğu belirtilmemiş.', inList: (list, at) => `liste ${list}, ${at}`, inNoList: (at) => `liste doğrulanmadı, ${at}`, friendship: 'Bir arkadaşlığın seviyeleri', roleItems: 'Bu rol için', period: 'Ne kadar sürer', days: (n) => `${n} gün`, statedBy: { announcement: 'bir duyurudan', progression: 'seviyelerinden' }, periodOpen: 'saat dilimi, bölge', activity: 'Etkinlik hakkında ne söylüyor', activityNote: 'Bunun ayrı bir etkinlik olup olmadığı doğrulanmadı.', activityPart: { participation: 'Katılım', rules: 'Kurallar', rewards: 'Ödüller' }, seeAbove: (title) => `bkz. “${title}”`, inDescription: 'açıklamada', inTitle: 'başlıkta', inButton: 'düğmede', onSign: 'bir tabelada', inMessage: (n) => `${n}. metinde`, inTexts: 'yukarıdaki metinlerde', hiddenText: 'burada gösterilmeyen bir metinde', pause: 'Bir süre ne zaman durur', numbers: 'Sayılarının ne anlama geldiği doğrulanmadı.', found: 'Nasıl keşfedilir', foundGuidance: 'Genel olarak yer keşfetme', box: (sides) => `Alanının boyutu: ${sides} (kare)`, boxOpen: 'Bu alanın ne işe yaradığı doğrulanmadı.', facilitiesSeen: 'Orada kim ve ne var', names: (n) => `${n} adı var. Hangisinin nerede olduğu belirtilmemiş.`, landmarks: 'Bu yerlerin nerede olduğu doğrulanmadı.', member: 'Üyelik', memberGate: { cozy_club_named: 'Keyif Kulübü üyeliği gerekip gerekmediği doğrulanmadı.', cozy_club_needed: 'Keyif Kulübü üyeliği gerekir.' }, special: 'Özel etkinlik', specialSaid: 'Bir festivale veya başka bir özel etkinliğe aittir.', likelyFestival: 'Olası festival', festivalQuestsNote: 'Başkaları olup olmadığı doğrulanmadı.', sameName: (n) => `(bu adda ${n} görev)`, sameNameNote: 'Aynı adlı görevler arkasında listelenir.', limitOthers: 'Diğer her şey', limitLevels: 'Seviyeye göre', limitLevel: 'Seviye' },
 	dialogue: { title: 'Diyalog', read: 'Diyaloğu oku', readNote: 'Görevin hikâyesini anlatır.', ofQuest: 'diyalog', inArticle: 'Burada adı geçen görevlerin diyalogları', original: 'Bunlar oyunun özgün metinleridir. Köşeli ayraç içindekini oyun doldurur.', styles: 'Bazı sözcükler oyunda farklı görünür.', allIn: 'Senin dilinde yok. Gösterilen dil:', spoiler: 'Bu sözler görevin hikâyesini anlatır.', openAll: 'Tüm konuşmaları aç', closeAll: 'Tüm konuşmaları kapat', speakers: 'Kim konuşuyor', player: 'Oyuncu', speakerUnknown: 'Kimin konuştuğu doğrulanmadı', toQuest: 'Göreve git', search: 'Bu diyalogda ara', searchLabel: 'Bir sözdeki kelimeler', submit: 'Ara', searchNote: 'Eşleşme olan konuşmalar açılır.', found: (n, text) => `“${text}” geçen söz: ${n}`, match: (n) => `Eşleşme ${n}`, moreMatches: (n) => `ve ${n} tane daha, aşağıda işaretli`, noStage: 'Adım belirtilmemiş', play: 'Satır satır oku', open: 'Konuşmayı aç', lines: (n) => `${n} söz`, notOrdered: 'Bu adımın diğer hedeflerinden önce mi sonra mı geldiği doğrulanmadı.', whenOpen: 'Ne zaman geldiği doğrulanmadı.', severalVersions: (n) => `${n} çeşidi var. Hangisinin çıktığı doğrulanmadı.`, version: (n) => `Çeşit ${n}`, noScript: 'Bu konuşmanın sözleri bulunamadı.', noStart: 'Nasıl başladığı doğrulanmadı.', partsNote: 'Numaralar sıra göstermez.', part: (n) => `Bölüm ${n}`, notReached: 'Bu bölüme hangi sözün götürdüğü doğrulanmadı.', loose: 'Başka hiçbir sözün götürmediği sözler', answers: 'Olası yanıtlar', goOn: (n) => `Devamı: bölüm ${n}`, openEnd: 'Buradan nasıl devam ettiği doğrulanmadı.', joined: 'Her yanıt buradan devam eder:', afterOpen: 'Yanıtların bu sözlere götürüp götürmediği doğrulanmadı.', end: 'Konuşma burada biter.', effect: 'Burada oyunda bir şey başlar.', noText: 'Bu sözün gösterilecek metni yok.', playerName: 'oyuncunun adı', button: 'düğme', picture: 'resim', gap: 'oyun doldurur', formsNote: 'Eğik çizgide biçimi ayarlarına göre oyun seçer.' },
-	articles: { ways: { title: 'Doğrudan bir listeye', note: 'Bu, oyundaki sıra değildir.', main: 'Ana görevler', completion: 'Başkalarını tamamlamak için gereken görevler', recipe: 'Bir tarif açabilen görevler', controls: (input) => `Eğitimler: ${input}` }, none: 'Burada henüz okunacak bir şey yok.', sample: 'Uydurma örnek yazı. Oyun hakkında bir şey söylemez.', revision: (n) => `Sürüm ${n}`, translation: { original: () => 'Özgün metin', translated: () => 'Japoncadan çevrildi', outdated: (language) => `Çeviri henüz güncel değil. Gösterilen dil: ${language}`, missing: (language) => `Henüz çevrilmedi. Gösterilen dil: ${language}` }, inReview: { changed: 'Oyun burada değişti. Bu bölüm kontrol ediliyor.', gone: 'Bu artık oyunda yok. Bu bölüm kontrol ediliyor.' }, unreachable: 'Yazılara şu anda ulaşılamıyor. Lütfen sonra yeniden dene.', field: { 'quest.giver': 'Veren', 'quest.accept_condition': 'Kabul koşulları', 'quest.completion_requires': 'Tamamlamak için gerekenler', 'quest.objectives': 'Hedefler', 'recipe.materials': 'Malzemeler' }, fromData: 'Oyundan', noValue: { unknown: 'Doğrulanmadı', not_read: 'Belirtilmiş, ama henüz yorumlanmadı', not_given: 'Belirtilmemiş' }, story: 'Hikâyenin devamı', storyNote: 'Bu site için yazıldı. Oyunun bir koşulu değildir.', unconfirmed: 'Bu bölüm doğrulanmadı.', orderUnconfirmed: 'Hikâyenin bu sırayla devam edip etmediği doğrulanmadı.', topic: { overview: 'Genel bakış', people: 'Karakterler', places: 'Yerler', spirits: 'Ruhlar', themes: 'Temalar' }, worldNote: 'Bu site için yazıldı.', howFar: 'Hikâyenin ne kadarı?', noSpoilers: 'Spoiler yok', howFarNote: 'Öncekileri de içerir. Seçimin kaydedilmez.' },
+	articles: { ways: { title: 'Doğrudan bir listeye', note: 'Bu, oyundaki sıra değildir.', main: 'Ana görevler', completion: 'Başkalarını tamamlamak için gereken görevler', recipe: 'Bir tarif açabilen görevler', controls: (input) => `Eğitimler: ${input}` }, none: 'Burada henüz okunacak bir şey yok.', sample: 'Uydurma örnek yazı. Oyun hakkında bir şey söylemez.', revision: (n) => `Sürüm ${n}`, translation: { original: () => 'Özgün metin', translated: () => 'Japoncadan çevrildi', outdated: (language) => `Çeviri henüz güncel değil. Gösterilen dil: ${language}`, missing: (language) => `Henüz çevrilmedi. Gösterilen dil: ${language}` }, inReview: { changed: 'Oyun burada değişti. Bu bölüm kontrol ediliyor.', gone: 'Bu artık oyunda yok. Bu bölüm kontrol ediliyor.' }, unreachable: 'Yazılara şu anda ulaşılamıyor. Lütfen sonra yeniden dene.', field: { 'quest.giver': 'Veren', 'quest.accept_condition': 'Kabul koşulları', 'quest.completion_requires': 'Tamamlamak için gerekenler', 'quest.objectives': 'Hedefler', 'recipe.materials': 'Malzemeler' }, fromData: 'Oyundan', noValue: { unknown: 'Doğrulanmadı', not_read: 'Belirtilmiş, ama henüz yorumlanmadı', not_given: 'Oyunda belirtilmemiş' }, story: 'Hikâyenin devamı', storyNote: 'Bu site için yazıldı. Oyunun bir koşulu değildir.', unconfirmed: 'Bu bölüm doğrulanmadı.', orderUnconfirmed: 'Hikâyenin bu sırayla devam edip etmediği doğrulanmadı.', topic: { overview: 'Genel bakış', people: 'Karakterler', places: 'Yerler', spirits: 'Ruhlar', themes: 'Temalar' }, worldNote: 'Bu site için yazıldı.', howFar: 'Hikâyenin ne kadarı?', noSpoilers: 'Spoiler yok', howFarNote: 'Öncekileri de içerir. Seçimin kaydedilmez.' },
 	aboutSite: { title: 'Crosslanders\' Space hakkında', slogan: 'Yolculuğunun genişlediği yer.', idea: 'Spirit Crossing’i tanı, üret, paylaş. İnternette özel bir Ara Durak.', more: 'Neyin kime ait olduğu ve bize nereden yazılacağı:', parts: [{ title: 'Burası nedir', text: ['Crosslanders\' Space, Spirit Crossing oyunu için bir yerdir. Bilgilere bakabilir, hikâyeyi yeniden okuyabilir, mobilya ve kıyafetleri 3D görebilir ve bir şarkıyı almadan önce dinleyebilirsin.', 'İleride oyuncular burada eserlerini gösterebilecek ve birbirlerinin sorularını yanıtlayabilecek.'] }, { title: 'Kimler için', text: ['İlk günden itibaren Spirit Crossing oynayan veya merak eden herkes için. Okumak için hesap gerekmez.'] }, { title: 'Resmî değil', text: ['Bu siteyi hayranlar yapıyor. Oyunun yapımcısı Spry Fox ile bağlantılı değildir ve onun adına konuşmaz.'] }] },
-	places: { choose: 'Listeden seç', find: 'Bu listede ara', rest: 'Diğer sayfalar', photos: 'Fotoğraflarınız burada asılı duracak. Henüz gönderilemiyor.', ways: (n) => `${n} malzeme seti`, tool: { required: (name) => `Gerekli: ${name}`, better_with: (name) => `Daha iyisi: ${name}` }, persons: (n) => `${n} kişilik`, more: '“+” ve bir sayı: kalanlar eşyanın sayfasındadır.', activities: { levels: 'Seviyeye göre', unplaced: 'Neye ait oldukları doğrulanmadı' }, quests: { find: 'Görev, karakter veya eşya adı' }, home: { brings: 'Ne getirir', most: (what) => `En fazla: ${what}` }, merchants: { currencies: 'Ödeme', all: 'Tüccarlar', offers: (n) => `${n} ürün`, sells: 'Sattıkları', takers: 'Nerede harcanır', others: 'Ayrıca', nameless: 'Tüccar doğrulanmadı', same: (n) => `Tam olarak bunları satan ${n} dükkân var.`, entries: 'Oyunun aynı fiyata birkaç kez listelediği şey burada bir kez yer alır.', and: ', ', toPerson: 'Arkadaşlık ve hediyeler' }, guild: { beacon: 'Fener', charge: 'Doluluk', points: 'Enerji puanı', pointsNote: 'Her seviyenin puanı, toplam değil. Neyin puan sayıldığı doğrulanmadı.', states: 'Fenerin söyledikleri ve anlamı', at: (from, to) => (from === to ? `Doluluk ${from}` : `Doluluk ${from}–${to}`), statesNote: 'Oyun, doluluğa ve o gün ne kadar verildiğine göre bunlardan birini gösterir.', allStates: 'Tüm metinler, listeye göre', beaconGifts: 'Fener için', friends: 'Sakinler ve ruhlar için', friendsNote: 'Kimin neyi sevdiği her eşyanın ve sakinin sayfasındadır.', players: 'Diğer oyuncular için', others: 'Diğerleri', friendFrom: (level) => `Arkadaşlık seviyesi ${level} ve üstü`, counts: (points) => `+${points} puan`, may: 'Rolün yapabildikleri' } }
+	places: { choose: 'Listeden seç', find: 'Bu listede ara', rest: 'Diğer sayfalar', photos: 'Fotoğraflarınız burada asılı duracak. Henüz gönderilemiyor.', ways: (n) => `${n} malzeme seti`, tool: { required: (name) => `Gerekli: ${name}`, better_with: (name) => `Daha iyisi: ${name}` }, persons: (n) => `${n} kişilik`, more: '“+” ve bir sayı: kalanlar eşyanın sayfasındadır.', activities: { levels: 'Seviyeye göre', unplaced: 'Neye ait oldukları doğrulanmadı' }, quests: { find: 'Görev, karakter veya eşya adı' }, home: { brings: 'Ne getirir', most: (what) => `En fazla: ${what}` }, merchants: { currencies: 'Ödeme', all: 'Tüccarlar', offers: (n) => `${n} ürün`, sells: 'Sattıkları', takers: 'Nerede harcanır', others: 'Ayrıca', nameless: 'Tüccar doğrulanmadı', same: (n) => `Tam olarak bunları satan ${n} dükkân var.`, entries: 'Oyunun aynı fiyata birkaç kez listelediği şey burada bir kez yer alır.', and: ', ', toPerson: 'Arkadaşlık ve hediyeler' }, guild: { beacon: 'Fener', charge: 'Doluluk', points: 'Enerji puanı', pointsNote: 'Her seviyenin puanı, toplam değil. Neyin puan sayıldığı doğrulanmadı.', states: 'Fenerin söyledikleri ve anlamı', at: (from, to) => (from === to ? `Doluluk ${from}` : `Doluluk ${from}–${to}`), statesNote: 'Oyun, doluluğa ve o gün ne kadar verildiğine göre bunlardan birini gösterir.', allStates: 'Tüm metinler, listeye göre', beaconGifts: 'Fener için', friends: 'Sakinler ve ruhlar için', friendsNote: 'Kimin neyi sevdiği her eşyanın ve sakinin sayfasındadır.', players: 'Diğer oyuncular için', others: 'Diğerleri', friendFrom: (level) => `Arkadaşlık seviyesi ${level} ve üstü`, counts: (points) => `+${points} puan`, may: 'Rolün yapabildikleri' } },
+	possibleRewards: 'Olası ödüller'
 } satisfies InterfaceWords;
 
 export const trPlaza = {
@@ -1069,3 +1069,5 @@ export const trPlaza = {
 		Luna: { who: 'Luna', about: 'Yaban’ın biçim değiştirdiği yerlerde yolculuk eder.' }
 	}
 } satisfies PlazaWords;
+/** Why something is not certain. Each reason of the data has one of these: see messages-why.ts. */
+export const why = { inferred: 'Bu bir çıkarımdır.', open: 'Doğrulanmadı.', partly: 'Bir kısmı doğrulanmadı.', textOnly: 'Bunu yalnızca oyundaki bir metin söylüyor.', material: 'Zemin, duvar, tavan veya çatı malzemesidir.', place: 'Nereye konabileceği belirtilmemiş.', notPlaced: 'Büyük olasılıkla oyuncular bunu koyamaz.', differ: 'İki bilgi birbirini tutmuyor.', materials: 'Malzeme belirtilmemiş.', way: 'Elde etmenin bir yolu bulunamadı.', rewardOf: 'Bu bir ödül, ama neyin ödülü olduğu bulunamadı.', recipient: 'Kimin aldığı belirtilmemiş.', noBeacon: 'Bir fener için adak değildir.', amount: 'Gerçekte ne kadar alındığı doğrulanmadı.', seasons: 'Birden fazla mevsimi var.', rarities: 'Birden fazla nadirliği var.', combined: 'Koşulların nasıl birleştiği doğrulanmadı.', more: 'Başka koşul olup olmadığı doğrulanmadı.', condition: 'Koşul belirtilmemiş.', rank: 'Sıra mı, katılımcı oranı mı olduğu bir çıkarımdır.', rewards: 'Ödül belirtilmemiş.', rewardsGone: 'Ödüller bulunamadı.', unknownThing: 'Bu sitenin bilmediği bir şeyin adı geçiyor.', oneOf: 'Yalnızca bir koşulu karşıladığı belirtilmiş.', sold: 'Orada satılıp satılmadığı doğrulanmadı.', station: 'Nerede üretildiği belirtilmemiş.', sourceOpen: 'Bir koşul var, ama nasıl elde edildiği belirtilmemiş.', world: 'Sahip olunacak bir şey değil, dünyanın bir parçası gibi görünüyor.', category: 'Kategori belirtilmemiş.', shared: 'İki şeyden hangisi olduğu doğrulanmadı.', ranking: 'Son sıralamanın nasıl belirlendiği doğrulanmadı.', levelNeeded: 'Bu seviyeden itibaren kullanılabilir. Seviyenin verip vermediği doğrulanmadı.', noLevel: 'Bu bir ödül, ama onu veren bir seviye bulunamadı.', levels: 'İki farklı seviye belirtilmiş. Hangisinin geçerli olduğu doğrulanmadı.', dyes: 'Başlangıçta bir boyası var. Hangi boyaları aldığı belirtilmemiş.', noDyeing: 'Boyanıp boyanamadığı belirtilmemiş.', firstDye: 'Başlangıç boyası belirtilmemiş.', notDyed: 'Boyanmaz olarak işaretli. Bunun etkisi doğrulanmadı.', unlocksDye: 'Bunun açtığı bir boya bulunamadı.', dyeTaker: 'Bu boyayı alan bir şey bulunamadı.', dates: 'Tarihleri belirtilmemiş.', useOpen: 'Bu metnin anlattığı kullanım doğrulanmadı.', step: 'Bu kademede bir aletin gerçekten gerekip gerekmediği doğrulanmadı.', tool: 'Alet gerekip gerekmediği doğrulanmadı.', doing: 'Bununla ne yapılabildiği doğrulanmadı.', questGives: 'Görevde adı geçiyor. Görevin verip vermediği doğrulanmadı.', opener: 'Bunu neyin açtığı bulunamadı.', offered: 'Oyunun listesinde yok (sürüm 16.0.2).', friends: 'Hiçbir arkadaşlık seviyesi bunu sunmuyor (sürüm 16.0.2).', recipes: 'Hangi tariflerin olduğu belirtilmemiş.', speed: 'Hızı belirtilmemiş.', whichList: 'Hangi listenin ne zaman geçerli olduğu belirtilmemiş.', whichRecipe: 'Hangi tarif olduğu belirtilmemiş.', accept: 'Görevi kabul etmek için bu seviyenin gerekip gerekmediği doğrulanmadı.', acceptOwn: 'Bir koşulu var. Kabul etmekle ilgili olup olmadığı doğrulanmadı.', anew: 'Ne zaman yenilendiği doğrulanmadı.', effect: 'Oyundaki etkisi doğrulanmadı.', time: 'Süre belirtilmemiş.', players: 'Oyuncular arasındaki arkadaşlıkla ilgili olup olmadığı belirtilmemiş.', always: 'Her zaman bu kadar sürüp sürmediği belirtilmemiş.', which: 'Bunlardan hangisi olduğu belirtilmemiş.', same: 'Aynı varlık olup olmadıkları belirtilmemiş.', seen: 'Bu yalnızca orada görülendir, kural değildir.', target: 'Ne kadar gerektiği doğrulanmadı.', limitTime: 'İkinci sınırın hangi süre için geçerli olduğu doğrulanmadı.', name: 'Oyuncuların gördüğü bir adı yok.', noSide: 'Bu site bir taraf seçmiyor.', key: 'Başlangıçta atanmış bir tuş yok.', option: 'Bir seçeneğin metni yok.', hint: 'Hangi metnin ipucu olduğu doğrulanmadı.' } satisfies Why;

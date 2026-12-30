@@ -89,4 +89,16 @@
 	thead th {
 		font-size: 0.8125rem;
 	}
+	/* All columns fit beside each other on a phone. */
+	@media (max-width: 30rem) {
+		:is(th, td) {
+			padding-inline-end: 0.25rem;
+		}
+		td {
+			font-size: 0.875rem;
+		}
+		thead th {
+			font-size: 0.75rem;
+		}
+	}
 </style>

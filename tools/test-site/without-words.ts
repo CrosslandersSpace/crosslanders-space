@@ -10,8 +10,6 @@ export function withoutWords(code: string): string {
 	const cuts: [number, number][] = [];
 	const visit = (e: ts.Expression): void => {
 		if (ts.isSatisfiesExpression(e) || ts.isAsExpression(e) || ts.isParenthesizedExpression(e)) return visit(e.expression);
-		// It gives each reason its sentence: without them it gives nothing, and the sentences by reason come from the file.
-		if (ts.isCallExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === 'reasonsOf' && e.arguments[0]) return visit(e.arguments[0]);
 		if (!ts.isObjectLiteralExpression(e)) return;
 		for (const [i, p] of e.properties.entries()) {
 			if (!ts.isPropertyAssignment(p)) continue;

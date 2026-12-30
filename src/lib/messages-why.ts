@@ -251,5 +251,5 @@ const OF: Record<ClaimReason, keyof Why> = {
 	no_item_takes_the_dye: 'dyeTaker',
 	quest_only_from_the_gate_of_the_item: 'questGives'
 };
-/** The sentence for each reason of the data. */
-export const reasonsOf = (why: Why) => Object.fromEntries(Object.entries(OF).map(([reason, key]) => [reason, why[key]])) as Record<ClaimReason, string>;
+/** The sentence for each reason of the data. One that is not here yet (src/lib/languages/apart.ts) has no place, so that nothing takes it for a word. */
+export const reasonsOf = (why: Why) => Object.fromEntries(Object.entries(OF).flatMap(([reason, key]) => (why[key] === undefined ? [] : [[reason, why[key]]]))) as Record<ClaimReason, string>;

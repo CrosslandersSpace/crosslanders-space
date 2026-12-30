@@ -154,7 +154,7 @@ const en = {
 		method: 'How to get it',
 		side: 'Where it can be placed',
 		dye: 'Dyeing',
-		dyeStated: 'Has a place for a dye in the game files',
+		dyeStated: 'Stated to take a dye',
 		order: 'Order',
 		/** Of the usual order, while no name, shop or colour is asked for. */
 		/** Of the pictures in the list. */
@@ -214,7 +214,7 @@ const en = {
 	costs: 'Cost',
 	/** Behind an entry that stands in the same list before. */
 	entryNumber: (n: number) => `(entry ${n})`,
-	listedTwice: 'A reward that stands here twice is listed twice in the game files. Whether a player gets both is not confirmed.',
+	listedTwice: 'Where a reward stands twice, whether one gets both is not confirmed.',
 	/** Behind an entry that stands for several with nothing to tell them apart. */
 	sameEntries: (n: number) => `(${n} entries, all the same here)`,
 	/** Behind a name that several tags of the game have. */
@@ -250,7 +250,7 @@ const en = {
 	giftHintNote: 'The game says this in its own words. Which item it means is not confirmed.',
 	giftAccept: 'Condition to accept a gift',
 	giftAcceptNote:
-		'As configured in the game files. How often a gift is accepted and what it gives are not confirmed.',
+		'How often a gift is accepted and what it gives are not confirmed.',
 	collections: 'Collections in the game',
 	/** Words of this site: the export has only codes. */
 	collection: {
@@ -315,7 +315,7 @@ const en = {
 	ownShops: 'Offers of this merchant',
 	errandGroup: 'Errand list',
 	errandNote:
-		'Errands found in the game files, by errand list. When a list changes and which errands can be taken now are not confirmed.',
+		'When a list changes and which errands can be taken now are not confirmed.',
 	repeat: 'Repeatable',
 	acceptNotRead: 'The quest has a condition that has not been interpreted. It may not be about accepting.',
 	role: { all: 'All of', any: 'Any of', no: 'None of' },
@@ -343,7 +343,7 @@ const en = {
 	photoSubject: (n: number) => `Photo subject ${n}`,
 	unitUnknown: 'unit not confirmed',
 	/** `files`: whether the game files state the number, or only the program takes it. */
-	countsTo: (n: number, files: boolean) => `The quest log counts to ${n} (${statesEn.program}).${files ? ' The game files state this number.' : ' The game files state no number.'}`,
+	countsTo: (n: number, files: boolean) => `The quest log counts to ${n}${files ? '' : ` (${statesEn.program})`}.`,
 	objectiveOpen: 'Only confirmed conditions are listed. There may be more.',
 	objectiveNothingMark: 'no further condition confirmed',
 	objectiveNothing: `No further condition confirmed. ${statesEn.notNone}`,
@@ -385,7 +385,7 @@ const en = {
 	target: 'Target',
 	recipeOf: (name: string) => `Recipe: ${name}`,
 	recipeWays: (n: number) =>
-		`The game files list ${n} sets of materials. Whether one of them is enough is not confirmed.`,
+		`There are ${n} sets of materials. Whether one of them is enough is not confirmed.`,
 	output: 'Gives',
 	station: 'Made at',
 	byCurrency: 'Merchants by currency',
@@ -394,7 +394,7 @@ const en = {
 	currencies: 'Currencies',
 	currencyNote:
 		'Merchants that name this currency, with all their offers. An offer can cost something else.',
-	stockNote: 'Offers known from the game files. Whether they are on sale now is not confirmed.',
+	stockNote: 'Whether these offers are on sale now is not confirmed.',
 	progression: 'Levels',
 	/** Our own words: the export names no text of the game for these kinds. */
 	progressionKinds: {
@@ -572,7 +572,7 @@ const ja: Messages = {
 		method: '入手方法',
 		side: '設置できる面',
 		dye: '染色',
-		dyeStated: 'ゲームのファイルに染色できる箇所があるもの',
+		dyeStated: '染色できると記載があるもの',
 		order: '並び順',
 		size: '画像の大きさ',
 		sizes: { small: '小', usual: '中', large: '大' },
@@ -626,7 +626,7 @@ const ja: Messages = {
 	sell: '売却で得られるもの',
 	costs: '必要なもの',
 	entryNumber: (n) => `(${n}件目)`,
-	listedTwice: '同じ報酬が2回出てくる場合は、ゲームデータに2回登録されています。両方もらえるかどうかは未確認です。',
+	listedTwice: '2回出てくる報酬を両方もらえるかどうかは未確認です。',
 	sameEntries: (n) => `(${n}件。ここでは違いが分かりません)`,
 	sameTags: (n) => `(タグ${n}件)`,
 	namelessConditions: (n, more) => `${more ? 'ほか、' : ''}名称未確認の条件${n}件`,
@@ -656,7 +656,7 @@ const ja: Messages = {
 	giftHintNote: 'ゲーム内の文章です。どのアイテムを指すかは未確認です。',
 	giftAccept: '受取条件',
 	giftAcceptNote:
-		'ゲームデータの設定です。受け取ってもらえる回数と、それで得られるものは未確認です。',
+		'受け取ってもらえる回数と、それで得られるものは未確認です。',
 	collections: 'ゲーム内の収集分類',
 	collection: {
 		group: 'グループ',
@@ -713,7 +713,7 @@ const ja: Messages = {
 	ownShops: 'この商人の取扱品',
 	errandGroup: 'お使いの一覧',
 	errandNote:
-		'ゲームデータにあるお使いを一覧ごとに示します。更新の時期と、現在受けられるかどうかは未確認です。',
+		'一覧の更新時期と、現在受けられるお使いは未確認です。',
 	repeat: '反復条件',
 	acceptNotRead: '内容を解釈できていない条件があります。受注条件とは限りません。',
 	role: { all: 'すべて満たす', any: 'いずれかを満たす', no: 'いずれも該当しない' },
@@ -740,7 +740,7 @@ const ja: Messages = {
 	oneOf: 'いずれか',
 	photoSubject: (n) => `被写体${n}`,
 	unitUnknown: '単位は未確認',
-	countsTo: (n, files) => `クエストログでは${n}まで数えます(${statesJa.program})。${files ? 'この数はゲームデータに記載されています。' : 'ゲームデータに数の記載はありません。'}`,
+	countsTo: (n, files) => `クエストログでは${n}まで数えます${files ? '' : ` (${statesJa.program})`}。`,
 	objectiveOpen: '確認できた条件だけを示しています。ほかにも条件があるかもしれません。',
 	objectiveNothingMark: 'ほかの条件は未確認',
 	objectiveNothing: `ほかの条件は未確認です。${statesJa.notNone}`,
@@ -782,7 +782,7 @@ const ja: Messages = {
 	target: '対象',
 	recipeOf: (name) => `レシピ: ${name}`,
 	recipeWays: (n) =>
-		`ゲームデータには材料の組が${n}つあります。どれか1つで足りるかどうかは未確認です。`,
+		`材料の組が${n}つあります。どれか1つで足りるかどうかは未確認です。`,
 	output: '完成品',
 	station: '制作場所',
 	byCurrency: '通貨別の商人',
@@ -791,7 +791,7 @@ const ja: Messages = {
 	currencies: '通貨',
 	currencyNote:
 		'この通貨が設定されている商人と、そのすべての取扱品です。別のものが必要な品もあります。',
-	stockNote: 'ゲームデータにある取扱品です。現在販売中かどうかは未確認です。',
+	stockNote: '現在販売中かどうかは未確認です。',
 	progression: 'レベル',
 	progressionKinds: {
 		character: '人物',
