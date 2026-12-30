@@ -295,17 +295,18 @@ it.each(Object.entries(LISTS))('the list %s is what its address shows', async (l
 	expect(data.content).toMatchObject({ kind: 'section', section: list });
 });
 
-it('errands with one name have different headings in their list, and no other list shows a number of ours', async () => {
+it('errands with one name are told apart by what there is to do, and no list shows a number of ours', async () => {
 	const doubled = changed((copy) => {
 		for (const [type, id] of [['tournament', copy.entities.find((e) => e.type === 'tournament')!.id], ['quest', copy.entities.find(isErrand)!.id]] as const) {
 			copy.entities.push({ ...copy.entities.find((e) => e.type === type && e.id === id)!, id: `9${id}` });
 			for (const t of copy.texts.filter((t) => t.ref.type === type && t.ref.id === id)) copy.texts.push({ ...t, ref: { type, id: `9${id}` } });
 		}
 	});
-	const headings = elements((await openPage('/en/guide/tasks', doubled)).body, 'h3').map(textOf);
-	expect(headings.filter((h) => /\(number 9\d+ /.test(h))).not.toEqual([]);
-	expect(new Set(headings).size).toBe(headings.length);
-	expect(textOf((await openPage('/en/guide/activities?list=tournaments', doubled)).body)).not.toMatch(/number 9?\d+ on this site/i);
+	const { body } = await openPage('/en/guide/tasks', doubled);
+	const twins = elements(body, 'a').filter((a) => a.attributes['aria-describedby']?.startsWith('errand-'));
+	expect(twins).toHaveLength(2);
+	for (const a of twins) expect(textOf(elements(body, 'ul').find((e) => e.attributes.id === a.attributes['aria-describedby'])!)).not.toBe('');
+	for (const path of ['tasks', 'activities?list=tournaments']) expect(textOf((await openPage(`/en/guide/${path}`, doubled)).body)).not.toMatch(/number 9?\d+ on this site/i);
 });
 
 it('the things of a set have a stamp and no form of their own, so that a long page stays short', async () => {

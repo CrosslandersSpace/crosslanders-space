@@ -124,6 +124,18 @@ export const timesBefore = (slots: Slot[], i: number) => {
 	const same = JSON.stringify(slots[i]);
 	return slots.slice(0, i).filter((s) => JSON.stringify(s) === same).length;
 };
+/**
+ * What a quest gives, without what its recipes say: the game files name a thing and the recipe of it as two rewards,
+ * and both lead to the thing. The recipe has its own place on the page.
+ */
+export const withoutRecipes = (rewards: Slot[][], recipes: Target[]) => {
+	const keys = new Set(recipes.flatMap((t) => (t.state === 'resolved' ? [`${t.ref.type}|${t.ref.id}`] : [])));
+	return rewards.map((slots) =>
+		slots.filter((s, i) => !(timesBefore(slots, i) === 1 && s.kind === 'target' && s.target.state === 'resolved' && keys.has(`${s.target.ref.type}|${s.target.ref.id}`)))
+	);
+};
+/** Each entry once, for a tile. */
+export const once = (slots: Slot[]) => slots.filter((_, i) => timesBefore(slots, i) === 0);
 export const listsTwice = (slots: Slot[]) => slots.some((_, i) => timesBefore(slots, i) > 0);
 
 /** `number`: of a list on its page. Only the `first` entry with it shows its things; the others refer to that one. */

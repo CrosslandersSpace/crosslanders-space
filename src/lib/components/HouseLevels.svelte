@@ -48,7 +48,7 @@
 				<thead>
 					<tr>
 						<th scope="col">{m.level}</th><th scope="col">{p.brings}</th><th scope="col">{m.systems.levelPoints}</th>
-						{#each limits as { words }, i (i)}<th scope="col">{p.most(words)}</th>{/each}
+						{#each limits as { words }, i (i)}<th scope="col">{p.fits}{limits.length > 1 ? ` (${words})` : ''}</th>{/each}
 					</tr>
 				</thead>
 				<tbody>

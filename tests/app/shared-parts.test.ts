@@ -12,7 +12,7 @@ import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { viewById } from '../../src/lib/contracts/views.ts';
 import type { Objective, Slot, Target, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
-import { countSame, groupDigits, joinRows, joinShops, listMarks, listsTwice, timesBefore } from '../../src/lib/display.ts';
+import { countSame, groupDigits, joinRows, joinShops, listMarks, listsTwice, once, timesBefore, withoutRecipes } from '../../src/lib/display.ts';
 import type { Hint } from '../../src/lib/hints.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -64,6 +64,14 @@ describe('entries that are the same', () => {
 		const rows = elements(show(Slots, { slots, page }), 'li').map(textOf);
 		expect(rows).toHaveLength(4);
 		expect(rows.map((r) => r.includes(m.entryNumber(2)))).toEqual([false, false, true, false]);
+		expect(once([entry('1'), entry('1'), entry('2')])).toEqual([entry('1'), entry('2')]);
+	});
+	it('a thing and its recipe are not the same reward twice', () => {
+		const both = [[entry('1'), entry('1'), entry('2'), entry('2')]];
+		const recipeOf = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+		expect(withoutRecipes(both, [recipeOf('1')])).toEqual([[entry('1'), entry('2'), entry('2')]]);
+		expect(withoutRecipes([[entry('1')]], [recipeOf('1')])).toEqual([[entry('1')]]);
+		expect(withoutRecipes(both, [])).toEqual(both);
 	});
 	it('become one with their number if they lead to the same thing or to nothing that is named', () => {
 		const rows = [

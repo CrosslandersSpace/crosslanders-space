@@ -24,7 +24,8 @@ export const placesEn = {
 	home: {
 		/** Of a level. */
 		brings: 'What it brings',
-		most: (what: string) => `Most things: ${what}`
+		/** How many things there can be at a level. */
+		fits: 'Fits'
 	},
 	merchants: {
 		currencies: 'Pay with',
@@ -88,7 +89,7 @@ export const placesJa: typeof placesEn = {
 	},
 	home: {
 		brings: '増えるもの',
-		most: (what) => `上限: ${what}`
+		fits: '置ける数'
 	},
 	merchants: {
 		currencies: '支払うもの',
