@@ -67,12 +67,6 @@
 		];
 	});
 	const leftOut = $derived('rows' in content && content.section === 'emotes' && content.rows.some((r) => r.systems.emote?.some((e) => saysNoWay(e, said))));
-	/** Names that several rows of this page have. */
-	const twins = $derived.by(() => {
-		const refs = 'rows' in content ? content.rows : content.section === 'offerings' ? content.offerings : content.section === 'sales' ? content.sales : content.section === 'currencies' ? content.currencies : [];
-		const names = refs.map((r) => page.nameOf(r.ref));
-		return new Set(names.filter((n, i) => n !== null && names.indexOf(n) !== i));
-	});
 	const said = $derived(legends.flatMap((l) => l.said));
 	/** One line for each explanation, whatever it is about. */
 	const lines = $derived(
@@ -129,7 +123,7 @@
 {:else if content.section === 'currencies'}
 	<Aside words={page.m.filter.currency.note} />
 	<ul>
-		{#each content.currencies as entry (entry.ref.id)}<CurrencyRow {entry} twin={twins.has(page.nameOf(entry.ref))} {page} />{/each}
+		{#each content.currencies as entry (entry.ref.id)}<CurrencyRow {entry} {page} />{/each}
 	</ul>
 {:else if content.section === 'sales'}
 	<Aside words={[page.m.filter.salesNote, ...(content.sales.some((s) => s.sell.length > 1) ? [page.m.filter.salesOptions] : [])].join(m.space)} />
@@ -139,5 +133,5 @@
 {:else if content.section === 'offerings'}
 	<OfferingTiles offerings={content.offerings} {small} {page} />
 {:else}
-	<SystemTiles rows={content.rows} {small} {twins} {page} />
+	<SystemTiles rows={content.rows} {small} {page} />
 {/if}

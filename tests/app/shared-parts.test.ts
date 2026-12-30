@@ -227,8 +227,8 @@ it('a page of festivals begins with a link to each, and says once what holds for
 	const [nav] = elements(html, 'nav');
 	expect(elements(nav!, 'a').map((a) => a.attributes.href)).toEqual(['8', '9', '10'].map((id) => `#${progressionAnchor(id)}`));
 	expect(elements(html, 'h2').map((h) => h.attributes.id)).toEqual(['8', '9', '10'].map(progressionAnchor));
-	// Two without a name do not look like one.
-	expect(new Set(elements(nav!, 'a').map(textOf)).size).toBe(3);
+	// A number of ours says nothing to a player, so two without a name are called the same.
+	expect(textOf(html)).not.toContain(m.systems.numberHere('9'));
 	for (const once of [m.pointsNote, m.systems.rawNote, m.unplaced]) expect(times(textOf(html), once), once).toBe(1);
 	expect(times(textOf(html), `${m.questKind}: ${m.progressionKinds.unknown}`)).toBe(2);
 });

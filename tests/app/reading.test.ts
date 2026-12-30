@@ -205,7 +205,7 @@ describe('R13 quests of a festival with one name', () => {
 		expect(all(group, 'summary')[0]).toContain(t.recorded.sameName(3));
 		expect(hrefs(group).filter((h) => h.includes('/quests/'))).toEqual([540, 541, 542].map((id) => `/${locale}/guide/quests/${id}`));
 		const rows = all(group, 'li');
-		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).toContain(t.systems.numberHere(id));
+		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).not.toContain(t.systems.numberHere(id));
 		expect(rows[0]).toContain(`${t.giver}: ${locale === 'ja' ? 'オルダ' : 'Olda'}`);
 		expect(rows[1]).toContain(`${t.giver}: ${t.nameless}`);
 		expect(rows[2]).not.toContain(t.giver);

@@ -295,18 +295,17 @@ it.each(Object.entries(LISTS))('the list %s is what its address shows', async (l
 	expect(data.content).toMatchObject({ kind: 'section', section: list });
 });
 
-it('records with one name have different headings in their lists', async () => {
+it('errands with one name have different headings in their list, and no other list shows a number of ours', async () => {
 	const doubled = changed((copy) => {
 		for (const [type, id] of [['tournament', copy.entities.find((e) => e.type === 'tournament')!.id], ['quest', copy.entities.find(isErrand)!.id]] as const) {
 			copy.entities.push({ ...copy.entities.find((e) => e.type === type && e.id === id)!, id: `9${id}` });
 			for (const t of copy.texts.filter((t) => t.ref.type === type && t.ref.id === id)) copy.texts.push({ ...t, ref: { type, id: `9${id}` } });
 		}
 	});
-	for (const path of ['/en/guide/activities?list=tournaments', '/en/guide/tasks']) {
-		const headings = elements((await openPage(path, doubled)).body, 'h3').map(textOf);
-		expect(headings.filter((h) => /\(number 9\d+ /.test(h)), path).not.toEqual([]);
-		expect(new Set(headings).size, path).toBe(headings.length);
-	}
+	const headings = elements((await openPage('/en/guide/tasks', doubled)).body, 'h3').map(textOf);
+	expect(headings.filter((h) => /\(number 9\d+ /.test(h))).not.toEqual([]);
+	expect(new Set(headings).size).toBe(headings.length);
+	expect(textOf((await openPage('/en/guide/activities?list=tournaments', doubled)).body)).not.toMatch(/number 9?\d+ on this site/i);
 });
 
 it('the things of a set have a stamp and no form of their own, so that a long page stays short', async () => {

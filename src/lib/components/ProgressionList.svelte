@@ -25,7 +25,6 @@
 				<li>
 					<a href="#{progressionAnchor(p.id)}">
 						<GameText word={page.nameOf(p) === null ? null : page.wordOf(p)} otherwise={m.progressionKinds[p.progressionKind]} {page} />
-						{#if page.nameOf(p) === null}{m.systems.numberHere(p.id)}{/if}
 					</a>
 				</li>
 			{/each}

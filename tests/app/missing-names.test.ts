@@ -105,8 +105,8 @@ describe('a thing with a name that every language withholds', () => {
 		expect(hrefs(own).filter((h) => h.includes('?q='))).toEqual([]);
 		expect(namelessIn(own)).toBe(namelessIn(await openMain('/en/items/103')));
 	});
-	it('keeps its row and the link of its number in the list of resources, as before', async () => {
+	it('keeps its row and its link in the list of resources, as before', async () => {
 		const list = await openMain('/en/guide/crafting?list=resources', withheld('101'));
-		expect(elements(list, 'a').filter((a) => a.attributes.href!.startsWith('/en/items/101')).map(textOf)).toEqual([m.systems.numberHere('101')]);
+		expect(elements(list, 'a').filter((a) => a.attributes.href!.startsWith('/en/items/101')).map(textOf)).toEqual([m.gap.no_text]);
 	});
 });

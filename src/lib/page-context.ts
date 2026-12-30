@@ -26,7 +26,7 @@ export type PageContext = {
 	textOf: (ref: EntityRef, field: TextField, part?: TextRow['part']) => PageText | null;
 	/**
 	 * A name with the language it is in. A recipe has none of its own and is called by its product, an
-	 * announcement by its title, and a tutorial by the beginning of its first text and its number. What has no name in any language is called so,
+	 * announcement by its title, and a tutorial by the beginning of its first text. What has no name in any language is called so,
 	 * with its number: it is public all the same. A name that is withdrawn is said to be not shown. null: it has a name that is not for readers.
 	 */
 	wordOf: (ref: EntityRef) => Word | null;
@@ -72,7 +72,7 @@ export function pageContext(
 			if (!shown) continue;
 			const words = shown.segments.map((s) => (typeof s === 'string' ? s : `[${m.systems.gap}]`)).join('');
 			const name = beginning(words, shown.fallback ?? locale);
-			return { text: m.guidance.tutorialNamed(name, ref.id), fallback: shown.fallback, name };
+			return { text: m.guidance.tutorialNamed(name), fallback: shown.fallback, name };
 		}
 		return { text: m.guidance.tutorial(ref.id), fallback: null, ours: true };
 	};

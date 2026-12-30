@@ -45,8 +45,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(hrefs.filter((h) => h?.startsWith(`/${locale}/guide/people/30`))).toHaveLength(12);
 		expect(text).toContain(m.more(2));
 		expect(text).toContain(`${m.lore.relation.speaks} (12)`);
-		expect(text).toContain(m.systems.numberHere('3011'));
-		expect(text).not.toContain(m.systems.numberHere('3001'));
+		expect(text).not.toContain(m.systems.numberHere('3011'));
 	});
 	it('what an export leaves out is not said, and what an older one does not have is', async () => {
 		const page = (change: (e: WebCharacter) => void) => main(`/${locale}/guide/people/3`, changed((copy) => change(person(copy))));

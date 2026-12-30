@@ -9,8 +9,8 @@
 	import Aside from './Aside.svelte';
 	import PersonGifts from './PersonGifts.svelte';
 
-	/** Things of one system of the game as tiles: below each the one line that sets it apart, or what it takes. Its own page says the rest. `twins`: names that several have. */
-	let { rows, small, twins, page }: { rows: { ref: EntityRef; systems: ItemSystems }[]; small: Record<string, Picture>; twins: Set<string | null>; page: PageContext } = $props();
+	/** Things of one system of the game as tiles: below each the one line that sets it apart, or what it takes. Its own page says the rest. */
+	let { rows, small, page }: { rows: { ref: EntityRef; systems: ItemSystems }[]; small: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const p = $derived(m.places);
 	/** A mark without a name says nothing to a player. */
@@ -54,8 +54,7 @@
 			const line = [
 				...parts.slice(0, FEW),
 				...(parts.length > FEW ? [`+${parts.length - FEW}`] : []),
-				...(cost && cost.ways > 1 ? [p.ways(cost.ways)] : []),
-				...(page.nameOf(ref) !== null && twins.has(page.nameOf(ref)) && !small[ref.id] ? [m.systems.numberHere(ref.id)] : [])
+				...(cost && cost.ways > 1 ? [p.ways(cost.ways)] : [])
 			].join(' · ');
 			return {
 				target: { state: 'resolved', ref } satisfies Target,
@@ -66,5 +65,5 @@
 	);
 </script>
 
-<PersonGifts {things} {small} all numbered {page} />
+<PersonGifts {things} {small} all nameless {page} />
 {#if things.some((t) => t.line?.includes('+') || ('pay' in t && (t.pay?.length ?? 0) > 4))}<Aside words={p.more} />{/if}

@@ -33,7 +33,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(m.systems.meaning.candidate);
 		for (const id of ['61', '62']) {
 			expect(hrefs.some((h) => h?.startsWith(at(`activities/${id}`)))).toBe(true);
-			expect(text).toContain(m.systems.numberHere(id));
+			expect(text).not.toContain(m.systems.numberHere(id));
 		}
 	});
 	it('the page of a goal says what is open, and never which number is the target', async () => {

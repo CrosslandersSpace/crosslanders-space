@@ -54,10 +54,9 @@
 {/if}
 {#if record.type === 'shared_goal' && record.sameName.length > 0}
 	<h2>{m.sameName}</h2>
-	<p>{page.m.guidance.number(record.id)}</p>
 	<ul>
 		{#each record.sameName as other, i (i)}
-			<li><TargetLink target={other.target} {page} />{#if other.target.state === 'resolved'}{` ${page.m.systems.numberHere(other.target.ref.id)}`}{/if}</li>
+			<li><TargetLink target={other.target} {page} /></li>
 		{/each}
 	</ul>
 	{#if record.sameName.every((o) => o.differsIn.length > 0)}<p class="unknown">{m.numbersDiffer}</p>{/if}

@@ -30,7 +30,6 @@
 	const controls = $derived(records.filter((r) => r.type === 'control'));
 	const settings = $derived(records.filter((r) => r.type === 'setting'));
 	const counts = $derived(legendOf(goals.map((r) => (r.type === 'shared_goal' ? r.contribution : r.goal))));
-	const isTwin = (ref: ListedEntity) => records.filter((r) => page.nameOf(r) !== null && page.nameOf(r) === page.nameOf(ref)).length > 1;
 
 	/** By the page of the menu, in its order. A setting that is on several pages stands on each. */
 	const pages = $derived.by(() => {
@@ -44,7 +43,7 @@
 	});
 </script>
 
-{#snippet name(record: ListedEntity)}<GameText word={page.wordOf(record)} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}{/snippet}
+{#snippet name(record: ListedEntity)}<GameText word={page.wordOf(record)} {page} />{/snippet}
 {#snippet text(label: LabelRef)}<GameText word={page.labelOf(label)} {page} />{/snippet}
 {#snippet described(setting: WebSetting)}{#if setting.described}<RecordText of={setting} field="description" {page} />{/if}{/snippet}
 
@@ -53,7 +52,7 @@
 {#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#if goals.length > 0}<div class="cards">{#each goals as record (record.id)}
 	<section class="card">
-		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
+		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} /></h3>
 		{#if record.type === 'bounty'}
 			<StatedPeriods periods={record.statedPeriods} noted {page} />
 			<p>{m.goal}: {#if record.goal.value}<TargetLink target={record.goal.value.goal} {page} />{/if} <ClaimState claim={record.goal} said={counts} {page} /></p>
@@ -78,8 +77,7 @@
 {/each}
 {#each records.filter((r) => r.type === 'sign' || r.type === 'chat_expression') as record (record.id)}
 	<section class="card">
-		<h3>{record.type === 'sign' ? m.sign(record.id) : m.expression(record.id)}</h3>
-		{#if record.type === 'sign' && record.titled}<p>{m.signTitle}: <GameText word={page.textOf(record, 'title')} otherwise={page.m.guidance.noText} {page} /></p>{/if}
+		{#if record.type === 'sign' && record.titled}<h3><GameText word={page.textOf(record, 'title')} otherwise={page.m.guidance.noText} {page} /></h3>{/if}
 		{#if record.type === 'chat_expression' && record.texts.length > 1}
 			<ul>{#each record.texts as label, i (i)}<li>{@render text(label)}</li>{/each}</ul>
 		{:else}

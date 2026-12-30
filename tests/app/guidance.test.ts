@@ -119,11 +119,11 @@ describe('on the page', () => {
 
 	it('a tournament tells itself from one with the same title, in the list and on its page', async () => {
 		const { text, html } = await record('G10', '16');
-		expect(text).toContain(`${m.number('17')}`);
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')}: ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`: ${m.sameTitleCount(1)} rewards`);
+		expect(text + shown.text).not.toMatch(/number 1[67] on this site/i);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});
@@ -143,7 +143,7 @@ describe('on the page', () => {
 
 	it('a tutorial has its texts by step and input, and no hint and no condition in words', async () => {
 		const { text, page, record: tutorial } = await record('G13', '18');
-		expect(page.wordOf(tutorial)).toEqual({ text: '“You can glide.” – Tutorial 18', fallback: null, name: 'You can glide.' });
+		expect(page.wordOf(tutorial)).toEqual({ text: '“You can glide.”', fallback: null, name: 'You can glide.' });
 		expect(text).toMatch(/Step 1 You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
 		expect(text).toContain(m.button);
 		const { state, reason } = MESSAGES.en.systems;
@@ -228,7 +228,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">(<span lang="en">)?“(<\/span>)?<span lang="en">You can glide\.<\/span>(<span lang="en">)?” – Tutorial 18(<\/span>)?<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">(<span lang="en">)?“(<\/span>)?<span lang="en">You can glide\.<\/span>(<span lang="en">)?”(<\/span>)?<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

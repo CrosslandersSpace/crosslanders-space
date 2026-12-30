@@ -61,7 +61,6 @@
 <h2 id={anchored ? progressionAnchor(progression.id) : undefined}>
 	{#if !listed || !festival}{m.progression}:{/if}
 	<GameText {word} otherwise={m.progressionKinds[progression.progressionKind]} {page} />
-	{#if listed && !word}{m.systems.numberHere(progression.id)}{/if}
 </h2>
 {#if !listed || isUnplaced(progression)}<p>{m.questKind}: {m.progressionKinds[progression.progressionKind]}</p>{/if}
 {#if progression.character.state !== 'not_given'}
