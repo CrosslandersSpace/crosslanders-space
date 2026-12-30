@@ -953,7 +953,7 @@ article li {
 }
 /* The letters are smaller here, and a link still has to be high enough for a finger. */
 [data-screen] .cards > .card li a {
-	padding-block: 0.3rem;
+	padding-block: 0.4rem;
 }
 [data-screen] .cards > .card > p {
 	margin-block: 0.25rem;
