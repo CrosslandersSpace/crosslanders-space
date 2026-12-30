@@ -2,6 +2,8 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
+import { NO_SERVER } from './tools/test-site/no-server.ts';
+import { wordsApart } from './tools/test-site/without-words.ts';
 import { defineConfig } from 'vitest/config';
 
 const testing = process.env.VITEST !== undefined;
@@ -12,6 +14,7 @@ export default defineConfig(({ mode }) => ({
 	plugins: testing
 		? [svelte()]
 		: [
+				...(mode === 'test-site' ? [wordsApart()] : []),
 				sveltekit({
 					// The address changes with each step of client/screen.ts while the links around it stay.
 					paths: { relative: false },
@@ -30,10 +33,7 @@ export default defineConfig(({ mode }) => ({
 				]
 			}
 		: // The public test site has no database and no invented sample: its server runs in the browser of the reader.
-			{ alias: mode === 'test-site' ? [
-							{ find: 'pg', replacement: fileURLToPath(new URL('src/test-site/nothing.ts', import.meta.url)) },
-							{ find: /^\.{1,2}\/(?:.*\/)?(?:sample|postgres|connect)\.ts$/, replacement: fileURLToPath(new URL('src/test-site/no-server.ts', import.meta.url)) }
-						] : [] },
+			{ alias: mode === 'test-site' ? NO_SERVER : [] },
 	test: {
 		include: ['tests/**/*.test.ts'],
 		environment: 'node',

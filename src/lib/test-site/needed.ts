@@ -3,7 +3,7 @@ import { isLocale } from '../contracts/locales.ts';
 import { readCompared } from '../compare-address.ts';
 import type { FileName } from './files.ts';
 import type { GuideFile } from './guide.ts';
-import { itemFile, ownFile, questFile, textGroup } from './names.ts';
+import { itemFile, ownFile, questFile, textGroup, wordsFile } from './names.ts';
 
 type Ahead = readonly ('around' | GuideFile)[];
 /** The lists of the guide, and the page of one of their things. The quests are cut by their number. */
@@ -30,6 +30,11 @@ const ONLY_NAMES = ['quests', 'people'];
  * readers come for or do next, so what it needs comes with every page. It is small.
  */
 export function filesFor(address: URL, languages: readonly string[]): FileName[] {
+	const first = address.pathname.split('/')[1];
+	const words = wordsFile(isLocale(first) ? first : languageOf(languages));
+	return [...(words ? [words] : []), ...dataFor(address, languages)];
+}
+function dataFor(address: URL, languages: readonly string[]): FileName[] {
 	const [, first, ...path] = address.pathname.split('/');
 	// Without a language `/` leads to the one of the browser.
 	const locale = isLocale(first) ? first : languageOf(languages);

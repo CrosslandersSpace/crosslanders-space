@@ -18,7 +18,8 @@ import { tileRowsIn, type TileRows } from '../server/read-model/tiles.ts';
 import { compact, whole, type Compact } from './compact.ts';
 import { GUIDE_ANSWERS, guideFilesOf, guideSource, type GuideFile, type GuideSource } from './guide.ts';
 import { aroundOf, itemFilesOf, itemSource, type AroundFile, type ItemsFile, type ItemSource } from './items.ts';
-import { ownFile, TEXT_GROUPS, textGroup, type itemFile } from './names.ts';
+import type { PlainWords } from '../languages/apart.ts';
+import { ownFile, TEXT_GROUPS, textGroup, wordsFile, type itemFile } from './names.ts';
 import { packed, unpacked, type PicturesFile } from './pictures.ts';
 import { firstOf, namedIn, partsOf, seenNames, searchSource, type PartRow, type SearchFile, type SearchSource, type SeenFile } from './parts.ts';
 
@@ -44,7 +45,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | NameFile | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = NonNullable<ReturnType<typeof wordsFile>> | `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | NameFile | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 /**
  * The index of the pictures, models and sounds, cut by who asks: every page shows the Waystation, few have a model. A part
@@ -79,7 +80,7 @@ const withoutSources = <B extends Article['sections'][number]['blocks'][number]>
 	block.kind === 'text' ? { ...block, rests: [] } : block;
 
 /** These are short enough as they are, and read without another step. */
-const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-');
+const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-') || name.startsWith('words-');
 const isPictures = (name: FileName) => name === 'assets-pictures';
 export type Files = { files: Map<FileName, unknown>; parts: PartRow[][] };
 export async function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS, /** In more names than this a pair of characters is common: see `parts.ts`. */ most?: number): Promise<Files> {
@@ -149,8 +150,8 @@ const unavailable = (cause: unknown): never => {
 	throw new SourceUnavailable('failed', cause);
 };
 
-/** `prepare` makes a search ready before somebody searches. */
-export type SiteFiles = { reader(locale: Locale): Reader; prepare(locale: Locale): Promise<void>; articles: ArticleSource; assets: AssetSource };
+/** `prepare` makes a search ready before somebody searches. `words`: of a language that the code does not have, for `haveWords`. */
+export type SiteFiles = { words(locale: Locale): Promise<PlainWords | null>; reader(locale: Locale): Reader; prepare(locale: Locale): Promise<void>; articles: ArticleSource; assets: AssetSource };
 
 /** `load` gets a file, and `loadPart` one of the parts of the names. One that did not come is asked for again with the next page. */
 export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: (number: number) => Promise<PartRow[]>): SiteFiles {
@@ -251,6 +252,10 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 			},
 			close: async () => {}
 		}),
+		words: async (locale) => {
+			const name = wordsFile(locale);
+			return name && file<PlainWords>(name);
+		},
 		prepare: async (locale) => void (await small(locale)),
 		// The files themselves are given out beside the site.
 		assets: {

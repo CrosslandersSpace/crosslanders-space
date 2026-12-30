@@ -10,6 +10,7 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { checkSite } from '../../tools/test-site/check.ts';
+import { INTERFACE, PLAZA } from '../../src/lib/languages/index.ts';
 import { buildPaused, buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -157,6 +158,24 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.until(MARK);
 		expect(await tab.run('document.documentElement.lang')).toBe('ko');
 		expect(await tab.run(heading)).toContain(NAMES.new);
+		await tab.close();
+	});
+
+	it('has the words of a language in a file of its own, and brings them only to who reads it', { timeout: PATIENCE }, async () => {
+		const worker = await readFile(at('old/files/sw.js'), 'utf8');
+		const [ours, places] = [INTERFACE.de!.waystation!.menu!, PLAZA.de!.places!.items!.title!];
+		for (const words of [ours, 'Sample Lantern']) expect(worker).not.toContain(words);
+		const asked: string[] = [];
+		cut = (path) => (path && asked.push(path), false);
+		const tab = await visit('/en/items');
+		await tab.until(MARK);
+		expect(asked.filter((p) => p.includes('/words-de'))).toEqual([]);
+		await visit('/de', tab);
+		await tab.until(MARK);
+		const text = await tab.run<string>(`document.body.textContent`);
+		expect(text).toContain(ours);
+		expect(text).toContain(places);
+		expect(asked.filter((p) => /data\/words-/.test(p)).map((p) => p.split('/').at(-1)!.split('.')[0])).toEqual(['words-de']);
 		await tab.close();
 	});
 

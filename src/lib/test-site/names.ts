@@ -16,5 +16,8 @@ export const TEXT_GROUPS = 8;
 export const textGroup = ({ type, id }: EntityRef): number | null => (WRITTEN_APART.includes(type) ? Number(id) % TEXT_GROUPS : null);
 export const ownFile = (locale: Locale, group: number) => `own-${locale}-${group}` as const;
 
+/** The words of the site in a language that its code does not have. */
+export const wordsFile = (locale: Locale) => (locale === 'ja' || locale === 'en' ? null : (`words-${locale}` as const));
+
 /** No address asks for these before its page does, so the page that starts the site need not know them. */
 export const isLater = (name: string) => /^(texts|dialogue|names|held)-|^(records|articles|goods|assets-dyes)$/.test(name);
