@@ -16,7 +16,8 @@ import { SourceUnavailable, type PageSource } from '../server/read-model/source.
 import { songsIn } from '../server/read-model/songs.ts';
 import { tileRowsIn, type TileRows } from '../server/read-model/tiles.ts';
 import { compact, whole, type Compact } from './compact.ts';
-import { aroundOf, itemFile, itemFilesOf, itemSource, type AroundFile, type ItemsFile, type ItemSource } from './items.ts';
+import { GUIDE_ANSWERS, guideFilesOf, guideSource, type GuideFile, type GuideSource } from './guide.ts';
+import { aroundOf, itemFile, itemFilesOf, itemSource, ownFile, TEXT_GROUPS, textGroup, type AroundFile, type ItemsFile, type ItemSource } from './items.ts';
 import { firstOf, namedIn, partsOf, seenNames, searchSource, type PartRow, type SearchFile, type SearchSource, type SeenFile } from './parts.ts';
 
 /** A release in files. Everybody can read them in full, so nothing is in them that no page may show. */
@@ -37,7 +38,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = 'around' | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 /**
  * The index of the pictures, models and sounds, cut by who asks: every page shows the Waystation, few have a model. A part
@@ -76,7 +77,7 @@ const withoutSources = <B extends Article['sections'][number]['blocks'][number]>
 /** These are short enough as they are, and read without another step. */
 const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-');
 export type Files = { files: Map<FileName, unknown>; parts: PartRow[][] };
-export function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS, /** In more names than this a pair of characters is common: see `parts.ts`. */ most?: number): Files {
+export async function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS, /** In more names than this a pair of characters is common: see `parts.ts`. */ most?: number): Promise<Files> {
 	const { release } = projection;
 	const { entities, shops, dialogues } = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
 	// A text is only of something that is there.
@@ -105,6 +106,7 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	for (const file of ASSET_FILES) files.set(file, compact(Object.fromEntries(ASSETS[file].map((part) => [part, shown[part]]))));
 	files.set('around', compact(aroundOf(entities, (key) => (SEARCH_TYPES as readonly string[]).includes(key.slice(0, key.indexOf('|'))))));
 	for (const [name, items] of itemFilesOf({ entities, shops }, (key) => names.has(key))) files.set(name, compact(items));
+	for (const [name, answer] of await guideFilesOf({ ...projection, entities, shops, dialogues })) files.set(name, compact(answer));
 	const inSeen = new Set(namedIn(search).map(entityKey));
 	const others = texts.filter((t) => isName(t) && !inSeen.has(entityKey(t.ref)));
 	const ofLists = projection.labels.filter((l) => inLists.has(l.label));
@@ -122,6 +124,11 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 			labels: [...labels(onPages, locale), ...labels(ofLists, locale), ...(locale === 'en' ? [] : labels(ofLists, 'en'))]
 		};
 		files.set(`texts-${locale}`, compact(own));
+		// The same again in parts, of which a page needs few: the whole is only for what asks for the whole release.
+		const inGroup = <Row extends { ref: EntityRef }>(rows: Row[], group: number | null) => rows.filter((row) => textGroup(row.ref) === group);
+		files.set(`said-${locale}`, compact({ ...own, texts: inGroup(own.texts, null), templates: inGroup(own.templates, null) } satisfies Texts));
+		for (let group = 0; group < TEXT_GROUPS; group++)
+			files.set(ownFile(locale, group), compact({ texts: inGroup(own.texts, group), templates: inGroup(own.templates, group), kinds: [], labels: [] } satisfies Texts));
 		for (const [group, some] of groups) {
 			const told: Told = some.map((dialogue) => ({ dialogue, texts: chooseTexts(lines.get(dialogue.quest) ?? [], dialogue.texts, locale) }));
 			files.set(dialogueFile(locale, group), compact(told));
@@ -130,8 +137,8 @@ export function filesOf(projection: WebProjection, articles: Published<Article>[
 	return { files, parts };
 }
 
-/** What `searchSource` and `itemSource` answer. */
-const SMALL = new Set<string>(['resultFacts', 'facts', 'words', 'names', 'detail', 'items', 'progressions', 'collectionOutline', 'notShown'] satisfies (keyof SearchSource | keyof ItemSource)[]);
+/** What `searchSource`, `itemSource` and `guideSource` answer. */
+const SMALL = new Set<string>([...GUIDE_ANSWERS, 'dialogue', 'resultFacts', 'facts', 'words', 'names', 'detail', 'items', 'progressions', 'collectionOutline', 'notShown'] satisfies (keyof SearchSource | keyof ItemSource | keyof GuideSource | 'dialogue')[]);
 
 const unavailable = (cause: unknown): never => {
 	throw new SourceUnavailable('failed', cause);
@@ -154,9 +161,8 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 	const file = <T>(name: FileName) => once(name, async () => (isPlain(name) ? ((await load(name)) as T) : whole<T>((await load(name)) as Compact)));
 	const wholeSource = (locale: Locale) =>
 		once(`source ${locale}`, async () => {
-			const [{ told, ...records }, texts] = await Promise.all([file<Records>('records'), written(locale)]);
+			const [{ told: has, ...records }, texts] = await Promise.all([file<Records>('records'), written(locale)]);
 			const projection: WebProjection = { ...records, ...texts, textStates: [], dialogues: [], dialogueTexts: [] };
-			const has = new Set(told);
 			const inAll = () =>
 				once('all names', async () =>
 					(await file<Names>('names').catch(unavailable)).names.flatMap(([type, id, words]) =>
@@ -170,21 +176,23 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 			return Object.assign(own, {
 				// It looks at the names in every language, as the search does.
 				songs: () => once('songs', async () => songsIn(records.entities, await inAll())),
-				withDialogue: async (ids) => ids.filter((id) => has.has(id)),
+				withDialogue: async (ids) => ids.filter((id) => has.includes(id)),
 				dialogue: async (quest) => {
-					if (!has.has(quest)) return null;
-					const some = await file<Told>(dialogueFile(locale, groupOf(quest))).catch(unavailable);
-					return some.find((t) => t.dialogue.quest === quest) ?? null;
+					return has.includes(quest) ? told(locale, quest) : null;
 				}
 			} satisfies Partial<PageSource>);
 		});
-	/** All that is written in a language. */
-	const written = async (locale: Locale) => {
-		const [texts, search, seen] = await Promise.all([file<Texts>(`texts-${locale}`), file<SearchFile>('search'), file<SeenFile>(`seen-${locale}`)]);
+	const told = async (locale: Locale, quest: string) => {
+		const some = await file<Told>(dialogueFile(locale, groupOf(quest))).catch(unavailable);
+		return some.find((t) => t.dialogue.quest === quest) ?? null;
+	};
+	/** The names in a language, with one of the files of what else is written in it. */
+	const written = async (locale: Locale, rest: `texts-${Locale}` | `said-${Locale}` = `texts-${locale}`) => {
+		const [texts, search, seen] = await Promise.all([file<Texts>(rest), file<SearchFile>('search'), file<SeenFile>(`seen-${locale}`)]);
 		return { ...texts, texts: [...seenNames(search, seen, locale), ...texts.texts] };
 	};
 	const ofItem = (locale: Locale, lineOf: (key: string) => ReturnType<SearchSource['lineOf']>) =>
-		itemSource({ lineOf, around: () => file<AroundFile>('around').catch(unavailable), texts: () => written(locale).catch(unavailable), items: (name) => file<ItemsFile>(name) }, locale, () => wholeSource(locale).catch(unavailable));
+		itemSource({ lineOf, around: () => file<AroundFile>('around').catch(unavailable), said: () => written(locale, `said-${locale}`), own: (group) => file<Texts>(ownFile(locale, group)), items: (name) => file<ItemsFile>(name) }, locale, () => wholeSource(locale).catch(unavailable));
 	/** All but what only the whole release can say. */
 	const small = (locale: Locale) =>
 		once(`search ${locale}`, async () => {
@@ -201,7 +209,14 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 				() => wholeSource(locale).catch(unavailable),
 				next
 			);
-			return { ...next, ...known.from };
+			const guide = guideSource((name) => file(name), (quest) => known.from!.lineOf(entityKey({ type: 'quest', id: quest }))?.quest?.questKind === 'friendship_arc', () => wholeSource(locale).catch(unavailable));
+			return {
+				...guide,
+				...next,
+				...known.from,
+				detail: async (ref, window) => (ref.type === 'quest' || ref.type === 'character' ? guide : next).detail(ref, window),
+				dialogue: async (quest) => ((await guide.withDialogue([quest])).length > 0 ? told(locale, quest) : null)
+			} satisfies Partial<PageSource>;
 		});
 	/** Opens only what is asked for: a page of results needs a small part of the release. */
 	const source = async (locale: Locale): Promise<PageSource> => {

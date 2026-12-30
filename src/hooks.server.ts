@@ -14,6 +14,7 @@ import { placeOf, writeRecord } from './lib/server/failures.ts';
 import { setHeaders } from './lib/server/headers.ts';
 import { viewName } from './lib/server/page-address.ts';
 import { createStoreReader, sampleReader } from './lib/server/read-model/reader.ts';
+import { inTheirLanguage } from './lib/server/their-language.ts';
 import type { SiteFiles } from './lib/test-site/files.ts';
 import { TEST_SITE } from './lib/test-site/mode.ts';
 import type { CategoryCache } from './lib/server/read-model/store-search.ts';
@@ -50,7 +51,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	locals.data = reader;
 	locals.articles = articles;
-	const make = async () => resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', lang) });
+	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}`)) });
 	try {
 		const { response, tag } = await answer(
 			{ request, url, params, route: event.route.id, data: event.isDataRequest },
@@ -78,6 +79,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 /** Instead of the usual one, which writes the whole error: that can have words of the reader or a value. */
 export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// The page that says so is not the one that was meant.
+	event.locals.fills = false;
 	if (kind !== 'unknown') return;
 	event.locals.broken = { place: placeOf(error) };
 	if (dev) console.error(error);

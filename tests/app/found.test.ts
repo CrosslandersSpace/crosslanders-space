@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FoundIndex, FoundWord } from '../../src/lib/contracts/found.ts';
 import { LOCALE_NAMES, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
+import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import type { OwnRecord } from '../../src/lib/records/model.ts';
 import { fitting, type Wish } from '../../src/lib/records/overview.ts';
@@ -25,7 +26,7 @@ function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
+		plain(unmarked([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join('')))
 	);
 }
 /** What all pages of the site say, one after the other. */

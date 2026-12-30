@@ -1,5 +1,6 @@
 import type { Locale } from '../contracts/locales.ts';
 import type { Target } from '../contracts/web.ts';
+import { isMarked, marked, unmarked } from '../languages/mark.ts';
 import type { Hint } from '../hints.ts';
 import type { ShownArticle, ShownBlock } from '../server/editorial/show.ts';
 import { piecesOf } from './pieces.ts';
@@ -11,7 +12,11 @@ export type Piece = { lang: Locale; title?: string | undefined } & ({ parts: Spo
 	/** A line of the game with a gap in it, or with a name that this site has put into one. */
 	| { hint: Hint; /** The gaps are what the game fills in when it shows the text. */ filled?: boolean; block?: undefined; quote: true } | { /** No words, but data of the game. */ hint?: undefined; block: ShownBlock });
 
-export const say = (text: string, lang: Locale, more: { quote?: boolean } = {}): Piece[] => piecesOf<{ target: Target }>([text], lang).map((parts) => ({ lang, parts, ...more }));
+export const say = (text: string, lang: Locale, more: { quote?: boolean } = {}): Piece[] => {
+	// Of a text that is still in English each piece is.
+	const sign = isMarked(text) ? marked : (words: string) => words;
+	return piecesOf<{ target: Target }>([isMarked(text) ? unmarked(text) : text], lang).map((parts) => ({ lang, parts: parts.map((p) => (typeof p === 'string' ? sign(p) : p)), ...more }));
+};
 
 export function sayHint(hint: Hint, locale: Locale, filled = false): Piece[] {
 	const words = hint.parts.flatMap((p) => ('text' in p && !p.inferred ? [p] : []));

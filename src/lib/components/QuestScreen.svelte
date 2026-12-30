@@ -64,7 +64,7 @@
 	const refOf = ({ type, id }: QuestPage): EntityRef => ({ type, id });
 	const name = $derived(page.wordOf(entity));
 	const giver = $derived(entity.giver.state === 'resolved' ? page.wordOf(entity.giver.ref) : null);
-	const language = $derived(m.tag === 'ja' ? 'ja' : 'en');
+	const language = $derived(page.locale);
 	/** What the game says of the quest. Without it there is still something to do. */
 	const pieces = $derived.by(() => {
 		const template = shownTemplate(page, refOf(entity), 'description');

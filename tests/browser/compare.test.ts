@@ -73,6 +73,13 @@ describe.runIf(process.env.TEST_BROWSER)('things of the list beside each other',
 		expect(await pressed(tab)).toEqual([a, b].sort());
 	}, PATIENCE);
 
+	it.each(['en', 'de', 'fr', 'pl', 'tr'])('keep to their columns on a small phone: %s', async (locale) => {
+		const tab = await visit(`/${locale}/items?compare=1,2,3`, SMALL);
+		await tab.until(seen(CARD));
+		expect(await tab.run(isWithin)).toBe(true);
+		expect(await tab.run(`[...${q(CARD)}.querySelectorAll('td, thead th')].flatMap((cell) => { const c = cell.getBoundingClientRect(); return [...cell.querySelectorAll('*')].filter((e) => e.checkVisibility() && !e.closest('.raw')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.left < c.left - 1 || r.right > c.right + 1); }).map((e) => e.textContent.trim()); })`)).toEqual([]);
+	}, PATIENCE);
+
 	it('follows each press while they stand beside each other, three at most', async () => {
 		const tab = await visit('/en/items', WIDE);
 		await tab.until(seen(MARK));

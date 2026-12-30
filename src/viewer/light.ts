@@ -1,5 +1,5 @@
 import {
-	Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
+	type Blending, Box3, Color, CustomBlending, DepthTexture, EqualDepth, HalfFloatType, LessEqualDepth, type Material, Matrix4, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, NormalBlending,
 	OneFactor, OrthographicCamera, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer, WebGLRenderTarget
 } from 'three';
 import type { Shining } from '../lib/models/outfit.ts';
@@ -332,6 +332,39 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 		return made;
 	};
 
+	/** Every material of the scene has this light before it is drawn for the first time. */
+	const know = (material: MeshStandardMaterial) => {
+		if (ready.has(material)) return;
+		ready.add(material);
+		material.onBeforeCompile = (shader) => patch(shader, material);
+		material.needsUpdate = true;
+	};
+	/**
+	 * Has the programs of the scene made for the graphics while the page goes on. Without it the first drawing waits for all
+	 * of them, for seconds on a slow device. There are two of each: `steps` draws into a target first and then the picture.
+	 */
+	async function prepare(camera: PerspectiveCamera | OrthographicCamera): Promise<void> {
+		const target = renderer.getRenderTarget();
+		const seen: [MeshStandardMaterial, Blending][] = [];
+		scene.traverseVisible((mesh) => {
+			if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)) return;
+			know(mesh.material);
+			if (!mesh.material.transparent) seen.push([mesh.material, mesh.material.blending]);
+		});
+		scene.add(ground);
+		// As they are when `steps` draws with them for the first time, because this decides which program it is.
+		for (const [material] of seen) material.blending = NoBlending;
+		renderer.setRenderTarget(targetOf('map', MOVING.map, MOVING.map));
+		renderer.compile(scene, camera);
+		for (const [material, own] of seen) material.blending = own;
+		renderer.setRenderTarget(target);
+		renderer.compile(scene, camera);
+		renderer.compile(over, camera);
+		scene.remove(ground);
+		const programs = [...(renderer.info.programs ?? [])] as unknown as { isReady(): boolean }[];
+		// Longer than this nobody waits: then the drawing does.
+		for (const end = performance.now() + 10_000; performance.now() < end && !programs.every((p) => p.isReady()); ) await new Promise((next) => setTimeout(next, 16));
+	}
 	/**
 	 * `bounds`: all that is in the scene. `floorAt`: the height of the ground that takes the shadows, null for none.
 	 * It draws into what the renderer is set to, the canvas or a target of the caller. Where nothing is, it stays clear.
@@ -349,11 +382,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 			const { material } = mesh;
 			// Only what a person wears is bent by a body, and a resident, who has no light of their own.
 			shineOf(material).own.value = mesh.geometry.hasAttribute('skinIndex') && who === 'thing' ? OWN : 0;
-			if (!ready.has(material)) {
-				ready.add(material);
-				material.onBeforeCompile = (shader) => patch(shader, material);
-				material.needsUpdate = true;
-			}
+			know(material);
 			if (material.transparent) layers.push(mesh);
 			else solid.push(material);
 		});
@@ -461,6 +490,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	}
 	return {
 		steps,
+		prepare,
 		/** From the next drawing on. null: the sun again. */
 		night(to: Night | null): void {
 			night = to;

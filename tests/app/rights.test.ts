@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
 import { CONTACT, RIGHTS_NAME, rightsPath } from '../../src/lib/messages-rights.ts';
+import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor, MESSAGES } from '../../src/lib/messages.ts';
 import { pageAddress, viewName } from '../../src/lib/server/page-address.ts';
 import { elements, textOf } from '../fixtures/html.ts';
@@ -14,7 +15,7 @@ describe('the page about rights', () => {
 		for (const [path, data] of [['', undefined], ['/items', undefined], ['/items/1', undefined], ['/search', undefined], ['/items/999999', undefined], ['/items', withoutData('none')]] as const) {
 			const { body } = await openPage(`/${locale}${path}`, data);
 			const links = elements(elements(body, 'footer')[0]!, 'a');
-			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/about`, m.aboutSite.title], [`/${locale}/rights`, m.rights.title]]);
+			expect(links.map((a) => [a.attributes.href, flat(textOf(a))]), path).toEqual([[`/${locale}/about`, unmarked(m.aboutSite.title)], [`/${locale}/rights`, unmarked(m.rights.title)]]);
 		}
 	});
 	it('says in Japanese on a Japanese page whose site it is, and in English where the words are not translated', async () => {

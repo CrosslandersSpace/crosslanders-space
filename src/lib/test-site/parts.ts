@@ -3,6 +3,7 @@ import { isUnspaced, searchKey } from '../contracts/search-key.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { EntityRef, KindRow, LabelRow, TextRow, WebEntity, WebProjection } from '../contracts/web.ts';
 import type { EntityFacts, PageSource, ResultFacts, WordsWanted } from '../server/read-model/source.ts';
+import { SEARCH_TYPES } from '../search-address.ts';
 import { entityKey, inLocale } from '../server/read-model/lists.ts';
 import { candidatesIn, loose, nearest, nearRule } from '../server/read-model/near.ts';
 import { entityFactsOf, resultFactsOf } from '../server/read-model/memory.ts';
@@ -177,7 +178,7 @@ export type Parts = {
 
 export type SearchSource = Pick<PageSource, 'search' | 'resultFacts' | 'facts' | 'words' | 'names'> & { /** Of what can be searched for, by `type|id`. */ lineOf(key: string): Line | undefined };
 /** What the pages of results ask of a source. Anything else, and anything about other things, is answered by `whole`. */
-export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>, /** Asked before the whole. */ next: Pick<PageSource, 'facts' | 'words'> | null = null): Promise<SearchSource> {
+export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>, /** Asked before the whole. */ next: Pick<PageSource, 'facts' | 'words' | 'resultFacts'> | null = null): Promise<SearchSource> {
 	const [file, seen] = await Promise.all([files.search(), files.seen(locale)]);
 	const nameOf = new Map<Entry, number>();
 	const lines = new Map<string, Line & { name: number }>();
@@ -267,16 +268,23 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const ownLabels = labelsOf(file);
 	const kinds = inLocale(seen.kinds, locale, (k) => k.questKind);
 	const areKnown = (refs: EntityRef[]) => refs.every((ref) => lines.has(entityKey(ref)));
+	const factsAt = (refs: EntityRef[]) =>
+		refs.map(({ type, id }) => {
+			const { kind, categories, methods, quest } = lines.get(entityKey({ type, id }))!;
+			return { ref: { type, id }, kind, categories, methods, quest };
+		});
 	return {
 		search,
 		lineOf: (key) => lines.get(key),
 		resultFacts: async (refs) => {
-			if (!areKnown(refs)) return (await whole()).resultFacts(refs);
-			return refs.map(({ type, id }) => {
-				const { kind, categories, methods, quest } = lines.get(entityKey({ type, id }))!;
-				return { ref: { type, id }, kind, categories, methods, quest };
-			});
+			if (!areKnown(refs)) {
+				const [here, others] = [refs.filter((r) => lines.has(entityKey(r))), refs.filter((r) => !lines.has(entityKey(r)))];
+				const all = new Map([...(await factsAt(here)), ...(await (next ?? (await whole())).resultFacts(others))].map((f) => [entityKey(f.ref), f]));
+				return refs.flatMap((r) => all.get(entityKey(r)) ?? []);
+			}
+			return factsAt(refs);
 		},
+
 		facts: async (refs) => {
 			if (!areKnown(refs)) return (next ?? (await whole())).facts(refs);
 			return refs.map(({ type, id }) => {
@@ -300,11 +308,18 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			};
 		},
 		names: async (filter, its, offset, limit) => {
-			// Only how many there are.
-			if (its !== locale || limit > 0 || filter.type !== 'item' || Object.keys(filter).length > 1) return (await whole()).names(filter, its, offset, limit);
-			const lists = Object.groupBy([...lines].filter(([key]) => key.startsWith('item|')), ([, line]) => (line.held ? 'held' : line.name < 0 ? 'nameless' : 'named'));
-			const named = lists.named?.length ?? 0;
-			return { total: named + (lists.nameless?.length ?? 0), named, withheld: lists.held?.length ?? 0, ids: [], notShown: [] };
+			const { type, questKind, giver } = filter;
+			// A recipe has no name of its own, and the others are not in this file.
+			if (type === 'recipe' || !(SEARCH_TYPES as readonly string[]).includes(type)) return (await whole()).names(filter, its, offset, limit);
+			const ids = filter.ids && new Set(filter.ids);
+			const all = [...lines].filter(([key, { quest }]) =>
+				key.startsWith(`${type}|`) &&
+				(questKind === undefined || quest?.questKind === questKind) &&
+				(giver === undefined || (quest?.giver.state === 'resolved' && quest.giver.ref.id === giver)) &&
+				(!ids || ids.has(key.slice(type.length + 1))));
+			const { named = [], nameless = [], held = [] } = Object.groupBy(all, ([, line]) => (line.held ? 'held' : line.name < 0 ? 'nameless' : 'named'));
+			const listed = [...named, ...nameless].map(([key]) => key.slice(type.length + 1));
+			return { total: listed.length, named: named.length, withheld: held.length, ids: listed.slice(offset, offset + limit), notShown: [] };
 		}
 	};
 }

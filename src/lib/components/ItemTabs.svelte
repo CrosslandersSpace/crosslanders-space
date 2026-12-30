@@ -163,7 +163,7 @@
 	});
 	/** Then it is said once among the details. */
 	const byCondition = ({ rows }: { rows: { match: string }[] }) => rows.length > 1 && rows.every((r) => r.match === 'tags');
-	const sameOf = (target: Target, count: number) => [nameOf(target), m.sameEntries(count)].filter(Boolean).join(' ');
+	const sameOf = (target: Target, count: number) => [target.state === 'resolved' ? page.spokenOf(target.ref) : null, m.sameEntries(count)].filter(Boolean).join(' ');
 	const amount = (quantity: Quantity, words: (amount: string) => string) => (quantity.state === 'given' ? words(quantityText(quantity, m)) : '');
 	/** How the list of the group can be asked for this item: as something named, or as what meets a condition. */
 	const listWith = ({ kind, rows }: ItemPage['uses'][number]): keyof typeof m.item.find | null => {

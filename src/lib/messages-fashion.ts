@@ -118,6 +118,3 @@ export const fashionJa: FashionMessages = {
 	aboutGlow: '✦: ゲーム内で光ります。ここでの明るさの見え方は近似です。',
 	aboutParts: '同時に着られない衣装は、モデルの形から読み取っています。髪を覆うかぶりものについては推定です。'
 };
-/** In the script: the words of the interface as the page has it. */
-export const fashionMessagesOf = (document: Document): FashionMessages =>
-	document.getElementById('content')?.closest('[lang]')?.getAttribute('lang') === 'ja' ? fashionJa : fashionEn;

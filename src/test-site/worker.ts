@@ -1,6 +1,7 @@
 import site from 'site-server';
 import { isLocale } from '../lib/contracts/locales.ts';
 import { openFiles, type AssetFile, type FileName } from '../lib/test-site/files.ts';
+import { hasOther } from '../lib/test-site/guide.ts';
 import { filesFor } from '../lib/test-site/needed.ts';
 import type { PartRow } from '../lib/test-site/parts.ts';
 import { patiently } from './again.ts';
@@ -84,7 +85,7 @@ const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
 	// What stands in the file of all records too.
-	if (name.startsWith('items-')) await reachable(address);
+	if (hasOther(name)) await reachable(address);
 	return (await (await neededAt(address)).json()) as unknown;
 }, async (number) => {
 	const address = `${__VERSION__.parts}${number}.json`;

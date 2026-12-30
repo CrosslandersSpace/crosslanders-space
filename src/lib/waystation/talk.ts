@@ -1,21 +1,23 @@
 import type { WorldTopic } from '../contracts/articles.ts';
 import type { HostedId } from './places.ts';
 
-type Words = { ja: string; en: string };
+export type { HostedId };
+
+export type Words = { ja: string; en: string };
 /** `asks`: what the reader can ask, with the answer. `folk`: asked about the residents. `doors`: pages of the site, after the language. */
 type Talk = {
 	who: Words;
 	hi: Words;
-	asks?: { /** In the address. */ id: string; ask: Words; answer: Words; /** Articles say more about it. */ topic?: WorldTopic }[];
+	asks?: readonly { /** In the address. */ id: string; ask: Words; answer: Words; /** Articles say more about it. */ topic?: WorldTopic }[];
 	folk?: { ask: Words; answer: Words };
-	doors: { path: string; words: Words }[];
+	doors: readonly { path: string; words: Words }[];
 };
 
 /**
  * What the residents say on the island. It is written for this site; what it says about the game rests on the texts of
  * the game (16.0.2). The names are the official ones.
  */
-export const TALK: Record<HostedId, Talk> = {
+const talk = {
 	world: {
 		who: { ja: 'ユードラ', en: 'Eudora' },
 		hi: { ja: 'ようこそ、わたしたちのウェイステーションへ。どこへでもご案内しますし、この世界のお話もできますよ。', en: 'Welcome to our Waystation! I can show you around, or tell you about this world.' },
@@ -189,10 +191,14 @@ export const TALK: Record<HostedId, Talk> = {
 		hi: { ja: '高い曲を買う前に、聴いてたしかめる。', en: 'Hear a song before you spend a fortune on it.' },
 		doors: [{ path: 'items?songs=all', words: { ja: '曲をえらぶ', en: 'Pick a song' } }]
 	}
-};
+} as const satisfies Record<HostedId, Talk>;
+
+export const TALK: Record<HostedId, Talk> = talk;
+/** What can be asked at a place. */
+export type AskId<K extends HostedId> = (typeof talk)[K] extends { asks: readonly { id: infer I extends string }[] } ? I : never;
 
 /** Who lives in the Crosslands, as far as one may know from the beginning. */
-export const FOLK: { who: Words; about: Words }[] = [
+const folk = [
 	{ who: { ja: 'ユードラ', en: 'Eudora' }, about: { ja: 'ウェイステーションの案内役。メンバーの手続きや、装飾者・建築家の認定を受けもつクマ。', en: 'The bear who looks after the Waystation: membership, and who may decorate and build.' } },
 	{ who: { ja: 'ニビット', en: 'Nibbit' }, about: { ja: '村の統括管理責任者を名のるクマ。新聞売店もいとなむ。', en: 'A bear with a grand title in the running of the village, and a newsstand.' } },
 	{ who: { ja: 'ルーミー', en: 'Roomie' }, about: { ja: 'あなたの家の同居クマ。インテリアの相談役で、昼寝スポットにくわしい。', en: 'The bear you share your home with. Good for advice on interiors, and an expert on places to nap.' } },
@@ -206,4 +212,6 @@ export const FOLK: { who: Words; about: Words }[] = [
 	{ who: { ja: 'DJ ファズE', en: 'DJ Fuzz E' }, about: { ja: '音楽で人を集め、みんなを踊らせるのが使命のクマ。', en: 'A bear with one mission: bring people together and get everybody dancing.' } },
 	{ who: { ja: 'ルディ', en: 'Rudi' }, about: { ja: '冒険者ギルド「自由民連合」の立ち上げ人。', en: 'Founder of a guild of adventurers.' } },
 	{ who: { ja: 'ルナ', en: 'Luna' }, about: { ja: '荒野が姿を変える場所を旅するクマ。', en: 'A bear who travels where the Wilderness changes its shape.' } }
-];
+] as const satisfies { who: Words; about: Words }[];
+export const FOLK: readonly { who: Words; about: Words }[] = folk;
+export type FolkName = (typeof folk)[number]['who']['en'];

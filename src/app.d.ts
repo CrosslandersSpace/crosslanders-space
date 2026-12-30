@@ -20,6 +20,8 @@ declare global {
 			/** An error in the code of a page, with its place there. */
 			broken?: { place: string | null };
 			articles: ArticleSource;
+			/** The page that comes is one window. */
+			fills?: boolean;
 			/** Pictures, models and sounds. */
 			assets: AssetSource;
 		}
