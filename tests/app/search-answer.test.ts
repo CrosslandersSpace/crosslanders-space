@@ -39,6 +39,11 @@ it('gives none of a thing of which nothing can be said yet: neither a picture no
 	const { of, linked } = await answerIn('Sample Lantern', bare);
 	expect(of).toBeUndefined();
 	expect(linked).toContain('/en/card/2');
+	// A price for any shop, when no shop has things of its kind, is no way either.
+	const standIn = changed((copy) => {
+		for (const e of copy.entities) if (e.type === 'item' && e.id === '2') e.acquisition = [{ method: 'buy', viaKind: 'merchant', via: { state: 'not_given' }, match: 'not_given', level: null, quantity: { state: 'not_given' }, costs: [], anyShop: true, noShopOfKind: true }];
+	});
+	expect((await answerIn('Sample Lantern', standIn)).of).toBeUndefined();
 });
 
 it('of two people with one name it is the only one with a portrait, and the other stays among the results', async () => {

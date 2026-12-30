@@ -31,7 +31,7 @@ export async function readAnswer(source: PageSource, assets: AssetSource, { resu
 	}
 	if (type === 'item') {
 		const card = await readCard(source, assets, id, locale);
-		if (!card || (!card.picture && !card.item.acquisition.some((a) => !isStandIn(a, card.item.kind)))) return null;
+		if (!card || (!card.picture && !card.item.acquisition.some((group) => group.rows.some((a) => !isStandIn(a, card.item.kind))))) return null;
 		return { of: 'item' as const, id, card };
 	}
 	if (type !== 'character') return null;
