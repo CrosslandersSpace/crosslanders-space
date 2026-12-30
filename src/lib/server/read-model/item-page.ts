@@ -98,17 +98,20 @@ export async function readItems(
 	place: Place,
 	/** Of what there are pictures. */
 	pictures: AssetIndex['pictures'] | null = null,
-	coloursOf?: ColoursOf
+	coloursOf?: ColoursOf,
+	/** The order of the same list, where it has been read already. */
+	ordered?: ReturnType<typeof orderFor>
 ): Promise<SearchContent | null> {
 	const { known, kinds, sides, dyes, shops, colours, conditions, query } = await itemQuery(source, { ...read, tooLong }, coloursOf);
-	const found = await readResults(source, query, locale, place, undefined, orderFor(source, query, locale, pictures));
+	const order = ordered ?? orderFor(source, query, locale, pictures);
+	const found = await readResults(source, query, locale, place, undefined, order);
 	if (!found) return null;
 	const categories = known.map(({ key, kind, label, nameless }): CategoryChoice => ({
 		key,
 		kind,
 		name: { state: nameless ? 'no_text' : 'resolved', label }
 	}));
-	const parts = orderFor(source, query, locale, pictures) && isParted(conditions) ? partsIn(found.results.map((r) => r.ref.id), tilesFrom(await source.tiles()).sorts, known) : [];
+	const parts = order && isParted(conditions) ? partsIn(found.results.map((r) => r.ref.id), tilesFrom(await source.tiles()).sorts, known) : [];
 	const free = !tooLong && !conditions.text && conditions.categories.length === 0 && !conditions.method && !conditions.kind && !conditions.use && !conditions.side && !conditions.dyed && !conditions.takes && !conditions.colour && !conditions.shop;
 	const all = free ? await source.names({ type: 'item' }, locale, 0, 0) : null;
 	const tiles = await readTiles(source, found.results);
@@ -143,13 +146,16 @@ export async function readBeside(source: PageSource, id: string, kind: ItemKind 
 	const asked = new URLSearchParams(isNamed ? from.query : kind ? { kind } : {});
 	if (isNamed && readSongsPlace(asked)) return readSongs(source, readText(asked).text, locale);
 	const conditions = readConditions(asked);
+	let order: ReturnType<typeof orderFor>;
 	const leaf = async (): Promise<Place> => {
 		const { query } = await itemQuery(source, conditions);
 		if (isNamed || !query) return readPlace(asked) ?? FIRST;
 		// Without a list that the address names there is only the kind.
-		const { hits } = await (orderFor(source, query, locale, pictures)?.(0, MAX_RESULTS) ?? source.search.find({ text: '', categories: [], method: null, ...(query.kind && { kind: query.kind }), types: query.types, locale, offset: 0, limit: MAX_RESULTS, bare: true }));
-		return { page: Math.floor(Math.max(0, hits.findIndex((h) => h.ref.id === id)) / RESULTS_PER_PAGE) + 1, release: null };
+		order = orderFor(source, query, locale, pictures);
+		const ids = order ? await order.ids() : (await source.search.find({ text: '', categories: [], method: null, ...(query.kind && { kind: query.kind }), types: query.types, locale, offset: 0, limit: MAX_RESULTS, bare: true })).hits.map((h) => h.ref.id);
+		return { page: Math.floor(Math.max(0, ids.indexOf(id)) / RESULTS_PER_PAGE) + 1, release: null };
 	};
-	return (await readItems(source, conditions, locale, await leaf(), pictures, coloursOf)) ?? (await readItems(source, conditions, locale, FIRST, pictures, coloursOf))!;
+	const place = await leaf();
+	return (await readItems(source, conditions, locale, place, pictures, coloursOf, order)) ?? (await readItems(source, conditions, locale, FIRST, pictures, coloursOf, order))!;
 }
 const FIRST: Place = { page: 1, release: null };
