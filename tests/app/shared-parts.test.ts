@@ -453,11 +453,11 @@ describe('what names a thing on another page', () => {
 
 describe('how an emote plays', () => {
 	const motionPersonsOf = MESSAGES.en.systems.motionPersons;
-	it('is told with the lengths of the files, and that nobody checked them in the game', async () => {
+	it('is told with its lengths, and that nobody checked them in the game', async () => {
 		const { body } = await openPage('/en/items/1');
 		const said = elements(body, 'p').map((p) => textOf(p).replace(/\s+/g, ' ').trim());
 		expect(said).toContain('Animation: repeats – start 1.5 s / repeated part 4.33 s');
-		expect(said).toContain('The lengths are those in the game files. They were not checked in the game.');
+		expect(said).toContain('The lengths were not checked in the game.');
 		expect(said).toContain(MESSAGES.en.systems.notes.mount);
 	});
 	it('has the number of participants and the music only where the files state them', async () => {
@@ -471,8 +471,8 @@ describe('how an emote plays', () => {
 			const page = await said(`/${locale}/items/1`);
 			expect(page).toContain(motionPersons(2));
 			expect(page).toContain(motionMusic);
-			expect((await said(`/${locale}/items/1`, silent)).filter((p) => p === motionMusic || /参加人数|participant/.test(p))).toEqual([]);
+			expect((await said(`/${locale}/items/1`, silent)).filter((p) => p === motionMusic || /^\d+人で行い|^For \d+ (person|people)/.test(p))).toEqual([]);
 		}
-		expect(motionPersonsOf(1)).toBe('The game files list 1 participant for it.');
+		expect(motionPersonsOf(1)).toBe('For 1 person.');
 	});
 });

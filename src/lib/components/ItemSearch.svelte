@@ -87,7 +87,7 @@
 	const shop = $derived(shops.find((s) => s.key === conditions.shop));
 	/** Their characters say nothing about how a name is read. */
 	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
-	const dyeName = $derived((conditions.takes && page.nameOf({ type: 'item', id: conditions.takes })) || m.unknown);
+	const dyeName = $derived((conditions.takes && page.spokenOf({ type: 'item', id: conditions.takes })) || m.unknown);
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 

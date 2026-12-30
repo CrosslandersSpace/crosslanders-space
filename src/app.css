@@ -574,6 +574,10 @@ article dt {
 small {
 	color: var(--quiet);
 }
+/* In which language a name is shown: one piece, also on a small tile. */
+small:has(> .raw) {
+	display: inline-block;
+}
 .note,
 small {
 	font-size: 0.875rem;

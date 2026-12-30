@@ -17,9 +17,8 @@ A new English word that is neither translated nor in `OPEN` is an error of the t
 
 ## What stays English
 
-- The rights page, "About this site", and the legal lines at the bottom: until somebody who knows the law has read a translation.
-- The articles and stories, which are in Japanese and English.
-- Long notes inside the folds (parts of `systems`, `guidance`, `seen`, `recorded`, `periods`).
+- The rights page and the legal lines at the bottom: until somebody who knows the law has read a translation.
+- The articles themselves, as far as nobody has translated them.
 
 ## Words of the game
 

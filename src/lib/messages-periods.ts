@@ -33,5 +33,5 @@ export const periodsJa: typeof periodsEn = {
 		used_up: (period) => `使い切り(${period})`,
 		day_changes: (period) => `日付とともに変わる(${period})`
 	},
-	note: 'ゲーム内の文章にある内容です。いつ切り替わるかは未確認です。'
+	note: 'ゲーム内の文章による内容です。いつ切り替わるかは未確認です。'
 };

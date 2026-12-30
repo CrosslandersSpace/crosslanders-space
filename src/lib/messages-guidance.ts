@@ -1,4 +1,3 @@
-import { statesEn, statesJa } from './messages-states.ts';
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -9,53 +8,53 @@ export const guidanceEn = {
 	/** `begin`: of its first text. */
 	tutorialNamed: (begin: string, id: string) => `“${begin}” – Tutorial ${id}`,
 	announcement: (id: string) => `Announcement ${id}`,
-	notRead: (titles: string) => `Not read from the game files yet: ${titles}. ${statesEn.notNone}`,
+	notRead: (titles: string) => `Not confirmed: ${titles}.`,
 	/** Above what is still missing on a page. */
 	open: 'Still open',
 	all: { landmark: 'All landmarks', tournament: 'All tournaments', tutorial: 'All tutorials', announcement: 'All announcements' },
 	/** `[button]` is written by the import, in the language of the text. */
 	button:
-		'A word in square brackets such as [button] stands for a symbol that the game shows. Which button it is depends on the device and the settings, and is not stated here.',
+		'[button] stands for a button. Which one depends on your device and settings.',
 	/** These stand in the middle of a sentence. */
 	location: 'the location',
 	discovery: 'how it is discovered',
 	facilities: 'its facilities',
-	landmarks: 'Only the names are known. Location, discovery and facilities of these places were not read yet.',
+	landmarks: 'Where these places are and what is there is not confirmed.',
 	tournaments:
-		'These are tournaments that the game knows. Whether and when one is held was not read. This site has no rankings.',
-	number: (id: string) => `Number ${id} on this site`,
+		'Whether and when one is held is not confirmed.',
+	number: (id: string) => `No. ${id}`,
 	sameTitle: 'Tournaments with the same title',
-	sameTitleCount: (n: number) => `${n} more with this title. This one differs in:`,
+	sameTitleCount: (n: number) => `${n} more with this title. Different here:`,
 	differs: { description: 'description', entry: 'entry', rewards: 'rewards' },
 	differsIn: 'differs in:',
-	noDifference: 'nothing that was read tells them apart',
+	noDifference: 'no difference was found',
 	entry: 'What is handed in',
 	/** Above what the client compares before a thing can be handed in. */
-	checks: 'What the game checks before it offers something to hand in:',
-	checkStart: (length: string) => `It was obtained after the start of the tournament. The start is ${length} before the end.`,
+	checks: 'To hand something in:',
+	checkStart: (length: string) => `You got it after the start of the tournament, ${length} before the end.`,
 	checkBetter: {
-		lower: 'It is better than what the player has already handed in. The lower value is the better one.',
-		higher: 'It is better than what the player has already handed in. The higher value is the better one.'
+		lower: 'It is better than what you handed in before. Lower is better.',
+		higher: 'It is better than what you handed in before. Higher is better.'
 	},
 	length: (seconds: number) =>
 		seconds % 3600 === 0 ? plural(seconds / 3600, 'hour') : seconds % 60 === 0 ? plural(seconds / 60, 'minute') : plural(seconds, 'second'),
-	checksTitle: 'what the game checks before something can be handed in',
-	checksNote: 'The game can check more when it is handed in. There may be others that were not read.',
-	checksNotRead: `What the game checks before something can be handed in was not read. ${statesEn.notNone}`,
+	checksTitle: 'what can be handed in',
+	checksNote: 'Whether there are other conditions is not confirmed.',
+	checksNotRead: 'What can be handed in is not confirmed.',
 	rewards: 'Rewards by rank',
-	places: (n: number) => `Different rewards by rank: ${n}`,
+	places: (n: number) => `Rewards by rank: ${n}`,
 	placeKind: {
 		rank: (n: number) => `Rank ${n}`,
 		top_percent: (n: number) => `Top ${n}%`
 	},
-	placesInferred: 'Whether a number is a rank or a share of the participants was inferred.',
+	placesInferred: 'Whether it is a rank or a share of the players is inferred.',
 	rewardsNotFound: 'The rewards of this rank were not found.',
 	schedule: 'when it takes place',
 	limits: 'its limits',
 	playerRequirements: 'what a player needs to take part',
 	tutorials:
-		'Texts of the tutorials, by step and by what the game is played with. For which of these a text is was inferred.',
-	untitled: 'The tutorials have no titles here. The words in quotation marks are the beginning of the first text of each. The numbers are those of this site.',
+		'The texts of the tutorials, by step and device. The device is inferred.',
+	untitled: 'They have no titles. In quotation marks: how each begins.',
 	texts: 'Texts',
 	step: (n: number) => `Step ${n}`,
 	message: (n: number) => `Text ${n}`,
@@ -64,16 +63,16 @@ export const guidanceEn = {
 	conditions: 'When it is shown',
 	conditionsRead: {
 		tests_read:
-			'All conditions that the game tests for this tutorial have been read. They are not listed here, and they do not say whether a player sees the tutorial now.',
+			'Whether you see it now depends on the game.',
 		tests_partly_read:
-			'Only a part of the conditions that the game tests for this tutorial has been read. When it is shown is therefore not confirmed.'
+			'When it is shown is not confirmed.'
 	},
 	playerGroup: 'which players it is for',
-	feature: 'which function of the game it explains',
+	feature: 'what it explains',
 	announcements:
-		'Texts that are stored in the game. They are not the current announcements of the official site. The game files do not state the region or whether one of them is shown now. The period is not confirmed.',
+		'Texts from the game, not the news of the official site. When and where they are shown is not confirmed.',
 	/** Of one announcement. */
-	numberNotRead: 'A number of this announcement has not been interpreted. Whether it stands for a region or a period is not confirmed.',
+	numberNotRead: 'For which region or time it is, is not confirmed.',
 	buttonText: 'Text on the button',
 	noText: 'There is a text, but it cannot be shown.'
 };
@@ -83,45 +82,45 @@ export const guidanceJa: GuidanceMessages = {
 	tutorial: (id) => `チュートリアル ${id}`,
 	tutorialNamed: (begin, id) => `「${begin}」 – チュートリアル ${id}`,
 	announcement: (id) => `告知 ${id}`,
-	notRead: (titles) => `ゲームデータからまだ読み取っていない項目: ${titles}。${statesJa.notNone}`,
+	notRead: (titles) => `未確認の項目: ${titles}`,
 	open: '分かっていないこと',
 	all: { landmark: 'ランドマークの一覧', tournament: '大会の一覧', tutorial: 'チュートリアルの一覧', announcement: '告知の一覧' },
 	button:
-		'[ボタン]のような角括弧の語は、ゲームが表示する記号の代わりです。どのボタンになるかは機器と設定によって変わるため、ここには記載していません。',
+		'[ボタン]は、機器と設定に合わせたボタンの代わりです。',
 	location: '場所',
 	discovery: '発見の方法',
 	facilities: '施設',
-	landmarks: '分かっているのは名称だけです。場所・発見の方法・施設はまだ読み取っていません。',
+	landmarks: 'これらの場所の位置と施設は未確認です。',
 	tournaments:
-		'ゲームに登録されている大会です。開催の有無と時期は読み取っていません。このサイトに順位表はありません。',
-	number: (id) => `このサイトでの番号: ${id}`,
+		'開催の有無と時期は未確認です。',
+	number: (id) => `番号 ${id}`,
 	sameTitle: '同じ名称の大会',
-	sameTitleCount: (n) => `同じ名称の大会がほかに${n}件あります。この大会との違い:`,
+	sameTitleCount: (n) => `同じ名称の大会がほかに${n}件あります。違い:`,
 	differs: { description: '説明', entry: '提出物', rewards: '報酬' },
 	differsIn: '違い:',
-	noDifference: '読み取った範囲では違いがありません',
+	noDifference: '違いは見つかっていません',
 	entry: '提出するもの',
-	checks: '提出できるものとして示す前にゲームが調べること:',
-	checkStart: (length) => `大会の開始より後に入手したものであること。開始は終了の${length}前です。`,
+	checks: '提出できるもの:',
+	checkStart: (length) => `大会の開始(終了の${length}前)より後に入手したもの。`,
 	checkBetter: {
-		lower: 'プレイヤーがすでに提出したものより良いこと。値が小さいほうを良いものとして扱います。',
-		higher: 'プレイヤーがすでに提出したものより良いこと。値が大きいほうを良いものとして扱います。'
+		lower: 'すでに提出したものより良いもの。小さいほど良い。',
+		higher: 'すでに提出したものより良いもの。大きいほど良い。'
 	},
 	length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}時間` : seconds % 60 === 0 ? `${seconds / 60}分` : `${seconds}秒`),
-	checksTitle: '提出の前にゲームが調べること',
-	checksNote: '実際に提出するときに、ゲームがさらに確認することもありえます。ほかに読み取っていない確認がある可能性があります。',
-	checksNotRead: `提出の前にゲームが調べることは読み取っていません。${statesJa.notNone}`,
+	checksTitle: '提出できるもの',
+	checksNote: 'ほかに条件があるかどうかは未確認です。',
+	checksNotRead: '提出できるものは未確認です。',
 	rewards: '順位ごとの報酬',
 	places: (n) => `順位による報酬の区分: ${n}`,
 	placeKind: { rank: (n) => `${n}位`, top_percent: (n) => `上位${n}%` },
-	placesInferred: '数値が順位と参加者に対する割合のどちらを表すかは推定です。',
+	placesInferred: '順位と、参加者に対する割合のどちらかは推定です。',
 	rewardsNotFound: 'この順位の報酬は見つかっていません。',
 	schedule: '開催時期',
 	limits: '制限',
 	playerRequirements: '参加に必要な条件',
 	tutorials:
-		'チュートリアルの文章を、手順と操作方法ごとに示します。どの操作方法向けかは推定です。',
-	untitled: 'ここではチュートリアルに題名がありません。「」内は、それぞれの最初の文章の冒頭です。番号はこのサイトのものです。',
+		'チュートリアルの文章を、手順と操作方法ごとに示します。操作方法は推定です。',
+	untitled: '題名はありません。「」内は、それぞれの冒頭です。',
 	texts: '文章',
 	step: (n) => `手順${n}`,
 	message: (n) => `文章${n}`,
@@ -130,15 +129,15 @@ export const guidanceJa: GuidanceMessages = {
 	conditions: '表示される条件',
 	conditionsRead: {
 		tests_read:
-			'このチュートリアルについてゲームが調べる条件は、すべて読み取っています。ここには掲載していません。現在プレイヤーに表示されるかどうかを示すものでもありません。',
+			'表示されるかどうかは、ゲームの状況によります。',
 		tests_partly_read:
-			'このチュートリアルについてゲームが調べる条件は、一部だけを読み取っています。そのため、いつ表示されるかは未確認です。'
+			'いつ表示されるかは未確認です。'
 	},
 	playerGroup: '対象のプレイヤー',
-	feature: '説明している機能',
+	feature: '説明している内容',
 	announcements:
-		'ゲーム内に保存されている文面です。公式サイトの現在の告知ではありません。地域と、現在表示されているかどうかは、ゲームデータに記載がありません。期間は未確認です。',
-	numberNotRead: 'この告知には、解釈できていない数値があります。地域や期間を表すかどうかは未確認です。',
+		'ゲーム内の文章で、公式サイトの最新のお知らせではありません。表示される時期と地域は未確認です。',
+	numberNotRead: '対象の地域や期間は未確認です。',
 	buttonText: 'ボタンの文字',
 	noText: '文章はありますが、表示できません。'
 };
