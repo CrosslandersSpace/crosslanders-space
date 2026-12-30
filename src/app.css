@@ -204,6 +204,10 @@ footer {
 .shell > header .short {
 	display: none;
 }
+/* A closed menu is not laid out: Chrome does that for its own reading of the page, and on a phone it holds up everything else. */
+.shell > :is(header, footer) details:not([open]) > :not(summary) {
+	display: none;
+}
 /* What a button of the header opens lies over the page, below the whole header: below its button it could begin outside the window. */
 .shell > header details > :is(ul, div) {
 	position: absolute;
