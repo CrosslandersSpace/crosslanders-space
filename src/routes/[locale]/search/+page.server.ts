@@ -3,9 +3,10 @@ import { isLocale } from '../../../lib/contracts/locales.ts';
 import { readPlace, readSiteConditions } from '../../../lib/search-address.ts';
 import type { EntityType } from '../../../lib/contracts/web.ts';
 import { readSmallPictures } from '../../../lib/server/assets/shown.ts';
-import { portraitsOf, type Portraits } from '../../../lib/server/editorial/stories.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readSiteSearch } from '../../../lib/server/read-model/site-search.ts';
+import { readAnswer } from '../../../lib/server/search-answer.ts';
+import { facesOf } from '../../../lib/server/small-card.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url, locals: { data, assets } }) => {
@@ -13,14 +14,11 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, assets
 	const { locale } = params;
 	if (!isLocale(locale) || !place) error(404);
 	const conditions = readSiteConditions(url.searchParams);
-	const { release, content } = await readContent(data, async (source) => ({
-		release: source.release,
-		content: await readSiteSearch(source, conditions, locale, place)
-	}));
+	const { release, content, answer } = await readContent(data, async (source) => {
+		const content = await readSiteSearch(source, conditions, locale, place);
+		return { release: source.release, content, answer: content && (await readAnswer(source, assets, content, locale)) };
+	});
 	if (!content) error(404);
 	const idsOf = (type: EntityType) => content.results.flatMap(({ ref }) => (ref.type === type ? [ref.id] : []));
-	const people = idsOf('character');
-	const portraits: Portraits = people.length > 0 ? await portraitsOf(assets) : new Map();
-	const faces = Object.fromEntries(people.flatMap((id) => (portraits.has(id) ? [[id, portraits.get(id)!]] : [])));
-	return { content, pictures: await readSmallPictures(assets, idsOf('item')), faces, release, outage: null };
+	return { content, answer, pictures: await readSmallPictures(assets, idsOf('item')), faces: await facesOf(assets, idsOf('character')), release, outage: null };
 };

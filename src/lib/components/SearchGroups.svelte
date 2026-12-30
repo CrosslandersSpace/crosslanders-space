@@ -26,7 +26,7 @@
 	const groups = $derived(groupsOf(content).map(({ group, all }) => ({ group, all: all.map((r) => ({ r, picture: pictureOf(r), facts: r.twin ? twinsOf(r, all) : [] })) })));
 </script>
 
-<div class="groups">
+<div class="room"><div class="groups">
 	{#each groups as { group, all } (group)}
 		<section class={`few-${Math.min(all.length, 4)}`}>
 			<h3 id="found-{group}">{group === 'quest' || group === 'errand' ? m.search.types[group] : m.search.typeFilter[group]}</h3>
@@ -35,7 +35,7 @@
 					<li>
 						<span class="sign">{#if picture}<img class={{ face: group === 'character' }} src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{:else}<TypeSign of={group} kind={iconOf(r.kind, [])} />{/if}</span>
 						<div>
-							<TargetLink target={{ state: 'resolved', ref: r.ref }} {page} />
+							<TargetLink target={{ state: 'resolved', ref: r.ref }} card={r.ref.type === 'item'} {page} />
 							{#if r.twin}
 								{#each facts as words, i (i)}<p class="note">{#each words as word, j (j)}{#if j > 0}{m.search.between}{/if}<GameText {word} {page} />{/each}</p>{/each}
 								{#if r.quest?.giver}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
@@ -47,9 +47,12 @@
 			</ul>
 		</section>
 	{/each}
-</div>
+</div></div>
 
 <style>
+	.room {
+		container-type: inline-size;
+	}
 	h3 {
 		margin: 0.4rem 0 0.1rem;
 		font-size: 0.9375rem;
@@ -60,8 +63,8 @@
 		gap: 0.1rem 0.75rem;
 		margin: 0;
 	}
-	/* On a wide window short groups share a line. */
-	@media (min-width: 70rem) {
+	/* With much room short groups share a line. */
+	@container (min-width: 64rem) {
 		.groups {
 			display: grid;
 			grid-template-columns: repeat(4, minmax(0, 1fr));
