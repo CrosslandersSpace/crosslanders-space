@@ -607,6 +607,8 @@ export const zhHant = {
 		dye: '染色',
 		dyeStated: '遊戲檔案裡寫有染色地點',
 		order: '排序',
+		size: '圖片大小',
+		sizes: { small: '小', usual: '中', large: '大' },
 		picturedFirst: '有圖片的在前，然後按種類',
 		byPart: '按種類，有圖片的在前',
 		orders: { usual: '按相符程度，或按編號', name: '按名稱', price: '價格：從低到高', 'price-down': '價格：從高到低', rarity: '稀有的在前', colour: '按顏色' },

@@ -608,6 +608,8 @@ export const it = {
 		dye: 'Tingere',
 		dyeStated: 'I file di gioco indicano dove tingerlo',
 		order: 'Ordina',
+		size: 'Dimensione delle immagini',
+		sizes: { small: 'Piccola', usual: 'Media', large: 'Grande' },
 		picturedFirst: 'Prima con immagine, poi per tipo',
 		byPart: 'Per tipo, prima con immagine',
 		orders: { usual: 'Per corrispondenza, o per numero', name: 'Per nome', price: 'Prezzo: crescente', 'price-down': 'Prezzo: decrescente', rarity: 'Prima i rari', colour: 'Per colore' },

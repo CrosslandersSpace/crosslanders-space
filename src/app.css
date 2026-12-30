@@ -822,6 +822,8 @@ article li {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
+	/* A word like the German one for yes is short. */
+	min-width: 2.75rem;
 	min-height: 2.75rem;
 	margin-inline-end: 1.25rem;
 }

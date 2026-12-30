@@ -56,4 +56,28 @@ describe.runIf(process.env.TEST_BROWSER)('the search of the whole site', () => {
 		expect(tab.sent.filter((r) => r.url.includes('/search')).length).toBe(asked);
 		await tab.close();
 	});
+
+	it.each([[1366, 650], [390, 760]] as const)('at %i by %i a whole name is answered at first place, and a result opens its card on the same screen', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
+		const press = async (what: string) => {
+			const [x, y] = await tab.run<[number, number]>(`(() => { const e = document.querySelector('${what}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+			for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		};
+		await tab.open(`${site.origin}/en/search?q=sample+lantern`);
+		// Its name and the first way to get it are in sight at once.
+		expect(await tab.run(`(() => { const a = document.querySelector('[data-answer="item"]'), pane = a.closest('[data-moves]').getBoundingClientRect(); return [a.querySelector('h2'), a.querySelector('dd')].map((e) => { const r = e.getBoundingClientRect(); return r.top >= pane.top && r.bottom <= Math.min(pane.bottom, innerHeight); }); })()`)).toEqual([true, true]);
+		expect(await tab.run(`document.querySelectorAll('.groups [data-mention$="/card/2"]').length`)).toBe(0);
+		expect(await tab.run(`document.documentElement.scrollWidth > innerWidth`)).toBe(false);
+
+		await tab.open(`${site.origin}/en/search?q=sample`);
+		expect(await tab.run(`document.querySelector('[data-answer]')`)).toBeNull();
+		await tab.until(`'steps' in document.documentElement.dataset`);
+		await press('.groups [data-mention$="/card/1"]');
+		await tab.until(`document.querySelector('[data-small-card]:popover-open [data-card="1"]') !== null`);
+		expect(await tab.run(`location.pathname + location.search`)).toBe('/en/search?q=sample');
+		await press('[data-small-card] [data-card-close]');
+		await tab.until(`document.querySelector('[data-small-card]') === null && document.activeElement.matches('[data-mention$="/card/1"]')`);
+		await tab.close();
+	});
 });

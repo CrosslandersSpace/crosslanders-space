@@ -613,6 +613,8 @@ export const pl = {
 		dye: 'Farbowanie',
 		dyeStated: 'Pliki gry podają, gdzie farbować',
 		order: 'Sortuj',
+		size: 'Rozmiar obrazków',
+		sizes: { small: 'Mały', usual: 'Średni', large: 'Duży' },
 		picturedFirst: 'Najpierw z obrazkiem, potem według rodzaju',
 		byPart: 'Według rodzaju, najpierw z obrazkiem',
 		orders: { usual: 'Według trafności lub numeru', name: 'Według nazwy', price: 'Cena: od najniższej', 'price-down': 'Cena: od najwyższej', rarity: 'Najpierw rzadkie', colour: 'Według koloru' },

@@ -16,41 +16,48 @@
 </script>
 
 {#if costs.length > 0 || grade?.step}
-	<p class="foot">
+	<p class="tile-foot">
 		{#if grade?.step}<span data-rarity={grade.step}><span aria-hidden="true">{'★'.repeat(grade.step)}</span>{#if word && 'text' in word}<span class="raw">{word.text}</span>{/if}</span>{/if}
 		{#if costs[0]}
 			<span class="price" title={costs.map((c) => `${c.word} ${c.amount}`).join(' + ')}>
 				<span class="raw">{costs.map((c) => `${c.word} ${c.amount}`).join(' + ')}</span>
-				<span aria-hidden="true">{#each all ? costs : costs.slice(0, 1) as cost, i (i)}{i > 0 ? ' + ' : ''}{#if cost.picture}<img class="coin" src={cost.picture.path} width={cost.picture.width} height={cost.picture.height} alt="" loading="lazy" />{:else}{cost.word}{/if} <b><Digits text={String(cost.amount)} {page} /></b>{/each}{costs.length > 1 && !all ? ' +' : ''}</span>
+				<span aria-hidden="true">{#each all ? costs : costs.slice(0, 1) as cost, i (i)}{i > 0 ? ' ' : ''}<span class={cost.picture && 'cost'}>{i > 0 ? '+ ' : ''}{#if cost.picture}<img class="coin" src={cost.picture.path} width={cost.picture.width} height={cost.picture.height} alt="" loading="lazy" />{:else}{cost.word}{/if} <b><Digits text={String(cost.amount)} {page} /></b>{costs.length > 1 && !all ? ' +' : ''}</span>{/each}</span>
 				{#if pieces}<Digits text={pieces} {page} />{/if}
 			</span>
 		{/if}
 	</p>
 {/if}
 
+<!-- For all: the lists that the script makes have it too. -->
 <style>
-	.foot {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: center;
-		gap: 0 0.35rem;
-		margin: 0;
-		font-size: 0.75rem;
-		line-height: 1.4;
-		color: var(--ink);
-	}
-	[data-rarity] {
-		padding-inline: 0.3rem;
-		border-radius: 0.6rem;
-		letter-spacing: -0.05em;
-		background: var(--rarity, none);
-	}
-	/* The rule for the pictures of the things themselves is wider. */
-	.foot .coin.coin {
-		display: inline-block;
-		width: 1.1rem;
-		height: 1.1rem;
-		vertical-align: -0.2rem;
+	:global {
+		.tile-foot {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: center;
+			gap: 0 0.35rem;
+			margin: 0;
+			font-size: 0.75rem;
+			line-height: 1.4;
+			color: var(--ink);
+		}
+		.tile-foot [data-rarity] {
+			padding-inline: 0.3rem;
+			border-radius: 0.6rem;
+			letter-spacing: -0.05em;
+			background: var(--rarity, none);
+		}
+		/* A currency and its number are one. The next one begins with its plus. */
+		.tile-foot .cost {
+			white-space: nowrap;
+		}
+		/* The rule for the pictures of the things themselves is wider. */
+		.tile-foot .coin.coin {
+			display: inline-block;
+			width: 1.1rem;
+			height: 1.1rem;
+			vertical-align: -0.2rem;
+		}
 	}
 </style>
