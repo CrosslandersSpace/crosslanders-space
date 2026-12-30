@@ -89,6 +89,8 @@
 {#if note}<p class="note">{note}</p>{/if}
 {#if noSum}<p class="note">{m.pointsNoSum}</p>{/if}
 {#if progression.levels.some((l) => l.quests.length > 0)}<p class="note">{m.questMap.levelNote}</p>{/if}
+<!-- What one asks first: it would stand below all levels. -->
+{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
 <!-- What a level says about itself is a text of the game and no condition. -->
 {#if together}
 	<p class="part">{m.everyLevel}</p>
@@ -152,7 +154,6 @@
 	<p class="note">{m.recorded.festivalQuestsNote}</p>
 	<FestivalQuests quests={festivalQuests.map((q) => (legendOf(festivalQuests).some((s) => s.state === q.state) ? { ...q, state: null } : q))} {page} />
 {/if}
-{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
 {#if progression.beaconStates}<BeaconStates claim={progression.beaconStates} {page} />{/if}
 {#if progression.stateTexts}<StateTexts claim={progression.stateTexts} {page} />{/if}
 {#if aims.length > 0}

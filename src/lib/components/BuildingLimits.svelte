@@ -1,39 +1,79 @@
 <script lang="ts">
 	import type { BuildingLimits } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
-	import Tags from './Tags.svelte';
 
-	/** How many things there can be in a home or a waystation, by the level of its progression. */
+	/** How many things there can be in a home or a waystation: a line for each kind, and what each level adds folded. */
 	let { claim, page }: { claim: BuildingLimits; page: PageContext } = $props();
 	const m = $derived(page.m.recorded);
-	/** More steps than these are folded: the first and the last number say most of it. */
-	const OPEN_STEPS = 6;
 	type Limit = NonNullable<BuildingLimits['value']>['limits'][number];
-	/** Several texts can have the same words. */
-	const wordsOf = ({ full, texts }: Limit) => [...new Map([full, ...texts].map((t) => page.labelOf(t)).map((w) => [JSON.stringify(w), w])).values()];
+	/** The game has a word for some kinds. Of the others it says only that there are too many. What is no kind of its own is all the rest. */
+	const nameOf = ({ tags, full }: Limit) => {
+		const own = (tags ?? []).filter((t) => t.role !== 'no');
+		const named = own.map(page.labelOf).find((w) => 'text' in w && !w.nameless);
+		return named ?? (own.length > 0 ? page.labelOf(full) : null);
+	};
+	const numberAt = ({ levels }: Limit, level: number) => levels.findLast((l) => l.from <= level)?.number ?? null;
+	const growing = $derived((claim.value?.limits ?? []).filter((l) => l.levels.length > 1));
+	const steps = $derived([...new Set(growing.flatMap((l) => l.levels.map((s) => s.from)))].sort((a, b) => a - b));
 </script>
 
-{#snippet steps(levels: Limit['levels'])}
-	<ul>{#each levels as { from, number } (from)}<li><Digits text={m.limitFrom(from, number)} {page} /></li>{/each}</ul>
+{#snippet kind(word: ReturnType<typeof nameOf>)}
+	{#if word}<GameText {word} {page} />{:else}{m.limitOthers}{/if}
 {/snippet}
 
 {#if claim.value}
 	<h3>{m.limits[claim.value.area]}</h3>
-	<p class="note">{m.limitsNote}</p>
-	{#each claim.value.counted as tags, i (i)}<div class="line">{m.limitsCounted}<Tags {tags} inline {page} /></div>{/each}
-	{#each claim.value.limits as limit, i (i)}
-		<div class="part">{m.limitFor}<Tags tags={limit.tags} inline {page} /></div>
-		{#if limit.levels.length > OPEN_STEPS}
-			<details>
-				<summary><Digits text={m.limitSpan(limit.levels[0]!.number, limit.levels.at(-1)!.number)} {page} /></summary>
-				{@render steps(limit.levels)}
-			</details>
-		{:else}{@render steps(limit.levels)}{/if}
-		<p>{m.limitWords}:</p>
-		<ul>{#each wordsOf(limit) as word, j (j)}<li><GameText {word} {page} /></li>{/each}</ul>
-	{/each}
+	<dl class="limits">
+		{#each claim.value.limits as limit, i (i)}
+			<div>
+				<dt>{@render kind(nameOf(limit))}</dt>
+				<dd><Digits text={limit.levels.length > 1 ? m.limitSpan(limit.levels[0]!.number, limit.levels.at(-1)!.number) : String(limit.levels[0]!.number)} {page} /></dd>
+			</div>
+		{/each}
+	</dl>
+	{#if growing.length > 0}
+		<details>
+			<summary>{m.limitLevels}</summary>
+			<table>
+				<thead><tr><th scope="col">{m.limitLevel}</th>{#each growing as limit, i (i)}<th scope="col">{@render kind(nameOf(limit))}</th>{/each}</tr></thead>
+				<tbody>
+					{#each steps as level (level)}
+						<tr><th scope="row">{level}</th>{#each growing as limit, i (i)}<td><Digits text={String(numberAt(limit, level) ?? '–')} {page} /></td>{/each}</tr>
+					{/each}
+				</tbody>
+			</table>
+		</details>
+	{/if}
+	<Aside words={m.limitsNote} />
 {/if}
 <ClaimState block {claim} {page} />
+
+<style>
+	.limits {
+		display: grid;
+		gap: 0.35rem;
+		max-width: 30rem;
+		margin: 0.5rem 0;
+	}
+	.limits div {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+	dd {
+		flex: none;
+		margin: 0;
+		font-size: 1.15rem;
+		font-weight: 700;
+	}
+	th,
+	td {
+		padding: 0.2rem 0.6rem;
+		text-align: end;
+	}
+</style>
