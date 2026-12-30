@@ -57,6 +57,21 @@ describe.runIf(process.env.TEST_BROWSER)('the search of the whole site', () => {
 		await tab.close();
 	});
 
+	it.each([[1366, 650], [390, 760]] as const)('at %i by %i a question in the words of a player is answered in sight, and a press leads to its page', { timeout: PATIENCE }, async (width, height) => {
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });
+		await tab.open(`${site.origin}/en/search?q=weekly+reset#found`);
+		const seen = `(() => { const pane = document.querySelector('[data-site-answers]').closest('[data-moves]').getBoundingClientRect(); return ['#site-search', '[data-site-answers] a', '[data-site-answers] p'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top >= pane.top && r.bottom <= Math.min(pane.bottom, innerHeight); }); })()`;
+		expect(await tab.run(seen)).toEqual([true, true, true]);
+		expect(await tab.run(`document.documentElement.scrollWidth > innerWidth`)).toBe(false);
+		// The words of the answer lead there as its title does.
+		const [x, y] = await tab.run<[number, number]>(`(() => { const r = document.querySelector('[data-site-answers] p').getBoundingClientRect(); return [r.left + 20, r.top + 8]; })()`);
+		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+		await tab.until(`location.pathname + location.search === '/en/guide/start?ask=renewal' && document.readyState === 'complete'`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it.each([[1366, 650], [390, 760]] as const)('at %i by %i a whole name is answered at first place, and a result opens its card on the same screen', { timeout: PATIENCE }, async (width, height) => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 800 });

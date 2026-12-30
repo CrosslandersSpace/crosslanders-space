@@ -18,7 +18,8 @@
 	/** What can tell one from another: words of the game, or our own. */
 	const factsOf = ({ categories, methods, quest }: SearchResult) => {
 		const kind = quest && !quest.giver ? page.kindOf(quest.questKind) : null;
-		return [categoryWords(page, categories), (methods ?? []).map((k): Word => ({ text: m.method[k], fallback: null, ours: true })), kind ? [kind] : []];
+		// That something is not stated tells nothing apart.
+		return [categoryWords(page, categories).filter((w) => 'text' in w), (methods ?? []).map((k): Word => ({ text: m.method[k], fallback: null, ours: true })), kind ? [kind] : []];
 	};
 	const plain = (r: SearchResult) => factsOf(r).map((words) => words.map((w) => ('text' in w ? w.text : '')));
 	const twinsOf = (r: SearchResult, all: SearchResult[]) => apart(plain(r), all.filter((o) => o !== r && o.twin && nameOf(o) === nameOf(r)).map(plain)).map(([i, words]) => words.map((j) => factsOf(r)[i]![j]!));
