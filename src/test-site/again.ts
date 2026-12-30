@@ -23,9 +23,9 @@ export class Refused extends Error {}
 
 /**
  * A browser that refuses and a connection that was cut give the same error. So the script itself is asked for: when it
- * comes, the way is open, and a browser that still fails, more than once, does not want to.
+ * comes, the way is open, and a browser that still fails, more than once, does not want to. `again`: told before each new try.
  */
-export async function unlessRefused<T>(register: () => Promise<T>, scriptComes: () => Promise<unknown>, times = 3): Promise<T> {
+export async function unlessRefused<T>(register: () => Promise<T>, scriptComes: () => Promise<unknown>, times = 3, again: () => void = () => {}): Promise<T> {
 	for (let failed = 0; ; failed++) {
 		try {
 			return await register();
@@ -34,6 +34,7 @@ export async function unlessRefused<T>(register: () => Promise<T>, scriptComes: 
 			if (failed === times) throw new Refused();
 			// Its error is the one that counts: without the script nothing is known about the browser.
 			await scriptComes();
+			again();
 		}
 	}
 }

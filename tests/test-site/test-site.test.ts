@@ -246,6 +246,19 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		expect(dropped).toBeGreaterThan(0);
 	});
 
+	it('counts a worker whose script did not come twice in a row as dropped', { timeout: 2 * PATIENCE }, async () => {
+		// Counted from the first page on: workers of the tests before may still ask for a newer script of their own.
+		let opened = false;
+		let cuts = 0;
+		cut = (path) => {
+			opened ||= path?.startsWith('/ja/') ?? false;
+			return opened && path === '/sw.js' && cuts < 2 && ++cuts > 0;
+		};
+		const { wrong, dropped } = await checkSite(site.origin, undefined, folder);
+		expect(wrong).toEqual([]);
+		expect(dropped).toBeGreaterThan(0);
+	});
+
 	it('says that it keeps trying, and goes on with what it has at the next visit and with the button', { timeout: 2 * PATIENCE }, async () => {
 		const ours = (path?: string) => path !== undefined && /^\/_(app|test\/data)\//.test(path);
 		const stored = `caches.keys().then(async (all) => (await Promise.all(all.map(async (name) => (await (await caches.open(name)).keys()).map((r) => new URL(r.url).pathname)))).flat())`;

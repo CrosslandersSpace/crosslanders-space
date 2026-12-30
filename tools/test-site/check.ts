@@ -17,6 +17,18 @@ import { OUT } from './build.ts';
 export type Look = { wrong: string[]; dropped: number };
 const DROPPED = 'space-test-dropped';
 
+/** What Chrome says, without a reason, when the script of a worker did not come twice in a row. */
+const NO_SCRIPT = 'An unknown error occurred when fetching the script.';
+/**
+ * The complaints that no cut connection explains. `dropped`: how often the site itself said in this tab that no answer
+ * came. The words about the script name no reason, so they count as a cut only as often as the site said so.
+ */
+export function unexplained(complaints: string[], dropped: number): string[] {
+	let left = dropped;
+	// What stayed away for good is net::ERR_FAILED.
+	return complaints.filter((c) => (c === NO_SCRIPT ? left-- <= 0 : !/404|net::ERR_(CONNECTION|SSL|QUIC|HTTP2|EMPTY|TIMED|NETWORK|SOCKET)/.test(c)));
+}
+
 const READY = `document.querySelector('.test-mark')`;
 
 export async function checkSite(origin: string, say: (words: string) => void = () => {}, out = OUT): Promise<Look> {
@@ -102,9 +114,9 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 			await look('/en/search?q=a', 'en');
 			await look('/en/items/999999999', 'en', 404);
 			await look('/', languageOf(await tab.run<string[]>('navigator.languages')));
-			dropped += Number(await tab.run(`sessionStorage.getItem('${DROPPED}')`));
-			// A connection that was cut is counted above. What stayed away for good is net::ERR_FAILED.
-			const complaints = tab.complaints.filter((c) => !/404|net::ERR_(CONNECTION|SSL|QUIC|HTTP2|EMPTY|TIMED|NETWORK|SOCKET)/.test(c));
+			const said = Number(await tab.run(`sessionStorage.getItem('${DROPPED}')`));
+			dropped += said;
+			const complaints = unexplained(tab.complaints, said);
 			expect(complaints.length === 0, `complaints of the browser: ${complaints.slice(0, 3).join(' | ')}`);
 			await tab.close();
 		}
