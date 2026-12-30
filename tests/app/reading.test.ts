@@ -89,7 +89,7 @@ describe('R03 a tutorial', () => {
 		expect(elements(link, 'span')[0]!.attributes.lang).toBe('en');
 		const ja = flat(await open('/ja/guide/explore/703'));
 		expect(ja).toMatch(/「登る前に[^」]+…」/);
-		expect(flat(elements(await open('/de/guide/help/803'), 'h1')[0]!)).toContain('“Look around');
+		expect(flat(elements(await open('/de/guide/help/803'), 'h1')[0]!)).toContain('„Look around');
 	});
 	it('keeps a gap, takes the first text and has its number alone without any', async () => {
 		expect(flat(elements(await open('/en/guide/help/804'), 'h1')[0]!)).toBe(`“Take [${m.systems.gap}] along.”`);

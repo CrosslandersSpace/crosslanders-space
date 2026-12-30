@@ -1,4 +1,4 @@
-import { mergeRarities, type Sureness } from './claims.ts';
+import { mergeRarities, reasonWords, type Sureness } from './claims.ts';
 import type { DyeCondition } from './contracts/details.ts';
 import type { ClaimState, ItemSystems, Placement } from './contracts/systems.ts';
 import type { FactKey, Shown, System } from './item-facts.ts';
@@ -101,7 +101,7 @@ export function systemNotes(of: Of, part: System | 'limit' | 'trade', say: Say, 
 				}
 				if ('movement' in g && g.movement && g.movement.state !== 'not_applicable') {
 					const { state, reasons } = g.movement;
-					const why = reasons.length > 0 ? reasons.map((r) => s.reason[r]) : [state === 'not_observed' ? s.notStated : s.state[state]];
+					const why = reasons.length > 0 ? reasonWords({ reasons }, s) : [state === 'not_observed' ? s.notStated : s.state[state]];
 					say(key, `${s.movement}: ${[...why, s.movementOpen].join(s.space)}`, state);
 				}
 			}
@@ -152,7 +152,7 @@ export function systemNotes(of: Of, part: System | 'limit' | 'trade', say: Say, 
 		case 'dye':
 			for (const { dyeing, first } of of.dye!) {
 				const { value, state, reasons } = dyeing;
-				if (!value) say(key, [...(reasons.length > 0 ? reasons.map((r) => s.reason[r]) : [s.state[state]]), m.details.dyeOpen].join(s.space), state, true);
+				if (!value) say(key, [...(reasons.length > 0 ? reasonWords({ reasons }, s) : [s.state[state]]), m.details.dyeOpen].join(s.space), state, true);
 				else {
 					claim(key, dyeing, true);
 					severalConditions(value.accepts);

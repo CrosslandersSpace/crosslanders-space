@@ -71,6 +71,9 @@ describe('asking again', () => {
 		expect(await unlessRefused(failing(2, new TypeError()).task, fine)).toBe('came');
 		await expect(unlessRefused(failing(Infinity, new TypeError()).task, fine)).rejects.toThrow(Refused);
 		await expect(unlessRefused(failing(1, new DOMException('no', 'SecurityError')).task, fine)).rejects.toThrow(Refused);
+		let told = 0;
+		await unlessRefused(failing(2, new TypeError()).task, fine, undefined, () => void told++);
+		expect(told).toBe(2);
 		// Nothing comes at all: that is the connection.
 		await expect(unlessRefused(failing(Infinity, new TypeError()).task, () => Promise.reject(new TypeError('cut')))).rejects.toThrow('cut');
 	});

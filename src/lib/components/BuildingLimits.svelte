@@ -67,7 +67,12 @@
 		justify-content: space-between;
 		gap: 1rem;
 	}
+	dt {
+		flex: 1 1 8rem;
+	}
 	dd {
+		/* It never breaks: without room beside the name it stands below. */
+		white-space: nowrap;
 		margin: 0;
 		font-size: 1.15rem;
 		font-weight: 700;

@@ -3,6 +3,7 @@
 	import type { LabelRef } from '../contracts/web.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import { spoken } from '../hints.ts';
+	import { tileBreaks } from '../languages/breaks.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ShownProgression } from '../server/read-model/read.ts';
 	import BuildingLimits from './BuildingLimits.svelte';
@@ -48,7 +49,7 @@
 				<thead>
 					<tr>
 						<th scope="col">{m.level}</th><th scope="col">{p.brings}</th><th scope="col">{m.systems.levelPoints}</th>
-						{#each limits as { words }, i (i)}<th scope="col">{p.fits}{limits.length > 1 ? ` (${words})` : ''}</th>{/each}
+						{#each limits as { words }, i (i)}<th scope="col">{tileBreaks(limits.length > 1 ? `${p.fits} (${words})` : p.fits, page.locale)}</th>{/each}
 					</tr>
 				</thead>
 				<tbody>
@@ -79,7 +80,9 @@
 		font-size: 0.9375rem;
 	}
 	:is(th, td) {
-		padding: 0.35rem 0.5rem;
+		padding: 0.35rem 0.5rem 0.35rem 0;
+		/* Every column is as wide as its longest word. */
+		overflow-wrap: break-word;
 		text-align: start;
 		border-block-end: 1px solid var(--line);
 	}

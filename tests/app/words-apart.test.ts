@@ -15,7 +15,7 @@ const sorted = (value: unknown): unknown =>
 const source = (path: string) => readFile(new URL(`../../src/lib/languages/${path}.ts`, import.meta.url), 'utf8');
 /** What such a file exports, by the name. */
 async function run(code: string): Promise<Record<string, Tree>> {
-	const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+	const js = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from '(\.\.\/[\w-]+\.ts)'/g, (_, path: string) => `from '${new URL(path, new URL('../../src/lib/languages/', import.meta.url)).href}'`);
 	return { ...((await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)) as Record<string, Tree>) };
 }
 

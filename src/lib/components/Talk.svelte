@@ -78,6 +78,7 @@
 		{#if below}<div class="below" data-moves>{@render below()}</div>{/if}
 		<div class="asks">{@render children?.()}</div>
 		<AboutPage mark {page}>{@render about?.()}</AboutPage>
+		<i data-whole hidden></i>
 	</div>
 </div>
 
@@ -97,6 +98,16 @@
 	}
 	.talk > * {
 		pointer-events: auto;
+	}
+	/* It stands on the lower edge of the window, so what is read in later would push the rest of it up. It waits for its end, but not long: on a slow line what is there is seen. */
+	.talk:not(:has(> .side > [data-whole])) {
+		animation: waits 0.8s;
+	}
+	@keyframes waits {
+		from,
+		to {
+			visibility: hidden;
+		}
 	}
 	.bubble {
 		position: relative;

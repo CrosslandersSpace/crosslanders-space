@@ -280,6 +280,12 @@ async function giversOf(source: PageSource, all: Target[]): Promise<Givers> {
 	return Object.fromEntries([...given, ...levels, ...merchants]);
 }
 
+/** Levels that open something and are nobody's: only the level has a name there, which stands among the texts of all of them. */
+const levelsOf = (item: Pick<ItemPage, 'acquisition'>, givers: Givers): EntityRef[] => {
+	const named = item.acquisition.flatMap((g) => g.rows).flatMap(({ via, level }) => (level !== null && via.state === 'resolved' && via.ref.type === 'progression' && !givers[giverKey(via.ref)] ? [via.ref] : []));
+	return [...new Map(named.map((ref) => [ref.id, ref])).values()];
+};
+
 async function placeInCollections(source: PageSource, item: ItemPage): Promise<void> {
 	if (!item.backlinks.some((b) => b.kind === 'collection' || b.kind === 'collection_reward')) return;
 	// Their list has its own order, with groups inside other cards.
@@ -302,7 +308,7 @@ export async function readItemsTogether(source: PageSource, ids: string[], local
 		entities.push(item);
 	}
 	const givers = await giversOf(source, entities.flatMap((i) => i.acquisition.flatMap((g) => g.rows.map((r) => r.via))));
-	return { entities, givers, texts: await textsOf(source, [entities, Object.values(givers)], entities.map(({ type, id }) => ({ type, id })), locale) };
+	return { entities, givers, texts: await textsOf(source, [entities, Object.values(givers)], [...entities.map(({ type, id }) => ({ type, id })), ...new Map(entities.flatMap((i) => levelsOf(i, givers)).map((ref) => [ref.id, ref])).values()], locale) };
 }
 
 /** `types`: what the ID can stand for. No two types share one. */
@@ -345,7 +351,8 @@ async function readEntity(
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
 	const givers = entity.type === 'item' ? await giversOf(source, entity.acquisition.flatMap((g) => g.rows.map((r) => r.via))) : null;
-	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
+	const own: EntityRef[] = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
+	if (entity.type === 'item' && givers) own.push(...levelsOf(entity, givers));
 	return {
 		kind: 'entity',
 		entity,

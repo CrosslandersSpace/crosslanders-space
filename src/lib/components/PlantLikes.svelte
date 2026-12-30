@@ -75,6 +75,8 @@
 		display: flex;
 		align-items: center;
 		min-height: 2.75rem;
+		/* The column is as wide as its longest word. */
+		overflow-wrap: break-word;
 		font-weight: 400;
 	}
 	dd,

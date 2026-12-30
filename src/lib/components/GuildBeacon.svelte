@@ -69,6 +69,9 @@
 <Fold title={p.allStates}><Progression {progression} listed limits={false} anchored={false} {page} /></Fold>
 
 <style>
+	.beacon > div {
+		container-type: inline-size;
+	}
 	@media (min-width: 60rem) {
 		.beacon {
 			display: grid;
@@ -91,7 +94,15 @@
 		border-block-end: 1px solid var(--line);
 	}
 	thead th {
+		/* The column is as wide as its longest word. */
+		overflow-wrap: break-word;
 		font-size: 0.8125rem;
+	}
+	/* With very large letters even one word is too wide. */
+	@container (max-width: 14em) {
+		thead th {
+			overflow-wrap: anywhere;
+		}
 	}
 	ul {
 		display: grid;

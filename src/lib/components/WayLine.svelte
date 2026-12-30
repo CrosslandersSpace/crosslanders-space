@@ -12,6 +12,7 @@
 	import Mention from './Mention.svelte';
 	import Pieces from './Pieces.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ViaLink from './ViaLink.svelte';
 
 	/** One way on a small card, in one line: from whom or where, what one gives, at the end what one gets, and how many more there are. `own`: the sign of the thing itself. */
 	let { pieces, small, more, own, page }: { pieces: Piece[]; small: Record<string, Picture>; more: string; own: { picture: Picture | null; kind: ItemKind }; page: PageContext } = $props();
@@ -35,7 +36,7 @@
 	{#if o.holders[0]}<span class="what">{m.item.holder[o.holders[0].kind]}: <TargetLink target={o.holders[0].target} {page} />{o.holders.length > 1 && !rest ? ` ${m.screen.andOthers}` : ''}</span>{/if}
 	{#if o.from}<Giver who={o.from.who} face={o.from.face} sells={o.from.sells} {page} />{/if}
 	<!-- The recipe has the name of the thing itself: what it takes says more. -->
-	{#if o.via.state === 'resolved' && !o.from?.sells && !(o.via.ref.type === 'recipe' && o.costs?.length)}<span class="what"><TargetLink target={o.via} {page} /></span>{/if}
+	{#if o.via.state === 'resolved' && !o.from?.sells && !(o.via.ref.type === 'recipe' && o.costs?.length)}<span class="what"><ViaLink via={o.via} level={o.level} {page} /></span>{/if}
 	{#if o.gives}<span>{m.item.forRecipe}:</span>{/if}
 	{#if o.level !== null}<span>{m.level} {o.level}</span>{/if}
 	{#each o.costs ?? [] as s, j (j)}<span class="cost">{#if j > 0}<span class="sign">+</span>{/if}{#if s.kind === 'target'}<Mention target={s.target} picture={pictureOf(s.target)} amount={amountOf(s)} {page} />{:else}<GroupOf slot={s} {small} amount={amountOf(s)} {page} />{/if}</span>{/each}

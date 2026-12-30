@@ -8,7 +8,7 @@
 	import { pictures } from '../pictured.ts';
 	import Giver from './Giver.svelte';
 	import Mention from './Mention.svelte';
-	import TargetLink from './TargetLink.svelte';
+	import ViaLink from './ViaLink.svelte';
 
 	/**
 	 * What people give: under each person their quests or levels, with the level and the number where they are known. Many quests can
@@ -33,7 +33,7 @@
 				{#each own as row, j (j)}
 					<li>
 						{#if row.level !== null}<b class="level">{m.level} {row.level}</b>{/if}
-						{#if row.via.state === 'resolved' && row.via.ref.type === 'item'}<Mention target={row.via} picture={pictureOf(row.via)} {page} />{:else if row.via.state === 'resolved' && !(from && (row.via.ref.type === 'progression' || row.via.ref.type === 'character'))}<TargetLink target={row.via} {page} />{/if}
+						{#if row.via.state === 'resolved' && row.via.ref.type === 'item'}<Mention target={row.via} picture={pictureOf(row.via)} {page} />{:else if row.via.state === 'resolved' && !(from && (row.via.ref.type === 'progression' || row.via.ref.type === 'character'))}<ViaLink via={row.via} level={row.level} {page} />{/if}
 						{#if row.quantity.state === 'given'}<Digits text={quantityText(row.quantity, m)} {page} />{/if}
 						{@render after?.(row)}
 					</li>

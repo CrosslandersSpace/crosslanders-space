@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reasonWords } from '../claims.ts';
 	import type { Snippet } from 'svelte';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
@@ -207,7 +208,7 @@
 					<ClaimState claim={entity.specialActivity} about={m.recorded.special} {page} />
 				{:else}
 					<!-- What was said is sure. Only what is open is left to say. -->
-					<span class="claim" data-state="unknown">{entity.specialActivity.reasons.map((r) => m.systems.reason[r]).join(m.systems.space)}</span>
+					<span class="claim" data-state="unknown">{reasonWords(entity.specialActivity, m.systems).join(m.systems.space)}</span>
 				{/if}
 			</li>
 		{/if}

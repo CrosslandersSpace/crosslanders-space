@@ -6,15 +6,15 @@ export const placesEn = {
 	/** The end of the menu: pages that few look for. */
 	rest: 'More pages',
 	/** At the easels, where photos of players will be. */
-	photos: 'This is where your photos will hang. You cannot send any yet, so the board is still empty.',
+	photos: 'Your photos will hang here. You cannot send any yet.',
 	/** Below a tile: several sets of materials, of which one stands there. */
 	ways: (n: number) => `${n} sets of materials`,
 	/** Of what is harvested: the tool from which on it works, or works better. */
 	tool: { required: (name: string) => `Needs ${name}`, better_with: (name: string) => `Better with ${name}` },
 	persons: (n: number) => `For ${n} people`,
-	more: 'A plus sign with a number: so many more are on the page of the thing.',
+	more: '“+” and a number: so many more are on the page of the thing.',
 	activities: {
-		levels: 'All that the game files say about its levels',
+		levels: 'By level',
 		unplaced: 'What they belong to is not confirmed'
 	},
 	quests: { find: 'Name of a quest, a person or a thing' },
@@ -40,9 +40,9 @@ export const placesEn = {
 		/** Who sells is not in the game files. */
 		nameless: 'Merchant not confirmed',
 		/** Of shops that a reader cannot tell apart. */
-		same: (n: number) => `The game files have ${n} such shops with exactly these things.`,
+		same: (n: number) => `There are ${n} such shops with exactly these things.`,
 		/** One thing at one price in several entries. */
-		entries: 'The game files list some things several times at the same price, without saying what sets them apart. Each stands here once.',
+		entries: 'What the game lists several times at the same price stands here once.',
 		/** Beside a picture of one of them. */
 		/** Between two things that hold together. */
 		and: ', ',
@@ -53,11 +53,11 @@ export const placesEn = {
 		charge: 'Charge',
 		/** What a level is called, and how much it takes. */
 		points: 'Energy points',
-		pointsNote: 'The points are given per level, not added up. The game files do not say what counts as one point.',
+		pointsNote: 'Points of each level, not added up. What counts as a point is not confirmed.',
 		states: 'What the beacon says, and what it means',
 		/** The levels at which a text is shown. */
 		at: (from: number, to: number) => (from === to ? `Charge ${from}` : `Charge ${from}–${to}`),
-		statesNote: 'The game shows one of these depending on the charge and on how much was given that day. This site cannot see which one is shown now.',
+		statesNote: 'The game shows one of these, by the charge and by how much was given that day.',
 		allStates: 'All texts, by list',
 		beaconGifts: 'For the beacon',
 		friends: 'For residents and spirits',
@@ -74,13 +74,13 @@ export const placesJa: typeof placesEn = {
 	choose: '一覧から選ぶ',
 	find: 'この一覧から探す',
 	rest: 'そのほかのページ',
-	photos: 'ここは、みんなの写真を飾る場所だよ。まだ写真を送れないから、掲示板は空っぽなんだ。',
+	photos: 'ここは、みんなの写真を飾る場所だよ。写真はまだ送れないんだ。',
 	ways: (n) => `材料の組${n}通り`,
 	tool: { required: (name) => `${name}以上が必要`, better_with: (name) => `${name}以上がおすすめ` },
 	persons: (n) => `${n}人用`,
 	more: '「+」と数字は、残りの件数です。それぞれのもののページにすべてあります。',
 	activities: {
-		levels: 'レベルごとの内容(ゲームデータのすべて)',
+		levels: 'レベルごとの内容',
 		unplaced: '何に属するか未確認のもの'
 	},
 	quests: { find: 'クエスト・人物・ものの名前' },
@@ -99,8 +99,8 @@ export const placesJa: typeof placesEn = {
 		takers: '使えるお店',
 		others: 'そのほか',
 		nameless: '商人は未確認',
-		same: (n) => `ゲームデータには、取扱品がまったく同じ店が${n}件あります。`,
-		entries: 'ゲームデータでは、同じ品が同じ値段で何度か並んでいることがあります。違いの記載がないため、ここでは1つにまとめています。',
+		same: (n) => `取扱品がまったく同じ店が${n}件あります。`,
+		entries: '同じ品が同じ値段で何度か並ぶときは、1つにまとめています。',
 		and: '・',
 		toPerson: '親密度・ギフト'
 	},
@@ -108,10 +108,10 @@ export const placesJa: typeof placesEn = {
 		beacon: 'ビーコン',
 		charge: 'チャージ',
 		points: 'エネルギーのポイント',
-		pointsNote: 'ポイントはレベルごとの値で、累計ではありません。何が1ポイントになるかは、ゲームデータに記載がありません。',
+		pointsNote: 'レベルごとの値で、累計ではありません。何が1ポイントになるかは未確認です。',
 		states: 'ビーコンの表示と意味',
 		at: (from, to) => (from === to ? `チャージ ${from}` : `チャージ ${from}~${to}`),
-		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。今どれが表示されているかは、このサイトからは見えません。',
+		statesNote: 'ゲームでは、チャージの量とその日の貢献量によって、このうちのどれかが表示されます。',
 		allStates: 'すべての文章(一覧ごと)',
 		beaconGifts: 'ビーコンに捧げるもの',
 		friends: '住人や精霊に贈るもの',
