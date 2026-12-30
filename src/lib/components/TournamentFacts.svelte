@@ -1,11 +1,13 @@
 <script lang="ts">
 	import type { Sureness } from '../claims.ts';
 	import type { WebTournament } from '../contracts/guidance.ts';
+	import { conditionWords } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
 	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
+	import GroupOf from './GroupOf.svelte';
 	import Labels from './Labels.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import Tags from './Tags.svelte';
@@ -29,7 +31,9 @@
 
 <!-- How the conditions combine is not known, so a single one is not called "all of". -->
 {#snippet entry()}
-	{#if item?.kind === 'condition' && item.tags?.length === 1}
+	{#if item?.kind === 'condition' && (item.matches?.length || conditionWords(item, page))}
+		<GroupOf slot={item} {page} />
+	{:else if item?.kind === 'condition' && item.tags?.length === 1}
 		<div class="line">{page.m.condition}: <Labels labels={item.tags} conditions {page} /></div>
 	{:else if item?.kind === 'condition'}
 		<p>{page.m.condition}</p>

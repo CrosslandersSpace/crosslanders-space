@@ -112,10 +112,26 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		for (const words of [r.sellMenu.listed, r.sellMenu.after.materials, r.sellMenu.differs, r.sellMenu.open]) expect(text).toContain(words);
 		expect((await main(`/${locale}/items/1`)).text).not.toContain(r.sellMenu.open);
 	});
-	it('a home has its limits by level, many of them folded', async () => {
-		const { text, folded } = await main(at('activities'));
-		for (const words of [r.limits.house, r.limitsNote, r.limitFrom(1, 12)]) expect(text).toContain(words);
-		expect(folded.find((t) => t.startsWith(r.limitSpan(50, 350)))).toContain(r.limitFrom(7, 350));
+	it('a home has a line for each kind of thing, and the numbers by level folded', async () => {
+		const { text, folded, rows } = await main(at('activities'));
+		for (const words of [r.limits.house, r.limitsNote, r.limitSpan(50, 350), r.limitOthers]) expect(text).toContain(words);
+		const levels = folded.find((t) => t.replace(/\s/g, '').startsWith(`${r.limitLevels}${r.limitLevel}`.replace(/\s/g, '')))!;
+		expect(levels).toContain('350');
+		// The kind that no level raises is not in the table.
+		expect(rows.filter((row) => /^[1-7](50|\d00|\d50)$/.test(row.replace(/\s/g, '')))).toHaveLength(7);
+		expect(levels).not.toContain('12');
+	});
+	it('what keeps one from selling a thing stands beside its price, if all its settings say so', async () => {
+		const menu = (...values: unknown[]) => changed((copy) => {
+			(copy.entities.find((e) => e.id === '2') as { sellMenu: unknown }).sellMenu = values.map((value) => ({ settings: 1, claim: { state: 'confirmed_source', value, reasons: [] } }));
+		});
+		const after = { listed: true, unlock: { of: 'materials', item: { state: 'unavailable' } } };
+		const { short } = r.sellMenu;
+		const said = async (...values: unknown[]) => { const { text } = await main(`/${locale}/items/2`, menu(...values)); return Object.values(short).filter((s) => text.includes(s)); };
+		expect(await said(after)).toEqual([short.materials]);
+		expect(await said({ listed: false, unlock: null })).toEqual([short.none]);
+		expect(await said({ listed: true, unlock: null })).toEqual([]);
+		expect(await said({ listed: true, unlock: null }, after)).toEqual([]);
 	});
 	it('both sides of a contradiction are shown', async () => {
 		const both = changed((copy) => {

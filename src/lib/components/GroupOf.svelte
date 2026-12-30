@@ -1,26 +1,41 @@
 <script lang="ts">
 	import type { Slot, Target } from '../contracts/web.ts';
-	import { conditionWords, groupWords, slotText } from '../display.ts';
+	import { conditionWords, groupWords } from '../display.ts';
+	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { pictures as ofPage } from '../pictured.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import CardBar from './CardBar.svelte';
 	import Digits from './Digits.svelte';
 	import Mention from './Mention.svelte';
 	import Tags from './Tags.svelte';
 
-	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. The script shows them in the small card. `named`: the words are in sight, beside a picture of one of them. */
-	let { slot, small, amount = '', named = false, page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; named?: boolean; page: PageContext } = $props();
-	/** Enough to see what is meant. The rest stands among the details of the page. */
-	const FEW = 24;
-	const words = $derived(named ? groupWords(slot, page) : (conditionWords(slot, page) ?? slotText(slot, page.m)));
-	const things = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
+	/**
+	 * Something of a group, of which any will do: some of its things and how many, and pressed all that belong to it. The script shows them in the small card.
+	 * `list`: the address of the group on this page. Only the `first` with it holds the things; the others open those.
+	 * `rest`: so many more belong to it, and stand at this address. `small`: the pictures, if they are not those of the page.
+	 */
+	let { slot, small, amount = '', list, rest, page }: { slot: Exclude<Slot, { kind: 'target' }>; small?: Record<string, Picture>; amount?: string; list?: { id: string; first: boolean } | undefined; rest?: { count: number; href: string | null } | undefined; page: PageContext } = $props();
+	/** More than any group has now (36 in 16.0.2). */
+	const FEW = 40;
+	const said = $derived(conditionWords(slot, page));
+	const words = $derived(said ?? groupWords(slot, page));
+	const every = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
+	/** What has no name is counted at the end of the screen, as in `Matches`. */
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
+	const missing = every.filter((t) => t.state !== 'resolved').length;
+	// svelte-ignore state_referenced_locally
+	const aside = missing > 0 && missing < every.length && putAside(page.m.namelessLabels(missing, true));
+	const things = $derived(aside ? every.filter((t) => t.state === 'resolved') : every);
 	/** Of a single thing nothing is to be chosen. */
-	const only = $derived(things.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
-	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
+	const only = $derived(every.length === 1 && !rest && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
+	const pictureHere = ofPage();
+	const pictureOf = (t: Target) => (!small ? pictureHere(t) : t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
-	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, named ? 1 : 3));
+	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 4));
 	/** One picture of several things would look like the only one, so the words stay beside it. */
-	const speaks = $derived(named || pictures.length === 0 || (pictures.length === 1 && things.length > 1));
+	const speaks = $derived(pictures.length === 0 || (pictures.length === 1 && things.length > 1));
 </script>
 
 {#snippet face()}
@@ -29,20 +44,27 @@
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
+{:else if things.length > 0 && list && !list.first}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on this page -->
+	<a class="same" href="#{list.id}" data-group>{@render face()}</a>
 {:else if things.length > 0}
-	<details>
+	<details id={list?.id}>
 		<summary data-group>{@render face()}</summary>
 		<div class="members" data-card>
 			<CardBar {page}>{page.m.screen.anyOf(words)}</CardBar>
-			{#if named && slot.kind === 'condition' && slot.tags?.some((t) => t.role === 'no' || t.state !== 'resolved')}<p><Tags tags={slot.tags} {page} /></p>{/if}
+			<!-- What has several parts is said where one looks for it, not beside each picture. -->
+			{#if !said && slot.kind === 'condition' && slot.tags?.length}<div class="parts"><Tags tags={slot.tags} {page} /></div>{/if}
 			{#each things.slice(0, FEW) as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}
 			{#if things.length > FEW}<p>{page.m.more(things.length - FEW)}</p>{/if}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
+			{#if rest}<p>{#if rest.href}<a href={rest.href}>{page.m.more(rest.count)}</a>{:else}{page.m.more(rest.count)}{/if}</p>{/if}
 		</div>
 	</details>
 {:else}<span class="face">{@render face()}</span>{/if}
 
 <style>
 	summary,
+	.same,
 	.face {
 		position: relative;
 		display: inline-flex;
@@ -52,16 +74,27 @@
 		min-height: 2.75rem;
 		list-style: none;
 	}
-	summary {
+	summary,
+	.same {
 		padding-inline: 0.6rem;
 		border-radius: 1.4rem;
 		background: var(--button);
 		cursor: pointer;
 	}
+	/* A card has the colour of a button itself. */
+	:global(.card) summary,
+	:global(.card) .same {
+		background: var(--paper);
+	}
+	.same {
+		text-decoration: none;
+		color: var(--ink);
+	}
 	summary::-webkit-details-marker {
 		display: none;
 	}
 	summary:hover,
+	.same:hover,
 	details[open] > summary {
 		background: var(--chosen);
 	}
@@ -109,6 +142,10 @@
 		padding: 0.25rem 0.75rem;
 		border-radius: 1rem;
 		background: var(--button);
+	}
+	.parts {
+		width: 100%;
+		font-size: 0.8125rem;
 	}
 	.members p {
 		width: 100%;

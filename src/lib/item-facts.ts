@@ -44,7 +44,7 @@ export type FactKey =
 	| 'prefers'
 	| 'other';
 
-export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'>;
+export type Offer = Pick<Acquisition, 'via' | 'level' | 'quantity' | 'costs' | 'holders' | 'gives'> & Partial<Pick<Acquisition, 'match'>>;
 /**
  * A price for any shop that nobody is known to ask: nearly every thing for a quest has one, mostly 1, and so has every
  * thing of a kind that no shop is known to sell. It is no way to get the thing, on no screen. Among the doubts is that
@@ -216,8 +216,8 @@ export function itemFacts(item: Shown, page: PageContext): ItemFactsPage {
 
 	// How to get it.
 	const offersOf = (rows: Offer[], total: number): Piece[] => {
-		// Those that say where come first, and what buys only the recipe comes last.
-		const named = (o: Offer) => (o.via.state === 'resolved' || holdersOf(o).length > 0 ? 0 : 1) + (o.gives ? 2 : 0);
+		// Those that say where come first, of these the sure ones, and what buys only the recipe comes last.
+		const named = (o: Offer) => (o.match === 'tags' ? 1 : 0) + (o.via.state === 'resolved' || holdersOf(o).length > 0 ? 0 : 2) + (o.gives ? 4 : 0);
 		const offers = countSame(rows).sort((a, b) => named(a.one) - named(b.one));
 		const shown = offers.slice(0, SHOWN);
 		return orOpen([...shown.map(({ one }): Piece => ({ kind: 'offer', offer: one })), ...more(total - shown.reduce((n, o) => n + o.count, 0))]);

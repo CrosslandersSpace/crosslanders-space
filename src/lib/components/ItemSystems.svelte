@@ -129,7 +129,7 @@
 			{@render name(b.nameState)}
 			{#if b.materials}
 				{@render part(m.materials)}
-				{#if b.materials.value}<CostOptions options={b.materials.value} {page} />{/if}
+				{#if b.materials.value}<CostOptions options={b.materials.value} pictured {page} />{/if}
 				<ClaimState block claim={b.materials} {said} {page} />
 			{/if}
 			{#if b.placement}
@@ -177,7 +177,7 @@
 			{@render which(systems.house!, i)}
 			{#if h.value}
 				{@render part(m.purchase)}
-				<CostOptions options={h.value.purchase} {page} />
+				<CostOptions options={h.value.purchase} pictured {page} />
 				{#if h.value.number.state === 'given'}<p>{m.houseNumber}: {h.value.number.value}</p>{/if}
 			{/if}
 			<ClaimState block claim={h} {said} {page} />

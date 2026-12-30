@@ -328,6 +328,7 @@ export const words: ScriptWords = {
 		recipe: 'Tarif',
 		page: 'Hakkında her şey',
 		dark: 'Karanlıkta gör',
+		mirror: 'Aynadaki tarafa çevir',
 		undo: 'Geri al',
 		clear: 'Hepsini çıkar',
 		save: 'Kaydet',

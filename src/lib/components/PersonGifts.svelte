@@ -27,7 +27,7 @@
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
 			<a {href} data-mention="/{page.locale}/card/{id}"><span>{#if word}<WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} />{:else}{page.m.gap.no_text}{/if}</span></a>
 			{#if price}<TileFoot tile={{ price, recipe: null, rarity: [], series: [], dyed: false, shops: [] }} {small} {all} {page} />{/if}
-			{#if pay}<div class="pay">{#each pay.slice(0, pay.length > MOST ? MOST - 1 : MOST) as slot, j (j)}{#if slot.kind === 'target'}<Mention target={slot.target} picture={slot.target.state === 'resolved' ? small[slot.target.ref.id] : undefined} amount={quantityText(slot.quantity, page.m)} {page} />{:else}<GroupOf {slot} {small} amount={quantityText(slot.quantity, page.m)} named {page} />{/if}{/each}{#if pay.length > MOST}<span>+{pay.length - MOST + 1}</span>{/if}</div>{/if}
+			{#if pay}<div class="pay">{#each pay.slice(0, pay.length > MOST ? MOST - 1 : MOST) as slot, j (j)}{#if slot.kind === 'target'}<Mention target={slot.target} picture={slot.target.state === 'resolved' ? small[slot.target.ref.id] : undefined} amount={quantityText(slot.quantity, page.m)} {page} />{:else}<GroupOf {slot} {small} amount={quantityText(slot.quantity, page.m)} {page} />{/if}{/each}{#if pay.length > MOST}<span>+{pay.length - MOST + 1}</span>{/if}</div>{/if}
 			{#if line}<p class="line"><Digits text={line} {page} /></p>{/if}
 		</li>
 	{/each}
@@ -61,7 +61,7 @@
 		border-radius: 0.9rem;
 	}
 	/* The rule for the pictures of the things themselves is wider. */
-	.pay :global(summary .words) {
+	.pay :global(summary .words:not(.quiet)) {
 		order: 1;
 		width: 100%;
 		text-align: center;

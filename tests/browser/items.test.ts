@@ -31,6 +31,20 @@ async function priced(pictured: boolean): Promise<string> {
 	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures: pictured ? pictures : {} }) } as unknown as AssetSource;
 	return (await openPage('/en/items/2', reader, sampleArticleSource, assets)).html;
 }
+/** The card of an item with two ways that ask for the same: twelve of whatever fits. */
+async function shared(): Promise<string> {
+	const given = (value: number) => ({ state: 'given' as const, value });
+	const item = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+	const reader = changed((copy) => {
+		const one = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		// The sample has one person, who gives one or two of it.
+		const { id } = copy.entities.find((e) => e.type === 'character')!;
+		one.acquisition = [1, 2].map((gets) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(gets), costs: [{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 1 }], matches: [item('1'), item('2')], quantity: given(12) }] }));
+	});
+	const index = await sampleAssets.index();
+	const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [{ file: `${id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]));
+	return (await openPage('/en/items/2', reader, sampleArticleSource, { ...sampleAssets, index: async () => ({ ...index, pictures }) } as unknown as AssetSource)).html;
+}
 /** The card of a plant that likes what item 2 is, as the site makes it. The sample has no plant. */
 async function planted(): Promise<string> {
 	const reader = changed((copy) => {
@@ -355,6 +369,24 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			for (let i = 0; i < many; i++) {
 				await tab.run(`${marks}[${i}].focus({ focusVisible: true })`);
 				expect([i, await inside(i)]).toEqual([i, good]);
+			}
+			await tab.close();
+		});
+		it('what fits a condition stands among the ways as pictures with one number, and each of them opens all that fit', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await tab.until(seen(`${FACTS} h1`));
+			await put(tab, await shared());
+			await press(tab, `${FACTS} [href='#tab-get']`);
+			const [first, second] = [`${FACTS} #list-1 > summary`, `${FACTS} a[href='#list-1'][data-group]`];
+			for (const mark of [first, second]) {
+				await tab.until(seen(mark));
+				expect(await tab.run(`[${q(mark)}.querySelectorAll('img').length, ${q(mark)}.querySelector('b').textContent.trim()]`)).toEqual([2, '×12']);
+				await press(tab, mark);
+				await tab.until(seen(`${CARD} [data-card-name]`));
+				expect(await tab.run(`[...document.querySelectorAll('${CARD} a[data-mention]')].map((a) => a.pathname)`)).toEqual(['/en/items/1', '/en/items/2']);
+				expect(await tab.run('location.pathname + location.hash')).not.toContain('list-1');
+				await press(tab, `${CARD} [data-card-close]`);
+				await tab.until(`!${seen(CARD)}`);
 			}
 			await tab.close();
 		});
