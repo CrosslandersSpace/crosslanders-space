@@ -22,6 +22,9 @@
 		content,
 		conditional,
 		list,
+		total,
+		instead,
+		ways,
 		own = false,
 		compare = false,
 		pictures,
@@ -39,6 +42,12 @@
 		content: ResultPage;
 		conditional: boolean;
 		list?: Snippet;
+		/** If more is shown than the names that were found. */
+		total?: number;
+		/** What is said where no name was found. */
+		instead?: Snippet | undefined;
+		/** Where to go if there is nothing at all. */
+		ways?: Snippet;
 		/** The reader can note something about each of them. The script finds its place by the ID. */
 		own?: boolean;
 		/** They can be laid aside, to be seen beside each other. The script shows the marks. */
@@ -94,15 +103,17 @@
 	</ul>
 {/snippet}
 <!-- The forms and the steps of the list lead here, past the form that is above it on every page. -->
-<h2 id="found">{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(content.total)} {page} />{/if}</h2>
+<h2 id="found">{m.search.results}{#if !content.tooLong}: <Digits text={m.search.count(total ?? content.total)} {page} />{/if}</h2>
 {#if content.restarted}<p role="status">{m.search.restarted}</p>{/if}
 {#if content.ignored}<p>{m.search.ignored}</p>{/if}
 {#if content.tooLong}
 	<p id="search-problem">{m.search.tooLong(MAX_TEXT)}</p>
+{:else if content.total === 0 && instead}{@render instead()}
 {:else if content.total === 0}
 	<p>{m.search.nothing}</p>
 	<NearNames names={content.near} hrefOf={nearHref} {page} />
 	{#if conditional}<p>{m.search.nothingAdvice}</p>{/if}
+	{@render ways?.()}
 {:else if list}{@render list()}
 {:else}
 	{#each parts.length > 0 ? parts : [{ from: 0, kind: null, name: null }] as { from, kind, name }, i (from)}

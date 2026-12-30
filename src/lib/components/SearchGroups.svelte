@@ -18,7 +18,8 @@
 	/** What can tell one from another: words of the game, or our own. */
 	const factsOf = ({ categories, methods, quest }: SearchResult) => {
 		const kind = quest && !quest.giver ? page.kindOf(quest.questKind) : null;
-		return [categoryWords(page, categories), (methods ?? []).map((k): Word => ({ text: m.method[k], fallback: null, ours: true })), kind ? [kind] : []];
+		// That something is not stated tells nothing apart.
+		return [categoryWords(page, categories).filter((w) => 'text' in w), (methods ?? []).map((k): Word => ({ text: m.method[k], fallback: null, ours: true })), kind ? [kind] : []];
 	};
 	const plain = (r: SearchResult) => factsOf(r).map((words) => words.map((w) => ('text' in w ? w.text : '')));
 	const twinsOf = (r: SearchResult, all: SearchResult[]) => apart(plain(r), all.filter((o) => o !== r && o.twin && nameOf(o) === nameOf(r)).map(plain)).map(([i, words]) => words.map((j) => factsOf(r)[i]![j]!));
@@ -38,7 +39,7 @@
 							<TargetLink target={{ state: 'resolved', ref: r.ref }} card={r.ref.type === 'item'} {page} />
 							{#if r.twin}
 								{#each facts as words, i (i)}<p class="note">{#each words as word, j (j)}{#if j > 0}{m.search.between}{/if}<GameText {word} {page} />{/each}</p>{/each}
-								{#if r.quest?.giver}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
+								{#if r.quest?.giver?.state === 'resolved'}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
 							{/if}
 							{#if r.match}<div class="note as"><FoundAs match={r.match} {page} /></div>{/if}
 						</div>

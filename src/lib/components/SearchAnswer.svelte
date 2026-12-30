@@ -7,6 +7,7 @@
 	import { FOLK } from '../waystation/talk.ts';
 	import Mention from './Mention.svelte';
 	import SmallCard from './SmallCard.svelte';
+	import TargetLink from './TargetLink.svelte';
 	import TypeSign from './TypeSign.svelte';
 	import WordText from './WordText.svelte';
 
@@ -35,6 +36,12 @@
 			<div class="gifts">{#each answer.gifts as gift (gift.id)}<Mention target={{ state: 'resolved', ref: gift }} picture={answer.small[gift.id]} {page} />{/each}</div>
 		{/if}
 		<a class="whole" href={page.pathOf(ref)}>{m.screen.cardWhole}</a>
+		{#if answer.others.length > 0}
+			<details>
+				<summary>{m.lore.sameName(answer.others.length)}</summary>
+				<ul>{#each answer.others as other (other.id)}<li><TargetLink target={{ state: 'resolved', ref: other }} page={list} /></li>{/each}</ul>
+			</details>
+		{/if}
 	{/if}
 </div>
 
@@ -84,6 +91,30 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.1rem;
+	}
+	details {
+		margin-top: 0.4rem;
+		font-size: 0.875rem;
+	}
+	summary {
+		padding: 0.6rem 0;
+	}
+	ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	li {
+		margin: 0;
+	}
+	li > :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
 	}
 	.whole {
 		display: flex;

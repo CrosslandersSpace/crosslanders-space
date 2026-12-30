@@ -12,13 +12,14 @@ import { facesOf, readCard } from './small-card.ts';
 
 /**
  * What the typed word means: the first result, if its name is that word and no other thing of its kind has the name.
- * Of people with one name it is the one with a portrait, if only one has any; the others stay among the results.
+ * Of people with one name it is the one with a portrait, if only one has any; the others are said of it in one fold.
  * It is then said at once, above the others. null: the results are only a choice, or there is nothing to say of it yet.
  */
 export async function readAnswer(source: PageSource, assets: AssetSource, { results, paging, conditions, texts }: SiteSearchContent, locale: Locale) {
 	const wanted = searchKey(conditions.text);
-	const isMeant = ({ ref, match }: SearchResult) =>
-		[match?.text, texts.texts.find((t) => t.field === 'name' && t.ref.type === ref.type && t.ref.id === ref.id)?.text].some((name) => name !== undefined && searchKey(name) === wanted);
+	const nameOf = ({ ref }: SearchResult) => texts.texts.find((t) => t.field === 'name' && t.ref.type === ref.type && t.ref.id === ref.id)?.text;
+	const isMeant = (r: SearchResult) =>
+		[r.match?.text, nameOf(r)].some((name) => name !== undefined && searchKey(name) === wanted);
 	const [first] = results;
 	if (!first || paging.page > 1 || !isMeant(first)) return null;
 	const { type } = first.ref;
@@ -41,6 +42,9 @@ export async function readAnswer(source: PageSource, assets: AssetSource, { resu
 	const gifts = [...new Map(loved.map((ref) => [ref.id, ref])).values()];
 	const face = (await facesOf(assets, [id]))[id] ?? null;
 	if (!face && gifts.length === 0) return null;
-	return { of: 'character' as const, id, texts: content.texts, face, gifts, small: await readSmallPictures(assets, gifts.map((g) => g.id)) };
+	// Nothing tells them from the one with the face, so they do not stand among the results as if they were somebody else.
+	const own = results.find((r) => r.ref.type === type && r.ref.id === id)!;
+	const others = results.filter((r) => r !== own && r.ref.type === type && nameOf(r) === nameOf(own)).map((r) => r.ref);
+	return { of: 'character' as const, id, others, texts: content.texts, face, gifts, small: await readSmallPictures(assets, gifts.map((g) => g.id)) };
 }
 export type Answer = NonNullable<Awaited<ReturnType<typeof readAnswer>>>;
