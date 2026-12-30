@@ -37,8 +37,9 @@ async function shared(): Promise<string> {
 	const item = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
 	const reader = changed((copy) => {
 		const one = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
-		const people = copy.entities.filter((e) => e.type === 'character').slice(0, 2);
-		one.acquisition = people.map(({ id }) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(1), costs: [{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 1 }], matches: [item('1'), item('2')], quantity: given(12) }] }));
+		// The sample has one person, who gives one or two of it.
+		const { id } = copy.entities.find((e) => e.type === 'character')!;
+		one.acquisition = [1, 2].map((gets) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(gets), costs: [{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 1 }], matches: [item('1'), item('2')], quantity: given(12) }] }));
 	});
 	const index = await sampleAssets.index();
 	const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [{ file: `${id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]));

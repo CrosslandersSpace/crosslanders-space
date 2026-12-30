@@ -63,7 +63,7 @@
 			<p>{m.goal}: {#if record.goal.value}<TargetLink target={record.goal.value.goal} {page} />{/if} <ClaimState claim={record.goal} said={counts} {page} /></p>
 		{:else}
 			<p class="part">{m.contribution} <ClaimState claim={record.contribution} said={counts} {page} /></p>
-			{#if record.contribution.value}<Slots slots={[record.contribution.value.condition]} {page} />{/if}
+			{#if record.contribution.value}<Slots slots={[record.contribution.value.condition]} pictured {page} />{/if}
 		{/if}
 	</section>
 {/each}

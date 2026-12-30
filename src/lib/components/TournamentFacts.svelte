@@ -37,7 +37,7 @@
 		<p><TargetLink target={item.target} {page} /></p>
 		<Tags tags={item.tags} {page} />
 	{:else if item}
-		<Slots slots={[item]} {page} />
+		<Slots slots={[item]} pictured {page} />
 	{/if}
 {/snippet}
 
