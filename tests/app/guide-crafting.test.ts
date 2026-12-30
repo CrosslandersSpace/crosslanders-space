@@ -8,8 +8,8 @@ const m = MESSAGES.en;
 const reader = readerOf(world);
 const open = async (address: string) => (await openPage(address, reader)).body;
 const main = (body: Element) => elements(body, 'main')[0]!;
-/** The titles of the recipes of a list. */
-const listed = (body: Element) => elements(main(body), 'section').map((s) => textOf(elements(s, 'h2')[0]!));
+/** The things on the tiles of a list. */
+const listed = (body: Element) => elements(main(body), 'ul').filter((u) => u.attributes['data-look'] === 'tiles').flatMap((u) => elements(u, 'li')).flatMap((l) => elements(l, 'a').slice(0, 1)).map(textOf);
 const hrefs = (body: Element) => elements(main(body), 'a').map((a) => a.attributes.href!);
 const follow = (body: Element, words: string) => {
 	const link = elements(main(body), 'a').find((a) => textOf(a).includes(words));
@@ -19,8 +19,8 @@ const follow = (body: Element, words: string) => {
 
 describe('G07 crafting', () => {
 	it('finds a recipe by its product, in any language', async () => {
-		expect(listed(await open('/en/guide/crafting?q=lamp'))).toEqual(['Recipe: Round lamp']);
-		expect(listed(await open('/en/guide/crafting?q=灯り'))).toEqual(['Recipe: Round lamp']);
+		expect(listed(await open('/en/guide/crafting?q=lamp'))).toEqual(['Round lamp']);
+		expect(listed(await open('/en/guide/crafting?q=灯り'))).toEqual(['Round lamp']);
 	});
 	it('narrows by the kind of the product, in words that every language shares', async () => {
 		for (const locale of ['en', 'ja', 'de']) expect(listed(await open(`/${locale}/guide/crafting?kind=decor_category:lights`))).toHaveLength(1);
@@ -31,15 +31,15 @@ describe('G07 crafting', () => {
 	it('says that a condition is unknown, and applies the others', async () => {
 		const body = await open('/en/guide/crafting?kind=decor_category:gone&q=lamp&by=nonsense');
 		expect(textOf(main(body))).toContain(m.search.ignored);
-		expect(listed(body)).toEqual(['Recipe: Round lamp']);
+		expect(listed(body)).toEqual(['Round lamp']);
 	});
 
 	it('G07-T: a material that only meets a condition is not among the recipes that name it', async () => {
 		const direct = await open('/en/guide/crafting?q=reed&by=material');
-		expect(listed(direct)).toEqual(['Recipe: Round lamp']);
+		expect(listed(direct)).toEqual(['Round lamp']);
 		const possible = follow(direct, m.filter.ways.material_condition);
 		const other = await open(possible);
-		expect(listed(other)).toEqual(['Recipe: Long bench']);
+		expect(listed(other)).toEqual(['Long bench']);
 		expect(textOf(main(other))).toContain(m.filter.conditionNote);
 	});
 	it('G07-T: how many are made and how many are needed are said apart, and an unknown number stays unknown', async () => {
@@ -80,26 +80,25 @@ describe('G07 crafting', () => {
 		expect(textOf(main(body))).toContain(m.recipeWays(2));
 		// A station that is known can be chosen, and leads to its page.
 		const list = (await openPage('/en/guide/crafting?kind=station:107', several)).body;
-		expect(listed(list)).toEqual(['Recipe: Tin coin']);
-		expect(textOf(main(list))).toContain(`${m.station}: Clay mound`);
+		expect(listed(list)).toEqual(['Tin coin']);
+		expect(textOf(main(list))).toContain('Clay mound');
 	});
 
 	it('narrows resources by what they are and gathering places by their tool', async () => {
-		const row = (body: Element) => elements(main(body), 'li').filter((l) => elements(l, 'div').length > 0).map((l) => textOf(elements(l, 'a')[0]!));
-		expect(row(await open('/en/guide/crafting?list=resources'))).toEqual(['Marsh reed', 'Red clay']);
-		expect(row(await open('/en/guide/crafting?list=resources&kind=family:earths'))).toEqual(['Red clay']);
-		expect(row(await open('/en/guide/crafting?list=resources&q=reed&kind=season:windy-days'))).toEqual(['Marsh reed']);
-		expect(row(await open('/en/guide/crafting?list=harvest&kind=tool:106'))).toEqual(['Clay mound']);
+		expect(listed(await open('/en/guide/crafting?list=resources'))).toEqual(['Marsh reed', 'Red clay']);
+		expect(listed(await open('/en/guide/crafting?list=resources&kind=family:earths'))).toEqual(['Red clay']);
+		expect(listed(await open('/en/guide/crafting?list=resources&q=reed&kind=season:windy-days'))).toEqual(['Marsh reed']);
+		expect(listed(await open('/en/guide/crafting?list=harvest&kind=tool:106'))).toEqual(['Clay mound']);
 	});
 	it('leads to the things and back to the list as it was', async () => {
 		const list = '/en/guide/crafting?q=lamp&kind=decor_category%3Alights';
-		const recipePage = await open(follow(await open(list), 'Round lamp'));
-		expect(textOf(elements(main(recipePage), 'h1')[0]!)).toBe('Recipe: Round lamp');
-		const back = follow(recipePage, m.filter.back('Crafting and gathering'));
-		expect(listed(await open(back))).toEqual(['Recipe: Round lamp']);
+		const thing = await open(follow(await open(list), 'Round lamp'));
+		expect(textOf(elements(main(thing), 'h1')[0]!)).toBe('Round lamp');
+		const back = follow(thing, m.filter.back('Crafting and gathering'));
+		expect(listed(await open(back))).toEqual(['Round lamp']);
 		expect(new URL(back, 'http://x').searchParams.get('kind')).toBe('decor_category:lights');
 		// From the material back to its recipes, and to the list of resources.
-		const reed = await open(follow(recipePage, 'Marsh reed'));
+		const reed = await open(follow(thing, 'Marsh reed'));
 		expect(hrefs(reed)).toEqual(expect.arrayContaining(['/en/guide/crafting/201', '/en/guide/crafting/202', '/en/guide/crafting?list=resources']));
 	});
 	it('takes no other address for the way back', async () => {

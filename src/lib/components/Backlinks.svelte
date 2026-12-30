@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { listedPath, shopAnchor } from '../contracts/links.ts';
+	import { shopPath } from '../contracts/links.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { BacklinkGroups, RelationGroup } from '../server/read-model/read.ts';
 	import Aside from './Aside.svelte';
@@ -59,7 +59,7 @@
 			{#each entity.shops as shop (shop.position)}
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by listedPath -->
-					<a href={listedPath('G06', shop.page, shopAnchor(shop.position), page.locale)}><Digits text={m.offers(shop.offers)} {page} /></a>
+					<a href={shopPath(shop.position, page.locale)}><Digits text={m.offers(shop.offers)} {page} /></a>
 				</li>
 			{/each}
 		</ul>

@@ -27,6 +27,10 @@ type Records = { release: WebRelease | null; entities: WebEntity[]; shops: WebSh
  * answer. It is the largest file, and no page waits for it.
  */
 type Names = { names: [EntityRef['type'], string, (string | null)[]][] };
+/** Most are of items and quests, and a list of one kind needs only those of it. */
+export const NAME_FILES = ['names-item', 'names-quest', 'names-other'] as const;
+export type NameFile = (typeof NAME_FILES)[number];
+const nameFile = (type: EntityRef['type']): NameFile => (type === 'item' || type === 'quest' ? `names-${type}` : 'names-other');
 /**
  * What a page in this language shows, each text in the first language that has it. Not the names that `seen` has. The
  * labels that a list can be narrowed by are also here in English, which orders them.
@@ -38,7 +42,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | 'names' | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | NameFile | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 /**
  * The index of the pictures, models and sounds, cut by who asks: every page shows the Waystation, few have a model. A part
@@ -98,10 +102,10 @@ export async function filesOf(projection: WebProjection, articles: Published<Art
 		['release', compact(release)],
 		['search', search],
 		['records', compact({ release, entities, shops, told: dialogues.map((d) => d.quest) } satisfies Records)],
-		['names', compact({ names: [...names.values()] } satisfies Names)],
 		['tiles', compact(tileRowsIn(entities, { labels: projection.labels, texts }))],
 		['articles', compact(forReaders(articles))]
 	]);
+	for (const file of NAME_FILES) files.set(file, compact({ names: [...names.values()].filter(([type]) => nameFile(type) === file) } satisfies Names));
 	const shown: AssetIndex = { ...assets, pictures: Object.fromEntries(Object.entries(assets.pictures).map(([key, lines]) => [key, lines.map(forPages)])) };
 	for (const file of ASSET_FILES) files.set(file, compact(Object.fromEntries(ASSETS[file].map((part) => [part, shown[part]]))));
 	files.set('around', compact(aroundOf(entities, (key) => (SEARCH_TYPES as readonly string[]).includes(key.slice(0, key.indexOf('|'))))));
@@ -165,7 +169,7 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 			const projection: WebProjection = { ...records, ...texts, textStates: [], dialogues: [], dialogueTexts: [] };
 			const inAll = () =>
 				once('all names', async () =>
-					(await file<Names>('names').catch(unavailable)).names.flatMap(([type, id, words]) =>
+					(await allNames(NAME_FILES)).flatMap(([type, id, words]) =>
 						words.flatMap((text, i): TextRow[] => (text === null ? [] : [{ ref: { type, id }, part: null, field: 'name', locale: LOCALES[i]!, text }]))
 					)
 				);
@@ -182,6 +186,8 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 				}
 			} satisfies Partial<PageSource>);
 		});
+	const allNames = async (files: readonly NameFile[]) => (await Promise.all(files.map((name) => file<Names>(name)))
+		.catch(unavailable)).flatMap((f) => f.names);
 	const told = async (locale: Locale, quest: string) => {
 		const some = await file<Told>(dialogueFile(locale, groupOf(quest))).catch(unavailable);
 		return some.find((t) => t.dialogue.quest === quest) ?? null;
@@ -203,7 +209,7 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 					search: () => file<SearchFile>('search'),
 					seen: (l) => file<SeenFile>(`seen-${l}`),
 					part: (number) => once(`part ${number}`, () => loadPart(number)).catch(unavailable),
-					names: async () => (await file<Names>('names').catch(unavailable)).names
+					names: (types) => allNames([...new Set(types.map(nameFile))])
 				},
 				locale,
 				() => wholeSource(locale).catch(unavailable),

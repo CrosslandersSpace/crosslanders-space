@@ -77,7 +77,6 @@ export const zhHant = {
 			cost_condition: '符合價格條件的東西',
 			recipient: '清單裡的接收者'
 		},
-		sameOffers: (n) => `有${n}家賣家${unknown}的商店，商品完全相同。`,
 		salesNote: '這是遊戲檔案裡寫的出售所得。購買價格是另一個數字，寫在賣家那裡。',
 		salesOptions: '多個選項是不同的出售方式。不同的貨幣不會相加。',
 		soldFor: '出售後能得到它的物品',
@@ -786,7 +785,6 @@ export const zhHant = {
 		quality: '品質',
 		players: '玩家人數，包括你'
 	},
-	withoutPage: '指的是這裡沒有頁面的東西',
 	oneOf: '其中之一',
 	photoSubject: (n) => `拍攝對象${n}`,
 	unitUnknown: '單位未確認',

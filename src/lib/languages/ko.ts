@@ -77,7 +77,6 @@ export const ko = {
 			cost_condition: '값 조건에 맞는 것',
 			recipient: '받는 이로 적힌 인물'
 		},
-		sameOffers: (n) => `상인이 ${unknown}인 상점 ${n}곳이 똑같은 상품을 팝니다.`,
 		salesNote: '게임 파일에 적힌, 아이템을 팔 때 받는 것입니다. 살 때의 값은 다른 숫자이며 상인 쪽에 있습니다.',
 		salesOptions: '여러 선택지는 서로 다른 판매 방법입니다. 다른 재화끼리는 더하지 않습니다.',
 		soldFor: '팔면 이것을 주는 아이템',
@@ -786,7 +785,6 @@ export const ko = {
 		quality: '품질',
 		players: '플레이어 수 (자신 포함)'
 	},
-	withoutPage: '이 사이트에 페이지가 없는 것을 가리킴',
 	oneOf: '다음 중 하나',
 	photoSubject: (n) => `사진 대상 ${n}`,
 	unitUnknown: '단위 미확인',

@@ -1,19 +1,22 @@
-<script lang="ts">
+<script lang="ts" generics="Row extends Pick<Acquisition, 'via' | 'level' | 'quantity'>">
 	import type { Snippet } from 'svelte';
 	import type { Acquisition } from '../contracts/web.ts';
 	import { quantityText } from '../display.ts';
 	import { giverOf } from '../givers.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Digits from './Digits.svelte';
+	import { pictures } from '../pictured.ts';
 	import Giver from './Giver.svelte';
+	import Mention from './Mention.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/**
 	 * What people give: under each person their quests or levels, with the level and the number where they are known. Many quests can
 	 * give the same thing, so they stand behind each other and not below each other. `after`: what else is to be said of one.
 	 */
-	let { rows, after, page }: { rows: Acquisition[]; after?: Snippet<[Acquisition]>; page: PageContext } = $props();
+	let { rows, after, page }: { rows: Row[]; after?: Snippet<[Row]>; page: PageContext } = $props();
 	const m = $derived(page.m);
+	const pictureOf = pictures();
 	// Pages are made once, on the server.
 	// svelte-ignore state_referenced_locally
 	const people = [...Map.groupBy(rows.map((row) => ({ row, from: giverOf(row.via) })), ({ from }) => from?.who.ref.id ?? '').values()]
@@ -30,7 +33,7 @@
 				{#each own as row, j (j)}
 					<li>
 						{#if row.level !== null}<b class="level">{m.level} {row.level}</b>{/if}
-						{#if row.via.state === 'resolved' && !(from && row.via.ref.type === 'progression')}<TargetLink target={row.via} {page} />{/if}
+						{#if row.via.state === 'resolved' && row.via.ref.type === 'item'}<Mention target={row.via} picture={pictureOf(row.via)} {page} />{:else if row.via.state === 'resolved' && !(from && (row.via.ref.type === 'progression' || row.via.ref.type === 'character'))}<TargetLink target={row.via} {page} />{/if}
 						{#if row.quantity.state === 'given'}<Digits text={quantityText(row.quantity, m)} {page} />{/if}
 						{@render after?.(row)}
 					</li>
@@ -51,7 +54,14 @@
 	}
 	.people {
 		display: grid;
-		gap: 0.5rem;
+		gap: 0.25rem;
+	}
+	/* One line for a person, as long as there is room. */
+	.people > li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 0.75rem;
 	}
 	.quests {
 		display: flex;
