@@ -39,7 +39,7 @@
 							<TargetLink target={{ state: 'resolved', ref: r.ref }} card={r.ref.type === 'item'} {page} />
 							{#if r.twin}
 								{#each facts as words, i (i)}<p class="note">{#each words as word, j (j)}{#if j > 0}{m.search.between}{/if}<GameText {word} {page} />{/each}</p>{/each}
-								{#if r.quest?.giver}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
+								{#if r.quest?.giver?.state === 'resolved'}<p class="note giver"><span class="raw">{m.giver}: </span><TypeSign of="character" /><TargetLink target={r.quest.giver} {page} /></p>{/if}
 							{/if}
 							{#if r.match}<div class="note as"><FoundAs match={r.match} {page} /></div>{/if}
 						</div>

@@ -25,7 +25,7 @@ describe('the search of the whole site', () => {
 		expect(text).not.toContain(messagesFor(locale).messages.search.nothing);
 		if (locale === 'ja' || locale === 'en') expect(said).toContain(TALK.start.asks!.find((a) => a.id === ask)!.answer[locale].slice(0, 12));
 	});
-	it.each([['ja', '家を広げる', 'guide/living?list=houses'], ['ja', '光る染料', 'items?kind=dye'], ['ja', '通貨', 'guide/economy?list=currencies'], ['en', 'Emotes', 'guide/social?list=emotes'], ['fr', 'agrandir ma maison', 'guide/living?list=houses']])('in %s leads "%s" to its list', async (locale, q, path) => {
+	it.each([['ja', '家を広げる', 'guide/living?list=houses'], ['ja', '光る染料', 'items/studio?for=outfit'], ['ja', '染料', 'items?kind=dye'], ['en', 'glowing dyes', 'items/studio?for=outfit'], ['ja', '通貨', 'guide/economy?list=currencies'], ['en', 'Emotes', 'guide/social?list=emotes'], ['fr', 'agrandir ma maison', 'guide/living?list=houses']])('in %s leads "%s" to its list', async (locale, q, path) => {
 		expect((await search(q, locale)).paths[0]).toBe(`/${locale}/${path}`);
 	});
 	it('finds the questions that this site answers, by their words and by those of the answer, and names the things in them', async () => {
@@ -46,6 +46,14 @@ describe('the search of the whole site', () => {
 		const { paths, text } = await search('Weekly Sample Reset', 'en', named);
 		expect(paths).toEqual([]);
 		expect(text).toContain('Weekly Sample Reset');
+	});
+	it('takes one sign for the whole word that it is, and does not send to a resident who only mentions the name', async () => {
+		expect((await search('家', 'ja')).paths).toContain('/ja/guide/living?list=houses');
+		const named = changed((copy) => {
+			for (const t of copy.texts) if (t.ref.type === 'item' && t.ref.id === '1' && t.field === 'name' && t.locale === 'en') t.text = 'Forge';
+		});
+		expect((await search('forge')).paths).toContain('/en/guide/start?ask=gathering');
+		expect((await search('forge', 'en', named)).paths).not.toContain('/en/guide/start?ask=gathering');
 	});
 	it('names them only, below the thing that is meant', async () => {
 		const named = changed((copy) => {

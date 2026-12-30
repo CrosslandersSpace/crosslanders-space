@@ -54,16 +54,19 @@ export const LISTS: Listed[] = [
 const hasWord = (text: string, word: string) => (isUnspaced(word) ? text.includes(word) : ` ${text.replace(/[^\p{L}\p{N}]+/gu, ' ')}`.includes(` ${word}`));
 /** Too short to say what is meant, if it only stands somewhere. */
 const isShort = (word: string) => [...word].length < (isUnspaced(word) ? 2 : 4);
+/** One such sign is a whole word: a storm, a house. */
+const isSign = (word: string) => /^\p{Script=Han}$/u.test(word);
 
 /** How well it fits; 0: not at all. `alone`: no name has the text in it, so a part of what was typed is enough. */
-function fitOf(typed: string, { title, body, words }: Entry, locale: Locale, alone: boolean): number {
+function fitOf(typed: string, { title, body, words, question }: Entry, locale: Locale, alone: boolean): number {
 	const name = searchKey(unmarked(title));
 	const own = words ? [...new Set([PLAYER_WORDS[words][locale] ?? '', ...(locale === 'es-ES' ? [PLAYER_WORDS[words].es ?? ''] : []), PLAYER_WORDS[words].en ?? ''].flatMap((w) => w.split(', ')))].filter(Boolean).map(searchKey) : [];
 	if (name === typed || own.includes(typed)) return 5;
 	if (alone && own.some((w) => hasWord(typed, w))) return 4;
-	if (!isShort(typed) && hasWord(name, typed)) return 3;
+	if ((!isShort(typed) || isSign(typed)) && hasWord(name, typed)) return 3;
 	if (alone && !isShort(name) && hasWord(typed, name)) return 2;
-	return !isShort(typed) && hasWord(searchKey(unmarked(body)), typed) ? 1 : 0;
+	// Where the typed name exists, a resident who only mentions it is no answer to it.
+	return (alone || question !== undefined) && !isShort(typed) && hasWord(searchKey(unmarked(body)), typed) ? 1 : 0;
 }
 
 /** null: there is nothing to add to what was found. */
