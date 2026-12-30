@@ -700,6 +700,14 @@ export const pl = {
 	asList: (n, things) => `${things}: tak jak na liście ${n}`,
 	levels: (n) => `Lista poziomów (${n})`,
 	everyLevel: 'Na każdym poziomie:',
+	plants: {
+		likes: 'Lubi w pobliżu',
+		dislikes: 'Nie lubi w pobliżu',
+		highest: 'Najwyższe szczęście',
+		good: 'Przy najwyższym pozostaje zdrowe i daje dwa razy więcej',
+		likedBy: 'Lubiane przez rośliny',
+		open: 'Nie potwierdzono, jak blisko coś musi stać i czy dwa takie same liczą się podwójnie.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Naprawa po burzy', tree_medicine: 'Lekarstwo drzewne', clear_overgrowth: 'Aby to usunąć', extend_life: 'Aby dłużej przetrwało' },
 		repair: 'Potrzebne do napraw po burzy',

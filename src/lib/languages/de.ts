@@ -696,6 +696,14 @@ export const de = {
 	asList: (n, things) => `Dieselben ${things} wie in Liste ${n}`,
 	levels: (n) => `Liste der Stufen (${n})`,
 	everyLevel: 'Auf jeder Stufe:',
+	plants: {
+		likes: 'Mag in der Nähe',
+		dislikes: 'Mag nicht in der Nähe',
+		highest: 'Höchste Zufriedenheit',
+		good: 'Beim Höchstwert bleibt es gesund und trägt doppelt',
+		likedBy: 'Von Pflanzen gemocht',
+		open: 'Wie nah etwas stehen muss und ob zwei gleiche doppelt zählen, ist nicht bestätigt.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Reparatur nach einem Sturm', tree_medicine: 'Baummedizin', clear_overgrowth: 'Um es zu entfernen', extend_life: 'Damit es länger hält' },
 		repair: 'Nötig für Reparaturen nach einem Sturm',

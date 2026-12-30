@@ -695,6 +695,14 @@ export const it = {
 	asList: (n, things) => `gli stessi ${things} dell’elenco ${n}`,
 	levels: (n) => `Elenco dei livelli (${n})`,
 	everyLevel: 'A ogni livello:',
+	plants: {
+		likes: 'Gli piace vicino',
+		dislikes: 'Non gli piace vicino',
+		highest: 'Felicità massima',
+		good: 'Al massimo resta sano e frutta il doppio',
+		likedBy: 'Piace alle piante',
+		open: 'Non è confermato quanto vicino debba stare un oggetto, né se due uguali contino due volte.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Riparazione dopo una tempesta', tree_medicine: 'Medicina degli alberi', clear_overgrowth: 'Per toglierlo', extend_life: 'Per farlo durare di più' },
 		repair: 'Serve per le riparazioni dopo una tempesta',

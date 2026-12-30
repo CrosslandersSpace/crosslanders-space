@@ -46,6 +46,7 @@ export const GAME_WORDS: Record<string, Partial<Record<Locale, string>>> = {
 	Forge: { de: 'Schmiede', es: 'Fragua', 'es-ES': 'Forja', fr: 'Forge', it: 'Fucina', ko: '대장간', pl: 'Kuźnia', 'pt-BR': 'Forja', tr: 'Demirci Ocağı', 'zh-Hans': '锻造台', 'zh-Hant': '鍛造台' },
 	'Friends List': { de: 'Freundesliste', es: 'Lista de amistades', 'es-ES': 'Lista de amigos', fr: 'Liste d’amis', it: 'Lista amici', ko: '친구 목록', pl: 'Lista znajomych', 'pt-BR': 'Lista de Amigos', tr: 'Arkadaş Listesi', 'zh-Hans': '好友列表', 'zh-Hant': '好友清單' },
 	Glider: { de: 'Gleiter', es: 'Planeador', 'es-ES': 'Planeador', fr: 'Planeur', it: 'Parapendio', ko: '글라이더', pl: 'Lotnia', 'pt-BR': 'Planador', tr: 'Planör', 'zh-Hans': '滑翔伞', 'zh-Hant': '滑翔傘' },
+	Happiness: { de: 'Zufriedenheit', es: 'Felicidad', 'es-ES': 'Felicidad', fr: 'Bonheur', it: 'Felicità', ko: '행복도', pl: 'Szczęście', 'pt-BR': 'Felicidade', tr: 'Mutluluk', 'zh-Hans': '幸福度', 'zh-Hant': '幸福度' },
 	Hardtack: { de: 'Zwiebärk', es: 'Parche', 'es-ES': 'Parche', fr: 'Painsec', it: 'Kraker', ko: '하드택', pl: 'Suchar', 'pt-BR': 'Rapadura', tr: 'Galeta', 'zh-Hans': '硬图钉', 'zh-Hant': '硬圖釘' },
 	Instruments: { de: 'Instrumente', es: 'Instrumentos', 'es-ES': 'Instrumentos', fr: 'Instruments', it: 'Strumenti musicali', ko: '악기', pl: 'Instrumenty', 'pt-BR': 'Instrumentos', tr: 'Enstrümanlar', 'zh-Hans': '乐器', 'zh-Hant': '樂器' },
 	Inventory: { de: 'Inventar', es: 'Inventario', 'es-ES': 'Inventario', fr: 'Inventaire', it: 'Inventario', ko: '인벤토리', pl: 'Ekwipunek', 'pt-BR': 'Inventário', tr: 'Envanter', 'zh-Hans': '物品栏', 'zh-Hant': '背包' },

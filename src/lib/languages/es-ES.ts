@@ -695,6 +695,14 @@ export const esES = {
 	asList: (n, things) => `las mismas ${things} que en la lista ${n}`,
 	levels: (n) => `Lista de niveles (${n})`,
 	everyLevel: 'En cada nivel:',
+	plants: {
+		likes: 'Le gusta tener cerca',
+		dislikes: 'No le gusta tener cerca',
+		highest: 'Felicidad máxima',
+		good: 'Al máximo se mantiene sano y da el doble',
+		likedBy: 'Les gusta a las plantas',
+		open: 'Sin confirmar: a qué distancia tiene que estar algo y si dos iguales cuentan dos veces.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Reparación tras una tormenta', tree_medicine: 'Medicina del árbol', clear_overgrowth: 'Para quitarlo', extend_life: 'Para que dure más' },
 		repair: 'Necesario para reparar tras una tormenta',

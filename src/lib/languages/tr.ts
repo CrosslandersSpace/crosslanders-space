@@ -694,6 +694,14 @@ export const tr = {
 	asList: (n, things) => `${things}: liste ${n} ile aynı`,
 	levels: (n) => `Seviye listesi (${n})`,
 	everyLevel: 'Her seviyede:',
+	plants: {
+		likes: 'Yakınında sevdikleri',
+		dislikes: 'Yakınında sevmedikleri',
+		highest: 'En yüksek mutluluk',
+		good: 'En yüksekte sağlıklı kalır ve iki kat ürün verir',
+		likedBy: 'Bitkilerin sevdiği',
+		open: 'Bir şeyin ne kadar yakında durması gerektiği ve aynı şeyden iki tanenin iki kez sayılıp sayılmadığı doğrulanmadı.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Fırtına sonrası onarım', tree_medicine: 'Ağaç İlacı', clear_overgrowth: 'Kaldırmak için', extend_life: 'Daha uzun dayanması için' },
 		repair: 'Fırtına sonrası onarım için gerekli',

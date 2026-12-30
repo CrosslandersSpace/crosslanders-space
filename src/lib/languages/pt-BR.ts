@@ -695,6 +695,14 @@ export const ptBR = {
 	asList: (n, things) => `os mesmos ${things} da lista ${n}`,
 	levels: (n) => `Lista de níveis (${n})`,
 	everyLevel: 'Em cada nível:',
+	plants: {
+		likes: 'Gosta de ter por perto',
+		dislikes: 'Não gosta de ter por perto',
+		highest: 'Felicidade máxima',
+		good: 'No máximo, fica saudável e rende o dobro',
+		likedBy: 'Plantas gostam disto',
+		open: 'Não está confirmado a que distância algo precisa ficar, nem se dois iguais contam duas vezes.'
+	},
 	needs: {
 		goal: { repair_storm_damage: 'Conserto depois de uma tempestade', tree_medicine: 'Remédio Arbóreo', clear_overgrowth: 'Para tirar', extend_life: 'Para durar mais' },
 		repair: 'Necessário para consertos depois de uma tempestade',

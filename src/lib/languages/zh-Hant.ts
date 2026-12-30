@@ -694,6 +694,14 @@ export const zhHant = {
 	asList: (n, things) => `${things}與清單${n}相同`,
 	levels: (n) => `等級清單（${n}）`,
 	everyLevel: '每個等級：',
+	plants: {
+		likes: '喜歡周圍有',
+		dislikes: '不喜歡周圍有',
+		highest: '最高幸福度',
+		good: '達到最高時不會生病，果實加倍',
+		likedBy: '植物喜歡',
+		open: '物品要放多近、兩個相同的是否算兩次，均未確認。'
+	},
 	needs: {
 		goal: { repair_storm_damage: '風暴後的修復', tree_medicine: '樹藥', clear_overgrowth: '用於清除', extend_life: '用於延長壽命' },
 		repair: '風暴後修復時需要',

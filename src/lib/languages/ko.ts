@@ -694,6 +694,14 @@ export const ko = {
 	asList: (n, things) => `목록 ${n}과 같은 ${things}개`,
 	levels: (n) => `레벨 목록 (${n})`,
 	everyLevel: '모든 레벨에서:',
+	plants: {
+		likes: '주변에 있으면 좋아함',
+		dislikes: '주변에 있으면 싫어함',
+		highest: '최고 행복도',
+		good: '최고일 때는 병들지 않고 두 배로 열림',
+		likedBy: '식물이 좋아함',
+		open: '얼마나 가까이 두어야 하는지, 같은 것 두 개가 두 번 계산되는지는 미확인입니다.'
+	},
 	needs: {
 		goal: { repair_storm_damage: '폭풍 후 수리', tree_medicine: '나무 약', clear_overgrowth: '치우기', extend_life: '수명 늘리기' },
 		repair: '폭풍 후 수리에 필요',
