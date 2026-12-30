@@ -173,6 +173,22 @@
 		width: 100%;
 		margin-block: 0.25rem;
 	}
+	/* In many languages the parts are too long for a phone: they are one line that moves sideways. */
+	@media (max-width: 52rem) {
+		.head > :global(nav) {
+			width: 100%;
+			min-width: 0;
+		}
+		.head.head :global(nav ul) {
+			flex-wrap: nowrap;
+			padding: 0.2rem;
+			overflow-x: auto;
+			scrollbar-width: thin;
+		}
+		.head :global(nav li) {
+			flex: none;
+		}
+	}
 	/* One line that moves sideways. The name of what is pointed at stands above it, outside of what is cut off. */
 	.pay {
 		position: relative;

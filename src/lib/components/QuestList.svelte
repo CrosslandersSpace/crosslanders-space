@@ -14,7 +14,8 @@
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
 	import PersonSign from './PersonSign.svelte';
-	import TargetLink from './TargetLink.svelte';
+	import ShownIn from './ShownIn.svelte';
+	import WordText from './WordText.svelte';
 
 	/** `here`: the address of this page without a query. It works as a plain form, without scripts. */
 	let { content, here, faces = {}, small = {}, page }: { content: QuestListContent; here: string; faces?: Record<string, Picture>; /** Of what they give. */ small?: Record<string, Picture>; page: PageContext } = $props();
@@ -188,12 +189,11 @@
 			<li>
 				{#if face}<img src={face.path} width={face.width} height={face.height} alt="" loading="lazy" />{:else}<span class="sign"><PersonSign of="quests" /></span>{/if}
 				<div>
-					<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
+					<a class="to" href={page.pathOf(row.ref)} aria-describedby={isTwin(row.ref) ? `quest-${row.ref.id}` : undefined}>{#if row.word}<WordText word={row.word} {page} />{:else}{m.nameless}{/if}</a>{#if row.word}<ShownIn languages={[row.word.fallback]} {page} />{/if}
 					{#if row.match}<FoundAs match={row.match} {page} />{/if}
-					<small>
+					<small id="quest-{row.ref.id}">
 						{#if giver.state === 'resolved'}<span class="raw">{m.giver}: </span><GameText word={page.wordOf(giver.ref)} {page} /> · {:else if !openGivers || giver.state !== 'not_given'}{m.giver}: {m.gap[giver.state]} · {/if}<GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
 						{#if level}<b><Digits text="{level.friend ? m.person.facts : m.level} {level.level}" {page} /></b>{/if}
-						{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
 					</small>
 					{#if gives.length > 0 || more > 0}
 						<div class="gives" role="group" aria-label={m.person.given}>
@@ -230,6 +230,7 @@
 		margin: 0;
 		padding-inline: 1rem;
 		border-radius: 1.4rem;
+		font: inherit;
 	}
 	form :is(button, a) {
 		display: inline-flex;
@@ -240,6 +241,7 @@
 		padding-inline: 1.1rem;
 		border: 0;
 		border-radius: 1.4rem;
+		font: inherit;
 		font-size: 0.875rem;
 		font-weight: 700;
 		text-decoration: none;
@@ -347,6 +349,7 @@
 		list-style-type: '';
 	}
 	.quests li {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
@@ -369,9 +372,32 @@
 		display: grid;
 		place-items: center;
 	}
-	/* High enough for a finger. */
-	.quests li > div > :global(a) {
+	/* The whole tile leads to the quest, but for the things on it, which open their own card. */
+	.quests .to {
 		padding-block: 0.3rem;
+		font-size: 0.9375rem;
+		font-weight: 700;
+		text-decoration: none;
+		color: var(--ink);
+	}
+	.quests .to::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+	}
+	.quests li:hover {
+		background: var(--chosen);
+	}
+	.quests .to:focus-visible {
+		outline: none;
+	}
+	.quests li:has(.to:focus-visible) {
+		outline: 3px solid var(--ink);
+		outline-offset: 2px;
+	}
+	.gives > :global(a) {
+		z-index: 1;
 	}
 	.gives {
 		display: flex;

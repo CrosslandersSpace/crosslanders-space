@@ -216,6 +216,7 @@
 	{@render mine()}
 	{#if noneInFiles}<Aside words={m.questMap.noneInFiles(noneInFiles)} />{/if}
 	{#if noField}<Aside words={m.questMap.notInRelease(noField)} />{/if}
+	<Aside words={m.systems.numberHere(entity.id)} />
 {/snippet}
 {#snippet below()}
 	<GameTabs
