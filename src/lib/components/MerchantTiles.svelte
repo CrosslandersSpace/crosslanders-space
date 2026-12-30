@@ -64,10 +64,12 @@
 		color: var(--ink);
 		background: var(--button);
 	}
-	a:is(:hover, [aria-current]) {
-		background: var(--chosen);
+	/* Not the colour of what is chosen: then two would look so. */
+	a:hover {
+		background: color-mix(in srgb, var(--ink) 12%, var(--button));
 	}
 	a[aria-current] {
+		background: var(--chosen);
 		box-shadow: inset 0 0 0 2px var(--ink);
 	}
 	.face {

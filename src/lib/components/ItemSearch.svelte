@@ -404,7 +404,10 @@
 		color: var(--ink);
 		background: var(--button);
 	}
-	.kinds a:is([aria-current], :hover) {
+	.kinds a:hover {
+		background: color-mix(in srgb, var(--ink) 12%, var(--button));
+	}
+	.kinds a[aria-current] {
 		background: var(--chosen);
 	}
 	.kinds small {

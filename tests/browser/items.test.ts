@@ -146,6 +146,14 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		slow.closeAllConnections();
 		await new Promise((done) => slow.close(done));
 	});
+	it.each([WIDE, PHONE])('the way back to a search covers nothing of the list, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items/2?from=search%3Fq%3Dreed', size);
+		await tab.until(seen(FACTS));
+		const under = `((back) => [...document.querySelectorAll('.shell > header a, h1, h2, input, button')].filter((e) => e.checkVisibility() && !e.closest('[popover]')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.right > back.left && r.left < back.right && r.bottom > back.top && r.top < back.bottom; }).map((e) => e.outerHTML.slice(0, 90)))(${q('[data-back]')}.getBoundingClientRect())`;
+		expect(await tab.run(seen('[data-back]'))).toBe(true);
+		expect(await tab.run(under)).toEqual([]);
+		await tab.close();
+	});
 	it('the page says before its first part whether it fills the window', { timeout: PATIENCE }, async () => {
 		const pages = ['items', 'items/2', 'search', 'songs', 'world', 'guide', 'questions', 'people', 'collection', 'outfits', 'rights', 'about', '', 'items/999999', 'nothing/here'];
 		const said = await Promise.all(pages.map(async (path) => {
