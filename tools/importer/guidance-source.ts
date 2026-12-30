@@ -6,6 +6,7 @@ import { count, flag, id, ignored, key, list, nullable, object, oneOf, optional,
 import { claimed, thing } from './claim-source.ts';
 import { announcementActivity, landmarkFacts, scenario, statedPeriods, tournamentActivity, tutorialActivity } from './recorded-source.ts';
 import { inferredFromGame, seenInGame } from './seen-source.ts';
+import { standsIn } from './stands-source.ts';
 import { entry } from './systems-source.ts';
 
 /** Nobody has seen a value here yet. The first one needs a person to look at it. */
@@ -30,6 +31,7 @@ export const guidanceDatasets = {
 		...landmarkFacts,
 		inferred_from_game: inferredFromGame,
 		seen_in_game: seenInGame('discovered_by', 'is_there'),
+		...standsIn,
 		states: object({ location: notRead, discovery: notRead, facilities: notRead })
 	}),
 	tournaments: object({

@@ -11,6 +11,7 @@ import * as openings from '../../src/lib/contracts/openings.ts';
 import { SONG_PARTS } from '../../src/lib/contracts/songs.ts';
 import * as recorded from '../../src/lib/contracts/recorded.ts';
 import * as seen from '../../src/lib/contracts/seen.ts';
+import { STAND_KINDS } from '../../src/lib/contracts/stands.ts';
 import * as systems from '../../src/lib/contracts/systems.ts';
 import * as web from '../../src/lib/contracts/web.ts';
 import { hasClientMarkup } from './markup.ts';
@@ -69,6 +70,7 @@ const WORDS = new Set<string>([
 	...openings.FEATURE_USES,
 	...openings.LISTED_AS,
 	...openings.GATED,
+	...STAND_KINDS,
 	...SONG_PARTS,
 	...lore.NATURES,
 	...lore.BOTH_SIDES,

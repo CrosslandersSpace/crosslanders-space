@@ -12,6 +12,7 @@ import { sampleGuidance, sampleGuidanceTemplates, sampleGuidanceTexts } from './
 import { sampleListed, sampleListedLabels, sampleListedTexts } from './sample-listed.ts';
 import { sampleOpeningLabels, withOpenings } from './sample-openings.ts';
 import { withSongs } from './sample-songs.ts';
+import { sampleStandLabels, withStands } from './sample-stands.ts';
 import { sampleItemTexts, withFacts } from './sample-recorded.ts';
 import { sampleQuests, sampleQuestTexts } from './sample-quests.ts';
 import { sampleFestival, sampleRole, sampleSystems } from './sample-systems.ts';
@@ -379,11 +380,12 @@ const records: WebProjection = {
 		{ label: 2, locale: 'ja', text: 'サンプル分類' },
 		...sampleDetailLabels,
 		...sampleItemTexts,
-		...sampleOpeningLabels
+		...sampleOpeningLabels,
+		...sampleStandLabels
 	],
 	kinds: [{ questKind: 'errand', locale: 'en', text: 'Sample kind of quest' }],
 	textStates: [],
 	dialogues: sampleDialogues,
 	dialogueTexts: sampleDialogueTexts
 };
-export const sample: WebProjection = { ...records, entities: withSongs(withOpenings(withFacts(records.entities))) };
+export const sample: WebProjection = { ...records, entities: withStands(withSongs(withOpenings(withFacts(records.entities)))) };

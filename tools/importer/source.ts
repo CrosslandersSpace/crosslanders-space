@@ -49,6 +49,7 @@ import { itemLinks, recipeStations } from './item-links-source.ts';
 import { itemNeeds } from './item-needs-source.ts';
 import { plantLikes } from './plant-likes-source.ts';
 import { levelFeature, openedBy, questUnlocks } from './openings-source.ts';
+import { standsIn } from './stands-source.ts';
 import { playable } from './songs-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
 import { giverRef, namedRefs, speakerRefs, targetRefs } from './named-refs.ts';
@@ -180,6 +181,7 @@ const items = object({
 	...plantLikes,
 	inferred_from_game: inferredFromGame,
 	...openedBy,
+	...standsIn,
 	...playable,
 	seen_in_game: seenInGame(
 		'works_as_text_says',
@@ -225,6 +227,7 @@ const characters = object({
 	),
 	gift_xp: giftXp,
 	...openedBy,
+	...standsIn,
 	...characterLore
 });
 
@@ -584,6 +587,7 @@ const rewardTables = object({
 const shops = object({
 	name: key,
 	name_ref: optional(nullable(object({ dataset: oneOf(['shops']), id: key, field: oneOf(['name']) }))),
+	...standsIn,
 	character_id: nullable(id),
 	item_id: nullable(id),
 	currencies: list(object({ item: nullable(key), item_id: nullable(id) })),

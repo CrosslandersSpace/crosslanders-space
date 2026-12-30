@@ -18,6 +18,7 @@ import type { Locale } from './locales.ts';
 import type { CalendarGuidance, GuideSteps, StatedRelation } from './quest-relations.ts';
 import type { ItemFacts, MemberGate, ProgressionFacts, SpecialActivity, StatedPeriod } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
+import type { Stands } from './stands.ts';
 import type { Festival, ItemSystems, WebGuildRole } from './systems.ts';
 
 export const PROJECTION_VERSION = 47;
@@ -228,7 +229,7 @@ export type WebItem = {
 	uses: ItemUse[];
 	/** What it is in systems of the game. Absent: the export says nothing about that. */
 	systems?: ItemSystems;
-} & ItemFacts & ItemLinks & ItemNeeds & PlantLikes & Openings & Playable & SeenInGame;
+} & ItemFacts & ItemLinks & ItemNeeds & PlantLikes & Openings & Playable & Stands & SeenInGame;
 
 export type GiftRule = {
 	preference: Preference;
@@ -257,7 +258,7 @@ export type WebCharacter = {
 	speakersRead?: true;
 	/** null: the export has no value. Absent: it has no such field. */
 	giftXp?: GiftXp | null;
-} & CharacterLore & Openings;
+} & CharacterLore & Openings & Stands;
 
 export const OBJECTIVE_KINDS = [
 	'harvest',

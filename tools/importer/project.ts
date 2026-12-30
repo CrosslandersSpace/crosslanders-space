@@ -37,6 +37,7 @@ import { itemLinksReader } from './item-links.ts';
 import { plantLikesReader } from './plant-likes.ts';
 import { itemNeedsReader, numbersOfText, toldAt, withoutNumbers, type Told } from './item-needs.ts';
 import { openingsReader } from './openings.ts';
+import { placeKeys, standsReader } from './stands.ts';
 import { songsReader } from './songs.ts';
 import { addLore } from './lore.ts';
 import { hasClientMarkup, plainText } from './markup.ts';
@@ -187,7 +188,7 @@ const PHRASES: Record<string, RegExp> = {
 	chat_expressions: /^text_\d+$/,
 	characters: /^gift_reaction_\d+$/,
 	landmarks: /^place_name_\d+$/,
-	progressions: /^building_limit_\d+_(?:none_remaining|placement|storage)$/
+	progressions: /^building_limit_\d+_(?:name|none_remaining|placement|storage)$/
 };
 
 /** What such a text is known by here. No tag has a name of this form. null: it is a text of another kind. */
@@ -334,10 +335,11 @@ export function project(
 	const available = new Set<string>();
 	/** Texts that belong to no public ID and are no tags: what a dialogue calls a speaker, and what is said about a state. */
 	const loose = new Set<string>();
-	/** Of the glossary only what an item here has as a text of its own. Many items share one, so it is stored once. */
-	const itemTexts = new Set(
-		source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(withoutNumbers(i.inspect_texts, i.inspect_numbers) ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
-	);
+	/** Of the glossary only what an item here has as a text of its own, and the names of the places where something stands. Many items share one, so it is stored once. */
+	const itemTexts = new Set([
+		...placeKeys(source),
+		...source.items.flatMap((i) => [...(i.how_to_use ?? []), ...(withoutNumbers(i.inspect_texts, i.inspect_numbers) ?? []).flatMap((s) => s.texts)].map((t) => t.text_key))
+	]);
 	/** The same with numbers: one text for each set of numbers, since a label has one text in a language. */
 	const numbered = new Map<string, Map<string, Told>>();
 	for (const one of source.items.flatMap((i) => toldAt(i.inspect_numbers))) numbered.set(one.key, (numbered.get(one.key) ?? new Map<string, Told>()).set(one.word, one));
@@ -566,7 +568,8 @@ export function project(
 	const systems = projectSystems(source, resolver, details);
 	const { claim, given } = claimReader(resolver);
 	const seen = seenReader(resolver, (words) => textProblem(words) === null);
-	const guidance = projectGuidance(source, resolver, seen, { word: phrase, signs: new Set(source.signs.flatMap((s) => s.texts.map((t) => t.text_key))) });
+	const standing = standsReader(source, resolver, (key) => wordRef(`item|${key}`));
+	const guidance = projectGuidance(source, resolver, seen, standing.landmark, { word: phrase, signs: new Set(source.signs.flatMap((s) => s.texts.map((t) => t.text_key))) });
 	const listed = projectListed(source, resolver, phrase, literal);
 	const recorded = recordedReader(resolver);
 	const resources = new Map(source.resources.map((r) => [r.id, r]));
@@ -683,6 +686,7 @@ export function project(
 			...liked.of(item),
 			...seen.inferred(item.inferred_from_game, 'items[]'),
 			...later('openedBy', knowsGates.item, item.opened_by, openings.gates),
+			...standing.stands(item, 'items[].stands_in'),
 			...later('song', knowsSongs.song, item.song, songs.song),
 			...later('instrument', knowsSongs.instrument, item.instrument, songs.instrument),
 			...seen(
@@ -743,7 +747,8 @@ export function project(
 				)
 				.map((p) => progressionTarget(p.name, 'progressions[].character_ref')),
 			...(character.gift_xp !== undefined && { giftXp: character.gift_xp && details.giftXp(character.gift_xp) }),
-			...later('openedBy', knowsGates.character, character.opened_by, openings.gates)
+			...later('openedBy', knowsGates.character, character.opened_by, openings.gates),
+			...standing.stands(character, 'characters[].stands_in')
 		});
 	}
 
