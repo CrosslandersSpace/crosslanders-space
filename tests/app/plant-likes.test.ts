@@ -4,6 +4,9 @@ import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
+import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 
 const to = (id: string) => ({ state: 'resolved', ref: { type: 'item', id } }) as const;
 const item = (copy: WebProjection, id: string) => copy.entities.find((e) => e.type === 'item' && e.id === id) as WebItem;
@@ -57,6 +60,16 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(words).toContain(MESSAGES[locale].screen.andOthers);
 		expect(links).toEqual([`/${locale}/items/1`]);
 		expect(textOf(body)).not.toContain(m.open);
+	});
+	it('each has its picture, also if none was made for so small a place', async () => {
+		const index = await sampleAssets.index();
+		const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [512, 1024].map((width) => ({ file: `${id}${width}`.padStart(64, 'a'), media: 'image/webp', width, height: width, bytes: 9 }))]));
+		const assets = { ...sampleAssets, index: async () => ({ ...index, pictures }) } as unknown as AssetSource;
+		for (const [id, of] of [['1', '2'], ['2', '1']] as const) {
+			const { body } = await openPage(`/${locale}/items/${id}`, liked(), sampleArticleSource, assets);
+			const list = elements(body, 'dl').find((l) => l.attributes.class?.split(' ').includes('plant'))!;
+			expect(elements(list, 'img').map((i) => [i.attributes.src, i.attributes.loading])).toEqual([[expect.stringContaining(`a${of}512.webp`), 'lazy']]);
+		}
 	});
 	it('nothing is said where the release says nothing', async () => {
 		for (const id of ['1', '2']) expect((await plantOf(`/${locale}/items/${id}`)).words).toBe('');
