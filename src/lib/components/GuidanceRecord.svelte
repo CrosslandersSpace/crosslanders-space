@@ -10,9 +10,11 @@
 	import InferredAnswers from './InferredAnswers.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import StandingThere from './StandingThere.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
 	import TournamentFacts from './TournamentFacts.svelte';
 	import TutorialTexts from './TutorialTexts.svelte';
+	import WhereLine from './WhereLine.svelte';
 
 	/** The page of a landmark, a tournament, a tutorial or an announcement. */
 	let { record, page }: { record: GuidanceEntity; page: PageContext } = $props();
@@ -36,6 +38,8 @@
 	<p>{page.m.systems.name}: <ClaimState claim={{ state: record.nameState, reasons: [] }} {page} /></p>
 {/if}
 {#if record.type === 'landmark'}
+	<WhereLine stands={record.stands} {page} />
+	<StandingThere there={record.standingThere ?? []} {page} />
 	{#if record.nameCount && record.nameCount > 1}<p>{r.names(record.nameCount)}</p>{/if}
 	{#if record.placeNames && record.placeNames.length > 0}
 		<details>
@@ -59,7 +63,7 @@
 		<SeenAnswers facts={there} {page} />
 	{/if}
 	<InferredAnswers facts={record.inferredFromGame} {page} />
-	<Aside words={m.notRead((record.found ? [m.location, m.facilities] : [m.location, m.discovery, m.facilities]).join(between))} />
+	<Aside words={m.notRead([...(record.stands?.length ? [] : [m.location]), ...(record.found ? [] : [m.discovery]), m.facilities].join(between))} />
 {:else if record.type === 'tournament'}
 	<Aside words={m.tournaments} />
 	<h2>{page.m.description}</h2>

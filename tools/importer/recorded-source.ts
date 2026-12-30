@@ -62,7 +62,9 @@ export const itemFacts = {
 };
 export const respawn = variants({ interval: nothing });
 
-const selected = exactly({ tag_refs: thing.tag_refs });
+const selected = exactly({
+	/** Which things these are: no page says it yet. */
+	matches: ignored, tag_refs: thing.tag_refs });
 export const progressionFacts = {
 	building_limits: optional(
 		claimed({
@@ -72,6 +74,9 @@ export const progressionFacts = {
 				list(
 					exactly({
 						tag_refs: thing.tag_refs,
+						/** Which things these are, and what the game calls them: no page says it yet. */
+						matches: ignored,
+						name: ignored,
 						levels: list(exactly({ from_level: count, number: count })),
 						none_remaining: textRef,
 						placement: textRef,

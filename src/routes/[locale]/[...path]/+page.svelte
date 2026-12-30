@@ -47,6 +47,7 @@
 	import { isGuidance } from '../../../lib/contracts/guidance.ts';
 	import { isGoal } from '../../../lib/contracts/listed.ts';
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
+	import { setGivers } from '../../../lib/givers.ts';
 	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
 	import { inLanguage } from '../../../lib/languages/mark.ts';
@@ -57,6 +58,8 @@
 
 	let { data }: PageProps = $props();
 	setPictures(() => data.small);
+	/** A screen that knows who gives what says it again. */
+	setGivers(() => ({ givers: {}, faces: data.faces }));
 	const text = $derived(messagesFor(data.locale));
 	const m = $derived(text.messages);
 	const content = $derived(data.content);

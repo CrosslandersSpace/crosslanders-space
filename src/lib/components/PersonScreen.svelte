@@ -27,6 +27,7 @@
 	import PersonSign from './PersonSign.svelte';
 	import PlaceIcon from './PlaceIcon.svelte';
 	import QuestionsAbout from './QuestionsAbout.svelte';
+	import WhereLine from './WhereLine.svelte';
 
 	/**
 	 * The screen of a person: left everybody with a friendship, in the middle the person with what they like, right the levels
@@ -116,6 +117,7 @@
 			{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" fetchpriority="high" />{/if}
 			<div class="card"><div class="moves">
 				{@render heading()}
+				<WhereLine stands={entity.stands} {page} />
 				{#each liked as { preference, rows } (preference)}
 					<div class="gifts">
 						<h2>{m.preference[preference]}</h2>

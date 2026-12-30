@@ -5,6 +5,7 @@
  */
 import type { Activity, LandmarkFacts, StatedPeriod } from './recorded.ts';
 import type { SeenInGame } from './seen.ts';
+import type { StandingThere, Stands } from './stands.ts';
 import type { Claim, ClaimState } from './systems.ts';
 import type { Slot, Target, TextField } from './web.ts';
 
@@ -16,7 +17,7 @@ export type WebLandmark = {
 	location: 'not_read';
 	discovery: 'not_read';
 	facilities: 'not_read';
-} & LandmarkFacts & SeenInGame;
+} & LandmarkFacts & Stands & StandingThere & SeenInGame;
 
 /** What a number of a place counts is inferred. `top_percent`: the best so many percent. */
 export const PLACE_KINDS = ['rank', 'top_percent'] as const;

@@ -27,7 +27,7 @@
 	const here = $derived(resolve('/[locale]/search', { locale: data.locale }));
 	const ofSite = $derived(data.site && pageContext(data.locale, m, data.site.texts, back));
 	/** With what this site says itself. */
-	const total = $derived(content.total + (data.site?.answers.length ?? 0));
+	const total = $derived(content.total + (data.site?.answers.length ?? 0) + (data.answer?.of === 'shops' ? data.answer.people.length : 0));
 	/** What stands above the others is not said twice. */
 	const rest = $derived({ ...content, results: content.results.filter(({ ref }) => ref.type !== data.answer?.of || (ref.id !== data.answer.id && !(data.answer.of === 'character' && data.answer.others.some((o) => o.id === ref.id)))) });
 	/** The title is read out after every step, so it says what was found. */
@@ -42,6 +42,8 @@
 <svelte:head><title>{m.search.site}{part} – {m.site}</title><script type="module" src={screen}></script></svelte:head>
 
 {#snippet own()}{#if data.site && ofSite}<SiteAnswers site={data.site} brief={content.total > 0} row={content.total > 0 && !data.answer} page={ofSite} />{/if}{/snippet}
+<!-- Nothing has the name, but it can be what a shop is called. -->
+{#snippet instead()}{#if data.answer}<SearchAnswer answer={data.answer} {page} />{/if}{@render own()}{/snippet}
 <!-- Where somebody can help whom the search cannot. -->
 {#snippet ways()}
 	<ul class="links">
@@ -76,7 +78,7 @@
 					conditional
 					{list}
 					{total}
-					instead={data.site ? own : undefined}
+					instead={data.site || data.answer ? instead : undefined}
 					{ways}
 					clear={here}
 					hrefOf={(n) => here + siteQuery(conditions, n, content.release) + '#found'}

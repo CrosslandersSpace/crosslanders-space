@@ -2,6 +2,7 @@
 	/** What kind of way a line is about, as a drawing. The words are read out, and stand there on hover. */
 	let { of, words }: { of: string; words: string } = $props();
 	const SIGNS: Record<string, string> = {
+		where: 'M12 2.500a7 7 0 0 1 7 7c0 4.600-4.300 8.800-7 12-2.700-3.200-7-7.400-7-12a7 7 0 0 1 7-7zm0 4.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 0 0 0-5.400z',
 		'way-buy': 'M8 8V6.500a4 4 0 0 1 8 0V8h3l1 12.500H4L5 8zm1.800 0h4.400V6.500a2.200 2.200 0 0 0-4.400 0z',
 		'way-craft': 'M13.500 3 21 10.500l-2.500 2.500-2-2L6.500 21 3 17.500 13 7.500l-2-2z',
 		'system-building': 'M13.500 3 21 10.500l-2.500 2.500-2-2L6.500 21 3 17.500 13 7.500l-2-2z',
@@ -21,6 +22,7 @@
 <style>
 	.way {
 		display: grid;
+		flex: none;
 		place-items: center;
 		width: 2rem;
 		height: 2rem;

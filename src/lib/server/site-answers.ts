@@ -70,8 +70,8 @@ function fitOf(typed: string, { title, body, words, question }: Entry, locale: L
 }
 
 /** null: there is nothing to add to what was found. */
-export async function readSiteAnswers(source: PageSource, articles: ArticleSource, { conditions, tooLong, paging, total, results, texts: found }: SiteSearchContent, locale: Locale, m: Messages): Promise<SiteAnswers | null> {
-	const typed = searchKey(conditions.text);
+export async function readSiteAnswers(source: PageSource, articles: ArticleSource, { conditions, asked, tooLong, paging, total, results, texts: found }: SiteSearchContent, locale: Locale, m: Messages): Promise<SiteAnswers | null> {
+	const typed = searchKey(asked ?? conditions.text);
 	if (typed === '' || tooLong || conditions.type !== null || paging.page > 1) return null;
 	const at = (view: ViewId) => `/${locale}/${viewById(view).path}`;
 	const asks = (['start', 'world'] as const).flatMap((place) =>

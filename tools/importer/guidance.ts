@@ -6,12 +6,14 @@ import type { GuidanceRecords } from './guidance-source.ts';
 import { Rejected } from './problems.ts';
 import { fieldOf, later, periodsOf, recordedReader } from './recorded.ts';
 import type { seenReader } from './seen.ts';
+import type { standsReader } from './stands.ts';
 import type { FactText } from '../../src/lib/contracts/recorded.ts';
 
 export function projectGuidance(
 	source: GuidanceRecords,
 	resolver: Resolver,
 	seen: ReturnType<typeof seenReader>,
+	standing: ReturnType<typeof standsReader>['landmark'],
 	/** Texts that are no name, title or description, and the keys of those that stand on signs. */
 	phrases: { word: (key: string) => LabelRef; signs: Set<string> }
 ): {
@@ -30,7 +32,7 @@ export function projectGuidance(
 	const tutorialsByText = Map.groupBy(source.tutorials.flatMap((t) => keysOf(t).flat().map((key) => ({ key, id: t.id }))), (t) => t.key);
 	const knownOfLandmarks = { discovery: fieldOf(source.landmarks, 'discovery'), place: fieldOf(source.landmarks, 'place'), names: source.landmarks.some((l) => l.place?.names !== undefined) };
 	const landmarks = source.landmarks.map(
-		({ id, name, states, discovery, place, seen_in_game: own, inferred_from_game }): GuidanceEntity => ({
+		({ id, name, states, discovery, place, seen_in_game: own, inferred_from_game, stands_in }): GuidanceEntity => ({
 			type: 'landmark',
 			id: String(id),
 			nameState: nameState(name, 'landmarks[].name'),
@@ -41,6 +43,7 @@ export function projectGuidance(
 				(tutorialsByText.get(key) ?? []).map((t) => target('resolved', t.id, 'landmarks[].discovery', 'tutorial')),
 				phrases.word
 			),
+			...standing({ id, stands_in }),
 			...seen([own, { where: 'landmarks[]' }]),
 			...seen.inferred(inferred_from_game, 'landmarks[]')
 		})
