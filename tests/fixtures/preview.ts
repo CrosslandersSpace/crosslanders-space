@@ -7,7 +7,19 @@ import { promisify } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-export async function openPreview(): Promise<{ origin: string; close(): Promise<void> }> {
+type Preview = { origin: string; close(): Promise<void> };
+
+/** A free port can be taken by another program before the site has it: then the site gets another one. */
+export async function openPreview(times = 3): Promise<Preview> {
+	try {
+		return await openOnce();
+	} catch (e) {
+		if (times > 1 && /Port \d+ is already in use/.test(String(e))) return openPreview(times - 1);
+		throw e;
+	}
+}
+
+async function openOnce(): Promise<Preview> {
 	const server = createServer();
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 	const { port } = server.address() as AddressInfo;

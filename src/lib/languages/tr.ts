@@ -211,6 +211,7 @@ export const tr = {
 		takers: 'Bununla boyanabilenler',
 		seeAll: (n) => `Tümünü gör (${n})`,
 		whereOpen: 'Nereden alındığı henüz bilinmiyor.',
+		madeOpen: 'Bunu kendin üretirsin. Nasıl öğrenildiği henüz bilinmiyor.',
 		gathering: {
 			fish: 'Olta kamışıyla yakala, örneğin Balıkçı İskelesi’nde',
 			catch: 'Zil atarak yakala',

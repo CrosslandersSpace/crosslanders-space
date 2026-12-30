@@ -6,7 +6,7 @@
 	import { aside, flatten } from '../doubts.ts';
 	import { aboutField } from '../gaps.ts';
 	import { languageOf, type Word } from '../hints.ts';
-	import { firstFacts, isKnown, saidFirst } from '../item-brief.ts';
+	import { firstFacts, isKnown, isMadeOnly, saidFirst } from '../item-brief.ts';
 	import { factTitle, holdersOf, openOf, type FactKey, type ItemFactsPage, type System } from '../item-facts.ts';
 	import { PLACED, WORN } from '../messages-screen.ts';
 	import { pageContext, type PageContext } from '../page-context.ts';
@@ -104,6 +104,9 @@
 	});
 	/** From people: a level that one has reached, a quest that one has done, and what a level opens. */
 	const GIVEN: readonly string[] = ['level_reward', 'quest_reward', 'level_unlock'];
+	const madeOnly = $derived(isMadeOnly(item));
+	/** Another way is known, so that "where to get it" is not what is open. */
+	const someKnown = $derived(item.acquisition.some((g) => g.rows.some((r) => !r.gives && isKnown(r))));
 	/** The ways of which something is known. That there are others is said among the details. What many of them cost can be the same long list. */
 	const ways = $derived.by(() => {
 		const groups = item.acquisition.flatMap((group) => {
@@ -121,7 +124,9 @@
 		const said = lines.some((l) => l.words !== undefined);
 		return groups
 			.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, marks: marks.shift() })), /** Only its kind is known, and that does not stand above already. */ bare: !said && g.rows.length === 0 && !g.group.rows.some(isKnown), /** Of none of its prices a shop is known: said once, also where the price itself stands above. */ noShop: !g.isRecipe && g.group.rows.some((r) => r.anyShop) && g.group.rows.every((r) => r.gives || r.anyShop) }))
-			.filter((g) => g.rows.length > 0 || g.bare || g.group.paging.pages > 1 || (g.group.kind === 'buy' && !g.isRecipe));
+			.filter((g) => g.rows.length > 0 || g.bare || (madeOnly && g.group.kind === 'craft') || g.group.paging.pages > 1 || (g.group.kind === 'buy' && !g.isRecipe))
+			// What nobody knows more of comes after what one can do.
+			.sort((a, b) => Number(a.bare) - Number(b.bare));
 	});
 	const GET: readonly System[] = ['house', 'building', 'resource', 'harvestSource'];
 	const USE: readonly System[] = ['offering', 'mount', 'emote'];
@@ -251,8 +256,9 @@
 	{#if ways.length > 0 || someOf(item.moreSources).length > 0}
 		<Fold id="part-ways" title={m.acquisition}>
 			{#each ways as { group, title, total, isRecipe, rows, bare, noShop } (title + group.key)}
-				{#if bare}<p id={group.key}>{group.kind === 'reward_table' && ways.length === 1 ? s.whereOpen : s.onlyKind(title)}</p>
-				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}{#if noShop} <span class="open">{m.item.shopOpen}</span>{/if}</h3>{/if}
+				{#if bare}<p id={group.key}>{group.kind === 'reward_table' && ways.length === 1 && !someKnown ? s.whereOpen : s.onlyKind(title)}</p>
+				{:else if madeOnly && rows.length === 0}<p id={group.key}>{s.madeOpen}</p>
+				{:else}<h3 id={isRecipe ? `${group.key}-recipe` : group.key}>{title} {#if total > 1}<Digits text={`(${total})`} {page} />{/if}{#if noShop} <span class="open">{m.item.shopOpen}</span>{/if}</h3>{#if madeOnly}<p>{s.madeOpen}</p>{/if}{/if}
 				{#each group.kind === 'buy' && !isRecipe ? (item.purchaseCondition ?? []) : [] as claim, i (i)}<ClaimState {claim} about={m.recorded.purchase} {page} />{/each}
 				{#if byCondition(group)}<Aside words={m.item.allByCondition} />{/if}
 				{#each openOf(group.rows, m) as words (words)}<Aside {words} />{/each}

@@ -211,6 +211,7 @@ export const zhHans = {
 		takers: '可以用它染色的物品',
 		seeAll: (n) => `查看全部${n}个`,
 		whereOpen: '还不知道在哪里获得。',
+		madeOpen: '需要自己制作。还不知道怎样学会制作。',
 		gathering: {
 			fish: '用钓竿钓，例如在钓鱼码头',
 			catch: '投掷铃铛捕捉',

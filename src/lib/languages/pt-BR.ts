@@ -212,6 +212,7 @@ export const ptBR = {
 		takers: 'O que dá para tingir com isto',
 		seeAll: (n) => `Ver todos (${n})`,
 		whereOpen: 'Ainda não se sabe onde conseguir.',
+		madeOpen: 'É preciso criar. Ainda não se sabe como aprender a fazer.',
 		gathering: {
 			fish: 'Pesque com a vara de pesca, por exemplo no píer de pesca',
 			catch: 'Capture arremessando um sino',
