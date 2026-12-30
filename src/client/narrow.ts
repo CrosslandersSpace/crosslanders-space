@@ -2,6 +2,7 @@ import type { FoundIndex, FoundItem } from '../lib/contracts/found.ts';
 import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
 import type { RecordAxis } from '../lib/records/model.ts';
 import { fitting, type Answers, type Wish } from '../lib/records/overview.ts';
+import { tileBreaks } from '../lib/languages/breaks.ts';
 import { element, find, languageMark, say, type Own } from './page.ts';
 import { connectPaged } from './paged.ts';
 
@@ -48,7 +49,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		return element('p', {}, before!, element('span', { lang: language! }, LOCALE_NAMES[language!]), `${after} `, element('span', { lang: language! }, text));
 	};
 	const row = ({ id, name, picture, categories, match, same }: FoundItem) => {
-		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless);
+		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, tileBreaks(name.text, name.language ?? index!.language)) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
 		const tags = element('ul', { className: 'tags note', ariaLabel: root.dataset.tags! });

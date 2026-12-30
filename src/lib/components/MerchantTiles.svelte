@@ -34,7 +34,7 @@
 			<a href={shopPath(position, page.locale, list)} aria-current={current !== null && places.includes(current) ? 'page' : undefined}>
 				<span class="face">{#if face}<img src={face.path} width={face.width} height={face.height} alt="" loading="lazy" />{:else}<PersonSign of="buys" />{/if}</span>
 				<span class="who">
-					<b>{#if word}<WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} />{:else}{m.places.merchants.nameless}{/if}</b>
+					<b>{#if word}<WordText {word} narrow {page} /><ShownIn languages={[word.fallback]} {page} />{:else}{m.places.merchants.nameless}{/if}</b>
 					{#if coins.length > 0}<span class="coins">{#each coins as { id, picture, word: coin } (id)}<img src={picture.path} width={picture.width} height={picture.height} alt={coin} title={coin} loading="lazy" />{/each}</span>{/if}
 				</span>
 			</a>

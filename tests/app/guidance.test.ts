@@ -228,7 +228,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">(<span lang="en">)?“(<\/span>)?<span lang="en">You can glide\.<\/span>(<span lang="en">)?” – Tutorial 18(<\/span>)?<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">„<span lang="en">You can glide\.<\/span>“ – Tutorial 18<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

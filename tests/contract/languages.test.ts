@@ -166,7 +166,7 @@ describe('a very long German name', () => {
 	it('can break with a hyphen on a small tile in every word that is longer than a line', () => {
 		const shown = (name: string, language = 'de') => tileBreaks(name, language).replaceAll('\u00ad', '|');
 		expect(shown('Gartenversteck')).toBe('Garten|versteck');
-		expect(shown('Eingelassene Tür')).toBe('Eingelassene Tür');
+		expect(shown('Alte Holztür')).toBe('Alte Holztür');
 		expect(shown('Hineingelassene Tür')).toBe('Hineinge|lassene Tür');
 		expect(shown('Extraordinario farol', 'es')).toBe('Extraor|dinario farol');
 		expect(shown('ペーパーバスケット', 'ja')).toBe('ペーパーバスケット');

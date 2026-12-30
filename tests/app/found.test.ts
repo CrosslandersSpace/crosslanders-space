@@ -19,7 +19,8 @@ const askFor = async (data: Reader, locale: Locale, query: string) => {
 	const answer = await (GET as unknown as (event: unknown) => Promise<Response>)({ params: { locale }, url, locals: { data, assets: { index: async () => ({ pictures: {} }) } } });
 	return (await answer.json()) as FoundIndex;
 };
-const plain = (text: string) => text.replace(/\s/g, '');
+/** Without spaces, and without the places where a line may end inside a word. */
+const plain = (text: string) => text.replace(/[\s\u00ad]/g, '');
 /** What a row says, from the answer for the script. */
 function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
 	const { messages: m } = messagesFor(locale);

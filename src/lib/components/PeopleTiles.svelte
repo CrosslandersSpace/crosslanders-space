@@ -14,7 +14,7 @@
 <ul class="people">
 	{#each shown as { ref, word, portrait } (ref.id)}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-		<li><a href={page.pathOf(ref)} aria-current={ref.id === current ? 'page' : undefined}>{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{/if}<span><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span></a></li>
+		<li><a href={page.pathOf(ref)} aria-current={ref.id === current ? 'page' : undefined}>{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{/if}<span><WordText {word} narrow {page} /><ShownIn languages={[word.fallback]} {page} /></span></a></li>
 	{/each}
 </ul>
 
