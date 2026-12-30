@@ -51,14 +51,7 @@
 	<Aside words={page.m.systems.rawNote} />
 	<Things slots={record.rewards.value} {page} />
 {/if}
-{#if record.type === 'shared_goal' && record.sameName.length > 0}
-	<h2>{m.sameName}</h2>
-	<ul>
-		{#each record.sameName as other, i (i)}
-			<li><TargetLink target={other.target} {page} /></li>
-		{/each}
-	</ul>
-	{#if record.sameName.every((o) => o.differsIn.length > 0)}<Aside words={m.numbersDiffer} />{/if}
-{/if}
+<!-- Links with one and the same name would tell nobody where they lead: the list beside has them all. -->
+{#if record.type === 'shared_goal' && record.sameName.length > 0 && record.sameName.every((o) => o.differsIn.length > 0)}<Aside words="{m.sameName}: {m.numbersDiffer}" />{/if}
 <Aside words="{m.target}: {limits ? m.targetSent : m.targetOpen}" />
 <Aside words={page.m.guidance.notRead(m.openTitles)} />

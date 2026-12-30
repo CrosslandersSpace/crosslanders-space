@@ -44,6 +44,11 @@
 		padding: 0;
 		list-style-type: '';
 	}
+	ul li > :global(a) {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+	}
 	li {
 		display: flex;
 		flex-wrap: wrap;

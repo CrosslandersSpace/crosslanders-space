@@ -64,7 +64,7 @@
 		<GamePane name="facts" key={open.key} label={open.label}>
 			{@render heading()}
 			{#if sample}<p class="note">{m.sampleData}</p>{/if}
-			{@render open.card()}
+			<div class="record">{@render open.card()}</div>
 			<AboutPage {page} />
 		</GamePane>
 	{/if}
@@ -77,5 +77,14 @@
 		margin: 0 0 0.25rem;
 		font-size: 1.25rem;
 		font-weight: 700;
+	}
+	/* Below the title of the thing, and each apart from what is above it. */
+	.record.record :global(h2) {
+		margin: 1rem 0 0.25rem;
+		font-size: 1rem;
+	}
+	.record.record :global(h3) {
+		margin: 0.6rem 0 0.2rem;
+		font-size: 0.875rem;
 	}
 </style>

@@ -62,12 +62,12 @@
 	}
 	.limits div {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 1rem;
 	}
 	dd {
-		flex: none;
 		margin: 0;
 		font-size: 1.15rem;
 		font-weight: 700;

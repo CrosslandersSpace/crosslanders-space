@@ -50,7 +50,7 @@
 			{#if record.found.value.guidance.length > 0}
 				<p>{r.foundGuidance}: {#each record.found.value.guidance as target, i (i)}{i > 0 ? between : ''}<TargetLink {target} {page} />{/each}</p>
 			{/if}
-			{#if record.found.value.box}<p>{r.box(record.found.value.box.join(' × '))} <span class="note">{r.boxOpen}</span></p>{/if}
+			{#if record.found.value.box}<Aside words="{r.box(record.found.value.box.join(' × '))} {r.boxOpen}" />{/if}
 		{/if}
 	{/if}
 	<SeenAnswers facts={discovered} {page} />
@@ -81,9 +81,12 @@
 		<h2>{m.hint}</h2>
 		<ClaimState block claim={record.hint} {page} />
 	{/if}
-	<h2>{m.conditions}</h2>
-	{#if record.conditions.value && record.conditions.value !== 'given_not_understood'}<p>{m.conditionsRead[record.conditions.value]}</p>{/if}
-	<ClaimState block claim={record.conditions} {page} />
+	<!-- That they were read helps nobody who plays: it stands at the end. -->
+	{#if record.conditions.value && record.conditions.value !== 'given_not_understood'}<Aside words={m.conditionsRead[record.conditions.value]} />
+	{:else}
+		<h2>{m.conditions}</h2>
+		<ClaimState block claim={record.conditions} {page} />
+	{/if}
 	<Aside words={page.m.systems.silent([m.playerGroup, ...(record.feature ? [m.feature] : [])].join(between))} />
 {:else}
 	<!-- This says also what is open about region, period and whether it is shown now. -->

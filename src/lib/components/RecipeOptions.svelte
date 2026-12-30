@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Target, WebRecipe } from '../contracts/web.ts';
-	import { joinRows, quantityText } from '../display.ts';
+	import { joinRows } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { pictures } from '../pictured.ts';
 	import { seenOf } from '../seen.ts';
@@ -27,7 +27,7 @@
 </script>
 
 <h2>{m.output}</h2>
-<p class="things"><Mention target={recipe.output} picture={pictureOf(recipe.output)} amount={quantityText(recipe.outputQuantity, m)} {page} /></p>
+<Things slots={[{ kind: 'target', target: recipe.output, conditional: false, tags: [], quantity: recipe.outputQuantity }]} {page} />
 {#if several}<Aside words={m.recipeWays(recipe.options.length)} />{/if}
 {#each recipe.options as option, i (option.option)}
 	<h2>{m.costs}{several ? ` (${i + 1})` : ''}</h2>
