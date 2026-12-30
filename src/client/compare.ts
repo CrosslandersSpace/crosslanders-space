@@ -107,4 +107,5 @@ document.addEventListener('formdata', (event) => {
 	if ((event.target as Element).id === 'item-search' && open().length > 0) event.formData.set(COMPARE, open().join(','));
 });
 document.addEventListener('screen-in', settle);
+document.addEventListener('rows-in', () => show());
 settle();
