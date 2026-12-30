@@ -8,14 +8,14 @@ export const systemsEn = {
 		confirmed_source: '',
 		confirmed_observation: `${capital(statesEn.checked)}.`,
 		candidate: `${capital(statesEn.candidate)}: not proven.`,
-		conflict: 'Conflict: the game files contradict each other.',
+		conflict: 'Conflict: two statements do not agree.',
 		unknown: `${capital(statesEn.unknown)}.`,
-		not_observed: `The game files say nothing about this. ${statesEn.notNone}`,
+		not_observed: `Not stated. ${statesEn.notNone}`,
 		not_applicable: `${capital(statesEn.notApplicable)}.`
 	},
 	/** Instead of all these words in the rows of a list that explains the mark above them. */
 	mark: {
-		confirmed_source: 'read from the game files',
+		confirmed_source: 'stated in the game',
 		confirmed_observation: statesEn.checked,
 		candidate: statesEn.candidate,
 		conflict: statesEn.conflict,
@@ -40,10 +40,10 @@ export const systemsEn = {
 	silent: (titles: string) => `Not stated: ${titles}. ${statesEn.notNone}`,
 	reason: reasonsOf(whyEn),
 	/** In a line of its own a gap gets the full sentence, behind a title this short one. */
-	notStated: 'Not stated in the game files.',
-	basis: 'Read from the game files. Nothing here was checked in the game unless it says so.',
+	notStated: 'Not stated in the game.',
+	basis: 'Taken from the game. Only what is marked was checked while playing.',
 	variant: (n: number) => `Variant ${n}`,
-	severalValues: 'The game files give several values for this item. Which one holds when is not confirmed.',
+	severalValues: 'This item has several values. Which one holds when is not confirmed.',
 	/** About entries of a list for which one of the marks above holds. */
 	withoutLine: (title: string) => `Where “${title}” is missing, it is ${statesEn.notStated}.`,
 	/** Behind an entry without a name. */
@@ -122,8 +122,8 @@ export const systemsEn = {
 	surfaceLabel: 'Surface',
 	surfaceState: {
 		read_in_client: statesEn.program,
-		inferred: 'inferred from the game files',
-		not_told_apart: 'on the floor or on furniture; the game files do not tell which',
+		inferred: 'inferred',
+		not_told_apart: 'on the floor or on furniture; which is not stated',
 		unknown: statesEn.unknown,
 		disputed: statesEn.conflict,
 		not_read: 'not read yet'
@@ -212,7 +212,7 @@ export const systemsEn = {
 	amount: (n: number) => `Amount: ${n}. What it counts is not confirmed.`,
 	/** The recipients stand above it. */
 	progressPoints: (n: number) => `Points for the levels of the recipient: ${n}`,
-	raw: (n: number) => `(game files: ${n})`,
+	raw: (n: string) => `(listed as ${n})`,
 	rawNote: 'How many a player really gets is not confirmed.',
 	levelPoints: 'Points',
 	/** For an objective of which neither is known. */
@@ -238,13 +238,13 @@ export const systemsJa: SystemsMessages = {
 		confirmed_source: '',
 		confirmed_observation: `${statesJa.checked}です。`,
 		candidate: `${statesJa.candidate}: 確定していません。`,
-		conflict: '不一致: ゲームデータの中で内容が食い違っています。',
+		conflict: '不一致: 2つの内容が食い違っています。',
 		unknown: `${statesJa.unknown}です。`,
-		not_observed: `ゲームデータに記載がありません。${statesJa.notNone}`,
+		not_observed: `記載がありません。${statesJa.notNone}`,
 		not_applicable: `${statesJa.notApplicable}です。`
 	},
 	mark: {
-		confirmed_source: 'ゲームデータの値',
+		confirmed_source: 'ゲームの記載',
 		confirmed_observation: statesJa.checked,
 		candidate: statesJa.candidate,
 		conflict: statesJa.conflict,
@@ -265,10 +265,10 @@ export const systemsJa: SystemsMessages = {
 	space: '',
 	silent: (titles) => `記載がない項目: ${titles}。${statesJa.notNone}`,
 	reason: reasonsOf(whyJa),
-	notStated: 'ゲームデータに記載がありません。',
-	basis: 'ゲームデータから読み取った内容です。特に記載がない限り、ゲーム内では確認していません。',
+	notStated: 'ゲーム内に記載がありません。',
+	basis: 'ゲームの記載です。プレイ中に確認したものには、その旨を書いています。',
 	variant: (n) => `種類${n}`,
-	severalValues: 'このアイテムには、ゲームデータに複数の値があります。どの値がいつ当てはまるかは未確認です。',
+	severalValues: 'このアイテムには複数の値があります。どの値がいつ当てはまるかは未確認です。',
 	withoutLine: (title) => `「${title}」の行がない項目は「${statesJa.notStated}」です。`,
 	numberHere: (id) => `(このサイトでの番号: ${id})`,
 	name: '名称',
@@ -335,8 +335,8 @@ export const systemsJa: SystemsMessages = {
 	surfaceLabel: '設置面',
 	surfaceState: {
 		read_in_client: statesJa.program,
-		inferred: 'ゲームデータからの推定',
-		not_told_apart: '床または家具の上(ゲームデータでは区別できません)',
+		inferred: '推定',
+		not_told_apart: '床または家具の上(どちらかは記載がありません)',
 		unknown: statesJa.unknown,
 		disputed: statesJa.conflict,
 		not_read: 'まだ読み取っていません'
@@ -412,7 +412,7 @@ export const systemsJa: SystemsMessages = {
 	contribution: '貢献',
 	amount: (n) => `数値: ${n}。何を数えたものかは未確認です。`,
 	progressPoints: (n) => `受け取り先のレベルに加わるポイント: ${n}`,
-	raw: (n) => `(ゲームデータ: ${n})`,
+	raw: (n) => `(記載: ${n})`,
 	rawNote: '実際にもらえる数は未確認です。',
 	levelPoints: 'ポイント',
 	aimUnknown: '対象と数量は未確認',
