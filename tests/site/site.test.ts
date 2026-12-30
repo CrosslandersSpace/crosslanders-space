@@ -185,7 +185,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const response = await fetch(origin + path, { redirect: 'manual' });
 		const html = await response.text();
 		expect(response.status, `${path}\n${log.slice(-2000)}`).toBe(status);
-		expect(html, path).toMatch(new RegExp(`<html lang="${language}">`));
+		expect(html, path).toMatch(new RegExp(`<html lang="${language}"( data-fills)?>`));
 		expect(Object.fromEntries(response.headers), path).toMatchObject({
 			'content-type': expect.stringMatching(/^text\/html/),
 			...HEADERS,
@@ -201,7 +201,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const scripts = html.match(/<script[^>]*>[^<]*<\/script>/g) ?? [];
 		const parts = [
 			...(/data-waystation=/.test(html) ? ['home', 'start'] : []),
-			...(/data-(records|boards)=/.test(html) ? ['records'] : []),
+			...(/data-(records|boards)=/.test(html) ? [`words-${language}`, 'records'] : []),
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
 			...(/ data-compare-bar[ =>]/.test(html) ? ['compare'] : []),

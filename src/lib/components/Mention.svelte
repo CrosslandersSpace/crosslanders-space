@@ -25,7 +25,7 @@
 {:else if item && word && href}
 	<a class={['mention', { pictured: picture }]} href={to ?? href} data-mention={to ? undefined : `/${page.locale}/card/${item.id}`} aria-current={current ? 'page' : undefined}>
 		{#if picture}<img src={picture.path} width={picture.width} height={picture.height} alt="" loading="lazy" />{/if}
-		<span class="name"><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span>
+		<span class="name" data-bubble><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span>
 		{#if amount}<b><Digits text={amount} {page} /></b>{/if}
 	</a>
 {:else}
@@ -86,6 +86,7 @@
 	.pictured:not(:hover, :focus-visible) .name {
 		/* As small as the picture: what is out of sight must not make the part around it wider. */
 		inset: 0;
+		margin: 0 !important;
 		width: auto;
 		overflow: hidden;
 		clip-path: inset(50%);

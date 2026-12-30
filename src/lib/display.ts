@@ -1,4 +1,5 @@
 import { NAMED_AS, type EntityRef, type NamedItem, type Objective, type ObjectiveNumber, type ObjectiveThing, type Quantity, type Slot, type Target, type WebShop } from './contracts/web.ts';
+import { spoken } from './hints.ts';
 import type { Messages } from './messages.ts';
 import type { PageContext } from './page-context.ts';
 
@@ -181,7 +182,7 @@ export function slotText(slot: Exclude<Slot, { kind: 'target' }>, m: Messages): 
 /** The names of what a condition asks for, if they are few and all of it has names. null: only that there is a condition can be said. */
 export function conditionWords(slot: Slot, { labelOf, m }: Pick<PageContext, 'labelOf' | 'm'>): string | null {
 	if (slot.kind !== 'condition' || !slot.tags?.length || new Set(slot.tags.map((t) => t.role)).size > 1 || slot.tags[0]!.role === 'no') return null;
-	const words = slot.tags.map(labelOf).map((w) => ('text' in w && !w.nameless ? w.text : null));
+	const words = slot.tags.map(labelOf).map((w) => ('text' in w && !w.nameless ? spoken(w) : null));
 	const named = [...new Set(words)];
 	if (named.length > 2 || named.includes(null)) return null;
 	const [first, second] = named as string[];
@@ -190,7 +191,7 @@ export function conditionWords(slot: Slot, { labelOf, m }: Pick<PageContext, 'la
 /** What a group is, in a word beside a picture of one of it. What it leaves out stands with all of its things. */
 export function groupWords(slot: Exclude<Slot, { kind: 'target' }>, { labelOf, m }: Pick<PageContext, 'labelOf' | 'm'>): string {
 	if (slot.kind === 'choice') return m.places.merchants.oneOf(slot.options);
-	const words = (slot.tags ?? []).filter((t) => t.role !== 'no').map(labelOf).flatMap((w) => ('text' in w && !w.nameless ? [w.text] : []));
+	const words = (slot.tags ?? []).filter((t) => t.role !== 'no').map(labelOf).flatMap((w) => ('text' in w && !w.nameless ? [spoken(w)] : []));
 	return words.length > 0 ? [...new Set(words)].join(m.places.merchants.and) : m.condition;
 }
 /** The one thing on the site that meets a condition: its picture can stand for it. */

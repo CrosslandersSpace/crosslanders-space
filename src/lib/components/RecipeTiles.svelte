@@ -16,7 +16,7 @@
 		recipes.filter(isTile).map(({ output, outputQuantity, options }) => {
 			const [first] = options;
 			const plain = first ? costsOf(first.costs) : null;
-			const stations = [...new Set(options.flatMap((o) => (o.station.state === 'resolved' ? (page.nameOf(o.station.ref) ?? []) : [])))];
+			const stations = [...new Set(options.flatMap((o) => (o.station.state === 'resolved' ? (page.spokenOf(o.station.ref) ?? []) : [])))];
 			const line = [
 				...(outputQuantity.state === 'given' && outputQuantity.value !== 1 ? [m.item.gets(String(outputQuantity.value))] : []),
 				...stations,

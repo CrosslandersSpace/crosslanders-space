@@ -18,7 +18,7 @@
 				places,
 				word: label && 'text' in label ? label : merchant.state === 'resolved' ? page.wordOf(merchant.ref) : null,
 				face: merchant.state === 'resolved' && merchant.ref.type === 'character' ? faces[merchant.ref.id] : undefined,
-				coins: currencies.flatMap((t) => (t.state === 'resolved' && small[t.ref.id] ? [{ id: t.ref.id, picture: small[t.ref.id]!, word: page.nameOf(t.ref) ?? '' }] : []))
+				coins: currencies.flatMap((t) => (t.state === 'resolved' && small[t.ref.id] ? [{ id: t.ref.id, picture: small[t.ref.id]!, word: page.spokenOf(t.ref) ?? '' }] : []))
 			};
 		})
 			// Whom one knows by the face comes first.

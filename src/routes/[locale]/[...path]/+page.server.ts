@@ -28,13 +28,15 @@ import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import { newAddress } from '../../../lib/server/old-address.ts';
 import { portraitsOf, type Portrait } from '../../../lib/server/editorial/stories.ts';
 import type { EntityRef, Target } from '../../../lib/contracts/web.ts';
+import { withFills } from '../../../lib/server/fills.ts';
 import type { PageServerLoad } from './$types';
 
 /** Contents whose things all have their small pictures. */
 const PICTURED = ['records', 'merchants', 'section', 'errands', 'quests'] as const;
 const isPictured = <C extends { kind: string }>(content: C): content is Extract<C, { kind: (typeof PICTURED)[number] }> => (PICTURED as readonly string[]).includes(content.kind);
 
-export const load: PageServerLoad = async ({ params, url, locals: { data, articles, assets } }) => {
+export const load: PageServerLoad = async ({ params, url, locals, route, parent }) => {
+	const { data, articles, assets } = locals;
 	const found = resolveView(params.path);
 	const place = readPlace(url.searchParams);
 	const { locale } = params;
@@ -128,5 +130,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return { view, content, sections, themes, dialogues, person, people, model, shownOn, goes, pictures, looks, beside, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null };
+	return withFills({ locals, route, parent }, { view, content, sections, themes, dialogues, person, people, model, shownOn, goes, pictures, looks, beside, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null });
 };

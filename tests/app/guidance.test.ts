@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isGuidance } from '../../src/lib/contracts/guidance.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { resolveView, VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
+import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { readSiteConditions } from '../../src/lib/search-address.ts';
@@ -92,7 +93,7 @@ describe('on the page', () => {
 	async function render(name: string, props: Record<string, unknown>) {
 		const { default: component } = (await server.ssrLoadModule(`/src/lib/components/${name}.svelte`)) as { default: Component };
 		const { render } = (await server.ssrLoadModule('svelte/server')) as typeof import('svelte/server');
-		const html = render(component, { props }).body.replace(/<!--.*?-->/gs, '');
+		const html = inTheirLanguage(render(component, { props }).body).replace(/<!--.*?-->/gs, '');
 		return { html, text: html.replace(/<[^>]+>/g, ' ').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replace(/\s+/g, ' ') };
 	}
 	const contextOf = (texts: Parameters<typeof pageContext>[2], locale: Language) => pageContext(locale, messagesFor(locale).messages, texts);
@@ -227,7 +228,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">“<span lang="en">You can glide\.<\/span>” – Tutorial 18<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">(<span lang="en">)?“(<\/span>)?<span lang="en">You can glide\.<\/span>(<span lang="en">)?” – Tutorial 18(<\/span>)?<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

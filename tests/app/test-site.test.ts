@@ -19,6 +19,8 @@ import { filesFor } from '../../src/lib/test-site/needed.ts';
 import type { PartRow } from '../../src/lib/test-site/parts.ts';
 import { patiently, PAUSES, Refused, unlessRefused } from '../../src/test-site/again.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
+import { filterQuery, WAYS, type Way } from '../../src/lib/filters.ts';
+import { OPENINGS } from '../../src/lib/quest-address.ts';
 import { hasOther } from '../../src/lib/test-site/guide.ts';
 import { internalWords, leaksIn } from '../../tools/test-site/leaks.ts';
 import { deploy, goBack, passedIn, type Cloud, type Passed } from '../../tools/test-site/passed.ts';
@@ -134,16 +136,35 @@ describe('the files of a release', () => {
 		expect(JSON.stringify(found)).not.toMatch(/"rests":\[[^\]]/);
 	});
 
-	/** With a filter by a thing, a search for one letter, or the songs a page needs more. */
+	/** A search for one letter needs all names of its kind. */
 	it('open for a first visit only what the page is made from, which its address has asked for ahead', { timeout: 120_000 }, async () => {
 		const projection = reading as WebProjection;
 		for (const address of addresses(projection, 'ja').filter((a) => !/\?q=|songs/.test(a))) {
 			const asked: FileName[] = [];
 			await openPage(address, (await opened(projection, asked)).reader('ja'), undefined, sampleAssets);
-			expect(asked.filter((name) => ['records', 'names', 'texts-ja'].includes(name)), address).toEqual([]);
+			expect(asked.filter((name) => ['records', 'texts-ja'].includes(name) || name.startsWith('names')), address).toEqual([]);
 			// Quests that a level lists and that are of no friendship are asked for by the page of the person itself.
 			const ahead = filesFor(new URL(address, 'https://x'), ['ja']);
 			if (/\/guide\/|\/items/.test(address)) expect(asked.filter((name) => !ahead.includes(name) && !name.startsWith('assets-') && !(address.includes('/people/') && name.startsWith('quests-'))), address).toEqual([]);
+		}
+	});
+
+	it('answer what names a thing, and a search for one letter, without the whole release', { timeout: 120_000 }, async () => {
+		const projection = reading as WebProjection;
+		const named = (type: string) => projection.texts.find((t) => t.ref.type === type && t.field === 'name' && t.part === null && t.locale === 'en')!.text;
+const lists: [path: string, list: string | null, ways: readonly Way[]][] = [
+			['crafting', null, WAYS.recipes], ['people', null, WAYS.people], ['tasks', null, WAYS.errands], ['economy', null, WAYS.shops], ['economy', 'goods', WAYS.goods],
+			['living', 'buildings', WAYS.buildings], ['guild', 'offerings', WAYS.offerings], ['activities', 'tournaments', WAYS.tournaments]
+		];
+		const things = lists.flatMap(([path, list, ways]) => ways.flatMap((way) => [named('item'), named('character'), 'lampp'].map((text) => `/en/guide/${path}${filterQuery(list, { text, way, marks: [] })}`)));
+		const quests = (['goal', 'goal_condition', 'unlock'] as const).flatMap((way) => [named('item'), named('character')].map((text) => `/en/guide/quests?q=${encodeURIComponent(text)}&by=${way}`));
+		const currencies = (await memory(projection).read((source) => source.shopOutline())).flatMap((s) => s.currencies.flatMap((c) => (c.state === 'resolved' ? `/en/guide/economy?list=${c.ref.id}` : [])));
+		expect(currencies.length).toBeGreaterThan(0);
+		for (const address of new Set([...things, ...quests, ...currencies, `/en/guide/quests${OPENINGS}`, '/en/guide/quests?q=a'])) {
+			const asked: FileName[] = [];
+			const [a, b] = [await openPage(address, (await opened(projection, asked)).reader('en')), await openPage(address, memory(projection))];
+			expect([a.status, markup(a.body)], address).toEqual([b.status, markup(b.body)]);
+			expect(asked.filter((name) => ['records', 'texts-en', 'names-item', 'names-other'].includes(name)), address).toEqual([]);
 		}
 	});
 
@@ -228,7 +249,7 @@ describe('the files of a release', () => {
 			['/ja/items/65', [...list, 'assets-models', 'assets-songs', 'around', 'items-1', 'said-ja', 'own-ja-1']],
 			['/ja/guide/quests', [...first, 'quest-outline']],
 			['/ja/guide/quests/17', [...first, 'around', 'counts', 'quests-1', 'own-ja-1', 'said-ja']],
-			['/ja/items?songs=all', [...list, 'names', 'assets-songs', 'songs', 'said-ja']]
+			['/ja/items?songs=all', [...list, 'assets-songs', 'songs', 'said-ja']]
 		] as const)
 			expect(filesFor(new URL(path, 'https://x'), ['ja-JP', 'en']), path).toEqual(names);
 		// The dialogue only with its own page.

@@ -22,7 +22,7 @@
 		})).filter((b) => b.keys.length > 0)
 	);
 	const without = $derived(controls.filter((c) => !c.keys.value?.length));
-	const nameOf = (c: WebControl) => page.nameOf(c) ?? page.m.systems.numberHere(c.id);
+	const nameOf = (c: WebControl) => page.spokenOf(c) ?? page.m.systems.numberHere(c.id);
 </script>
 
 {#each boards as { device, keys } (device)}

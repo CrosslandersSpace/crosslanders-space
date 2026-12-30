@@ -39,7 +39,6 @@ export const boardsEn = {
 	noPart: 'Without a part of an outfit',
 	/** In the place of a picture. */
 	picture: 'No picture',
-	pictureNote: 'This site has no pictures of the game yet, so the things of a board are shown only as words.',
 	outfit: {
 		title: 'Try on in 3D',
 		board: (name: string) => `The board “${name}” on a figure.`,
@@ -196,7 +195,6 @@ export const boardsJa: typeof boardsEn = {
 	noGroup: 'グループなし',
 	noPart: '服の部位の情報なし',
 	picture: '画像なし',
-	pictureNote: 'このサイトにはゲームの画像がまだないため、ボードの中身は文字だけで表示します。',
 	outfit: {
 		title: '3Dで試着する',
 		board: (name) => `ボード「${name}」を人物に着せます。`,
@@ -316,6 +314,3 @@ export const boardsJa: typeof boardsEn = {
 };
 
 export type BoardMessages = typeof boardsEn;
-/** In the script: the words of the interface as the page has it. */
-export const boardMessagesOf = (document: Document): BoardMessages =>
-	document.getElementById('content')?.closest('[lang]')?.getAttribute('lang') === 'ja' ? boardsJa : boardsEn;

@@ -6,6 +6,7 @@
 	import { viewById } from '../contracts/views.ts';
 	import type { Slot, WebShop } from '../contracts/web.ts';
 	import { filterQuery } from '../filters.ts';
+	import { said } from '../languages/plaza.ts';
 	import { setGivers } from '../givers.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
@@ -53,7 +54,7 @@
 	const conditions = $derived({ text: filter.text, way: filter.way, marks: filter.chosen.map((k) => k.key) });
 	const back = $derived(
 		!chosen ? null
-		: from ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) }
+		: from ? { href: backHref(from, page.locale), words: m.filter.back(from.view ? said(from.view.title, page.locale) : m.search.site) }
 		: { href: here + filterQuery(null, conditions), words: m.screen.toList }
 	);
 	const person = $derived(shop?.merchant.state === 'resolved' && shop.merchant.ref.type === 'character' ? shop.merchant.ref : null);

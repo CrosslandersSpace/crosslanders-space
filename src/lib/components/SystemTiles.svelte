@@ -2,6 +2,7 @@
 	import { doubtMark, mergeRarities } from '../claims.ts';
 	import type { Gained, ItemSystems } from '../contracts/systems.ts';
 	import type { EntityRef, LabelRef, Slot, Target } from '../contracts/web.ts';
+	import { spoken } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { costsOf } from '../prices.ts';
 	import type { Picture } from '../server/assets/shown.ts';
@@ -16,9 +17,9 @@
 	const wordOf = (label: LabelRef) => {
 		if ('label' in label && label.state === 'no_text') return [];
 		const word = page.labelOf(label);
-		return 'text' in word ? [word.text] : [];
+		return 'text' in word ? [spoken(word)] : [];
 	};
-	const nameOf = (target: Target | null | undefined) => (target?.state === 'resolved' ? (page.nameOf(target.ref) ?? null) : null);
+	const nameOf = (target: Target | null | undefined) => (target?.state === 'resolved' ? page.spokenOf(target.ref) : null);
 	/** From whom, and from which level on. A way whose list has no name says nothing here. */
 	const wayOf = (g: Gained): string[] =>
 		(g.acquisition?.value ?? []).flatMap((w) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { OFF_MENU } from '../contracts/menu.ts';
+	import { said } from '../languages/plaza.ts';
 	import { viewById, type View, type ViewId } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 
@@ -40,7 +41,7 @@
 	<nav aria-label={m.filter.related}>
 		<h2>{m.filter.related}</h2>
 		<ul>
-			{#each related as v (v.id)}<li><a href="/{page.locale}/{v.path}">{v.title[m.tag === 'ja' ? 'ja' : 'en']}</a></li>{/each}
+			{#each related as v (v.id)}<li><a href="/{page.locale}/{v.path}">{said(v.title, page.locale)}</a></li>{/each}
 			{#each lists as list (list)}<li><a href="/{page.locale}/{view.path}?list={list}">{m.systems.sections[list]}</a></li>{/each}
 		</ul>
 	</nav>

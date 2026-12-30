@@ -172,8 +172,8 @@ export type Parts = {
 	search(): Promise<SearchFile>;
 	seen(locale: Locale): Promise<SeenFile>;
 	part(number: number): Promise<PartRow[]>;
-	/** Of all things, for each a place for each of LOCALES. Only for a text that is too short for the parts. */
-	names(): Promise<[type: EntityRef['type'], id: string, texts: (string | null)[]][]>;
+	/** Of all things of these types, for each a place for each of LOCALES. Only for a text that is too short for the parts. */
+	names(types: EntityRef['type'][]): Promise<[type: EntityRef['type'], id: string, texts: (string | null)[]][]>;
 };
 
 export type SearchSource = Pick<PageSource, 'search' | 'resultFacts' | 'facts' | 'words' | 'names'> & { /** Of what can be searched for, by `type|id`. */ lineOf(key: string): Line | undefined };
@@ -202,31 +202,37 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const common = numbered(file.common);
 	const visible = shownOf(entries, (entry) => nameAt(nameOf.get(entry)!));
 
-	let every: Promise<PartRow[]> | undefined;
-	const everyRow = () =>
-		(every ??= files.names().then((names) => {
+	const every = new Map<string, Promise<PartRow[]>>();
+	/** Of what is called by what: a recipe has the name of what it makes. */
+	const everyRow = (types: readonly EntityRef['type'][]) => {
+		const wanted = [...new Set(entries.flatMap((e) => (types.includes(e.ref.type) ? (things[nameOf.get(e)!]?.type ?? []) : [])))].sort();
+		const key = wanted.join();
+		const known = every.get(key);
+		if (known) return known;
+		const made = files.names(wanted).then((names) => {
 			const place = new Map(things.map((ref, i) => [entityKey(ref), i]));
 			return names.flatMap(([type, id, texts]) => {
 				const thing = place.get(entityKey({ type, id }));
 				return thing === undefined ? [] : texts.flatMap((text, i): PartRow[] => (text === null ? [] : [[text, searchKey(text), thing, 1 << i]]));
 			});
-		})).catch((problem) => {
-			every = undefined;
-			throw problem;
 		});
+		every.set(key, made);
+		made.catch(() => every.delete(key));
+		return made;
+	};
 	/** The names that can have one of these texts in them, each once, and others. */
-	const rowsWith = async (keys: string[]): Promise<Iterable<PartRow>> => {
+	const rowsWith = async (keys: string[], types: readonly EntityRef['type'][]): Promise<Iterable<PartRow>> => {
 		const wanted = new Set<number>();
 		for (const key of keys) {
 			const parts = signsFor(key, common).map((sign) => partOf(sign, common));
-			if (parts.length === 0) return everyRow();
+			if (parts.length === 0) return everyRow(types);
 			wanted.add(parts.reduce((a, b) => (file.lengths[b]! < file.lengths[a]! ? b : a)));
 		}
 		const there = [...wanted].filter((p) => file.lengths[p]! > 0);
-		if (there.length > 1 && there.reduce((sum, p) => sum + file.lengths[p]!, 0) > TOO_LONG) return everyRow();
+		if (there.length > 1 && there.reduce((sum, p) => sum + file.lengths[p]!, 0) > TOO_LONG) return everyRow(types);
 		// Without the network the parts are out of reach, but the file of all names can be here already.
 		const found = await Promise.all(there.map((p) => files.part(p))).catch(() => null);
-		return found === null ? everyRow() : new Map(found.flat().map((row) => [row[0], row])).values();
+		return found === null ? everyRow(types) : new Map(found.flat().map((row) => [row[0], row])).values();
 	};
 	const namesIn = ([text, , ...rest]: PartRow, key: string) =>
 		Array.from({ length: rest.length / 2 }, (_, i) => ({ thing: rest[2 * i]!, names: LOCALES.flatMap((l, bit): Name[] => (rest[2 * i + 1]! & (1 << bit) ? [{ locale: l, text, key }] : [])) }));
@@ -238,7 +244,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			const key = searchKey(query.text);
 			const own = new Map<number, Own>();
 			if (key !== '')
-				for (const row of await rowsWith([key])) {
+				for (const row of await rowsWith([key], query.types)) {
 					const its = keyIn(row);
 					if (!its.includes(key)) continue;
 					for (const { thing, names } of namesIn(row, its)) {
@@ -253,7 +259,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			const rule = nearRule(searchKey(text));
 			if (!rule) return [];
 			const wanted = new Set(entries.flatMap((e) => (types.includes(e.ref.type) ? nameOf.get(e)! : [])));
-			const all = [...(await rowsWith(rule.parts.map((p) => p.text)))].flatMap((row) =>
+			const all = [...(await rowsWith(rule.parts.map((p) => p.text), types))].flatMap((row) =>
 				namesIn(row, keyIn(row)).flatMap(({ thing, names }) => (wanted.has(thing) ? names.map((n) => ({ ...n, id: things[thing]!.id })) : []))
 			);
 			return nearest(candidatesIn(all, rule), rule, where);

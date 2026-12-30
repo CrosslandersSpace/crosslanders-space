@@ -2,6 +2,7 @@
 	import { progressionAnchor } from '../contracts/links.ts';
 	import type { LabelRef } from '../contracts/web.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
+	import { spoken } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ShownProgression } from '../server/read-model/read.ts';
 	import Aside from './Aside.svelte';
@@ -21,7 +22,7 @@
 	const wordOf = (label: LabelRef) => {
 		if ('label' in label && label.state === 'no_text') return [];
 		const word = page.labelOf(label);
-		return 'text' in word ? [word.text] : [];
+		return 'text' in word ? [spoken(word)] : [];
 	};
 	/** Limits that grow, if the game has a word for what they count. The others stand below with all the rest. */
 	const limits = $derived(

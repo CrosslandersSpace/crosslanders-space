@@ -49,6 +49,8 @@
 	import { progressionAnchor } from '../../../lib/contracts/links.ts';
 	import { setPictures } from '../../../lib/pictured.ts';
 	import { hasGaps, levelTexts, textsShown } from '../../../lib/gaps.ts';
+	import { inLanguage } from '../../../lib/languages/mark.ts';
+	import { said } from '../../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
@@ -113,10 +115,10 @@
 	);
 	const part = $derived(
 		(content.kind === 'section' ? `: ${m.systems.sections[content.section]}` : '') +
-			(content.kind === 'guide' && content.at.ask !== null ? `: ${TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask[text.language]}` : '') +
-			(content.kind === 'world' && content.article ? `: ${content.article.title}` : '') +
-			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.nameOf(content.story.of)) ?? m.stories.main}` : '') +
-			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).find((q) => q.id === content.place.ask)?.title}` : '') +
+			(content.kind === 'guide' && content.at.ask !== null ? `: ${said(TALK.start.asks!.find((a) => a.id === content.at.ask)!.ask, data.locale)}` : '') +
+			(content.kind === 'world' && content.article ? `: ${inLanguage(content.article.title, content.article.lang)}` : '') +
+			(content.kind === 'world' && content.story ? `: ${(content.story.of && page.spokenOf(content.story.of)) ?? m.stories.main}` : '') +
+			(content.kind === 'questions' && content.place.ask !== null ? `: ${content.topics.flatMap((t) => t.questions).filter((q) => q.id === content.place.ask).map((q) => inLanguage(q.title, q.lang)).join('')}` : '') +
 			(content.kind === 'questions' && content.place.topic ? `: ${m.questions.topic[content.place.topic]}` : '') +
 			(content.kind === 'questions' && content.place.text ? `: ${content.place.text}` : '') +
 			(content.kind === 'openings' ? `: ${m.openings.title}` : '') +
@@ -128,7 +130,7 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
-	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared ? m.compare.title : data.view.title[text.language]);
+	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared ? m.compare.title : said(data.view.title, data.locale));
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
 </script>
@@ -137,7 +139,7 @@
 {#snippet levels()}
 	{#if content.kind === 'entity'}<ProgressionList progressions={content.progressions} {page} />{/if}
 {/snippet}
-{#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript />{/if}
+{#if noted || data.view.id === 'I03V' || data.view.id === 'I04V' || (content.kind === 'search' && content.results.length > 0)}<RecordScript locale={data.locale} />{/if}
 <!-- An item has it beside its picture. -->
 {#snippet heading()}<h1>{#if word}<WordText {word} {page} />{:else}{title}{/if}</h1>{/snippet}
 <!-- What a list of names leaves out. -->

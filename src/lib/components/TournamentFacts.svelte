@@ -45,7 +45,7 @@
 
 {#if listed}
 	{#if record.sameTitle.length > 0}
-		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about="{page.nameOf(record) ?? ''} {m.number(record.id)}" />
+		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about="{page.spokenOf(record) ?? ''} {m.number(record.id)}" />
 	{/if}
 	<p class="part">{m.entry} <ClaimState claim={record.entry} {said} {page} /></p>
 	{@render entry()}
