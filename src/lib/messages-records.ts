@@ -72,7 +72,7 @@ export const recordsEn = {
 		count: (n: number) => (n === 1 ? '1 thing' : `${n} things`),
 		/** Of everything, because nothing is said about their categories. */
 		withheld: (n: number) => `In neither list, whatever the category, because the name is not shown on this site: ${n}`,
-		gone: (n: number) => `Noted as “no”, but not in the present game data, or ${statesEn.notShown}: ${n}. You find them among your records.`,
+		gone: (n: number) => `Noted as “no”, but not on this site now: ${n}. You find them among your records.`,
 		noNames: 'The names cannot be loaded right now, and without them there is no list of all things. Close this and open it again to try once more.'
 	},
 	/** The search of the items, narrowed by the reader's own records. */
@@ -92,7 +92,7 @@ export const recordsEn = {
 		loading: 'The names are being loaded.',
 		noNames: 'The names cannot be loaded right now. The things are called by their number, categories cannot be chosen, and how many there are in all is not known.',
 		share: 'Share collected',
-		shareNote: 'Counted among all things of the present game data that the choice of type and category leaves. Not every one of them has to be obtainable. Things about which nothing is noted are not counted as missing. Things whose name is not shown on this site are not counted at all.',
+		shareNote: 'The share of all things of the chosen type and category. Not every one of them has to be obtainable. Things about which nothing is noted are not counted as missing. Things whose name is not shown are not counted at all.',
 		filter: 'Narrow my records',
 		type: 'Type',
 		types: { item: 'Items', recipe: 'Recipes' } satisfies Record<RecordType, string>,
@@ -100,7 +100,7 @@ export const recordsEn = {
 		state: 'My note',
 		any: 'No choice',
 		stateNone: (axis: string) => `${axis}: nothing noted`,
-		gone: `Not in the present game data, or ${statesEn.notShown}`,
+		gone: 'Not on this site now',
 		favorites: 'Only favourites',
 		list: 'My records, one by one',
 		listNote: 'Only things about which you have noted something.',
@@ -141,7 +141,7 @@ export const recordsEn = {
 		conflictNote: 'Nothing is chosen for you. Choose for each one which answer stays.',
 		here: (answer: string, when: string) => `This device: ${answer} (${when})`,
 		inFile: (answer: string, when: string) => `The file: ${answer} (${when})`,
-		gone: (n: number) => `Things in the file that the present game data does not have, or that are ${statesEn.notShown}: ${n}. Their records are kept.`,
+		gone: (n: number) => `Things in the file that are not on this site now: ${n}. Their records are kept.`,
 		noNames: 'The names cannot be loaded right now. The things are called by their number.',
 		apply: 'Restore',
 		cancel: 'Change nothing',
@@ -161,7 +161,7 @@ export const recordsEn = {
 	withheldThing: (id: string) => `Number ${id} (the name is not shown)`,
 	/** The names are not loaded. */
 	number: (id: string) => `Number ${id}`,
-	goneThing: (id: string) => `Number ${id} (not in the present game data, or ${statesEn.notShown})`
+	goneThing: (id: string) => `Number ${id} (not on this site now)`
 };
 
 export const recordsJa: typeof recordsEn = {
@@ -221,7 +221,7 @@ export const recordsJa: typeof recordsEn = {
 		noneNote: 'この項目にまだ答えていない対象です。持っているかどうかは、このサイトには分かりません。',
 		count: (n) => `${n}件`,
 		withheld: (n) => `このサイトで名称を表示していないため、分類にかかわらず、どちらの一覧にも含めていないもの: ${n}件`,
-		gone: (n) => `「いいえ」と記録していて、現在のゲームデータにないか、現在表示していないもの: ${n}件。記録の一覧で確認できます。`,
+		gone: (n) => `「いいえ」と記録していて、今このサイトにないもの: ${n}件。記録の一覧で確認できます。`,
 		noNames: '現在、名称を読み込めないため、一覧を表示できません。いったん閉じて開き直すと、もう一度読み込みます。'
 	},
 	narrow: {
@@ -240,7 +240,7 @@ export const recordsJa: typeof recordsEn = {
 		loading: '名称を読み込んでいます。',
 		noNames: '現在、名称を読み込めません。対象は番号で表示します。分類は選べず、全体の件数も分かりません。',
 		share: '収集の割合',
-		shareNote: '現在のゲームデータにある対象のうち、選んだ種類と分類に当てはまるものすべてに対する割合です。すべてが入手できるとは限りません。未入力の対象は、持っていないものとして数えません。このサイトで名称を表示していない対象は、全体の件数にも含めません。',
+		shareNote: '選んだ種類と分類のすべてに対する割合です。すべてが入手できるとは限りません。未入力の対象は、持っていないものとして数えません。名称を表示していない対象は、件数に含めません。',
 		filter: '自分の記録を絞り込む',
 		type: '種類',
 		types: { item: 'アイテム', recipe: 'レシピ' },
@@ -248,7 +248,7 @@ export const recordsJa: typeof recordsEn = {
 		state: '記録の内容',
 		any: '指定なし',
 		stateNone: (axis) => `${axis}: 未入力`,
-		gone: '現在のゲームデータにないか、現在表示していないもの',
+		gone: '今このサイトにないもの',
 		favorites: 'お気に入りだけ',
 		list: '記録の一覧',
 		listNote: '何かを記録した対象だけを表示します。',
@@ -289,7 +289,7 @@ export const recordsJa: typeof recordsEn = {
 		conflictNote: '自動では選びません。残す内容を1件ずつ選んでください。',
 		here: (answer, when) => `この端末: ${answer} (${when})`,
 		inFile: (answer, when) => `ファイル: ${answer} (${when})`,
-		gone: (n) => `現在のゲームデータにないか、現在表示していない対象: ${n}件。記録は残します。`,
+		gone: (n) => `ファイルにあり、今このサイトにないもの: ${n}件。記録は残します。`,
 		noNames: '現在、名称を読み込めません。対象は番号で表示します。',
 		apply: '復元する',
 		cancel: '何も変更しない',
@@ -305,7 +305,7 @@ export const recordsJa: typeof recordsEn = {
 	shownIn: '表示言語:',
 	withheldThing: (id) => `番号 ${id} (名称は表示していません)`,
 	number: (id) => `番号 ${id}`,
-	goneThing: (id) => `番号 ${id} (現在のゲームデータにないか、${statesJa.notShown})`
+	goneThing: (id) => `番号 ${id} (今このサイトにないもの)`
 };
 
 export type RecordMessages = typeof recordsEn;

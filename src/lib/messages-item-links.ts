@@ -30,13 +30,13 @@ export const itemLinksEn = {
 	} satisfies Kinds as Kinds,
 	/** `entries` counts what the game files name, and most of it is not on this site. */
 	entries: {
-		acquire_recycle: (n: number) => `Entries in the game files that give it: ${n}`,
-		acquire_collect: (n: number) => `Entries in the game files that give it: ${n}`,
-		dyes: (n: number) => `Entries in the game files that take it: ${n}`,
-		other: (n: number) => `Entries in the game files: ${n}`
+		acquire_recycle: (n: number) => `Entries that give it: ${n}`,
+		acquire_collect: (n: number) => `Entries that give it: ${n}`,
+		dyes: (n: number) => `Entries that take it: ${n}`,
+		other: (n: number) => `Entries: ${n}`
 	},
 	/** Several conditions of which none can be named: the number of entries for each. */
-	nameless: (conditions: number, entries: string) => `Entries in the game files for ${conditions} conditions that have no name here: ${entries}`,
+	nameless: (conditions: number, entries: string) => `Entries for ${conditions} conditions that have no name here: ${entries}`,
 	entriesNote: 'Entries also include things that are not published here. There is no list of them.',
 	colours: { item: 'For the item', accent: 'For the accent color', part: 'For a part' },
 	/** What stands in the program of the game is about its lists, not about what a player gets. */
@@ -44,12 +44,12 @@ export const itemLinksEn = {
 	list: { gestures: 'Gestures', gestures_with_a_friend: 'Gestures with a friend', moods: 'Moods', badges: 'Badges of the profile' } satisfies Lists as Lists,
 	/** The condition follows. */
 	oneKind: (n: number) => `One kind of item that meets a condition. ${n === 1 ? '1 item on this site meets it' : `${n} items on this site meet it`}.`,
-	oneKindNote: 'The game files do not say which kind it is.',
+	oneKindNote: 'Which kind it is, is not stated.',
 	oneOf: 'One of',
 	ownColourNote: `The item and its dye are one entry here. Dye stations list the color only for a player who has the item (${statesEn.program}). It was not checked in the game.`,
 	songNote: 'What a player gets when a thing plays or joins in is not confirmed.',
 	/** Of one ID, such as a thing in several sizes. */
-	severalSettings: 'The game files have several settings for this item. Not every line belongs to each of them.',
+	severalSettings: 'Not every line holds in every case.',
 	/** In a list of the page: what this release has no field for. */
 	field: 'recycling, handing in, what it dyes, what needs it',
 	stations: 'Where it may be made',
@@ -81,19 +81,19 @@ export const itemLinksJa: typeof itemLinksEn = {
 		song_for: 'この曲を演奏するもの・一緒に演奏するもの'
 	},
 	entries: {
-		acquire_recycle: (n) => `これが得られるゲームデータ上の項目: ${n}件`,
-		acquire_collect: (n) => `これが得られるゲームデータ上の項目: ${n}件`,
-		dyes: (n) => `これを使えるゲームデータ上の項目: ${n}件`,
-		other: (n) => `ゲームデータ上の項目: ${n}件`
+		acquire_recycle: (n) => `これが得られる項目: ${n}件`,
+		acquire_collect: (n) => `これが得られる項目: ${n}件`,
+		dyes: (n) => `これを使える項目: ${n}件`,
+		other: (n) => `項目: ${n}件`
 	},
-	nameless: (conditions, entries) => `ここに名称のない条件${conditions}種類の、それぞれのゲームデータ上の項目: ${entries}件`,
+	nameless: (conditions, entries) => `ここに名称のない条件${conditions}種類の、それぞれの項目: ${entries}件`,
 	entriesNote: '項目の件数には、ここで公開していないものも含みます。項目の一覧はありません。',
 	colours: { item: '全体の色', accent: 'アクセントカラー', part: '一部の色' },
 	listNote: `ゲーム内の一覧に表示される条件です(${statesJa.program})。`,
 	list: { gestures: 'しぐさ', gestures_with_a_friend: 'フレンドとのしぐさ', moods: '気分', badges: 'プロフィールのバッジ' },
 	oneKind: (n) => `条件に合うアイテムのうち1種類。このサイトで条件に合うものは${n}件です。`,
-	oneKindNote: 'どの種類になるかはゲームデータに記載がありません。',
-	severalSettings: 'このアイテムにはゲームデータ上の設定が複数あります。すべての行がそれぞれの設定に当てはまるとは限りません。',
+	oneKindNote: 'どの種類になるかは記載がありません。',
+	severalSettings: 'すべての行が、どの場合にも当てはまるとは限りません。',
 	oneOf: '次のうちのひとつ',
 	ownColourNote: `このサイトでは、アイテムとその染料は同じ項目です。染色できる場所の一覧にこの色が出るのは、このアイテムを持つプレイヤーだけです(${statesJa.program})。ゲーム内では確かめていません。`,
 	songNote: '演奏によってプレイヤーが何を得られるかは未確認です。',

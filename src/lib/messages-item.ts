@@ -32,11 +32,11 @@ export const itemEn = {
 		close: 'Close'
 	},
 	/** Ways that are not listed. */
-	testWays: (n: number) => `The game files have ${n === 1 ? 'one more way' : `${n} more ways`} to get it in tables whose names look like tests of the developers. ${n === 1 ? 'It is' : 'They are'} not listed, and whether ${n === 1 ? 'it exists' : 'they exist'} in the game is not confirmed.`,
+	testWays: (n: number) => `Other ways that look like tests of the developers: ${n}. They are not listed, and whether they exist in the game is not confirmed.`,
 	/** Of a sign with only the number. */
 	limitTitle: 'Limit',
 	/** The number of the game files. What it limits is a sentence of its own, because only a look into the game tells. */
-	limit: (n: Quantity) => (n.state === 'given' ? `The game files give a limit of ${n.value} for this item.` : 'A limit for this item is not confirmed.'),
+	limit: (n: Quantity) => (n.state === 'given' ? `Limit for this item: ${n.value}` : 'A limit for this item is not confirmed.'),
 	limitOpen: 'Whether this is the size of one stack or the most that a player can hold is not confirmed.',
 	/** `days`: when it was reported, which is not when it was seen. */
 	limitSeen: ({ meaning, value }: Seen, checked: boolean, days: string) =>
@@ -47,11 +47,11 @@ export const itemEn = {
 		one_stack: (n: number) => `One stack has ${n} at most (${statesEn.program}).`
 	},
 	limitDiffers: {
-		observed_value_differs: `${capital(statesEn.conflict)}: the game files and what was seen in the game do not give the same number. Which one holds is not confirmed.`,
+		observed_value_differs: `${capital(statesEn.conflict)}: the number stated and the number seen in the game are not the same. Which one holds is not confirmed.`,
 		observed_meaning_differs: `${capital(statesEn.conflict)}: what was seen in the game does not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`,
 		client: `${capital(statesEn.conflict)}: what was seen in the game and what was ${statesEn.program} do not agree on what the number is. Whether it is the size of one stack or the most that a player can hold is not confirmed.`
 	},
-	limitPartly: 'The game files have several settings for this item, and this is about some of them only. For the others it is not confirmed.',
+	limitPartly: 'This holds only in some cases. For the others it is not confirmed.',
 	/** What one purchase, craft or reward gives. */
 	gets: (amount: string) => `gives ${amount}`,
 	/** What names the table of a reward, before its name. */
@@ -60,11 +60,11 @@ export const itemEn = {
 	/** Before a price. */
 	forRecipe: 'Recipe',
 	forRecipeOpen: 'A price marked “Recipe” buys the recipe that makes this item, not the item itself.',
-	anyShop: 'A price without a merchant is the one that the game files give for any shop without a price of its own. Whether a shop sells it, and which one, is not confirmed.',
+	anyShop: 'A price without a merchant is the one common to all shops. Whether a shop sells it, and which one, is not confirmed.',
 	shopOpen: 'shop not confirmed',
-	standIn: 'The game files also have the price that is the same for every shop without one of its own. That any shop sells this at that price is not confirmed, so it does not count as a way to get it.',
+	standIn: 'There is also a price common to all shops. Whether a shop sells it is not confirmed, so it does not count as a way to get it.',
 	shopNotFound: 'For a price without a merchant the shop was not found.',
-	countedInClient: (n: number) => `Where the game files do not state how many one gets, the game counts ${n}. That one gets as many is not confirmed.`,
+	countedInClient: (n: number) => `Where no number is stated, the game counts ${n}. Whether one gets as many is not confirmed.`,
 	/** What is needed of this item. */
 	needs: { quest: (amount: string) => `asks for ${amount}`, craft: (amount: string) => `takes ${amount}`, buy: (amount: string) => `costs ${amount}` },
 	/** Above entries that all have it. */
@@ -117,9 +117,9 @@ export const itemJa: typeof itemEn = {
 		all: 'すべて',
 		close: '閉じる'
 	},
-	testWays: (n) => `ゲームファイルには、名前が開発者のテスト用に見える表の中に、入手方法がほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
+	testWays: (n) => `開発者のテスト用に見える入手方法が、ほかに${n}件あります。一覧には載せていません。ゲームに実在するかは未確認です。`,
 	limitTitle: '上限',
-	limit: (n) => (n.state === 'given' ? `ゲームデータには、このアイテムの上限として${n.value}と記載されています。` : 'このアイテムの上限は未確認です。'),
+	limit: (n) => (n.state === 'given' ? `このアイテムの上限: ${n.value}` : 'このアイテムの上限は未確認です。'),
 	limitOpen: '1スタックの上限なのか、所持できる数の上限なのかは未確認です。',
 	limitSeen: ({ meaning, value }, checked, days) =>
 		`${checked ? statesJa.checked : 'ゲーム内で見た内容'}: ${meaning === 'holding_limit' ? '所持できる数の上限' : '1スタックの上限'}は${value}個(報告日: ${days})。`,
@@ -128,21 +128,21 @@ export const itemJa: typeof itemEn = {
 		one_stack: (n) => `1スタックの上限は${n}個です(${statesJa.program})。`
 	},
 	limitDiffers: {
-		observed_value_differs: `${statesJa.conflict}: ゲームデータの数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
+		observed_value_differs: `${statesJa.conflict}: 記載されている数と、ゲーム内で見た数が異なります。どちらが正しいかは未確認です。`,
 		observed_meaning_differs: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`,
 		client: `${statesJa.conflict}: 何の上限なのかについて、ゲーム内で見た内容と、ゲームの仕組みから読み取った内容が一致していません。1スタックの上限なのか、所持できる数の上限なのかは未確認です。`
 	},
-	limitPartly: 'ゲームデータにはこのアイテムの設定が複数あり、これはその一部についての内容です。ほかの設定については未確認です。',
+	limitPartly: '当てはまるのは一部の場合だけです。ほかの場合は未確認です。',
 	gets: (amount) => `入手数 ${amount}`,
 	holder: { quest_step: 'クエスト', tournament: '大会', shared_goal: '共同の目標', bounty: '協力の依頼', beacon_offering: 'ビーコンへの供物', bundle: 'セット' },
 	holderOpen: 'いずれも報酬の一覧に含まれています。そこから必ず手に入るかどうかは未確認です。',
 	forRecipe: 'レシピ',
 	forRecipeOpen: '「レシピ」と付いた価格で買えるのは、このアイテムを作るレシピです。アイテムそのものの価格ではありません。',
-	anyShop: '商人を示していない価格は、独自の価格を持たない店に共通するものとしてゲームデータにある価格です。売っている店があるか、どの店かは未確認です。',
+	anyShop: '商人を示していない価格は、店に共通の価格です。売っている店があるか、どの店かは未確認です。',
 	shopOpen: '店は未確認',
-	standIn: 'ゲームデータには、独自の価格を持たない店に共通する価格もあります。その価格で売っている店があるかどうかは未確認なので、入手方法には数えていません。',
+	standIn: '店に共通の価格もあります。売っている店があるかどうかは未確認なので、入手方法には数えていません。',
 	shopNotFound: '商人を示していない価格には、店が見つかっていないものがあります。',
-	countedInClient: (n) => `入手数の記載がない場合、ゲームは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
+	countedInClient: (n) => `数の記載がない場合、ゲームは${n}個として数えます。実際に${n}個手に入るかどうかは未確認です。`,
 	needs: { quest: (amount) => `必要数 ${amount}`, craft: (amount) => `使用数 ${amount}`, buy: (amount) => `支払う数 ${amount}` },
 	allByCondition: 'ここに示す項目は、すべて条件に合うものとして掲載しています。',
 	forPieces: (amount) => `受け取る数 ${amount}`,
