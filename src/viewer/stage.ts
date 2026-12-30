@@ -180,7 +180,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (reflected === other.turn || width === 0 || height === 0) return false;
 		reflected = other.turn;
 		renderer.setSize(width, height, false);
-		aim(other, width / height);
+		// As large as the box of the figure lets it be: the view itself leaves room for turning.
+		const { min, max } = bounds;
+		const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
+		const [aspect, tall] = [width / height, Math.tan(HALF)];
+		const near = whole(aspect).away / awayFrom(corners, whole(aspect).middle.toArray(), other, tall, tall * aspect);
+		aim({ ...other, near }, aspect);
 		setSun();
 		light.draw(camera, bounds, 0, MIRROR);
 		Object.assign(mirror, { width: canvas.width, height: canvas.height });

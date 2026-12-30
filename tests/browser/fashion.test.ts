@@ -173,6 +173,7 @@ describe.runIf(process.env.TEST_BROWSER)('I04V: the place for outfits', () => {
 		expect(await turn()).toBe(200);
 		await still();
 		// Other clothes are in it too.
+		await press(tab, `document.getElementById('part-0')`);
 		await press(tab, thing('1'));
 		await wearing(tab, '1');
 		await tab.until(`copied === ${first + 2}`);
