@@ -53,7 +53,9 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 	it('loads nothing of itself where bytes are saved before the reader asks, and names no size', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'connection', { value: { saveData: true } })` }));
 		await tab.until(`${part('open')} && !${part('open')}.hidden`);
-		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url))).toEqual([]);
+		// The pictures of the page itself, such as the face of a resident, are not of the view.
+		const pictures = await tab.run<string[]>(`[...document.images].map((i) => i.src)`);
+		expect(tab.sent.filter((r) => /\d\/assets\/|\/models\/|view-/.test(r.url) && !pictures.includes(r.url))).toEqual([]);
 		expect(await tab.run(`${part('open')}.textContent`)).toBe(m.open);
 		// The program stays about as large as it is: 140 KB as it is sent.
 		const [viewer] = (await readdir('.cloudflare/output/v1/workers/default/assets/_app/immutable/workers')).filter((f) => f.startsWith('view-'));

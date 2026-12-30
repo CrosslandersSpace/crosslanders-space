@@ -2,6 +2,7 @@
 	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { OpenedFeature, OpeningsContent } from '../server/read-model/openings.ts';
+	import Aside from './Aside.svelte';
 	import FeatureFacts from './FeatureFacts.svelte';
 	import FeatureName from './FeatureName.svelte';
 	import Openers from './Openers.svelte';
@@ -58,7 +59,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves the path -->
 <p class="links"><a href={here}>{page.m.questMap.list}</a></p>
-<p class="note">{m.note}</p>
+<Aside words={m.note} />
 <PageParts
 	parts={[
 		['features', m.features, features.length > 0],
@@ -70,24 +71,24 @@
 />
 {#if features.length > 0}
 	<h2 id="features">{m.features} ({features.length})</h2>
-	{#if hasNumbers}<p class="note">{m.partNote}</p>{/if}
-	{#each named as all, i (i)}{@render card(all)}{/each}
+	{#if hasNumbers}<Aside words={m.partNote} />{/if}
+	<div class="cards">{#each named as all, i (i)}{@render card(all)}{/each}</div>
 	{#if nameless.length > 0}
 		<details>
 			<summary>{m.allUnnamed(nameless.length)}</summary>
-			{#each nameless as one, i (i)}{@render card([one])}{/each}
+			<div class="cards">{#each nameless as one, i (i)}{@render card([one])}{/each}</div>
 		</details>
 	{/if}
 {/if}
 {#if items.length > 0}
 	<h2 id="items">{m.items} ({items.length})</h2>
-	<ul>
+	<ul class="links">
 		{#each items as { ref, by } (ref.id)}<li><TargetLink target={{ state: 'resolved', ref }} {page} /><Openers {by} {page} /></li>{/each}
 	</ul>
 {/if}
 {#if gated.length > 0}
 	<h2 id="gated">{m.gated} ({gated.length})</h2>
-	<ul>
+	<ul class="links">
 		{#each gated as { ref, what, by }, i (i)}
 			<li><TargetLink target={{ state: 'resolved', ref }} {page} /> – {m.what[what]}<Openers {by} {page} /></li>
 		{/each}

@@ -7,9 +7,11 @@ import { readContent } from '../../../lib/server/load.ts';
 import { readSiteSearch } from '../../../lib/server/read-model/site-search.ts';
 import { readAnswer } from '../../../lib/server/search-answer.ts';
 import { facesOf } from '../../../lib/server/small-card.ts';
+import { withFills } from '../../../lib/server/fills.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, url, locals: { data, assets } }) => {
+export const load: PageServerLoad = async ({ params, url, locals, route, parent }) => {
+	const { data, assets } = locals;
 	const place = readPlace(url.searchParams);
 	const { locale } = params;
 	if (!isLocale(locale) || !place) error(404);
@@ -20,5 +22,5 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, assets
 	});
 	if (!content) error(404);
 	const idsOf = (type: EntityType) => content.results.flatMap(({ ref }) => (ref.type === type ? [ref.id] : []));
-	return { content, answer, pictures: await readSmallPictures(assets, idsOf('item')), faces: await facesOf(assets, idsOf('character')), release, outage: null };
+	return withFills({ locals, route, parent }, { content, answer, pictures: await readSmallPictures(assets, idsOf('item')), faces: await facesOf(assets, idsOf('character')), release, outage: null });
 };

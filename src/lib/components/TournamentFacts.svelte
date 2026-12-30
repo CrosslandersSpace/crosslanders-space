@@ -3,6 +3,7 @@
 	import type { WebTournament } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { seenOf } from '../seen.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import Labels from './Labels.svelte';
@@ -10,6 +11,7 @@
 	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 
 	/** `listed`: in the list, where the rewards are only counted. `said`: what the list explains above. */
 	let {
@@ -37,14 +39,13 @@
 		<p><TargetLink target={item.target} {page} /></p>
 		<Tags tags={item.tags} {page} />
 	{:else if item}
-		<Slots slots={[item]} {page} />
+		<Things slots={[item]} {page} />
 	{/if}
 {/snippet}
 
 {#if listed}
 	{#if record.sameTitle.length > 0}
-		<p>{m.number(record.id)}</p>
-		<p>{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}</p>
+		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about="{page.spokenOf(record) ?? ''} {m.number(record.id)}" />
 	{/if}
 	<p class="part">{m.entry} <ClaimState claim={record.entry} {said} {page} /></p>
 	{@render entry()}

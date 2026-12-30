@@ -17,7 +17,7 @@
 		{ title: m.group, targets: collection.groups },
 		{ title: m.category, targets: collection.categories }
 	].flatMap(({ title, targets }) => (targets && !isAround(targets) ? [{ title, targets }] : [])));
-	const name = $derived(page.nameOf(collection) ?? page.m.unknown);
+	const name = $derived(page.spokenOf(collection) ?? page.m.unknown);
 </script>
 
 {#each above as { title, targets } (title)}

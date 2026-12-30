@@ -69,7 +69,8 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 			}
 		});
 		const { cards, text } = await main(list, none);
-		expect(cards).toEqual([]);
+		// Only the screen around it.
+		expect(cards).toHaveLength(1);
 		expect(text).toContain(m.unknown);
 	});
 });

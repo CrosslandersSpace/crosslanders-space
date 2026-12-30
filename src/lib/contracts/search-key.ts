@@ -46,7 +46,8 @@ export function searchKey(text: string): string {
 		.replace(/[“”„‟«»″]/g, '"')
 		.replace(/[‐‑‒–—―−─]/g, '-')
 		.replace(/(?<=[ァ-ヶー])-/g, 'ー')
-		.replace(/[・·]/g, '')
+		// The middle dot, and the soft hyphens of a long name that was copied from a page.
+		.replace(/[・·\u00ad]/g, '')
 		.replace(SPACE_INSIDE, '')
 		.trim();
 	// Nothing but a middle dot.

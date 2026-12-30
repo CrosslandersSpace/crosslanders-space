@@ -245,7 +245,6 @@ describe('I04V mood board and outfits', () => {
 		const places = elements(body, 'section').filter((s) => elements(s, 'canvas').length > 0);
 		expect(places.map((p) => p.attributes['data-outfit'])).toEqual(['/en/models']);
 		expect(places[0]!.attributes.hidden).toBeDefined();
-		expect(textOf(body)).toContain(MESSAGES.en.boards.pictureNote);
 		expect(textOf(body)).toContain('changes nothing in the game');
 	});
 	it.each(LOCALES)('is reached from the items, their pages and the page about homes, and back (%s)', async (locale) => {

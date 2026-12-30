@@ -30,11 +30,12 @@ export const bringStyles = (page: Document) =>
 				})
 		)
 	);
-/** After the elements they belong to, so that they find them. */
+/** After the elements they belong to, so that they find them, and in the order of the page. */
 export function bringScripts(page: Document): void {
 	for (const script of missing(page, 'script[type="module"][src]', 'src')) {
 		const own = document.createElement('script');
 		own.type = 'module';
+		own.async = false;
 		own.src = absolute(script, 'src');
 		document.head.append(own);
 	}

@@ -1,5 +1,3 @@
-import { messagesOf } from '../lib/messages-records.ts';
-import { boardMessagesOf } from '../lib/messages-boards.ts';
 import { connectBoardBackup } from './board-backup.ts';
 import { connectBoardPanel } from './board-panel.ts';
 import { openOwnBoards, problemOf as boardProblemOf, type Boards } from './boards.ts';
@@ -12,6 +10,7 @@ import { connectOutfit } from './outfit.ts';
 import { connectOverview } from './overview.ts';
 import { openOwn, problemOf } from './page.ts';
 import { connectPanel } from './panel.ts';
+import { hasWords, said } from './said.ts';
 import { connectStudio, type Studio } from './studio.ts';
 
 /*
@@ -81,14 +80,15 @@ const freshOf = () => {
 };
 const fresh = { records: freshOf(), boards: freshOf(), outfits: freshOf(), fashions: freshOf() };
 function connect(): void {
+	if (!hasWords()) return;
 	const [records, boards] = [fresh.records(placesOf('records')), fresh.boards(placesOf('boards'))];
 	const [outfits, fashions] = [fresh.outfits(document.querySelectorAll<HTMLElement>('[data-outfit]')), fresh.fashions(document.querySelectorAll<HTMLElement>('[data-fashion]'))];
 	// Each works without the other: they have a database of their own.
 	void (records.length > 0 ? connectRecords(records) : Promise.resolve())
-		.catch((error: unknown) => sayWhy(records, messagesOf(document).problem[problemOf(error)]))
+		.catch((error: unknown) => sayWhy(records, said().records.problem[problemOf(error)]))
 		.then(() => (boards.length > 0 ? connectBoards(boards) : null))
 		.catch((error: unknown) => {
-			sayWhy(boards, boardMessagesOf(document).problem[boardProblemOf(error)]);
+			sayWhy(boards, said().boards.problem[boardProblemOf(error)]);
 			return null;
 		})
 		// An outfit from an address can be seen without a place for boards.
