@@ -73,7 +73,7 @@ describe('the addresses', () => {
 		expect(read('kind=side_quest&giver=3&linked=level')).toEqual({ ...FREE, kind: 'side_quest', giver: '3', linked: 'level' });
 		expect(read('goal=deliver&unlock=recipe&q=+reed&by=goal_condition')).toEqual({ ...FREE, goal: 'deliver', unlock: 'recipe', text: 'reed', way: 'goal_condition' });
 		expect(read('kind=&giver=&linked=&goal=&unlock=&q=&by=name')).toEqual(FREE);
-		for (const query of ['kind=int_x', 'giver=03', 'giver=a', 'linked=yes', 'goal=int_x', 'unlock=reward', 'by=reward']) expect(read(query)).toEqual({ ...FREE, ignored: true });
+		for (const query of ['kind=int_x', 'giver=03', 'giver=a', 'gives=int_x', 'linked=yes', 'goal=int_x', 'unlock=reward', 'by=reward']) expect(read(query)).toEqual({ ...FREE, ignored: true });
 		expect(read(`q=${'x'.repeat(101)}`)).toMatchObject({ tooLong: true, ignored: false });
 		expect(questQuery({ ...FREE, kind: 'errand', giver: '3', linked: 'quest' }, 2)).toBe('?kind=errand&giver=3&linked=quest&page=2');
 		expect(questQuery({ ...FREE, goal: 'talk', unlock: 'completion', text: 'a b', way: 'goal' })).toBe('?goal=talk&unlock=completion&q=a+b&by=goal');
@@ -122,6 +122,11 @@ describe('the list of the quests', () => {
 		for (const { goal, quests } of list.goals) expect(await ids({ goal }), goal).toHaveLength(quests);
 		for (const { unlock, quests } of list.unlocks) expect(await ids({ unlock }), unlock).toHaveLength(quests);
 		expect(list.unlocks.map((u) => u.unlock)).toEqual([...UNLOCK_CHOICES]);
+	});
+	it('is limited by the kind of what the quest gives', async () => {
+		const { giving } = (await readQuests(source, FREE, 'en', 1))!;
+		expect(giving.length).toBeGreaterThan(0);
+		for (const { gives, quests } of giving) expect(await ids({ gives }), gives).toHaveLength(quests);
 	});
 	it('finds what an objective names, and apart from it what only meets a condition', async () => {
 		const at = (state: { target?: Target; targetMatches?: Target[] }) => ({ ...sample.entities.find((e): e is WebQuest => e.id === '5')!.objectives[1]!, target: { state: 'not_given' } as Target, targetMatches: null, ...state });
@@ -201,7 +206,7 @@ describe('the list of the quests', () => {
 		const here = `/${locale}/guide/quests`;
 		expect(remove).toEqual([`${here}?unlock=recipe&q=reed&by=goal`, `${here}?goal=harvest&q=reed&by=goal`, `${here}?goal=harvest&unlock=recipe`]);
 		const chosen = [...elements(body, 'option').filter((o) => 'selected' in o.attributes), ...elements(body, 'input').filter((i) => 'checked' in i.attributes)];
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['goal', 'harvest', '', 'recipe', '']);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['goal', 'harvest', '', '', 'recipe', '']);
 		// What few need is folded, but not while it is set.
 		const folded = async (query: string) => elements((await openPage(here + query)).body, 'details').filter((d) => textOf(d).includes(questMap.by)).map((d) => 'open' in d.attributes);
 		expect([await folded('?goal=harvest'), await folded('?kind=errand&giver=3')]).toEqual([[true], [false]]);
@@ -214,7 +219,7 @@ describe('the list of the quests', () => {
 		// The fields behind the button belong to the same form.
 		const ours = (name: string) => elements(body, name).filter((s) => s.attributes.form === form.attributes.id);
 		expect(ours('select').flatMap((s) => elements(s, 'option')).flatMap((o) => ('selected' in o.attributes ? [o.attributes.value] : []))).toEqual(['name']);
-		expect(ours('input').flatMap((i) => ('checked' in i.attributes ? [[i.attributes.name, i.attributes.value]] : []))).toEqual([['kind', 'errand'], ['unlock', ''], ['giver', '3']]);
+		expect(ours('input').flatMap((i) => ('checked' in i.attributes ? [[i.attributes.name, i.attributes.value]] : []))).toEqual([['kind', 'errand'], ['gives', ''], ['unlock', ''], ['giver', '3']]);
 		const links = elements(body, 'a').map((a) => a.attributes.href);
 		expect(links).toContain('/en/guide/quests?giver=3');
 		expect(links).toContain('/en/guide/quests?kind=errand');

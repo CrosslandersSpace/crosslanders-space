@@ -1,3 +1,4 @@
+import type { Brings } from './quest-brings.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { SearchType } from '../../search-address.ts';
 import type { ShownDialogueText, WebDialogue } from '../../contracts/dialogue.ts';
@@ -100,6 +101,10 @@ export type QuestOutline = {
 	goals: Partial<Record<Objective['kind'], string[]>>;
 	/** Quests with a reward that stands for a recipe, as a candidate. */
 	recipes: string[];
+	/** By the ID of the quest: see `allBrings`. */
+	brings: Record<string, Brings>;
+	/** Those that give a thing of a kind, whatever else they give. */
+	giving: Partial<Record<ItemKind, string[]>>;
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */

@@ -1,3 +1,4 @@
+import { allBrings, type QuestRow } from './quest-brings.ts';
 import { chooseTexts, type DialogueTextRow, type WebDialogue } from '../../contracts/dialogue.ts';
 import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
@@ -296,6 +297,31 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			) k
 			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
 		) g
+	),
+	'giving', (
+		select coalesce(jsonb_object_agg(g.kind, g.ids), '{}') from (
+			select k.kind, ${array('e.entity_id', 'e.position')} as ids
+			from game.entity e cross join lateral (
+				select distinct i.payload ->> 'kind' as kind
+				from jsonb_path_query(e.payload, '$.rewards[*][*] ? (@.kind == "target" && @.conditional == false && @.target.state == "resolved" && @.target.ref.type == "item").target.ref.id') s (id)
+				join game.entity i on i.release_id = $1 and i.entity_type = 'item' and i.entity_id = s.id #>> '{}'
+				where i.payload ->> 'kind' is not null
+			) k
+			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
+		) g
+	),
+	'rows', (
+		select ${array(
+			`jsonb_build_object('id', e.entity_id, 'giver', e.payload -> 'giver', 'rewards', jsonb_path_query_array(e.payload, '$.rewards[*][*]'),
+				'levels', (
+					select ${array(`jsonb_build_object('level', l.value -> 'level', 'character', coalesce(p.progression_character, '{"state": "not_given"}'))`, 'l.n')}
+					from jsonb_array_elements(e.payload -> 'progressions') with ordinality l (value, n)
+					left join game.entity p on p.release_id = $1 and p.entity_type = 'progression' and p.entity_id = l.value #>> '{target,ref,id}'
+					where l.value #>> '{target,state}' = 'resolved'
+				))`,
+			'e.position'
+		)}
+		from game.entity e where e.release_id = $1 and e.entity_type = 'quest'
 	)
 )`;
 
@@ -582,7 +608,13 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item'`
 			),
-		questOutline: async () => (outlines().quests ??= (await ask<QuestOutline>(QUEST_OUTLINE))!),
+		questOutline: async () => {
+			const kept = outlines();
+			if (kept.quests) return kept.quests;
+			// The rows are long and only the short entries made from them are kept.
+			const { rows, ...outline } = (await ask<Omit<QuestOutline, 'brings'> & { rows: QuestRow[] }>(QUEST_OUTLINE))!;
+			return (kept.quests = { ...outline, brings: allBrings(rows) });
+		},
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(
