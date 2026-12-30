@@ -38,7 +38,7 @@
 	<p class="unknown">{m.noInformation}</p>
 {/each}
 {#snippet items(targets: Shown[])}
-	<p class="things">{#each targets as { target, count }, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{#if count > 1}{' '}<small>{m.sameEntries(count)}</small>{/if}{/each}</p>
+	<p class="things">{#each targets as { target, count }, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{#if count > 1}<small>{` ${m.sameEntries(count)}`}</small>{/if}{/each}</p>
 {/snippet}
 {#if stations.length > 0 || seen.length > 0}
 	<h2>{m.itemLinks.stations}</h2>
