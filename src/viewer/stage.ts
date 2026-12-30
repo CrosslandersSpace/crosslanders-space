@@ -350,6 +350,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 				bounds.union(around);
 				inView.union(around);
 			}
+			await light.prepare(camera);
+			if (mine !== asked) return look;
 			if (made !== from) {
 				nearest = 1;
 				if (from.closer && !guest) {

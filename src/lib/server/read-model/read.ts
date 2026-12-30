@@ -4,6 +4,7 @@ import type { ConnectionGroup } from '../../contracts/quest-relations.ts';
 import type { ReferenceCondition, ReferenceKind } from '../../contracts/references.ts';
 import type { ClaimState } from '../../contracts/systems.ts';
 import { collectionAnchor } from '../../contracts/links.ts';
+import { joinShops } from '../../display.ts';
 import type { View } from '../../contracts/views.ts';
 import type {
 	Acquisition,
@@ -45,7 +46,6 @@ import {
 	RELATIONS_PER_PAGE,
 	shopsWith,
 	slice,
-	sliceShops,
 	type CollectionCard,
 	type CollectionSpot
 } from './lists.ts';
@@ -101,10 +101,20 @@ export type PageContent =
 	| {
 			kind: 'records';
 			records: ListRecord[];
-			/** Only for shops: the currencies they state, and which of them the page is limited to. */
+			filter: Filter | null;
+			paging: Paging;
+			texts: PageTexts;
+	  }
+	/** Everybody who sells something, and beside them one merchant or one currency. */
+	| {
+			kind: 'merchants';
+			merchants: Merchant[];
+			/** Of all of them those who take the chosen currency. */
+			takers: Merchant[];
+			open: { shop: ListedShop; places: number[]; byMerchant: boolean } | null;
 			currencies: CurrencyList[];
 			selected: ChosenCurrency | null;
-			filter: Filter | null;
+			filter: Filter;
 			paging: Paging;
 			texts: PageTexts;
 	  }
@@ -134,7 +144,7 @@ export type BacklinkGroups = {
 		{ ref: EntityRef; state: ClaimState | null; condition: ReferenceCondition | null; page: number | null; part?: string | null }
 	>[];
 	/** Of a merchant. `position` names the shop on that page of the list of all shops. */
-	shops: { position: number; offers: number; page: number }[];
+	shops: { position: number; offers: number }[];
 };
 export type CharacterPage = WebCharacter & BacklinkGroups;
 export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & {
@@ -154,8 +164,8 @@ export type ItemPage = Omit<WebItem, 'acquisition' | 'uses'> & BacklinkGroups & 
 };
 /** `key` names the list in the address: the ID of the currency, or why there is none. */
 export type CurrencyList = { key: string; currency: Target; shops: number };
-/** `sold`: selling something gives it. `brief`: only at the beginning of its list, before that is narrowed. */
-export type ChosenCurrency = CurrencyList & { sold: boolean; brief: CurrencyBrief | null };
+/** `sold`: selling something gives it. `brief`: null for what is no known thing. */
+export type ChosenCurrency = CurrencyList & { sold: boolean; brief: CurrencyBrief | null; givers: Givers };
 export type KindList = { key: string; questKind: WebQuest['questKind']; quests: number };
 export type ErrandList = {
 	list: LabelRef;
@@ -181,11 +191,13 @@ type WithDetail = WebItem | WebQuest | WebCharacter;
 export type PageEntity = Exclude<WebEntity, WithDetail> | ((ItemPage | QuestPage | CharacterPage) & WithheldTexts);
 /** `position`: among all shops, whatever the list is limited to. */
 export type ListedShop = WebShop & { position: number };
+/** One that sells, for the list of them. `places`: all shops for which it stands, itself first. */
+export type Merchant = Pick<ListedShop, 'position' | 'merchant' | 'name' | 'currencies'> & { places: number[]; offers: number; /** It is called by who sells there. */ byMerchant: boolean };
 /** `aims`: the quests with an objective that names it. `festivalQuests`: those that are likely for this festival. */
 export type ShownProgression = WebProgression & { aims: Target[]; festivalQuests: FestivalQuest[] };
 /** `parts`: what stands inside it and has no card of its own. `open`: the address asks for it. */
 export type ListedCollection = WebCollection & { parts: ListedCollection[]; open: boolean };
-export type ListRecord = ListedCollection | ShownProgression | WebRecipe | ListedShop;
+export type ListRecord = ListedCollection | ShownProgression | WebRecipe;
 
 /** What the ID in the address of a detail page stands for. */
 const DETAILS: Partial<Record<View['id'], readonly EntityType[]>> = {
@@ -246,9 +258,9 @@ export async function namesPage(
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
 	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
-/** Who gives the quests that reward one of these items, whose friendship its levels are of, and who sells it. */
-async function giversOf(source: PageSource, items: ItemPage[]): Promise<Givers> {
-	const vias = new Map(items.flatMap((i) => i.acquisition).flatMap((g) => g.rows.flatMap(({ via }) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : []))));
+/** Who gives the quests that reward an item, whose friendship its levels are of, and who sells it. */
+async function giversOf(source: PageSource, all: Target[]): Promise<Givers> {
+	const vias = new Map(all.flatMap((via) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : [])));
 	const quests = [...vias.values()].filter((r) => r.type === 'quest');
 	const given = quests.length > 0 ? (await source.resultFacts(quests)).flatMap((f): [string, Target][] => (f.quest?.giver.state === 'resolved' ? [[giverKey(f.ref), f.quest.giver]] : [])) : [];
 	const levels = [...vias.values()].some((r) => r.type === 'progression')
@@ -279,7 +291,7 @@ export async function readItemsTogether(source: PageSource, ids: string[], local
 		await placeInCollections(source, item);
 		entities.push(item);
 	}
-	const givers = await giversOf(source, entities);
+	const givers = await giversOf(source, entities.flatMap((i) => i.acquisition.flatMap((g) => g.rows.map((r) => r.via))));
 	return { entities, givers, texts: await textsOf(source, [entities, Object.values(givers)], entities.map(({ type, id }) => ({ type, id })), locale) };
 }
 
@@ -322,7 +334,7 @@ async function readEntity(
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
-	const givers = entity.type === 'item' ? await giversOf(source, [entity]) : null;
+	const givers = entity.type === 'item' ? await giversOf(source, entity.acquisition.flatMap((g) => g.rows.map((r) => r.via))) : null;
 	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
 	return {
 		kind: 'entity',
@@ -334,22 +346,39 @@ async function readEntity(
 	};
 }
 
-async function readShops(source: PageSource, locale: Locale, page: number, list: string | null, read: ReadFilter): Promise<PageContent | null> {
+/** `shop`: the merchant that is open, by its position. The list always has all of them that are asked for, so it has one page. */
+async function readShops(source: PageSource, locale: Locale, page: number, list: string | null, read: ReadFilter, shop: number | null): Promise<PageContent | null> {
 	const outline = namedShopsFirst(await source.shopOutline());
 	const currencies = currencyLists(outline);
 	const selected = currencies.find((c) => c.key === list) ?? null;
-	if (list !== null && !selected) return null;
-	const inList = selected ? shopsWith(outline, selected.key) : outline;
-	const { filter, ids } = await narrow(source, 'shops', read, locale, selected && new Set(inList.map((s) => String(s.position))));
-	const found = sliceShops(ids ? inList.filter((s) => ids.includes(String(s.position))) : inList, page);
-	if (!found) return null;
-	const positions = found.rows.map((s) => s.position);
-	const records = (await source.shops(positions)).map((shop, i) => ({ ...shop, position: positions[i]! }));
+	if (page !== 1 || (list !== null && !selected) || (shop !== null && !outline.some((s) => s.position === shop))) return null;
+	const { filter, ids } = await narrow(source, 'shops', read, locale);
+	const positions = outline.map((s) => s.position);
+	const all = (await source.shops(positions)).map((s, i): ListedShop => ({ ...s, position: positions[i]! }));
+	const named = (s: ListedShop) => ({ position: s.position, merchant: s.merchant, name: s.name, currencies: s.currencies });
+	const open = all.find((s) => s.position === shop) ?? null;
 	const sold = selected !== null && (await source.outline('sales')).some((r) => r.marks.some((k) => k.key === givesMark(selected.key)));
-	const item = page === 1 && !filter.active && !filter.tooLong && selected?.currency.state === 'resolved' ? selected.currency.ref : null;
-	const brief = item && (await readCurrency(source, item));
-	const texts = await textsOf(source, [records, currencies, filter, brief], [], locale);
-	return { kind: 'records', records, currencies, selected: selected && { ...selected, sold, brief }, filter, paging: found.paging, texts };
+	const brief = selected?.currency.state === 'resolved' ? await readCurrency(source, selected.currency.ref) : null;
+	const givers = brief ? await giversOf(source, [...brief.ways, ...brief.uses].flatMap((g) => g.rows.map((r) => r.target))) : {};
+	const texts = await textsOf(source, [all.map(named), open, currencies, filter, brief, Object.values(givers)], [], locale);
+	const nameOf = (ref: EntityRef) => texts.texts.find((t) => t.field === 'name' && t.part === null && entityKey(t.ref) === entityKey(ref))?.text ?? null;
+	const labelOf = (name: LabelRef | null | undefined) => (name && 'label' in name ? (texts.labels.find((l) => l.label === name.label)?.text ?? null) : null);
+	const whoOf = (s: ListedShop) => (s.merchant.state === 'resolved' ? nameOf(s.merchant.ref) : null);
+	const sellers = Map.groupBy(all, (s) => labelOf(s.name));
+	/** Shops of different people have this name, so it says less than theirs. */
+	const byMerchant = (s: ListedShop) => whoOf(s) !== null && new Set(sellers.get(labelOf(s.name))!.flatMap((o) => whoOf(o) ?? [])).size > 1;
+	const merchants = joinShops(all, nameOf).map(({ shop: s, places }): Merchant => ({ ...named(s), places, offers: s.stock.length, byMerchant: byMerchant(s) }));
+	return {
+		kind: 'merchants',
+		merchants: ids ? merchants.filter((m) => m.places.some((p) => ids.includes(String(p)))) : merchants,
+		takers: selected ? merchants.filter((m) => shopsWith([m], selected.key).length > 0) : [],
+		open: open && { shop: open, byMerchant: byMerchant(open), places: merchants.find((m) => m.places.includes(open.position))!.places },
+		currencies,
+		selected: selected && { ...selected, sold, brief, givers },
+		filter,
+		paging: { page: 1, pages: 1 },
+		texts
+	};
 }
 
 async function readErrands(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
@@ -381,17 +410,19 @@ async function readPeople(source: PageSource, locale: Locale, page: number, read
 	return { kind: 'links', refs, unnamed, notShown, withheld: ids ? 0 : people.withheld, filter, paging: found.paging, texts };
 }
 
+/** Recipes on one page: tiles, not cards. */
+export const TILES_PER_PAGE = 48;
 async function readRecipes(source: PageSource, locale: Locale, page: number, read: ReadFilter): Promise<PageContent | null> {
 	const { filter, ids } = await narrow(source, 'recipes', read, locale);
-	const start = (page - 1) * RECORDS_PER_PAGE;
-	const paging = pagingOf(ids ? ids.length : filter.all, page, RECORDS_PER_PAGE);
+	const start = (page - 1) * TILES_PER_PAGE;
+	const paging = pagingOf(ids ? ids.length : filter.all, page, TILES_PER_PAGE);
 	if (!paging) return null;
 	const records = ids
-		? ((await source.entities(ids.slice(start, start + RECORDS_PER_PAGE).map((id) => ({ type: 'recipe', id })))) as WebRecipe[])
-		: (await source.records('recipe', start, RECORDS_PER_PAGE)).rows;
+		? ((await source.entities(ids.slice(start, start + TILES_PER_PAGE).map((id) => ({ type: 'recipe', id })))) as WebRecipe[])
+		: (await source.records('recipe', start, TILES_PER_PAGE)).rows;
 	const own = records.map(({ type, id }) => ({ type, id }));
 	const texts = await textsOf(source, [records, filter], own, locale);
-	return { kind: 'records', records, currencies: [], selected: null, filter, paging, texts };
+	return { kind: 'records', records, filter, paging, texts };
 }
 
 /** `list`: the anchor of a group that is open. */
@@ -412,7 +443,7 @@ async function readCollections(source: PageSource, locale: Locale, page: number,
 	const texts = await textsOf(source, [records, []], refs, locale);
 	const named = mentionsIn(records, []).refs;
 	texts.collections = [...spots].flatMap(([id, spot]) => (named.has(entityKey({ type: 'collection', id })) ? [{ id, ...spot }] : []));
-	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging: { page, pages: pages.length }, texts };
+	return { kind: 'records', records, filter: null, paging: { page, pages: pages.length }, texts };
 }
 
 /**
@@ -427,13 +458,15 @@ export async function readPage(
 	locale: Locale,
 	page = 1,
 	list: string | null = null,
-	read: ReadFilter = NO_FILTER
+	read: ReadFilter = NO_FILTER,
+	shop: number | null = null
 ): Promise<PageContent | null> {
 	if (entityId !== null) {
 		const types = DETAILS[view.id];
 		return types ? readEntity(source, types, entityId, locale, page, list) : null;
 	}
-	if (view.id === 'G06') return readShops(source, locale, page, list, read);
+	if (view.id === 'G06') return readShops(source, locale, page, list, read, shop);
+	if (shop !== null) return null;
 
 	if (view.id === 'I03V') return readCollections(source, locale, page, list);
 
@@ -456,7 +489,7 @@ export async function readPage(
 	if (!found) return null;
 	const records = await shownProgressions(source, found.rows.map((p) => p.id));
 	const own = records.map(({ type, id }) => ({ type, id }));
-	return { kind: 'records', records, currencies: [], selected: null, filter: null, paging: found.paging, texts: await textsOf(source, [records, []], own, locale) };
+	return { kind: 'records', records, filter: null, paging: found.paging, texts: await textsOf(source, [records, []], own, locale) };
 }
 
 /** The invented data that the site shows without a store. */

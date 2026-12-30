@@ -9,10 +9,13 @@ import type { Release } from './read.ts';
 const LARGE = 1024;
 /** So wide is what stands there until the model does, and on a weak device in its place. */
 const ENOUGH = 512;
+/** So wide is one that stays sharp in a list on a phone. A smaller one beside it would only be a file more, and the one that a list takes. */
+const SHARP = 256;
 
 /**
  * Without the large picture of each form that has a model: the model covers it as soon as it is drawn. It stays where no
- * other is wide enough, and its file where another thing shows it too. `saved`: files.
+ * other is wide enough, and its file where another thing shows it too. Also without what is smaller than a sharp small one
+ * of the same form. `saved`: files.
  */
 export function withoutCovered(release: Release): Release & { saved: number } {
 	const { models } = release.index;
@@ -21,8 +24,9 @@ export function withoutCovered(release: Release): Release & { saved: number } {
 		Object.entries(release.index.pictures).map(([key, lines]) => {
 			const form = (l: { variant?: number }) => l.variant ?? 1;
 			const covered = new Set((models[key] ?? []).map(form));
+			const beside = (l: ShownPicture, fits: (width: number) => boolean) => lines.some((o) => form(o) === form(l) && fits(o.width));
 			const isGone = (l: ShownPicture) =>
-				l.width >= LARGE && covered.has(form(l)) && lines.some((o) => form(o) === form(l) && o.width >= ENOUGH && o.width < LARGE);
+				(l.width < SHARP && beside(l, (w) => w === SHARP)) || (l.width >= LARGE && covered.has(form(l)) && beside(l, (w) => w >= ENOUGH && w < LARGE));
 			gone.push(...lines.filter(isGone));
 			return [key, lines.filter((l) => !isGone(l))];
 		})

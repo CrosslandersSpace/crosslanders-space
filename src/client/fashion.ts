@@ -2,8 +2,6 @@ import type { NameIndex } from '../lib/contracts/names.ts';
 import type { PieceIndex } from '../lib/contracts/pieces.ts';
 import { cleanName, newBoard, type Board } from '../lib/boards/model.ts';
 import { dress, dyed, ofBoard, ofLook, putOn, takeOff, toThings, wornOf, type Worn, rankOf } from '../lib/boards/outfit.ts';
-import { fashionMessagesOf } from '../lib/messages-fashion.ts';
-import { messagesOf } from '../lib/messages-records.ts';
 import { readLook, START_PERSON, writeLook, type Look, type Wardrobe } from '../lib/models/scene.ts';
 import { keyOf, type RecordRef } from '../lib/records/model.ts';
 import { thingsOf, type Thing, type Things } from '../lib/records/overview.ts';
@@ -12,6 +10,7 @@ import { byName } from './choices.ts';
 import { loadNames } from './names.ts';
 import { element, find, nameIn, say, shownIn } from './page.ts';
 import { loadPieces } from './pieces.ts';
+import { said } from './said.ts';
 import { roomForMark } from './test-mark.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
 import { tell } from './told.ts';
@@ -41,8 +40,8 @@ function paint(picture: HTMLImageElement) {
 
 /** The place for outfits. `shared` null: this browser keeps nothing. What is worn stands in the address, behind the #, which no browser sends. */
 export function connectFashion(place: HTMLElement, shared: Boards | null) {
-	const f = fashionMessagesOf(document);
-	const r = messagesOf(document);
+	const f = said().fashion;
+	const r = said().records;
 	const ways = JSON.parse(place.dataset.ways!) as Record<string, string>;
 	const status = find(place, 'status');
 	const tray = find(place, 'tray');

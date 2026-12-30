@@ -45,7 +45,7 @@ describe('read model', () => {
 
 	it('shows recipes, shops and the progression of a character', async () => {
 		expect(await page('G07')).toMatchObject({ kind: 'records', records: [{ type: 'recipe' }] });
-		expect(await page('G06')).toMatchObject({ records: [{ type: 'shop' }, { type: 'shop' }] });
+		expect(await page('G06')).toMatchObject({ kind: 'merchants', merchants: [{}, {}] });
 		expect(await page('G05', '3')).toMatchObject({ progressions: [{ type: 'progression', id: '8' }] });
 	});
 
@@ -207,7 +207,7 @@ describe('read model', () => {
 		expect(lists.map((l) => [l.key, l.shops])).toEqual([['2', 2], ['1', 1], ['unresolved', 2], ['not_given', 1]]);
 		for (const l of lists) expect(shopsWith(shops, l.key)).toHaveLength(l.shops);
 		expect(await readPage(view('G06'), null, 'en', 1, '1')).toMatchObject({
-			records: [{ type: 'shop' }],
+			takers: [{}],
 			currencies: [{ key: '1' }, { key: 'not_given' }],
 			selected: { key: '1' }
 		});

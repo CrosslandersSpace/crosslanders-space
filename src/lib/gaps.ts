@@ -1,5 +1,5 @@
 import { messageField, type GuidanceEntity } from './contracts/guidance.ts';
-import { comesFirst } from './hints.ts';
+import { comesFirst, type Hint, type HintPart } from './hints.ts';
 import { ROLE_LIMITS, type WebGuildRole } from './contracts/systems.ts';
 import type { EntityRef, HintArg, TextField, TextRow, WebEntity, WebProgression } from './contracts/web.ts';
 import type { PageContext } from './page-context.ts';
@@ -24,6 +24,24 @@ export const roleArgs = ({ type, id, limits }: WebGuildRole): HintArg[] => [
 	{ state: 'resolved', basis: 'inferred', ref: { type, id } },
 	...ROLE_LIMITS.map((limit): HintArg => (limits ? { state: 'resolved', basis: 'inferred', value: limits[limit], unit: 'unknown' } : { state: 'not_given' }))
 ];
+
+/**
+ * Without the lines that a role card draws itself: its name alone, and a limit at the end of one. A number within a sentence stays.
+ * `limits`: the card has them.
+ */
+export function withoutRoleLines({ complete, parts }: Hint, limits: boolean): Hint {
+	const lines: HintPart[][] = [[]];
+	for (const part of parts) {
+		if (!('text' in part) || part.inferred) lines.at(-1)!.push(part);
+		else for (const [i, text] of part.text.split('\n').entries()) {
+			if (i > 0) lines.push([]);
+			if (text !== '') lines.at(-1)!.push({ ...part, text });
+		}
+	}
+	const said = (line: HintPart[]) => line.map((p) => ('text' in p ? (p.inferred ? '#' : p.text) : '?')).join('').trim();
+	const left = lines.filter((line) => said(line) !== '#' && !(limits && /^[^#?]*#$/.test(said(line))));
+	return { complete, parts: left.flatMap((line, i): HintPart[] => (i === 0 ? line : [{ text: '\n', fallback: null, inferred: false }, ...line])) };
+}
 
 /** What tells about a thing: its description, of a person the biography. null: neither can be shown, or its page is of another kind. */
 export function aboutField(entity: Pick<WebEntity, 'type' | 'id'>, page: PageContext) {

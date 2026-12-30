@@ -6,6 +6,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { Filter } from '../server/read-model/narrow.ts';
 	import type { Goods } from '../server/read-model/source.ts';
+	import Aside from './Aside.svelte';
 	import Digits from './Digits.svelte';
 	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
@@ -38,7 +39,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath, or the path of a view -->
 <!-- The choices lead to what was found: the form says that, but only if something narrows the list. -->
-<p class="note" id={filter.active || filter.ignored ? undefined : 'found'}>{words.note}</p>
+<span id={filter.active || filter.ignored ? undefined : 'found'}></span><Aside words={words.note} />
 <nav aria-label={words.choose}>
 	<ul class="links">
 		<li><a href={hrefOf(null)} aria-current={deal === null ? 'true' : undefined}>{words.every}</a></li>
@@ -48,9 +49,9 @@
 	</ul>
 </nav>
 {#if deal}<p>{words.means[deal]}</p>{/if}
-{#if deal === 'buy' && goods.some((g) => g.buy.rows.some((o) => o.via.state === 'not_given' || o.quantity.state !== 'given'))}<p class="note">{words.buyOpen}</p>{/if}
-{#if deal === 'buy' && goods.some((g) => g.buy.rows.some((o) => o.gives))}<p class="note">{m.item.forRecipeOpen}</p>{/if}
-{#if deal === 'sell'}<p class="note">{[m.filter.salesNote, ...(goods.some((g) => g.sell.length > 1) ? [m.filter.salesOptions] : [])].join(m.systems.space)}</p>{/if}
+{#if deal === 'buy' && goods.some((g) => g.buy.rows.some((o) => o.via.state === 'not_given' || o.quantity.state !== 'given'))}<Aside words={words.buyOpen} />{/if}
+{#if deal === 'buy' && goods.some((g) => g.buy.rows.some((o) => o.gives))}<Aside words={m.item.forRecipeOpen} />{/if}
+{#if deal === 'sell'}<Aside words={[m.filter.salesNote, ...(goods.some((g) => g.sell.length > 1) ? [m.filter.salesOptions] : [])].join(m.systems.space)} />{/if}
 <ul>
 	{#each goods as g, i (g.id)}
 		<li>

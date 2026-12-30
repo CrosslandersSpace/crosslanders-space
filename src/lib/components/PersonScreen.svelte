@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { said } from '../languages/plaza.ts';
 	import type { Snippet } from 'svelte';
 	import finder from '../../client/people.ts?worker&url';
 	import screen from '../../client/screen.ts?worker&url';
@@ -63,7 +64,7 @@
 	const p = $derived(m.person);
 	const view = viewById('G05');
 	const portrait = $derived(portraits[entity.id] ?? null);
-	const back = $derived(from ? { href: backHref(from, page.locale), words: m.filter.back(from.view?.title[page.locale === 'ja' ? 'ja' : 'en'] ?? m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
+	const back = $derived(from ? { href: backHref(from, page.locale), words: m.filter.back(from.view ? said(from.view.title, page.locale) : m.search.site) } : { href: `/${page.locale}/${view.path}`, words: m.screen.toList });
 	const named = $derived([...people].sort(byPortrait(portraits, peoplePage)));
 	const shop = $derived(entity.shops.length > 0);
 	/** Longer than three heights of the window: then one looks for a name. */
@@ -143,7 +144,7 @@
 		<AboutPage {page} />
 	</GamePane>
 	<GamePane name="list" key="people" label={p.choose}>
-		<div class="head"><PlaceIcon id="world" /><p>{view.title[page.locale === 'ja' ? 'ja' : 'en']}</p></div>
+		<div class="head"><PlaceIcon id="world" /><p>{said(view.title, page.locale)}</p></div>
 		{#if many}
 			<form role="search" action="/{page.locale}/search" method="get" data-people>
 				<input type="hidden" name="type" value="character" />

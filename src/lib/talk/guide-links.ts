@@ -1,4 +1,6 @@
 import { viewById, type ViewId } from '../contracts/views.ts';
+import type { Locale } from '../contracts/locales.ts';
+import { said } from '../languages/plaza.ts';
 import type { Messages } from '../messages.ts';
 import { ALL_QUESTS, questQuery } from '../quest-address.ts';
 import type { Section } from '../server/read-model/systems.ts';
@@ -14,12 +16,12 @@ const PAGES: Record<string, Page[]> = {
 	fashion: [{ view: 'I04V', query: '?for=outfit', words: (m) => m.fashion.enter }, { view: 'I01V', query: '?type=clothes', words: (m) => m.item.kinds.clothes }, { view: 'I01V', query: '?type=dye', words: (m) => m.item.kinds.dye }],
 	money: [{ view: 'G06', section: 'currencies' }, { view: 'G06', section: 'sales' }, { view: 'G06' }],
 	wilds: [{ view: 'G11', section: 'landmarks' }, { view: 'G10', section: 'tournaments' }, { view: 'G13', section: 'controls' }],
-	together: [{ view: 'G12', section: 'chat_expressions' }, { view: 'G12', section: 'emotes' }, { view: 'G10', section: 'bounties' }],
+	together: [{ view: 'G12', section: 'emotes' }, { view: 'G10', section: 'bounties' }],
 	renewal: [{ view: 'G04' }],
 	stuck: [{ view: 'C01' }, { view: 'G02' }]
 };
-export const linksOf = (ask: string, locale: string, language: 'ja' | 'en', m: Messages): Choice[] =>
+export const linksOf = (ask: string, locale: string, language: Locale, m: Messages): Choice[] =>
 	(PAGES[ask] ?? []).map(({ view, section, query, words }) => ({
 		href: `/${locale}/${viewById(view).path}${query ?? (section ? `?list=${section}` : '')}`,
-		words: words?.(m) ?? (section ? m.systems.sections[section] : viewById(view).title[language])
+		words: words?.(m) ?? (section ? m.systems.sections[section] : said(viewById(view).title, language))
 	}));

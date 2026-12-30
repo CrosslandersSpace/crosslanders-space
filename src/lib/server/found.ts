@@ -1,6 +1,7 @@
 import type { FoundIndex, FoundItem, FoundWord } from '../contracts/found.ts';
 import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
 import type { Word } from '../hints.ts';
+import { unmarked } from '../languages/mark.ts';
 import { messagesFor } from '../messages.ts';
 import { pageContext } from '../page-context.ts';
 import { categoryWords, sameNameWords } from '../same-name.ts';
@@ -29,14 +30,14 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 	for (const { id, text, fallback } of names) texts.texts.push({ ref: { type: 'item', id }, part: null, field: 'name', text, fallback });
 	const { messages: m } = messagesFor(locale);
 	const page = pageContext(locale, m, texts);
-	const wordOf = ({ text, fallback, ours }: Word): FoundWord => ({ text, ...(ours ? { language: null } : fallback && { language: fallback }) });
+	const wordOf = ({ text, fallback, ours }: Word): FoundWord => ({ text: unmarked(text), ...(ours ? { language: null } : fallback && { language: fallback }) });
 
 	const categories: FoundWord[] = [];
 	const places = new Map<string, number>();
 	const placeOf = (word: ReturnType<typeof page.labelOf>) => {
 		const key = JSON.stringify(word);
 		if (!places.has(key)) {
-			places.set(key, categories.push('text' in word ? wordOf(word) : { text: m.gap[word.gap], language: null }) - 1);
+			places.set(key, categories.push('text' in word ? wordOf(word) : { text: unmarked(m.gap[word.gap]), language: null }) - 1);
 		}
 		return places.get(key)!;
 	};
@@ -50,8 +51,8 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 			...(picture && { picture: picture.path }),
 			// Its picture says what it is; two of one name are told apart by their words too.
 			categories: twin ? categoryWords(page, labels).map(placeOf) : [],
-			...(match && { match: { words: m.search.foundAs(LOCALE_NAMES[match.locale]), text: match.text, language: match.locale } }),
-			...(twin && { same: sameNameWords(m, methods) })
+			...(match && { match: { words: unmarked(m.search.foundAs(LOCALE_NAMES[match.locale])), text: match.text, language: match.locale } }),
+			...(twin && { same: unmarked(sameNameWords(m, methods)) })
 		};
 	});
 	return { language: locale, categories, items };
