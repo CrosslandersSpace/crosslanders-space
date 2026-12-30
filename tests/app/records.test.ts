@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compare, conflictKey, MAX_BYTES, merged, readBackup, writeBackup } from '../../src/lib/records/backup.ts';
-import { changed, type OwnRecord } from '../../src/lib/records/model.ts';
+import { changed, givenIn, type OwnRecord } from '../../src/lib/records/model.ts';
 import { answersOf, chosenOf, openOf, shareOf, thingsOf, thingsWith, type Choice } from '../../src/lib/records/overview.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
@@ -185,6 +185,7 @@ describe('a backup', () => {
 		['damaged', record({ owned: null })],
 		['damaged', record({ owned: undefined })],
 		['damaged', record({ favorite: false })],
+		['damaged', record({ given3: false })],
 		['damaged', record({ changed: '2030-01-07' })],
 		['damaged', record({ name: 'x' })],
 		['too_large', ' '.repeat(MAX_BYTES) + file({})]
@@ -194,6 +195,12 @@ describe('a backup', () => {
 		const read = readBackup(writeBackup(old, FRIDAY));
 		expect(read).toEqual({ records: old, written: FRIDAY });
 		expect(merged([item('3', { owned: true })], old, new Map())).toEqual([item('3', { owned: true, learned: true, unlocked: false })]);
+	});
+	it('keeps which grades the library was given', () => {
+		const given = [item('3', { given0: true, givenLunker: true })];
+		expect(readBackup(writeBackup(given, FRIDAY))).toEqual({ records: given, written: FRIDAY });
+		expect(merged([item('3', { given1: true })], given, new Map())).toEqual([item('3', { given0: true, given1: true, givenLunker: true })]);
+		expect(givenIn(given[0])).toBe(2);
 	});
 	it('of an older version is read, step by step', () => {
 		const older = JSON.stringify({ format: 'crosslanders-space-records', version: 1, saved: FRIDAY, have: ['1'] });

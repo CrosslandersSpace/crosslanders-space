@@ -1,4 +1,4 @@
-import { FIELDS, inOrder, isEmpty, isRecordType, keyOf, notesOf, type Field, type Notes, type OwnRecord, type RecordRef } from './model.ts';
+import { FIELDS, inOrder, isEmpty, isOnlyYes, isRecordType, keyOf, notesOf, type Field, type Notes, type OwnRecord, type RecordRef, type Said } from './model.ts';
 
 /*
  * The file that a reader keeps. It has the format, typed IDs and what the reader noted, and nothing else:
@@ -45,7 +45,7 @@ function readRecord(value: unknown): OwnRecord | null {
 	if (!isRecordType(type) || typeof id !== 'string' || !ID.test(id) || !isTime(changed)) return null;
 	// Any known question: one that this type no longer has may have been answered before.
 	if (!hasOnly(value, ['type', 'id', 'changed', ...FIELDS])) return null;
-	const right = FIELDS.every((f) => value[f] === undefined || value[f] === true || (f !== 'favorite' && value[f] === false));
+	const right = FIELDS.every((f) => value[f] === undefined || value[f] === true || (!isOnlyYes(f) && value[f] === false));
 	const notes = notesOf(value as Notes);
 	return right && !isEmpty(notes) ? { type, id, ...notes, changed } : null;
 }
@@ -79,7 +79,7 @@ export function readBackup(text: string, { version: current = VERSION, steps = S
 }
 
 /** The same question about the same thing, with two answers. */
-export type Conflict = { ref: RecordRef; field: Field; here: boolean; file: boolean; hereChanged: string; fileChanged: string };
+export type Conflict = { ref: RecordRef; field: Said; here: boolean; file: boolean; hereChanged: string; fileChanged: string };
 export type Comparison = {
 	/** Of the file, about which nothing is noted here. */
 	added: { ref: RecordRef; field: Field; value: boolean }[];
@@ -103,7 +103,7 @@ export function compare(here: OwnRecord[], file: OwnRecord[]): Comparison {
 			const before = own?.[field];
 			if (before === undefined) result.added.push({ ref, field, value });
 			else if (before === value) result.same++;
-			else result.conflicts.push({ ref, field, here: before, file: value, hereChanged: own!.changed, fileChanged: theirs.changed });
+			else result.conflicts.push({ ref, field: field as Said, here: before, file: value, hereChanged: own!.changed, fileChanged: theirs.changed });
 		}
 	}
 	const answers = here.reduce((sum, r) => sum + Object.keys(notesOf(r)).length, 0);
@@ -127,7 +127,7 @@ export function merged(here: OwnRecord[], file: OwnRecord[], choices: ReadonlyMa
 		let differs = false;
 		for (const field of FIELDS) {
 			if (theirs[field] === undefined || theirs[field] === own[field]) continue;
-			if (own[field] !== undefined && choices.get(conflictKey({ ref: own, field })) === 'here') continue;
+			if (own[field] !== undefined && choices.get(conflictKey({ ref: own, field: field as Said })) === 'here') continue;
 			Object.assign(notes, { [field]: theirs[field] });
 			differs = true;
 		}

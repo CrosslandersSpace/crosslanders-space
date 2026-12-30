@@ -1,6 +1,6 @@
 import type { BookClass, BookSource, TilePicture } from '../contracts/book.ts';
 import type { Locale } from '../contracts/locales.ts';
-import type { Acquisition, LabelRef, LabelRow, Slot, TextRow, WebEntity, WebItem } from '../contracts/web.ts';
+import type { Acquisition, LabelRef, LabelRow, Slot, Target, TextRow, WebCollection, WebEntity, WebItem } from '../contracts/web.ts';
 import { isStandIn } from '../item-facts.ts';
 
 /** `any`: something of a sort, of which the thing is one. */
@@ -22,7 +22,13 @@ export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	recipe?: string;
 	other?: (typeof OTHER_WAYS)[number][];
 	emote?: true;
+	/** The library takes it once for each of these. */
+	grades?: number[];
 };
+/** A place in the library of the game: a thing, and its grade if the library asks for one. */
+export type LibrarySlot = [item: string, grade?: number];
+export type LibrarySet = { id: string; slots: LibrarySlot[]; /** Without an amount none is given. */ gets?: { id: string; amount?: number }[] };
+export type LibraryShelf = { id: string; groups: { id: string; sets: LibrarySet[] }[] };
 export type BookFile = {
 	rows: BookRow[];
 	faces: BookSource['faces'];
@@ -32,10 +38,12 @@ export type BookFile = {
 	sizes: Record<string, number>;
 	/** The labels of how rare things are, the most common first. */
 	grades: number[];
+	/** Only if the classes say what the places ask for. */
+	library?: LibraryShelf[];
 };
 export type Word = [text: string, lang?: Locale];
 /** All that the book says in the words of the game. */
-export type BookNames = { items: Record<string, Word>; labels: Record<string, Word> };
+export type BookNames = { items: Record<string, Word>; labels: Record<string, Word>; /** Of the library. */ places?: Record<string, Word> };
 
 const costOf = (slot: Slot): BookCost | null => {
 	if (slot.quantity.state !== 'given') return null;
@@ -57,6 +65,32 @@ function priceOf(offers: Acquisition[]): BookPrice | undefined {
 const numberOf = (label: LabelRef | undefined) => (label && 'label' in label ? label.label : undefined);
 const OTHER = { quest_reward: 'quest', reward_table: 'reward', recipe_bundle: 'reward', level_reward: 'level', level_unlock: 'level' } as const;
 
+/** The library as the game has it. A set that does not fit the grades of the classes is an error of who made them. */
+function libraryOf(entities: WebEntity[], { shelves, grades }: NonNullable<BookSource['library']>, there: ReadonlySet<string>): LibraryShelf[] {
+	const all = new Map(entities.flatMap((e) => (e.type === 'collection' ? [[e.id, e] as const] : [])));
+	const membersOf = (c: WebCollection) => (c.members ?? []).flatMap((m) => (m.state === 'resolved' ? (all.get(m.ref.id) ?? []) : []));
+	const idOf = (t: Target) => (t.state === 'resolved' ? t.ref.id : null);
+	const setOf = (c: WebCollection): LibrarySet[] => {
+		const asked = grades[c.id];
+		if (!asked || asked.length !== c.items?.length) throw new Error(`The library set ${c.id} has other places than its grades.`);
+		const slots = c.items.flatMap((t, i): LibrarySlot[] => {
+			const id = idOf(t);
+			return id === null || !there.has(id) ? [] : [asked[i] == null ? [id] : [id, asked[i]]];
+		});
+		const gets = (c.rewards ?? []).flatMap(({ target, quantity }) => {
+			const id = idOf(target);
+			return id === null ? [] : [{ id, ...(quantity.state === 'given' && { amount: quantity.value }) }];
+		});
+		return slots.length > 0 ? [{ id: c.id, slots, ...(gets.length > 0 && { gets }) }] : [];
+	};
+	return shelves.flatMap((id) => {
+		const shelf = all.get(id);
+		const groups = shelf ? membersOf(shelf).flatMap((g) => { const sets = membersOf(g).flatMap(setOf); return sets.length > 0 ? [{ id: g.id, sets }] : []; }) : [];
+		return groups.length > 0 ? [{ id, groups }] : [];
+	});
+}
+export const slotsOf = (library: LibraryShelf[] | undefined): LibrarySlot[] => (library ?? []).flatMap((s) => s.groups.flatMap((g) => g.sets.flatMap((set) => set.slots)));
+
 export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 	const items = new Map(entities.flatMap((e) => (e.type === 'item' ? [[e.id, e] as const] : [])));
 	const makes = new Map<string, string>();
@@ -70,6 +104,9 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 	const grades = new Map<number, number>();
 	const there = source.items.filter((c) => items.has(c.id));
 	const first = new Map<string, string>();
+	const library = source.library && libraryOf(entities, source.library, new Set(there.map((c) => c.id)));
+	const asked = new Map<string, number[]>();
+	for (const [id, grade] of slotsOf(library)) if (grade !== undefined) asked.set(id, [...(asked.get(id) ?? []), grade].sort((a, b) => a - b));
 	const rows = there
 		.map((c, at) => ({ c, at }))
 		.sort((a, b) => (a.c.rank ?? 0) - (b.c.rank ?? 0) || a.at - b.at)
@@ -93,8 +130,8 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 				...c,
 				...(of !== undefined && { of: first.get(of)! }),
 				...(set !== undefined && { set }),
-				...(grade !== undefined && { grade }),
-				...(all.rarity !== undefined && { stars: all.rarity - 1 }),
+				// What comes in every grade has none of its own.
+				...(asked.has(c.id) ? { grades: asked.get(c.id)! } : { ...(grade !== undefined && { grade }), ...(all.rarity !== undefined && { stars: all.rarity - 1 }) }),
 				...(buy && { buy }),
 				...(craft && { craft }),
 				...(learn && { learn }),
@@ -104,19 +141,22 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 			};
 		});
 	const faces = Object.fromEntries(Object.entries(source.faces).filter(([, id]) => items.has(id)));
-	return { rows, faces, tiles: source.tiles, styles: styles!, sizes: sizes!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label) };
+	return { rows, faces, tiles: source.tiles, styles: styles!, sizes: sizes!, grades: [...grades].sort(([, a], [, b]) => a - b).map(([label]) => label), ...(library && library.length > 0 && { library }) };
 }
 /** Every thing that the book shows: those of the lists, and what they are paid with. */
-export const thingsIn = ({ rows }: Pick<BookFile, 'rows'>): Set<string> => new Set(rows.flatMap((r) => [r.id, ...[r.buy, r.craft, r.learn].flatMap((p) => (p?.costs ?? []).map((c) => c.id))]));
+export const thingsIn = ({ rows, library }: Pick<BookFile, 'rows' | 'library'>): Set<string> =>
+	new Set([...rows.flatMap((r) => [r.id, ...[r.buy, r.craft, r.learn].flatMap((p) => (p?.costs ?? []).map((c) => c.id))]), ...(library ?? []).flatMap((s) => s.groups.flatMap((g) => g.sets.flatMap((set) => (set.gets ?? []).map((r) => r.id))))]);
 
 /** `first`: of each thing the row in the first language that has one, for a reader of this language. */
 export function namesOf(book: BookFile, locale: Locale, first: { texts: TextRow[]; labels: LabelRow[] }): BookNames {
 	const wanted = thingsIn(book);
 	const labels = new Set<number>([...Object.values(book.styles), ...Object.values(book.sizes), ...book.rows.flatMap((r) => [r.set, r.grade].filter((l) => l !== undefined))]);
+	const places = new Set((book.library ?? []).flatMap((s) => [s.id, ...s.groups.flatMap((g) => [g.id, ...g.sets.map((set) => set.id)])]));
 	const word = (text: string, lang: Locale): Word => (lang === locale ? [text] : [text, lang]);
 	return {
 		items: Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === 'item' && t.field === 'name' && t.part === null && wanted.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : []))),
-		labels: Object.fromEntries(first.labels.flatMap((l) => (labels.has(l.label) ? [[l.label, word(l.text, l.locale)]] : [])))
+		labels: Object.fromEntries(first.labels.flatMap((l) => (labels.has(l.label) ? [[l.label, word(l.text, l.locale)]] : []))),
+		...(places.size > 0 && { places: Object.fromEntries(first.texts.flatMap((t) => (t.ref.type === 'collection' && t.field === 'name' && t.part === null && places.has(t.ref.id) ? [[t.ref.id, word(t.text, t.locale)]] : []))) })
 	};
 }
 export type { TilePicture };

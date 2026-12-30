@@ -3,7 +3,7 @@ import { said } from './said.ts';
 import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
 import type { RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
-import { FIELDS, keyOf, type Field, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
+import { GIVEN, givenIn, keyOf, SAID, type Field, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Said, type Step } from '../lib/records/model.ts';
 import { shareOf, type Answers, type Things } from '../lib/records/overview.ts';
 
 /** What the parts of a page share. */
@@ -43,20 +43,21 @@ export function say(place: HTMLElement, words: string) {
 }
 export const problemOf = (error: unknown): RecordProblem => (error instanceof RecordError ? error.problem : 'failed');
 
+/** How many grades of it the library has: a star and numbers, the same in every language. */
+const givenWords = (notes: Notes | undefined): string[] => (givenIn(notes) > 0 ? [`★ ${givenIn(notes)} / ${GIVEN.length}`] : []);
 /** What is noted, in one line. */
 export const wordsOf = (m: RecordMessages, notes: Notes | undefined): string =>
-	FIELDS
-		.flatMap((f) => (notes?.[f] === undefined ? [] : [notes[f] ? m.yes[f] : m.no[f]]))
+	[...SAID.flatMap((f) => (notes?.[f] === undefined ? [] : [notes[f] ? m.yes[f] : m.no[f]])), ...givenWords(notes)]
 		.join(' · ');
 
-const SIGNS: Partial<Record<Field, string>> = {
+const SIGNS: Partial<Record<Said, string>> = {
 	obtained: 'M9.500 18.500 3.500 12.500l2.200-2.200 3.800 3.800 8.800-8.800 2.200 2.200z',
 	owned: 'M8 8a4 4 0 0 1 8 0h3l1 12H4L5 8zm2 0h4a2 2 0 0 0-4 0z',
 	favorite: 'M12 20.500 4.200 12.700a5 5 0 0 1 7.800-6.200 5 5 0 0 1 7.800 6.200z'
 };
 /** The same as small signs on a picture. The words are there for who does not see them, and with the mouse. `but`: is said beside them. */
 export function signsOf(m: RecordMessages, notes: Notes | undefined, but?: Field): (HTMLElement | string)[] {
-	return FIELDS.flatMap((f) => {
+	const said = SAID.flatMap((f): (HTMLElement | string)[] => {
 		if (notes?.[f] === undefined || (f === but && notes[f])) return [];
 		const words = notes[f] ? m.yes[f] : m.no[f];
 		const path = SIGNS[f];
@@ -71,6 +72,7 @@ export function signsOf(m: RecordMessages, notes: Notes | undefined, but?: Field
 		sign.dataset.noted = notes[f] ? 'yes' : 'no';
 		return [sign, ' '];
 	});
+	return [...said, ...givenWords(notes).map((words) => element('span', {}, words))];
 }
 
 /** `things`: null if the names could not be loaded, so that nobody can say what is gone. */

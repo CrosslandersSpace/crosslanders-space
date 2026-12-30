@@ -13,17 +13,18 @@
 	const kind = $derived(data.list.kind);
 	const isDecor = $derived(kind === 'decor');
 	const sorted = $derived(isSorted(kind));
+	const inLibrary = $derived(data.list.library !== undefined);
 	const title = $derived(kind === 'all' ? words.found : words.kinds[kind]);
 	/** Always there above the list. On a phone they stand behind the button. */
 	const ABOVE = $derived([['own', kind === 'recipes' ? words.learned : words.owned], ...(sorted ? [['style', words.style]] : []), ...(isDecor ? [['place', words.where]] : [])] as [string, string][]);
-	const MORE = $derived([['recipe', words.recipe], ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ['set', words.set], ['material', words.material]] as [string, string][]);
+	const MORE = $derived(inLibrary ? [['grade', words.grade]] as [string, string][] : [['recipe', words.recipe], ['way', words.way], ...(isDecor ? [['does', words.does], ['size', words.size]] : []), ['grade', words.grade], ['set', words.set], ['material', words.material]] as [string, string][]);
 </script>
 
 <svelte:head>
 	<title>{title} - {words.title}</title>
 	<script type="module" src={starter}></script>
 </svelte:head>
-<div class={['book', kind, { plain: !sorted }]} {lang} data-book>
+<div class={['book', kind, { plain: !sorted, library: inLibrary }]} {lang} data-book>
 	<div class="top">
 		<BookHead locale={data.locale} {lang} {words} {title} {kind} back={resolve('/[locale]/book', { locale: data.locale })} release={data.release} outage={data.outage}>
 			{#snippet count()}<span class="count" data-part="count" data-collected={COLLECTED.includes(kind as BookKind) ? '' : undefined}></span>{/snippet}
@@ -32,7 +33,7 @@
 					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path d="m15 15 6 6" /></svg>
 					<input type="search" name="q" data-part="search" placeholder={words.search} aria-label={words.search} autocomplete="off" enterkeyhint="search" />
 				</form>
-				<button type="button" class={['dark', { phone: !sorted }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>
+				<button type="button" class={['dark', { phone: !sorted && !inLibrary }]} data-part="filter" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{words.filter}<b data-part="badge" hidden></b></button>
 				{#if sorted}
 					<div class="views" role="group" aria-label={words.view} data-filter="view"></div>
 					<button type="button" class="make" data-part="make" data-make aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h4v5H8zM15 8h1M15 12h1M8 16h8" /></svg>{isDecor ? words.making : words.fitting}</button>
@@ -42,6 +43,7 @@
 		<div class="bar" data-part="bar">
 			<div class="group" role="group" aria-label={kind === 'recipes' ? words.learned : words.owned} data-filter="own"></div>
 			{#if sorted}<div class="group wide" role="group" aria-label={words.style} data-filter="style"></div>{/if}
+			<div class="group wide" role="group" aria-label={words.season} data-part="seasons" hidden></div>
 			{#if isDecor}<div class="group" role="group" aria-label={words.where} data-filter="place"></div>{/if}
 		</div>
 	</div>
@@ -65,7 +67,7 @@
 				{#each ABOVE as [filter, name] (filter)}
 					<div class="phone"><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>
 				{/each}
-				{#if sorted}
+				{#if sorted || inLibrary}
 					{#each MORE as [filter, name] (filter)}<div><h3>{name}</h3><div class="options" role="group" aria-label={name} data-filter={filter}></div></div>{/each}
 				{/if}
 			</div>
@@ -600,6 +602,169 @@
 			font-style: normal;
 			color: var(--on-dark);
 			background: var(--ink);
+		}
+		/* As in the library of the game: the sets of a season, and in a set a place for each grade. */
+		.seasons {
+			display: none;
+		}
+		[data-part='seasons'] button {
+			gap: 0.4rem;
+		}
+		[data-part='seasons'] small,
+		nav small {
+			color: inherit;
+			font-size: 0.78rem;
+			font-variant-numeric: tabular-nums;
+		}
+		&.library nav button > span {
+			display: grid;
+			min-width: 0;
+		}
+		.sets {
+			display: grid;
+			/* Two, and one while the details stand beside them on a small screen: the stars would meet the circles. */
+			grid-template-columns: repeat(auto-fill, minmax(max(32rem, 34%), 1fr));
+			gap: 0.7rem;
+			margin-bottom: 1.4rem;
+		}
+		.set {
+			padding: 0.5rem 0.6rem 0.6rem;
+			border-radius: 1.1rem;
+			background: var(--card);
+		}
+		.set.full {
+			box-shadow: inset 0 0 0 3px var(--own);
+		}
+		.set header {
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+			margin: 0 0.2rem 0.4rem;
+		}
+		.set header small {
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+		}
+		.gets {
+			display: flex;
+			gap: 0.4rem;
+			font-size: 0.86rem;
+		}
+		.gets > span {
+			display: flex;
+			align-items: center;
+		}
+		.gets img {
+			width: 1.7rem;
+			height: 1.7rem;
+		}
+		.whole {
+			flex: none;
+			height: 2.75rem;
+			margin: -0.3rem -0.2rem -0.3rem auto;
+			padding: 0 0.9rem;
+			border: 0.45rem solid transparent;
+			border-width: 0.45rem 0;
+			border-radius: 1.4rem;
+			font: inherit;
+			font-size: 0.85rem;
+			color: inherit;
+			background: var(--paper) padding-box;
+			cursor: pointer;
+		}
+		.whole:hover {
+			background-color: var(--mine);
+		}
+		.whole[aria-pressed='true'] {
+			color: var(--on-dark);
+			background-color: var(--own);
+		}
+		.places {
+			display: grid;
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+			gap: 0.35rem;
+			margin: 0;
+			padding: 0;
+			list-style: none;
+		}
+		.place {
+			position: relative;
+			border-radius: 0.8rem;
+			background: var(--paper);
+		}
+		.place .open {
+			flex-direction: column;
+			align-items: center;
+			width: 100%;
+			height: 100%;
+			padding: 1rem 0.15rem 0.3rem;
+		}
+		.place img,
+		.place .blank {
+			width: 88%;
+			height: 4.6rem;
+		}
+		.place:not(.have) img {
+			opacity: 0.75;
+		}
+		.place .open b {
+			margin-top: auto;
+			font-size: 0.75rem;
+			line-height: 1.2;
+		}
+		.place .mark {
+			position: absolute;
+			top: -0.2rem;
+			left: -0.2rem;
+		}
+		.place .stars {
+			position: absolute;
+			top: 0.4rem;
+			right: 0.35rem;
+			font-size: 0.66rem;
+			line-height: 1;
+			letter-spacing: -0.08em;
+			pointer-events: none;
+		}
+		.who {
+			padding: 0 0.2rem;
+			font-size: 0.86rem;
+			line-height: 1.2;
+			text-align: center;
+			word-break: auto-phrase;
+			text-wrap: balance;
+		}
+		.grades {
+			grid-column: 1 / -1;
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			width: 100%;
+		}
+		.grades button {
+			display: grid;
+			justify-items: center;
+			align-content: center;
+			width: 100%;
+			min-height: 3.4rem;
+			padding: 0.2rem;
+			border: 0;
+			border-radius: 0.8rem;
+			font: inherit;
+			color: inherit;
+			background: var(--card);
+			cursor: pointer;
+		}
+		.grades img {
+			width: 2.6rem;
+			height: 2.3rem;
+		}
+		.grades .stars {
+			font-size: 0.68rem;
+			letter-spacing: -0.08em;
+			white-space: nowrap;
+		}
+		.grades button[aria-pressed='true'] {
+			background: var(--mine);
+			box-shadow: inset 0 0 0 3px var(--own);
 		}
 		.stars {
 			font-style: normal;
@@ -1670,6 +1835,70 @@
 			.piece > .count ~ .stars {
 				top: 1.9rem;
 				left: 0.7rem;
+			}
+			.seasons {
+				position: sticky;
+				z-index: 3;
+				top: -0.6rem;
+				display: flex;
+				gap: 0.3rem;
+				overflow: auto hidden;
+				margin: -0.6rem -0.65rem 0.5rem;
+				padding: 0.5rem 0.65rem;
+				background: var(--paper);
+				scrollbar-width: none;
+			}
+			.seasons button {
+				flex: none;
+				height: 2.75rem;
+				padding: 0 0.8rem;
+				border: 0;
+				border-radius: 1.4rem;
+				font: inherit;
+				font-size: 0.9rem;
+				color: inherit;
+				background: var(--card);
+			}
+			.seasons small {
+				color: inherit;
+				margin-left: 0.3rem;
+				font-size: 0.75rem;
+			}
+			.seasons button[aria-pressed='true'] {
+				color: var(--on-dark);
+				background: var(--ink);
+			}
+			&.library nav button > span {
+				display: flex;
+				gap: 0.4rem;
+				align-items: baseline;
+			}
+			.sets {
+				grid-template-columns: minmax(0, 1fr);
+			}
+			.places {
+				gap: 0.25rem;
+			}
+			.places.each {
+				grid-template-columns: repeat(3, minmax(0, 1fr));
+			}
+			.place img,
+			.place .blank {
+				height: 3.4rem;
+			}
+			.places:not(.each) .stars {
+				top: auto;
+				right: 0;
+				bottom: 0.15rem;
+				left: 0;
+				font-size: 0.6rem;
+				text-align: center;
+			}
+			.places:not(.each) .place .open {
+				padding-bottom: 0.9rem;
+			}
+			.grades {
+				grid-template-columns: repeat(4, minmax(0, 1fr));
 			}
 			.hues {
 				gap: 0.1rem;

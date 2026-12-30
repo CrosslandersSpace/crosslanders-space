@@ -7,6 +7,9 @@ export function openLook(place: HTMLElement, closed: () => void) {
 	const facts = place.querySelector<HTMLElement>('[data-part="facts"]')!;
 	let asked: AbortController | null = null;
 	let shown: string | null = null;
+	/** Which of its looks is wanted. */
+	let wanted: number | undefined;
+	const choose = () => wanted !== undefined && stage.querySelectorAll<HTMLInputElement>('[data-looks] input')[wanted]?.click();
 	const leave = () => {
 		asked?.abort();
 		document.dispatchEvent(new CustomEvent('screen-out', { detail: [stage] }));
@@ -22,11 +25,12 @@ export function openLook(place: HTMLElement, closed: () => void) {
 	document.addEventListener('keydown', (event) => event.key === 'Escape' && !place.hidden && !document.querySelector('dialog[open]') && close());
 	return {
 		close,
-		show(id: string, address: string, small: string | undefined, about: HTMLElement[]) {
+		show(id: string, address: string, small: string | undefined, about: HTMLElement[], look?: number) {
+			wanted = look;
 			facts.replaceChildren(...about);
 			facts.scrollTop = 0;
 			place.hidden = false;
-			if (shown === id) return;
+			if (shown === id) return void choose();
 			shown = id;
 			leave();
 			if (small) stage.append(element('img', { src: small, alt: '', className: 'soon' }));
@@ -39,6 +43,7 @@ export function openLook(place: HTMLElement, closed: () => void) {
 				await bringStyles(page);
 				if (!thing || now.signal.aborted) return;
 				stage.replaceChildren(document.importNode(thing, true));
+				choose();
 				bringScripts(page);
 				document.dispatchEvent(new CustomEvent('screen-in', { detail: [stage] }));
 				// Without its large picture the small one stays.

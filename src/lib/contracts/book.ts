@@ -54,8 +54,12 @@ export type BookClass = {
 };
 /** In percent of the tile. */
 export type TilePicture = { file: string; high: number; left: number; low: number };
+/** The grades of a find in the library of the game: 0 to 5 are drawn with so many stars, and a lunker is above them. */
+export const LUNKER_GRADE = 6;
 export type BookSource = {
 	items: BookClass[];
+	/** Of the library: its kinds in their order, and for each set the grade of each of its places. null: this thing has none. */
+	library?: { shelves: string[]; grades: Record<string, (number | null)[]> };
 	/** A thing that stands for a section or a style. */
 	faces: Partial<Record<BookSection | BookStyle, string>>;
 	tiles: Partial<Record<BookKind, TilePicture[]>>;
@@ -65,7 +69,7 @@ const isOne = <T extends string>(list: readonly T[], value: unknown): value is T
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[1-9]\d{0,17}$/.test(value);
 const all = <T extends string>(list: readonly T[], value: unknown) => value === undefined || (Array.isArray(value) && value.every((v) => isOne(list, v)));
 /** What is wrong in a file, in words for who makes it. */
-export function bookProblems({ items, faces, tiles }: BookSource): string[] {
+export function bookProblems({ items, library, faces, tiles }: BookSource): string[] {
 	const wrong: string[] = [];
 	const kinds = new Map<string, BookKind>();
 	for (const c of items) {
@@ -86,6 +90,10 @@ export function bookProblems({ items, faces, tiles }: BookSource): string[] {
 			(c.of === undefined || isId(c.of));
 		if (!fine) wrong.push(`item ${String(c.id)}`);
 		kinds.set(c.id, c.kind);
+	}
+	if (library) {
+		if (!Array.isArray(library.shelves) || !library.shelves.every(isId)) wrong.push('library');
+		for (const [set, grades] of Object.entries(library.grades)) if (!isId(set) || !grades.every((g) => g === null || (Number.isInteger(g) && g >= 0 && g <= LUNKER_GRADE))) wrong.push(`library set ${set}`);
 	}
 	for (const [name, id] of Object.entries(faces)) if (!(Object.keys(SECTIONS_OF) as SortedKind[]).some((kind) => kinds.get(id) === kind && [...SECTIONS_OF[kind], ...STYLES_OF[kind]].some((one) => one === name))) wrong.push(`face ${name}`);
 	for (const [kind, pictures] of Object.entries(tiles)) if (!isOne(BOOK_KINDS, kind) || !pictures.every((p) => /^[\w-]+\.webp$/.test(p.file) && [p.high, p.left, p.low].every(Number.isFinite))) wrong.push(`tile ${kind}`);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { bookOf, namesOf, thingsIn } from '../../src/lib/book/make.ts';
+import { bookOf, namesOf, thingsIn, type BookRow } from '../../src/lib/book/make.ts';
 import { bookWords } from '../../src/lib/book/words.ts';
 import { BOOK_KINDS, bookProblems, DOES, PARTS, SECTIONS_OF, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
-import type { Acquisition, Slot, WebEntity, WebItem } from '../../src/lib/contracts/web.ts';
+import { markIn, markOf, slotMark } from '../../src/client/book-marks.ts';
+import type { Acquisition, Slot, WebCollection, WebEntity, WebItem } from '../../src/lib/contracts/web.ts';
 import { dataElement } from '../../src/lib/json.ts';
 import { publishedOf } from '../../src/lib/contracts/articles.ts';
 import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
@@ -95,6 +96,41 @@ describe('the words of the book', () => {
 	it('ask for the same values in both languages', () => {
 		const values = (words: object) => Object.entries(words).flatMap(([key, text]) => (typeof text === 'string' ? [[key, [...text.matchAll(/\{\w\}/g)].map(String).sort()]] : []));
 		expect(values(bookWords('en').words)).toEqual(values(bookWords('ja').words));
+	});
+});
+
+describe('the library in the book', () => {
+	const to = (type: 'item' | 'collection', id: string) => ({ state: 'resolved' as const, ref: { type, id } });
+	const collection = (id: string, kind: WebCollection['kind'], more: Partial<WebCollection>): WebCollection => ({ type: 'collection', id, kind, categories: null, groups: null, members: null, items: null, rewards: null, grantCondition: 'not_given', ...more });
+	const entities: WebEntity[] = [
+		...['2', '3', '4'].map((id) => item(id, [])),
+		collection('90', 'category', { members: [to('collection', '91')] }),
+		collection('91', 'group', { members: [to('collection', '92'), { state: 'unresolved' }] }),
+		collection('92', 'set', { items: [to('item', '2'), to('item', '2'), to('item', '3'), { state: 'unresolved' }], rewards: [{ target: to('item', '4'), quantity: { state: 'given', value: 2 } }, { target: { state: 'unresolved' }, quantity: { state: 'not_given' } }] as WebCollection['rewards'] })
+	];
+	const classes: BookClass[] = [{ id: '2', kind: 'finds', rarity: 2 }, { id: '3', kind: 'gifts' }];
+	const library = { shelves: ['90'], grades: { 92: [0, 6, null, null] } };
+	const made = bookOf(entities, source(classes, { library }));
+	it('has its sets with a place for each grade, and says what a set gives', () => {
+		expect(made.library).toEqual([{ id: '90', groups: [{ id: '91', sets: [{ id: '92', slots: [['2', 0], ['2', 6], ['3']], gets: [{ id: '4', amount: 2 }] }] }] }]);
+		expect(made.rows[0]).toMatchObject({ grades: [0, 6] });
+		expect(made.rows[0]).not.toHaveProperty('stars');
+		expect([...thingsIn(made)].sort()).toEqual(['2', '3', '4']);
+	});
+	it('brings the names of its sets', () => {
+		const texts = [{ ref: { type: 'collection' as const, id: '92' }, part: null, field: 'name' as const, locale: 'ja' as const, text: 'Set' }];
+		expect(namesOf(made, 'ja', { texts, labels: [] }).places).toEqual({ 92: ['Set'] });
+	});
+	it('is refused if its grades are not those of the sets', () => {
+		expect(() => bookOf(entities, source(classes, { library: { shelves: ['90'], grades: { 92: [0] } } }))).toThrow('92');
+		expect(bookProblems(source(classes, { library: { shelves: ['x'], grades: { 92: [7] } } }))).toEqual(['library', 'library set 92']);
+	});
+	it('notes each grade for itself, and a gift where the list of gifts notes it', () => {
+		const [find, gift] = made.rows as [BookRow, BookRow];
+		expect(slotMark(['2', 6], find)).toMatchObject({ ref: { id: '2' }, axis: 'givenLunker' });
+		expect(slotMark(['3'], gift)).toEqual(markOf(gift));
+		// The first page has them in a short form.
+		expect([markIn('finds', '2.6'), markIn('finds', '3.g')]).toEqual([slotMark(['2', 6], find), markOf(gift)]);
 	});
 });
 

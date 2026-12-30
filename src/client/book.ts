@@ -1,6 +1,6 @@
-import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
+import type { BookCost, BookPrice, BookRow, LibrarySlot, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
-import { BOOK_KINDS, DOES, isSorted, PARTS, PLACES, SECTIONS_OF, SIZES, STYLES_OF, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
+import { BOOK_KINDS, DOES, isSorted, LUNKER_GRADE, PARTS, PLACES, SECTIONS_OF, SIZES, STYLES_OF, type BookKind, type BookPlace, type BookSection } from '../lib/contracts/book.ts';
 import type { BookData } from '../lib/server/book.ts';
 import type { Locale } from '../lib/contracts/locales.ts';
 import { softBreaks } from '../lib/languages/breaks.ts';
@@ -10,7 +10,8 @@ import { openDyes } from './book-dyes.ts';
 import { openOutfits, type OutfitSide } from './book-outfits.ts';
 import { openDyed } from './dyed-pictures.ts';
 import { pageFrom } from './bring.ts';
-import { markOf, noMarks, openMarks, recipeMark, type Mark, type Marks } from './book-marks.ts';
+import { markOf, noMarks, openMarks, recipeMark, slotMark, type Mark, type Marks } from './book-marks.ts';
+import { openLibrary, pictureKey } from './book-finds.ts';
 import { openLook } from './book-look.ts';
 import { element } from './page.ts';
 
@@ -43,9 +44,9 @@ const pictureOf = (id: string, size = 100) => {
 const VIEWS = sorted ? (['pictures', 'ways', 'sets'] as const) : (['pictures'] as const);
 const FILTERS = ['view', 'own', 'style', 'place', 'set', 'recipe', 'way', 'material', 'size', 'grade', 'does'] as const;
 type Filter = (typeof FILTERS)[number];
-type Chosen = Record<Filter, string> & { q: string };
+type Chosen = Record<Filter | 'q' | 'shelf' | 'season', string>;
 const address = new URLSearchParams(location.search);
-const chosen = Object.fromEntries([...FILTERS, 'q'].map((f) => [f, address.get(f) ?? (f === 'view' ? 'pictures' : '')])) as Chosen;
+const chosen = Object.fromEntries([...FILTERS, 'q', 'shelf', 'season'].map((f) => [f, address.get(f) ?? (f === 'view' ? 'pictures' : '')])) as Chosen;
 if (!(VIEWS as readonly string[]).includes(chosen.view)) chosen.view = 'pictures';
 /** Those that stand only behind the button. On a phone all do. */
 const HIDDEN: readonly Filter[] = ['set', 'recipe', 'way', 'material', 'size', 'grade', 'does'];
@@ -54,7 +55,7 @@ const narrow = matchMedia('(max-width: 45rem)');
 const byId = new Map(data.rows.map((r) => [r.id, r]));
 const costsIn = (r: BookRow) => (r.craft?.costs ?? []).map((c) => c.id);
 const TESTS: Record<Exclude<Filter, 'view'>, (r: BookRow, value: string) => boolean> = {
-	own: (r, v) => marks.has(markFor(r)) === (v === 'yes'),
+	own: (r, v) => has(r) === (v === 'yes'),
 	style: (r, v) => r.style === v,
 	place: (r, v) => !!r.where?.includes(v as BookPlace),
 	set: (r, v) => (v === 'none' ? r.set === undefined : String(r.set) === v),
@@ -82,9 +83,11 @@ const tell = (words: string) => {
 /** Until they are read, and where the browser keeps none, nothing is noted. */
 let marks: Marks = noMarks(() => tell(w.failed));
 const markFor = (r: BookRow): Mark => (data.kind === 'recipes' && r.recipe ? recipeMark(r.recipe) : markOf(r));
+/** What the library takes in several grades is there with any of them. */
+const has = (r: BookRow) => (r.grades ? r.grades.some((g) => marks.has(slotMark([r.id, g], r))) : marks.has(markFor(r)));
 const hasIt = (id: string) => {
 	const row = byId.get(id);
-	return row ? marks.has(markFor(row)) : false;
+	return row ? has(row) : false;
 };
 const rowOf = (id: string) => byId.get(id);
 const toggle = (mark: Mark) => void marks.set([mark], !marks.has(mark)).catch(() => tell(w.failed));
@@ -145,12 +148,12 @@ function cardShown(card: Card): HTMLElement {
 	open.addEventListener('click', () => look(row, same));
 	const shown = element('li', { className: 'piece' }, open);
 	shown.dataset.id = row.id;
-	if (same.length > 1) {
+	if (same.length > 1 || row.grades) {
 		const count = element('i', { className: 'count' });
 		shown.append(count);
 		paints.push(() => {
-			const have = same.filter((r) => marks.has(markFor(r))).length;
-			count.textContent = `${have} / ${same.length}`;
+			const have = row.grades ? row.grades.filter((g) => marks.has(slotMark([row.id, g], row))).length : same.filter(has).length;
+			count.textContent = `${have} / ${row.grades?.length ?? same.length}`;
 			shown.classList.toggle('have', have > 0);
 		});
 	} else {
@@ -221,6 +224,35 @@ function lineShown(card: Card): HTMLElement {
 	return line;
 }
 
+// ——— The library ———
+
+const hasSlot = (slot: LibrarySlot) => marks.has(slotMark(slot, byId.get(slot[0])!));
+/** Without a grade of its own a thing has the stars that it always has. */
+const starsIn = ([id, grade]: LibrarySlot) => grade ?? byId.get(id)!.stars ?? 0;
+const library = openLibrary(data.library ?? [], {
+	w,
+	number,
+	list: part('list'),
+	index: part('index'),
+	seasons: part('seasons'),
+	chosen,
+	changed: () => changed(),
+	fits: (slot) => {
+		const text = searchKey(chosen.q);
+		return (text === '' || keyFor(slot[0]).includes(text)) && (chosen.own === '' || hasSlot(slot) === (chosen.own === 'yes')) && (chosen.grade === '' || String(starsIn(slot)) === chosen.grade);
+	},
+	has: hasSlot,
+	set: (slots, yes) => void marks.set(slots.map((s) => slotMark(s, byId.get(s[0])!)), yes).catch(() => tell(w.failed)),
+	paints: (show) => void paints.push(show),
+	pictureOf,
+	named,
+	itemName: wordOf,
+	placeName: (id) => data.names.places?.[id] ?? [`#${id}`],
+	starsOf: starsIn,
+	look: ([id, grade]) => look(byId.get(id)!, [byId.get(id)!], undefined, grade),
+	empty: () => emptyShown()
+});
+
 // ——— The list ———
 
 const order = new Intl.Collator(language, { numeric: true });
@@ -256,10 +288,14 @@ const index = part('index');
 const distinct = (rows: BookRow[]) => new Set(rows.map((r) => r.id)).size;
 function countOn(place: HTMLElement, rows: BookRow[]) {
 	const own = [...new Map(rows.map((r) => [r.id, r])).values()];
-	paints.push(() => (place.textContent = `${number.format(own.filter((r) => marks.has(markFor(r))).length)} / ${number.format(own.length)}`));
+	paints.push(() => (place.textContent = `${number.format(own.filter(has).length)} / ${number.format(own.length)}`));
 }
 function showList(): void {
 	paints = [];
+	if (data.library) {
+		part('see').textContent = fill(w.see, { n: library.show() });
+		return paint();
+	}
 	const rows = data.rows.filter((r) => fits(r));
 	const blocks = blocksOf(rows);
 	root.dataset.view = chosen.view;
@@ -334,7 +370,8 @@ function choicesOf(f: Filter): Choice[] {
 	const every = { value: '', words: word(w.all) };
 	const fromLabels = (labels: (number | undefined)[]) => [...new Set(labels)].flatMap((l) => { const words = labelOf(l); return words ? [{ value: String(l), words }] : []; });
 	if (f === 'view') return VIEWS.map((v) => ({ value: v, words: word(w.views[v]) }));
-	if (f === 'own') return [every, { value: 'no', words: word(w.notYet) }, { value: 'yes', words: word(data.kind === 'recipes' ? w.isLearned : w.have) }];
+	if (f === 'own') return [every, { value: 'no', words: word(w.notYet) }, { value: 'yes', words: word(data.library ? w.given : data.kind === 'recipes' ? w.isLearned : w.have) }];
+	if (f === 'grade' && data.library) return [every, { value: '0', words: word(w.noStar) }, ...[1, 2, 3, 4, 5].map((n) => ({ value: String(n), words: word('★'.repeat(n)) })), { value: String(LUNKER_GRADE), words: word(w.lunker) }];
 	if (f === 'style') return [every, ...(sorted ? STYLES_OF[sorted] : []).flatMap((s) => { const words = labelOf(data.styles[s]); return words ? [{ value: s, words, face: data.faces[s] }] : []; })];
 	if (f === 'place') return [every, ...PLACES.map((p) => ({ value: p, words: word(w.places[p]) }))];
 	if (f === 'set') return [every, ...fromLabels(data.rows.map((r) => r.set)).sort((a, b) => byWord(a.words, b.words)), { value: 'none', words: word(w.noSet) }];
@@ -403,9 +440,11 @@ panel.addEventListener('click', (event) => event.target === panel && panel.close
 
 function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): HTMLElement[] {
 	const [name] = [wordOf(row.id)];
-	const about = [...(isGraded ? [labelOf(row.grade) ?? ([w.noGrade] as Word)] : []), labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
+	const about = [...(isGraded && !row.grades ? [labelOf(row.grade) ?? ([w.noGrade] as Word)] : []), labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
 	const own = element('button', { type: 'button', className: 'wide' });
 	own.addEventListener('click', () => toggle(markFor(row)));
+	const follows: (() => void)[] = [];
+	const grades = row.grades && library.gradesOf(row.id, row.grades, (show) => follows.push(show));
 	const recipe = row.recipe && data.kind !== 'recipes' ? element('button', { type: 'button', className: 'wide', textContent: w.learned }) : null;
 	recipe?.addEventListener('click', () => toggle(recipeMark(row.recipe!)));
 	const pin = sorted ? element('button', { type: 'button', className: 'wide pinning' }) : null;
@@ -416,7 +455,8 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 	});
 	lookPaint = () => {
 		const mark = markFor(row);
-		own.textContent = mark.axis === 'learned' ? w.learned : w.have;
+		for (const show of follows) show();
+		own.textContent = mark.axis === 'learned' ? w.learned : data.library ? w.given : w.have;
 		own.setAttribute('aria-pressed', String(marks.has(mark)));
 		recipe?.setAttribute('aria-pressed', String(marks.has(recipeMark(row.recipe!))));
 		if (pin) {
@@ -447,7 +487,7 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		element('h2', {}, named(name)),
 		element('p', {}, ...(row.stars ? [starsOf(row), ' '] : []), ...about.flatMap((a, i) => [...(i > 0 ? ['・'] : []), named(a)])),
 		...(swatches.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.forms }, ...swatches)] : []),
-		element('div', { className: 'buttons' }, own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
+		element('div', { className: 'buttons' }, grades ?? own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
 		element('dl', {}, ...facts),
 		element('a', { href: `/${locale}/items/${row.id}`, className: 'more', textContent: w.more })
 	];
@@ -490,11 +530,11 @@ const looking = openLook(part('look'), () => {
 	root.classList.remove('looking');
 	fitting?.turn();
 });
-function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2]): void {
+function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2], grade?: number): void {
 	list.querySelector('.chosen')?.classList.remove('chosen');
-	list.querySelector(`[data-id="${same[0]!.id}"]`)?.classList.add('chosen');
+	list.querySelector(`[data-id="${same[0]!.id}"]${grade === undefined ? '' : `[data-grade="${grade}"]`}`)?.classList.add('chosen');
 	root.classList.add('looking');
-	looking.show(row.id, `/${locale}/book/look/${row.id}`, data.pictures[row.id], factsOf(row, (r) => look(r, same), same));
+	looking.show(row.id, `/${locale}/book/look/${row.id}`, data.pictures[pictureKey(grade === undefined ? [row.id] : [row.id, grade])], factsOf(row, (r) => look(r, same), same), grade);
 	fitting?.turn();
 	dyes?.begin(row.id, wordOf(row.id)[0], change);
 	lookPaint?.();
@@ -511,7 +551,9 @@ const repaint = () => {
 // With "not yet" chosen the thing stays where it is until the list is made anew: it would jump away under the finger.
 const count = part('count');
 const countAll = () => {
-	if (count.dataset.collected !== undefined) count.textContent = `${number.format(data.rows.filter((r) => marks.has(markFor(r))).length)} / ${number.format(data.rows.length)}`;
+	if (count.dataset.collected === undefined) return;
+	const [have, all] = data.library ? [library.slots.filter(hasSlot).length, library.slots.length] : [data.rows.filter(has).length, data.rows.length];
+	count.textContent = `${number.format(have)} / ${number.format(all)}`;
 };
 showChoices();
 showList();

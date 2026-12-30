@@ -1,4 +1,4 @@
-import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, type ShownPicture } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, RARITIES, type ShownPicture } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
@@ -159,6 +159,19 @@ export async function readPictures(assets: AssetSource, ids: string[], width: nu
 }
 export function pictureOf(pictures: AssetIndex['pictures'], id: string, width: number): Picture | null {
 	return sized(usualOf(pictures[`item|${id}`]), width);
+}
+/** Of a find in one grade, by "item.grade". What looks the same in every grade has one picture for all. A look that is known only of other grades is left out: it would be wrong. */
+export async function readGradePictures(assets: AssetSource, slots: [id: string, grade: number][], width: number): Promise<Record<string, Picture>> {
+	if (slots.length === 0) return {};
+	const { pictures } = await assets.index('pictures');
+	return Object.fromEntries(
+		slots.flatMap(([id, grade]) => {
+			const all = pictures[`item|${id}`] ?? [];
+			const own = all.filter((p) => p.rarity === (RARITIES[grade] ?? LUNKER));
+			const one = sized(own.length > 0 ? own : all.filter((p) => p.rarity === undefined), width);
+			return one ? [[`${id}.${grade}`, one] as const] : [];
+		})
+	);
 }
 /** The first of its looks. They stand in order. */
 const usualOf = (lines: ShownPicture[] = []) => lines.filter((p) => p.rarity !== LUNKER).filter((p, _, all) => p.variant === all[0]!.variant);

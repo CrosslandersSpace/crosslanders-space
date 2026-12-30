@@ -28,6 +28,7 @@ const ja = {
 	missing: '足りないもの', toBuy: '買うと（{n}点）', toCraft: '作ると（{n}点）', without: 'ほかの方法で手に入れるもの {n}点',
 	dyeing: '染める', dyeWays: { finished: '完成品', dyes: '染料' }, backToList: '‹ 一覧', original: '元の色', colourCount: '{n}色', haveDye: 'この染料を持っている', dyesHad: '持っている染料', noPattern: '模様なし', dyeNow: 'いまの色：', colourOnBoard: 'ボードに貼った品の色を選んでいます。', dyesUsed: '使う染料', noGrade: 'レア度なし', pinned: '{n}点貼った',
 	colours: { red: '赤', orange: 'オレンジ', yellow: '黄', green: '緑', teal: '青緑', blue: '青', purple: '紫', pink: 'ピンク', brown: '茶', white: '白', grey: '灰', black: '黒' } satisfies Record<Colour, string> as Record<Colour, string>,
+	given: '登録した', allOfIt: 'まとめて', wholeSet: 'そろった', setGives: 'そろえるともらえるもの', season: '季節', lunker: '大物', noStar: '星なし', noPicture: '画像なし',
 	forms: '色と形', failed: 'この端末に記録できませんでした。', noScript: 'この画面を使うには、JavaScriptを有効にしてください。'
 };
 export type BookWords = typeof ja;
@@ -56,6 +57,7 @@ const en: BookWords = {
 	missing: 'Still missing', toBuy: 'To buy ({n})', toCraft: 'To craft ({n})', without: '{n} to get another way',
 	dyeing: 'Dye', dyeWays: { finished: 'Finished', dyes: 'Dyes' }, backToList: '‹ List', original: 'Original colour', colourCount: '{n} colours', haveDye: 'I have this dye', dyesHad: 'Dyes I have', noPattern: 'No pattern', dyeNow: 'Colour now: ', colourOnBoard: 'You are choosing the colour of something on your board.', dyesUsed: 'Dyes used', noGrade: 'No rarity', pinned: '{n} pinned',
 	colours: { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', white: 'White', grey: 'Grey', black: 'Black' },
+	given: 'Registered', allOfIt: 'All of it', wholeSet: 'Complete', setGives: 'What the whole set gives', season: 'Season', lunker: 'Lunker', noStar: 'No star', noPicture: 'No picture',
 	forms: 'Colours and forms', failed: 'This could not be saved on your device.', noScript: 'Please turn on JavaScript to use this screen.'
 };
 /** Other languages are not written yet: they get English, and the page says so in its `lang`. */

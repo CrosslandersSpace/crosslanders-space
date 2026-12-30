@@ -32,8 +32,12 @@ const BOOK: BookSource = {
 		{ id: '9022', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9023', kind: 'fashion', in: [['hats', 'caps']] },
 		{ id: '9024', kind: 'dyes' },
-		{ id: '9025', kind: 'dyes' }
+		{ id: '9025', kind: 'dyes' },
+		{ id: '9026', kind: 'finds' },
+		{ id: '9027', kind: 'gifts' }
 	],
+	/** A fish in seven grades in two sets, and a gift that the library takes as it is. */
+	library: { shelves: ['63', '66'], grades: { 61: [0, 1, 2], 64: [3, 4, 5, 6], 67: [null] } },
 	faces: { seats: '11' },
 	tiles: { decor: [{ file: 'one.webp', high: 50, left: 10, low: 0 }] }
 };
@@ -63,10 +67,22 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		const f = fixture();
 		withDetails(f);
 		const [pebble] = f.datasets.items as Record<string, unknown>[];
-		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye']] as const) {
+		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye'], [9026, 'Carp'], [9027, 'Basket']] as const) {
 			(f.datasets.items as unknown[]).push({ ...pebble, id, config_names: [`int_${id}`] });
 			for (const locale of ['en', 'ja']) (f.datasets[`localization/${locale}`] as unknown[]).push({ dataset: 'items', id, field: 'name', key: `IntKey_9${id}`, text: name });
 		}
+		const [set, group, category] = f.datasets.collections as [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>];
+		const collection = (id: number) => ({ collection_id: id, reference_state: 'resolved' });
+		const items = (id: number, count: number) => Array.from({ length: count }, () => ({ item: `int_${id}`, item_id: id, reference_state: 'resolved' }));
+		f.datasets.collections = [
+			{ ...set, items: items(9026, 3) },
+			{ ...set, id: 64, name: 'int_collection_64', items: items(9026, 4) },
+			{ ...set, id: 67, name: 'int_collection_67', items: items(9027, 1), categories: [{ collection_id: 66 }], groups: [{ collection_id: 65 }] },
+			{ ...group, members: [collection(61), collection(64)] },
+			{ ...group, id: 65, name: 'int_collection_65', members: [collection(67)], categories: [{ collection_id: 66 }] },
+			category,
+			{ ...category, id: 66, name: 'int_collection_66', members: [collection(65)] }
+		];
 		const accepts = ['9024', '9025'].map((id) => ({ item_id: Number(id), reference_state: 'resolved', choice: null, tag_refs: [] }));
 		(pebble as { dye: unknown }).dye = [{ config_items: 1, settings: claim('confirmed_source', { accepts, accent_accepts: null, parts: null, palette: null }, [], 'resolved'), default_dye: noFirst() }];
 		await withPackage(f, (directory) => buildSite({ directory, assets: [join(root, 'made')], book: join(root, 'book'), out: join(root, 'site') }));
@@ -294,6 +310,57 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await press(tab, '.foot > .small');
 		await press(tab, '.sure .small');
 		await tab.until(`!document.querySelector('.board')`);
+		await tab.close();
+	});
+
+	it('has the finds as the library has them: one place for each grade, a whole set at once, and only what is lacking', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/finds');
+		const place = (grade: number) => `[data-part=list] [data-id="9026"][data-grade="${grade}"]`;
+		await tab.until(`document.querySelectorAll('[data-set] [data-grade]').length === 7`);
+		await count(tab, '0 / 8');
+		expect(await tab.run(`[...document.querySelectorAll('[data-part=index] button')].map((b) => b.dataset.key)`)).toEqual(['63', '66']);
+		await press(tab, `${place(6)} .mark`);
+		await count(tab, '1 / 8');
+		// Only the button itself tells what it noted: what was there before stays.
+		await press(tab, '[data-set="64"] .whole');
+		await count(tab, '4 / 8');
+		await press(tab, '[data-set="64"] .whole');
+		await count(tab, '1 / 8');
+		await press(tab, '[data-set="61"] .whole');
+		await count(tab, '4 / 8');
+		await press(tab, '.bar [data-filter=own] [data-value=no]');
+		await tab.until(`!document.querySelector('[data-set="61"]')`);
+		expect(await tab.run(`[...document.querySelectorAll('[data-set] [data-grade]')].map((e) => e.dataset.grade)`)).toEqual(['3', '4', '5']);
+		// The details have every grade.
+		await press(tab, `${place(4)} .open`);
+		await tab.until(`document.querySelectorAll('.grades button').length === 7`);
+		expect(await tab.run(`document.querySelectorAll('.grades [aria-pressed=true]').length`)).toBe(4);
+		await press(tab, '.grades li:nth-child(5) button');
+		await count(tab, '5 / 8');
+		// A gift is the same thing in the list of the gifts.
+		await tab.open(`${site.origin}/en/book/finds?shelf=66`);
+		await press(tab, `${card('9027')} .mark`);
+		await count(tab, '6 / 8');
+		await tab.open(`${site.origin}/en/book`);
+		await tab.until(`document.querySelector('[data-count=finds]').textContent === '6 / 8'`);
+		await tab.open(`${site.origin}/en/book/gifts`);
+		await tab.until(`document.querySelector('.mark')?.getAttribute('aria-pressed') === 'true'`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('shows the finds on a phone, no wider than it, and finds them by name', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/finds', PHONE);
+		await tab.until(`document.querySelectorAll('[data-set] [data-grade]').length === 7`);
+		expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+		// What is chosen is in sight, also as the last of a long row.
+		await tab.open(`${site.origin}/en/book/finds?shelf=66`);
+		await tab.until(`document.querySelector('[data-set="67"]')`);
+		expect(await tab.run(`(() => { const { left, right } = document.querySelector('[data-part=index] [aria-current]').getBoundingClientRect(); return left >= 0 && right <= innerWidth; })()`)).toBe(true);
+		await press(tab, 'input[type=search]');
+		await tab.send('Input.insertText', { text: 'basket' });
+		await tab.until(`!document.querySelector('[data-grade]') && document.querySelector('[data-set="67"]')`);
+		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});
 

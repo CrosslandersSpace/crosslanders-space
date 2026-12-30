@@ -1,6 +1,6 @@
 import { capital, statesEn, statesJa } from './messages-states.ts';
 import type { FileProblem } from './records/backup.ts';
-import type { Field, RecordAxis, RecordType } from './records/model.ts';
+import type { RecordAxis, RecordType, Said } from './records/model.ts';
 import type { RecordProblem } from './records/store.ts';
 
 /*
@@ -15,8 +15,8 @@ export const recordsEn = {
 	toBackup: 'All my records, backup and restore',
 	axes: { obtained: 'Obtained', owned: 'Owned now', learned: 'Learned', unlocked: 'Unlocked' } satisfies Record<RecordAxis, string>,
 	/** Each answer in words that stand alone. */
-	yes: { obtained: 'Obtained', owned: 'Owned', learned: 'Learned', unlocked: 'Unlocked', favorite: 'Favourite' } satisfies Record<Field, string>,
-	no: { obtained: 'Not obtained', owned: 'Not owned', learned: 'Not learned', unlocked: 'Not unlocked', favorite: 'Not a favourite' } satisfies Record<Field, string>,
+	yes: { obtained: 'Obtained', owned: 'Owned', learned: 'Learned', unlocked: 'Unlocked', favorite: 'Favourite' } satisfies Record<Said, string>,
+	no: { obtained: 'Not obtained', owned: 'Not owned', learned: 'Not learned', unlocked: 'Not unlocked', favorite: 'Not a favourite' } satisfies Record<Said, string>,
 	answer: { yes: 'Yes', no: 'No', none: 'Nothing noted' },
 	favorite: 'Favourite',
 	nothing: 'nothing noted',
