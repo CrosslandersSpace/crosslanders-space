@@ -315,5 +315,6 @@ it('a withdrawn thing that these facts name says only that it is not shown', asy
 	const { sample } = await import('../../src/lib/server/read-model/sample.ts');
 	const left = JSON.stringify(withoutWithdrawn(sample.entities.filter((e) => ['13', '15'].includes(e.id)), [{ type: 'item', id: '1' }, { type: 'tutorial', id: '18' }]));
 	expect(left).not.toMatch(/"id":"1"|"id":"18"/);
-	expect(left.match(/not_shown/g)).toHaveLength(2);
+	// The place where it stands names it too.
+	expect(left.match(/not_shown/g)).toHaveLength(3);
 });

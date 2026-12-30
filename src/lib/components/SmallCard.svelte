@@ -9,6 +9,7 @@
 	import CardBar from './CardBar.svelte';
 	import WayLine from './WayLine.svelte';
 	import WaySign from './WaySign.svelte';
+	import WhereLine from './WhereLine.svelte';
 	import WordText from './WordText.svelte';
 
 	/** What a thing is that is mentioned beside another one: its picture, its name and how to get it. All else is on its own page. */
@@ -23,6 +24,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- built by entityPath -->
 <article data-card={item.id}>
 	<CardBar {picture} {page}><h2>{#if word}<WordText {word} {page} />{:else}{m.unknown}{/if}</h2></CardBar>
+	<WhereLine stands={item.stands} brief {page} />
 	<div class="body">
 		<dl>
 			{#each ways as { key, title, pieces, words, mark, list } (key)}
