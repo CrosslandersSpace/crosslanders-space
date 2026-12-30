@@ -78,7 +78,6 @@ export const es = {
 			cost_condition: 'algo que cumple una condición de precio',
 			recipient: 'quien recibe, según la lista'
 		},
-		sameOffers: (n) => `${n} tiendas de vendedor ${unknown} tienen exactamente las mismas ofertas.`,
 		salesNote: 'Lo que indican los archivos del juego al vender un objeto. El precio de compra es otro número y está con quien lo vende.',
 		salesOptions: 'Varias opciones son formas distintas de vender. Las monedas distintas no se suman.',
 		soldFor: 'Objetos que dan esto al venderlos',
@@ -785,7 +784,6 @@ export const es = {
 		quality: 'calidad',
 		players: 'jugadores, contándote'
 	},
-	withoutPage: 'se refiere a algo que no tiene página aquí',
 	oneOf: 'uno de',
 	photoSubject: (n) => `Motivo de la foto ${n}`,
 	unitUnknown: 'unidad sin confirmar',

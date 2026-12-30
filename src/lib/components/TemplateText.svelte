@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Hint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ShownIn from './ShownIn.svelte';
 
 	/** A text with gaps. What nobody can fill stays visible as a gap, and the page says once what that is. */
@@ -14,6 +15,6 @@
 				>[{page.m.systems.gap}]</span
 			>{/if}{/each}
 	<ShownIn languages={template.parts.map((p) => ('text' in p ? p.fallback : null))} {page} />
-	<!-- In words too, not only by the line under it. -->
-	{#if template.parts.some((p) => 'text' in p && p.inferred)}<span class="unknown">({page.m.systems.filledMark})</span>{/if}
 </p>
+<!-- In words too, not only by the line under it. -->
+{#if template.parts.some((p) => 'text' in p && p.inferred)}<Aside words={page.m.systems.filledMark} />{/if}

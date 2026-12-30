@@ -126,7 +126,7 @@ describe('a kept page', () => {
 	it('of a list that is limited to a part is not the one of the whole list', async () => {
 		await publish(one);
 		const { pages, kept } = memoryPages();
-		const currency = readHtmlLinks((await ask('/en/guide/economy')).html)[0]!;
+		const currency = readHtmlLinks((await ask('/en/guide/economy')).html).find((l) => /^\d+$/.test(l))!;
 		const limited = `/en/guide/economy?list=${currency}`;
 		const whole = await ask('/en/guide/economy', { pages });
 		const part = await ask(limited, { pages });

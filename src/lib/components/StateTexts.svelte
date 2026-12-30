@@ -2,6 +2,7 @@
 	import type { StateTexts } from '../contracts/details.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { groupStateTexts } from '../state-texts.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import GameText from './GameText.svelte';
 
@@ -12,7 +13,7 @@
 
 <h3>{m.stateTexts}</h3>
 <ClaimState block {claim} {page} />
-{#if lists.length > 0}<p class="note">{m.stateTextsNote}</p>{/if}
+{#if lists.length > 0}<Aside words={m.stateTextsNote} />{/if}
 {#each lists as { numbers, levels } (numbers[0])}
 	<details>
 		<summary>{m.stateList(numbers.join(page.m.search.between))}</summary>

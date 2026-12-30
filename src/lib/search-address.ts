@@ -53,6 +53,12 @@ export const readSongsPlace = (params: URLSearchParams) => {
 	return songs === null ? undefined : songs === 'all' || null;
 };
 
+/** The number of the merchant that is open beside the list of them. null: none. undefined: it is no number. */
+export const readShopPlace = (params: URLSearchParams): number | null | undefined => {
+	const shop = params.get('shop');
+	return shop === null ? null : /^(0|[1-9][0-9]{0,4})$/.test(shop) ? Number(shop) : undefined;
+};
+
 /** In the place of a name: only items of which the release says nothing of this kind. No name of a category has this sign. */
 const NOT_STATED = '~none';
 export const notStated = (kind: string) => `${kind}:${NOT_STATED}`;

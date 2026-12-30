@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { BuildingLimits } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
 	import Digits from './Digits.svelte';
 	import GameText from './GameText.svelte';
@@ -22,7 +23,7 @@
 
 {#if claim.value}
 	<h3>{m.limits[claim.value.area]}</h3>
-	<p class="note">{m.limitsNote}</p>
+	<Aside words={m.limitsNote} />
 	{#each claim.value.counted as tags, i (i)}<div class="line">{m.limitsCounted}<Tags {tags} inline {page} /></div>{/each}
 	{#each claim.value.limits as limit, i (i)}
 		<div class="part">{m.limitFor}<Tags tags={limit.tags} inline {page} /></div>

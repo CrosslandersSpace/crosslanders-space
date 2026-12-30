@@ -49,7 +49,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 });
 
 it('a list in which nothing is found leads to the search of the whole site', async () => {
-	const { body } = await openPage('/en/guide/explore?q=zzz');
+	const { body } = await openPage('/en/guide/explore?list=landmarks&q=zzz');
 	expect(elements(body, 'a').map((a) => a.attributes.href)).toContain('/en/search?q=zzz');
 });
 

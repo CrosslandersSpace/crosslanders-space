@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { legendOf } from '../claims.ts';
-	import { NAMED_KEYS, type ControlKey, type Device, type ListedEntity, type NamedKey, type WebSetting } from '../contracts/listed.ts';
+	import type { ListedEntity, WebSetting } from '../contracts/listed.ts';
 	import type { LabelRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ListedSection } from '../server/read-model/systems.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
-	import Digits from './Digits.svelte';
+	import ControlBoard from './ControlBoard.svelte';
 	import GameText from './GameText.svelte';
 	import Labels from './Labels.svelte';
 	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
-	import Slots from './Slots.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 
 	/** Shared goals, bounties, controls, settings, signs or phrases of the chat. What holds for all is said once, above them. */
 	let { section, records, page }: { section: ListedSection; records: ListedEntity[]; page: PageContext } = $props();
@@ -31,11 +32,6 @@
 	const counts = $derived(legendOf(goals.map((r) => (r.type === 'shared_goal' ? r.contribution : r.goal))));
 	const isTwin = (ref: ListedEntity) => records.filter((r) => page.nameOf(r) !== null && page.nameOf(r) === page.nameOf(ref)).length > 1;
 
-	/** What stands on a key is the same in every language, but for those that have a name. */
-	const keyText = ({ key }: ControlKey) =>
-		(NAMED_KEYS as readonly string[]).includes(key) ? m.keys[key as NamedKey] : key.replace('digit_', '').toUpperCase();
-	const byDevice = (keys: ControlKey[]): [Device, ControlKey[]][] => [...Map.groupBy(keys, (k) => k.device)];
-
 	/** By the page of the menu, in its order. A setting that is on several pages stands on each. */
 	const pages = $derived.by(() => {
 		const all = settings.flatMap((setting) => (setting.places.value ?? [null]).map((place) => ({ setting, place })));
@@ -52,10 +48,10 @@
 {#snippet text(label: LabelRef)}<GameText word={page.labelOf(label)} {page} />{/snippet}
 {#snippet described(setting: WebSetting)}{#if setting.described}<RecordText of={setting} field="description" {page} />{/if}{/snippet}
 
-<p class="note">{m[NOTES[section]]}</p>
+<Aside words={m[NOTES[section]]} />
 {#each counts as claim (claim.state)}<Legend titles={[section === 'bounties' ? m.goal : m.contribution]} {claim} {page} />{/each}
-{#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
-{#each goals as record (record.id)}
+{#if goals.some((r) => r.type === 'bounty' && r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
+{#if goals.length > 0}<div class="cards">{#each goals as record (record.id)}
 	<section class="card">
 		<h3><TargetLink target={{ state: 'resolved', ref: { type: record.type, id: record.id } }} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
 		{#if record.type === 'bounty'}
@@ -63,33 +59,11 @@
 			<p>{m.goal}: {#if record.goal.value}<TargetLink target={record.goal.value.goal} {page} />{/if} <ClaimState claim={record.goal} said={counts} {page} /></p>
 		{:else}
 			<p class="part">{m.contribution} <ClaimState claim={record.contribution} said={counts} {page} /></p>
-			{#if record.contribution.value}<Slots slots={[record.contribution.value.condition]} {page} />{/if}
+			{#if record.contribution.value}<Things slots={[record.contribution.value.condition]} {page} />{/if}
 		{/if}
 	</section>
-{/each}
-{#if controls.length > 0}
-	<table>
-		<thead><tr><th scope="col">{m.control}</th><th scope="col">{m.keysTitle}</th></tr></thead>
-		<tbody>
-			{#each controls as record (record.id)}
-				<tr>
-					<th scope="row">{@render name(record)}</th>
-					<td>
-						{#if record.keys.value}
-							<ul>
-								{#each byDevice(record.keys.value) as [device, keys] (device)}
-									<li>{m.devices[device]}: {#each keys as key, i (key.key)}{i > 0 ? ' / ' : ''}<kbd><Digits text={keyText(key)} {page} /></kbd>{/each}</li>
-								{/each}
-							</ul>
-						{/if}
-						<ClaimState claim={record.keys} {page} />
-						{#if record.onBindingScreen === false}<span class="note">{m.notOnScreen}</span>{/if}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-{/if}
+{/each}</div>{/if}
+{#if controls.length > 0}<ControlBoard {controls} {page} />{/if}
 {#each pages as { key, category, rows } (key)}
 	<h3>{#if category}{@render text(category)}{:else}{m.otherSettings}{/if}</h3>
 	{#each rows as { setting, place }, i (i)}

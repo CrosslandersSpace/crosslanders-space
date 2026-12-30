@@ -231,6 +231,35 @@ footer {
 	border-radius: 1.25rem;
 	box-shadow: 0 0.3rem 0 var(--shadow), 0 0 0 1px var(--line);
 }
+.shell > header .menu .rest {
+	grid-column: 1 / -1;
+	order: 2;
+}
+.shell > header .menu .rest > summary {
+	width: fit-content;
+	/* With large letters a line that cannot break would make the whole menu wider than the window. */
+	white-space: normal;
+	padding-inline: 0.5rem;
+	font-size: 0.875rem;
+	font-weight: 400;
+	color: var(--quiet);
+	background: none;
+	box-shadow: none;
+}
+.shell > header .menu .rest a {
+	color: var(--link);
+	text-decoration: none;
+	padding-inline: 0.5rem;
+}
+/* Not over the page like the menu itself. */
+.shell > header .menu .rest > ul {
+	position: static;
+	width: auto;
+	max-height: none;
+	padding: 0;
+	box-shadow: none;
+	background: none;
+}
 .shell > header details > ul {
 	width: 13rem;
 	grid-template-columns: 1fr;
@@ -926,4 +955,30 @@ article li {
 	min-height: 2.75rem;
 	line-height: 2.75rem;
 	margin: 0;
+}
+/* Lists of the guide on a screen of the game: small cards beside each other, not one below the other over the whole width. */
+[data-screen] .cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+	gap: 0.5rem;
+}
+[data-screen] .cards > .card {
+	min-width: 0;
+	margin: 0;
+	padding: 0.6rem 0.9rem;
+	border: 0;
+	border-radius: 0.9rem;
+	font-size: 0.875rem;
+	background: var(--button);
+}
+[data-screen] .cards > .card > :first-child {
+	margin-block: 0 0.25rem;
+	font-size: 1rem;
+}
+/* The letters are smaller here, and a link still has to be high enough for a finger. */
+[data-screen] .cards > .card li a {
+	padding-block: 0.4rem;
+}
+[data-screen] .cards > .card > p {
+	margin-block: 0.25rem;
 }
