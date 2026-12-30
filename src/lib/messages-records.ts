@@ -309,6 +309,3 @@ export const recordsJa: typeof recordsEn = {
 };
 
 export type RecordMessages = typeof recordsEn;
-/** In the script: the words of the interface as the page has it. */
-export const messagesOf = (document: Document): RecordMessages =>
-	document.getElementById('content')?.closest('[lang]')?.getAttribute('lang') === 'ja' ? recordsJa : recordsEn;

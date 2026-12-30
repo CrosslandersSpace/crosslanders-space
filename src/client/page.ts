@@ -1,5 +1,7 @@
+import { softBreaks } from '../lib/languages/breaks.ts';
+import { said } from './said.ts';
 import { LOCALE_NAMES, type Locale } from '../lib/contracts/locales.ts';
-import { messagesOf, type RecordMessages } from '../lib/messages-records.ts';
+import type { RecordMessages } from '../lib/messages-records.ts';
 import { RecordError, openRecords, type RecordProblem, type RecordStore } from '../lib/records/store.ts';
 import { FIELDS, keyOf, type Field, type Notes, type OwnRecord, type RecordAxis, type RecordRef, type Step } from '../lib/records/model.ts';
 import { shareOf, type Answers, type Things } from '../lib/records/overview.ts';
@@ -75,7 +77,7 @@ export function signsOf(m: RecordMessages, notes: Notes | undefined, but?: Field
 export function nameIn(m: RecordMessages, things: Things | null, ref: RecordRef): HTMLElement {
 	const thing = things?.get(keyOf(ref));
 	const words = () => (!things ? m.number(ref.id) : !thing ? m.goneThing(ref.id) : thing.withheld ? m.withheldThing(ref.id) : m.nameless);
-	const name = thing?.name ? element('span', { lang: thing.name.language }, thing.name.text) : words();
+	const name = thing?.name ? element('span', { lang: thing.name.language }, softBreaks(thing.name.text, thing.name.language, 12)) : words();
 	// A recipe has the name of what it makes, and an item can have the same number.
 	return element('span', {}, ...(ref.type === 'recipe' ? [`${m.recipe}: `] : []), name);
 }
@@ -133,5 +135,5 @@ export async function openOwn(): Promise<Own> {
 	store.watch(again);
 	// A page that the browser kept while the reader was on another one shows what was noted there.
 	addEventListener('pageshow', (event) => event.persisted && again());
-	return { m: messagesOf(document), store, records: () => known, show, onShow: (part, of) => (parts.add(part, of), part(known)), listed: () => lists.tell(), onListed: (part, of) => (lists.add(part, of), part()) };
+	return { m: said().records, store, records: () => known, show, onShow: (part, of) => (parts.add(part, of), part(known)), listed: () => lists.tell(), onListed: (part, of) => (lists.add(part, of), part()) };
 }

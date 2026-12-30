@@ -13,7 +13,7 @@
 	import WordText from '../../../../lib/components/WordText.svelte';
 	import type { DialogueSpeaker } from '../../../../lib/contracts/dialogue.ts';
 	import { findTexts, layOut, linesOf } from '../../../../lib/dialogue.ts';
-	import type { Word } from '../../../../lib/hints.ts';
+	import { spoken, type Word } from '../../../../lib/hints.ts';
 	import { messagesFor } from '../../../../lib/messages.ts';
 	import { pageContext } from '../../../../lib/page-context.ts';
 	import { MAX_TEXT } from '../../../../lib/search-address.ts';
@@ -138,11 +138,11 @@
 <TalkScripts />
 <DialogueScript />
 <div data-dialogue data-nosnippet>
-	<GameScreen form="talk" title="{d.title}: {title}" back={{ href: page.pathOf(content.quest) ?? `/${data.locale}`, words: m.talk.back }}>
+	<GameScreen form="talk" title="{d.title}: {quest ? spoken(quest) : m.unknown}" back={{ href: page.pathOf(content.quest) ?? `/${data.locale}`, words: m.talk.back }}>
 		<Talk
 			who={d.title}
 			heading={{ words: title, lang: quest && !quest.ours ? (quest.fallback ?? page.locale) : undefined }}
-			pieces={say(d.spoiler, m.tag === 'ja' ? 'ja' : 'en')}
+			pieces={say(d.spoiler, page.locale)}
 			doubts={data.release ? [] : [m.sampleData]}
 			{below}
 			lines

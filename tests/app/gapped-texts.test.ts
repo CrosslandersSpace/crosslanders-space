@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type { WebProjection } from '../../src/lib/contracts/web.ts';
+import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import { importPackage } from '../../tools/importer/import.ts';
 import { openMain } from '../fixtures/guide-pages.ts';
@@ -27,7 +28,7 @@ function description(root: Element, locale: Locale) {
 	// A quest is told: its words are quoted in the bubble.
 	const quoted = elements(root, 'blockquote')[0];
 	if (quoted) return elements(quoted, 'p')[0]!;
-	const heading = elements(root, 'h2').find((h) => textOf(h) === messagesFor(locale).messages.description);
+	const heading = elements(root, 'h2').find((h) => textOf(h) === unmarked(messagesFor(locale).messages.description));
 	if (!heading) return null;
 	return afterHeading(heading)[0]!;
 }
@@ -45,8 +46,8 @@ describe.each(PLACES)('the text about a thing: %s', (dataset, id, field, path) =
 		expect(JSON.stringify(projection)).not.toContain('intReward');
 		const root = await openMain(`/${locale}/${path}`, projection);
 		const { systems } = messagesFor(locale).messages;
-		expect(said(description(root, locale))).toBe(TEXTS[locale].replace('{intReward}', `[${systems.gap}]`));
-		expect(textOf(root).split(systems.template)).toHaveLength(2);
+		expect(said(description(root, locale))).toBe(TEXTS[locale].replace('{intReward}', `[${unmarked(systems.gap)}]`));
+		expect(textOf(root).split(unmarked(systems.template))).toHaveLength(2);
 	});
 	it.each([
 		['unfinished', { en: '[TEMP] Reeds.', ja: '葦。' }, undefined],
@@ -141,10 +142,10 @@ describe('the hint about gifts', () => {
 		const hint = { en: 'Likes an invented lamp.', ja: '架空の灯りが好き。', pl: 'Lubi zmyśloną lampę.' };
 		const page = await open(at(hint), locale);
 		const titles = elements(page, 'h3').map((h) => textOf(h).trim());
-		expect(titles).toContain(m.giftHint);
+		expect(titles).toContain(unmarked(m.giftHint));
 		const said = elements(page, 'p').find((p) => textOf(p).includes(hint[locale]))!;
 		expect(elements(said, 'a')).toEqual([]);
-		expect(textOf(page)).toContain(m.giftHintNote);
+		expect(textOf(page)).toContain(unmarked(m.giftHintNote));
 	});
 	it('shows its gap, is not confirmed if no language can show it, and is not mentioned if there is none', async () => {
 		const m = messagesFor('en').messages;
@@ -152,10 +153,10 @@ describe('the hint about gifts', () => {
 		expect(gap).toContain(`Likes [${m.systems.gap}].`);
 		expect(gap.split(m.systems.template)).toHaveLength(2);
 		const withheld = textOf(await open(at({ en: 'Secret lamp.' }, { text_state: 'internal_text' })));
-		expect(withheld).toContain(m.giftHint);
-		expect(withheld).not.toContain(m.giftHintNote);
+		expect(withheld).toContain(unmarked(m.giftHint));
+		expect(withheld).not.toContain(unmarked(m.giftHintNote));
 		expect(withheld).not.toContain('Secret');
-		expect(textOf(await open(at({ en: ' ' })))).not.toContain(m.giftHint);
+		expect(textOf(await open(at({ en: ' ' })))).not.toContain(unmarked(m.giftHint));
 	});
 	it('is enough for the page not to say that nothing is known about gifts', async () => {
 		const m = messagesFor('en').messages;

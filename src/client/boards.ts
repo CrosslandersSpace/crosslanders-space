@@ -1,7 +1,8 @@
 import type { Board } from '../lib/boards/model.ts';
 import { openBoards, type BoardStore } from '../lib/boards/store.ts';
-import { boardMessagesOf, type BoardMessages } from '../lib/messages-boards.ts';
+import type { BoardMessages } from '../lib/messages-boards.ts';
 import { problemOf as recordProblemOf, type Own } from './page.ts';
+import { said } from './said.ts';
 
 /** What the parts of a page about boards share. */
 export type Boards = {
@@ -35,5 +36,5 @@ export async function openOwnBoards(own: Own | null): Promise<Boards> {
 	store.watch(again);
 	// A page that the browser kept while the reader was on another one shows what was changed there.
 	addEventListener('pageshow', (event) => event.persisted && again());
-	return { m: boardMessagesOf(document), store, boards: () => known, show, onShow: (part) => (parts.push(part), part(known)), own };
+	return { m: said().boards, store, boards: () => known, show, onShow: (part) => (parts.push(part), part(known)), own };
 }

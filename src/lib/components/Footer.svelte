@@ -8,14 +8,14 @@
 	import type { Outage } from '../server/read-model/source.ts';
 
 	/** Order and wording follow the notices of the product specification. `folded`: one line that opens, where the page fills the window. */
-	let { m, locale, release, outage, unread = false, untranslated = false, folded = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean; untranslated?: boolean; folded?: boolean } = $props();
+	let { m, locale, release, outage, unread = false, folded = false }: { m: Messages; locale: Locale; release: WebRelease | null; outage: Outage | null; unread?: boolean; folded?: boolean } = $props();
 	const f = $derived(m.footer);
 </script>
 
 {#snippet lines()}
 	{#if TEST_SITE}<p lang={locale}>{TEST_WORDS[locale].note}</p>{/if}
 	<!-- The header has it too, but not where a place fills the window. -->
-	{#if untranslated}<p>{m.notTranslated}</p>{/if}
+	<p data-partly>{m.notTranslated}</p>
 	<dl>
 		<!-- No release states when it was made, and there is no page for the history yet. -->
 		<div><dt>{f.lastUpdated}</dt><dd>{f.unknown}</dd></div>

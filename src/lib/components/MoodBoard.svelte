@@ -44,7 +44,6 @@
 			<h2 data-part="title" tabindex="-1">{t.choose}</h2>
 			<p class="template" data-part="board-note"></p>
 			<ul data-part="facts"></ul>
-			<p class="note">{t.pictureNote}</p>
 			<div data-part="sections"></div>
 			<details class="card" data-part="adding">
 				<summary>{t.add}</summary>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Word } from '../hints.ts';
+	import { softBreaks } from '../languages/breaks.ts';
 	import type { PageContext } from '../page-context.ts';
 
 	/**
@@ -11,4 +12,4 @@
 	const start = $derived(word.text.lastIndexOf(name));
 </script>
 
-{#if word.ours}{word.text}{:else}{word.text.slice(0, start)}<span lang={word.fallback ?? page.locale}>{name}</span>{word.text.slice(start + name.length)}{/if}
+{#if word.ours}{word.text}{:else}{word.text.slice(0, start)}<span lang={word.fallback ?? page.locale}>{softBreaks(name, word.fallback ?? page.locale)}</span>{word.text.slice(start + name.length)}{/if}
