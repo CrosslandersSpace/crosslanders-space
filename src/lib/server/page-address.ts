@@ -14,6 +14,7 @@ export function viewName({ route, params }: Asked): string {
 	if (route === '/[locale]/rights') return 'rights';
 	if (route === '/[locale]/about') return 'about';
 	if (route === '/[locale]/dialogue/[quest]') return 'dialogue';
+	if (route.startsWith('/[locale]/book')) return 'book';
 	if (route === '/[locale]/names') return 'names';
 	if (route === '/[locale]/found') return 'found';
 	if (route === '/[locale]/pieces') return 'pieces';

@@ -1,3 +1,5 @@
+import { bookOf, namesOf, type BookFile, type BookNames } from '../book/make.ts';
+import type { BookSource } from '../contracts/book.ts';
 import { NO_ASSETS, type AssetIndex } from '../contracts/assets.ts';
 import { conceal } from '../contracts/conceal.ts';
 import type { Published, Article } from '../contracts/articles.ts';
@@ -45,7 +47,7 @@ type Told = { dialogue: WebDialogue; texts: (ShownDialogueText | null)[] }[];
 const GROUPS = 16;
 const dialogueFile = (locale: Locale, group: number) => `dialogue-${locale}-${group}` as const;
 const groupOf = (quest: string) => Number(quest) % GROUPS;
-export type FileName = NonNullable<ReturnType<typeof wordsFile>> | `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | NameFile | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
+export type FileName = 'book' | `book-${Locale}` | NonNullable<ReturnType<typeof wordsFile>> | `said-${Locale}` | ReturnType<typeof ownFile> | 'around' | GuideFile | ReturnType<typeof itemFile> | 'release' | 'search' | `seen-${Locale}` | 'records' | NameFile | 'tiles' | 'articles' | AssetFile | `texts-${Locale}` | ReturnType<typeof dialogueFile>;
 
 /**
  * The index of the pictures, models and sounds, cut by who asks: every page shows the Waystation, few have a model. A part
@@ -83,7 +85,7 @@ const withoutSources = <B extends Article['sections'][number]['blocks'][number]>
 const isPlain = (name: FileName) => name === 'search' || name.startsWith('seen-') || name.startsWith('words-');
 const isPictures = (name: FileName) => name === 'assets-pictures';
 export type Files = { files: Map<FileName, unknown>; parts: PartRow[][] };
-export async function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS, /** In more names than this a pair of characters is common: see `parts.ts`. */ most?: number): Promise<Files> {
+export async function filesOf(projection: WebProjection, articles: Published<Article>[], assets: AssetIndex = NO_ASSETS, /** In more names than this a pair of characters is common: see `parts.ts`. */ most?: number, book?: BookSource): Promise<Files> {
 	const { release } = projection;
 	const { entities, shops, dialogues } = conceal({ entities: projection.entities, shops: projection.shops, dialogues: projection.dialogues });
 	// A text is only of something that is there.
@@ -119,10 +121,13 @@ export async function filesOf(projection: WebProjection, articles: Published<Art
 	const rest = texts.filter((t) => !isName(t));
 	const groups = Map.groupBy(dialogues, (d) => groupOf(d.quest));
 	const lines = Map.groupBy(projection.dialogueTexts, (t) => t.quest);
+	const made = book && bookOf(entities, book);
+	if (made) files.set('book', compact(made));
 	for (const locale of LOCALES) {
 		files.set(`seen-${locale}`, seen(locale));
 		const first = <Row extends { locale: Locale }>(rows: Row[], keyOf: (row: Row) => string) => firstOf(rows, locale, keyOf);
 		const labels = (rows: LabelRow[], its: Locale) => firstOf(rows, its, (l) => String(l.label));
+		if (made) files.set(`book-${locale}`, compact(namesOf(made, locale, { texts: first(texts.filter(isName), textKey), labels: labels(projection.labels, locale) })));
 		const own: Texts = {
 			texts: [...first(others, textKey), ...first(rest, textKey)],
 			templates: first(templates, textKey),
@@ -151,10 +156,11 @@ const unavailable = (cause: unknown): never => {
 };
 
 /** `prepare` makes a search ready before somebody searches. `words`: of a language that the code does not have, for `haveWords`. */
-export type SiteFiles = { words(locale: Locale): Promise<PlainWords | null>; reader(locale: Locale): Reader; prepare(locale: Locale): Promise<void>; articles: ArticleSource; assets: AssetSource };
+export type SiteFiles = { words(locale: Locale): Promise<PlainWords | null>; reader(locale: Locale): Reader; prepare(locale: Locale): Promise<void>; articles: ArticleSource; assets: AssetSource; /** null: this site has none. */ book: ((locale: Locale) => Promise<Book>) | null };
+export type Book = BookFile & { names: BookNames };
 
 /** `load` gets a file, and `loadPart` one of the parts of the names. One that did not come is asked for again with the next page. */
-export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: (number: number) => Promise<PartRow[]>): SiteFiles {
+export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: (number: number) => Promise<PartRow[]>, hasBook = false): SiteFiles {
 	const kept = new Map<string, Promise<unknown>>();
 	const once = <T>(key: string, make: () => Promise<T>): Promise<T> => {
 		if (!kept.has(key)) {
@@ -257,6 +263,10 @@ export function openFiles(load: (name: FileName) => Promise<unknown>, loadPart: 
 			return name && file<PlainWords>(name);
 		},
 		prepare: async (locale) => void (await small(locale)),
+		book: hasBook ? async (locale) => {
+			const [book, names] = await Promise.all([file<BookFile>('book'), file<BookNames>(`book-${locale}`)]).catch(unavailable);
+			return { ...book, names };
+		} : null,
 		// The files themselves are given out beside the site.
 		assets: {
 			sample: false,

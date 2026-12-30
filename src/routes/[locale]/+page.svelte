@@ -32,7 +32,9 @@
 	const layOf = (id: string, path: string) => (id === 'items' ? to(path) : id === 'songs' ? to(TALK.songs.doors[0]!.path) : undefined);
 	/** The residents say nothing of the release here. */
 	const page = $derived(pageContext(data.locale, m, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }));
-	const places = $derived(PLACES.flatMap(({ id, title, path }) => (isHosted(id) ? [{ id, title, path, near: data.near[id], ...TALK[id] }] : [])));
+	/** The book of items is a page of its own, and its sign leads there. */
+	const isPlace = (id: (typeof PLACES)[number]['id']) => isHosted(id) && !(id === 'items' && data.hasBook);
+	const places = $derived(PLACES.flatMap(({ id, title, path }) => (isHosted(id) && isPlace(id) ? [{ id, title, path, near: data.near[id], ...TALK[id] }] : [])));
 	const srcset = (stills: Stills['wide']) => stills.map((s) => `${s.path} ${s.width}w`).join(', ');
 </script>
 
@@ -65,7 +67,7 @@
 				<ul>
 					{#each PLACES as { id, title, line, path } (id)}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- on this page, and `to` resolves the language -->
-						<li class="sign {id}" data-sign={id}><a href={isHosted(id) ? `#${id}` : to(path)}><b>{said(title, l)}</b><small>{said(line, l)}</small></a></li>
+						<li class="sign {id}" data-sign={id}><a href={isPlace(id) ? `#${id}` : to(id === 'items' && data.hasBook ? 'book' : path)}><b>{said(title, l)}</b><small>{said(line, l)}</small></a></li>
 					{/each}
 				</ul>
 			</nav>

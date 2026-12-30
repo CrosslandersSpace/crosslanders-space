@@ -33,6 +33,11 @@ describe('the headers of every page', () => {
 		for (const other of ['start', 'names', 'found', 'pieces', 'health', 'unknown']) expect(rules(other), other).toEqual([]);
 	});
 
+	it('let the book of items run its lists and show its models', () => {
+		const rules = headersOf(false, new Headers(), null, 'book').get('content-security-policy')!.split('; ');
+		expect(rules.filter((r) => /^(script|connect|img)-/.test(r)).sort()).toEqual(["connect-src 'self' blob:", "img-src 'self' data: blob:", "script-src 'self'"]);
+	});
+
 	it('let the front page fetch its scene, from this site only', () => {
 		const rules = headersOf(false, new Headers(), null, 'home').get('content-security-policy')!.split('; ');
 		expect(rules.filter((r) => /^(script|connect|img)-/.test(r)).sort()).toEqual(["connect-src 'self' blob:", "img-src 'self' data: blob:", "script-src 'self'"]);

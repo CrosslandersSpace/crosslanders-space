@@ -94,7 +94,7 @@ const files = openFiles(async (name) => {
 	// All names together can be here.
 	await reachable(address);
 	return (await (await neededAt(address)).json()) as PartRow[];
-});
+}, __VERSION__.data.book !== undefined);
 env.SPACE_FILES = files;
 
 /** How much a reader waits for at the moment, and when the last of it was there. */

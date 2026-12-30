@@ -20,6 +20,8 @@ const POLICY = {
 const OWN_RECORDS: Record<string, Record<string, string>> = {
 	// The living scene over the picture. It unpacks the colours of its models into addresses of the page itself.
 	home: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
+	// The book of items: its lists, its boards and the models of its things.
+	book: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	// With the pictures of its results.
 	I01V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	// Models and their colours, which the viewer unpacks into addresses of the page itself. Also on I04V.

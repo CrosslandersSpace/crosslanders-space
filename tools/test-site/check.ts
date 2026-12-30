@@ -29,7 +29,7 @@ export function unexplained(complaints: string[], dropped: number): string[] {
 	return complaints.filter((c) => (c === NO_SCRIPT ? left-- <= 0 : !/404|net::ERR_(CONNECTION|SSL|QUIC|HTTP2|EMPTY|TIMED|NETWORK|SOCKET)/.test(c)));
 }
 
-const READY = `document.querySelector('.test-mark')`;
+const READY = `document.querySelector('.test-mark, [data-test-mark]')`;
 
 export async function checkSite(origin: string, say: (words: string) => void = () => {}, out = OUT): Promise<Look> {
 	const wrong: string[] = [];
@@ -92,7 +92,7 @@ export async function checkSite(origin: string, say: (words: string) => void = (
 				await open(origin + path);
 				await ready();
 				const found = await tab.run<{ mark: string; lang: string; title: string; wide: boolean; status: number; robots: string }>(`({
-					mark: document.querySelector('.test-mark').textContent, lang: document.documentElement.lang, title: document.querySelector('h1')?.textContent ?? '',
+					mark: document.querySelector('.test-mark, [data-test-mark]').textContent, lang: document.documentElement.lang, title: document.querySelector('h1')?.textContent ?? '',
 					wide: document.documentElement.scrollWidth > innerWidth, status: performance.getEntriesByType('navigation')[0].responseStatus,
 					robots: document.querySelector('meta[name=robots]').content })`);
 				const words = TEST_WORDS[locale as keyof typeof TEST_WORDS];

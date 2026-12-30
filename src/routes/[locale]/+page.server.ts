@@ -5,5 +5,5 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, route, parent }) => {
 	const near = Object.fromEntries(await Promise.all(PLACES.map(async ({ id }) => [id, await readStills(locals.assets, id)]))) as Record<PlaceId, Stills>;
-	return withFills({ locals, route, parent }, { stills: await readStills(locals.assets, 'home'), scenery: await readScenery(locals.assets), near });
+	return withFills({ locals, route, parent }, { stills: await readStills(locals.assets, 'home'), scenery: await readScenery(locals.assets), near, hasBook: Boolean(locals.book) });
 };

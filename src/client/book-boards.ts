@@ -1,0 +1,240 @@
+import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
+import type { BookWords } from '../lib/book/words.ts';
+import { PLACES, type BookPlace } from '../lib/contracts/book.ts';
+import { add, MAX_NAME, newBoard, remove, rename, type Board, type Change } from '../lib/boards/model.ts';
+import { openBoards } from '../lib/boards/store.ts';
+import { element } from './page.ts';
+
+/*
+ * The mode in which mood boards are made. It goes beside every way of showing the list: only it puts a plus and a minus
+ * on the things. Several boards are open below each other, and one of them is the one that things are pinned to.
+ */
+export type BoardSide = {
+	/** Whether boards are being made now. */
+	making(): boolean;
+	/** On the board that is pinned to. */
+	isOn(ids: string[]): boolean;
+	isElsewhere(ids: string[]): boolean;
+	put(id: string): void;
+	take(ids: string[]): void;
+};
+type Page = {
+	w: BookWords;
+	look(id: string): void;
+	/** Shows only what can stand there. */
+	place(place: BookPlace | undefined): void;
+	repaint(): void;
+	tell(words: string): void;
+	hasIt(id: string): boolean;
+	rowOf(id: string): BookRow | undefined;
+	pictureOf(id: string, size?: number): HTMLElement;
+	costShown(cost: BookCost): HTMLElement;
+	wordOf(id: string): Word;
+	fill(words: string, values: Record<string, number>): string;
+	onMarks(show: () => void): void;
+};
+/** How the reader left it. */
+type Left = { making: boolean; folded: boolean; here: string | null };
+const PLACE = 'book-boards';
+const COLOURS = 6;
+
+export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide> {
+	const { w, fill } = page;
+	const store = await openBoards(typeof indexedDB === 'undefined' ? undefined : indexedDB);
+	const side = root.querySelector<HTMLElement>('[data-part="boards"]')!;
+	const narrow = matchMedia('(max-width: 45rem)');
+	const left: Left = { making: false, folded: narrow.matches, here: null };
+	try {
+		Object.assign(left, JSON.parse(localStorage.getItem(PLACE) ?? '{}'));
+	} catch {
+		// It begins anew.
+	}
+	const keep = () => {
+		try {
+			localStorage.setItem(PLACE, JSON.stringify(left));
+		} catch {
+			// Then it is forgotten with the page.
+		}
+	};
+	let boards: Board[] = [];
+	/** The question where it is meant for stands open. What waits for the answer is pinned then. */
+	let asking: { then: string | null } | null = null;
+	let removing: string | null = null;
+	const take = (all: Board[]) => {
+		boards = all.filter((b) => b.mode === 'decoration').sort((a, b) => (a.created < b.created ? -1 : 1));
+		if (!boards.some((b) => b.key === left.here)) left.here = boards.at(-1)?.key ?? null;
+		show();
+		page.repaint();
+	};
+	const here = () => boards.find((b) => b.key === left.here);
+	const write = (task: Promise<Board[]>) => void task.then(take, () => page.tell(w.failed));
+	const change = (board: Board, how: Change) => write(store.change(board.key, how));
+
+	const kindsOn = (board: Board) => new Set(board.pieces.map((p) => p.id));
+	const buttonFor = (words: string, className: string, act: () => void) => {
+		const button = element('button', { type: 'button', className, textContent: words });
+		button.addEventListener('click', act);
+		return button;
+	};
+	const choose = (board: Board) => {
+		left.here = board.key;
+		keep();
+		show();
+		page.place(board.place);
+	};
+	const fold = (folded: boolean) => {
+		left.folded = folded;
+		keep();
+		show();
+		side.querySelector<HTMLElement>('[data-fold]')?.focus();
+	};
+	function begin(place: BookPlace | undefined): void {
+		const names = new Set(boards.map((b) => b.name));
+		let n = boards.length + 1;
+		while (names.has(fill(w.boardName, { n }))) n++;
+		const board = { ...newBoard(crypto.randomUUID(), fill(w.boardName, { n }), 'decoration', new Date().toISOString()), ...(place && { place }) };
+		const first = asking?.then ?? null;
+		asking = null;
+		left.here = board.key;
+		keep();
+		write(store.create(first === null ? board : add(crypto.randomUUID(), first)(board)));
+		page.place(place);
+	}
+
+	function pinShown(board: Board, id: string): HTMLElement {
+		const own = board.pieces.filter((p) => p.id === id);
+		const [name] = page.wordOf(id);
+		const open = element('button', { type: 'button', className: 'thing', title: name, ariaLabel: name }, page.pictureOf(id, 84));
+		open.addEventListener('click', () => {
+			if (narrow.matches) fold(true);
+			page.look(id);
+		});
+		const less = buttonFor('−', 'step', () => change(board, remove(own.at(-1)!.key)));
+		less.ariaLabel = `${w.takeOff}: ${name}`;
+		const more = buttonFor('+', 'step', () => change(board, add(crypto.randomUUID(), id)));
+		more.ariaLabel = `${w.put}: ${name}`;
+		return element('li', { className: page.hasIt(id) ? '' : 'lacks' }, open, ...(page.hasIt(id) ? [] : [element('i', { textContent: w.notYet })]), element('span', { className: 'steps' }, less, element('b', { textContent: String(own.length) }), more));
+	}
+	/** What is still missing, once as bought and once as made. */
+	function missing(board: Board): HTMLElement | null {
+		const wanted = [...kindsOn(board)].filter((id) => !page.hasIt(id)).map((id) => ({ row: page.rowOf(id), times: board.pieces.filter((p) => p.id === id).length }));
+		if (wanted.length === 0) return null;
+		const sum = (way: 'buy' | 'craft') => {
+			const total = new Map<string, BookCost>();
+			let n = 0;
+			for (const { row, times } of wanted) {
+				const price: BookPrice | undefined = row?.[way];
+				if (!price) continue;
+				n += times;
+				for (const cost of price.costs) {
+					const key = `${cost.id}${cost.any ? '*' : ''}`;
+					total.set(key, { ...cost, amount: (total.get(key)?.amount ?? 0) + cost.amount * times });
+				}
+			}
+			return n === 0 ? [] : [element('dt', { textContent: fill(way === 'buy' ? w.toBuy : w.toCraft, { n }) }), element('dd', {}, ...[...total.values()].map(page.costShown))];
+		};
+		const without = wanted.reduce((n, { row, times }) => (row?.buy || row?.craft ? n : n + times), 0);
+		return element('details', { className: 'needs' }, element('summary', { textContent: w.missing }), element('dl', {}, ...sum('buy'), ...sum('craft')), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : []));
+	}
+	/** Which of them stand open, so that a new pin does not close them. */
+	const open = new Set<string>();
+	function boardShown(board: Board, at: number): HTMLElement {
+		const isHere = board.key === left.here;
+		const kinds = [...kindsOn(board)];
+		const name = element('input', { value: board.name, maxLength: MAX_NAME, ariaLabel: w.nameOf, autocomplete: 'off' });
+		name.addEventListener('change', () => change(board, rename(name.value)));
+		name.addEventListener('keydown', (event) => event.key === 'Enter' && !event.isComposing && name.blur());
+		const needs = missing(board);
+		if (needs) {
+			(needs as HTMLDetailsElement).open = open.has(board.key);
+			needs.addEventListener('toggle', () => ((needs as HTMLDetailsElement).open ? open.add(board.key) : open.delete(board.key)));
+		}
+		const last = removing === board.key
+			? element('p', { className: 'sure' }, w.sure, buttonFor(w.yes, 'small', () => { removing = null; write(store.remove(board.key)); }), buttonFor(w.no, 'small', () => { removing = null; show(); }))
+			: buttonFor(w.remove, 'small', () => { removing = board.key; show(); });
+		const shown = element(
+			'section',
+			{ className: isHere ? 'board here' : 'board' },
+			element('header', {}, element('i', { className: 'dot' }), name, isHere ? element('em', { textContent: w.here }) : buttonFor(w.choose, 'small', () => choose(board))),
+			element('p', { className: 'counted' }, `${board.place ? w.places[board.place] : w.undecided}　${fill(w.counted, { n: kinds.length, m: kinds.filter(page.hasIt).length })}`),
+			kinds.length > 0 ? element('ul', { className: 'cork' }, ...kinds.map((id) => pinShown(board, id))) : element('p', { className: 'cork empty', textContent: w.empty }),
+			element('div', { className: 'foot' }, ...(needs ? [needs] : []), last)
+		);
+		shown.dataset.colour = String(at % COLOURS);
+		return shown;
+	}
+	const question = () =>
+		element(
+			'section',
+			{ className: 'question' },
+			element('h2', { textContent: w.whereTo }),
+			...PLACES.map((p) => buttonFor(w.places[p], 'wide', () => begin(p))),
+			buttonFor(w.undecided, 'wide', () => begin(undefined)),
+			...(boards.length > 0 ? [buttonFor(w.no, 'small', () => { asking = null; show(); })] : [])
+		);
+	function show(): void {
+		for (const button of root.querySelectorAll('[data-make]')) button.setAttribute('aria-pressed', String(left.making));
+		root.classList.toggle('making', left.making);
+		root.classList.toggle('folded', left.making && left.folded);
+		side.hidden = !left.making;
+		if (!left.making) return;
+		const top = side.querySelector('.boards')?.scrollTop ?? 0;
+		const toggle = buttonFor(left.folded ? '‹' : '›', 'fold', () => fold(!left.folded));
+		toggle.dataset.fold = '';
+		toggle.ariaLabel = left.folded ? w.unfold : w.fold;
+		toggle.setAttribute('aria-expanded', String(!left.folded));
+		if (left.folded) {
+			const tabs = boards.map((board, at) => {
+				const [first] = kindsOn(board);
+				const button = element('button', { type: 'button', className: 'tab' }, ...(first ? [page.pictureOf(first, 46)] : []), element('span', { textContent: board.name }), element('b', { textContent: String(board.pieces.length) }));
+				button.dataset.colour = String(at % COLOURS);
+				button.setAttribute('aria-pressed', String(board.key === left.here));
+				button.addEventListener('click', () => (board.key === left.here ? fold(false) : choose(board)));
+				return button;
+			});
+			const more = buttonFor('+', 'tab more', () => { asking = { then: null }; fold(false); });
+			more.ariaLabel = w.newBoard;
+			side.replaceChildren(toggle, element('div', { className: 'tabs' }, ...tabs, more));
+			return;
+		}
+		const all = element('div', { className: 'boards' }, ...(asking ? [question()] : boards.map(boardShown)));
+		side.replaceChildren(toggle, all, ...(asking ? [] : [buttonFor(`+ ${w.newBoard}`, 'new', () => { asking = { then: null }; show(); })]));
+		all.scrollTop = top;
+	}
+
+	for (const button of root.querySelectorAll('[data-make]'))
+		button.addEventListener('click', () => {
+			left.making = !left.making;
+			if (left.making && boards.length === 0) {
+				asking = { then: null };
+				left.folded = false;
+			} else if (left.making) left.folded = narrow.matches;
+			keep();
+			root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+			show();
+			page.repaint();
+			if (left.making && here()?.place) page.place(here()!.place);
+		});
+	page.onMarks(show);
+	store.watch(() => void store.all().then(take, () => {}));
+	const isOn = (board: Board | undefined, ids: string[]) => board?.pieces.some((p) => ids.includes(p.id)) ?? false;
+	const start = await store.all();
+	if (left.making && !start.some((b) => b.mode === 'decoration')) asking = { then: null };
+	const own: BoardSide = {
+		making: () => left.making,
+		isOn: (ids) => left.making && isOn(here(), ids),
+		isElsewhere: (ids) => left.making && boards.some((b) => b.key !== left.here && isOn(b, ids)),
+		put: (id) => {
+			const board = here();
+			if (board) return change(board, add(crypto.randomUUID(), id));
+			asking = { then: id };
+			fold(false);
+		},
+		take: (ids) => {
+			const board = here();
+			if (board) change(board, (b) => b.pieces.filter((p) => ids.includes(p.id)).reduce((now, p) => remove(p.key)(now), b));
+		}
+	};
+	take(start);
+	return own;
+}

@@ -52,6 +52,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
 	if (files) haveWords(lang, await files.words(lang));
 	locals.data = reader;
+	const book = files?.book;
+	locals.book = book ? () => book(lang) : null;
 	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}${TEST_SITE ? ' data-marked' : ''}`)) });
 	try {

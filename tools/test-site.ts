@@ -13,9 +13,9 @@ import { serve } from './test-site/serve.ts';
 
 const USAGE = `Usage: npm run test-site -- <command>
 
-  build <package> [--articles <file>] [--assets <folder>]…   makes the files in dist/test-site and looks at them here
+  build <package> [--articles <file>] [--book <folder>] [--assets <folder>]…   makes the files in dist/test-site and looks at them here
   show [--port <n>]                     gives them out on this machine only
-  deploy <package> [--articles <file>] [--assets <folder>]…  build, then on the internet, then a look there; back to the last one that passed if something is wrong
+  deploy <package> [--articles <file>] [--book <folder>] [--assets <folder>]…  build, then on the internet, then a look there; back to the last one that passed if something is wrong
   check                                 looks at the site on the internet, if dist/test-site is what is there
   rollback                              back to the last version that passed before this one
   pause                                 only a page that says so, and the workers of the readers go away
@@ -80,14 +80,14 @@ const cloud: Cloud = {
 /** On this PC only, beside the files and not among them. */
 const passed = passedIn(join(ROOT, 'dist/test-site-passed.json'));
 
-async function make(directory: string, { articles, assets }: { articles?: string | undefined; assets?: string[] | undefined }): Promise<boolean> {
-	console.log(await buildSite({ directory, articles, assets, say: (words) => console.log(words) }));
+async function make(directory: string, { articles, assets, book }: { articles?: string | undefined; assets?: string[] | undefined; book?: string | undefined }): Promise<boolean> {
+	console.log(await buildSite({ directory, articles, assets, book, say: (words) => console.log(words) }));
 	console.log('Here:');
 	return lookHere();
 }
 
 async function run(): Promise<number> {
-	const { values, positionals } = parseArgs({ allowPositionals: true, options: { articles: { type: 'string' }, assets: { type: 'string', multiple: true }, port: { type: 'string' }, address: { type: 'string' } } });
+	const { values, positionals } = parseArgs({ allowPositionals: true, options: { articles: { type: 'string' }, book: { type: 'string' }, assets: { type: 'string', multiple: true }, port: { type: 'string' }, address: { type: 'string' } } });
 	const [command, directory, ...rest] = positionals;
 	if (!command || rest.length > 0 || (command === 'build' || command === 'deploy') !== (directory !== undefined)) return console.error(USAGE), 64;
 	if (command === 'build') return (await make(directory!, values)) ? 0 : 1;

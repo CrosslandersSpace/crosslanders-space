@@ -1,3 +1,4 @@
+import { PLACES } from '../contracts/book.ts';
 import { cleanName, cleanNote, MODES, PLACE, saying, type Board, type Group, type Piece } from './model.ts';
 
 /*
@@ -50,9 +51,10 @@ const isPiece = (value: unknown): value is Piece =>
 	(value.colours === undefined ||
 		(isObject(value.colours) && Object.keys(value.colours).length > 0 && Object.entries(value.colours).every(([place, dye]) => PLACE.test(place) && isId(dye))));
 function isBoard(value: unknown): value is Board {
-	if (!isObject(value) || !hasOnly(value, ['key', 'name', 'mode', 'note', 'groups', 'pieces', 'created', 'changed'])) return false;
-	const { key, name, mode, note, groups, pieces, created, changed } = value;
+	if (!isObject(value) || !hasOnly(value, ['key', 'name', 'mode', 'note', 'place', 'groups', 'pieces', 'created', 'changed'])) return false;
+	const { key, name, mode, note, place, groups, pieces, created, changed } = value;
 	if (!isKey(key) || !isName(name) || !(MODES as readonly unknown[]).includes(mode) || !isNote(note) || !isTime(created) || !isTime(changed)) return false;
+	if (place !== undefined && !(PLACES as readonly unknown[]).includes(place)) return false;
 	if (!Array.isArray(groups) || !groups.every(isGroup) || !allApart(groups)) return false;
 	return Array.isArray(pieces) && pieces.every(isPiece) && allApart(pieces) && pieces.every((p: Piece) => !p.group || groups.some((g: Group) => g.key === p.group));
 }

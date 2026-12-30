@@ -3,6 +3,8 @@
  * server, and no part of the game. Nothing here knows a browser or a server.
  */
 
+import type { BookPlace } from '../contracts/book.ts';
+
 /** The two ways of working of the page. They have the same things by the same numbers. */
 export const MODES = ['decoration', 'outfit'] as const;
 export type Mode = (typeof MODES)[number];
@@ -27,6 +29,8 @@ export type Board = {
 	name: string;
 	mode: Mode;
 	note?: string;
+	/** Where it is meant for. Missing: the reader has not said it. */
+	place?: BookPlace;
 	/** In the order of the reader, like the pieces. */
 	groups: Group[];
 	pieces: Piece[];
@@ -140,14 +144,15 @@ export const removeGroup = (key: string): Change => (board) =>
 export const copyOf = (board: Board, key: string, name: string, at: string): Board => ({ ...board, key, name: cleanName(name) || board.name, created: at, changed: at });
 
 /** A board without the times: whether two say the same. */
-export const saying = ({ key, name, mode, note, groups, pieces }: Board): string =>
+export const saying = ({ key, name, mode, note, place, groups, pieces }: Board): string =>
 	JSON.stringify([
 		key,
 		name,
 		mode,
 		note ?? '',
 		groups.map((g) => [g.key, g.name]),
-		pieces.map((p) => [p.key, p.type, p.id, Object.entries(p.colours ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)), p.group ?? '', p.note ?? ''])
+		pieces.map((p) => [p.key, p.type, p.id, Object.entries(p.colours ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)), p.group ?? '', p.note ?? '']),
+		...(place ? [place] : [])
 	]);
 /** By name for a reader, then by key, so that the order is complete. */
 export const byName = (boards: readonly Board[], language: string): Board[] => {

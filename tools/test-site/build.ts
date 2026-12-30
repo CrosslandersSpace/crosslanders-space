@@ -6,6 +6,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as bundle, type Alias } from 'vite';
 import { LOCALES } from '../../src/lib/contracts/locales.ts';
+import { bookProblems, type BookSource } from '../../src/lib/contracts/book.ts';
 import type { AssetIndex } from '../../src/lib/contracts/assets.ts';
 import { problemsOf, publishedOf, type Article } from '../../src/lib/contracts/articles.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
@@ -158,6 +159,8 @@ type Wanted = {
 	articles?: string | undefined;
 	/** What the makers of models, dyes, sounds and pictures give out. */
 	assets?: string[] | undefined;
+	/** A folder with `book.json` and the pictures of its first page. */
+	book?: string | undefined;
 	out?: string;
 	/** With the code that was built last. */
 	built?: boolean;
@@ -174,7 +177,20 @@ export function withShortNames<R extends Pick<Release, 'index' | 'files'>>(relea
 	return { ...release, index, files: release.files.map(({ from, to }) => ({ from, to: to.replace(digest, short) })) };
 }
 
-export async function buildSite({ directory, articles: file, assets: made, out = OUT, built = false, say = () => {} }: Wanted) {
+/** The pictures get names of their content, as all files that are kept for ever. */
+export async function readBook(folder: string): Promise<{ source: BookSource; files: { from: string; to: string }[] }> {
+	const source = JSON.parse(await readFile(join(folder, 'book.json'), 'utf8')) as BookSource;
+	const wrong = bookProblems(source);
+	if (wrong.length > 0) throw new Refused(`the book: ${wrong.slice(0, 20).join(', ')}`);
+	const names = new Map<string, string>();
+	for (const { file } of Object.values(source.tiles).flat()) {
+		if (!names.has(file)) names.set(file, `${createHash('sha256').update(await readFile(join(folder, file))).digest('hex').slice(0, SHORT)}.webp`);
+	}
+	const tiles = Object.fromEntries(Object.entries(source.tiles).map(([kind, pictures]) => [kind, pictures.map((p) => ({ ...p, file: names.get(p.file)! }))]));
+	return { source: { ...source, tiles }, files: [...names].map(([file, to]) => ({ from: join(folder, file), to })) };
+}
+
+export async function buildSite({ directory, articles: file, assets: made, book: bound, out = OUT, built = false, say = () => {} }: Wanted) {
 	const { projection, texts, report } = await importPackage(directory);
 	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
 
@@ -186,7 +202,8 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
 	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection)));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
-	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
+	const book = bound === undefined ? null : await readBook(bound);
+	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index, undefined, book?.source);
 	for (const locale of LOCALES) {
 		const name = wordsFile(locale);
 		if (name) files.set(name, wordsOf(locale));
@@ -212,6 +229,11 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	for (const { from, to } of assets?.files ?? []) {
 		await mkdir(join(out, 'files/assets', to, '..'), { recursive: true });
 		await cp(from, join(out, 'files/assets', to));
+	}
+
+	for (const { from, to } of book?.files ?? []) {
+		await mkdir(join(out, 'files/assets/book'), { recursive: true });
+		await cp(from, join(out, 'files/assets/book', to));
 	}
 
 	const data: Partial<Record<FileName, string>> = {};

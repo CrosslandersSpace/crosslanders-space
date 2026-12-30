@@ -1,3 +1,4 @@
+import type { Book } from './lib/test-site/files.ts';
 import type { AssetSource } from './lib/server/assets/source.ts';
 import type { ArticleSource } from './lib/server/editorial/source.ts';
 import type { Reader } from './lib/server/read-model/reader.ts';
@@ -24,6 +25,8 @@ declare global {
 			fills?: boolean;
 			/** Pictures, models and sounds. */
 			assets: AssetSource;
+			/** The book of items, in words for a reader of the page. null: there is none, and the list of the items is the way in. */
+			book?: (() => Promise<Book>) | null;
 		}
 	}
 }

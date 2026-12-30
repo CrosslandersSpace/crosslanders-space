@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { bookOf, namesOf, thingsIn } from '../../src/lib/book/make.ts';
+import { bookWords } from '../../src/lib/book/words.ts';
+import { BOOK_KINDS, bookProblems, DOES, PARTS, SECTIONS, type BookClass, type BookSource } from '../../src/lib/contracts/book.ts';
+import type { Acquisition, Slot, WebEntity, WebItem } from '../../src/lib/contracts/web.ts';
+import { dataElement } from '../../src/lib/json.ts';
+import { publishedOf } from '../../src/lib/contracts/articles.ts';
+import { sampleArticles } from '../../src/lib/server/editorial/sample.ts';
+import { sample } from '../../src/lib/server/read-model/sample.ts';
+import { readBookList } from '../../src/lib/server/book.ts';
+import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
+import { viewName } from '../../src/lib/server/page-address.ts';
+import { filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
+import { filesFor } from '../../src/lib/test-site/needed.ts';
+import type { Compact } from '../../src/lib/test-site/compact.ts';
+import type { PartRow } from '../../src/lib/test-site/parts.ts';
+
+const source = (items: BookClass[], more: Partial<BookSource> = {}): BookSource => ({ items, faces: {}, tiles: {}, ...more });
+const chair: BookClass = { id: '2', kind: 'decor', in: [['seats']], where: ['home'] };
+
+describe('the file of the classes', () => {
+	it('is fine with the words of the lists', () => {
+		expect(bookProblems(source([chair, { id: '3', kind: 'decor', in: [['lights'], ['walls', 'signs']], does: ['light'], style: 'homey', size: 'small', rank: 1, of: '2', rarity: 2 }, { id: '4', kind: 'fashion' }], { faces: { seats: '2', homey: '3' }, tiles: { decor: [{ file: 'a-1.webp', high: 50, left: 0, low: -3 }] } }))).toEqual([]);
+	});
+	it.each([
+		['an unknown kind', { id: '3', kind: 'boats' }],
+		['recipes, which are not sorted by hand', { id: '3', kind: 'recipes' }],
+		['a decoration without a section', { id: '3', kind: 'decor' }],
+		['a section for what is no decoration', { id: '3', kind: 'music', in: [['seats']] }],
+		['a section without its part', { id: '3', kind: 'decor', in: [['walls']] }],
+		['a part of another section', { id: '3', kind: 'decor', in: [['walls', 'food']] }],
+		['a place that is none', { id: '3', kind: 'decor', in: [['seats']], where: ['moon'] }],
+		['the same thing twice', { id: '2', kind: 'fashion' }],
+		['something that is no ID', { id: '../3', kind: 'fashion' }]
+	])('is refused with %s', (_, wrong) => {
+		expect(bookProblems(source([chair, wrong as unknown as BookClass]))).toEqual([`item ${wrong.id}`]);
+	});
+	it('is refused with a face or a picture that is not there', () => {
+		expect(bookProblems(source([chair], { faces: { seats: '9' }, tiles: { decor: [{ file: '../a.webp', high: 1, left: 1, low: 1 }] } }))).toEqual(['face seats', 'tile decor']);
+	});
+});
+
+const thing = sample.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+const costs = (id: string, amount: number): Slot[] => [{ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id } }, conditional: false, tags: null, quantity: { state: 'given', value: amount } } as Slot];
+const offer = (over: Partial<Acquisition>): Acquisition => ({ ...thing.acquisition[0]!, method: 'buy', gives: undefined, anyShop: undefined, noShopOfKind: undefined, costs: costs('1', 5), ...over }) as Acquisition;
+const item = (id: string, acquisition: Acquisition[]): WebItem => ({ ...thing, id, acquisition });
+
+describe('the rows of the book', () => {
+	it('say what a thing costs, what its recipe costs, and that there are other prices', () => {
+		const made = bookOf([item('2', [offer({}), offer({ costs: costs('1', 7) }), offer({ gives: 'recipe', costs: costs('1', 20) }), offer({ method: 'craft', costs: costs('3', 2) })])], source([chair]));
+		expect(made.rows[0]).toMatchObject({ buy: { costs: [{ id: '1', amount: 5 }], others: true }, learn: { costs: [{ id: '1', amount: 20 }] }, craft: { costs: [{ id: '3', amount: 2 }] } });
+		expect([...thingsIn(made)].sort()).toEqual(['1', '2', '3']);
+	});
+	it('leave out a price that cannot be said in full, and never guess an amount', () => {
+		const open = [...costs('1', 5), { ...costs('3', 1)[0]!, quantity: { state: 'not_given' } } as unknown as Slot];
+		expect(bookOf([item('2', [offer({ costs: open })])], source([chair])).rows[0]).not.toHaveProperty('buy');
+	});
+	it('have only what is in the release', () => {
+		const made = bookOf([item('2', [])], source([chair, { ...chair, id: '77' }], { faces: { seats: '77', tables: '2' } }));
+		expect([made.rows.map((r) => r.id), made.faces]).toEqual([['2'], { tables: '2' }]);
+	});
+	it('call the first one of the release the first of those that are the same', () => {
+		const items = ['3', '4'].map((id): BookClass => ({ ...chair, id, of: '2' }));
+		expect(bookOf([item('3', []), item('4', [])], source([{ ...chair, of: '2' }, ...items])).rows.map((r) => r.of)).toEqual(['3', '3']);
+	});
+	it('stand by rank first, and rare things by how rare they are', () => {
+		const label = (id: string, number: number) => ({ ...item(id, []), classification: [{ kind: 'rarity', label: { state: 'resolved', label: number } }] }) as WebEntity;
+		const made = bookOf([label('2', 8), label('3', 5)], source([{ ...chair, rank: 4, rarity: 1 }, { ...chair, id: '3', rank: 0, rarity: 3 }]));
+		expect([made.rows.map((r) => r.id), made.grades]).toEqual([['3', '2'], [8, 5]]);
+		expect(made.rows[0]).not.toHaveProperty('rank');
+	});
+	it('take names in the language of the reader, and say the language of the others', () => {
+		const made = bookOf([item('2', [])], source([chair]));
+		const text = (locale: 'ja' | 'en') => ({ ref: { type: 'item' as const, id: '2' }, part: null, field: 'name' as const, locale, text: 'Chair' });
+		expect(namesOf(made, 'ja', { texts: [text('en')], labels: [] }).items).toEqual({ 2: ['Chair', 'en'] });
+		expect(namesOf(made, 'ja', { texts: [text('ja')], labels: [] }).items).toEqual({ 2: ['Chair'] });
+	});
+});
+
+describe('the words of the book', () => {
+	it.each(['ja', 'en', 'de'] as const)('name every kind, section and part in %s', (locale) => {
+		const { words, lang } = bookWords(locale);
+		expect(lang).toBe(locale === 'ja' ? 'ja' : 'en');
+		for (const kind of BOOK_KINDS) expect(words.kinds[kind]).toBeTruthy();
+		for (const section of SECTIONS) expect(words.sections[section]).toBeTruthy();
+		for (const [section, parts] of Object.entries(PARTS)) for (const p of parts) expect(words.parts[`${section}.${p}`], `${section}.${p}`).toBeTruthy();
+		for (const does of DOES) expect(words.doing[does]).toBeTruthy();
+	});
+	it('ask for the same values in both languages', () => {
+		const values = (words: object) => Object.entries(words).flatMap(([key, text]) => (typeof text === 'string' ? [[key, [...text.matchAll(/\{\w\}/g)].map(String).sort()]] : []));
+		expect(values(bookWords('en').words)).toEqual(values(bookWords('ja').words));
+	});
+});
+
+describe('the book on the test site', () => {
+	const open = async (book?: BookSource) => {
+		const made = await filesOf(sample, sampleArticles.flatMap((a) => publishedOf(a) ?? []), undefined, undefined, book);
+		return { names: [...made.files.keys()], site: openFiles(async (name) => made.files.get(name) as Compact, async (number) => made.parts[number] as PartRow[], book !== undefined) };
+	};
+	it('is not there without its file', async () => {
+		const { names, site } = await open();
+		expect([site.book, names.filter((n) => n.startsWith('book'))]).toEqual([null, []]);
+	});
+	it('gives a list only its own things, with their names', async () => {
+		const { site } = await open(source([chair, { id: '1', kind: 'materials' }]));
+		const book = await site.book!('en');
+		expect((await readBookList(book, sampleAssets, 'materials')).rows.map((r) => r.id)).toEqual(['1']);
+		const all = await readBookList(book, sampleAssets, 'all');
+		expect(all.rows.map((r) => r.id)).toEqual(['2', '1']);
+		expect(all.names.items['2']![0]).toBe(sample.texts.find((t) => t.ref.type === 'item' && t.ref.id === '2' && t.field === 'name' && t.part === null && t.locale === 'en')!.text);
+	});
+	it('asks for its files with the page, and each page of it has the rules of the book', () => {
+		const files = (path: string): FileName[] => filesFor(new URL(path, 'http://localhost'), []);
+		expect(files('/ja/book')).toContain('book');
+		expect(files('/ja/book/decor')).toEqual(expect.arrayContaining(['book', 'book-ja', 'assets-pictures']));
+		expect(files('/ja/items')).not.toContain('book');
+		for (const route of ['/[locale]/book', '/[locale]/book/[kind]', '/[locale]/book/look/[id]']) expect(viewName({ route, params: { locale: 'ja' }, url: new URL('http://localhost/ja/book') })).toBe('book');
+	});
+	it('puts data into a page that nothing in it can end', () => {
+		expect(dataElement('a', { x: '</script><b>' }).match(/<\/script>/g)).toHaveLength(1);
+	});
+});

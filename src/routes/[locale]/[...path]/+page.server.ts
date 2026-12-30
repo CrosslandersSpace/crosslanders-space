@@ -46,6 +46,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const { view, entityId } = found;
 	const moved = entityId === null ? newAddress(view.id, url.searchParams) : null;
 	if (moved !== null) redirect(308, `/${locale}/${moved}`);
+	// Without a choice the way in is the book, where there is one.
+	if (view.id === 'I01V' && url.search === '' && locals.book) redirect(307, `/${locale}/book`);
 	const opens = view.id === 'G02' ? readOpeningsPlace(url.searchParams) : undefined;
 	if (opens === null || (opens && place.page !== 1)) error(404);
 	const songs = view.id === 'I01V' ? readSongsPlace(url.searchParams) : undefined;
