@@ -9,12 +9,13 @@
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 
-	/** What an objective is about and how many, in one line. Nothing if only other values are stated. `matches`: all that fits a condition, if they are few enough to be here. */
+	/** What an objective is about and how many, in one line. Nothing if only other values are stated. `matches`: all that fits a condition, if it is here, or some of it with the number and the address of the `rest`. */
 	let {
 		objective: o,
 		matches = null,
+		rest,
 		page
-	}: { objective: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named' | 'required'>; matches?: Target[] | null; page: PageContext } = $props();
+	}: { objective: Pick<Objective, 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named' | 'required'>; matches?: Target[] | null; rest?: { count: number; href: string | null } | undefined; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const pictureOf = pictures();
 	/** Only where the page has pictures: a list names it in words. */
@@ -24,7 +25,7 @@
 </script>
 
 {#if aimsAtCondition(o) && matches?.length}
-	<div class="group"><GroupOf slot={{ kind: 'condition', tags: o.targetTags, matches, quantity: o.quantity }} amount={o.quantity.state === 'given' ? amount : ''} {page} />{#if o.quantity.state !== 'given' && amount}<small>{amount}</small>{/if}</div>
+	<div class="group"><GroupOf slot={{ kind: 'condition', tags: o.targetTags, matches, quantity: o.quantity }} amount={o.quantity.state === 'given' ? amount : ''} {rest} {page} />{#if o.quantity.state !== 'given' && amount}<small>{amount}</small>{/if}</div>
 {:else}
 {#if !onlyValues(o)}
 	{#if aimsAtCondition(o)}

@@ -14,7 +14,7 @@ import type {
 	WebEntity,
 	WebProjection,
 } from '../../contracts/web.ts';
-import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, MATCHES_IN_LIST, textKey } from './lists.ts';
+import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, MATCHES_IN_LIST, MATCHES_OF_MANY, textKey } from './lists.ts';
 import type { FilteredList } from '../../filters.ts';
 import { openingsIn, type OpeningRecords } from './openings.ts';
 import { songsIn, type SongRecord } from './songs.ts';
@@ -241,7 +241,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 							kind,
 							target,
 							targetTags,
-							matches: targetMatches && targetMatches.length <= MATCHES_IN_LIST ? targetMatches : null,
+							matches: targetMatches && { total: targetMatches.length, rows: targetMatches.length <= MATCHES_IN_LIST ? targetMatches : targetMatches.slice(0, MATCHES_OF_MANY) },
 							quantity,
 							things,
 							numbers,
