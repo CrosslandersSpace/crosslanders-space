@@ -12,6 +12,7 @@ import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
 import { sampleReader } from '../../src/lib/server/read-model/reader.ts';
+import { byAmount } from '../../src/lib/server/read-model/lists.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import * as cardRoute from '../../src/routes/[locale]/card/[id]/+page.server.ts';
 import CardPage from '../../src/routes/[locale]/card/[id]/+page@.svelte';
@@ -280,5 +281,37 @@ describe('a tile', () => {
 	it('says nothing of a price that is not known', async () => {
 		const { body } = await openPage('/en/items', with2(way({})));
 		expect(elements(pane(body, 'list')!, 'span').filter((s) => s.attributes.class?.split(' ').includes('price'))).toHaveLength(0);
+	});
+});
+
+describe('ways that a player can use', () => {
+	it('have no line for a thing without a record, which is still among all of them', async () => {
+		const sources = { openedBy: [], moreSources: [{ state: 'candidate', value: [{ kind: 'shop_section', target: { state: 'unresolved' } }], reasons: ['shop_section_does_not_say_it_is_sold'] }] } as unknown as Partial<WebItem>;
+		const reader = only(sources, way({ via: to('character', '3'), costs: [cost('1', 5)] }));
+		expect(elements(await card('900', reader), 'dt')).toHaveLength(1);
+		// Nothing else is known of it: that is said in one line.
+		const alone = await card('900', only(sources));
+		expect(elements(alone, 'dd').map(flat)).toEqual([m.screen.whereOpen]);
+	});
+	it('stand from few to many where they differ only in how much of one thing they take', () => {
+		const takes = (id: string, n: number) => way({ method: 'craft', viaKind: 'not_given', costs: [cost(id, n)] });
+		const [a, b, c, other, open] = [takes('1', 150), takes('1', 400), takes('1', 50), takes('2', 7), way({})];
+		expect(byAmount([a, open, b, other, c])).toEqual([c, open, a, other, b]);
+		expect(byAmount([])).toEqual([]);
+	});
+	it('say the name of a level where all the levels together have none and are nobody’s', async () => {
+		const opened = way({ method: 'level_unlock', viaKind: 'progression', via: { state: 'resolved', ref: { type: 'progression', id: '8' } }, level: 2, quantity: { state: 'not_given' } });
+		const reader = changed((copy) => {
+			for (const e of copy.entities) if (e.type === 'progression' && e.id === '8') e.character = { state: 'not_given' };
+			copy.texts = copy.texts.filter((t) => !(t.ref.type === 'progression' && t.ref.id === '8'));
+			for (const position of [1, 2]) copy.texts.push({ ref: { type: 'progression', id: '8' }, part: { kind: 'level', position }, field: 'name', locale: 'en', text: `Sample step ${position}` });
+			(copy.entities.find((e) => e.type === 'item' && e.id === '2') as WebItem).acquisition = [opened];
+		});
+		const small = flat(await card('2', reader));
+		expect(small).toContain('Sample step 2');
+		expect(small).not.toContain(m.nameless);
+		const { body } = await openPage('/en/items/2', reader);
+		expect(flat(pane(body, 'facts')!)).toContain('Sample step 2');
+		expect(flat(pane(body, 'facts')!)).not.toContain('Sample step 1');
 	});
 });

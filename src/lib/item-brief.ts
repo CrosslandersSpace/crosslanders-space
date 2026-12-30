@@ -20,7 +20,8 @@ const briefTitle = (key: FactKey, m: Messages) => (key === 'way-none' ? m.acquis
 
 /** One of the few lines beside the name. `words`: in place of values. `tab`: where all of it stands. */
 export type FirstFact = { key: string; title: string; pieces: Piece[]; words?: string; mark: ClaimState | null; tab: 'get' | 'use' | 'place'; /** The words lead to this list on the page of the thing. */ list?: string };
-const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer));
+/** A thing without a record tells nothing here. That there is one stands among all the ways. */
+const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer)) && (p.kind !== 'thing' || p.target.state !== 'unresolved');
 /** Only sets that are sold have it. The files do not say for what. */
 const isSet = (r: Pick<Offer, 'holders'>) => holdersOf(r).length > 0 && holdersOf(r).every((h) => h.kind === 'bundle');
 type Row = NonNullable<Fact['long']['acquisition']>[number]['rows'][number];
@@ -89,7 +90,7 @@ export function firstFacts({ first, second, gathering }: ItemFactsPage, kind: It
 	if (lines.every((l) => l.key === 'opened-by')) {
 		const kinds = ways.filter((f) => !['way-none', 'opened-by'].includes(f.key));
 		// Of a table of rewards that nothing names, "reward" would tell a player something that nobody knows.
-		const named = kinds.filter((f) => f.key !== 'way-reward_table').map((f) => briefTitle(f.key, m));
+		const named = kinds.filter((f) => f.key !== 'way-reward_table' && f.key !== 'more-sources').map((f) => briefTitle(f.key, m));
 		lines.unshift({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : kinds.length > 0 ? m.screen.whereOpen : m.screen.noWay, mark: null, tab: 'get' });
 	}
 	const pick = (keys: string[]) => all.filter((f) => keys.includes(f.key) && f.short.some(isShown));
