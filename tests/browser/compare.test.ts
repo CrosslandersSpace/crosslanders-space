@@ -135,6 +135,20 @@ describe.runIf(process.env.TEST_BROWSER)('things of the list beside each other',
 		expect(await pressed(tab)).toEqual([a]);
 	}, PATIENCE);
 
+	it('have each currency on one line with its number, also where the column is too narrow for all', async () => {
+		const tab = await visit('/en/items?compare=1,2', SMALL);
+		// Invented: three currencies, each with a picture and a large number.
+		const lines = await tab.run<number[][]>(`(() => {
+			const cell = document.querySelector(${JSON.stringify(`${CARD} tbody td`)});
+			cell.innerHTML = '<p class="tile-foot"><span class="price"><span></span></span></p>';
+			const all = cell.querySelector('.price span');
+			for (const i of [0, 1, 2]) all.insertAdjacentHTML('beforeend', (i > 0 ? ' ' : '') + '<span class="cost">' + (i > 0 ? '+ ' : '') + '<img class="coin" alt=""> <b>12,345</b></span>');
+			return [...all.children].map((e) => [e.getClientRects().length, Math.round(e.getBoundingClientRect().top)]);
+		})()`);
+		expect(lines.map(([rects]) => rects)).toEqual([1, 1, 1]);
+		expect(new Set(lines.map(([, top]) => top)).size).toBeGreaterThan(1);
+	}, PATIENCE);
+
 	it('are there without a script, and no mark that would do nothing', async () => {
 		const tab = await visit('/en/items?compare=1,2', PHONE, false);
 		expect(await tab.run(seen(CARD))).toBe(true);

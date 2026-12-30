@@ -26,3 +26,6 @@ export function middleAt(near: number, start: number, piece: Point, all: Point):
 	const share = start > 1 ? Math.min(1, Math.max(0, (near - 1) / (start - 1))) : 0;
 	return all.map((n, i) => n + (piece[i]! - n) * share) as Point;
 }
+
+/** In another pose the piece needs `now` to fill the picture and no longer `start`. The steps of the reader mean the same: 1 shows all, `start` the piece. */
+export const nearIn = (near: number, start: number, now: number): number => (start > 1 && near > 1 ? 1 + ((near - 1) / (start - 1)) * (Math.max(1, now) - 1) : near);

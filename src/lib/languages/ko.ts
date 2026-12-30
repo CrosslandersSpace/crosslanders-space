@@ -607,6 +607,8 @@ export const ko = {
 		dye: '염색',
 		dyeStated: '게임 파일에 염색할 곳이 있음',
 		order: '정렬',
+		size: '이미지 크기',
+		sizes: { small: '작게', usual: '보통', large: '크게' },
 		picturedFirst: '그림 있는 것 먼저, 종류순',
 		byPart: '종류별, 그림 있는 것부터',
 		orders: { usual: '정확도순 또는 번호순', name: '이름순', price: '싼 것부터', 'price-down': '비싼 것부터', rarity: '희귀한 것부터', colour: '색상순' },

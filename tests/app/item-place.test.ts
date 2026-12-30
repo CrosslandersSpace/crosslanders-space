@@ -33,7 +33,7 @@ describe('the list of the items', () => {
 		const buttons = elements(form, 'button').flatMap((b) => b.attributes.popovertarget ?? []);
 		expect(buttons.at(-1)).toBe('narrow');
 		for (const id of buttons) expect(elements(page).filter((e) => e.attributes.id === id && 'popover' in e.attributes)).toHaveLength(1);
-		const fields = elements(elements(page, 'div').find((e) => e.attributes.id === 'narrow')!, 'select').filter((s) => !s.attributes['data-axis']);
+		const fields = elements(elements(page, 'div').find((e) => e.attributes.id === 'narrow')!, 'select').filter((s) => !s.attributes['data-axis'] && !('data-tile-size' in s.attributes));
 		expect(fields.slice(0, 3).map((f) => f.attributes.id)).toEqual(['search-order', 'search-method', 'search-use']);
 		// They stand elsewhere, and are sent with it all the same.
 		for (const field of fields) expect(field.attributes.form).toBe(form.attributes.id);
