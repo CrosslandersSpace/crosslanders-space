@@ -34,7 +34,7 @@
 				{#each errand.objectives as o (o.position)}
 					<li>
 						{m.objectiveKind[o.kind]}:
-						<Aim objective={o} {page} />
+						<Aim objective={o} matches={o.matches} {page} />
 						<ObjectiveValues objective={o} {page} listed />
 					</li>
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}

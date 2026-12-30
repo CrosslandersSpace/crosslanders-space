@@ -84,6 +84,7 @@ const en = {
 	conditional: 'a condition is named too; how it applies is not confirmed',
 	/** Behind a thing that an entry does not name itself. */
 	meetsCondition: statesEn.meetsCondition,
+	amongThese: statesEn.amongThese,
 	systems: systemsEn,
 	guidance: guidanceEn,
 	filter: filterEn,
@@ -499,6 +500,7 @@ const ja: Messages = {
 	condition: '条件に合うもの',
 	conditional: '条件も指定されています。適用のしかたは未確認です',
 	meetsCondition: statesJa.meetsCondition,
+	amongThese: statesJa.amongThese,
 	systems: systemsJa,
 	guidance: guidanceJa,
 	filter: filterJa,

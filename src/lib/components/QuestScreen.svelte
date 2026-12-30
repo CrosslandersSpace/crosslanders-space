@@ -3,7 +3,7 @@
 	import { dialoguePath } from '../contracts/links.ts';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import type { EntityRef, WithheldTexts } from '../contracts/web.ts';
-	import { aimsAtCondition, aimUnknown, listsTwice, onlyValues, quantityText } from '../display.ts';
+	import { aimsAtCondition, aimUnknown, listsTwice, onlyValues } from '../display.ts';
 	import { shownTemplate } from '../gaps.ts';
 	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -22,7 +22,6 @@
 	import GameScreen from './GameScreen.svelte';
 	import GameTabs from './GameTabs.svelte';
 	import GameText from './GameText.svelte';
-	import GroupOf from './GroupOf.svelte';
 	import HintText from './HintText.svelte';
 	import InferredAnswers from './InferredAnswers.svelte';
 	import Labels from './Labels.svelte';
@@ -62,10 +61,7 @@
 	const m = $derived(page.m);
 	const pictureOf = pictures();
 	/** What an objective asks for by a condition, if all that fits stands on this page. */
-	const groupOf = (o: QuestPage['objectives'][number]) =>
-		aimsAtCondition(o) && o.matches && o.matches.total > 0 && o.matches.total === o.matches.rows.length ? { kind: 'condition' as const, tags: o.targetTags, matches: o.matches.rows, quantity: o.quantity } : null;
-	const smallOf = (o: QuestPage['objectives'][number]) =>
-		Object.fromEntries((o.matches?.rows ?? []).flatMap((t) => { const p = pictureOf(t); return p && t.state === 'resolved' ? [[t.ref.id, p]] : []; }));
+	const allOf = (o: QuestPage['objectives'][number]) => (aimsAtCondition(o) && o.matches && o.matches.total > 0 && o.matches.total === o.matches.rows.length ? o.matches.rows : null);
 	const q = $derived(m.talk.quest);
 	const refOf = ({ type, id }: QuestPage): EntityRef => ({ type, id });
 	const name = $derived(page.wordOf(entity));
@@ -132,11 +128,11 @@
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
 			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
-			{#if groupOf(o)}<div class="line group">{m.target}: <GroupOf slot={groupOf(o)!} small={smallOf(o)} amount={o.quantity.state === 'given' ? quantityText(o.quantity, m) : ''} {page} />{#if o.quantity.state !== 'given' && !o.required}<span>{m.quantityUnknown}</span>{/if}</div>
+			{#if allOf(o)}<div class="line">{m.target}: <Aim objective={o} matches={allOf(o)} {page} /></div>
 			{:else if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
 			<ObjectiveValues objective={o} {page} />
 			<SeenAnswers facts={seenOf(entity, ['target_number', 'shown_number'], [o.position])} {page} />
-			{#if groupOf(o)}<!-- Its things stand in the group. -->
+			{#if allOf(o)}<!-- Its things stand in the group. -->
 			{:else if o.matches && o.matches.total > 0}
 				<h4 id={o.matches.key}>{m.matches} <Digits text={`(${o.matches.total})`} {page} /></h4>
 				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
@@ -242,10 +238,4 @@
 </GameScreen>
 
 <style>
-	.group {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.25rem;
-	}
 </style>

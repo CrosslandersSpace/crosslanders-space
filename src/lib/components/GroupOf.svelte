@@ -3,6 +3,7 @@
 	import { conditionWords, groupWords } from '../display.ts';
 	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { pictures as ofPage } from '../pictured.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import CardBar from './CardBar.svelte';
 	import Digits from './Digits.svelte';
@@ -12,8 +13,9 @@
 	/**
 	 * Something of a group, of which any will do: some of its things and how many, and pressed all that belong to it. The script shows them in the small card.
 	 * `list`: the address of the group on this page. Only the `first` with it holds the things; the others open those.
+	 * `small`: the pictures, if they are not those of the page.
 	 */
-	let { slot, small, amount = '', list, page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; list?: { id: string; first: boolean } | undefined; page: PageContext } = $props();
+	let { slot, small, amount = '', list, page }: { slot: Exclude<Slot, { kind: 'target' }>; small?: Record<string, Picture>; amount?: string; list?: { id: string; first: boolean } | undefined; page: PageContext } = $props();
 	/** More than any group has now (36 in 16.0.2). */
 	const FEW = 40;
 	const said = $derived(conditionWords(slot, page));
@@ -28,7 +30,8 @@
 	const things = $derived(aside ? every.filter((t) => t.state === 'resolved') : every);
 	/** Of a single thing nothing is to be chosen. */
 	const only = $derived(every.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
-	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
+	const pictureHere = ofPage();
+	const pictureOf = (t: Target) => (!small ? pictureHere(t) : t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
 	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 4));
 	/** One picture of several things would look like the only one, so the words stay beside it. */

@@ -14,7 +14,7 @@ import type {
 	WebEntity,
 	WebProjection,
 } from '../../contracts/web.ts';
-import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
+import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, MATCHES_IN_LIST, textKey } from './lists.ts';
 import type { FilteredList } from '../../filters.ts';
 import { openingsIn, type OpeningRecords } from './openings.ts';
 import { songsIn, type SongRecord } from './songs.ts';
@@ -236,11 +236,12 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 					{
 						ref: { type: 'quest', id },
 						questKind,
-						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers, named }) => ({
+						objectives: objectives.map(({ position, kind, target, targetTags, targetMatches, quantity, things, numbers, named }) => ({
 							position,
 							kind,
 							target,
 							targetTags,
+							matches: targetMatches && targetMatches.length <= MATCHES_IN_LIST ? targetMatches : null,
 							quantity,
 							things,
 							numbers,

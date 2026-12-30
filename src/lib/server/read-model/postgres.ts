@@ -19,7 +19,7 @@ import {
 } from './source.ts';
 import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
-import { entityKey } from './lists.ts';
+import { entityKey, MATCHES_IN_LIST } from './lists.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
 import { TILE_CLASSES, type TileRows } from './tiles.ts';
@@ -623,6 +623,8 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 						select ${array(
 							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
 								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
+								'matches', case when jsonb_typeof(o.value -> 'targetMatches') = 'array' and jsonb_array_length(o.value -> 'targetMatches') <= ${MATCHES_IN_LIST}
+									then o.value -> 'targetMatches' end,
 								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')
 								|| case when o.value ? 'named' then jsonb_build_object('named', o.value -> 'named') else '{}' end`,
 							'o.n'

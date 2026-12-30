@@ -25,9 +25,29 @@ describe('I02V one item', () => {
 		expect(uses).toContain(`Long bench ${m.item.needs.craft('×5')} (${m.meetsCondition}) · ${m.role.any}: Earths ${m.item.recipe}: Long bench`);
 		expect(uses.some((l) => l.startsWith(`${m.preference.like}: Olda`) && l.includes(m.meetsCondition))).toBe(true);
 		const lamp = await openMain('/en/items/103');
-		expect(lines(lamp)).toContain(`Something earthen (${m.meetsCondition})`);
+		// Said once above all of them, and not behind each.
+		expect(lines(lamp)).toContain('Something earthen');
+		expect(part(lamp, 'part-ways')).toMatch(new RegExp(`${m.amongThese} .*Something earthen`));
+		expect(foldOf(lamp)).toContain(m.meetsCondition);
 		expect(foldOf(lamp)).toContain(m.quantityUnknown);
 		expect(part(await openMain('/en/items/104'), 'part-ways')).toMatch(new RegExp(`Earths ?×5 ${m.screen.anyOf('Earths')} Red clay Marsh reed`));
+	});
+	it('I02V-T: what surely gives it stands before what gives something of its group', async () => {
+		const got = (quest: string, match: 'item' | 'tags') => ({ method: 'quest_reward', viaKind: 'quest', via: { state: 'resolved', ref: { type: 'quest', id: quest } }, match, level: null, quantity: { state: 'given', value: 1 }, costs: null }) as const;
+		const page = (...rows: ReturnType<typeof got>[]) => openMain('/en/items/103', { ...world, entities: world.entities.map((e) => (e.type === 'item' && e.id === '103' ? { ...e, acquisition: rows } : e)) });
+		const mixed = await page(got('502', 'tags'), got('503', 'item'), got('501', 'tags'), got('504', 'item'));
+		const text = part(mixed, 'part-ways');
+		// The one way beside the name is a sure one, and the list does not repeat it.
+		expect(words(mixed)).toContain('Something earthen');
+		expect(text).not.toContain('Something earthen');
+		expect(text.indexOf('Reeds again')).toBeGreaterThan(0);
+		expect(text.split(m.amongThese)).toHaveLength(2);
+		expect(text.indexOf(m.amongThese)).toBeGreaterThan(text.indexOf('Reeds again'));
+		expect(text.indexOf('Reeds for the roof')).toBeGreaterThan(text.indexOf(m.amongThese));
+		// How many of a group one gets is not given, so no number of them is claimed.
+		expect(text).not.toContain(m.oneOf);
+		expect(foldOf(mixed)).toContain(m.meetsCondition);
+		expect(part(await page(got('503', 'item'), got('504', 'item'), got('501', 'item')), 'part-ways')).not.toContain(m.amongThese);
 	});
 	it('I02V-T: the price to buy it and what selling it gives stand apart, each in its own words', async () => {
 		const reed = await openMain('/en/items/101');

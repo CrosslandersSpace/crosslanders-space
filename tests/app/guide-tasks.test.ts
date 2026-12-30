@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
 import { readerOf, world } from '../fixtures/guide.ts';
+import { elements } from '../fixtures/html.ts';
 import { openPage } from '../fixtures/pages.ts';
+import { MATCHES_IN_LIST } from '../../src/lib/server/read-model/lists.ts';
 
 const m = MESSAGES.en;
 const errands = async (query: string) => [...cards(await openMain(`/en/guide/tasks?${query}`), 'h3').keys()];
@@ -23,6 +25,20 @@ describe('G04 errands and bounties', () => {
 		expect(await errands('q=clay&by=goal_condition')).toEqual(['Something earthen']);
 	});
 
+	it('names what an errand asks for by a condition, if few things meet it', async () => {
+		const list = (count: number) => {
+			const things = Array.from({ length: count }, (_, i) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id: String(101 + (i % 8)) } }));
+			return openMain('/en/guide/tasks', ({ ...world, entities: world.entities.map((e) => (e.type === 'quest' && e.id === '503' ? { ...e, objectives: e.objectives.map((o) => ({ ...o, targetMatches: things })) } : e)) }));
+		};
+		const cardOf = (page: Awaited<ReturnType<typeof list>>) => cards(page, 'h3').get('Something earthen')!;
+		const groups = (page: Awaited<ReturnType<typeof list>>) => elements(cardOf(page), 'summary').filter((s) => s.attributes['data-group'] !== undefined);
+		expect(groups(await list(8)).map(words)).toEqual(['Earths']);
+		expect(hrefs(cardOf(await list(8)))).toEqual(expect.arrayContaining(['/en/items/101', '/en/items/108']));
+		// Of too many the page of the errand has all; the list says what they are.
+		expect(groups(await list(MATCHES_IN_LIST))).toHaveLength(1);
+		expect(groups(await list(MATCHES_IN_LIST + 1))).toHaveLength(0);
+		expect(words(cardOf(await list(MATCHES_IN_LIST + 1)))).toContain('Earths');
+	});
 	it('G04-T: without a known renewal there is no time left and nothing to take now', async () => {
 		for (const locale of ['en', 'ja'] as const) {
 			const note = MESSAGES[locale].errandNote;
