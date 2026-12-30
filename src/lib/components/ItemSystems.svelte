@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { claimWords, mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
+	import { claimWords, reasonWords, mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
@@ -170,7 +170,7 @@
 		{/each}
 		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}
 			<!-- Without "this does not mean there is none": what the gap leaves open is said more exactly here. -->
-			<Aside about={m.movement} state={state} words={[...(reasons.length > 0 ? reasons.map((r) => m.reason[r]) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)} />
+			<Aside about={m.movement} state={state} words={[...(reasons.length > 0 ? reasonWords({ reasons }, m) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)} />
 		{/each}
 	{:else if system === 'house'}
 		{#each systems.house! as h, i (i)}

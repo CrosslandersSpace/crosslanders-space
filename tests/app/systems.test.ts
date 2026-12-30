@@ -189,11 +189,11 @@ describe('on the page', () => {
 		for (const words of [`${own.movement}:`, own.movementOpen]) expect(shown).not.toContain(words);
 	});
 
-	it('a footprint is in cells, not verified, and not the size of the model', async () => {
+	it('a footprint is counted in cells, and not verified', async () => {
 		const { text } = await item('2');
 		expect(text).toContain('Depth 0, width 3, height 2 (cells)');
 		expect(text).toContain(m.axesInferred);
-		expect(text).toContain('not the size of the model');
+		expect(text).toContain('Counted in cells of the grid.');
 		const checked: ItemSystems = {
 			footprint: {
 				state: 'confirmed_observation',

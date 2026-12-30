@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { claimWords } from '../claims.ts';
+	import { claimWords, reasonWords } from '../claims.ts';
 	import type { Dye } from '../contracts/details.ts';
 	import type { PageContext } from '../page-context.ts';
 	import Aside from './Aside.svelte';
@@ -34,7 +34,7 @@
 	<ClaimState block claim={dye.dyeing} {page} />
 {:else}
 	<p class="claim" data-state={dye.dyeing.state}>
-		{[...(dye.dyeing.reasons.length > 0 ? dye.dyeing.reasons.map((r) => s.reason[r]) : [s.state[dye.dyeing.state]]), m.dyeOpen].join(s.space)}
+		{[...(dye.dyeing.reasons.length > 0 ? reasonWords(dye.dyeing, s) : [s.state[dye.dyeing.state]]), m.dyeOpen].join(s.space)}
 	</p>
 {/if}
 {#if dye.first?.value}
