@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { quantityText } from '../display.ts';
-	import type { EntityRef, ItemKind } from '../contracts/web.ts';
-	import { TOO_MANY } from '../item-icon.ts';
+	import type { EntityRef } from '../contracts/web.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { ALL_QUESTS, LINK_CHOICES, OPENINGS, QUEST_WAYS, questQuery, type QuestConditions, type UnlockChoice } from '../quest-address.ts';
 	import { MAX_TEXT } from '../search-address.ts';
@@ -11,7 +10,6 @@
 	import Digits from './Digits.svelte';
 	import FoundAs from './FoundAs.svelte';
 	import GameText from './GameText.svelte';
-	import ItemIcon from './ItemIcon.svelte';
 	import Mention from './Mention.svelte';
 	import NearNames from './NearNames.svelte';
 	import PageLinks from './PageLinks.svelte';
@@ -22,9 +20,6 @@
 	let { content, here, faces = {}, small = {}, page }: { content: QuestListContent; here: string; faces?: Record<string, Picture>; /** Of what they give. */ small?: Record<string, Picture>; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const { conditions } = $derived(content);
-	/** What nearly all of them give splits nothing. */
-	const all = $derived(content.kinds.reduce((sum, k) => sum + k.quests, 0));
-	const giving = $derived(content.giving.filter((g) => g.quests <= TOO_MANY * all || g.gives === conditions.gives));
 	/** What few readers need must be in sight if it is set. */
 	const rare = $derived(conditions.linked !== null || conditions.goal !== null || (conditions.text !== '' && conditions.way !== 'name'));
 	const any = $derived(questQuery(conditions) !== '');
@@ -67,13 +62,13 @@
 	};
 </script>
 
-{#snippet picks(name: string, title: string, any: string, chosen: string | null, choices: { key: string; quests: number; word: ReturnType<PageContext['kindOf']>; otherwise: string; icon?: ItemKind }[])}
+{#snippet picks(name: string, title: string, any: string, chosen: string | null, choices: { key: string; quests: number; word: ReturnType<PageContext['kindOf']>; otherwise: string }[])}
 	<fieldset class="marks">
 		<legend>{title}</legend>
 		<div>
 			<label><input form="quest-list" type="radio" {name} value="" checked={chosen === null} />{any}</label>
-			{#each choices as { key, quests, word, otherwise, icon } (key)}
-				<label><input form="quest-list" type="radio" {name} value={key} checked={key === chosen} />{#if icon}<ItemIcon kind={icon} />{/if}<span><GameText {word} {otherwise} {page} /> <small>{quests}</small></span></label>
+			{#each choices as { key, quests, word, otherwise } (key)}
+				<label><input form="quest-list" type="radio" {name} value={key} checked={key === chosen} /><span><GameText {word} {otherwise} {page} /> <small>{quests}</small></span></label>
 			{/each}
 		</div>
 	</fieldset>
@@ -95,7 +90,7 @@
 			aria-describedby={content.tooLong ? 'quest-problem' : undefined}
 			aria-invalid={content.tooLong ? 'true' : undefined}
 		/>
-		<button type="submit">{m.questMap.apply}</button>
+		<button type="submit">{m.search.submit}</button>
 		<button class="more" type="button" popovertarget="narrow" data-set={any ? '' : undefined}>{m.screen.narrow}</button>
 		<a href={here + OPENINGS}>{m.openings.find}</a>
 	</form>
@@ -103,7 +98,6 @@
 	<div id="narrow" class="search" popover role="group" aria-label={m.screen.narrow}>
 		<!-- What readers know a quest by: who gives it, what sort it is, what it opens up. -->
 		{@render picks('kind', m.questKind, m.questMap.anyKind, conditions.kind, kinds.map(({ questKind, quests, word }) => ({ key: questKind, quests, word, otherwise: m.questKinds[questKind] })))}
-		{#if giving.length > 0}{@render picks('gives', m.person.given, m.search.noChoice, conditions.gives, giving.map(({ gives, quests }) => ({ key: gives, quests, word: null, otherwise: m.item.kinds[gives], icon: gives })))}{/if}
 		{#if content.unlocks.length > 0}
 			{@render picks('unlock', m.questMap.unlock, m.questMap.anyUnlock, conditions.unlock, content.unlocks.map(({ unlock, quests }) => ({ key: unlock, quests, word: null, otherwise: unlockWord(unlock) })))}
 		{/if}
@@ -141,7 +135,7 @@
 				{/each}
 			</select>
 		</details>
-		<button type="submit" form="quest-list">{m.questMap.apply}</button>
+		<button type="submit" form="quest-list">{m.search.submit}</button>
 	</div>
 {/key}
 
@@ -163,9 +157,6 @@
 		{/if}
 		{#if conditions.goal}
 			<li><a href={without({ goal: null })}>{m.search.remove}: {m.questMap.goal} – {m.objectiveKind[conditions.goal]}</a></li>
-		{/if}
-		{#if conditions.gives}
-			<li><a href={without({ gives: null })}>{m.search.remove}: {m.person.given} – {m.item.kinds[conditions.gives]}</a></li>
 		{/if}
 		{#if conditions.unlock}
 			<li><a href={without({ unlock: null })}>{m.search.remove}: {m.questMap.unlock} – {unlockWord(conditions.unlock)}</a></li>
@@ -198,11 +189,11 @@
 				{#if face}<img src={face.path} width={face.width} height={face.height} alt="" loading="lazy" />{:else}<span class="sign"><PersonSign of="quests" /></span>{/if}
 				<div>
 					<TargetLink target={{ state: 'resolved', ref: row.ref }} {page} />
-					{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
 					{#if row.match}<FoundAs match={row.match} {page} />{/if}
 					<small>
 						{#if giver.state === 'resolved'}<span class="raw">{m.giver}: </span><GameText word={page.wordOf(giver.ref)} {page} /> · {:else if !openGivers || giver.state !== 'not_given'}{m.giver}: {m.gap[giver.state]} · {/if}<GameText word={page.kindOf(row.questKind)} otherwise={m.questKinds[row.questKind]} {page} />
 						{#if level}<b><Digits text="{level.friend ? m.person.facts : m.level} {level.level}" {page} /></b>{/if}
+						{#if isTwin(row.ref)}{m.systems.numberHere(row.ref.id)}{/if}
 					</small>
 					{#if gives.length > 0 || more > 0}
 						<div class="gives" role="group" aria-label={m.person.given}>

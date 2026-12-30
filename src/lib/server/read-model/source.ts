@@ -103,8 +103,6 @@ export type QuestOutline = {
 	recipes: string[];
 	/** By the ID of the quest: see `allBrings`. */
 	brings: Record<string, Brings>;
-	/** Those that give a thing of a kind, whatever else they give. */
-	giving: Partial<Record<ItemKind, string[]>>;
 };
 export type ProgressionOutline = Pick<WebProgression, 'id' | 'progressionKind' | 'character'>;
 /** Types whose records a list shows in full. */

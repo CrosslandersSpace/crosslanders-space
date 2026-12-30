@@ -292,7 +292,6 @@ async function compare(projection: WebProjection, locales: readonly Locale[], wi
 					? []
 					: [
 							...OBJECTIVE_KINDS.map((goal) => ({ goal })),
-							...Object.keys(outline.giving).map((gives) => ({ gives })),
 							...UNLOCK_CHOICES.flatMap((unlock) => [{ unlock }, { unlock, linked: 'quest' }]),
 							...QUEST_WAYS.flatMap((way) => ['reed', 'e', 'zzz', 'raed', 'olad'].map((text) => ({ text, way }))),
 							{ text: 'e', way: 'goal', goal: 'deliver', unlock: 'completion' }

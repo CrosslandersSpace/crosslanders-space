@@ -11,7 +11,7 @@ export type Brings = {
 	level: { level: number; friend: boolean } | null;
 };
 /** `rewards`: as one list. */
-export type QuestRow = { id: string; giver: Target; rewards: Slot[]; levels: { level: number; character: ProgressionOutline['character'] }[] };
+export type QuestRow = { id: string; giver: Target; rewards: Slot[]; levels: { target: Target; level: number; character: ProgressionOutline['character'] }[] };
 /** On one tile. The rest is a number: the quest itself says all. */
 const MOST = 4;
 
@@ -19,7 +19,9 @@ function bringsOf({ giver, rewards, levels }: QuestRow): Brings {
 	const things = rewards.flatMap((s) => (s.kind === 'target' && s.target.state === 'resolved' && !s.conditional ? [{ target: s.target, quantity: s.quantity }] : []));
 	const once = [...new Map(things.map((t) => [`${t.target.ref.type}|${t.target.ref.id}|${t.quantity.state === 'given' ? t.quantity.value : ''}`, t])).values()];
 	const gives = once.slice(0, MOST);
-	const whose = levels.length === 1 ? levels[0]! : null;
+	// A level that is withdrawn is no level here.
+	const shown = levels.filter((l) => l.target.state === 'resolved');
+	const whose = shown.length === 1 ? shown[0]! : null;
 	const friend = whose?.character.state === 'resolved' && giver.state === 'resolved' && whose.character.ref.type === giver.ref.type && whose.character.ref.id === giver.ref.id;
 	return {
 		gives,

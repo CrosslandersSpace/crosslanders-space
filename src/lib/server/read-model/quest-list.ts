@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { edgeOf } from '../../contracts/quest-relations.ts';
-import { ITEM_KINDS, OBJECTIVE_KINDS, type EntityRef, type ItemKind, type Objective, type Target, type WebQuest } from '../../contracts/web.ts';
+import { OBJECTIVE_KINDS, type EntityRef, type Objective, type Target, type WebQuest } from '../../contracts/web.ts';
 import { UNLOCK_CHOICES, type QuestConditions, type QuestWay, type ReadQuestConditions, type UnlockChoice } from '../../quest-address.ts';
 import { MAX_RESULTS } from '../../search-address.ts';
 import { entityKey, kindLists } from './lists.ts';
@@ -23,8 +23,6 @@ export type QuestListContent = {
 	kinds: KindList[];
 	givers: { ref: EntityRef; quests: number }[];
 	goals: { goal: Objective['kind']; quests: number }[];
-	/** The kinds of what they give. */
-	giving: { gives: ItemKind; quests: number }[];
 	/** Only what some quest opens up. */
 	unlocks: { unlock: UnlockChoice; quests: number }[];
 	/** What the text finds by the other half of the objectives: named, or only meeting a condition. With all other conditions. */
@@ -81,10 +79,9 @@ export async function readQuests(
 	locale: Locale,
 	page: number
 ): Promise<QuestListContent | null> {
-	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes, brings, giving } = await source.questOutline();
+	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes, brings } = await source.questOutline();
 	const kinds = kindLists(counts);
 	const goals = GOALS.map((goal) => ({ goal, quests: byGoal[goal]?.length ?? 0 })).filter((g) => g.quests > 0);
-	const given = ITEM_KINDS.map((gives) => ({ gives, quests: giving[gives]?.length ?? 0 })).filter((g) => g.quests > 0);
 	const opening = { recipe: recipes, completion: [...new Set(links.flatMap((l) => (l.kind === 'completion' ? l.to : [])))] };
 	const unlocks = UNLOCK_CHOICES.map((unlock) => ({ unlock, quests: opening[unlock].length })).filter((u) => u.quests > 0);
 	// Without a recipe among the rewards, such a search could only say that nothing was found.
@@ -95,7 +92,6 @@ export async function readQuests(
 		linked: read.linked,
 		goal: goals.some((g) => g.goal === read.goal) ? read.goal : null,
 		unlock: unlocks.some((u) => u.unlock === read.unlock) ? read.unlock : null,
-		gives: given.some((g) => g.gives === read.gives) ? read.gives : null,
 		text: canFind ? read.text : '',
 		way: canFind ? read.way : 'name'
 	};
@@ -105,8 +101,7 @@ export async function readQuests(
 	const limits = [
 		conditions.linked && idsWith[conditions.linked],
 		conditions.goal && byGoal[conditions.goal]!,
-		conditions.unlock && opening[conditions.unlock],
-		conditions.gives && giving[conditions.gives]!
+		conditions.unlock && opening[conditions.unlock]
 	].filter((ids) => ids !== null);
 	const filterBy = (text: string[] | null | undefined) => {
 		const [first, ...rest] = [...limits, ...(text ? [text] : [])].map((ids) => new Set(ids));
@@ -132,13 +127,11 @@ export async function readQuests(
 			conditions.kind !== read.kind ||
 			conditions.giver !== read.giver ||
 			conditions.goal !== read.goal ||
-			conditions.unlock !== read.unlock ||
-			conditions.gives !== read.gives,
+			conditions.unlock !== read.unlock,
 		tooLong,
 		kinds,
 		givers: people,
 		goals,
-		giving: given,
 		unlocks,
 		other: other > 0 ? { way: conditions.way === 'goal' ? 'goal_condition' : 'goal', found: other } : null,
 		near: byText?.near ?? [],

@@ -194,11 +194,8 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 			const kinds: QuestOutline['kinds'] = {};
 			const givers = new Map<string, number>();
 			const goals: QuestOutline['goals'] = {};
-			const giving: QuestOutline['giving'] = {};
 			const characterOf = new Map(progressions.map((p) => [p.id, p.character]));
-			for (const { id, questKind, giver, objectives, rewards } of quests) {
-				const given = rewards.flat().flatMap((s) => (s.kind === 'target' && !s.conditional && s.target.state === 'resolved' ? [entityOf(s.target.ref)] : [])).flatMap((e) => (e?.type === 'item' && e.kind ? [e.kind] : []));
-				for (const kind of new Set(given)) (giving[kind] ??= []).push(id);
+			for (const { id, questKind, giver, objectives } of quests) {
 				for (const kind of new Set(objectives.map((o) => o.kind))) (goals[kind] ??= []).push(id);
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
 				if (giver.state === 'resolved' && giver.ref.type === 'character') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
@@ -211,8 +208,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				days: quests.filter((q) => (q.calendarGuidance?.value ?? []).length > 0).map((q) => q.id),
 				goals,
 				recipes: quests.filter((q) => (q.recipeUnlocks?.value ?? []).length > 0).map((q) => q.id),
-				giving,
-				brings: allBrings(quests.map(({ id, giver, rewards, progressions: own }) => ({ id, giver, rewards: rewards.flat(), levels: own.flatMap(({ target, level }) => (target.state === 'resolved' ? [{ level, character: characterOf.get(target.ref.id) ?? { state: 'not_given' as const } }] : [])) })))
+				brings: allBrings(quests.map(({ id, giver, rewards, progressions: own }) => ({ id, giver, rewards: rewards.flat(), levels: own.map(({ target, level }) => ({ target, level, character: (target.state === 'resolved' && characterOf.get(target.ref.id)) || { state: 'not_given' as const } })) })))
 			};
 		},
 		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
