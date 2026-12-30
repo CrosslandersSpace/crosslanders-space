@@ -3,7 +3,8 @@ import type { Feature, OpenedPart } from '../../contracts/openings.ts';
 import type { WebProgression, EntityRef, Slot, Target } from '../../contracts/web.ts';
 import { textsOf, type PageTexts } from './read.ts';
 import type { PageSource } from './source.ts';
-import { costsOf, type TilePrice } from './tiles.ts';
+import { costsOf } from '../../prices.ts';
+import type { TilePrice } from './tiles.ts';
 
 /** `rewards`: one list for each table, as the quest has them. */
 export type PersonQuest = { ref: EntityRef; friend: boolean; rewards: Slot[][] };

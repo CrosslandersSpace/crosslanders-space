@@ -75,7 +75,7 @@
 				{#if pictures?.[ref.id]}<img src={pictures[ref.id]!.path} width={pictures[ref.id]!.width} height={pictures[ref.id]!.height} alt="" loading="lazy" />{:else if pictures && shades[ref.id]}<svg class="kind-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill={shades[ref.id]} stroke="currentColor" /></svg>{:else if pictures}<ItemIcon kind={icons[ref.id] ?? 'other'} />{/if}
 				<TargetLink target={{ state: 'resolved', ref }} current={chosen === ref.id} narrow={pictures !== undefined} {page} />
 				{#if pictures && tiles[ref.id]}<TileFoot tile={tiles[ref.id]!} {small} {page} />{/if}
-				{#if compare}<button class="lay" type="button" data-compare={ref.id} aria-pressed="false" aria-label={m.compare.mark(page.nameOf(ref) ?? m.unknown)} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zm2 2v10h4V7zm8-2h8v14h-8z" /></svg></button>{/if}
+				{#if compare}<button class="lay" type="button" data-compare={ref.id} aria-pressed="false" aria-label={m.compare.mark(page.spokenOf(ref) ?? m.unknown)} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zm2 2v10h4V7zm8-2h8v14h-8z" /></svg></button>{/if}
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
 				{#if categories.length > 0 && (!pictures || twin)}

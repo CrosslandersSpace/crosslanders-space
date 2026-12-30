@@ -25,9 +25,8 @@ const OWN_RECORDS: Record<string, Record<string, string>> = {
 	// Models and their colours, which the viewer unpacks into addresses of the page itself. Also on I04V.
 	I02V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
 	I04V: { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" },
-	G07: { 'script-src': "'self'" },
-	// The residents who answer, quests and their dialogues, and the search of the whole site. The next step comes without a new page, and it can be an item with its model: then these rules still hold.
-	...Object.fromEntries(['search', 'I03V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
+	// The residents who answer, quests and their dialogues, the lists of the guide, the board for photos, and the search of the whole site. The next step comes without a new page, and it can be an item with its model: then these rules still hold.
+	...Object.fromEntries(['search', 'I03V', ...Array.from({ length: 15 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`), 'A01', 'C01', 'dialogue'].map((view) => [view, { 'script-src': "'self'", 'connect-src': "'self' blob:", 'img-src': "'self' data: blob:" }]))
 };
 
 /**

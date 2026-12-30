@@ -117,6 +117,16 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		}
 	});
 
+	it('knows the room for its mark before the page is read in, so that nothing below it moves', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/items');
+		await tab.until(MARK);
+		// `:has` would hold only when all of the page is there: the first element says it.
+		const answer = await tab.run<string>(`fetch(location.href).then((r) => r.text()).then((html) => /<html[^>]*>/.exec(html)[0])`);
+		expect(answer).toContain(' data-marked');
+		expect(await tab.run(`parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--above')) > 0`)).toBe(true);
+		await tab.close();
+	});
+
 	it('takes a new version with its own data, throws the old one away, and goes back the same way', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);

@@ -4,7 +4,7 @@ import { WAYS, type FilteredList } from '../filters.ts';
 import { cut, cutQuest, entityKey } from '../server/read-model/lists.ts';
 import { createMemorySource } from '../server/read-model/memory.ts';
 import type { OpeningRecords } from '../server/read-model/openings.ts';
-import type { OutlineRow } from '../server/read-model/outline.ts';
+import { heldIn, RELATIONS, type Held, type OutlineRow, type Relation } from '../server/read-model/outline.ts';
 import type { SongRecord } from '../server/read-model/songs.ts';
 import type { CharacterDetail, Cut, Goods, PageSource, QuestDetail, QuestOutline, ShopOutline, Window } from '../server/read-model/source.ts';
 
@@ -20,9 +20,9 @@ const OTHERS = Object.keys({
 /** So many that one is small. */
 export const QUEST_GROUPS = 16;
 export const questFile = (id: string) => `quests-${Number(id) % QUEST_GROUPS}` as const;
-export type GuideFile = `kind-${OtherType}` | ReturnType<typeof questFile> | 'quests-friends' | `outline-${FilteredList}` | `system-${keyof ItemSystems}` | 'goods' | 'songs' | 'counts' | 'quest-outline' | 'errands' | 'openings' | 'shops' | 'levels';
+export type GuideFile = `kind-${OtherType}` | ReturnType<typeof questFile> | 'quests-friends' | `outline-${FilteredList}` | `system-${keyof ItemSystems}` | `held-${Relation}` | 'goods' | 'songs' | 'counts' | 'quest-outline' | 'errands' | 'openings' | 'shops' | 'levels';
 /** These have the answer to a question in short. The file of all records has it too. */
-export const hasOther = (name: string) => /^(items|kind|quests|outline|system|said|own)-|^(goods|songs|counts|quest-outline|errands|openings|shops|levels)$/.test(name);
+export const hasOther = (name: string) => /^(items|kind|quests|outline|system|held|said|own)-|^(goods|songs|counts|quest-outline|errands|openings|shops|levels)$/.test(name);
 
 /** `more`: what its page says beside the record itself, with its lists in full. */
 type Kept<E extends WebEntity = WebEntity> = { entity: E; more?: Pick<QuestDetail, 'shops' | 'backlinks'> };
@@ -33,6 +33,11 @@ type Errands = { outline: Awaited<ReturnType<PageSource['errandOutline']>>; rows
 const GOODS_ROWS = 3;
 type Traded = { goods: Goods[]; sales: Awaited<ReturnType<PageSource['sales']>> };
 type Shops = { outline: ShopOutline[]; shops: WebShop[] };
+
+/** For each thing the records that name it, and those that it only meets a condition of. */
+type Relations = [thing: string, named: string[], met: string[]][];
+const relationOf = (rows: Held[]): Relations =>
+	[...Map.groupBy(rows, (h) => h.thing)].map(([thing, all]) => [thing, all.flatMap((h) => (h.named ? h.id : [])), all.flatMap((h) => (h.named ? [] : h.id))]);
 
 const ALL = Number.MAX_SAFE_INTEGER;
 /** `projection`: without what no page may show. */
@@ -51,6 +56,8 @@ export async function guideFilesOf(projection: WebProjection): Promise<Map<Guide
 	// A person's page has all of theirs.
 	files.set('quests-friends', quests.filter((q) => q.questKind === 'friendship_arc').map((entity): Kept => ({ entity })));
 	for (const list of Object.keys(WAYS) as FilteredList[]) files.set(`outline-${list}`, await source.outline(list));
+	const all = projection.entities.map((e) => e.id);
+	for (const relation of RELATIONS) files.set(`held-${relation}`, relationOf(heldIn(relation, all, projection)));
 	const systems: Counts['systems'] = {};
 	for (const system of ITEM_SYSTEMS) {
 		const { total, rows } = await source.systemItems(system, 0, ALL);
@@ -71,7 +78,7 @@ export async function guideFilesOf(projection: WebProjection): Promise<Map<Guide
 }
 
 const ANSWERED = [
-	'entities', 'records', 'count', 'questOutline', 'errandOutline', 'errands', 'outline', 'openings', 'shopOutline', 'shops', 'progressionRecords', 'systemItems', 'systemsOf', 'withDialogue', 'goods', 'sales', 'songs'
+	'entities', 'records', 'count', 'questOutline', 'errandOutline', 'errands', 'outline', 'openings', 'shopOutline', 'shops', 'progressionRecords', 'systemItems', 'systemsOf', 'withDialogue', 'goods', 'sales', 'songs', 'held', 'holders'
 ] as const satisfies (keyof PageSource)[];
 export type GuideSource = Pick<PageSource, (typeof ANSWERED)[number]> & { detail(ref: EntityRef, window: Window): Promise<QuestDetail | CharacterDetail | undefined> };
 export const GUIDE_ANSWERS = ANSWERED;
@@ -85,13 +92,16 @@ export function guideSource(load: <T>(name: GuideFile) => Promise<T>, isFriends:
 	};
 	const byId = <T>(rows: T[], idOf: (row: T) => string, ids: string[]) => {
 		const at = new Map(rows.map((row) => [idOf(row), row]));
-		return ids.flatMap((id) => at.get(id) ?? []);
+		// A row can be a list itself.
+		return ids.flatMap((id) => (at.has(id) ? [at.get(id)!] : []));
 	};
 	/** The records with these keys, from as few files as have them. */
 	const find = async (refs: EntityRef[], fileOf: (ref: EntityRef) => GuideFile): Promise<Kept[]> => {
 		const names = [...new Set(refs.map(fileOf))];
 		return byId((await Promise.all(names.map((name) => load<Kept[]>(name)))).flat(), (k) => entityKey(k.entity), refs.map(entityKey));
 	};
+	const held = async (relation: Relation, ids: string[]): Promise<Held[]> =>
+		byId(await load<Relations>(`held-${relation}`), ([thing]) => thing, [...new Set(ids)]).flatMap(([thing, named, met]) => [...named.map((id) => ({ thing, id, named: true })), ...met.map((id) => ({ thing, id, named: false }))]);
 	const fileOf = (ref: EntityRef): GuideFile => (ref.type === 'quest' ? questFile(ref.id) : (`kind-${ref.type}` as GuideFile));
 	return {
 		detail: (ref, window) =>
@@ -161,6 +171,12 @@ export function guideSource(load: <T>(name: GuideFile) => Promise<T>, isFriends:
 					return found.length === ids.length ? found : (await whole()).sales(ids);
 				},
 				(source) => source.sales(ids)
+			),
+		held: (relation, ids) => either(() => held(relation, ids), (source) => source.held(relation, ids)),
+		holders: (relation, ids) =>
+			either(
+				async () => [...Map.groupBy(await held(relation, ids), (h) => h.id)].map(([id, all]) => ({ id, named: all.some((h) => h.named) })),
+				(source) => source.holders(relation, ids)
 			),
 		songs: () => either(() => load<SongRecord[]>('songs'), (source) => source.songs()),
 		withDialogue: (ids) =>

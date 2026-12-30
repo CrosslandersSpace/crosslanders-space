@@ -32,6 +32,7 @@ export const listedEn = {
 	control: 'Control',
 	keysTitle: 'Keys and buttons',
 	notOnScreen: 'Not in the list where keys are changed.',
+	noKey: 'Without a confirmed key',
 	devices: { keyboard: 'Keyboard', mouse: 'Mouse', gamepad: 'Controller', android_button: 'Android button' } satisfies Record<Device, string> as Record<Device, string>,
 	keys: {
 		escape: 'Esc', enter: 'Enter', space: 'Space', tab: 'Tab', backspace: 'Backspace', caps_lock: 'Caps Lock',
@@ -100,6 +101,7 @@ export const listedJa: typeof listedEn = {
 	control: '操作',
 	keysTitle: 'キーとボタン',
 	notOnScreen: 'キーを変更する一覧にはありません。',
+	noKey: 'キーが未確認の操作',
 	devices: { keyboard: 'キーボード', mouse: 'マウス', gamepad: 'コントローラー', android_button: 'Androidのボタン' },
 	keys: {
 		escape: 'Esc', enter: 'Enter', space: 'スペース', tab: 'Tab', backspace: 'Backspace', caps_lock: 'Caps Lock',

@@ -20,7 +20,13 @@ const OTHERS = LOCALES.filter((l) => l !== 'en' && l !== 'ja');
 const BEGUN = OTHERS.filter((l) => INTERFACE[l]);
 const ALL = placesOf(MESSAGES.en).filter((p) => p !== 'tag' && p !== 'site');
 const isOpen = (place: string) => OPEN.some((o) => place === o || place.startsWith(`${o}.`));
-const at = (words: object, place: string) => place.split('.').reduce<unknown>((part, key) => (part as Record<string, unknown> | undefined)?.[key], words);
+/** A name can have a point in it, such as `quest.giver`. */
+const at = (words: unknown, place: string): unknown => {
+	if (place === '') return words;
+	if (typeof words !== 'object' || words === null) return undefined;
+	const key = Object.keys(words).find((k) => place === k || place.startsWith(`${k}.`));
+	return key === undefined ? undefined : at((words as Record<string, unknown>)[key], place.slice(key.length + 1));
+};
 /** Everything that is said on the plaza and in the menu, with its language. */
 const PLAZA_WORDS = [
 	...VIEWS.map((v) => v.title),
@@ -47,7 +53,8 @@ describe('the words of the interface', () => {
 		for (const place of placesOf(INTERFACE[l]!)) {
 			const [english, own] = [at(MESSAGES.en, place), at(INTERFACE[l]!, place)];
 			expect(typeof own, place).toBe(typeof english);
-			if (typeof english === 'string') expect((own as string).match(/\{\w+\}/g), place).toEqual(english.match(/\{\w+\}/g));
+			// Their order is that of the language.
+			if (typeof english === 'string') expect((own as string).match(/\{\w+\}/g)?.sort(), place).toEqual(english.match(/\{\w+\}/g)?.sort());
 			// A word that is there and says nothing would be worse than an English one. Between two words there can be only a sign.
 			if (typeof own === 'string' && english !== '' && english !== ' ') expect(own.trim(), place).not.toBe('');
 			// Only what is written for one language alone may leave something out, such as whether there is one or there are several.

@@ -2,6 +2,7 @@
 	import type { WebAnnouncement } from '../contracts/guidance.ts';
 	import { ACTIVITY_PARTS } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import TargetLink from './TargetLink.svelte';
 
 	/** Events that texts of the game describe. Each leads to the page of its text. */
@@ -12,7 +13,7 @@
 	const rows = $derived(events.map((record) => ({ record, twin: isTwin(record), parts: partsOf(record) })));
 </script>
 
-<p class="note">{m.events}</p>
+<Aside words={m.events} />
 <ul class="links">
 	{#each rows as { record, twin, parts } (record.id)}
 		<li>

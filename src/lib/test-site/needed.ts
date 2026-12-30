@@ -16,7 +16,7 @@ const GUIDE: Record<string, { list: Ahead; one?: Ahead }> = {
 	living: { list: ['counts', 'around', 'levels'] },
 	guild: { list: ['counts', 'around', 'levels'] },
 	activities: { list: ['counts', 'outline-events', 'around', 'levels'], one: ['kind-tournament', 'kind-shared_goal', 'kind-bounty'] },
-	explore: { list: ['counts', 'outline-landmarks', 'kind-landmark', 'around'], one: ['kind-landmark', 'around'] },
+	explore: { list: ['counts', 'outline-landmarks', 'kind-landmark', 'around', 'system-mount'], one: ['kind-landmark', 'around'] },
 	social: { list: ['counts', 'outline-emotes', 'system-emote', 'around'] },
 	help: { list: ['counts', 'outline-tutorials', 'kind-tutorial', 'around'] },
 	world: { list: ['around', 'levels', 'kind-character'] },
@@ -49,8 +49,7 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 		const quest: FileName[] = place === 'quests' || place === 'tasks' ? [questFile(id!), ownOf('quest', id!)] : [];
 		return [...search, ...(guided.one ?? guided.list), ...quest, `said-${locale}`];
 	}
-	// A song is found by its name in any language.
-	if (section === 'items' && address.searchParams.has('songs')) return [...search, ...list, 'names', 'assets-songs', 'songs', `said-${locale}`];
+	if (section === 'items' && address.searchParams.has('songs')) return [...search, ...list, 'assets-songs', 'songs', `said-${locale}`];
 	if (section === 'items') return [...search, ...list, 'around', 'kind-collection', `said-${locale}`];
 	// What is not foreseen asks for itself, when it is made.
 	return [...search, `said-${locale}`];

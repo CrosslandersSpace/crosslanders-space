@@ -53,7 +53,7 @@ export const systemsEn = {
 	/** Links to the entries of the page that is open. */
 	onThisPage: 'Entries on this page',
 	/** What a view shows besides these lists. */
-	base: { G06: 'Merchants', G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' } as Record<string, string>,
+	base: { G06: 'Merchants', G07: 'Recipes', G08: 'Levels', G09: 'Levels', G10: 'Festivals' },
 	sections: {
 		goods: 'Buying, selling, exchanging',
 		currencies: 'Currencies',
@@ -212,7 +212,7 @@ export const systemsEn = {
 	amount: (n: number) => `Amount: ${n}. What it counts is not confirmed.`,
 	/** The recipients stand above it. */
 	progressPoints: (n: number) => `Points for the levels of the recipient: ${n}`,
-	raw: (n: string) => `(listed as ${n})`,
+	raw: (n: number) => `(listed as ${n})`,
 	rawNote: 'How many a player really gets is not confirmed.',
 	levelPoints: 'Points',
 	/** For an objective of which neither is known. */

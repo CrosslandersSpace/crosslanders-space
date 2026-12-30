@@ -52,15 +52,16 @@ let callers = 0;
 const fetch = (address: string | URL, { headers, ...init }: RequestInit & { headers?: Record<string, string> } = {}) =>
 	globalThis.fetch(address, { ...init, headers: { 'cf-connecting-ip': `10.0.${++callers >> 8}.${callers & 255}`, ...headers } });
 
+/** Every view that is a screen of the game. */
+const SCREENS = /^(I0[1-4]V|G(0[1-9]|1[0-5])|A01|C01|dialogue|search)$/;
 /** The pages where a reader can note something also have a script of this site, and five may ask for something: for the scene of the front page, for the model and the sounds of an item, for the names, for what is known about all items, and for all results of a search. Where a resident answers, the next step can be any of these. */
 function policyOf(path: string): string {
 	const inside = path.split('?')[0]!.split('/').slice(2).join('/');
 	const view = inside === 'search' ? inside : inside.startsWith('dialogue/') ? 'dialogue' : (resolveView(inside)?.view.id ?? '');
 	const home = /^\/[^/?]+\/?(\?|$)/.test(path) && isLocale(path.split('?')[0]!.split('/')[1]);
-	if (!home && (!isLocale(path.split('/')[1]) || !['I01V', 'I02V', 'I03V', 'I04V', 'G07', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view))) return POLICY;
+	if (!home && (!isLocale(path.split('/')[1]) || !SCREENS.test(view))) return POLICY;
 	// Models and their colours are unpacked into addresses of the page itself.
-	if (home || ['I01V', 'I02V', 'I03V', 'I04V', 'G01', 'G03', 'G04', 'G05', 'G14', 'C01', 'dialogue', 'search'].includes(view)) return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
-	return `${POLICY}; script-src 'self'`;
+	return `${POLICY.replace("img-src 'self' data:", "img-src 'self' data: blob:")}; script-src 'self'; connect-src 'self' blob:`;
 }
 
 /** Stands between the site and its store, so that a test can take the store away. */
@@ -184,7 +185,7 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 		const response = await fetch(origin + path, { redirect: 'manual' });
 		const html = await response.text();
 		expect(response.status, `${path}\n${log.slice(-2000)}`).toBe(status);
-		expect(html, path).toMatch(new RegExp(`<html lang="${language}">`));
+		expect(html, path).toMatch(new RegExp(`<html lang="${language}"( data-fills)?>`));
 		expect(Object.fromEntries(response.headers), path).toMatchObject({
 			'content-type': expect.stringMatching(/^text\/html/),
 			...HEADERS,

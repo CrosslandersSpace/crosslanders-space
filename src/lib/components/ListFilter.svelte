@@ -13,9 +13,12 @@
 	/**
 	 * The form that narrows a list: a plain form, so it works without scripts and its result is an address.
 	 * `list`: the part of the view that is open, which stays open. `open`: the word in the field for the name, which then is in sight, and only the other choices are folded.
+	 * `behind`: all of it opens from one button, and what was chosen stays in sight.
 	 */
-	let { filter, list, here, open = '', page }: { filter: Filter; list: string | null; here: string; open?: string; page: PageContext } = $props();
+	let { filter, list, here, open: asked = '', behind = false, page }: { filter: Filter; list: string | null; here: string; open?: string; behind?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
+	/** Nothing to type where the things have no name. */
+	const open = $derived(WAYS[filter.list].length > 0 ? asked : '');
 	const f = $derived(m.filter);
 	const now = $derived<FilterConditions>({ text: filter.text, way: filter.way, marks: filter.chosen.map((k) => k.key) });
 	const hrefWith = (change: Partial<FilterConditions>) => here + filterQuery(list, { ...now, ...change });
@@ -101,7 +104,7 @@
 	<!-- Made anew for every address: a choice that was taken back must not stay in a field. -->
 	{#key hrefWith({})}
 		<!-- What was found is below the form: the address leads there. -->
-		<form class="search" role="search" aria-label={f.title} action="{here}#found" method="get">
+		<form class={['search', open && 'short']} role="search" aria-label={f.title} action="{here}#found" method="get">
 			{#if list}<input type="hidden" name="list" value={list} />{/if}
 			{#each filter.chosen as k (k.key)}<input type="hidden" name="kind" value={k.key} />{/each}
 			{#if open}
@@ -125,7 +128,10 @@
 		</form>
 	{/key}
 {/snippet}
-{#if open}{@render form()}{:else}
+{#if behind}
+	<button class="opens" type="button" popovertarget="narrow" data-set={filter.active ? '' : undefined}>{m.screen.narrow}</button>
+	<div id="narrow" popover role="group" aria-label={m.screen.narrow}>{@render form()}</div>
+{:else if open}{@render form()}{:else}
 	<details open={filter.active || filter.ignored}><summary>{f.title}</summary>{@render form()}</details>
 {/if}
 {#if filter.active || filter.ignored}
@@ -171,6 +177,66 @@
 {/if}
 
 <style>
+	.opens {
+		min-height: 2.75rem;
+		width: auto;
+		margin: 0;
+		padding-inline: 1rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		color: var(--ink);
+		background: var(--button);
+		cursor: pointer;
+	}
+	.opens:is(:hover, [data-set]) {
+		background: var(--chosen);
+	}
+	[popover] {
+		width: min(26rem, 100% - 1.5rem);
+		max-height: 90svh;
+		margin: auto;
+		padding: 0.75rem;
+		border: 0;
+		border-radius: 1.6rem;
+		color: var(--ink);
+		background: var(--paper);
+		box-shadow: 0 0.3rem 0 var(--shadow);
+	}
+	[popover]::backdrop {
+		background: var(--veil);
+	}
+	/* The field, and beside it the button for all else. */
+	.short {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		max-width: none;
+		margin: 0 0 0.5rem;
+	}
+	.short > .line {
+		flex: 0 1 26rem;
+		min-width: min(100%, 14rem);
+	}
+	.short > details {
+		margin: 0;
+	}
+	.short > details[open] {
+		flex: 1 0 100%;
+		max-width: 26rem;
+	}
+	.short > details > summary {
+		width: fit-content;
+		box-sizing: border-box;
+		min-height: 2.75rem;
+		padding: 0.5rem 1rem;
+		border-radius: 1.4rem;
+		font-size: 0.875rem;
+		font-weight: 700;
+		background: var(--button);
+	}
 	/* The field and its button are one thing. */
 	.line {
 		display: flex;

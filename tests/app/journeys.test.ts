@@ -51,8 +51,8 @@ describe('the ways over several pages', () => {
 		await walk('/en/items/103', own, ['/en/guide/people/301', '/en/items/103']);
 	});
 	it('F03: from the merchants over a currency to what it buys and how that is made', async () => {
-		const pages = await walk('/en/guide/economy', own, ['/en/items/108', '/en/items/103', '/en/guide/crafting/201', '/en/items/101']);
-		expect(textOf(pages[2]!.main)).toContain('Tin coin 30');
+		const pages = await walk('/en/guide/economy', own, [/economy\?list=108/, '/en/items/108', '/en/items/103', '/en/guide/crafting/201', '/en/items/101']);
+		expect(textOf(pages[3]!.main)).toContain('Tin coin 30');
 	});
 	it('F07: from the news to the activities and a reward, without a word that something is running', async () => {
 		const pages = await walk('/en/guide/news', own, ['/en/guide/activities', /\/guide\/activities(\?list=tournaments|\/60\d)/]);
@@ -61,6 +61,6 @@ describe('the ways over several pages', () => {
 	});
 	it('F01 to F03 in Japanese are the same ways', async () => {
 		await walk('/ja/items?q=灯り', own, ['/ja/items/103', '/ja/guide/people/301', '/ja/items/104']);
-		await walk('/ja/guide/economy', own, ['/ja/items/108', '/ja/items/103', '/ja/guide/crafting/201']);
+		await walk('/ja/guide/economy', own, [/economy\?list=108/, '/ja/items/108', '/ja/items/103', '/ja/guide/crafting/201']);
 	});
 });

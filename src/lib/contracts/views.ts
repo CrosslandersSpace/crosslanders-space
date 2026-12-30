@@ -26,7 +26,7 @@ export const VIEWS = [
 	{ id: 'G12', axis: 'guide', path: 'guide/social', entityId: 'none', title: { ja: '交流・エモート', en: 'Social and emotes' } },
 	{ id: 'G13', axis: 'guide', path: 'guide/help', entityId: 'optional', title: { ja: '遊び方・設定', en: 'Controls and settings' } },
 	{ id: 'G14', axis: 'guide', path: 'guide/world', entityId: 'none', title: { ja: '世界と物語', en: 'World and stories' } },
-	{ id: 'G15', axis: 'guide', path: 'guide/news', entityId: 'optional', title: { ja: '告知・更新', en: 'News and updates' } },
+	{ id: 'G15', axis: 'guide', path: 'guide/news', entityId: 'optional', title: { ja: 'ゲーム内の告知文', en: 'Notices in the game' } },
 	{ id: 'I01V', axis: 'items', path: 'items', entityId: 'none', title: { ja: 'アイテム図鑑', en: 'Item catalog' } },
 	{ id: 'I02V', axis: 'items', path: 'items', entityId: 'required', title: { ja: 'アイテム詳細', en: 'Item' } },
 	{ id: 'I03V', axis: 'items', path: 'items/collection', entityId: 'none', title: { ja: '収集・個人記録', en: 'Collections and records' } },

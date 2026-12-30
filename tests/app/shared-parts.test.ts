@@ -98,6 +98,8 @@ describe('entries that are the same', () => {
 		const open: Target = { state: 'unresolved' };
 		const cards = joinShops([shop(0, open), shop(1, item('9')), shop(2, open), shop(3, item('9')), shop(4, open, '2'), shop(5, { state: 'not_given' })]);
 		expect(cards.map((c) => c.places)).toEqual([[0, 2], [1], [3], [4], [5]]);
+		// Two that are called the same and offer the same are one for a reader too, whoever they are.
+		expect(joinShops([shop(1, item('9')), shop(3, item('8')), shop(4, item('8'), '2')], () => 'Same').map((c) => c.places)).toEqual([[1, 3], [4]]);
 	});
 	it('are counted as whole lists', () => {
 		expect(countSame([[entry('1')], [entry('2')], [entry('1')]]).map((c) => c.count)).toEqual([2, 1]);
@@ -424,9 +426,9 @@ describe('what names a thing on another page', () => {
 		const linksOf = async (address: string) => elements((await openPage(address)).body, 'a').map((a) => a.attributes.href ?? '');
 		const lists = (await linksOf('/en/items/1')).filter((href) => /#(shop|collection)-/.test(href));
 		expect(lists).toContain('/en/items/collection#collection-6');
-		const shops = (await linksOf('/en/guide/people/3')).filter((href) => href.includes('#shop-'));
-		expect(shops).toEqual(['/en/guide/economy#shop-0']);
-		for (const href of [...lists, ...shops]) {
+		const shops = (await linksOf('/en/guide/people/3')).filter((href) => href.includes('?shop='));
+		expect(shops).toEqual(['/en/guide/economy?shop=0']);
+		for (const href of lists) {
 			const [address, id] = href.split('#');
 			const { body } = await openPage(address!);
 			expect(elements(body, 'h2').filter((h) => h.attributes.id === id), href).toHaveLength(1);

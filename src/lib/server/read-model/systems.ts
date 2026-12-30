@@ -65,9 +65,9 @@ const VIEW_SECTIONS: Partial<Record<View['id'], readonly Section[]>> = {
 	G08: ['buildings', 'houses'],
 	G09: ['roles', 'offerings'],
 	G10: ['events', 'shared_goals', 'bounties', 'tournaments'],
-	G11: ['landmarks', 'signs', 'mounts'],
+	G11: ['mounts', 'landmarks', 'signs'],
 	G12: ['emotes', 'chat_expressions'],
-	G13: ['tutorials', 'controls', 'settings'],
+	G13: ['controls', 'tutorials', 'settings'],
 	G15: ['announcements']
 };
 const SYSTEM = {
@@ -82,7 +82,7 @@ const SYSTEM = {
 /** Entries that take many lines each, so that a page stays readable on a phone. */
 const LONG_ROWS_PER_PAGE = 20;
 /** Read as one table, where a part would be of no use. */
-const WHOLE: readonly Section[] = ['controls', 'settings'];
+const WHOLE: readonly Section[] = ['controls', 'settings', 'offerings'];
 const WHOLE_PER_PAGE = 500;
 const LONG_ROWS: readonly Section[] = ['goods', 'buildings', 'tutorials', 'announcements'];
 /** Offers of one thing, and offers that ask for it, in the list of goods. The page of the item has all. */
@@ -240,7 +240,8 @@ export async function readWithSections(
 	page: number,
 	list: string | null,
 	size?: number,
-	read: ReadFilter = NO_FILTER
+	read: ReadFilter = NO_FILTER,
+	shop: number | null = null
 ): Promise<{ content: PageContent | SectionContent | null; sections: SectionLink[] }> {
 	const offered: { key: Section; count: number }[] = [];
 	for (const key of VIEW_SECTIONS[view.id] ?? []) {
@@ -258,7 +259,7 @@ export async function readWithSections(
 		if (total > 0) offered.push({ key, count: total });
 	}
 	const named = offered.find((o) => o.key === list);
-	const own = named ? null : await readPage(source, view, null, locale, page, list, read);
+	const own = named ? null : await readPage(source, view, null, locale, page, list, read, shop);
 	if (offered.length === 0) return { content: own, sections: [] };
 	const hasOwn = (own ?? (await readPage(source, view, null, locale)))?.kind !== 'not_connected';
 	const chosen = named ?? (list === null && !hasOwn ? offered[0] : undefined);

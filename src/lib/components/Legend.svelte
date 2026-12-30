@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { reasonWords, type Sureness } from '../claims.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 
 	/** What a short mark in the rows below means. `titles`: what the claims are about. */
 	let { titles, claim, page }: { titles: string[]; claim: Sureness; page: PageContext } = $props();
@@ -11,4 +12,4 @@
 	);
 </script>
 
-<p class="note">{titles.join(page.m.search.between)} ({m.mark[claim.state]}): {words.join(m.space)}</p>
+<Aside words={words.join(m.space)} about={`${titles.join(page.m.search.between)} (${m.mark[claim.state]})`} />

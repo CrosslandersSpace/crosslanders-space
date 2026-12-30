@@ -3,6 +3,7 @@
 	import { hasGaps, textsShown } from '../gaps.ts';
 	import type { GuidanceEntity } from '../contracts/guidance.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import Legend from './Legend.svelte';
 	import RecordText from './RecordText.svelte';
 	import StatedPeriods from './StatedPeriods.svelte';
@@ -28,21 +29,22 @@
 	});
 </script>
 
-{#if type}<p class="note">{records.some((r) => r.type === 'landmark' && r.found) ? page.m.recorded.landmarks : m[`${type}s`]}</p>{/if}
+{#if type}<Aside words={records.some((r) => r.type === 'landmark' && r.found) ? page.m.recorded.landmarks : m[`${type}s`]} />{/if}
 {#if type === 'tutorial'}
-	<p class="note">{m.untitled}</p>
-	<p class="note">{m.button}</p>
+	<Aside words={m.untitled} />
+	<Aside words={m.button} />
 	{#if texts}<Legend titles={[m.texts]} claim={texts} {page} />{/if}
 {/if}
-{#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<p class="note">{page.m.systems.template}</p>{/if}
+{#if hasGaps(page, records.flatMap((r) => textsShown(r, true, page)))}<Aside words={page.m.systems.template} />{/if}
 {#each entry as claim (claim.state)}<Legend titles={[m.entry]} {claim} {page} />{/each}
 {#each rewards as claim (claim.state)}<Legend titles={[m.rewards]} {claim} {page} />{/each}
-{#if tournaments.some((r) => r.statedPeriods)}<p class="note">{page.m.periods.note}</p>{/if}
+{#if tournaments.some((r) => r.statedPeriods)}<Aside words={page.m.periods.note} />{/if}
 {#if type === 'landmark'}
-	<ul class="links">
+	<ul class="places">
 		{#each records as record (record.id)}<li><TargetLink target={targetOf(record)} {page} /></li>{/each}
 	</ul>
 {:else}
+	<div class="cards">
 	{#each records as record (record.id)}
 		<section class="card">
 			<h3><TargetLink target={targetOf(record)} {page} />{#if isTwin(record)}{` ${page.m.systems.numberHere(record.id)}`}{/if}</h3>
@@ -57,4 +59,34 @@
 			{/if}
 		</section>
 	{/each}
+	</div>
 {/if}
+
+<style>
+	.places {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style-type: '';
+	}
+	.places li {
+		margin: 0;
+		border-radius: 0.9rem;
+		background: var(--button);
+	}
+	.places li:hover {
+		background: var(--chosen);
+	}
+	.places :global(a) {
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
+		padding: 0.3rem 0.8rem;
+		font-size: 0.875rem;
+		line-height: 1.3;
+		text-decoration: none;
+		color: var(--ink);
+	}
+</style>
