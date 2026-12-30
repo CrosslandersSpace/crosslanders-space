@@ -21,12 +21,12 @@ const askFor = async (data: Reader, locale: Locale, query: string) => {
 };
 const plain = (text: string) => text.replace(/\s/g, '');
 /** What a row says, from the answer for the script. */
-function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
+function rowsOf({ language, categories, between, items }: FoundIndex, locale: Locale) {
 	const { messages: m } = messagesFor(locale);
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join(''))
+		plain([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', [...(same ? [same] : []), ...own.map((i) => withMark(categories[i]!))].join(between)].join(''))
 	);
 }
 /** What all pages of the site say, one after the other. */

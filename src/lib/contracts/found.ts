@@ -35,6 +35,8 @@ export type FoundIndex = {
 	language: Locale;
 	/** How numbers are written. */
 	numbers: string;
+	/** Between several words in one line. */
+	between: string;
 	categories: FoundWord[];
 	coins: { name: string; picture?: string }[];
 	grades: { step: number; name?: string }[];

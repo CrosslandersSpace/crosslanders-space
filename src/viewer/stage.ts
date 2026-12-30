@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
-import { awayFrom, middleAt } from '../lib/models/closer.ts';
+import { awayFrom, middleAt, nearIn } from '../lib/models/closer.ts';
 import { filesOf } from '../lib/models/outfit.ts';
 import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
@@ -107,6 +107,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const piece = new Box3();
 	/** The `near` with which the piece fills the picture. */
 	let nearest = 1;
+	/** The same in the pose of now, seen from the side of the first view: `of` is that pose. */
+	let fitted = { near: 1, of: '', turn: 0, lift: 0 };
 	const marks = openMarks();
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
@@ -157,7 +159,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		camera.aspect = width / height;
 		const all = whole();
 		const { radius } = all;
-		const away = all.away / now.near;
+		const away = all.away / nearIn(now.near, nearest, fitted.near);
 		const middle = new Vector3(...middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), all.middle.toArray()));
 		const turn = (now.turn * Math.PI) / 180;
 		const lift = (now.lift * Math.PI) / 180;
@@ -354,14 +356,20 @@ export function openStage(canvas: HTMLCanvasElement) {
 			if (mine !== asked) return look;
 			if (made !== from) {
 				nearest = 1;
-				if (from.closer && !guest) {
-					const points = pointsOf(all[0]!);
-					piece.setFromPoints(points.map((p) => new Vector3(...p)));
-					const { clientWidth: width, clientHeight: height } = canvas;
-					if (width > 0 && height > 0) camera.aspect = width / height;
-					const tall = Math.tan(HALF);
-					look = turned({ ...look, near: whole().away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), look, tall, tall * camera.aspect) }, {});
-					nearest = look.near;
+				fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+			}
+			const inPose = look.person?.pose ?? '';
+			if (from.closer && !guest && (made !== from || fitted.of !== inPose)) {
+				const points = pointsOf(all[0]!);
+				piece.setFromPoints(points.map((p) => new Vector3(...p)));
+				const { clientWidth: width, clientHeight: height } = canvas;
+				if (width > 0 && height > 0) camera.aspect = width / height;
+				const tall = Math.tan(HALF);
+				const { near } = turned({ ...look, near: whole().away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect) }, {});
+				fitted = { ...fitted, near, of: inPose };
+				if (made !== from) {
+					look = { ...look, near };
+					nearest = near;
 				}
 			}
 			now = look;

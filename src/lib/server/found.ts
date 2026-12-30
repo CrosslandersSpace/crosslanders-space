@@ -79,5 +79,5 @@ export async function readFound(source: PageSource, conditions: ReadConditions, 
 		const word = page.labelOf(label);
 		return { step, ...('text' in word && { name: word.text }) };
 	});
-	return { language: locale, numbers: m.tag, categories, coins, grades, items };
+	return { language: locale, numbers: m.tag, between: m.search.between, categories, coins, grades, items };
 }

@@ -81,13 +81,12 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
-		const tags = element('ul', { className: 'tags note', ariaLabel: root.dataset.tags! });
-		tags.append(
-			...categories.map((i) => {
-				const { text, language } = index!.categories[i]!;
-				return element('li', {}, language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
-			})
-		);
+		/** One line, as on the page: how one gets it, and its categories. */
+		const apart = element('p', { className: 'apart note' }, same ?? '');
+		for (const [n, i] of categories.entries()) {
+			const { text, language } = index!.categories[i]!;
+			apart.append(n > 0 || same ? index!.between : '', language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
+		}
 		return element(
 			'li',
 			{},
@@ -97,8 +96,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 			...foot(item),
 			place,
 			...(match ? [foundAs(match)] : []),
-			...(categories.length > 0 ? [tags] : []),
-			...(same ? [element('p', { className: 'note' }, same)] : [])
+			...(same || categories.length > 0 ? [apart] : [])
 		);
 	};
 	const paged = connectPaged(part, m, (n) => t.count(n, index!.items.length), row, (page) => {
