@@ -109,6 +109,16 @@ describe('the list of the quests', () => {
 		expect(list.rows.map((r) => r.ref.id)).toContain('90');
 		expect([list.unnamed, list.rows.at(-1)!.ref.id]).toEqual([1, '88']);
 	});
+	it('begins with the stories, then side quests, then the rest, unless something is searched for', async () => {
+		const one = sample.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '82')!;
+		const kinds = ['errand_teaching', 'unknown', 'side_quest', 'errand', 'friendship_arc', 'campaign', 'friendship_arc'] as const;
+		const own = kinds.map((questKind, i): WebQuest => ({ ...one, id: `${900 + i}`, questKind }));
+		const texts = own.map(({ id }) => ({ ref: { type: 'quest', id }, part: null, field: 'name', locale: 'en', text: `Kindred ${id}` }) as const);
+		const more = createMemorySource({ ...sample, entities: [...sample.entities.filter((e) => e.type !== 'quest'), ...own], texts: [...sample.texts, ...texts] });
+		const listed = async (over: object) => (await readQuests(more, { ...FREE, ...over }, 'en', 1))!.rows.map((r) => r.ref.id);
+		expect(await listed({})).toEqual(['905', '904', '906', '902', '900', '901', '903']);
+		expect((await listed({ text: 'Kindred' })).toSorted()).toEqual(own.map((q) => q.id));
+	});
 	it('is limited by the kind of an objective and by what the quest unlocks', async () => {
 		expect(await ids({ goal: 'harvest' })).toEqual(['4']);
 		expect(await ids({ goal: 'deliver' })).toEqual(['5']);

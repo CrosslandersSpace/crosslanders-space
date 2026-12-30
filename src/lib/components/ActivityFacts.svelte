@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { ACTIVITY_PARTS, type Activity, type ActivityPart, type FactText } from '../contracts/recorded.ts';
 	import type { PageContext } from '../page-context.ts';
+	import Aside from './Aside.svelte';
 	import ClaimState from './ClaimState.svelte';
+	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
 
 	/** What a tournament, a tutorial or an announcement says about an activity: where on this page it stands. `messages`: how many texts there are. */
@@ -19,9 +21,9 @@
 	];
 </script>
 
-<h2>{m.activity}</h2>
 {#if stated.length > 0}
-	{#if activity.scopeOpen}<p class="note">{m.activityNote}</p>{/if}
+	<Fold title={m.activity}>
+	{#if activity.scopeOpen}<Aside words={m.activityNote} />{/if}
 	<ul>
 		{#each stated as { key, claim } (key)}
 			<li>
@@ -35,5 +37,6 @@
 			</li>
 		{/each}
 	</ul>
+	</Fold>
 {/if}
-{#if silent.length > 0}<p class="unknown">{page.m.systems.silent(silent.join(page.m.search.between))}</p>{/if}
+{#if silent.length > 0}<Aside words={page.m.systems.silent(silent.join(page.m.search.between))} about={m.activity} />{/if}

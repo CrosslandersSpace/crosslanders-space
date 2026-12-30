@@ -4,7 +4,7 @@
 	import { dialoguePath } from '../contracts/links.ts';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import type { EntityRef, WithheldTexts } from '../contracts/web.ts';
-	import { aimsAtCondition, aimUnknown, listsTwice, onlyValues } from '../display.ts';
+	import { aimsAtCondition, aimUnknown, listsTwice, onlyValues, withoutRecipes } from '../display.ts';
 	import { shownTemplate } from '../gaps.ts';
 	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -66,6 +66,7 @@
 	const q = $derived(m.talk.quest);
 	const refOf = ({ type, id }: QuestPage): EntityRef => ({ type, id });
 	const name = $derived(page.wordOf(entity));
+	const rewards = $derived(withoutRecipes(entity.rewards, (entity.recipeUnlocks?.value ?? []).map((u) => u.item)));
 	const giver = $derived(entity.giver.state === 'resolved' ? page.wordOf(entity.giver.ref) : null);
 	const language = $derived(page.locale);
 	/** What the game says of the quest. Without it there is still something to do. */
@@ -144,9 +145,9 @@
 	<QuestionsAbout about={refOf(entity)} {page} />
 {/snippet}
 {#snippet get()}
-	{#if entity.rewards.length > 0}<h2>{m.rewards}</h2>{/if}
-	{#each entity.rewards as slots, i (i)}<Things {slots} {page} />{/each}
-	{#if entity.rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
+	{#if rewards.length > 0}<h2>{m.rewards}</h2>{/if}
+	{#each rewards as slots, i (i)}<Things {slots} {page} />{/each}
+	{#if rewards.some(listsTwice)}<p class="note">{m.listedTwice}</p>{/if}
 	{#if entity.opens?.value}
 		<h2>{m.openings.quest}</h2>
 		<ClaimState block claim={entity.opens} about={m.openings.quest} {page} />

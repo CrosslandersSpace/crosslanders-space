@@ -1,16 +1,18 @@
 <script lang="ts">
 	import type { Target, WebRecipe } from '../contracts/web.ts';
-	import { joinRows, quantityText } from '../display.ts';
+	import { joinRows } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
+	import { pictures } from '../pictured.ts';
 	import { seenOf } from '../seen.ts';
 	import ClaimState from './ClaimState.svelte';
-	import Digits from './Digits.svelte';
+	import Aside from './Aside.svelte';
+	import Mention from './Mention.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
-	import Slots from './Slots.svelte';
-	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 
-	/** `level`: of the headings, one below the heading this stands under. */
-	let { recipe, level, page }: { recipe: WebRecipe; level: 2 | 3; page: PageContext } = $props();
+	/** What a recipe makes, what it takes and where, as pictures. */
+	let { recipe, page }: { recipe: WebRecipe; page: PageContext } = $props();
+	const pictureOf = pictures();
 	const m = $derived(page.m);
 	const LIMIT = 10;
 	/** Without a value and a reason there is nothing to say beyond that no station is stated. */
@@ -24,42 +26,46 @@
 	const several = $derived(recipe.options.length > 1);
 </script>
 
-<p>{m.output}: <TargetLink target={recipe.output} {page} /> <Digits text={quantityText(recipe.outputQuantity, m)} {page} /></p>
-{#if several}<p>{m.recipeWays(recipe.options.length)}</p>{/if}
+<h2>{m.output}</h2>
+<Things slots={[{ kind: 'target', target: recipe.output, conditional: false, tags: [], quantity: recipe.outputQuantity }]} {page} />
+{#if several}<Aside words={m.recipeWays(recipe.options.length)} />{/if}
 {#each recipe.options as option, i (option.option)}
-	<svelte:element this={`h${level}`}>{m.costs}{several ? ` (${i + 1})` : ''}</svelte:element>
-	{#if option.station.state !== 'not_given'}
-		<p>{m.station}: <TargetLink target={option.station} {page} /></p>
-	{/if}
-	<Slots slots={option.costs} pictured {page} />
+	<h2>{m.costs}{several ? ` (${i + 1})` : ''}</h2>
+	<Things slots={option.costs} {page} />
+	{#if option.station.state !== 'not_given'}<p class="things">{m.station}: <Mention target={option.station} picture={pictureOf(option.station)} {page} /></p>{/if}
 {:else}
-	<svelte:element this={`h${level}`}>{m.costs}</svelte:element>
+	<h2>{m.costs}</h2>
 	<p class="unknown">{m.noInformation}</p>
 {/each}
 {#snippet items(targets: Shown[])}
-	<ul class="links">
-		{#each targets as { target, count }, i (i)}<li><TargetLink {target} {page} />{#if count > 1}{` ${m.sameEntries(count)}`}{/if}</li>{/each}
-	</ul>
+	<p class="things">{#each targets as { target, count }, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{#if count > 1}<small>{` ${m.sameEntries(count)}`}</small>{/if}{/each}</p>
 {/snippet}
-{#snippet list(targets: Shown[])}
-	{#if targets.length > 0}{@render items(targets.slice(0, LIMIT))}{/if}
-	{#if targets.length > LIMIT}
-		<details>
-			<summary>{m.more(targets.length - LIMIT)}</summary>
-			{@render items(targets.slice(LIMIT))}
-		</details>
-	{/if}
-{/snippet}
-{#if level === 2}
-	{#if stations.length > 0 || seen.length > 0}
-		<h2>{m.itemLinks.stations}</h2>
-		{#each stations as claim, i (i)}
-			<ClaimState block {claim} {page} />
-			{@render list(shown(claim.value ?? []))}
-		{/each}
-		<SeenAnswers facts={seen} {page} />
-	{/if}
-	{#if recipe.stations === undefined}
-		<p class="unknown">{m.questMap.notInRelease(m.itemLinks.stationsField)}</p>
-	{/if}
+{#if stations.length > 0 || seen.length > 0}
+	<h2>{m.itemLinks.stations}</h2>
+	{#each stations.map((claim) => ({ claim, targets: shown(claim.value ?? []) })) as { claim, targets }, i (i)}
+		<ClaimState block {claim} {page} />
+		{#if targets.length > 0}{@render items(targets.slice(0, LIMIT))}{/if}
+		{#if targets.length > LIMIT}
+			<details>
+				<summary>{m.more(targets.length - LIMIT)}</summary>
+				{@render items(targets.slice(LIMIT))}
+			</details>
+		{/if}
+	{/each}
+	<SeenAnswers facts={seen} {page} />
 {/if}
+{#if recipe.stations === undefined}<Aside words={m.questMap.notInRelease(m.itemLinks.stationsField)} />{/if}
+
+<style>
+	h2 {
+		margin: 0.75rem 0 0.35rem;
+		font-size: 1rem;
+	}
+	.things {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.15rem 0.35rem;
+		margin: 0;
+	}
+</style>

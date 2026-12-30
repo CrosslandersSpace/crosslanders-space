@@ -6,7 +6,7 @@ export const guidanceEn = {
 	/** What a record without a name is called. */
 	tutorial: (id: string) => `Tutorial ${id}`,
 	/** `begin`: of its first text. */
-	tutorialNamed: (begin: string, id: string) => `“${begin}” – Tutorial ${id}`,
+	tutorialNamed: (begin: string) => `“${begin}”`,
 	announcement: (id: string) => `Announcement ${id}`,
 	notRead: (titles: string) => `Not confirmed: ${titles}.`,
 	/** Above what is still missing on a page. */
@@ -80,7 +80,7 @@ export type GuidanceMessages = typeof guidanceEn;
 
 export const guidanceJa: GuidanceMessages = {
 	tutorial: (id) => `チュートリアル ${id}`,
-	tutorialNamed: (begin, id) => `「${begin}」 – チュートリアル ${id}`,
+	tutorialNamed: (begin) => `「${begin}」`,
 	announcement: (id) => `告知 ${id}`,
 	notRead: (titles) => `未確認の項目: ${titles}`,
 	open: '分かっていないこと',

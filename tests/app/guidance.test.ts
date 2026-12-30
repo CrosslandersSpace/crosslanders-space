@@ -109,32 +109,30 @@ describe('on the page', () => {
 		return render('SectionList', { content, page: contextOf(content.texts, locale) });
 	}
 
-	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
-		const { text, html } = await record('G11', '15');
+	it('a landmark says once what was not read, and never that there is none', async () => {
+		const { text } = await record('G11', '15');
 		expect(text).toContain(m.notRead([m.location, m.facilities].join(', ')));
-		expect(html).toContain(`<a href="/en/guide/explore?list=landmarks">${m.all.landmark}</a>`);
-		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
 		expect((await list('G11', 'landmarks')).text).toContain(MESSAGES.en.recorded.landmarks);
 	});
 
 	it('a tournament tells itself from one with the same title, in the list and on its page', async () => {
 		const { text, html } = await record('G10', '16');
-		expect(text).toContain(`${m.number('17')}`);
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')}: ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`: ${m.sameTitleCount(1)} rewards`);
+		expect(text + shown.text).not.toMatch(/number 1[67] on this site/i);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});
 
-	it('entry and rewards are candidates, with raw numbers and inferred places', async () => {
+	it('entry and rewards are candidates, with the numbers of the files and inferred places', async () => {
 		const { text } = await record('G10', '16');
 		expect(text.split(MESSAGES.en.systems.state.candidate)).toHaveLength(3);
 		// Once, whether or not the export gives it as a reason.
 		expect(text.split(m.placesInferred)).toHaveLength(2);
-		expect(text).toContain(MESSAGES.en.systems.raw(800));
-		expect(text).not.toContain('×800');
+		expect(text).toContain('×800');
+		expect(text).toContain(MESSAGES.en.systems.rawNote);
 		expect(text).toContain(m.placeKind.top_percent(10));
 		expect(text).toContain(m.rewardsNotFound);
 		expect(text).toContain(m.notRead([m.schedule, m.limits, m.playerRequirements].join(', ')));
@@ -143,7 +141,7 @@ describe('on the page', () => {
 
 	it('a tutorial has its texts by step and input, and no hint and no condition in words', async () => {
 		const { text, page, record: tutorial } = await record('G13', '18');
-		expect(page.wordOf(tutorial)).toEqual({ text: '“You can glide.” – Tutorial 18', fallback: null, name: 'You can glide.' });
+		expect(page.wordOf(tutorial)).toEqual({ text: '“You can glide.”', fallback: null, name: 'You can glide.' });
 		expect(text).toMatch(/Step 1 You can glide\. Step 2 Controller Hold \[button\] to glide\. Keyboard and mouse Press \[button\]/);
 		expect(text).toContain(m.button);
 		const { state, reason } = MESSAGES.en.systems;
@@ -228,7 +226,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">„<span lang="en">You can glide\.<\/span>“ – Tutorial 18<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">„<span lang="en">You can glide\.<\/span>“<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

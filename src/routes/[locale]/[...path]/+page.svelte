@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page as address } from '$app/state';
 	import Aside from '../../../lib/components/Aside.svelte';
-	import BackLink from '../../../lib/components/BackLink.svelte';
 	import CollectionScreen from '../../../lib/components/CollectionScreen.svelte';
 	import Errands from '../../../lib/components/Errands.svelte';
 	import EntityDetail from '../../../lib/components/EntityDetail.svelte';
@@ -25,6 +24,7 @@
 	import PersonScreen from '../../../lib/components/PersonScreen.svelte';
 	import FestivalCards from '../../../lib/components/FestivalCards.svelte';
 	import HouseLevels from '../../../lib/components/HouseLevels.svelte';
+	import RecipeLearn from '../../../lib/components/RecipeLearn.svelte';
 	import RecipeTiles from '../../../lib/components/RecipeTiles.svelte';
 	import ProgressionList from '../../../lib/components/ProgressionList.svelte';
 	import Questions from '../../../lib/components/Questions.svelte';
@@ -53,7 +53,7 @@
 	import { said } from '../../../lib/languages/plaza.ts';
 	import { messagesFor } from '../../../lib/messages.ts';
 	import { pageContext } from '../../../lib/page-context.ts';
-	import type { PageProps } from './$types';
+	import type { PageData, PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	setPictures(() => data.small);
@@ -63,28 +63,24 @@
 	/** The title is read out after every step, so it says when another page of a list has opened. */
 	const number = $derived(Number(address.url.searchParams.get('page') ?? 1));
 	/** The chosen currency or part of the view, which stays in the address while turning pages. */
-	const list = $derived(
-		content.kind === 'section'
-			? content.section
-			: content.kind === 'merchants' && content.selected
-				? content.selected.key
-				: null
-	);
-	const filter = $derived('filter' in content ? content.filter : null);
-	const queryOf = (n: number) => {
+	const listOf = (content: PageData['content']) => (content.kind === 'section' ? content.section : content.kind === 'merchants' && content.selected ? content.selected.key : null);
+	const filterOf = (content: PageData['content']) => ('filter' in content ? content.filter : null);
+	const list = $derived(listOf(content));
+	const filter = $derived(filterOf(content));
+	const queryFor = (content: PageData['content'], n: number) => {
+		const filter = filterOf(content);
 		if (content.kind === 'search') return searchQuery(content.conditions, n, content.release);
 		if (content.kind === 'quests') return questQuery(content.conditions, n);
 		if (content.kind === 'openings') return OPENINGS;
 		if (content.kind === 'songs') return SONGS;
-		return filterQuery(list, { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
+		return filterQuery(listOf(content), { text: filter?.text ?? '', way: filter?.way ?? null, marks: filter?.chosen.map((k) => k.key) ?? [] }, n);
 	};
+	const queryOf = (n: number) => queryFor(content, n);
 	/** What the reader can note something about here. */
 	const noted = $derived(content.kind === 'entity' && isRecordType(content.entity.type) ? { type: content.entity.type, id: content.entity.id } : null);
 	const emote = $derived(content.kind === 'entity' && content.entity.type === 'item' && content.entity.systems?.emote !== undefined);
 	/** The screen of what the reader has. */
 	const sets = $derived(content.kind === 'records' && data.view.id === 'I03V' ? { records: content.records.filter((r) => r.type === 'collection'), paging: content.paging } : null);
-	const recipes = $derived(content.kind === 'records' ? content.records.filter((r) => r.type === 'recipe') : []);
-	const levelLists = $derived(content.kind === 'records' ? content.records.filter((r) => r.type === 'progression') : []);
 	const from = $derived(readBack(address.url.searchParams));
 	const levelLinks = $derived(
 		content.kind !== 'entity' ? [] : content.progressions.slice(0, 1).map((p) => [progressionAnchor(p.id), m.progression, true] as const)
@@ -130,6 +126,18 @@
 			(content.kind === 'search' && !content.tooLong ? ` (${m.search.count(content.total)})` : '') +
 			(number > 1 ? ` – ${m.pageNumber(number)}` : '')
 	);
+	/** A list of the guide: the page itself, or beside the record that is open. `first`: what a wide window gets beside the list alone. */
+	const guide = $derived.by(() => {
+		if (data.around && content.kind === 'entity') {
+			const { content: around, sections, query } = data.around;
+			return { content: around, filter: around.filter, sections, query, base: `/${data.locale}/${data.view.path}`, listPage: pageContext(data.locale, m, around.texts, backTo(data.view.path, query)), entity: content.entity, first: null };
+		}
+		if (content.kind !== 'section' && content.kind !== 'errands' && content.kind !== 'records' && content.kind !== 'links') return null;
+		const shown = content.kind !== 'section' ? [] : 'records' in content ? content.records : 'listed' in content ? content.listed.filter((r) => isGoal(r)) : [];
+		return { content, filter, sections: data.sections, query: address.url.search, base: here, listPage: page, entity: null, first: shown[0] ? page.pathOf(shown[0]) : null };
+	});
+	const levelLists = $derived(guide?.content.kind === 'records' ? guide.content.records.filter((r) => r.type === 'progression') : []);
+	const recipes = $derived(guide?.content.kind === 'records' ? guide.content.records.filter((r) => r.type === 'recipe') : []);
 	const viewTitle = $derived(content.kind === 'songs' ? m.songs.list : content.kind === 'questions' ? m.questions.title : data.compared ? m.compare.title : said(data.view.title, data.locale));
 	const word = $derived(content.kind === 'entity' ? page.wordOf(content.entity) : null);
 	const title = $derived(word ? word.text : content.kind === 'entity' ? m.unknown : data.fashion ? m.fashion.title : viewTitle);
@@ -151,7 +159,7 @@
 <svelte:head><title>{title}{part} – {m.site}</title></svelte:head>
 
 <article data-view={data.view.id}>
-	{#if !data.fashion && !items && !sets && !data.people && !quest && !['world', 'questions', 'guide', 'merchants', 'quests', 'openings', 'section', 'errands', 'records', 'links'].includes(content.kind) && data.view.id !== 'A01'}{@render heading()}{/if}
+	{#if !data.fashion && !items && !sets && !data.people && !quest && !guide && !['world', 'questions', 'guide', 'merchants', 'quests', 'openings'].includes(content.kind) && data.view.id !== 'A01'}{@render heading()}{/if}
 	{#if data.fashion}
 		<FashionPlace sample={!data.release} {page} />
 	{:else if items}
@@ -219,28 +227,60 @@
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
 			{#if content.kind === 'quests'}<QuestList {content} {here} faces={data.faces} small={data.small} {page} />{:else}<OpeningsList {content} {here} {page} />{/if}
 		</ListScreen>
-	{:else if content.kind === 'section' || content.kind === 'errands' || content.kind === 'records' || content.kind === 'links'}
-		{#snippet narrowed()}{#if filter}<ListFilter {filter} {list} {here} open={m.places.find} {page} />{/if}{/snippet}
-		{#snippet pages()}{@render left()}<PageLinks paging={content.paging} label={title} hrefOf={(n) => here + queryOf(n) + (filter?.active ? '#found' : '')} {m} />{/snippet}
-		<ListScreen view={data.view} sections={data.sections} selected={content.kind === 'section' ? content.section : null} themes={data.themes} filter={narrowed} end={pages} {title} {heading} sample={!data.release} {here} query={address.url.search} {page}>
+	{:else if guide}
+		{#snippet narrowed()}{#if guide.filter}<ListFilter filter={guide.filter} list={listOf(guide.content)} here={guide.base} open={m.places.find} page={guide.listPage} />{/if}{/snippet}
+		{#snippet pages()}{@render left()}<PageLinks paging={guide.content.paging} label={viewTitle} hrefOf={(n) => guide.base + queryFor(guide.content, n) + (guide.filter?.active ? '#found' : '')} {m} />{/snippet}
+		{#snippet card()}{#if content.kind === 'entity'}
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
-			{#if content.kind === 'section'}
-				<SectionList {content} small={data.small} {page} />
-			{:else if content.kind === 'links'}
+			{#if word?.gap || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)])}<Aside words={m.systems.template} />{/if}
+			{#if isGuidance(content.entity)}<GuidanceRecord record={content.entity} {page} />
+			{:else if isGoal(content.entity)}<GoalRecord record={content.entity} {page} />
+			{:else}
+				{#if data.learn}<RecipeLearn learn={data.learn} faces={data.faces} page={pageContext(data.locale, m, data.learn.texts)} />{/if}
+				<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
+			{/if}
+			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
+		{/if}{/snippet}
+		<ListScreen
+			view={data.view}
+			sections={guide.sections}
+			selected={guide.content.kind === 'section' ? guide.content.section : null}
+			themes={data.themes}
+			filter={narrowed}
+			end={pages}
+			title={viewTitle}
+			{heading}
+			sample={!data.release}
+			here={guide.base}
+			query={guide.query}
+			first={guide.first}
+			open={guide.entity && {
+				card,
+				key: `${guide.entity.type}-${guide.entity.id}`,
+				label: title,
+				back: from ? wayBack(from, data.view, page) : { href: guide.base + guide.query, words: m.filter.toList(guide.content.kind === 'section' ? m.systems.sections[guide.content.section] : viewTitle) },
+				away: from !== null && from.path !== data.view.path
+			}}
+			{page}
+		>
+			{#if guide.content.texts.notShown.texts && !guide.entity}<Aside words={m.notShown.texts} />{/if}
+			{#if guide.content.kind === 'section'}
+				<SectionList content={guide.content} small={data.small} current={guide.entity} page={guide.listPage} />
+			{:else if guide.content.kind === 'links'}
 				<ul class="links">
-					{#each content.refs as ref (ref.id)}
-						<li><TargetLink target={{ state: 'resolved', ref }} {page} /></li>
+					{#each guide.content.refs as ref (ref.id)}
+						<li><TargetLink target={{ state: 'resolved', ref }} page={guide.listPage} /></li>
 					{/each}
 				</ul>
-			{:else if content.kind === 'errands'}
-				<Errands lists={content.lists} {page} />
+			{:else if guide.content.kind === 'errands'}
+				<Errands lists={guide.content.lists} page={guide.listPage} />
 			{:else}
 				<!-- A list has one type of record. -->
-				{#if data.view.id === 'G09'}{#each levelLists as progression (progression.id)}<GuildBeacon {progression} {page} />{/each}
-				{:else if data.view.id === 'G10'}<FestivalCards progressions={levelLists} small={data.small} {page} />
-				{:else if data.view.id === 'G08'}{#each levelLists as progression (progression.id)}<HouseLevels {progression} {page} />{/each}
-				{:else if levelLists.length > 0}<ProgressionList progressions={levelLists} listed {page} />{/if}
-				{#if recipes.length > 0}<RecipeTiles {recipes} small={data.small} {page} />{/if}
+				{#if data.view.id === 'G09'}{#each levelLists as progression (progression.id)}<GuildBeacon {progression} page={guide.listPage} />{/each}
+				{:else if data.view.id === 'G10'}<FestivalCards progressions={levelLists} small={data.small} page={guide.listPage} />
+				{:else if data.view.id === 'G08'}{#each levelLists as progression (progression.id)}<HouseLevels {progression} page={guide.listPage} />{/each}
+				{:else if levelLists.length > 0}<ProgressionList progressions={levelLists} listed page={guide.listPage} />{/if}
+				{#if recipes.length > 0}<RecipeTiles {recipes} small={data.small} page={guide.listPage} />{/if}
 			{/if}
 		</ListScreen>
 	{:else if data.view.id === 'I04V'}
@@ -262,19 +302,5 @@
 		<Guide {content} {here} title={title + part} language={text.language} {page} />
 	{:else if content.kind === 'questions'}
 		<Questions {content} {here} title={title + part} language={text.language} {page} />
-	{:else}
-		{#if !data.release}<p class="note">{m.sampleData}</p>{/if}
-		{#if content.kind === 'entity'}<BackLink {from} view={data.view} {page} />{/if}
-		{#if content.texts.notShown.texts}<p class="note">{m.notShown.texts}</p>{/if}
-		{#if content.kind === 'entity' && (word?.gap || hasGaps(page, [...textsShown(content.entity, false, page), ...levelTexts(content.progressions)]))}<p class="note">{m.systems.template}</p>{/if}
-		{#if content.kind === 'entity' && isGuidance(content.entity)}
-			<GuidanceRecord record={content.entity} {page} />
-		{:else if content.kind === 'entity' && isGoal(content.entity)}
-			<GoalRecord record={content.entity} {page} />
-		{:else if content.kind === 'entity'}
-			{#if noted}<RecordPanel of={noted} axes={axesFor(noted.type, emote)} {page} />{/if}
-			<EntityDetail entity={content.entity} dialogues={data.dialogues} given={content.given} {here} {keep} {levels} {levelLinks} {page} />
-			{#if content.entity.type !== 'character'}{@render levels()}{/if}
-		{/if}
 	{/if}
 </article>

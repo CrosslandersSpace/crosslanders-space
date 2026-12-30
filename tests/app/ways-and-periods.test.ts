@@ -39,9 +39,9 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	const { periods: p } = m;
 	const daily = `${p.about.beacon_offering}: ${p.meaning.comes_again(p.period.daily)}`;
 	it('a quest, a bounty and a tournament say how often something comes, and that a text says so', async () => {
-		expect(await textAt(`/${locale}/guide/quests/86`)).toContain(`${daily} ${p.note}`);
+		for (const words of [daily, p.note]) expect(await textAt(`/${locale}/guide/quests/86`)).toContain(words);
 		expect(await textAt(`/${locale}/guide/quests/87`)).not.toContain(p.note);
-		expect(await textAt(`/${locale}/guide/activities/63`)).toContain(`${daily} ${p.note}`);
-		expect(await textAt(`/${locale}/guide/activities/16`)).toContain(`${p.about.tournament}: ${p.meaning.starts(p.period.hourly)} ${p.note}`);
+		for (const words of [daily, p.note]) expect(await textAt(`/${locale}/guide/activities/63`)).toContain(words);
+		for (const words of [`${p.about.tournament}: ${p.meaning.starts(p.period.hourly)}`, p.note]) expect(await textAt(`/${locale}/guide/activities/16`)).toContain(words);
 	});
 });

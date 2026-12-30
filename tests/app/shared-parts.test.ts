@@ -12,7 +12,7 @@ import { sampleSystems } from '../../src/lib/server/read-model/sample-systems.ts
 import type { ItemSystems } from '../../src/lib/contracts/systems.ts';
 import { viewById } from '../../src/lib/contracts/views.ts';
 import type { Objective, Slot, Target, WebItem, WebProgression, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
-import { countSame, groupDigits, joinRows, joinShops, listMarks, listsTwice, timesBefore } from '../../src/lib/display.ts';
+import { countSame, groupDigits, joinRows, joinShops, listMarks, listsTwice, once, timesBefore, withoutRecipes } from '../../src/lib/display.ts';
 import type { Hint } from '../../src/lib/hints.ts';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -64,6 +64,14 @@ describe('entries that are the same', () => {
 		const rows = elements(show(Slots, { slots, page }), 'li').map(textOf);
 		expect(rows).toHaveLength(4);
 		expect(rows.map((r) => r.includes(m.entryNumber(2)))).toEqual([false, false, true, false]);
+		expect(once([entry('1'), entry('1'), entry('2')])).toEqual([entry('1'), entry('2')]);
+	});
+	it('a thing and its recipe are not the same reward twice', () => {
+		const both = [[entry('1'), entry('1'), entry('2'), entry('2')]];
+		const recipeOf = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+		expect(withoutRecipes(both, [recipeOf('1')])).toEqual([[entry('1'), entry('2'), entry('2')]]);
+		expect(withoutRecipes([[entry('1')]], [recipeOf('1')])).toEqual([[entry('1')]]);
+		expect(withoutRecipes(both, [])).toEqual(both);
 	});
 	it('become one with their number if they lead to the same thing or to nothing that is named', () => {
 		const rows = [
@@ -227,8 +235,8 @@ it('a page of festivals begins with a link to each, and says once what holds for
 	const [nav] = elements(html, 'nav');
 	expect(elements(nav!, 'a').map((a) => a.attributes.href)).toEqual(['8', '9', '10'].map((id) => `#${progressionAnchor(id)}`));
 	expect(elements(html, 'h2').map((h) => h.attributes.id)).toEqual(['8', '9', '10'].map(progressionAnchor));
-	// Two without a name do not look like one.
-	expect(new Set(elements(nav!, 'a').map(textOf)).size).toBe(3);
+	// A number of ours says nothing to a player, so two without a name are called the same.
+	expect(textOf(html)).not.toContain(m.systems.numberHere('9'));
 	for (const once of [m.pointsNote, m.systems.rawNote, m.unplaced]) expect(times(textOf(html), once), once).toBe(1);
 	expect(times(textOf(html), `${m.questKind}: ${m.progressionKinds.unknown}`)).toBe(2);
 });

@@ -10,7 +10,6 @@
 	import GroupOf from './GroupOf.svelte';
 	import Labels from './Labels.svelte';
 	import SeenAnswers from './SeenAnswers.svelte';
-	import Slots from './Slots.svelte';
 	import Tags from './Tags.svelte';
 	import TargetLink from './TargetLink.svelte';
 	import Things from './Things.svelte';
@@ -49,7 +48,7 @@
 
 {#if listed}
 	{#if record.sameTitle.length > 0}
-		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about="{page.spokenOf(record) ?? ''} {m.number(record.id)}" />
+		<Aside words="{m.sameTitleCount(record.sameTitle.length)} {differences(apart)}" about={page.spokenOf(record) ?? undefined} />
 	{/if}
 	<p class="part">{m.entry} <ClaimState claim={record.entry} {said} {page} /></p>
 	{@render entry()}
@@ -66,37 +65,35 @@
 			<li><Digits text={m.checkStart(m.length(record.entryChecks.lengthSeconds))} {page} /></li>
 			<li>{m.checkBetter[record.entryChecks.better]}</li>
 		</ul>
-		<p class="note">{m.checksNote}</p>
+		<Aside words={m.checksNote} />
 	{:else if record.entryChecks === null}
-		<p class="unknown">{m.checksNotRead}</p>
+		<Aside words={m.checksNotRead} />
 	{:else}
-		<p class="unknown">{page.m.questMap.notInRelease(m.checksTitle)}</p>
+		<Aside words={page.m.questMap.notInRelease(m.checksTitle)} />
 	{/if}
 	<ClaimState block claim={record.entry} {page} />
 	<h2>{m.rewards}</h2>
 	<ClaimState block claim={record.rewards} {page} />
 	{#if record.rewards.value}
-		{#if !record.rewards.reasons.includes('place_meaning_inferred')}<p>{m.placesInferred}</p>{/if}
-		<p class="note">{page.m.systems.rawNote}</p>
+		{#if !record.rewards.reasons.includes('place_meaning_inferred')}<Aside words={m.placesInferred} />{/if}
+		<Aside words={page.m.systems.rawNote} />
 		{#each record.rewards.value as place, i (i)}
 			<h3>{m.placeKind[place.placeKind](place.number)}</h3>
 			{#if place.rewards === null}
 				<p class="unknown">{m.rewardsNotFound}</p>
 			{:else}
-				<Slots slots={place.rewards} raw {page}>
-					{#snippet after(entry)}<SeenAnswers facts={seenOf(record, ['awarded_quantity'], [i, entry])} {page} />{/snippet}
-				</Slots>
+				<Things slots={place.rewards} {page} />
+				{#each place.rewards.keys() as entry (entry)}<SeenAnswers facts={seenOf(record, ['awarded_quantity'], [i, entry])} {page} />{/each}
 			{/if}
 		{/each}
 	{/if}
 	{#if record.sameTitle.length > 0}
 		<h2>{m.sameTitle}</h2>
-		<p>{m.number(record.id)}</p>
 		<ul>
 			{#each record.sameTitle as other, i (i)}
 				<li>
 					<TargetLink target={other.target} {page} />
-					{#if other.target.state === 'resolved'}({m.number(other.target.ref.id)}){/if} –
+					–
 					{#if other.differsIn.length > 0}{m.differsIn}{/if}
 					{differences(other.differsIn)}
 				</li>

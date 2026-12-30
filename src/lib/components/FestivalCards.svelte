@@ -30,7 +30,7 @@
 {#each festivals as r, i (r.id)}
 	<details class="festival" open={i === 0}>
 		<summary>
-			<h2><GameText word={page.nameOf(r) === null ? null : page.wordOf(r)} otherwise={m.progressionKinds[r.progressionKind]} {page} />{#if page.nameOf(r) === null}{` ${m.systems.numberHere(r.id)}`}{/if}</h2>
+			<h2><GameText word={page.nameOf(r) === null ? null : page.wordOf(r)} otherwise={m.progressionKinds[r.progressionKind]} {page} /></h2>
 			{#if r.festival?.period?.value}<span class="days">{[...new Set(r.festival.period.value.map((d) => m.recorded.days(d.days)))].join(' / ')} <ClaimState claim={r.festival.period} {said} {page} /></span>{/if}
 		</summary>
 		<!-- A link that leads here opens it. -->
@@ -47,7 +47,7 @@
 	<h2>{p.unplaced}</h2>
 	{#each others as r (r.id)}
 		<details class="festival">
-			<summary><h3><GameText word={page.nameOf(r) === null ? null : page.wordOf(r)} otherwise={m.progressionKinds[r.progressionKind]} {page} />{#if page.nameOf(r) === null}{` ${m.systems.numberHere(r.id)}`}{/if}</h3></summary>
+			<summary><h3><GameText word={page.nameOf(r) === null ? null : page.wordOf(r)} otherwise={m.progressionKinds[r.progressionKind]} {page} /></h3></summary>
 			<div id={progressionAnchor(r.id)}><Progression progression={r} listed anchored={false} {said} {page} /></div>
 		</details>
 	{/each}

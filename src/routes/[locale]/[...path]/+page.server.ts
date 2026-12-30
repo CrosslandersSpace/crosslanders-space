@@ -17,7 +17,9 @@ import { dialoguesFor } from '../../../lib/server/read-model/dialogue.ts';
 import { readPeopleWithLevels, readPerson } from '../../../lib/server/read-model/person.ts';
 import { readComparedItems } from '../../../lib/server/read-model/compared.ts';
 import { readGoes } from '../../../lib/server/read-model/goes.ts';
+import { readAround } from '../../../lib/server/read-model/around.ts';
 import { readBeside, readItems } from '../../../lib/server/read-model/item-page.ts';
+import { readLearn } from '../../../lib/server/read-model/learn.ts';
 import { readOpenings } from '../../../lib/server/read-model/openings.ts';
 import { readQuests } from '../../../lib/server/read-model/quest-list.ts';
 import { isNotShown, readPage, viewOf } from '../../../lib/server/read-model/read.ts';
@@ -57,9 +59,9 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	if (view.id === 'I04V' && !url.searchParams.has('for') && (await hasFigure(assets))) redirect(307, `${url.pathname}?for=outfit`);
 	const shop = readShopPlace(url.searchParams);
 	if (shop === undefined || (shop !== null && view.id !== 'G06')) error(404);
-	const { release, owner, content, sections, themes, dialogues, notShown, beside, compared, person, people, shownOn, goes } = await readContent(data, async (source) => {
+	const { release, owner, content, sections, themes, dialogues, notShown, beside, around, learn, compared, person, people, shownOn, goes } = await readContent(data, async (source) => {
 		const owner = entityId === null ? view.id : await viewOf(source, view.id, entityId);
-		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, compared: null, person: null, people: null, shownOn: null, goes: null };
+		if (owner !== view.id) return { release: source.release, owner, content: null, sections: [], themes: [], dialogues: [], notShown: false, beside: null, around: null, learn: null, compared: null, person: null, people: null, shownOn: null, goes: null };
 		const list = url.searchParams.get('list');
 		const { content, sections } =
 			view.id === 'I01V'
@@ -83,6 +85,8 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 		const notShown = !content && entityId !== null && (await isNotShown(source, view.id, entityId));
 		const themes = content && entityId === null ? await readThemes(source, view.id, locale) : [];
 		const beside = content?.kind === 'entity' && content.entity.type === 'item' ? await readBeside(source, content.entity.id, content.entity.kind, url.searchParams, locale, pictured, () => dyeColours(assets)) : null;
+		const around = content?.kind === 'entity' ? await readAround(source, view, content.entity.type, url.searchParams, locale) : null;
+		const learn = content?.kind === 'entity' && content.entity.type === 'recipe' ? await readLearn(source, content.entity, locale) : null;
 		/** Laid beside each other, at the right of the list. */
 		const compared = content?.kind === 'search' && view.id === 'I01V' ? await readComparedItems(source, readCompared(url.searchParams), locale) : null;
 		const dyedThing = content?.kind === 'entity' && content.entity.type === 'item' && content.entity.kind === 'dye' ? await readDyeSample(source, assets, content.entity.id) : null;
@@ -92,7 +96,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 		const open = whose && content?.kind === 'entity' ? (all: EntityRef[]) => readPerson(source, whose.id, content.progressions, whose.shops.map((s) => s.position), locale, all) : undefined;
 		const people = open || (view.id === 'G05' && content?.kind === 'links') ? await readPeopleWithLevels(source, locale, open) : null;
 		const person = people?.person ?? null;
-		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, compared, shownOn, goes };
+		return { release: source.release, owner, content, sections, themes, person, people, dialogues: await dialoguesFor(source, content), notShown, beside, around, learn, compared, shownOn, goes };
 	});
 	if (entityId !== null && owner !== view.id)
 		redirect(307, entityPath({ type: 'quest', id: entityId }, locale, owner === 'G04')! + url.search);
@@ -114,7 +118,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	/** What the screen of a person names: gifts, rewards, goods with what they cost, and what recipes make. */
 	const givenThings = content.kind === 'entity' && person ? [content.texts, person.texts].flatMap(({ texts }) => texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []))) : [];
 	/** The things of the game's sets, what merchants sell and take, and what the lists of the guide name. */
-	const collected = isPictured(content) ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
+	const collected = [...(isPictured(content) || (around && content.kind === 'entity') ? [content] : []), ...(around ? [around.content] : []), ...(learn ? [learn] : [])].flatMap((c) => c.texts.texts).flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : []));
 	/** What one gets for them. */
 	const goneTo = goes ? [...(goes.set?.things ?? []), ...goes.takers.flatMap((t) => t.things)].flatMap(({ target }) => (target.state === 'resolved' ? target.ref.id : [])) : [];
 	/** What a recipe, a request or a contest asks for, and what one gets. */
@@ -123,7 +127,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const liked = shownItem?.entity.type === 'item' ? [...(shownItem.entity.plant?.likes ?? []).flatMap((l) => l.examples), ...(shownItem.entity.likedBy?.examples ?? [])].flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])) : [];
 	const small = { ...(await readPictures(assets, liked, 128)), ...(await readSmallPictures(assets, [...new Set([...named, ...askedFor, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])])) };
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
-	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? [...content.rows.map((r) => r.giver), ...content.givers.map((g): Target => ({ state: 'resolved', ref: g.ref }))] : [])];
+	const givers = [...(learn ? [...learn.levels.map((l) => l.of), ...learn.prices.map((p) => p.via)] : []), ...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? [...content.rows.map((r) => r.giver), ...content.givers.map((g): Target => ({ state: 'resolved', ref: g.ref }))] : [])];
 	const portraits = people || givers.length > 0 || content.kind === 'merchants' ? await portraitsOf(assets) : new Map<string, Portrait>();
 	const faces = Object.fromEntries(people || content.kind === 'merchants' ? portraits : givers.flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
 	const giverFace = (giver?.state === 'resolved' && faces[giver.ref.id]) || null;
@@ -132,5 +136,5 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const fashion = view.id === 'I04V' && url.searchParams.get('for') === 'outfit';
 	const allHearable = list?.kind === 'songs' ? await readAllHearable(assets) : [];
 	// The release of this content: it takes the place of the one the frame was loaded with.
-	return withFills({ locals, route, parent }, { view, content, sections, themes, dialogues, person, people, model, shownOn, goes, pictures, looks, beside, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null });
+	return withFills({ locals, route, parent }, { view, content, sections, themes, dialogues, person, people, model, shownOn, goes, pictures, looks, beside, around, learn, compared, listPictures, small, faces, giverFace, figure, fashion, hearable, allHearable, assetsSample: assets.sample, release, outage: null });
 };

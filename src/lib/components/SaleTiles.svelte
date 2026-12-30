@@ -13,7 +13,7 @@
 	const others = $derived(ways.filter((w) => !w.costs));
 </script>
 
-<PersonGifts things={ways.flatMap(({ target, costs }) => (costs ? [{ target, price: { costs, quantity: { state: 'not_given' }, others: false } }] : []))} {small} all numbered {page} />
+<PersonGifts things={ways.flatMap(({ target, costs }) => (costs ? [{ target, price: { costs, quantity: { state: 'not_given' }, others: false } }] : []))} {small} all nameless {page} />
 {#if others.length > 0}
 	<ul>{#each others as { target, slots }, i (i)}<li><TargetLink {target} {page} /><Slots {slots} {page} /></li>{/each}</ul>
 {/if}

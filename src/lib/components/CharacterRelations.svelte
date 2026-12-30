@@ -10,19 +10,13 @@
 	const m = $derived(page.m.lore);
 	const LIMIT = 10;
 	const relations = $derived(character.relations ?? []);
-	const nameOf = ({ who }: LoreRelation['others'][number]) => (who.state === 'resolved' ? page.nameOf(who.ref) : null);
-	/** Another one in the same list has this name. */
-	const isTwin = (other: LoreRelation['others'][number], all: LoreRelation['others']) => {
-		const name = nameOf(other);
-		return name !== null && all.filter((o) => nameOf(o) === name).length > 1;
-	};
 </script>
 
-{#snippet list(others: LoreRelation['others'], all: LoreRelation['others'])}
+{#snippet list(others: LoreRelation['others'])}
 	<ul class="links">
 		{#each others as other, i (i)}
 			<li>
-				<TargetLink target={other.who} {page} />{#if other.who.state === 'resolved' && isTwin(other, all)}{` ${page.m.systems.numberHere(other.who.ref.id)}`}{/if}:
+				<TargetLink target={other.who} {page} />:
 				{#each other.quests as quest, j (j)}{j > 0 ? page.m.search.between : ''}<TargetLink target={quest} {page} />{/each}
 			</li>
 		{/each}
@@ -38,13 +32,13 @@
 			<!-- Its title says what is in it, and the reader decides. -->
 			<details>
 				<summary>{page.m.listed.mayTell}</summary>
-				{@render list(others, others)}
+				{@render list(others)}
 			</details>
-		{:else if others.length > 0}{@render list(others.slice(0, LIMIT), others)}{/if}
+		{:else if others.length > 0}{@render list(others.slice(0, LIMIT))}{/if}
 		{#if !spoiler && others.length > LIMIT}
 			<details>
 				<summary>{page.m.more(others.length - LIMIT)}</summary>
-				{@render list(others.slice(LIMIT), others)}
+				{@render list(others.slice(LIMIT))}
 			</details>
 		{/if}
 		{#if unsaid}<p class="note">{m.unsaid}</p>{/if}
