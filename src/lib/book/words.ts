@@ -1,4 +1,5 @@
 import type { BookKind, BookPlace, BookSection } from '../contracts/book.ts';
+import type { Colour } from '../colours.ts';
 import type { Locale } from '../contracts/locales.ts';
 
 /** What the book itself says. The names of things, sets, styles, sizes and grades are those of the game. */
@@ -20,6 +21,8 @@ const ja = {
 	cells: 'マス', more: 'もっとくわしく', see: '{n}件を見る', none: '見つかりませんでした', clear: '条件をはずす',
 	board: 'ムードボード', newBoard: '新しいボード', whereTo: 'どこを飾りますか？', boardName: 'ボード{n}', nameOf: 'ボードの名前', here: 'ここに貼る', choose: '選ぶ', counted: '{n}点中 {m}点もっている', put: '貼る', takeOff: 'はがす', remove: 'このボードを消す', sure: '消しますか？', yes: '消す', no: 'やめる', fold: 'ボードをたたむ', unfold: 'ボードを開く', empty: '＋で貼ってみましょう',
 	missing: '足りないもの', toBuy: '買うと（{n}点）', toCraft: '作ると（{n}点）', without: 'ほかの方法で手に入れるもの {n}点',
+	dyeing: '染める', dyeWays: { finished: '完成品', dyes: '染料' }, backToList: '‹ 一覧', original: '元の色', colourCount: '{n}色', haveDye: 'この染料を持っている', dyesHad: '持っている染料', noPattern: '模様なし', dyeNow: 'いまの色：', colourOnBoard: 'ボードに貼った品の色を選んでいます。', dyesUsed: '使う染料', noGrade: 'レア度なし', pinned: '{n}点貼った',
+	colours: { red: '赤', orange: 'オレンジ', yellow: '黄', green: '緑', teal: '青緑', blue: '青', purple: '紫', pink: 'ピンク', brown: '茶', white: '白', grey: '灰', black: '黒' } satisfies Record<Colour, string> as Record<Colour, string>,
 	forms: '色と形', failed: 'この端末に記録できませんでした。', noScript: 'この画面を使うには、JavaScriptを有効にしてください。'
 };
 export type BookWords = typeof ja;
@@ -41,6 +44,8 @@ const en: BookWords = {
 	cells: 'cells', more: 'More details', see: 'Show {n}', none: 'Nothing was found', clear: 'Clear filters',
 	board: 'Mood boards', newBoard: 'New board', whereTo: 'Where will you decorate?', boardName: 'Board {n}', nameOf: 'Name of the board', here: 'Pinning here', choose: 'Choose', counted: '{m} of {n} owned', put: 'Pin', takeOff: 'Unpin', remove: 'Delete this board', sure: 'Delete it?', yes: 'Delete', no: 'Keep', fold: 'Fold the boards', unfold: 'Open the boards', empty: 'Pin something with +',
 	missing: 'Still missing', toBuy: 'To buy ({n})', toCraft: 'To craft ({n})', without: '{n} to get another way',
+	dyeing: 'Dye', dyeWays: { finished: 'Finished', dyes: 'Dyes' }, backToList: '‹ List', original: 'Original colour', colourCount: '{n} colours', haveDye: 'I have this dye', dyesHad: 'Dyes I have', noPattern: 'No pattern', dyeNow: 'Colour now: ', colourOnBoard: 'You are choosing the colour of something on your board.', dyesUsed: 'Dyes used', noGrade: 'No rarity', pinned: '{n} pinned',
+	colours: { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', teal: 'Teal', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', white: 'White', grey: 'Grey', black: 'Black' },
 	forms: 'Colours and forms', failed: 'This could not be saved on your device.', noScript: 'Please turn on JavaScript to use this screen.'
 };
 /** Other languages are not written yet: they get English, and the page says so in its `lang`. */

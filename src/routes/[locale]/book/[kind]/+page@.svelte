@@ -37,7 +37,7 @@
 				{/if}
 			{/snippet}
 		</BookHead>
-		<div class="bar">
+		<div class="bar" data-part="bar">
 			<div class="group" role="group" aria-label={kind === 'recipes' ? words.learned : words.owned} data-filter="own"></div>
 			{#if isDecor}
 				<div class="group wide" role="group" aria-label={words.style} data-filter="style"></div>
@@ -88,6 +88,7 @@
 		--cork: #dcb27c;
 		--night: #26364a;
 		--lit: #ffffff26;
+		--star: #dd8f12;
 		--c0: #e2673f;
 		--c1: #5b8fd8;
 		--c2: #58a86b;
@@ -187,6 +188,16 @@
 		border-radius: 0;
 		background: var(--paper);
 		box-shadow: none;
+		scrollbar-width: thin;
+	}
+	.book > :global(.dye-sheet) {
+		position: relative;
+		z-index: 2;
+		grid-row: 2;
+		grid-column: 2;
+		overflow: hidden auto;
+		padding: 0.9rem 1rem 2rem;
+		background: var(--paper);
 		scrollbar-width: thin;
 	}
 	main:focus {
@@ -589,6 +600,41 @@
 			color: var(--on-dark);
 			background: var(--ink);
 		}
+		.stars {
+			font-style: normal;
+			letter-spacing: 0;
+			color: var(--star);
+		}
+		.piece .stars {
+			position: absolute;
+			top: 0.8rem;
+			left: 2.6rem;
+			font-size: 0.72rem;
+			line-height: 1;
+			pointer-events: none;
+			text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper);
+		}
+		.piece > .count ~ .stars {
+			top: 0.65rem;
+			left: 3.9rem;
+		}
+		.way .stars {
+			flex: none;
+			font-size: 0.75rem;
+		}
+		/* Beside the plus there is no room for a row. */
+		&.making .piece .stars {
+			top: 2.6rem;
+			left: 1rem;
+			writing-mode: vertical-rl;
+			text-orientation: upright;
+		}
+		&.making .piece .only {
+			inset-inline: auto 0.4rem;
+		}
+		.fact .stars {
+			margin-inline-end: 0.5rem;
+		}
 		.only {
 			inset: auto auto 2.3rem 0.4rem;
 			font-size: 0.7rem;
@@ -614,9 +660,27 @@
 			background: var(--go);
 			cursor: pointer;
 		}
-		&.making .pinned .pin {
-			color: var(--go);
-			background: var(--paper);
+		.pins {
+			display: none;
+		}
+		&.making .pins {
+			position: absolute;
+			top: 2rem;
+			right: 0.1rem;
+			display: block;
+			min-width: 1.3rem;
+			padding: 0 0.3rem;
+			border-radius: 0.65rem;
+			font-size: 0.8rem;
+			font-style: normal;
+			line-height: 1.3rem;
+			text-align: center;
+			color: var(--on-dark);
+			background: var(--ink);
+			pointer-events: none;
+		}
+		&.making .way .pins {
+			top: calc(50% + 0.6rem);
 		}
 		&.making .other {
 			position: absolute;
@@ -794,6 +858,164 @@
 			display: block;
 			padding: 0.5rem 0;
 			color: var(--link);
+		}
+		.facts > .dye-sheet ~ * {
+			display: none;
+		}
+		.dye-sheet header {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.4rem 0.8rem;
+			margin: 0 0 0.6rem;
+		}
+		.dye-sheet h2 {
+			flex: 1;
+			margin: 0;
+			white-space: nowrap;
+		}
+		.dye-sheet .views {
+			background: var(--card);
+		}
+		.back-to,
+		.hues button {
+			min-height: 2.6rem;
+			padding: 0 0.9rem;
+			border: 0;
+			border-radius: 0.8rem;
+			font: inherit;
+			font-size: 0.9rem;
+			color: inherit;
+			background: var(--card);
+			cursor: pointer;
+		}
+		.back-to:hover,
+		.hues button:hover {
+			background: var(--mine);
+		}
+		.hues {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.3rem;
+			margin-bottom: 0.5rem;
+		}
+		.hues button[aria-pressed='true'] {
+			color: var(--on-dark);
+			background: var(--ink);
+		}
+		.hues .hue {
+			position: relative;
+			width: 2.6rem;
+			padding: 0;
+			border-radius: 50%;
+			background: none;
+		}
+		.hue::before {
+			content: '';
+			position: absolute;
+			inset: 0.35rem;
+			border: 3px solid var(--paper);
+			border-radius: 50%;
+			background: var(--hue);
+			box-shadow: 0 0 0 1px var(--control);
+		}
+		.hues .hue[aria-pressed='true'] {
+			background: none;
+		}
+		.hue[aria-pressed='true']::before {
+			box-shadow: 0 0 0 4px var(--ink);
+		}
+		[data-hue='red'] { --hue: #c0392b; }
+		[data-hue='orange'] { --hue: #e0853a; }
+		[data-hue='yellow'] { --hue: #e6c445; }
+		[data-hue='green'] { --hue: #6c9f4c; }
+		[data-hue='teal'] { --hue: #3b9089; }
+		[data-hue='blue'] { --hue: #4469b0; }
+		[data-hue='purple'] { --hue: #7d5aa6; }
+		[data-hue='pink'] { --hue: #dc8fab; }
+		[data-hue='brown'] { --hue: #8a6242; }
+		[data-hue='white'] { --hue: #f2f0ea; }
+		[data-hue='grey'] { --hue: #8c8c8c; }
+		[data-hue='black'] { --hue: #2b2b30; }
+		.for-board {
+			margin: 0 0 0.5rem;
+			padding: 0.4rem 0.8rem;
+			border-radius: 0.8rem;
+			color: var(--ink);
+			background: var(--chosen);
+		}
+		.dye-line {
+			margin: 0 0 0.5rem;
+			font-weight: 400;
+		}
+		.dye-cards {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr));
+			gap: 0.6rem;
+			margin: 0;
+			padding: 0.25rem;
+			list-style: none;
+		}
+		.dye-cards .piece {
+			background: var(--paper);
+			box-shadow: inset 0 0 0 2px var(--card);
+		}
+		.dye-cards canvas {
+			display: block;
+			width: 100%;
+			aspect-ratio: 1.3;
+			height: auto;
+			opacity: 0;
+		}
+		.dye-cards canvas[data-drawn] {
+			opacity: 1;
+		}
+		[data-way='finished'] .dye-cards .dot {
+			display: none;
+		}
+		[data-way='dyes'] .dye-cards {
+			grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr));
+			gap: 0.35rem;
+		}
+		[data-way='dyes'] .dye-cards :is(canvas, .mark, .pin, .pins, b) {
+			display: none;
+		}
+		[data-way='dyes'] .dye-cards .open {
+			display: grid;
+			place-items: center;
+			min-height: 0;
+			padding: 0.3rem;
+		}
+		.dye-cards .dot {
+			width: 2.7rem;
+			height: 2.7rem;
+			background: linear-gradient(45deg, transparent 47%, var(--go) 47% 53%, transparent 53%), var(--paper);
+			box-shadow: inset 0 0 0 1px var(--control);
+		}
+		.used {
+			min-height: 2.2rem;
+			padding: 0 0.6rem;
+			border: 0;
+			border-radius: 0.7rem;
+			font: inherit;
+			font-size: 0.8rem;
+			color: inherit;
+			background: var(--card);
+			cursor: pointer;
+		}
+		.used::before {
+			content: '○ ';
+		}
+		.used[aria-pressed='true']::before {
+			content: '✓ ';
+		}
+		.thing small {
+			display: block;
+			overflow: hidden;
+			font-size: 0.7rem;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.soon {
 			position: absolute;
@@ -1243,12 +1465,37 @@
 			.piece .open b {
 				font-size: 0.75rem;
 			}
+			.piece .stars {
+				top: 2.6rem;
+				left: 0.9rem;
+				writing-mode: vertical-rl;
+				text-orientation: upright;
+			}
+			.piece > .count ~ .stars {
+				top: 1.9rem;
+				left: 0.7rem;
+			}
+			.hues {
+				gap: 0.1rem;
+			}
+			.hues .hue {
+				width: 2.35rem;
+			}
+			.dye-cards {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+			.dye-cards .piece .open b {
+				font-size: 0.8rem;
+			}
 			&.making .pin {
 				width: 2.6rem;
 				height: 2.6rem;
 			}
+			&.making .pins {
+				top: 2.4rem;
+			}
 			&.making .other {
-				top: 3rem;
+				top: 4rem;
 				right: 0.5rem;
 			}
 			.way {

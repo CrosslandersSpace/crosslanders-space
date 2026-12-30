@@ -2,17 +2,21 @@
  * The book of items in a browser, with invented things and a real mouse.
  * Runs only with TEST_BROWSER, because it builds the site and needs Chrome or Edge.
  */
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bookWords } from '../../src/lib/book/words.ts';
 import { BOOK_KINDS, type BookSource } from '../../src/lib/contracts/book.ts';
+import { model, strip } from '../../src/lib/models/make.ts';
 import { buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { noFirst, withDetails } from '../fixtures/details.ts';
 import { fixture, withPackage } from '../fixtures/package.ts';
+import { claim } from '../fixtures/systems.ts';
 
 const PATIENCE = 60_000;
 const { words: w } = bookWords('en');
@@ -25,7 +29,9 @@ const BOOK: BookSource = {
 		{ id: '12', kind: 'decor', in: [['lights'], ['small', 'kitchen']], where: ['home'], does: ['light'] },
 		{ id: '9021', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
 		{ id: '9022', kind: 'decor', in: [['small', 'figures']], where: ['home'], of: '9021' },
-		{ id: '9023', kind: 'fashion' }
+		{ id: '9023', kind: 'fashion' },
+		{ id: '9024', kind: 'dyes' },
+		{ id: '9025', kind: 'dyes' }
 	],
 	faces: { seats: '11' },
 	tiles: { decor: [{ file: 'one.webp', high: 50, left: 10, low: 0 }] }
@@ -40,13 +46,29 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await mkdir(join(root, 'book'));
 		await writeFile(join(root, 'book/book.json'), JSON.stringify(BOOK));
 		await writeFile(join(root, 'book/one.webp'), Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64'));
+		// The pebble is a block that takes two dyes.
+		const lines: object[] = [];
+		const keep = async (id: string, bytes: Uint8Array, media: string, more: object) => {
+			const file = createHash('sha256').update(bytes).digest('hex');
+			await mkdir(join(root, 'made/files', file.slice(0, 2)), { recursive: true });
+			await writeFile(join(root, 'made/files', file.slice(0, 2), `${file}.${media === 'image/png' ? 'png' : 'glb'}`), bytes);
+			lines.push({ about: { type: 'item', id }, file, media, bytes: bytes.length, ...more });
+		};
+		const { bytes, triangles, box } = model([{ least: [-0.5, 0, -0.3], most: [0.5, 0.6, 0.3], material: 0, colour: 0 }], [strip([[120, 120, 120]])], 1);
+		await keep('11', bytes, 'model/gltf-binary', { use: 'model', triangles, box, dye: [{ place: 'item', material: 0 }], skeleton: null, differs: [] });
+		await keep('9024', strip([[200, 40, 40]]), 'image/png', { use: 'dye', width: 1, height: 1 });
+		await keep('9025', strip([[40, 70, 200]]), 'image/png', { use: 'dye', width: 1, height: 1 });
+		await writeFile(join(root, 'made/assets.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n'));
 		const f = fixture();
+		withDetails(f);
 		const [pebble] = f.datasets.items as Record<string, unknown>[];
-		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat']] as const) {
+		for (const [id, name] of [[9021, 'Vase (Red)'], [9022, 'Vase (Blue)'], [9023, 'Hat'], [9024, 'Red dye'], [9025, 'Blue dye']] as const) {
 			(f.datasets.items as unknown[]).push({ ...pebble, id, config_names: [`int_${id}`] });
 			for (const locale of ['en', 'ja']) (f.datasets[`localization/${locale}`] as unknown[]).push({ dataset: 'items', id, field: 'name', key: `IntKey_9${id}`, text: name });
 		}
-		await withPackage(f, (directory) => buildSite({ directory, book: join(root, 'book'), out: join(root, 'site') }));
+		const accepts = ['9024', '9025'].map((id) => ({ item_id: Number(id), reference_state: 'resolved', choice: null, tag_refs: [] }));
+		(pebble as { dye: unknown }).dye = [{ config_items: 1, settings: claim('confirmed_source', { accepts, accent_accepts: null, parts: null, palette: null }, [], 'resolved'), default_dye: noFirst() }];
+		await withPackage(f, (directory) => buildSite({ directory, assets: [join(root, 'made')], book: join(root, 'book'), out: join(root, 'site') }));
 		site = await serve(() => join(root, 'site/files'), 0, () => false);
 		browser = await openBrowser();
 	}, 300_000);
@@ -169,7 +191,10 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		expect(await pins(0)).toBe(1);
 		// It is on the other board, and says so.
 		expect(await tab.run(`document.querySelector(${JSON.stringify(`${card('11')} .other`)}).hidden`)).toBe(false);
+		// Each press is one more, and the list says how many there are. On the board they are taken off.
 		await press(tab, `${card('12')} .pin`);
+		await tab.until(`${at(1)}.querySelector('.steps b').textContent === '2' && document.querySelector(${JSON.stringify(`${card('12')} .pins`)}).textContent === '2'`);
+		for (let i = 0; i < 2; i++) await press(tab, '.board:nth-of-type(2) .cork .step:first-child');
 		await tab.until(`!${at(1)}.querySelector('.cork li')`);
 		await press(tab, '.fold');
 		await tab.until(`document.querySelectorAll('.tab').length === 3 && !document.querySelector('.board')`);
@@ -178,6 +203,75 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.until(`document.querySelectorAll('.tab').length === 3`);
 		await press(tab, '.top [data-make]');
 		await tab.until(`document.querySelector('[data-part=boards]').hidden && getComputedStyle(document.querySelector('.pin')).display === 'none'`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	/** Says what it was instead if it does not come. */
+	const becomes = (tab: Tab, what: string, wanted: string) => vi.waitFor(async () => expect(await tab.run(what)).toBe(wanted), { timeout: 20_000, interval: 50 });
+	const drawn = (dye: string) => `document.querySelector('.dye-cards [data-dye="${dye}"] canvas[data-drawn]')`;
+	it.each([['a wide window', WIDE], ['a phone', PHONE]])('shows the thing itself in every colour, dyes it at a press, and goes back to the list, in %s', { timeout: PATIENCE }, async (_, size) => {
+		const tab = await visit('/en/book/decor', size);
+		await press(tab, `${card('11')} .open`);
+		await press(tab, '[data-dye-open]');
+		for (const dye of ['', '9024', '9025']) await tab.until(drawn(dye));
+		// Each is drawn in its own colour: the middle of the block.
+		const middle = (dye: string) => tab.run<number[]>(`((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data])(${drawn(dye)})`);
+		const [red, blue] = [await middle('9024'), await middle('9025')];
+		expect(red[0]).toBeGreaterThan(2 * red[2]!);
+		expect(blue[2]).toBeGreaterThan(2 * blue[0]!);
+		await press(tab, '.dye-cards [data-dye="9025"] .open');
+		await tab.until(`document.querySelector('.dye-now').textContent === 'Blue dye' && document.querySelector('[data-place="item"]').value === '9025'`);
+		await press(tab, '.dye-cards [data-dye="9024"] .mark');
+		await tab.until(`document.querySelector('.dye-cards [data-dye="9024"] .mark').ariaPressed === 'true'`);
+		await press(tab, '.hues > button:last-of-type');
+		await becomes(tab, `[...document.querySelectorAll('.dye-cards li')].filter((e) => e.checkVisibility()).map((e) => e.dataset.dye).join()`, '9024');
+		await press(tab, '.hues > button:first-of-type');
+		await press(tab, '.dye-sheet .views button:last-child');
+		await tab.until(`!document.querySelector('.dye-cards canvas').checkVisibility() && document.querySelector('.dye-cards .dot').checkVisibility()`);
+		expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+		await press(tab, '.back-to');
+		await tab.until(`!document.querySelector('.dye-sheet') && document.querySelector('[data-part=facts] h2').checkVisibility()`);
+		// The first Escape closes the colours, the second the thing.
+		await press(tab, '[data-dye-open]');
+		await tab.until(`document.querySelector('.dye-sheet')`);
+		await tab.key('Escape');
+		await tab.until(`!document.querySelector('.dye-sheet')`);
+		expect(await tab.run(`document.querySelector('[data-part=look]').hidden`)).toBe(false);
+		await tab.key('Escape');
+		await tab.until(`document.querySelector('[data-part=look]').hidden`);
+		expect(await tab.run('location.pathname')).toBe('/en/book/decor');
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('has the same thing on a board in several colours, each by itself, and changes one of them there', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/decor');
+		await press(tab, '.top [data-make]');
+		await press(tab, '.question button:nth-of-type(4)');
+		await tab.until(`document.querySelector('.board')`);
+		await press(tab, `${card('11')} .pin`);
+		await press(tab, `${card('11')} .open`);
+		await press(tab, '[data-dye-open]');
+		await tab.until(drawn('9025'));
+		for (const dye of ['9024', '9024', '9025']) await press(tab, `.dye-cards [data-dye="${dye}"] .pin`);
+		const board = `[...document.querySelectorAll('.cork li')].map((e) => e.querySelector('.thing').title + ' ' + e.querySelector('.steps b').textContent).join('; ')`;
+		await becomes(tab, board, 'Pebble 1; Pebble · Red dye 2; Pebble · Blue dye 1');
+		await tab.until(`document.querySelectorAll('.cork .thing img[src^="data:"]').length === 2`);
+		await press(tab, '[data-part=close]');
+		expect(await tab.run(`document.querySelector(${JSON.stringify(`${card('11')} .pins`)}).textContent`)).toBe('4');
+		// Opened from the board, it is in the colour of the pin, and another one is chosen for all of that pin.
+		await press(tab, '.cork li:nth-child(2) .thing');
+		await tab.until(`document.querySelector('.for-board') && document.querySelector('.dye-now').textContent === 'Red dye'`);
+		await press(tab, '.dye-cards [data-dye="9025"] .open');
+		await becomes(tab, board, 'Pebble 1; Pebble · Blue dye 3');
+		await press(tab, '[data-part=close]');
+		await press(tab, '.needs summary');
+		await press(tab, '.used');
+		await tab.until(`document.querySelector('.used').textContent === 'Blue dye' && document.querySelector('.used').ariaPressed === 'true'`);
+		// The pictures are kept with it.
+		await tab.open(`${site.origin}/en/book/decor`);
+		await tab.until(`${board} === 'Pebble 1; Pebble · Blue dye 3' && document.querySelector('.cork .thing img[src^="data:"]')`);
 		expect(tab.complaints).toEqual([]);
 		await tab.close();
 	});

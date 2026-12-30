@@ -1,6 +1,8 @@
 import { otherSide, START, START_BELOW, START_PERSON, turned, writeLook, type Look, type Shown, type Wardrobe } from '../lib/models/scene.ts';
 import type { DyePlace } from '../lib/contracts/assets.ts';
 import { TOO_LONG } from '../client/bring.ts';
+import { figureIn, keepFigure, keptFigure } from '../client/figure.ts';
+import type { Dyeing } from '../client/dyeing.ts';
 import { tell } from '../client/told.ts';
 import { openStage, type Source } from './stage.ts';
 
@@ -131,7 +133,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;
-		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: { pose: person.poses[0]!.id, skin: null } }), ...given?.look };
+		let look: Look = { things: [{ id: shown.id ?? '', model: 0, dyes: shown.dyed ?? {} }], ...start, ...(person && { person: figureIn(keptFigure(), person) }), ...given?.look };
 		/** For the address of an outfit. */
 		const note = () => {
 			place.dataset.look = writeLook(look);
@@ -155,7 +157,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const withCells = cellsButton?.ariaPressed === 'true' && !cellsButton.hidden;
 			const line = place.querySelector<HTMLElement>('[data-part="size"]');
 			if (line) line.hidden = !withCells || line.textContent === '';
-			stage.arrange({ held: shown.held ?? null, cells: (withCells && shown.cells) || null, beside: (same && shown.beside) || null, below: shown.held === 'ceiling' || shown.below === true });
+			stage.arrange({ held: shown.held ?? null, cells: (withCells && shown.cells) || null, beside: (same && shown.beside) || null, tone: (shown.beside && figureIn(keptFigure(), shown.beside).skin) || null, below: shown.held === 'ceiling' || shown.below === true });
 		};
 		arrange();
 		enter();
@@ -327,14 +329,38 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				)
 			);
 		}
+		const [main] = rows;
+		if (main && !given) {
+			const { place: at, dyes } = main;
+			const dyedIn = (dye: string | null): Look => {
+				const now = { ...look.things[0]!.dyes };
+				if (dye) now[at] = dye;
+				else delete now[at];
+				return { ...look, things: [{ ...look.things[0]!, dyes: now }] };
+			};
+			const dyeing: Dyeing = {
+				place: at,
+				dyes: dyes.map((id) => ({ id, name: shown.dyes[id]!.name, pattern: shown.dyes[id]!.pattern !== null && shown.models.some((m) => m.pattern.length > 0) })),
+				chosen: () => look.things[0]!.dyes[at] ?? null,
+				choose: (dye) => {
+					const select = part('places').querySelector<HTMLSelectElement>(`[data-place="${at}"]`)!;
+					select.value = dye ?? '';
+					select.dispatchEvent(new Event('change', { bubbles: true }));
+				},
+				form: () => look.things[0]!.model,
+				draw: (dye, to, until) => stage.sample(dyedIn(dye), from, 0, start, to, AbortSignal.any([signal, until])),
+				tints: () => stage.tints(0, at, new Map(dyes.map((id) => [id, shown.dyes[id]!.path])))
+			};
+			place.addEventListener('model-dyes', (event) => (event as CustomEvent<(dyeing: Dyeing) => void>).detail(dyeing), { signal });
+		}
 		part('person').hidden = !person;
 		const aboutPerson = place.querySelector<HTMLElement>('[data-part="person-note"]');
 		if (aboutPerson) aboutPerson.hidden = !person;
 		if (person) {
 			const poses = person.poses.map(({ id }, i) => new Option(words[`pose-${id}`] ?? words.pose!.replace('0', String(i + 1)), id));
 			part('figure').replaceChildren(
-				choice('pose', words.poses!, poses, look.person!.pose, (pose) => ({ ...look, person: { ...look.person!, pose } })),
-				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], look.person!.skin ?? '', (skin) => ({ ...look, person: { ...look.person!, skin: skin || null } }))] : [])
+				choice('pose', words.poses!, poses, look.person!.pose, (pose) => (keepFigure({ pose }), { ...look, person: { ...look.person!, pose } })),
+				...(person.skins.length > 0 ? [choice('skin', words.skin!, [original(), ...person.skins.map((s, i) => new Option(words.tone!.replace('0', String(i + 1)), s.id))], look.person!.skin ?? '', (skin) => (keepFigure({ skin: skin || null }), { ...look, person: { ...look.person!, skin: skin || null } }))] : [])
 			);
 		}
 		place.querySelector('[data-part="close"]')?.addEventListener(

@@ -68,6 +68,9 @@ describe('the rows of the book', () => {
 		const made = bookOf([label('2', 8), label('3', 5)], source([{ ...chair, rank: 4, rarity: 1 }, { ...chair, id: '3', rank: 0, rarity: 3 }]));
 		expect([made.rows.map((r) => r.id), made.grades]).toEqual([['3', '2'], [8, 5]]);
 		expect(made.rows[0]).not.toHaveProperty('rank');
+		// Common is the first step and has no star; what the data does not grade says nothing.
+		expect(made.rows.map((r) => r.stars)).toEqual([2, 0]);
+		expect(bookOf([item('2', [])], source([chair])).rows[0]).not.toHaveProperty('stars');
 	});
 	it('take names in the language of the reader, and say the language of the others', () => {
 		const made = bookOf([item('2', [])], source([chair]));

@@ -12,6 +12,8 @@ export type BookRow = Omit<BookClass, 'rank' | 'rarity'> & {
 	/** The numbers of labels of this release. */
 	set?: number;
 	grade?: number;
+	/** As the game draws them: none on what is common. Without this nothing says how rare it is. */
+	stars?: number;
 	buy?: BookPrice;
 	craft?: BookPrice;
 	/** What its recipe costs. */
@@ -92,6 +94,7 @@ export function bookOf(entities: WebEntity[], source: BookSource): BookFile {
 				...(of !== undefined && { of: first.get(of)! }),
 				...(set !== undefined && { set }),
 				...(grade !== undefined && { grade }),
+				...(all.rarity !== undefined && { stars: all.rarity - 1 }),
 				...(buy && { buy }),
 				...(craft && { craft }),
 				...(learn && { learn }),

@@ -6,6 +6,9 @@ import type { Locale } from '../lib/contracts/locales.ts';
 import { softBreaks } from '../lib/languages/breaks.ts';
 import { searchKey } from '../lib/contracts/search-key.ts';
 import { openBook, type BoardSide } from './book-boards.ts';
+import { openDyes } from './book-dyes.ts';
+import { openDyed } from './dyed-pictures.ts';
+import { pageFrom } from './bring.ts';
 import { markOf, noMarks, openMarks, recipeMark, type Mark, type Marks } from './book-marks.ts';
 import { openLook } from './book-look.ts';
 import { element } from './page.ts';
@@ -123,6 +126,13 @@ const paint = () => {
 	for (const one of paints) one();
 };
 
+/** As many as the game draws. Common things have none, and with some nothing is said: the details tell these apart. */
+const starsOf = (r: BookRow) => {
+	const stars = element('i', { className: 'stars', textContent: '★'.repeat(r.stars ?? 0) });
+	const words = labelOf(r.grade);
+	if (words) stars.title = `${w.grade}: ${words[0]}`;
+	return stars;
+};
 function cardShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
@@ -142,21 +152,26 @@ function cardShown(card: Card): HTMLElement {
 		shown.append(circle(markFor(row), name[0]));
 		paints.push(() => shown.classList.toggle('have', marks.has(markFor(row))));
 	}
+	if (row.stars) shown.append(starsOf(row));
 	if (row.where?.length === 1) shown.append(element('i', { className: 'only', textContent: w.places[row.where[0]!] }));
 	if (isDecor) pinsOn(shown, same.map((r) => r.id), name[0], () => (same.length > 1 ? look(row, same) : boards?.put(row.id)));
 	return shown;
 }
-/** Plus and minus, while a board is made. */
+/** The plus, while a board is made, and how many are on it. On the board itself they are taken off again, each colour by itself. */
 function pinsOn(shown: HTMLElement, ids: string[], name: string, put: () => void) {
 	const button = element('button', { type: 'button', className: 'pin' });
 	const other = element('i', { className: 'other' });
-	button.addEventListener('click', () => (boards?.isOn(ids) ? boards.take(ids) : put()));
-	shown.append(other, button);
+	const pins = element('i', { className: 'pins' });
+	button.textContent = '+';
+	button.ariaLabel = `${w.put}: ${name}`;
+	button.addEventListener('click', put);
+	shown.append(other, button, pins);
 	paints.push(() => {
-		const on = boards?.isOn(ids) ?? false;
-		button.textContent = on ? '−' : '+';
-		button.ariaLabel = `${on ? w.takeOff : w.put}: ${name}`;
-		shown.classList.toggle('pinned', on);
+		const n = boards?.countOn(ids) ?? 0;
+		pins.textContent = String(n);
+		pins.title = fill(w.pinned, { n });
+		pins.hidden = n === 0;
+		shown.classList.toggle('pinned', n > 0);
 		other.hidden = !boards?.isElsewhere(ids);
 	});
 }
@@ -164,7 +179,7 @@ const wayWords = (r: BookRow) => (r.other ?? []).map((o) => w.other[o]).join('�
 function lineShown(card: Card): HTMLElement {
 	const { row, same } = card;
 	const name = cardName(card);
-	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'));
+	const open = element('button', { type: 'button', className: 'open' }, pictureOf(row.id, 66), named(name, 'b'), ...(row.stars ? [starsOf(row)] : []));
 	open.addEventListener('click', () => look(row, same));
 	const recipe = element('span', { className: 'cell recipe' }, element('small', { textContent: w.recipe }), ...(row.recipe && same.length === 1 ? [circle(recipeMark(row.recipe), name[0], true)] : []), costsShown(row.learn));
 	const first = same.length > 1 ? element('i', { className: 'count' }) : circle(markFor(row), name[0]);
@@ -339,6 +354,7 @@ function showChoices() {
 	badge.hidden = n === 0;
 }
 function changed() {
+	dyes?.close();
 	const query = new URLSearchParams(Object.entries(chosen).filter(([f, v]) => v !== '' && !(f === 'view' && v === 'pictures')));
 	history.replaceState(null, '', location.pathname + (query.size > 0 ? `?${query}` : ''));
 	showChoices();
@@ -369,13 +385,16 @@ panel.addEventListener('click', (event) => event.target === panel && panel.close
 
 function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): HTMLElement[] {
 	const [name] = [wordOf(row.id)];
-	const about = [labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
+	const about = [...(isGraded ? [labelOf(row.grade) ?? ([w.noGrade] as Word)] : []), labelOf(row.style && data.styles[row.style]), labelOf(row.set)].filter((x) => x !== null);
 	const own = element('button', { type: 'button', className: 'wide' });
 	own.addEventListener('click', () => toggle(markFor(row)));
 	const recipe = row.recipe && data.kind !== 'recipes' ? element('button', { type: 'button', className: 'wide', textContent: w.learned }) : null;
 	recipe?.addEventListener('click', () => toggle(recipeMark(row.recipe!)));
 	const pin = isDecor ? element('button', { type: 'button', className: 'wide pinning' }) : null;
-	pin?.addEventListener('click', () => (boards!.isOn([row.id]) ? boards!.take([row.id]) : boards!.put(row.id)));
+	pin?.addEventListener('click', () => {
+		const now = dyes?.now();
+		boards!.put(row.id, now?.dye, now?.dyeing);
+	});
 	lookPaint = () => {
 		const mark = markFor(row);
 		own.textContent = mark.axis === 'learned' ? w.learned : w.have;
@@ -383,7 +402,8 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		recipe?.setAttribute('aria-pressed', String(marks.has(recipeMark(row.recipe!))));
 		if (pin) {
 			pin.hidden = !boards?.making();
-			pin.textContent = boards?.isOn([row.id]) ? `− ${w.takeOff}` : `+ ${w.put}`;
+			const n = boards?.countOn([row.id], dyes?.now()?.dye ?? null) ?? 0;
+			pin.textContent = `+ ${w.put}${n > 0 ? `（${number.format(n)}）` : ''}`;
 		}
 		for (const button of swatches) button.classList.toggle('have', hasIt(button.dataset.id!));
 	};
@@ -406,30 +426,66 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 	];
 	return [
 		element('h2', {}, named(name)),
-		element('p', {}, ...about.flatMap((a, i) => [...(i > 0 ? ['・'] : []), named(a)])),
+		element('p', {}, ...(row.stars ? [starsOf(row), ' '] : []), ...about.flatMap((a, i) => [...(i > 0 ? ['・'] : []), named(a)])),
 		...(swatches.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.forms }, ...swatches)] : []),
 		element('div', { className: 'buttons' }, own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
 		element('dl', {}, ...facts),
 		element('a', { href: `/${locale}/items/${row.id}`, className: 'more', textContent: w.more })
 	];
 }
+const isGraded = data.rows.some((r) => r.stars !== undefined);
 let lookPaint: (() => void) | null = null;
+const dyeMark = (dye: string) => markOf({ id: dye, kind: 'dyes' });
+/** The names of the dyes are with the list of the dyes, and nobody needs them before a board has one. */
+let dyeWords: Record<string, Word> | null = null;
+function dyeName(dye: string): Word | undefined {
+	if (!dyeWords) {
+		dyeWords = {};
+		void fetch(`/${locale}/book/dyes`, { headers: { accept: 'text/html' } })
+			.then(async (answer) => {
+				if (!answer.ok) return;
+				dyeWords = (JSON.parse(pageFrom(await answer.text(), answer.url).querySelector('[data-part="data"]')!.textContent!) as BookData).names.items;
+				boards?.named();
+			})
+			.catch(() => {});
+	}
+	return dyeWords[dye];
+}
+/** Only decorations and clothes take a dye. */
+const dyes = isDecor
+	? openDyes(root, {
+			w,
+			fill,
+			hasDye: (dye) => marks.has(dyeMark(dye)),
+			noteDye: (dye) => toggle(dyeMark(dye)),
+			making: () => boards?.making() ?? false,
+			countOn: (id, dye) => boards?.countOn([id], dye) ?? 0,
+			pin: (id, dye, dyeing) => boards?.put(id, dye, dyeing),
+			chosen: () => lookPaint?.()
+		})
+	: null;
 const looking = openLook(part('look'), () => {
+	dyes?.end();
 	lookPaint = null;
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	root.classList.remove('looking');
 });
-function look(row: BookRow, same: BookRow[]): void {
+function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2]): void {
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	list.querySelector(`[data-id="${same[0]!.id}"]`)?.classList.add('chosen');
 	root.classList.add('looking');
 	looking.show(row.id, `/${locale}/book/look/${row.id}`, data.pictures[row.id], factsOf(row, (r) => look(r, same), same));
+	dyes?.begin(row.id, wordOf(row.id)[0], change);
 	lookPaint?.();
 }
+// Escape closes first what was opened last, and a choice above the list wants the list.
+document.addEventListener('keydown', (event) => event.key === 'Escape' && !document.querySelector('dialog[open]') && dyes?.close() && event.stopImmediatePropagation(), { capture: true });
+for (const place of [index, part('bar')]) place.addEventListener('click', () => dyes?.close(), { capture: true });
 
 const repaint = () => {
 	paint();
 	lookPaint?.();
+	dyes?.paint();
 };
 // With "not yet" chosen the thing stays where it is until the list is made anew: it would jump away under the finger.
 const count = part('count');
@@ -449,11 +505,15 @@ const reading = openMarks().then(
 	},
 	() => {}
 );
+/** A press before the boards are read counts as soon as they are. */
+let early: HTMLElement | null = null;
+for (const button of root.querySelectorAll<HTMLElement>('[data-make]')) button.addEventListener('click', () => !boards && (early = button));
 if (isDecor)
-	void reading.then(() => openBook(root, { w, look: (id) => { const row = byId.get(id); if (row) look(row, row.of ? data.rows.filter((r) => r.of === row.of) : [row]); }, place: (place) => { chosen.place = place ?? ''; changed(); }, repaint, tell, hasIt, rowOf, pictureOf, costShown, wordOf, fill, onMarks: (show) => marks.onShow(show) }))
+	void Promise.all([openDyed(), reading]).then(([pictures]) => openBook(root, { w, pictures, hasDye: (dye) => marks.has(dyeMark(dye)), noteDye: (dye) => toggle(dyeMark(dye)), dyeName, look: (id, dye, to) => { const row = byId.get(id); if (row) look(row, row.of ? data.rows.filter((r) => r.of === row.of) : [row], { from: dye, to }); }, place: (place) => { chosen.place = place ?? ''; changed(); }, repaint, tell, hasIt, rowOf, pictureOf, costShown, wordOf, fill, onMarks: (show) => marks.onShow(show) }))
 		.then((side) => {
 			boards = side;
 			repaint();
+			early?.click();
 		})
 		.catch(() => {
 			for (const button of root.querySelectorAll<HTMLElement>('[data-make]')) button.hidden = true;

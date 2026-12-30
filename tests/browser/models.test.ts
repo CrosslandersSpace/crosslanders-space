@@ -175,6 +175,13 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const standing = await seen(tab);
 		const walking = await choose('pose', 'walk', (now) => now !== standing);
 		await choose('skin', 'skin-1', (now) => now !== walking);
+		// It stays so with what is opened next, which is the same thing here.
+		const chosen = await seen(tab);
+		await tab.run('location.reload()');
+		await tab.until(`!('shown' in (${CANVAS}?.dataset ?? {}))`);
+		await show(tab);
+		expect(await tab.run(`['pose', 'skin'].map((what) => document.querySelector('[data-place="' + what + '"]').value)`)).toEqual(['walk', 'skin-1']);
+		expect(await seen(tab)).toBe(chosen);
 		await choose('skin', '', (now) => now === walking);
 		await choose('pose', 'stand', (now) => now === standing);
 		expect(tab.complaints).toEqual([]);
@@ -288,6 +295,24 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		const roofed = await drawn([block([-0.5, 0, -0.5], [0.5, 1, 0.5]), block([-0.8, 1.4, -0.8], [0.8, 1.45, 0.8])]);
 		expect(roofed.sunny).toBeGreaterThan(0);
 		expect(roofed.sunny).toBeLessThan(cube.sunny * 0.8);
+	});
+
+	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {
+		// Only its back takes the dye, so that is what one sees first.
+		const wall = (only: 'front' | 'back', material: number): Block => ({ least: [-1, 0, -0.1], most: [1, 2, 0.1], material, colour: 0, only });
+		const { bytes, box } = model([wall('front', 0), wall('back', 1)], [strip([[200, 40, 40]]), strip([[77, 97, 145]])]);
+		const shown: Shown = { id: '2', name: 'Wall', models: [{ path: '/invented/wall', bytes: 1, places: [{ place: 'item', material: 1, dyes: ['7'] }], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: { '7': { path: '/invented/dye', pattern: null, name: 'Dye', accent: false } }, person: null };
+		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/wall': Buffer.from(bytes).toString('base64') };
+		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+		await show(tab);
+		const picture = await look(tab);
+		const like = (light?: typeof SHADE) => {
+			const wanted = lit([77 / 255, 97 / 255, 145 / 255], light).map((c) => c * 255);
+			return Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width))).filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 2)).length;
+		};
+		expect(like()).toBeGreaterThan(picture.width * picture.height * 0.1);
+		expect(like(SHADE)).toBeLessThan(like() / 50);
+		await tab.close();
 	});
 
 	it('offers the forms of a plant by name', { timeout: PATIENCE }, async () => {

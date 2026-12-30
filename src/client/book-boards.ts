@@ -1,8 +1,10 @@
 import type { BookCost, BookPrice, BookRow, Word } from '../lib/book/make.ts';
 import type { BookWords } from '../lib/book/words.ts';
 import { PLACES, type BookPlace } from '../lib/contracts/book.ts';
-import { add, MAX_NAME, newBoard, remove, rename, type Board, type Change } from '../lib/boards/model.ts';
+import { add, MAX_NAME, newBoard, remove, rename, setColour, type Board, type Change, type Piece } from '../lib/boards/model.ts';
 import { openBoards } from '../lib/boards/store.ts';
+import type { DyedPictures } from './dyed-pictures.ts';
+import type { Dyeing } from './dyeing.ts';
 import { element } from './page.ts';
 
 /*
@@ -12,15 +14,18 @@ import { element } from './page.ts';
 export type BoardSide = {
 	/** Whether boards are being made now. */
 	making(): boolean;
-	/** On the board that is pinned to. */
-	isOn(ids: string[]): boolean;
+	/** So many are on the board that is pinned to. Without `dye` in every colour; null is its own. */
+	countOn(ids: string[], dye?: string | null): number;
 	isElsewhere(ids: string[]): boolean;
-	put(id: string): void;
-	take(ids: string[]): void;
+	/** The same thing in another colour is something else on a board. */
+	put(id: string, dye?: string | null, dyeing?: Dyeing): void;
+	/** The names of the dyes are there. */
+	named(): void;
 };
 type Page = {
 	w: BookWords;
-	look(id: string): void;
+	/** Opens it so that its colour can be chosen. */
+	look(id: string, dye: string | null, change: (dye: string | null, dyeing: Dyeing) => void): void;
 	/** Shows only what can stand there. */
 	place(place: BookPlace | undefined): void;
 	repaint(): void;
@@ -31,6 +36,11 @@ type Page = {
 	costShown(cost: BookCost): HTMLElement;
 	wordOf(id: string): Word;
 	fill(words: string, values: Record<string, number>): string;
+	hasDye(dye: string): boolean;
+	noteDye(dye: string): void;
+	/** The name of a dye, as soon as it is known. */
+	dyeName(dye: string): Word | undefined;
+	pictures: DyedPictures;
 	onMarks(show: () => void): void;
 };
 /** How the reader left it. */
@@ -58,7 +68,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 	};
 	let boards: Board[] = [];
 	/** The question where it is meant for stands open. What waits for the answer is pinned then. */
-	let asking: { then: string | null } | null = null;
+	let asking: { then: { id: string; dye: string | null } | null } | null = null;
 	let removing: string | null = null;
 	const take = (all: Board[]) => {
 		boards = all.filter((b) => b.mode === 'decoration').sort((a, b) => (a.created < b.created ? -1 : 1));
@@ -70,6 +80,13 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 	const write = (task: Promise<Board[]>) => void task.then(take, () => page.tell(w.failed));
 	const change = (board: Board, how: Change) => write(store.change(board.key, how));
 
+	const dyeOf = (piece: Piece) => piece.colours?.item ?? null;
+	const pinned = (id: string, dye: string | null): Change => (board) => {
+		const key = crypto.randomUUID();
+		return setColour(key, 'item', dye)(add(key, id)(board));
+	};
+	/** What looks the same is one pin, with how many of it there are. */
+	const pinsOn = (board: Board) => [...Map.groupBy(board.pieces, (p) => `${p.id}:${dyeOf(p) ?? ''}`).values()];
 	const kindsOn = (board: Board) => new Set(board.pieces.map((p) => p.id));
 	const buttonFor = (words: string, className: string, act: () => void) => {
 		const button = element('button', { type: 'button', className, textContent: words });
@@ -97,28 +114,46 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		asking = null;
 		left.here = board.key;
 		keep();
-		write(store.create(first === null ? board : add(crypto.randomUUID(), first)(board)));
+		write(store.create(first === null ? board : pinned(first.id, first.dye)(board)));
 		page.place(place);
 	}
 
-	function pinShown(board: Board, id: string): HTMLElement {
-		const own = board.pieces.filter((p) => p.id === id);
-		const [name] = page.wordOf(id);
-		const open = element('button', { type: 'button', className: 'thing', title: name, ariaLabel: name }, page.pictureOf(id, 84));
+	function pinShown(board: Board, own: Piece[]): HTMLElement {
+		const { id } = own[0]!;
+		const dye = dyeOf(own[0]!);
+		const drawn = dye ? page.pictures.get(id, dye) : undefined;
+		const name = [page.wordOf(id)[0], ...(dye ? [page.dyeName(dye)?.[0] ?? `#${dye}`] : [])].join(' · ');
+		// Drawn on another device, or not yet: then the words say the colour.
+		const said = dye && !drawn ? [element('small', { textContent: page.dyeName(dye)?.[0] ?? '…' })] : [];
+		const open = element('button', { type: 'button', className: 'thing', title: name, ariaLabel: name }, drawn ? element('img', { src: drawn, alt: '', width: 84, height: 70 }) : page.pictureOf(id, 84), ...said);
 		open.addEventListener('click', () => {
 			if (narrow.matches) fold(true);
-			page.look(id);
+			page.look(id, dye, (to, dyeing) => {
+				// What the reader has pinned in the meantime stays as it is.
+				const keys = own.map((p) => p.key);
+				const paint = () => change(board, (b) => keys.reduce((now, key) => setColour(key, 'item', to)(now), b));
+				paint();
+				if (to) void page.pictures.draw(id, to, dyeing).then(show, () => {});
+			});
 		});
 		const less = buttonFor('−', 'step', () => change(board, remove(own.at(-1)!.key)));
 		less.ariaLabel = `${w.takeOff}: ${name}`;
-		const more = buttonFor('+', 'step', () => change(board, add(crypto.randomUUID(), id)));
+		const more = buttonFor('+', 'step', () => change(board, pinned(id, dye)));
 		more.ariaLabel = `${w.put}: ${name}`;
 		return element('li', { className: page.hasIt(id) ? '' : 'lacks' }, open, ...(page.hasIt(id) ? [] : [element('i', { textContent: w.notYet })]), element('span', { className: 'steps' }, less, element('b', { textContent: String(own.length) }), more));
 	}
 	/** What is still missing, once as bought and once as made. */
 	function missing(board: Board): HTMLElement | null {
 		const wanted = [...kindsOn(board)].filter((id) => !page.hasIt(id)).map((id) => ({ row: page.rowOf(id), times: board.pieces.filter((p) => p.id === id).length }));
-		if (wanted.length === 0) return null;
+		const dyes = [...new Set(board.pieces.flatMap((p) => dyeOf(p) ?? []))];
+		const dyeShown = (dye: string) => {
+			const word = page.dyeName(dye);
+			const one = element('button', { type: 'button', className: 'used', textContent: word?.[0] ?? '…', ...(word?.[1] && { lang: word[1] }) });
+			one.setAttribute('aria-pressed', String(page.hasDye(dye)));
+			one.addEventListener('click', () => page.noteDye(dye));
+			return one;
+		};
+		if (wanted.length === 0 && dyes.length === 0) return null;
 		const sum = (way: 'buy' | 'craft') => {
 			const total = new Map<string, BookCost>();
 			let n = 0;
@@ -134,7 +169,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 			return n === 0 ? [] : [element('dt', { textContent: fill(way === 'buy' ? w.toBuy : w.toCraft, { n }) }), element('dd', {}, ...[...total.values()].map(page.costShown))];
 		};
 		const without = wanted.reduce((n, { row, times }) => (row?.buy || row?.craft ? n : n + times), 0);
-		return element('details', { className: 'needs' }, element('summary', { textContent: w.missing }), element('dl', {}, ...sum('buy'), ...sum('craft')), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : []));
+		return element('details', { className: 'needs' }, element('summary', { textContent: w.missing }), element('dl', {}, ...sum('buy'), ...sum('craft'), ...(dyes.length > 0 ? [element('dt', { textContent: w.dyesUsed }), element('dd', {}, ...dyes.map(dyeShown))] : [])), ...(without > 0 ? [element('p', { textContent: fill(w.without, { n: without }) })] : []));
 	}
 	/** Which of them stand open, so that a new pin does not close them. */
 	const open = new Set<string>();
@@ -157,7 +192,7 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 			{ className: isHere ? 'board here' : 'board' },
 			element('header', {}, element('i', { className: 'dot' }), name, isHere ? element('em', { textContent: w.here }) : buttonFor(w.choose, 'small', () => choose(board))),
 			element('p', { className: 'counted' }, `${board.place ? w.places[board.place] : w.undecided}　${fill(w.counted, { n: kinds.length, m: kinds.filter(page.hasIt).length })}`),
-			kinds.length > 0 ? element('ul', { className: 'cork' }, ...kinds.map((id) => pinShown(board, id))) : element('p', { className: 'cork empty', textContent: w.empty }),
+			kinds.length > 0 ? element('ul', { className: 'cork' }, ...pinsOn(board).map((own) => pinShown(board, own))) : element('p', { className: 'cork empty', textContent: w.empty }),
 			element('div', { className: 'foot' }, ...(needs ? [needs] : []), last)
 		);
 		shown.dataset.colour = String(at % COLOURS);
@@ -202,6 +237,8 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		all.scrollTop = top;
 	}
 
+	// Before anything can be pressed: a board that is made while this is read would be forgotten with it.
+	const start = await store.all();
 	for (const button of root.querySelectorAll('[data-make]'))
 		button.addEventListener('click', () => {
 			left.making = !left.making;
@@ -217,22 +254,19 @@ export async function openBook(root: HTMLElement, page: Page): Promise<BoardSide
 		});
 	page.onMarks(show);
 	store.watch(() => void store.all().then(take, () => {}));
-	const isOn = (board: Board | undefined, ids: string[]) => board?.pieces.some((p) => ids.includes(p.id)) ?? false;
-	const start = await store.all();
+	const countOn = (board: Board | undefined, ids: string[], dye?: string | null) => board?.pieces.filter((p) => ids.includes(p.id) && (dye === undefined || dyeOf(p) === dye)).length ?? 0;
 	if (left.making && !start.some((b) => b.mode === 'decoration')) asking = { then: null };
 	const own: BoardSide = {
 		making: () => left.making,
-		isOn: (ids) => left.making && isOn(here(), ids),
-		isElsewhere: (ids) => left.making && boards.some((b) => b.key !== left.here && isOn(b, ids)),
-		put: (id) => {
+		countOn: (ids, dye) => (left.making ? countOn(here(), ids, dye) : 0),
+		isElsewhere: (ids) => left.making && boards.some((b) => b.key !== left.here && countOn(b, ids) > 0),
+		named: show,
+		put: (id, dye = null, dyeing) => {
+			if (dye && dyeing) void page.pictures.draw(id, dye, dyeing).then(show, () => {});
 			const board = here();
-			if (board) return change(board, add(crypto.randomUUID(), id));
-			asking = { then: id };
+			if (board) return change(board, pinned(id, dye));
+			asking = { then: { id, dye } };
 			fold(false);
-		},
-		take: (ids) => {
-			const board = here();
-			if (board) change(board, (b) => b.pieces.filter((p) => ids.includes(p.id)).reduce((now, p) => remove(p.key)(now), b));
 		}
 	};
 	take(start);
