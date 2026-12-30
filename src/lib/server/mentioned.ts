@@ -5,9 +5,9 @@ const itemOf = (target: Target) => (target.state === 'resolved' && target.ref.ty
 
 /** The items that a quest asks for and gives: what stands on its screen with a picture. */
 export const itemsOfQuest = ({ rewards, recipeUnlocks, objectives }: Pick<QuestPage, 'rewards' | 'recipeUnlocks' | 'objectives'>): string[] => [
-	...rewards.flat().flatMap((s) => (s.kind === 'target' ? itemOf(s.target) : [])),
+	...rewards.flat().flatMap((s) => (s.kind === 'target' ? itemOf(s.target) : ((s.kind === 'choice' ? s.items : s.matches) ?? []).flatMap(itemOf))),
 	...(recipeUnlocks?.value ?? []).flatMap(({ item }) => itemOf(item)),
-	...objectives.flatMap((o) => itemOf(o.target))
+	...objectives.flatMap((o) => [o.target, ...(o.matches?.rows ?? [])].flatMap(itemOf))
 ];
 /** The items that the words of articles name: each stands there as `{ target }`. */
 export function itemsInWords(words: unknown): string[] {
