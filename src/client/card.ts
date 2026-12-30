@@ -106,7 +106,7 @@ function keepInside(event: Event): void {
 	const mark = (event.target as Element).closest('a[data-mention], summary[data-group]');
 	const name = mark?.querySelector<HTMLElement>('[data-bubble]');
 	if (!mark || !name) return;
-	name.style.translate = '';
+	name.style.margin = '';
 	let part = mark.parentElement;
 	while (part && getComputedStyle(part).overflowY === 'visible') part = part.parentElement;
 	const at = part?.getBoundingClientRect() ?? { left: 0, top: 0 };
@@ -115,7 +115,8 @@ function keepInside(event: Event): void {
 	const x = Math.max(at.left - own.left, Math.min(0, at.left + clientWidth - own.right));
 	const below = mark.getBoundingClientRect().bottom - own.top;
 	const y = own.top >= at.top ? 0 : own.bottom + below <= at.top + clientHeight ? below : at.top - own.top;
-	if (x || y) name.style.translate = `${x}px ${y}px`;
+	// It is placed from the lower left corner.
+	if (x || y) name.style.margin = `0 0 ${-y}px ${x}px`;
 }
 document.addEventListener('pointerover', keepInside);
 document.addEventListener('focusin', keepInside);

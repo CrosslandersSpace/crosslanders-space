@@ -302,7 +302,7 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			await put(tab, await priced(true));
 			// Rows full of them, from one edge to the other, the first at the very top; the names are long. Those of the price stand in the foot.
 			await tab.run(`((moves, all) => { const row = document.createElement('div'); row.dataset.rows = ''; row.style.cssText = 'display:flex;flex-wrap:wrap'; for (let i = 0; i < 24; i++) row.append(all[i % 2].cloneNode(true)); moves.prepend(row); document.querySelectorAll('[data-pane="facts"] [data-bubble]').forEach((e) => { e.textContent = 'The young plant of a bunny cactus'; }); })(${q(`${FACTS} [data-moves]`)}, [${q(`${FACTS} .foot a[data-mention]`)}, ${q(`${FACTS} .foot details`)}])`);
-			const marks = `[...document.querySelectorAll('[data-pane="facts"] :is([data-rows], .foot) :is(a[data-mention], summary[data-group])')]`;
+			const marks = `[...document.querySelectorAll('[data-pane="facts"] :is([data-rows], .foot) :is(a[data-mention], summary[data-group])')].filter((e) => !e.closest('[data-card]'))`;
 			const many = await tab.run<number>(`${marks}.length`);
 			expect(many).toBeGreaterThan(24);
 			/** Seen, in the part that would cut it, and that part no wider than it is. */

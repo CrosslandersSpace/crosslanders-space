@@ -87,7 +87,7 @@
 	:not(:hover, :focus-visible) > .quiet {
 		/* As in `Mention`. */
 		inset: 0;
-		translate: none !important;
+		margin: 0 !important;
 		width: auto;
 		overflow: hidden;
 		clip-path: inset(50%);
