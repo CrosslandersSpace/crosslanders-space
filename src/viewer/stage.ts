@@ -3,21 +3,26 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Point } from '../lib/contracts/assets.ts';
 import type { Surface } from '../lib/contracts/systems.ts';
 import { backOf, besideAt, type Box, type Cells, hang, isFlat, linesOf, sameView } from '../lib/models/footprint.ts';
-import { awayFrom, middleAt } from '../lib/models/closer.ts';
+import { awayFrom, middleAt, nearIn } from '../lib/models/closer.ts';
 import { filesOf } from '../lib/models/outfit.ts';
-import { type Dyed, type Look, type Model, type ModelFile, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
+import { type Dyed, type Look, type Model, type ModelFile, otherSide, type Person, type Shown, START, turned } from '../lib/models/scene.ts';
 import { dyedSide, type Face } from '../lib/models/side.ts';
 import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
-import { MOVING, openLight, RESTING, SUN } from './light.ts';
+import { MOVING, openLight, type Quality, RESTING, SUN } from './light.ts';
 import { openMarks } from './marks.ts';
+import { openTurner, type Turner } from './turning.ts';
 
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. `below`: it is on a ceiling. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null; below: boolean };
-/** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. */
-export type Room = { dark: boolean; on: boolean; calm: boolean };
+/** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. `moving`: what can go round does. */
+export type Room = { dark: boolean; on: boolean; calm: boolean; moving: boolean };
 /** Between two pictures of a flame, in milliseconds. */
 const FLICKER = 80;
+/** And of what goes round. */
+const TURNS = 33;
+/** The mirror is small and drawn in one go, so fewer directions of light do. */
+const MIRROR: Quality = { ...RESTING, sun: 4, sky: 20 };
 
 /** Ends when the graphics have done all that they were told. The page goes on meanwhile. */
 async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
@@ -29,7 +34,7 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 
 /** What a look is made of. */
 export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
-	/** The first view is near to the first thing, as with a dye on its sample: its colour is what one wants to see. */ closer?: boolean };
+	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 const UP = new Vector3(0, 1, 0);
@@ -87,7 +92,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const sheets = new Map<string, Promise<Texture>>();
 	const light = openLight(renderer, scene);
 	const flames = openFlames((path) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
-	let room: Room = { dark: false, on: false, calm: true };
+	let room: Room = { dark: false, on: false, calm: true, moving: false };
+	/** Of the thing that is shown. `gone`: seconds that they have gone round, `last`: when that was. */
+	const turners = new WeakMap<Loaded, Turner>();
+	let going: Turner[] = [];
+	let gone = 0;
+	let last = 0;
 	/** How much of the lamp there is, on its way to on or off. */
 	let lit = 0;
 	/** The first thing with a lamp, and how high it hangs. */
@@ -107,7 +117,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const piece = new Box3();
 	/** The `near` with which the piece fills the picture. */
 	let nearest = 1;
+	/** The same in the pose of now, seen from the side of the first view: `of` is that pose. */
+	let fitted = { near: 1, of: '', turn: 0, lift: 0 };
 	const marks = openMarks();
+	/** Shows the other side of a person. `reflected`: what it shows, null if that is out of date. */
+	let mirror: HTMLCanvasElement | null = null;
+	let reflected: number | null = null;
 	/** A plain piece of wall or ceiling. It is seen only from the side of the thing, so that it never hides it. */
 	const back = new Group().add(new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0xc2bdb5, metalness: 0 })));
 	let arrangement: Arrangement = { held: null, cells: null, beside: null, below: false };
@@ -141,11 +156,52 @@ export function openStage(canvas: HTMLCanvasElement) {
 		if (low) SUN.y *= -1;
 	}
 	/** From where all is seen that is there, before anybody goes nearer. */
-	function whole(): { middle: Vector3; radius: number; away: number } {
+	function whole(aspect: number): { middle: Vector3; radius: number; away: number } {
 		const same = arrangement.beside && sameView(boxed(inView));
 		const middle = same ? new Vector3(...same.middle) : inView.getCenter(new Vector3());
 		const radius = same ? same.radius : Math.max(inView.getSize(new Vector3()).length() / 2, 0.05);
-		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, camera.aspect))) };
+		return { middle, radius, away: radius / Math.sin(Math.atan(Math.tan(HALF) * Math.min(1, aspect))) };
+	}
+	/** The camera where a look has it, about a point: of all things, if nothing else is said. Says how far away it is. */
+	function aim(look: Look, aspect: number, about?: Vector3): number {
+		const all = whole(aspect);
+		const { radius } = all;
+		const middle = about ?? all.middle;
+		const away = all.away / look.near;
+		const turn = (look.turn * Math.PI) / 180;
+		const lift = (look.lift * Math.PI) / 180;
+		camera.aspect = aspect;
+		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
+		camera.near = Math.max(away - radius * 2, away / 100);
+		camera.far = away + radius * 2;
+		camera.lookAt(middle);
+		camera.updateProjectionMatrix();
+		return away;
+	}
+	/**
+	 * Draws the other side into the mirror, if that is not there yet: when the clothes, the pose or the light are others, or
+	 * the reader has gone around. It is drawn on the canvas of the view itself, which has all programs already. True: the
+	 * view has to be drawn again, before anybody sees it.
+	 */
+	function reflect(): boolean {
+		if (!mirror || !now?.person) return false;
+		const { clientWidth: width, clientHeight: height } = mirror;
+		const other = otherSide(now);
+		if (reflected === other.turn || width === 0 || height === 0) return false;
+		reflected = other.turn;
+		renderer.setSize(width, height, false);
+		// As large as the box of the figure lets it be: the view itself leaves room for turning.
+		const { min, max } = bounds;
+		const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].flatMap((y) => [min.z, max.z].map((z): Point => [x, y, z])));
+		const [aspect, tall] = [width / height, Math.tan(HALF)];
+		const near = whole(aspect).away / awayFrom(corners, whole(aspect).middle.toArray(), other, tall, tall * aspect);
+		aim({ ...other, near }, aspect);
+		setSun();
+		light.draw(camera, bounds, 0, MIRROR);
+		Object.assign(mirror, { width: canvas.width, height: canvas.height });
+		mirror.getContext('2d')!.drawImage(canvas, 0, 0);
+		mirror.dataset.drawn = '';
+		return true;
 	}
 	/** Draws, and goes on with the flames, which move while they burn. */
 	function draw(): void {
@@ -154,18 +210,8 @@ export function openStage(canvas: HTMLCanvasElement) {
 		// The lines need it on every screen.
 		renderer.setPixelRatio(2);
 		renderer.setSize(width, height, false);
-		camera.aspect = width / height;
-		const all = whole();
-		const { radius } = all;
-		const away = all.away / now.near;
-		const middle = new Vector3(...middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), all.middle.toArray()));
-		const turn = (now.turn * Math.PI) / 180;
-		const lift = (now.lift * Math.PI) / 180;
-		camera.position.set(Math.sin(turn) * Math.cos(lift), Math.sin(lift), Math.cos(turn) * Math.cos(lift)).multiplyScalar(away).add(middle);
-		camera.near = Math.max(away - radius * 2, away / 100);
-		camera.far = away + radius * 2;
-		camera.lookAt(middle);
-		camera.updateProjectionMatrix();
+		const centre = middleAt(now.near, nearest, piece.getCenter(new Vector3()).toArray(), whole(width / height).middle.toArray());
+		const away = aim({ ...now, near: nearIn(now.near, nearest, fitted.near) }, width / height, new Vector3(...centre));
 		// What hangs has no ground under it, but the figure beside it stands on one.
 		const floorAt = now.person || arrangement.beside ? 0 : back.parent ? null : bounds.min.y;
 		/** About a point of the screen, wherever it is seen from. */
@@ -180,18 +226,26 @@ export function openStage(canvas: HTMLCanvasElement) {
 			marks.draw(renderer, camera, wide);
 			if (room.dark) flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
+		if (going.length > 0) {
+			const time = performance.now();
+			// After a pause it goes on where it was.
+			if (room.moving) gone += Math.min(time - last, 200) / 1000;
+			last = time;
+			for (const { turnTo } of going) turnTo(gone);
+		}
 		setSun();
 		light.draw(camera, bounds, floorAt, MOVING);
 		over();
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if (room.dark && !room.calm && lit > 0 && flames.any()) {
+		if ((room.moving && going.length > 0) || (room.dark && !room.calm && lit > 0 && flames.any())) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
 		}
 		later = window.setTimeout(() => {
+			if (reflect()) return draw();
 			setSun();
 			const steps = light.steps(camera, bounds, floorAt, RESTING);
 			const next = () => {
@@ -206,7 +260,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 	}
 	/** Not where it is not seen. Where drawing is slow the flames stand still, so that the page stays usable. */
 	let slow = 0;
+	let pace = TURNS;
 	function flicker(): void {
+		const pause = room.moving && going.length > 0 ? pace : FLICKER;
 		later = window.setTimeout(() => {
 			frame = requestAnimationFrame(async () => {
 				const { top, bottom } = canvas.getBoundingClientRect();
@@ -215,12 +271,16 @@ export function openStage(canvas: HTMLCanvasElement) {
 				draw();
 				// The time until the graphics are done, not only until they are told what to do.
 				await drawnAll(renderer.getContext() as WebGL2RenderingContext);
-				slow = performance.now() - began > FLICKER / 2 ? slow + 1 : 0;
+				const took = performance.now() - began;
+				// The page has as much time as the drawing. The reader wants to see it go round, so that does not end.
+				pace = Math.max(TURNS, took);
+				if (room.moving && going.length > 0) return;
+				slow = took > FLICKER / 2 ? slow + 1 : 0;
 				if (slow < 5 || room.calm) return;
 				room = { ...room, calm: true };
 				draw();
 			});
-		}, FLICKER);
+		}, pause);
 	}
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
@@ -253,6 +313,11 @@ export function openStage(canvas: HTMLCanvasElement) {
 		arrange(to: Arrangement): void {
 			arrangement = to;
 		},
+		/** For the next `show`. Only a person has another side to show. */
+		mirror(to: HTMLCanvasElement | null): void {
+			mirror = to;
+			reflected = null;
+		},
 		/** Before the first `show` of a thing that is not worn: how far its first view is turned from the usual one. */
 		async face(look: Look, { find }: Source, usual: Pick<Look, 'turn' | 'lift'>): Promise<0 | 180> {
 			const { file } = filesOf(look, find, null)[0]!;
@@ -261,6 +326,7 @@ export function openStage(canvas: HTMLCanvasElement) {
 		/** Without `show` nothing changes but the light. */
 		enter(to: Room): void {
 			const before = lit;
+			if (room.dark !== to.dark) reflected = null;
 			room = to;
 			const goal = to.dark && to.on ? 1 : 0;
 			const takes = (to.calm || !to.dark ? 0 : (lamp?.of.fade ?? 0)) * 1000;
@@ -328,11 +394,18 @@ export function openStage(canvas: HTMLCanvasElement) {
 					light.glow(material, file.lamp?.glow.filter((g) => g.material === number) ?? []);
 					light.shine(material, shining.get(number) ?? null);
 				}
+			const turning = all.flatMap(({ file, thing }) => {
+				if (!file.turning) return [];
+				if (!turners.has(thing)) turners.set(thing, openTurner(thing, file.turning));
+				return [turners.get(thing)!];
+			});
 			const own = all.find((a) => a.file.lamp)?.file.lamp;
 			// Only for what is seen in the dark.
 			await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
 			if (mine !== asked) return look;
 			lamp = own ? { of: own, up } : null;
+			going = who ? [] : turning;
+			if (made !== from) gone = 0;
 			side = from.side ?? 0;
 			bounds.translate(new Vector3(0, up, 0));
 			if (behind) {
@@ -354,17 +427,24 @@ export function openStage(canvas: HTMLCanvasElement) {
 			if (mine !== asked) return look;
 			if (made !== from) {
 				nearest = 1;
-				if (from.closer && !guest) {
-					const points = pointsOf(all[0]!);
-					piece.setFromPoints(points.map((p) => new Vector3(...p)));
-					const { clientWidth: width, clientHeight: height } = canvas;
-					if (width > 0 && height > 0) camera.aspect = width / height;
-					const tall = Math.tan(HALF);
-					look = turned({ ...look, near: whole().away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), look, tall, tall * camera.aspect) }, {});
-					nearest = look.near;
+				fitted = { near: 1, of: '', turn: look.turn, lift: look.lift };
+			}
+			const inPose = look.person?.pose ?? '';
+			if (from.closer && !guest && (made !== from || fitted.of !== inPose)) {
+				const points = pointsOf(all[0]!);
+				piece.setFromPoints(points.map((p) => new Vector3(...p)));
+				const { clientWidth: width, clientHeight: height } = canvas;
+				if (width > 0 && height > 0) camera.aspect = width / height;
+				const tall = Math.tan(HALF);
+				const { near } = turned({ ...look, near: whole(camera.aspect).away / awayFrom(points, piece.getCenter(new Vector3()).toArray(), fitted, tall, tall * camera.aspect) }, {});
+				fitted = { ...fitted, near, of: inPose };
+				if (made !== from) {
+					look = { ...look, near };
+					nearest = near;
 				}
 			}
 			now = look;
+			reflected = null;
 			draw();
 			if (made === from) return look;
 			made = from;

@@ -40,7 +40,6 @@ export const placesEn = {
 		/** One thing at one price in several entries. */
 		entries: 'What the game lists several times at the same price stands here once.',
 		/** Beside a picture of one of them. */
-		oneOf: (n: number) => `any of ${n} kinds`,
 		/** Between two things that hold together. */
 		and: ', ',
 		toPerson: 'Friendship and gifts'
@@ -95,7 +94,6 @@ export const placesJa: typeof placesEn = {
 		nameless: '商人は未確認',
 		same: (n) => `取扱品がまったく同じ店が${n}件あります。`,
 		entries: '同じ品が同じ値段で何度か並ぶときは、1つにまとめています。',
-		oneOf: (n) => `${n}種類のどれか`,
 		and: '・',
 		toPerson: '親密度・ギフト'
 	},

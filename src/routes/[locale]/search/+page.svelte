@@ -5,6 +5,7 @@
 	import AboutPage from '../../../lib/components/AboutPage.svelte';
 	import GamePane from '../../../lib/components/GamePane.svelte';
 	import GameScreen from '../../../lib/components/GameScreen.svelte';
+	import SearchAnswer from '../../../lib/components/SearchAnswer.svelte';
 	import SearchGroups from '../../../lib/components/SearchGroups.svelte';
 	import SearchResults from '../../../lib/components/SearchResults.svelte';
 	import SiteSearch from '../../../lib/components/SiteSearch.svelte';
@@ -21,6 +22,8 @@
 	const back = $derived(backTo('search', siteQuery(conditions, content.paging.page, content.release)));
 	const page = $derived(pageContext(data.locale, m, content.texts, back));
 	const here = $derived(resolve('/[locale]/search', { locale: data.locale }));
+	/** What stands above the others is not said twice. */
+	const rest = $derived({ ...content, results: content.results.filter(({ ref }) => ref.type !== data.answer?.of || ref.id !== data.answer.id) });
 	/** The title is read out after every step, so it says what was found. */
 	const part = $derived(
 		(conditions.text && `: ${conditions.text}`) +
@@ -32,7 +35,12 @@
 <!-- From here to a result and back without a new page. Without it each link is one. -->
 <svelte:head><title>{m.search.site}{part} – {m.site}</title><script type="module" src={screen}></script></svelte:head>
 
-{#snippet list()}<SearchGroups {content} pictures={data.pictures} faces={data.faces} {page} />{/snippet}
+{#snippet list()}
+	<div class={{ answered: data.answer }}>
+		{#if data.answer}<SearchAnswer answer={data.answer} {page} />{/if}
+		<SearchGroups content={rest} answered={data.answer !== null} pictures={data.pictures} faces={data.faces} {page} />
+	</div>
+{/snippet}
 <GameScreen form="menu" wide>
 	<GamePane name="list" key={siteQuery(conditions) || 'all'} label={m.search.site}>
 		<h1 class="raw">{m.search.site}</h1>
@@ -67,5 +75,13 @@
 		font-size: 0.8125rem;
 		font-weight: 400;
 		color: var(--quiet);
+	}
+	@media (min-width: 70rem) {
+		.answered {
+			display: grid;
+			grid-template-columns: 26rem minmax(0, 1fr);
+			align-items: start;
+			gap: 1.25rem;
+		}
 	}
 </style>

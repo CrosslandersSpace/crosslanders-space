@@ -644,7 +644,7 @@ describe.skipIf(!process.env.TEST_BROWSER)('the records of a reader in a browser
 	it('I01V-T: thousands of narrowed results have pages without repeats and gaps, and can be noted', async () => {
 		const tab = await newTab();
 		const total = 4000;
-		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response(JSON.stringify({ language: 'en', categories: [{ text: 'Few' }],
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.fetch = async () => new Response(JSON.stringify({ language: 'en', numbers: 'en', between: ', ', coins: [], grades: [], categories: [{ text: 'Few' }],
 			items: Array.from({ length: ${total} }, (_, i) => ({ id: String(${total} - i), name: { text: 'Thing ' + i }, categories: [0] })) }))` });
 		await at(tab, '/en/items/1');
 		await click(tab, '#record-owned-yes');

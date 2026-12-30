@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { FoundIndex, FoundWord } from '../../src/lib/contracts/found.ts';
 import { LOCALE_NAMES, LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
-import type { WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
+import type { Slot, WebItem, WebProjection } from '../../src/lib/contracts/web.ts';
+import { setFirst } from '../../src/lib/same-name.ts';
 import { unmarked } from '../../src/lib/languages/mark.ts';
 import { messagesFor } from '../../src/lib/messages.ts';
 import type { OwnRecord } from '../../src/lib/records/model.ts';
 import { fitting, type Wish } from '../../src/lib/records/overview.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
+import type { Tile } from '../../src/lib/server/read-model/tiles.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { GET } from '../../src/routes/[locale]/found/+server.ts';
 import { readerOf } from '../fixtures/guide.ts';
@@ -22,12 +24,12 @@ const askFor = async (data: Reader, locale: Locale, query: string) => {
 /** Without spaces, and without the places where a line may end inside a word. */
 const plain = (text: string) => text.replace(/[\s\u00ad]/g, '');
 /** What a row says, from the answer for the script. */
-function rowsOf({ language, categories, items }: FoundIndex, locale: Locale) {
+function rowsOf({ language, categories, between, items }: FoundIndex, locale: Locale) {
 	const { messages: m } = messagesFor(locale);
 	expect(language).toBe(locale);
 	const withMark = (word: FoundWord) => word.text + (word.language ? `[${m.shownIn}${LOCALE_NAMES[word.language]}]` : '');
 	return items.map(({ id, name, categories: own, match, same }) =>
-		plain(unmarked([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', ...own.map((i) => withMark(categories[i]!)), same ?? ''].join('')))
+		plain(unmarked([`/${locale}/items/${id}`, name ? withMark(name) : m.nameless, match ? match.words + match.text : '', [...own.map((i) => withMark(categories[i]!)), ...(same ? [same] : [])].join(between)].join('')))
 	);
 }
 /** What all pages of the site say, one after the other. */
@@ -75,6 +77,23 @@ describe('all results of a search for items', () => {
 		expect(most).toBeGreaterThan(1);
 	}, 60_000);
 
+	it('say what a thing costs, how rare it is, and what it is where it has no picture', async () => {
+		const pay = (amount: number): Slot => ({ kind: 'target', target: { state: 'resolved', ref: { type: 'item', id: '1' } }, conditional: false, tags: null, quantity: { state: 'given', value: amount } });
+		const offer = lantern.acquisition.find((a) => a.method === 'buy' && !a.gives)!;
+		const priced = readerOf({ ...sample, entities: sample.entities.map((e) => (e === lantern ? { ...lantern, acquisition: [{ ...offer, costs: [pay(1200), pay(3)] }] } : e)) });
+		const { items, coins, grades } = await askFor(priced, 'en', '');
+		const { data } = await openPage('/en/items', priced);
+		const { tiles } = data.content as { tiles: Record<string, Tile> };
+		const nameOf = (id: string) => sample.texts.find((t) => t.ref.type === 'item' && t.ref.id === id && t.field === 'name' && t.locale === 'en')?.text;
+		for (const { id, costs = [], grade, kind } of items) {
+			const { price, rarity } = tiles[id]!;
+			expect(costs.map(([coin, amount]) => [coins[coin]!.name, amount])).toEqual((price?.costs ?? []).map((c) => [nameOf(c.target.ref.id), c.amount]));
+			expect(grade === undefined ? 0 : grades[grade]!.step).toBe(rarity.length === 1 ? (rarity[0]!.step ?? 0) : 0);
+			expect(kind).toBeDefined();
+		}
+		expect(items.some((i) => i.costs)).toBe(true);
+	});
+
 	it('have nothing of what has a withheld name', async () => {
 		for (const query of ['', '?q=40', '?q=sample'])
 			expect((await askFor(readerOf(patchy), 'en', query)).items.map((i) => i.id)).not.toContain('40');
@@ -102,4 +121,10 @@ describe('the results narrowed by what is noted', () => {
 		expect(ids({ axis: 'owned', answer: 'yes' }, { axis: 'obtained', answer: 'yes' })).toEqual([]);
 		expect(ids()).toEqual(['5', '3', '2', '1']);
 	});
+});
+
+it('things of one name are told apart by their set first', () => {
+	const [a, b, c] = [1, 2, 3].map((label) => ({ state: 'resolved', label }) as const);
+	expect(setFirst([a!, b!, c!], [{ ...c! }])).toEqual([c, a, b]);
+	expect(setFirst([a!, b!])).toEqual([a, b]);
 });

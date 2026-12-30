@@ -32,8 +32,8 @@ describe.runIf(process.env.TEST_BROWSER)('the merchants', () => {
 		await tab.open(`${site.origin}/en/guide/economy`);
 		await tab.until(`document.readyState === 'complete' && document.querySelector('[data-pane=list] [data-tiles] a')`);
 		expect(await tab.run(`((r) => r.top >= 0 && r.top + 60 < innerHeight)(document.querySelector('[data-pane=list] [data-tiles] a').getBoundingClientRect())`)).toBe(true);
-		// Only the line of the currencies may move sideways.
-		const sideways = `[document.documentElement, ...document.querySelectorAll('[data-pane], [data-pane] *')].filter((e) => !e.classList.contains('coins') && ((e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)) || (e === document.documentElement && e.scrollWidth > innerWidth))).map((e) => e.tagName + '.' + e.className)`;
+		// Only the lines of the currencies and of the parts may move sideways.
+		const sideways = `[document.documentElement, ...document.querySelectorAll('[data-pane], [data-pane] *')].filter((e) => !e.matches('.coins, .slides > ul') && ((e.scrollWidth > e.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(e).overflowX)) || (e === document.documentElement && e.scrollWidth > innerWidth))).map((e) => e.tagName + '.' + e.className)`;
 		expect(await tab.run(sideways)).toEqual([]);
 
 		expect(await tab.run(`document.querySelector('#narrow').checkVisibility()`)).toBe(false);

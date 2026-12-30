@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { assetPath, NO_ASSETS, type AssetIndex } from '../../src/lib/contracts/assets.ts';
 import { conceal } from '../../src/lib/contracts/conceal.ts';
 import { dialoguePath, entityPath } from '../../src/lib/contracts/links.ts';
 import { LOCALES, type Locale } from '../../src/lib/contracts/locales.ts';
@@ -16,12 +17,14 @@ import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { compact, whole, type Compact } from '../../src/lib/test-site/compact.ts';
 import { filesOf, openFiles, type FileName } from '../../src/lib/test-site/files.ts';
 import { filesFor } from '../../src/lib/test-site/needed.ts';
+import { isLater } from '../../src/lib/test-site/names.ts';
 import type { PartRow } from '../../src/lib/test-site/parts.ts';
 import { patiently, PAUSES, Refused, unlessRefused } from '../../src/test-site/again.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { filterQuery, WAYS, type Way } from '../../src/lib/filters.ts';
 import { OPENINGS } from '../../src/lib/quest-address.ts';
 import { hasOther } from '../../src/lib/test-site/guide.ts';
+import { withShortNames } from '../../tools/test-site/build.ts';
 import { internalWords, leaksIn } from '../../tools/test-site/leaks.ts';
 import { deploy, goBack, passedIn, type Cloud, type Passed } from '../../tools/test-site/passed.ts';
 import { openPage } from '../fixtures/pages.ts';
@@ -76,6 +79,22 @@ describe('asking again', () => {
 describe('the compact form', () => {
 	it.each([[null], ['a'], [[]], [{}], [{ a: [1, 1, '1', null, true, { a: [1] }], b: { a: [1] }, c: [[], {}, ''] }], [[{ a: 1, b: 2 }, { b: 2, a: 1 }, { a: 1 }]]])('gives back %j', (value) => {
 		expect(whole(JSON.parse(JSON.stringify(compact(value))) as Compact)).toEqual(value);
+	});
+});
+
+/** Pages do not say how large a picture is. */
+const withoutSize = ({ pictures }: AssetIndex) => Object.fromEntries(Object.entries(pictures).map(([key, lines]) => [key, lines.map((line) => ({ ...line, bytes: undefined }))]));
+
+describe('the names of the files of models and pictures', () => {
+	it('are short, the same in the index and beside the site, and never the same for two', () => {
+		const [a, b] = ['a1', 'b2'].map((two) => two.repeat(32));
+		const index = { ...NO_ASSETS, pictures: { 'item|1': [{ about: { type: 'item' as const, id: '1' }, use: 'picture' as const, file: a!, media: 'image/webp' as const, width: 160, height: 160 }] } };
+		const files = [{ from: `x/${a}.webp`, to: `a1/${a}.webp` }, { from: `x/${b}.glb`, to: `b2/${b}.glb` }];
+		const short = withShortNames({ index, files });
+		expect(short.files).toEqual([{ from: `x/${a}.webp`, to: `a1/${'a1'.repeat(8)}.webp` }, { from: `x/${b}.glb`, to: `b2/${'b2'.repeat(8)}.glb` }]);
+		expect(assetPath(short.index.pictures['item|1']![0]!)).toBe(`/assets/${short.files[0]!.to}`);
+		const alike = a!.slice(0, 32) + '0'.repeat(32);
+		expect(() => withShortNames({ index, files: [...files, { from: 'y', to: `a1/${alike}.webp` }] })).toThrow('short name');
 	});
 });
 
@@ -199,7 +218,9 @@ const lists: [path: string, list: string | null, ways: readonly Way[]][] = [
 	it('have the index of the models too', async () => {
 		const index = await sampleAssets.index();
 		const { files } = await filesOf(sample, [], index);
-		expect(await openFiles(async (name) => files.get(name)!, async () => []).assets.index()).toEqual(index);
+		expect(await openFiles(async (name) => files.get(name)!, async () => []).assets.index()).toEqual({ ...index, pictures: withoutSize(index) });
+		// The page that starts the site knows what any address asks for.
+		for (const address of addresses(reading as WebProjection, 'ja')) expect(filesFor(new URL(address, 'https://x'), ['ja']).filter(isLater), address).toEqual([]);
 	});
 
 	it('show an item also when its own file is out of reach, and one that is not there has no page', async () => {
@@ -240,8 +261,8 @@ const lists: [path: string, list: string | null, ways: readonly Way[]][] = [
 		const first = ['release', 'assets-place', 'search', 'seen-ja'];
 		const list = [...first, 'tiles', 'assets-pictures'];
 		for (const [path, names] of [
-			['/', first],
-			['/ja', first],
+			['/', ['release', 'assets-place']],
+			['/ja', ['release', 'assets-place']],
 			['/ja/items?q=a', list],
 			['/ja/items?compare=1,65,2', [...list, 'around', 'items-1', 'items-2', 'said-ja', 'own-ja-1', 'own-ja-2']],
 			['/ja/search?q=a', first],

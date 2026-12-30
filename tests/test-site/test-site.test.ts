@@ -10,6 +10,7 @@ import type { Server } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { checkSite } from '../../tools/test-site/check.ts';
+import { INTERFACE, PLAZA } from '../../src/lib/languages/index.ts';
 import { buildPaused, buildSite } from '../../tools/test-site/build.ts';
 import { serve } from '../../tools/test-site/serve.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
@@ -127,6 +128,21 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.close();
 	});
 
+	it.each([390, 360])('says for every language how high its mark is on a phone, %i wide', { timeout: PATIENCE }, async (width) => {
+		const tab = await visit('/en');
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 760, deviceScaleFactor: 1, mobile: true });
+		const wrong: unknown[] = [];
+		for (const locale of Object.keys(TEST_WORDS)) {
+			await visit(`/${locale}/rights`, tab);
+			await tab.until(MARK);
+			// What the script measures is put away: this is about what the style sheet says.
+			const [said, is] = await tab.run<[number, number]>(`((root) => { root.style.removeProperty('--above'); const probe = document.createElement('div'); probe.style.height = 'var(--above)'; document.body.append(probe); return [probe.offsetHeight, document.querySelector('.test-mark').offsetHeight]; })(document.documentElement)`);
+			if (said !== is) wrong.push([locale, said, is]);
+		}
+		expect(wrong).toEqual([]);
+		await tab.close();
+	});
+
 	it('takes a new version with its own data, throws the old one away, and goes back the same way', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);
@@ -157,6 +173,24 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.until(MARK);
 		expect(await tab.run('document.documentElement.lang')).toBe('ko');
 		expect(await tab.run(heading)).toContain(NAMES.new);
+		await tab.close();
+	});
+
+	it('has the words of a language in a file of its own, and brings them only to who reads it', { timeout: PATIENCE }, async () => {
+		const worker = await readFile(at('old/files/sw.js'), 'utf8');
+		const [ours, places] = [INTERFACE.de!.waystation!.menu!, PLAZA.de!.places!.items!.title!];
+		for (const words of [ours, 'Sample Lantern']) expect(worker).not.toContain(words);
+		const asked: string[] = [];
+		cut = (path) => (path && asked.push(path), false);
+		const tab = await visit('/en/items');
+		await tab.until(MARK);
+		expect(asked.filter((p) => p.includes('/words-de'))).toEqual([]);
+		await visit('/de', tab);
+		await tab.until(MARK);
+		const text = await tab.run<string>(`document.body.textContent`);
+		expect(text).toContain(ours);
+		expect(text).toContain(places);
+		expect(asked.filter((p) => /data\/words-/.test(p)).map((p) => p.split('/').at(-1)!.split('.')[0])).toEqual(['words-de']);
 		await tab.close();
 	});
 

@@ -79,6 +79,8 @@ export type DyeLine = File & { use: 'dye'; media: 'image/png'; width: number; he
 export type SoundLine = File & { use: 'audio'; media: 'audio/mpeg' | 'audio/mp4' | 'audio/ogg'; seconds: number };
 /** With the form that it shows, as at a model. */
 export type PictureLine = File & Pick<ModelLine, 'variant' | 'stage' | 'rarity'> & { use: 'picture'; media: 'image/webp' | 'image/png'; width: number; height: number };
+/** What a page needs of it. */
+export type ShownPicture = Omit<PictureLine, 'bytes'>;
 /** The notes of a song. The player makes the sound of them in the browser. */
 export type ScoreLine = File & { use: 'score'; media: 'application/json'; seconds: number };
 /** The sounds of an instrument in one file. How it is read is in the file of its `instrument` line. */
@@ -118,6 +120,10 @@ export type Lamp = {
 };
 /** It has no file: `model` is the one that it belongs to. */
 export type LampLine = Omit<Lamp, 'lights' | 'flames'> & Partial<Pick<Lamp, 'lights' | 'flames'>> & { about: EntityRef; use: 'light'; model: string };
+/** Parts of a model that go round `axis` through `at`, `speed` times a second. Triangles of a primitive: from the first number up to, but without, the second. */
+export type Turning = { axis: Point; at: Point; speed: number; parts: { primitive: number; triangles: [from: number, to: number][] }[] };
+/** It has no file either. */
+export type TurnLine = Turning & { about: EntityRef; use: 'turn'; model: string };
 type FlameFile = { file: string; media: 'image/webp'; bytes: number };
 /** How a flame is drawn: `bands` by how much of it is left, from the inside, with sRGB colours. Its parts are times the colour at the top and at the bottom. */
 export type Flame = {
@@ -133,7 +139,7 @@ export type Flame = {
 	size: [width: number, height: number];
 };
 export type FlameLine = Flame & { about: { type: 'effect'; id: string }; use: 'flame'; kind: FlameKind; stands_on_point: true };
-export type AnyLine = LampLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
+export type AnyLine = LampLine | TurnLine | FlameLine | AssetLine | AvatarLine | NoModelLine | BodyLine | WaystationLine;
 /** Of the figure that wears things. `ModelLine` can be of it too: a part of the body for where nothing is worn. */
 export type AvatarLine = PoseLine | SkinLine | MarkingLine;
 
@@ -176,6 +182,15 @@ function problemOfLamp(l: Raw, about: Raw): string | null {
 	if (!listOf(l.glow, (g) => isMaterial(g.material) && isMaterial(g.slot) && isNumber(g.on) && isNumber(g.off))) return 'glow';
 	if (l.lights !== undefined && !listOf(l.lights, (o) => isPoint(o.at) && isColour(o.colour) && isNumber(o.strength, 0, 100) && isNumber(o.radius, 0.01) && isNumber(o.exponent))) return 'lights';
 	return l.flames === undefined || listOf(l.flames, (f) => isKind(f.kind) && isPoint(f.at)) ? null : 'flames';
+}
+function problemOfTurning(l: Raw, about: Raw): string | null {
+	if (typeof about.type !== 'string' || typeof about.id !== 'string') return 'about';
+	if (!/^[0-9a-f]{64}$/.test(String(l.model))) return 'model';
+	if (!isPoint(l.axis) || Math.hypot(...(l.axis as Point)) < 0.001) return 'axis';
+	if (!isPoint(l.at)) return 'at';
+	if (!isNumber(l.speed, -10, 10) || l.speed === 0) return 'speed';
+	const isSpan = (s: unknown) => Array.isArray(s) && s.length === 2 && s.every(isMaterial) && s[0] < s[1];
+	return listOf(l.parts, (p) => isMaterial(p.primitive) && Array.isArray(p.triangles) && p.triangles.length > 0 && p.triangles.every(isSpan)) && (l.parts as Raw[]).length > 0 ? null : 'parts';
 }
 function problemOfFlame(l: Raw, about: Raw): string | null {
 	if (about.type !== 'effect' || !isKind(l.kind)) return 'about';
@@ -224,6 +239,7 @@ export function problemOfLine(line: unknown): string | null {
 	if (l.use === 'pose' || l.use === 'skin' || l.use === 'marking') return problemOfAvatar(l, about);
 	if (l.use === 'scenery' || l.use === 'detail' || l.use === 'still') return problemOfWaystation(l, about);
 	if (l.use === 'light') return problemOfLamp(l, about);
+	if (l.use === 'turn') return problemOfTurning(l, about);
 	if (l.use === 'flame') return problemOfFlame(l, about);
 	if (typeof l.use !== 'string' || !Object.hasOwn(MEDIA, l.use)) return 'use';
 	if (!MEDIA[l.use as AssetLine['use']].includes(l.media as Media)) return 'media';
@@ -260,7 +276,7 @@ export function problemOfLine(line: unknown): string | null {
 export type AssetIndex = {
 	models: Record<string, ModelLine[]>;
 	sounds: Record<string, SoundLine[]>;
-	pictures: Record<string, PictureLine[]>;
+	pictures: Record<string, ShownPicture[]>;
 	scores: Record<string, ScoreLine>;
 	/** In the order of the makers. */
 	instruments: InstrumentLine[];
@@ -276,14 +292,16 @@ export type AssetIndex = {
 	waystation: { scenery: { file: string; bytes: number } | null; detail: { file: string; bytes: number } | null; stills: Record<string, Still[]> };
 	/** By the file of the model. */
 	lamps: Record<string, Lamp>;
+	/** By the file of the model too. */
+	turns: Record<string, Turning>;
 	flames: Partial<Record<FlameKind, Flame>>;
 };
 export type Still = { file: string; width: number; height: number };
-export const NO_ASSETS: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+export const NO_ASSETS: AssetIndex = { lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 
 /** `labelsOf`: of a dye, or null if the release does not have the thing or readers may not see it. Such a line is left out. */
 export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[] | null): { index: AssetIndex; leftOut: number } {
-	const index: AssetIndex = { lamps: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
+	const index: AssetIndex = { lamps: {}, turns: {}, flames: {}, models: {}, sounds: {}, pictures: {}, scores: {}, instruments: [], dyes: [], poses: [], skins: [], markings: [], fills: [], waystation: { scenery: null, detail: null, stills: {} } };
 	const bodies: BodyLine[] = [];
 	let leftOut = 0;
 	for (const { ...line } of lines) {
@@ -320,6 +338,7 @@ export function indexOf(lines: AnyLine[], labelsOf: (ref: EntityRef) => number[]
 				lights: (line.lights ?? []).map(({ at, colour, strength, radius, exponent }) => ({ at, colour, strength, radius, exponent })),
 				flames: (line.flames ?? []).map(({ kind, at }) => ({ kind, at }))
 			};
+		else if (line.use === 'turn') index.turns[line.model] = { axis: line.axis, at: line.at, speed: line.speed, parts: line.parts.map(({ primitive, triangles }) => ({ primitive, triangles })) };
 		else if (line.use === 'dye') index.dyes.push({ id: line.about.id, file: line.file, labels, pattern: line.pattern?.file ?? null, accent: line.accent ?? false, colour: null, ...(line.glow && { glow: line.glow }) });
 		else if (line.use === 'model') {
 			if (line.default) index.fills.push(line);

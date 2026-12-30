@@ -27,9 +27,9 @@ type Row = NonNullable<Fact['long']['acquisition']>[number]['rows'][number];
 /** What the record says of a way: the offers of the thing itself, and those of its recipe, which are no way to the thing. */
 const offersOf = (fact: Fact) => {
 	const rows = (fact.long.acquisition ?? []).flatMap((g) => g.rows);
-	// What only a set holds comes after what the world gives.
+	// What only a set holds comes after what the world gives, and what gives something of a group after what surely gives the thing.
 	const saysWhere = (r: Row) => (isSet(r) ? 1 : r.via.state === 'resolved' || holdersOf(r).length > 0 ? 0 : 2);
-	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b));
+	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b) || Number(a.match === 'tags') - Number(b.match === 'tags'));
 	return { own: known.filter((r) => !r.gives), recipe: known.filter((r) => r.gives), hidden: (fact.count ?? rows.length) - rows.length };
 };
 /** Two ways can be compared at once. Of more there is one here, and the others are counted. */
@@ -115,5 +115,5 @@ export const priceIn = (lines: FirstFact[], m: Messages): FirstFact | null => li
 export const saidFirst = (lines: FirstFact[]) => {
 	const said = new Set(lines.flatMap((l) => l.pieces.flatMap((p) => (p.kind === 'offer' ? [JSON.stringify(p.offer)] : []))));
 	return (offer: Offer) =>
-		said.has(JSON.stringify(offer)) && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
+		said.has(JSON.stringify(offer)) && offer.match !== 'tags' && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
 };

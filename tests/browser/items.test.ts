@@ -2,9 +2,6 @@
  * The screen of the items in a real browser: the list first, one card beside it, what is mentioned in a small card over it.
  * Presses are those of a real mouse. Runs only with TEST_BROWSER, because it needs the build and Chrome or Edge.
  */
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import type { WebItem } from '../../src/lib/contracts/web.ts';
@@ -13,6 +10,7 @@ import type { AssetSource } from '../../src/lib/server/assets/source.ts';
 import { sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 import { card, openModel } from '../fixtures/drawn.ts';
+import { inHalves } from '../fixtures/halves.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -30,6 +28,20 @@ async function priced(pictured: boolean): Promise<string> {
 	const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [{ file: `${id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]));
 	const assets = { ...sampleAssets, index: async () => ({ ...index, pictures: pictured ? pictures : {} }) } as unknown as AssetSource;
 	return (await openPage('/en/items/2', reader, sampleArticleSource, assets)).html;
+}
+/** The card of an item with two ways that ask for the same: twelve of whatever fits. */
+async function shared(): Promise<string> {
+	const given = (value: number) => ({ state: 'given' as const, value });
+	const item = (id: string) => ({ state: 'resolved' as const, ref: { type: 'item' as const, id } });
+	const reader = changed((copy) => {
+		const one = copy.entities.find((e): e is WebItem => e.type === 'item' && e.id === '2')!;
+		// The sample has one person, who gives one or two of it.
+		const { id } = copy.entities.find((e) => e.type === 'character')!;
+		one.acquisition = [1, 2].map((gets) => ({ method: 'buy', viaKind: 'merchant', via: { state: 'resolved', ref: { type: 'character', id } }, match: 'not_given', level: null, quantity: given(gets), costs: [{ kind: 'condition', tags: [{ role: 'all', state: 'resolved', label: 1 }], matches: [item('1'), item('2')], quantity: given(12) }] }));
+	});
+	const index = await sampleAssets.index();
+	const pictures = Object.fromEntries(['1', '2'].map((id) => [`item|${id}`, [{ file: `${id.padStart(64, 'a')}.webp`, width: 160, height: 160, bytes: 9 }]]));
+	return (await openPage('/en/items/2', reader, sampleArticleSource, { ...sampleAssets, index: async () => ({ ...index, pictures }) } as unknown as AssetSource)).html;
 }
 /** The card of a plant that likes what item 2 is, as the site makes it. The sample has no plant. */
 async function planted(): Promise<string> {
@@ -109,28 +121,22 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		await tab.close();
 	});
 	it.each([['/en/items', '<div class="later'], ['/en/items/2', `data-pane="list"`], ['/en/items/2', 'class="search compact'], ['/en/items?dye=1', 'id="found"'], ['/en/items?dye=1', 'class="search compact']])('%s: nothing moves when the page comes in two parts', { timeout: PATIENCE }, async (path, cut) => {
-		let halves = 0;
-		// The same site, which stops for a while in the middle of the page.
-		const slow = createServer(async (request, response) => {
-			const answer = await fetch(site.origin + request.url, { headers: { accept: request.headers.accept ?? '*/*' } });
-			const body = Buffer.from(await answer.arrayBuffer());
-			response.writeHead(answer.status, Object.fromEntries([...answer.headers].filter(([name]) => !/^(content-(length|encoding)|transfer-encoding|connection)$/.test(name))));
-			const found = request.url === path && request.headers.accept?.includes('text/html') ? body.indexOf(cut) : -1;
-			const at = body.lastIndexOf('<', found);
-			if (found < 0) return void response.end(body);
-			response.write(body.subarray(0, at));
-			await sleep(1500);
-			halves++;
-			response.end(body.subarray(at));
-		});
-		await new Promise<void>((ready) => slow.listen(0, '127.0.0.1', ready));
-		const tab = await visit(path, WIDE, true, '', `http://127.0.0.1:${(slow.address() as AddressInfo).port}`);
+		const slow = await inHalves(site.origin, path, cut);
+		const tab = await visit(path, WIDE, true, '', slow.origin);
 		await tab.until(`!!${q(FACTS)} && ${still}`);
-		expect(halves).toBeGreaterThan(0);
+		expect(slow.halves()).toBeGreaterThan(0);
 		expect(await tab.run<number>('moved')).toBeLessThan(0.01);
 		await tab.close();
-		slow.closeAllConnections();
-		await new Promise((done) => slow.close(done));
+		await slow.close();
+	});
+	it('the tabs of the card are as wide as they stay, on a phone too', { timeout: PATIENCE }, async () => {
+		const slow = await inHalves(site.origin, '/en/items/2', ' data-tab="', { last: true, pause: 300 });
+		const tab = await visit('/en/items/2', PHONE, true, `window.tabs = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => (tabs += e.sources.filter((s) => s.node?.parentElement?.closest('[data-tabs] > nav')).length))).observe({ type: 'layout-shift', buffered: true })`, slow.origin);
+		await tab.until(`${seen(`${FACTS} [role="tab"]`)} && ${still}`);
+		expect(slow.halves()).toBeGreaterThan(0);
+		expect(await tab.run('tabs')).toBe(0);
+		await tab.close();
+		await slow.close();
 	});
 	it('the page says before its first part whether it fills the window', { timeout: PATIENCE }, async () => {
 		const pages = ['items', 'items/2', 'search', 'songs', 'world', 'guide', 'questions', 'people', 'collection', 'outfits', 'rights', 'about', '', 'items/999999', 'nothing/here'];
@@ -177,6 +183,30 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		expect(asked(tab, /\/(items|card)\/\d/)).toEqual([]);
 		await tab.close();
 	});
+	it.each([WIDE, PHONE])('the pictures of the list are as large as one chose, also in a new page, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items', size as unknown as typeof WIDE);
+		const FIELD = '[data-tile-size]';
+		const width = () => tab.run<number>(`Math.round(document.querySelector('[data-look=tiles] > li').getBoundingClientRect().width)`);
+		const usual = await width();
+		await press(tab, '[popovertarget="narrow"]');
+		await tab.until(seen(FIELD));
+		const choose = (value: string) => tab.run(`((s) => { s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })(${q(FIELD)})`);
+		await choose('small');
+		const small = await width();
+		expect(small).toBeLessThan(usual);
+		await choose('large');
+		const large = await width();
+		expect(large).toBeGreaterThan(usual);
+		await tab.open(await tab.run<string>('location.href'));
+		await tab.until(`document.readyState === 'complete' && ${q(FIELD)}.value === 'large'`);
+		expect(await width()).toBe(large);
+		expect(await tab.run('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+		// It is no condition of the search.
+		expect(await tab.run(`[...new FormData(${q('#item-search')}).keys()].join()`)).not.toContain('size');
+		await choose('');
+		expect([await width(), await tab.run('localStorage.length')]).toEqual([usual, 0]);
+	});
+
 	it('without a script the list has the whole width, and its tiles are links', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items', WIDE, false);
 		const [list, window, tiles] = await tab.run<[number, number, number]>(`[${q(LIST)}.getBoundingClientRect().width, innerWidth, document.querySelectorAll(${JSON.stringify(TILE)}).length]`);
@@ -331,6 +361,24 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 			for (let i = 0; i < many; i++) {
 				await tab.run(`${marks}[${i}].focus({ focusVisible: true })`);
 				expect([i, await inside(i)]).toEqual([i, good]);
+			}
+			await tab.close();
+		});
+		it('what fits a condition stands among the ways as pictures with one number, and each of them opens all that fit', { timeout: PATIENCE }, async () => {
+			const tab = await visit('/en/items/2', size);
+			await tab.until(seen(`${FACTS} h1`));
+			await put(tab, await shared());
+			await press(tab, `${FACTS} [href='#tab-get']`);
+			const [first, second] = [`${FACTS} #list-1 > summary`, `${FACTS} a[href='#list-1'][data-group]`];
+			for (const mark of [first, second]) {
+				await tab.until(seen(mark));
+				expect(await tab.run(`[${q(mark)}.querySelectorAll('img').length, ${q(mark)}.querySelector('b').textContent.trim()]`)).toEqual([2, '×12']);
+				await press(tab, mark);
+				await tab.until(seen(`${CARD} [data-card-name]`));
+				expect(await tab.run(`[...document.querySelectorAll('${CARD} a[data-mention]')].map((a) => a.pathname)`)).toEqual(['/en/items/1', '/en/items/2']);
+				expect(await tab.run('location.pathname + location.hash')).not.toContain('list-1');
+				await press(tab, `${CARD} [data-card-close]`);
+				await tab.until(`!${seen(CARD)}`);
 			}
 			await tab.close();
 		});

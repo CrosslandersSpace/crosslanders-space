@@ -36,7 +36,9 @@ export type InterfaceWords = Partly<English>;
 /** What may be English for now, for every language: whole parts, or single words by their place (`part.word`). */
 export const OPEN = [
 	// Words of the law: they stay so until somebody who knows them has read them.
-	'rights', 'footer.rights', 'footer.aboutText'
+	'rights', 'footer.rights', 'footer.aboutText',
+	// New ones, waiting for their translation.
+	'possibleRewards', 'recorded.sellMenu', 'recorded.limitOthers', 'recorded.limitLevels', 'recorded.limitLevel'
 ] as const;
 type Open = (typeof OPEN)[number] | `${(typeof OPEN)[number]}.${string}`;
 

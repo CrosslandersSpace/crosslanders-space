@@ -24,8 +24,10 @@ const byWords = new Map<Words, Given>();
 const note = (words: Words, locale: Locale, own: string | undefined) => {
 	if (own !== undefined) byWords.set(words, { ...byWords.get(words), [locale]: own });
 };
-for (const [tag, plaza] of Object.entries(PLAZA)) {
-	const locale = tag as Locale;
+/** When the first of its words is asked for: they can come after the code. */
+function noteAll(locale: Locale): void {
+	const plaza = PLAZA[locale];
+	if (!plaza) return;
 	for (const { id, title } of VIEWS) note(title, locale, plaza.views?.[id]);
 	for (const { id, title, line } of PLACES) {
 		note(title, locale, plaza.places?.[id]?.title);
@@ -51,6 +53,12 @@ for (const [tag, plaza] of Object.entries(PLAZA)) {
 		note(about, locale, own?.about);
 	}
 }
+const noted = new Set<Locale>();
+function own(words: Words, locale: Locale): string | undefined {
+	if (!noted.has(locale)) noteAll(locale);
+	noted.add(locale);
+	return byWords.get(words)?.[locale];
+}
 
 /** The words in the language of the reader, or in English, marked. */
-export const said = (words: Words, locale: Locale): string => (locale === 'ja' || locale === 'en' ? words[locale] : (byWords.get(words)?.[locale] ?? marked(words.en)));
+export const said = (words: Words, locale: Locale): string => (locale === 'ja' || locale === 'en' ? words[locale] : (own(words, locale) ?? marked(words.en)));

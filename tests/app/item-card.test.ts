@@ -130,14 +130,14 @@ describe('what a quest or an article names', () => {
 describe('what is mentioned beside a thing', () => {
 	it('is its name and number without a picture, and a link that works without a script', async () => {
 		const { body } = await openPage('/en/items/2', with2(way({ costs: [cost('1', 20)] })));
-		const [one] = mentions(pane(body, 'facts')!);
+		const [one] = mentions(elements(pane(body, 'facts')!, 'div').find((d) => d.attributes.class?.split(' ').includes('foot'))!);
 		expect(one!.attributes).toMatchObject({ href: '/en/items/1', 'data-mention': '/en/card/1' });
 		expect(flat(one!)).toMatch(/\S+.* ?20$/);
 		expect(elements(one!, 'img')).toHaveLength(0);
 	});
 	it('is a picture and a number where there is one, and still has its name for who does not see it', async () => {
 		const { body } = await openPage('/en/items/2', with2(way({ costs: [cost('1', 20)] })), sampleArticleSource, pictured);
-		const [one] = mentions(pane(body, 'facts')!);
+		const [one] = mentions(elements(pane(body, 'facts')!, 'div').find((d) => d.attributes.class?.split(' ').includes('foot'))!);
 		expect(elements(one!, 'img')).toHaveLength(1);
 		expect(elements(one!, 'img')[0]!.attributes.alt).toBe('');
 		const name = flat(elements(one!, 'span').find((s) => s.attributes.class?.includes('name'))!);

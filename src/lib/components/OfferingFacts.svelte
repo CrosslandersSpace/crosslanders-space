@@ -78,7 +78,7 @@
 	<p>{m.offeringCost}: <ClaimState claim={o.cost} {page} /></p>
 {:else if o.cost && o.cost.state !== 'not_observed'}
 	<h3>{m.offeringCost}</h3>
-	{#if o.cost.value}<CostOptions options={o.cost.value} {page} />{/if}
+	{#if o.cost.value}<CostOptions options={o.cost.value} pictured {page} />{/if}
 	<ClaimState block claim={o.cost} {page} />
 {/if}
 {#if o.contribution && !o.contribution.value && isAside}<Aside about={m.contribution} words={claimWords(o.contribution, page.m)} />

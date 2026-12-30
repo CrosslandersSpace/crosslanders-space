@@ -329,6 +329,7 @@ export const words: ScriptWords = {
 		recipe: 'Projeto',
 		page: 'Tudo sobre isto',
 		dark: 'Ver no escuro',
+		mirror: 'Virar para o lado do espelho',
 		undo: 'Desfazer',
 		clear: 'Tirar tudo',
 		save: 'Salvar',

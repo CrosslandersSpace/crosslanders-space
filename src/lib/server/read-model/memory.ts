@@ -14,7 +14,7 @@ import type {
 	WebEntity,
 	WebProjection,
 } from '../../contracts/web.ts';
-import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, textKey } from './lists.ts';
+import { cutBacklinks, cutItem, cutQuest, entityKey, inIdOrder, inLocale, MATCHES_IN_LIST, MATCHES_OF_MANY, textKey } from './lists.ts';
 import type { FilteredList } from '../../filters.ts';
 import { openingsIn, type OpeningRecords } from './openings.ts';
 import { songsIn, type SongRecord } from './songs.ts';
@@ -22,6 +22,7 @@ import { tileRowsIn, type TileRows } from './tiles.ts';
 import { heldIn, holdersIn, isErrand, labelsIn, outlineOf, rawRows, type OutlineRow } from './outline.ts';
 import type { ErrandList, InLocale, PageText } from './read.ts';
 import { createNameSearch, type NameSearch } from './search.ts';
+import { allBrings } from './quest-brings.ts';
 import type { Backlink, CharacterDetail, EntityFacts, ItemDetail, Made, PageSource, QuestDetail, QuestOutline, RecordType, ResultFacts, Window, Words, WordsWanted } from './source.ts';
 
 type Index = {
@@ -193,6 +194,7 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 			const kinds: QuestOutline['kinds'] = {};
 			const givers = new Map<string, number>();
 			const goals: QuestOutline['goals'] = {};
+			const characterOf = new Map(progressions.map((p) => [p.id, p.character]));
 			for (const { id, questKind, giver, objectives } of quests) {
 				for (const kind of new Set(objectives.map((o) => o.kind))) (goals[kind] ??= []).push(id);
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
@@ -205,7 +207,8 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 				levels: quests.filter((q) => q.progressions.length > 0).map((q) => q.id),
 				days: quests.filter((q) => (q.calendarGuidance?.value ?? []).length > 0).map((q) => q.id),
 				goals,
-				recipes: quests.filter((q) => (q.recipeUnlocks?.value ?? []).length > 0).map((q) => q.id)
+				recipes: quests.filter((q) => (q.recipeUnlocks?.value ?? []).length > 0).map((q) => q.id),
+				brings: allBrings(quests.map(({ id, giver, rewards, progressions: own }) => ({ id, giver, rewards: rewards.flat(), levels: own.map(({ target, level }) => ({ target, level, character: (target.state === 'resolved' && characterOf.get(target.ref.id)) || { state: 'not_given' as const } })) })))
 			};
 		},
 		records: async <T extends RecordType>(type: T, offset: number, limit: number) => {
@@ -236,11 +239,12 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 					{
 						ref: { type: 'quest', id },
 						questKind,
-						objectives: objectives.map(({ position, kind, target, targetTags, quantity, things, numbers, named }) => ({
+						objectives: objectives.map(({ position, kind, target, targetTags, targetMatches, quantity, things, numbers, named }) => ({
 							position,
 							kind,
 							target,
 							targetTags,
+							matches: targetMatches && { total: targetMatches.length, rows: targetMatches.length <= MATCHES_IN_LIST ? targetMatches : targetMatches.slice(0, MATCHES_OF_MANY) },
 							quantity,
 							things,
 							numbers,

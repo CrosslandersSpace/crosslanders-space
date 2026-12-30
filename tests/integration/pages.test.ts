@@ -147,7 +147,7 @@ function large(): WebProjection {
 				{ as: 'handed_out', target: items[i % 3]!, ...(i % 4 === 0 && { listed: true as const }) },
 				{ as: 'counterpart', target: gaps[i % 3]! }
 			],
-			targetMatches: i === 0 ? [...items, gaps[0]!] : o.targetMatches }))
+			targetMatches: i === 0 ? [...items, gaps[0]!] : i === 5 ? items.slice(0, 3) : o.targetMatches }))
 	}));
 	const things = many(130, (i): WebItem => ({
 		...item,

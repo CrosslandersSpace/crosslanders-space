@@ -161,7 +161,7 @@
 		gap: 0.25rem;
 		min-width: 0;
 	}
-	.get :global(.foot) {
+	.get :global(.tile-foot) {
 		font-size: 0.875rem;
 	}
 	small {

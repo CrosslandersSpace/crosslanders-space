@@ -2,7 +2,7 @@
  * The free plan takes so many files, and each picture is one. What a reader hardly sees stays away.
  * If it gets tight again: the large pictures of dyes, blots and patterns are next, because they are nearly plain.
  */
-import { placeOfFile, type PictureLine } from '../../src/lib/contracts/assets.ts';
+import { placeOfFile, type ShownPicture } from '../../src/lib/contracts/assets.ts';
 import type { Release } from './read.ts';
 
 /** From this width on a picture is there only for the page of its thing. */
@@ -19,13 +19,13 @@ const SHARP = 256;
  */
 export function withoutCovered(release: Release): Release & { saved: number } {
 	const { models } = release.index;
-	const gone: PictureLine[] = [];
+	const gone: ShownPicture[] = [];
 	const pictures = Object.fromEntries(
 		Object.entries(release.index.pictures).map(([key, lines]) => {
 			const form = (l: { variant?: number }) => l.variant ?? 1;
 			const covered = new Set((models[key] ?? []).map(form));
-			const beside = (l: PictureLine, fits: (width: number) => boolean) => lines.some((o) => form(o) === form(l) && fits(o.width));
-			const isGone = (l: PictureLine) =>
+			const beside = (l: ShownPicture, fits: (width: number) => boolean) => lines.some((o) => form(o) === form(l) && fits(o.width));
+			const isGone = (l: ShownPicture) =>
 				(l.width < SHARP && beside(l, (w) => w === SHARP)) || (l.width >= LARGE && covered.has(form(l)) && beside(l, (w) => w >= ENOUGH && w < LARGE));
 			gone.push(...lines.filter(isGone));
 			return [key, lines.filter((l) => !isGone(l))];

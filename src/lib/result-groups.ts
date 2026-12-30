@@ -10,6 +10,19 @@ export const groupsOf = ({ results, texts }: Pick<ResultPage, 'results' | 'texts
 	[...Map.groupBy(results, (r) => groupOf(r.ref, texts.errands))].map(([group, all]) => ({ group, all }));
 
 /**
+ * What has a picture stands before what has only a sign; otherwise the order stays. `answered`: what the word means is said
+ * above already. Then people of whom there is no portrait come behind the items, because there is little to see of them.
+ */
+export function picturedFirst<Row>(groups: { group: ResultGroup; all: Row[] }[], hasPicture: (row: Row) => boolean, answered: boolean) {
+	const sorted = groups.map(({ group, all }) => ({ group, all: [...all.filter(hasPicture), ...all.filter((row) => !hasPicture(row))] }));
+	const people = sorted.find(({ group, all }) => group === 'character' && !all.some(hasPicture));
+	const others = sorted.filter((g) => g !== people);
+	const items = others.findIndex(({ group }) => group === 'item');
+	if (!answered || !people || items < 0 || sorted.indexOf(people) > items) return sorted;
+	return [...others.slice(0, items + 1), people, ...others.slice(items + 1)];
+}
+
+/**
  * What tells things of one name apart, as short as it can be said: the first word that none of the others has, or else what
  * is different as a whole. If nothing is, all that is known. `of` and each of `others` have the same lists in the same places.
  * It answers with the places: which list, and which words of it.

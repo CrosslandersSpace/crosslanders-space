@@ -328,6 +328,7 @@ export const words: ScriptWords = {
 		recipe: '配方',
 		page: '查看详情',
 		dark: '在暗处查看',
+		mirror: '转到镜中的一面',
 		undo: '撤销',
 		clear: '全部脱下',
 		save: '保存',

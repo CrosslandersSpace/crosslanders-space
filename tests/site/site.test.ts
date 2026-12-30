@@ -205,13 +205,15 @@ describe.skipIf(!process.env.TEST_SITE)('the built site with a store (needs a bu
 			...(/ data-screen=/.test(html) ? ['card', 'screen'] : []),
 			...(/ data-screen="talk"/.test(html) ? ['talk'] : []),
 			...(/ data-compare-bar[ =>]/.test(html) ? ['compare'] : []),
+			...(/ data-tile-size[ =>]/.test(html) ? ['tile-size'] : []),
 			...(/ data-people[ =>]/.test(html) ? ['people'] : []),
 			...(/ data-tabs[ =>]/.test(html) ? ['tabs'] : []),
 			...(/ data-questions-about[ =>]/.test(html) ? ['questions-about'] : []),
 			...(/ data-dialogue[ =>]/.test(html) ? ['dialogue'] : [])
 		];
 		expect(scripts.map((script) => /\/workers\/([\w-]+)-[\w-]{8}\.js"/.exec(script)?.[1]).sort(), path).toEqual(parts.sort());
-		for (const script of scripts) expect(script, path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
+		// The size of the tiles is set before the list has come; all others wait for the page.
+		for (const script of scripts) expect(script.replace(/ async=""(?= src="[^"]*\/workers\/tile-size-)/, ''), path).toMatch(/^<script type="module" src="[^"]*\/_app\/immutable\/workers\/[\w-]+\.js"><\/script>$/);
 		expect(scripts.reduce((rest, script) => rest.replace(script, ''), html), path).not.toMatch(/<script|<style|<iframe|\sstyle="|\son\w+="/);
 		// Nothing internal: names of the package, words of the database, addresses, places in the code.
 		const all = html + JSON.stringify([...response.headers].filter(([name]) => name !== 'keep-alive'));

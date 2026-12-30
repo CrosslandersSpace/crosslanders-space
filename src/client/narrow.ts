@@ -1,6 +1,7 @@
 import type { FoundIndex, FoundItem } from '../lib/contracts/found.ts';
 import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
 import type { RecordAxis } from '../lib/records/model.ts';
+import { groupDigits } from '../lib/display.ts';
 import { fitting, type Answers, type Wish } from '../lib/records/overview.ts';
 import { tileBreaks } from '../lib/languages/breaks.ts';
 import { element, find, languageMark, say, type Own } from './page.ts';
@@ -48,27 +49,56 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 		const [before, after] = words.split(LOCALE_NAMES[language!]);
 		return element('p', {}, before!, element('span', { lang: language! }, LOCALE_NAMES[language!]), `${after} `, element('span', { lang: language! }, text));
 	};
-	const row = ({ id, name, picture, categories, match, same }: FoundItem) => {
+	/** As `Digits.svelte` has them. */
+	const digits = (text: string) => element('span', {}, ...groupDigits(text, index!.numbers).flatMap((p): (string | Node)[] => (p.grouped === null ? [p.text] : [element('span', { ariaHidden: 'true' }, p.grouped), element('span', { className: 'raw' }, p.text)])));
+	/** As `TileFoot.svelte` has it: how rare it is, and the first of what it costs. */
+	const foot = ({ costs = [], pieces, grade }: FoundItem) => {
+		const { step, name } = index!.grades[grade ?? -1] ?? { step: 0 };
+		const words = costs.map(([coin, amount]) => `${index!.coins[coin]!.name} ${amount}`).join(' + ');
+		const parts: HTMLElement[] = [];
+		if (step > 0) {
+			const stars = element('span', {}, element('span', { ariaHidden: 'true' }, '★'.repeat(step)), ...(name ? [element('span', { className: 'raw' }, name)] : []));
+			stars.dataset.rarity = String(step);
+			parts.push(stars);
+		}
+		if (costs[0]) {
+			const { name: coin, picture } = index!.coins[costs[0][0]]!;
+			const first = element('span', { className: picture ? 'cost' : '' }, picture ? element('img', { className: 'coin', src: picture, alt: '', loading: 'lazy', width: 128, height: 128 }) : coin, ' ', element('b', {}, digits(String(costs[0][1]))), costs.length > 1 ? ' +' : '');
+			parts.push(element('span', { className: 'price', title: words }, element('span', { className: 'raw' }, words), ' ', element('span', { ariaHidden: 'true' }, first), ...(pieces ? [' ', digits(pieces)] : [])));
+		}
+		return parts.length > 0 ? [element('p', { className: 'tile-foot' }, ...parts)] : [];
+	};
+	/** Where there is no picture: its colour, or the sign of its kind as the page has it. */
+	const sign = ({ shade, kind }: FoundItem): Element[] => {
+		const drawn = document.querySelector(`#kinds .kind-icon[data-kind="${kind ?? 'dye'}"]`)?.cloneNode(true) as Element | undefined;
+		if (!drawn || !shade) return drawn ? [drawn] : [];
+		const disc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+		for (const [k, v] of Object.entries({ cx: '12', cy: '12', r: '11', fill: shade, stroke: 'currentColor' })) disc.setAttribute(k, v);
+		drawn.replaceChildren(disc);
+		return [drawn];
+	};
+	const row = (item: FoundItem) => {
+		const { id, name, picture, categories, match, same } = item;
 		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, tileBreaks(name.text, name.language ?? index!.language)) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
-		const tags = element('ul', { className: 'tags note', ariaLabel: root.dataset.tags! });
-		tags.append(
-			...categories.map((i) => {
-				const { text, language } = index!.categories[i]!;
-				return element('li', {}, language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
-			})
-		);
+		/** One line, as on the page: its categories, and how one gets it. */
+		const apart = element('p', { className: 'apart note' });
+		for (const [n, i] of categories.entries()) {
+			const { text, language } = index!.categories[i]!;
+			apart.append(n > 0 ? index!.between : '', language === null ? text : element('span', { lang: language ?? index!.language }, text), ...languageMark(m, language));
+		}
+		if (same) apart.append(categories.length > 0 ? index!.between : '', same);
 		return element(
 			'li',
 			{},
-			...(picture ? [element('img', { src: picture, alt: '', loading: 'lazy', width: 160, height: 160 })] : []),
+			...(picture ? [element('img', { src: picture, alt: '', loading: 'lazy', width: 160, height: 160 })] : sign(item)),
 			link,
 			...languageMark(m, name?.language),
+			...foot(item),
 			place,
 			...(match ? [foundAs(match)] : []),
-			...(categories.length > 0 ? [tags] : []),
-			...(same ? [element('p', { className: 'note' }, same)] : [])
+			...(same || categories.length > 0 ? [apart] : [])
 		);
 	};
 	const paged = connectPaged(part, m, (n) => t.count(n, index!.items.length), row, (page) => {

@@ -51,6 +51,23 @@ body:lang(de) {
 :root[data-marked] {
 	--above: 1.5rem;
 }
+/* On a phone the words of some languages need two lines. Which ones is known here, so that nothing moves when they are measured. */
+@media (max-width: 24.05rem) {
+	:root[data-marked]:lang(en) {
+		--above: 3rem;
+	}
+	.test-mark:lang(en) a {
+		flex-basis: 100%;
+	}
+}
+@media (max-width: 30rem) {
+	:root[data-marked]:lang(de, es, fr, it, pl, pt, tr) {
+		--above: 3rem;
+	}
+	.test-mark:lang(de, es, fr, it, pl, pt, tr) a {
+		flex-basis: 100%;
+	}
+}
 .test-mark {
 	/* The height of its link, which a finger has to hit. */
 	line-height: 1.5rem;
@@ -826,6 +843,8 @@ article li {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
+	/* A word like the German one for yes is short. */
+	min-width: 2.75rem;
 	min-height: 2.75rem;
 	margin-inline-end: 1.25rem;
 }

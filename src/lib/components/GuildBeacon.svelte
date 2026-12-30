@@ -4,6 +4,7 @@
 	import type { PageContext } from '../page-context.ts';
 	import type { ShownProgression } from '../server/read-model/read.ts';
 	import Aside from './Aside.svelte';
+	import BuildingLimits from './BuildingLimits.svelte';
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
@@ -65,7 +66,8 @@
 	{/if}
 </div>
 {#if !progression.beaconStates}<Aside words={m.questMap.notInRelease(m.recorded.beaconStates)} />{/if}
-<Fold title={p.allStates}><Progression {progression} listed anchored={false} {page} /></Fold>
+{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
+<Fold title={p.allStates}><Progression {progression} listed limits={false} anchored={false} {page} /></Fold>
 
 <style>
 	@media (min-width: 60rem) {

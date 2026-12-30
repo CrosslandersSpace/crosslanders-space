@@ -200,8 +200,11 @@ describe('the list of the quests', () => {
 		const remove = elements(body, 'a').filter((a) => textOf(a).trim().startsWith(search.remove)).map((a) => a.attributes.href);
 		const here = `/${locale}/guide/quests`;
 		expect(remove).toEqual([`${here}?unlock=recipe&q=reed&by=goal`, `${here}?goal=harvest&q=reed&by=goal`, `${here}?goal=harvest&unlock=recipe`]);
-		const chosen = elements(body, 'option').filter((o) => 'selected' in o.attributes);
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['goal', 'harvest', 'recipe']);
+		const chosen = [...elements(body, 'option').filter((o) => 'selected' in o.attributes), ...elements(body, 'input').filter((i) => 'checked' in i.attributes)];
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['goal', 'harvest', '', 'recipe', '']);
+		// What few need is folded, but not while it is set.
+		const folded = async (query: string) => elements((await openPage(here + query)).body, 'details').filter((d) => textOf(d).includes(questMap.by)).map((d) => 'open' in d.attributes);
+		expect([await folded('?goal=harvest'), await folded('?kind=errand&giver=3')]).toEqual([[true], [false]]);
 		expect(elements(body, 'input').find((i) => i.attributes.id === 'quest-text')!.attributes.value).toBe('reed');
 	});
 	it('is a plain form that keeps what was chosen', async () => {
@@ -209,12 +212,32 @@ describe('the list of the quests', () => {
 		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === en.questMap.filter)!;
 		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests#found' });
 		// The fields behind the button belong to the same form.
-		const fields = elements(body, 'select').filter((s) => s.attributes.form === form.attributes.id);
-		const chosen = fields.flatMap((s) => elements(s, 'option')).filter((o) => 'selected' in o.attributes);
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['name', 'errand', '3']);
+		const ours = (name: string) => elements(body, name).filter((s) => s.attributes.form === form.attributes.id);
+		expect(ours('select').flatMap((s) => elements(s, 'option')).flatMap((o) => ('selected' in o.attributes ? [o.attributes.value] : []))).toEqual(['name']);
+		expect(ours('input').flatMap((i) => ('checked' in i.attributes ? [[i.attributes.name, i.attributes.value]] : []))).toEqual([['kind', 'errand'], ['unlock', ''], ['giver', '3']]);
 		const links = elements(body, 'a').map((a) => a.attributes.href);
 		expect(links).toContain('/en/guide/quests?giver=3');
 		expect(links).toContain('/en/guide/quests?kind=errand');
+	});
+	it('shows on a tile what the quest gives and the level of a friendship, and never whose level is left open', async () => {
+		const lantern = { kind: 'target' as const, target: { state: 'resolved' as const, ref: { type: 'item' as const, id: '2' } }, conditional: false, tags: { all: [], any: [], none: [] }, quantity: { state: 'given' as const, value: 3 } };
+		const some = { kind: 'choice' as const, options: 2, items: null, quantity: { state: 'not_given' as const } };
+		const person = (id: string) => ({ state: 'resolved' as const, ref: { type: 'character' as const, id } });
+		const tile = async (whose: string | null) => {
+			const own = changed((copy) => {
+				const quest = copy.entities.find((e): e is WebQuest => e.type === 'quest' && e.id === '81')!;
+				Object.assign(quest, { giver: person('3'), rewards: [[lantern, some], [lantern]] });
+				for (const e of copy.entities) if (e.type === 'progression' && quest.progressions.some((p) => p.target.state === 'resolved' && p.target.ref.id === e.id)) e.character = whose ? person(whose) : { state: 'not_given' };
+			});
+			const { body } = await openPage('/en/guide/quests?linked=level', own);
+			return textOf(elements(body, 'li').find((l) => elements(l, 'a').some((a) => /quests\/81\b/.test(String(a.attributes.href))))!).replace(/\s+/g, ' ');
+		};
+		const [friend, open, other] = [await tile('3'), await tile(null), await tile('301')];
+		expect(friend).toContain(`${en.person.facts} 2`);
+		expect(friend.match(/Sample Lantern/g)).toHaveLength(1);
+		expect(friend).toContain('+1');
+		expect(open).toContain(`${en.level} 2`);
+		expect(other).not.toMatch(/(Friendship|Level) 2/);
 	});
 	it('says that nothing matches, and not that there is nothing', async () => {
 		const { body, status } = await openPage('/en/guide/quests?kind=errand&linked=level');
