@@ -609,6 +609,8 @@ export const de = {
 		dye: 'Färben',
 		dyeStated: 'Laut Spieldateien färbbar',
 		order: 'Sortieren',
+		size: 'Bildgröße',
+		sizes: { small: 'Klein', usual: 'Mittel', large: 'Groß' },
 		picturedFirst: 'Mit Bild zuerst, nach Art',
 		byPart: 'Nach Art, mit Bild zuerst',
 		orders: { usual: 'Beste Treffer oder nach Nummer', name: 'Nach Namen', price: 'Günstigste zuerst', 'price-down': 'Teuerste zuerst', rarity: 'Seltenste zuerst', colour: 'Nach Farbe' },

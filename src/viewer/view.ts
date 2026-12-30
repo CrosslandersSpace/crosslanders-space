@@ -123,7 +123,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			}
 		}
 		if (signal.aborted) return;
-		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined };
+		from = { find: (id) => (given ? { models: [given.wardrobe.models[id]!], dyes: given.wardrobe.dyes } : shown), person: shown.person, flames: shown.flames, closer: shown.dyed !== undefined || (!given && shown.person !== null) };
 		canvas.setAttribute('aria-label', place.dataset.picture!.replace('{name}', () => shown.name ?? ''));
 		const { person } = shown;
 		let start = person ? START_PERSON : shown.held === 'ceiling' || shown.below ? START_BELOW : START;

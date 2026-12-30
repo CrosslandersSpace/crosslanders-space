@@ -13,3 +13,9 @@ export function categoryWords(page: Pick<PageContext, 'm' | 'labelOf'>, labels: 
 	const ours: Word[] = nameless > 0 ? [{ text: page.m.search.namelessCategories(nameless), fallback: null, ours: true }] : [];
 	return [...words.filter((w) => !('nameless' in w && w.nameless)), ...ours];
 }
+
+/** For one short line: the set first, because it is what things of one name differ in most, and the end of the line is not seen. */
+export const setFirst = (labels: LabelRef[], sets: LabelRef[] = []): LabelRef[] => {
+	const isSet = (l: LabelRef) => sets.some((s) => JSON.stringify(s) === JSON.stringify(l));
+	return [...labels.filter(isSet), ...labels.filter((l) => !isSet(l))];
+};

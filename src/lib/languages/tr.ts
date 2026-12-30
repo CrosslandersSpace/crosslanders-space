@@ -607,6 +607,8 @@ export const tr = {
 		dye: 'Boyama',
 		dyeStated: 'Oyun dosyaları nerede boyandığını yazıyor',
 		order: 'Sırala',
+		size: 'Resim boyutu',
+		sizes: { small: 'Küçük', usual: 'Orta', large: 'Büyük' },
 		picturedFirst: 'Önce resimliler, sonra türe göre',
 		byPart: 'Türe göre, önce görselliler',
 		orders: { usual: 'Uyuma veya numaraya göre', name: 'Ada göre', price: 'Fiyat: artan', 'price-down': 'Fiyat: azalan', rarity: 'Önce nadirler', colour: 'Renge göre' },

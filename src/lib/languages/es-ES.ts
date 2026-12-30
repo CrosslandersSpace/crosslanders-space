@@ -608,6 +608,8 @@ export const esES = {
 		dye: 'Teñir',
 		dyeStated: 'Los archivos del juego indican dónde teñirlo',
 		order: 'Ordenar',
+		size: 'Tamaño de las imágenes',
+		sizes: { small: 'Pequeño', usual: 'Mediano', large: 'Grande' },
 		picturedFirst: 'Con imagen primero, luego por tipo',
 		byPart: 'Por tipo, primero con imagen',
 		orders: { usual: 'Por coincidencia, o por número', name: 'Por nombre', price: 'Precio: de menor a mayor', 'price-down': 'Precio: de mayor a menor', rarity: 'Raros primero', colour: 'Por color' },

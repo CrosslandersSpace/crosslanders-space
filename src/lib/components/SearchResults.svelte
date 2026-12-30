@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { PageContext } from '../page-context.ts';
-	import { categoryWords, sameNameWords } from '../same-name.ts';
+	import { categoryWords, sameNameWords, setFirst } from '../same-name.ts';
 	import { MAX_TEXT } from '../search-address.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import type { ResultPage } from '../server/read-model/search-results.ts';
@@ -78,12 +78,15 @@
 				{#if compare}<button class="lay" type="button" data-compare={ref.id} aria-pressed="false" aria-label={m.compare.mark(page.nameOf(ref) ?? m.unknown)} hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zm2 2v10h4V7zm8-2h8v14h-8z" /></svg></button>{/if}
 				{#if own}<span class="own" data-record="{ref.type}:{ref.id}"></span>{/if}
 				{#if match}<FoundAs {match} {page} />{/if}
-				{#if categories.length > 0 && (!pictures || twin)}
+				{#if pictures && twin}
+					<!-- Its picture tells it apart first. One line of words, and all of them on its card. -->
+					<p class="apart note">{#each categoryWords(page, setFirst(categories, tiles[ref.id]?.series)) as word, i (i)}{i > 0 ? m.search.between : ''}<GameText {word} {page} />{/each}{categories.length > 0 && methods?.length ? m.search.between : ''}{sameNameWords(m, methods)}</p>
+				{:else if categories.length > 0 && !pictures}
 					<ul class="tags note" aria-label={m.search.categories}>
 						{#each categoryWords(page, categories) as word, i (i)}<li><GameText {word} {page} /></li>{/each}
 					</ul>
 				{/if}
-				{#if twin}
+				{#if twin && !pictures}
 					<p class="note">{sameNameWords(m, methods)}</p>
 				{/if}
 			</li>
@@ -181,10 +184,11 @@
 			color: var(--on-dark);
 			background: var(--go);
 		}
-		[data-look='tiles'] .tags {
-			justify-content: center;
-			column-gap: 0.6rem;
-			line-height: 1.4;
+		[data-look='tiles'] .apart {
+			max-width: 100%;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 	}
 </style>
