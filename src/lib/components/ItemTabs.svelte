@@ -253,7 +253,7 @@
 				{@render wayRows(rows.filter((r) => r.row.match !== 'tags'), group.kind, title, noShop)}
 				{#if rows.some((r) => r.row.match === 'tags')}
 					{#if !byCondition(group)}<Aside about={title} words={m.meetsCondition} />{/if}
-					<h4>{m.amongThese}</h4>
+					<h4>{m.possibleRewards}</h4>
 					{@render wayRows(rows.filter((r) => r.row.match === 'tags'), group.kind, title, noShop)}
 				{/if}
 				<ListsWith entity={refOf(item)} way={group.kind === 'buy' && !isRecipe ? 'offer' : null} {page} />

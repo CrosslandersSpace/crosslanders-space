@@ -16,7 +16,7 @@ export const statesEn = {
 	/** An entry asks for a condition, and the thing is listed as one that meets it. */
 	meetsCondition: 'listed as meeting a condition',
 	/** Above what gives something of a group. How many of it one gets is not given. */
-	amongThese: 'Among these',
+	possibleRewards: 'Possible rewards',
 	conflict: 'conflict',
 	notApplicable: 'does not apply',
 	checked: 'checked in the game',
@@ -37,7 +37,7 @@ export const statesJa: typeof statesEn = {
 	inferred: '推定',
 	candidate: '候補',
 	meetsCondition: '条件に合うものとして掲載',
-	amongThese: 'この中から',
+	possibleRewards: '報酬の候補',
 	conflict: '不一致',
 	notApplicable: '対象外',
 	checked: 'ゲーム内で確認済み',

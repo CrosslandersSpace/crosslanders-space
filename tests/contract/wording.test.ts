@@ -106,7 +106,9 @@ describe('one state has one wording', () => {
 	});
 
 	it('never calls something a candidate because it meets a condition', () => {
+		// The one heading for rewards of which one gets some, and which is not given (coordinator, 2026-12-30).
 		expect(keysOf(texts.filter((t) => t.ja.includes(statesJa.candidate) || /candidate|possibilit/i.test(t.en)))).toEqual([
+			'possibleRewards',
 			'systems.mark.candidate',
 			'systems.state.candidate'
 		]);
