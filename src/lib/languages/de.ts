@@ -552,6 +552,8 @@ export const de = {
 		sameNote: 'Hier ist alles aus derselben Entfernung zu sehen, außer es ist zu groß dafür. Wie hoch etwas hängt, hat diese Website gewählt.',
 		dark: 'Dunkler Raum',
 		lamp: 'Lampe',
+		moves: 'Drehen lassen',
+		movesNote: 'Wie schnell und in welche Richtung es sich dreht, ist teilweise angenommen.',
 		darkNote: 'Wie es im Dunkeln aussieht, ist angenähert. Wie weit das Licht reicht, ist zum Teil angenommen.',
 		dyes: 'Farben',
 		place: (place) => (place === 'item' ? 'Farbstoff' : place === 'accent' ? 'Akzentfarbe' : `Farbstoff für Teil ${place.slice(5)}`),

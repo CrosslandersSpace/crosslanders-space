@@ -551,6 +551,8 @@ export const it = {
 		sameNote: 'Tutto si vede dalla stessa distanza, salvo ciò che è troppo grande. L’altezza di ciò che è appeso l’ha scelta questo sito.',
 		dark: 'Stanza buia',
 		lamp: 'Luce',
+		moves: 'Fai girare',
+		movesNote: 'La velocità e il verso della rotazione sono in parte ipotizzati.',
 		darkNote: 'L’aspetto al buio è approssimativo. La portata della luce è in parte dedotta.',
 		dyes: 'Colori',
 		place: (place) => (place === 'item' ? 'Tintura' : place === 'accent' ? 'Tintura del colore d’accento' : `Tintura della parte ${place.slice(5)}`),

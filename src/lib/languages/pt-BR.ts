@@ -551,6 +551,8 @@ export const ptBR = {
 		sameNote: 'Tudo é visto da mesma distância, menos o que é grande demais. A altura do que fica pendurado foi escolha deste site.',
 		dark: 'Sala escura',
 		lamp: 'Luz',
+		moves: 'Fazer girar',
+		movesNote: 'A velocidade e o sentido do giro são em parte supostos.',
 		darkNote: 'A aparência no escuro é aproximada. O alcance da luz foi em parte deduzido.',
 		dyes: 'Cores',
 		place: (place) => (place === 'item' ? 'Pigmento' : place === 'accent' ? 'Pigmento da cor de destaque' : `Pigmento da parte ${place.slice(5)}`),

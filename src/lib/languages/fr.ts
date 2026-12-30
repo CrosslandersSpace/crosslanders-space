@@ -551,6 +551,8 @@ export const fr = {
 		sameNote: 'Tout est vu de la même distance, sauf ce qui est trop grand. Ce site choisit la hauteur d’accrochage.',
 		dark: 'Pièce sombre',
 		lamp: 'Lumière',
+		moves: 'Faire tourner',
+		movesNote: 'La vitesse et le sens de rotation sont en partie supposés.',
 		darkNote: 'L’apparence dans le noir est approximative. La portée de la lumière est en partie déduite.',
 		dyes: 'Couleurs',
 		place: (place) => (place === 'item' ? 'Teinture' : place === 'accent' ? 'Teinture de la couleur d’accent' : `Teinture de la partie ${place.slice(5)}`),

@@ -550,6 +550,8 @@ export const zhHans = {
 		sameNote: '除了太大的东西，都从同样的距离看。挂着的东西的高度由本站决定。',
 		dark: '暗室',
 		lamp: '灯光',
+		moves: '让它转动',
+		movesNote: '转动的速度和方向有一部分是推测。',
 		darkNote: '黑暗中的样子只是近似。灯光的范围有一部分是推断的。',
 		dyes: '颜色',
 		place: (place) => (place === 'item' ? '染料' : place === 'accent' ? '点缀色的染料' : `部分${place.slice(5)}的染料`),

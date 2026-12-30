@@ -99,6 +99,7 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 	const lampButton = place.querySelector<HTMLElement>('[data-part="lamp"]');
 	const mirror = place.querySelector<HTMLElement>('[data-part="mirror"]');
 	const reflection = mirror?.querySelector('canvas');
+	const movesButton = place.querySelector<HTMLElement>('[data-part="moves"]');
 	const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 	try {
 		({ canvas, stage } = stageIn(place));
@@ -142,7 +143,11 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 			const dark = Boolean(kind) && darkButton?.ariaPressed === 'true';
 			canvas.toggleAttribute('data-dark', dark);
 			if (lampButton) lampButton.hidden = !dark || kind !== 'switch';
-			stage.enter({ dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
+			const moves = shown.models.some((m) => m.turning);
+			if (movesButton) movesButton.hidden = !moves;
+			const about = place.querySelector<HTMLElement>('[data-part="moves-note"]');
+			if (about) about.hidden = !moves;
+			stage.enter({ moving: moves && movesButton?.ariaPressed === 'true', dark, on: kind !== 'switch' || lampButton?.ariaPressed === 'true', calm });
 		};
 		/** What is pressed stays while the page is open, also when the view was closed. */
 		const arrange = () => {
@@ -270,6 +275,14 @@ async function open(place: HTMLElement, given: Outfit | null): Promise<void> {
 				darkButton.ariaPressed = String(darkButton.ariaPressed !== 'true');
 				enter();
 				rearrange(enter);
+			},
+			{ signal }
+		);
+		movesButton?.addEventListener(
+			'click',
+			() => {
+				movesButton.ariaPressed = String(movesButton.ariaPressed !== 'true');
+				enter();
 			},
 			{ signal }
 		);

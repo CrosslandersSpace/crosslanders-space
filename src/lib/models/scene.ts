@@ -1,4 +1,4 @@
-import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine } from '../contracts/assets.ts';
+import type { Difference, DyePlace, Flame, FlameKind, Form, Lamp, Point, Shine, Turning } from '../contracts/assets.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { Cells } from './footprint.ts';
 
@@ -6,6 +6,8 @@ import type { Cells } from './footprint.ts';
 export type ModelFile = { path: string; bytes: number; places: { place: DyePlace; material: number; dyes: string[] }[]; skin: number | null; pattern: number[];
 	/** How it looks in the dark, if it lights or glows. */
 	lamp?: Lamp;
+	/** What of it goes round. */
+	turning?: Turning;
 	/** What glows by itself while it has its own colours. */
 	glow?: Shine;
 };

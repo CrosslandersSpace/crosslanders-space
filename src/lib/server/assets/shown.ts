@@ -130,7 +130,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	return {
 		id,
 		name: nameOf(id),
-		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }) })),
+		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }) })),
 		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),

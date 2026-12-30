@@ -11,13 +11,16 @@ import { dress, kept, type Loaded, openFiles } from './files.ts';
 import { openFlames } from './flames.ts';
 import { MOVING, openLight, type Quality, RESTING, SUN } from './light.ts';
 import { openMarks } from './marks.ts';
+import { openTurner, type Turner } from './turning.ts';
 
 /** `beside`: this figure stands there too, and everything is seen from the same distance. `cells`: they are drawn. `below`: it is on a ceiling. */
 export type Arrangement = { held: Surface | null; cells: Cells | null; beside: Person | null; below: boolean };
-/** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. */
-export type Room = { dark: boolean; on: boolean; calm: boolean };
+/** `dark`: without the sun. `on`: its lamp, if it has one. `calm`: nothing moves by itself. `moving`: what can go round does. */
+export type Room = { dark: boolean; on: boolean; calm: boolean; moving: boolean };
 /** Between two pictures of a flame, in milliseconds. */
 const FLICKER = 80;
+/** And of what goes round. */
+const TURNS = 33;
 /** The mirror is small and drawn in one go, so fewer directions of light do. */
 const MIRROR: Quality = { ...RESTING, sun: 4, sky: 20 };
 
@@ -89,7 +92,12 @@ export function openStage(canvas: HTMLCanvasElement) {
 	const sheets = new Map<string, Promise<Texture>>();
 	const light = openLight(renderer, scene);
 	const flames = openFlames((path) => kept(sheets, path, async () => Object.assign(await new TextureLoader().loadAsync(path), { flipY: false })));
-	let room: Room = { dark: false, on: false, calm: true };
+	let room: Room = { dark: false, on: false, calm: true, moving: false };
+	/** Of the thing that is shown. `gone`: seconds that they have gone round, `last`: when that was. */
+	const turners = new WeakMap<Loaded, Turner>();
+	let going: Turner[] = [];
+	let gone = 0;
+	let last = 0;
 	/** How much of the lamp there is, on its way to on or off. */
 	let lit = 0;
 	/** The first thing with a lamp, and how high it hangs. */
@@ -215,13 +223,20 @@ export function openStage(canvas: HTMLCanvasElement) {
 			marks.draw(renderer, camera, wide);
 			if (room.dark) flames.draw(renderer, camera, room.calm ? 0 : performance.now() / 1000, lit);
 		};
+		if (going.length > 0) {
+			const time = performance.now();
+			// After a pause it goes on where it was.
+			if (room.moving) gone += Math.min(time - last, 200) / 1000;
+			last = time;
+			for (const { turnTo } of going) turnTo(gone);
+		}
 		setSun();
 		light.draw(camera, bounds, floorAt, MOVING);
 		over();
 		delete canvas.dataset.still;
 		clearTimeout(later);
 		cancelAnimationFrame(frame);
-		if (room.dark && !room.calm && lit > 0 && flames.any()) {
+		if ((room.moving && going.length > 0) || (room.dark && !room.calm && lit > 0 && flames.any())) {
 			canvas.dataset.still = '';
 			flicker();
 			return;
@@ -242,7 +257,9 @@ export function openStage(canvas: HTMLCanvasElement) {
 	}
 	/** Not where it is not seen. Where drawing is slow the flames stand still, so that the page stays usable. */
 	let slow = 0;
+	let pace = TURNS;
 	function flicker(): void {
+		const pause = room.moving && going.length > 0 ? pace : FLICKER;
 		later = window.setTimeout(() => {
 			frame = requestAnimationFrame(async () => {
 				const { top, bottom } = canvas.getBoundingClientRect();
@@ -251,12 +268,16 @@ export function openStage(canvas: HTMLCanvasElement) {
 				draw();
 				// The time until the graphics are done, not only until they are told what to do.
 				await drawnAll(renderer.getContext() as WebGL2RenderingContext);
-				slow = performance.now() - began > FLICKER / 2 ? slow + 1 : 0;
+				const took = performance.now() - began;
+				// The page has as much time as the drawing. The reader wants to see it go round, so that does not end.
+				pace = Math.max(TURNS, took);
+				if (room.moving && going.length > 0) return;
+				slow = took > FLICKER / 2 ? slow + 1 : 0;
 				if (slow < 5 || room.calm) return;
 				room = { ...room, calm: true };
 				draw();
 			});
-		}, FLICKER);
+		}, pause);
 	}
 	const sized = new ResizeObserver(() => draw());
 	sized.observe(canvas);
@@ -370,11 +391,18 @@ export function openStage(canvas: HTMLCanvasElement) {
 					light.glow(material, file.lamp?.glow.filter((g) => g.material === number) ?? []);
 					light.shine(material, shining.get(number) ?? null);
 				}
+			const turning = all.flatMap(({ file, thing }) => {
+				if (!file.turning) return [];
+				if (!turners.has(thing)) turners.set(thing, openTurner(thing, file.turning));
+				return [turners.get(thing)!];
+			});
 			const own = all.find((a) => a.file.lamp)?.file.lamp;
 			// Only for what is seen in the dark.
 			await flames.set(room.dark ? (own?.flames ?? []) : [], from.flames ?? {}, up, () => mine === asked);
 			if (mine !== asked) return look;
 			lamp = own ? { of: own, up } : null;
+			going = who ? [] : turning;
+			if (made !== from) gone = 0;
 			side = from.side ?? 0;
 			bounds.translate(new Vector3(0, up, 0));
 			if (behind) {

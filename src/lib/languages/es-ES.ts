@@ -551,6 +551,8 @@ export const esES = {
 		sameNote: 'Todo se ve desde la misma distancia, salvo lo que es demasiado grande. Este sitio eligió la altura de lo colgado.',
 		dark: 'Habitación oscura',
 		lamp: 'Luz',
+		moves: 'Hacer girar',
+		movesNote: 'La velocidad y el sentido del giro son en parte supuestos.',
 		darkNote: 'Cómo se ve a oscuras es aproximado. El alcance de la luz se dedujo en parte.',
 		dyes: 'Colores',
 		place: (place) => (place === 'item' ? 'Tinte' : place === 'accent' ? 'Tinte del color de acento' : `Tinte de la parte ${place.slice(5)}`),
