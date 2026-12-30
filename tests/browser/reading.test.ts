@@ -199,6 +199,8 @@ describe.skipIf(!process.env.TEST_BROWSER)('the pages in a browser (needs a buil
 		async (address) => {
 			await screen(320, 640);
 			await open(address);
+			// A box that moves in itself is a stop once the page has measured it.
+			await tab.until(`document.fonts.status === 'loaded' && (!('talks' in document.documentElement.dataset) || [...document.querySelectorAll('[data-moves]:not(nav)')].every((box) => !box.checkVisibility() || box.hasAttribute('tabindex')))`);
 			const all = await tab.run<number>(`(() => {
 				const found = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, summary, [tabindex="0"]')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.disabled && !(e.matches('[role=tab][aria-selected=false]') && e.tabIndex < 0));
 				// Of several boxes with one name the keyboard stops at one. Wrongly measured before: all tabs of a row were counted as stops, but Tab stops at the open one and the arrows lead to the others.

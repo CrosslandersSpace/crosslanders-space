@@ -64,7 +64,7 @@ async function start(): Promise<void> {
 	const dropped = () => void navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: 'dropped' }));
 	const register = () => navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
 	const scriptComes = async () => (await fetch('/sw.js', { cache: 'no-store' })).arrayBuffer();
-	const trying = patiently(() => unlessRefused(register, scriptComes), dropped);
+	const trying = patiently(() => unlessRefused(register, scriptComes, undefined, dropped), dropped);
 	// After the worker, which is the largest. A page that the worker answers has everything already.
 	if (!navigator.serviceWorker.controller) ahead();
 	let registered: ServiceWorkerRegistration;
