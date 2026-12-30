@@ -14,7 +14,7 @@ beforeEach(() => {
 	vi.mocked(createNameSearch).mockClear();
 });
 
-const { files, parts } = filesOf(sample, []);
+const { files, parts } = await filesOf(sample, []);
 const site = () => openFiles(async (name) => structuredClone(files.get(name)!), async (number) => parts[number]!);
 
 it.each(['/ja/items/1', '/ja/items', entityPath({ type: 'character', id: '3' }, 'ja')!, '/ja/guide/quests'])('%s is made without the search of the whole release', async (path) => {

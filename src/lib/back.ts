@@ -1,5 +1,6 @@
 import { resolveView, viewById, type View } from './contracts/views.ts';
 import type { Locale } from './contracts/locales.ts';
+import { said } from './languages/plaza.ts';
 import type { Messages } from './messages.ts';
 
 /*
@@ -37,6 +38,6 @@ export const backHref = ({ path, query }: Pick<Back, 'path' | 'query'>, locale: 
 /** The link to the list: as the reader left it, or the whole list for one who came from elsewhere. */
 export function wayBack(from: Back | null, view: View, page: { locale: Locale; m: Messages }): { href: string; words: string } {
 	const list = listOf(view);
-	const title = (v: View) => v.title[page.m.tag === 'ja' ? 'ja' : 'en'];
+	const title = (v: View) => said(v.title, page.locale);
 	return { href: backHref(from ?? { path: list.path, query: '' }, page.locale), words: from ? page.m.filter.back(from.view ? title(from.view) : page.m.search.site) : page.m.filter.toList(title(list)) };
 }

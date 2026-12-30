@@ -1,4 +1,6 @@
 <script lang="ts">
+	import type { Locale } from '../contracts/locales.ts';
+	import { said } from '../languages/plaza.ts';
 	import { LOCALE_NAMES } from '../contracts/locales.ts';
 	import { viewById } from '../contracts/views.ts';
 	import { filterQuery, NO_FILTER } from '../filters.ts';
@@ -23,7 +25,7 @@
 		title,
 		language,
 		page
-	}: { content: GuideContent; here: string; title: string; language: 'ja' | 'en'; page: PageContext } = $props();
+	}: { content: GuideContent; here: string; title: string; language: Locale; page: PageContext } = $props();
 	const m = $derived(page.m.talk.start);
 	const own = $derived(page.m.articles);
 	/** Ways in for somebody who looks for one thing. */
@@ -32,7 +34,7 @@
 	const quests = $derived(`/${page.locale}/${viewById('G02').path}`);
 	const inputs = $derived(page.m.guidance.input);
 	const lists = $derived([
-		...TOPICS.map((id) => ({ href: `/${page.locale}/${viewById(id).path}`, words: viewById(id).title[language] })),
+		...TOPICS.map((id) => ({ href: `/${page.locale}/${viewById(id).path}`, words: said(viewById(id).title, language) })),
 		{ href: quests + OPENINGS, words: page.m.openings.find },
 		{ href: `/${page.locale}/${viewById('I01V').path}${SONGS}`, words: page.m.songs.list },
 		{ href: quests + questQuery({ ...ALL_QUESTS, kind: 'campaign' }), words: own.ways.main },
@@ -49,10 +51,10 @@
 		const { ask, show } = content.at;
 		if (show === 'lists') return { pieces: say(m.listsHi, language), choices: [], back: here, below: 'lists', doubts: [own.ways.note] };
 		const shared = { choices: [...firstChoices('start', here, language, page.m, { now: ask }), { href: `${here}?show=lists`, words: m.lists }], asks: true, back: `/${page.locale}#island` };
-		if (ask === null) return { pieces: say(TALK.start.hi[language], language), ...shared };
+		if (ask === null) return { pieces: say(said(TALK.start.hi, language), language), ...shared };
 		const written = content.articles;
 		return {
-			pieces: written.length > 0 ? written.flatMap(sayArticle) : say(TALK.start.asks!.find((a) => a.id === ask)!.answer[language], language),
+			pieces: written.length > 0 ? written.flatMap(sayArticle) : say(said(TALK.start.asks!.find((a) => a.id === ask)!.answer, language), language),
 			links: linksOf(ask, page.locale, language, page.m),
 			...shared,
 			doubts: written.map((a) => `${own.translation[a.translation](LOCALE_NAMES[a.lang])} · ${own.revision(a.revision)}`)
@@ -67,7 +69,7 @@
 {/snippet}
 <TalkScripts />
 <GameScreen form="talk" {title} {back}>
-	<Talk who={TALK.start.who[language]} pieces={step.pieces} links={step.links} doubts={[...(content.sample ? [own.sample] : []), ...(step.doubts ?? [])]} below={step.below ? below : undefined} {page}>
+	<Talk who={said(TALK.start.who, language)} pieces={step.pieces} links={step.links} doubts={[...(content.sample ? [own.sample] : []), ...(step.doubts ?? [])]} below={step.below ? below : undefined} {page}>
 		<TalkChoices label={page.m.talk.choices} list={step.asks ? listOf('start') : undefined} choices={step.choices} />
 	</Talk>
 </GameScreen>

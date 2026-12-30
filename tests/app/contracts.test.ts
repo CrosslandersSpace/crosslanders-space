@@ -5,6 +5,7 @@ import { isLocale, LOCALES } from '../../src/lib/contracts/locales.ts';
 import { resolveView, VIEWS } from '../../src/lib/contracts/views.ts';
 import { fillTemplate } from '../../src/lib/hints.ts';
 import { aimsAtCondition, nothingProven, numberText, objectiveLines, onlyValues, quantityText, slotText } from '../../src/lib/display.ts';
+import { marked } from '../../src/lib/languages/mark.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { readPage, sampleSource } from '../../src/lib/server/read-model/read.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
@@ -59,9 +60,11 @@ describe('locales', () => {
 		expect(isLocale('pt-BR')).toBe(true);
 		for (const wrong of ['pt-br', 'xx', '', undefined]) expect(isLocale(wrong)).toBe(false);
 	});
-	it('say so when the interface is not translated', () => {
-		expect(messagesFor('ja').fallback).toBe(false);
-		expect(messagesFor('de')).toEqual({ messages: MESSAGES.en, language: 'en', fallback: true });
+	it('have their own words, and English ones with a mark where there are none', () => {
+		expect(messagesFor('ja').messages).toBe(MESSAGES.ja);
+		const { messages, language } = messagesFor('de');
+		expect([language, messages.tag, messages.language, messages.site]).toEqual(['de', 'de', 'Sprache', MESSAGES.en.site]);
+		expect(messages.rights.title).toBe(marked(MESSAGES.en.rights.title));
 	});
 });
 

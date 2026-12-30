@@ -187,7 +187,7 @@ export function collectionCards(all: CollectionOutline[]): { pages: CollectionCa
 
 /** The page of a relation list that is asked for: only the list named in the address leaves its first page. */
 const pageIn = (key: string, { list, page }: Window) => (key === list ? page : 1);
-const cut = <Row>(all: Row[], key: string, window: Window): Cut<Row> => {
+export const cut = <Row>(all: Row[], key: string, window: Window): Cut<Row> => {
 	const start = (pageIn(key, window) - 1) * window.size;
 	return { total: all.length, rows: all.slice(start, start + window.size) };
 };
@@ -241,17 +241,8 @@ function backlinkGroups({ backlinks = {}, shops = [] }: Backlinks, window: Windo
 	if (groups.includes(null)) return null;
 	return { backlinks: groups.filter((g) => g !== null), shops: shopPlaces(shops), named: groups.some((g) => g?.key === window.list) };
 }
-/** On which page of the list of all shops those of one merchant are. */
-function shopPlaces(outline: NonNullable<Backlinks['shops']>): BacklinkGroups['shops'] {
-	const all = namedShopsFirst(outline).map((s) => ({ ...s, stock: { length: s.offers } }));
-	const places: BacklinkGroups['shops'] = [];
-	if (!all.some((s) => s.own)) return places;
-	for (let page = 1; ; page++) {
-		const found = sliceShops(all, page);
-		if (!found) return places;
-		places.push(...found.rows.filter((s) => s.own).map(({ position, offers }) => ({ position, offers, page })));
-	}
-}
+/** Those of one merchant. */
+const shopPlaces = (outline: NonNullable<Backlinks['shops']>): BacklinkGroups['shops'] => outline.filter((s) => s.own).map(({ position, offers }) => ({ position, offers }));
 
 /** null: the address names a list or a page that is not there. The quests a character gives are not among these. */
 export function characterPage({ rest, ...links }: CharacterDetail, window: Window): CharacterPage | null {

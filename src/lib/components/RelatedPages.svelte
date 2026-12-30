@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { OFF_MENU } from '../contracts/menu.ts';
+	import { said } from '../languages/plaza.ts';
 	import { viewById, type View, type ViewId } from '../contracts/views.ts';
 	import type { PageContext } from '../page-context.ts';
 
@@ -29,15 +31,18 @@
 		['I03V', 'I04V']
 	];
 	const related = $derived(PAIRS.flatMap(([a, b]) => (a === view.id ? viewById(b) : b === view.id ? viewById(a) : [])));
+	/** Lists of the page itself that its menu leaves out. */
+	const lists = $derived(OFF_MENU.flatMap((o) => (o.view === view.id && o.list ? [o.list] : [])));
 	const m = $derived(page.m);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the path of a view -->
-{#if related.length > 0}
+{#if related.length + lists.length > 0}
 	<nav aria-label={m.filter.related}>
 		<h2>{m.filter.related}</h2>
 		<ul>
-			{#each related as v (v.id)}<li><a href="/{page.locale}/{v.path}">{v.title[m.tag === 'ja' ? 'ja' : 'en']}</a></li>{/each}
+			{#each related as v (v.id)}<li><a href="/{page.locale}/{v.path}">{said(v.title, page.locale)}</a></li>{/each}
+			{#each lists as list (list)}<li><a href="/{page.locale}/{view.path}?list={list}">{m.systems.sections[list]}</a></li>{/each}
 		</ul>
 	</nav>
 {/if}

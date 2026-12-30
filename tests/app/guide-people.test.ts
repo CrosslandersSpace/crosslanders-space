@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { given, NONE, world } from '../fixtures/guide.ts';
-import { cards, follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
+import { follow, hrefs, openMain, PROMISES, words } from '../fixtures/guide-pages.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 
 const m = MESSAGES.en;
@@ -87,6 +87,6 @@ describe('G05 people and gifts', () => {
 	it('leads from a merchant to the offers', async () => {
 		const merchant = await openMain('/en/guide/people/303');
 		const offers = follow(merchant, m.offers(2));
-		expect([...cards(await openMain(offers.split('#')[0]!), 'h2').keys()]).toContain('Merla');
+		expect(words(await openMain(offers.split('#')[0]!))).toContain('Merla');
 	});
 });

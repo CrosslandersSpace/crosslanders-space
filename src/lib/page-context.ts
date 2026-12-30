@@ -13,7 +13,7 @@ import type {
 	TextRow,
 	WebQuest
 } from './contracts/web.ts';
-import { comesFirst, fillTemplate, type Hint, type Word } from './hints.ts';
+import { comesFirst, fillTemplate, spoken, type Hint, type Word } from './hints.ts';
 import type { Messages } from './messages.ts';
 import { beginning } from './beginning.ts';
 import type { PageTexts, PageText } from './server/read-model/read.ts';
@@ -32,6 +32,8 @@ export type PageContext = {
 	wordOf: (ref: EntityRef) => Word | null;
 	/** null: it has no name in any language, or none for readers. */
 	nameOf: (ref: EntityRef) => string | null;
+	/** The same for a sentence of ours, where it says its language itself. */
+	spokenOf: (ref: EntityRef) => string | null;
 	/** null: a type without a page of its own. A progression leads to the page that shows it, and in their list a collection to the other. */
 	pathOf: (ref: EntityRef) => string | null;
 	/** What the game calls a kind of quest; null: it says nothing, so the interface needs its own word. */
@@ -126,6 +128,10 @@ export function pageContext(
 		nameOf: (ref) => {
 			const word = wordOf(ref);
 			return word && !word.nameless ? word.text : null;
+		},
+		spokenOf: (ref) => {
+			const word = wordOf(ref);
+			return word && !word.nameless ? spoken(word) : null;
 		},
 		pathOf: (ref) => {
 			const place = ref.type === 'progression' && places.find((p) => p.progression === ref.id);

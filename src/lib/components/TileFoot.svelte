@@ -8,7 +8,7 @@
 	/** What a thing costs and how rare it is, in one short line below its name. Nothing where nothing is known. */
 	let { tile, small, all = false, page }: { tile: Tile; small: Record<string, Picture>; /** All that is asked for, where there is room; otherwise the first, and a sign that there is more. */ all?: boolean; page: PageContext } = $props();
 	const m = $derived(page.m);
-	const costs = $derived((tile.price?.costs ?? []).map(({ target, amount }) => ({ amount, word: page.nameOf(target.ref) ?? m.unknown, picture: small[target.ref.id] })));
+	const costs = $derived((tile.price?.costs ?? []).map(({ target, amount }) => ({ amount, word: page.spokenOf(target.ref) ?? m.unknown, picture: small[target.ref.id] })));
 	/** With two grades none of them can be drawn. */
 	const grade = $derived(tile.rarity.length === 1 ? tile.rarity[0]! : null);
 	const word = $derived(grade && page.labelOf(grade.label));

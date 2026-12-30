@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Slot, Target } from '../contracts/web.ts';
-	import { conditionWords, slotText } from '../display.ts';
+	import { conditionWords, groupWords } from '../display.ts';
 	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
@@ -17,7 +17,7 @@
 	/** More than any group has now (36 in 16.0.2). */
 	const FEW = 40;
 	const said = $derived(conditionWords(slot, page));
-	const words = $derived(said ?? slotText(slot, page.m));
+	const words = $derived(said ?? groupWords(slot, page));
 	const every = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
 	/** What has no name is counted at the end of the screen, as in `Matches`. */
 	// Pages are made once, on the server.
@@ -37,7 +37,7 @@
 
 {#snippet face()}
 	{#each pictures as p, i (i)}<img src={p.path} width={p.width} height={p.height} alt="" />{/each}
-	<span class={['words', { quiet: !speaks }]} data-bubble={speaks ? undefined : ''}>{words}</span>{#if amount}<b><Digits text={amount} {page} /></b>{/if}
+	<span class={['words', { quiet: !speaks }]} data-bubble={speaks ? undefined : ''}>{words}</span> {#if amount}<b><Digits text={amount} {page} /></b>{/if}
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
@@ -116,6 +116,9 @@
 		width: auto;
 		overflow: hidden;
 		clip-path: inset(50%);
+	}
+	b {
+		white-space: nowrap;
 	}
 	img + img {
 		margin-inline-start: -1.2rem;

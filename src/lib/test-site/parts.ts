@@ -3,6 +3,7 @@ import { isUnspaced, searchKey } from '../contracts/search-key.ts';
 import type { Surface } from '../contracts/systems.ts';
 import type { EntityRef, KindRow, LabelRow, TextRow, WebEntity, WebProjection } from '../contracts/web.ts';
 import type { EntityFacts, PageSource, ResultFacts, WordsWanted } from '../server/read-model/source.ts';
+import { SEARCH_TYPES } from '../search-address.ts';
 import { entityKey, inLocale } from '../server/read-model/lists.ts';
 import { candidatesIn, loose, nearest, nearRule } from '../server/read-model/near.ts';
 import { entityFactsOf, resultFactsOf } from '../server/read-model/memory.ts';
@@ -171,13 +172,13 @@ export type Parts = {
 	search(): Promise<SearchFile>;
 	seen(locale: Locale): Promise<SeenFile>;
 	part(number: number): Promise<PartRow[]>;
-	/** Of all things, for each a place for each of LOCALES. Only for a text that is too short for the parts. */
-	names(): Promise<[type: EntityRef['type'], id: string, texts: (string | null)[]][]>;
+	/** Of all things of these types, for each a place for each of LOCALES. Only for a text that is too short for the parts. */
+	names(types: EntityRef['type'][]): Promise<[type: EntityRef['type'], id: string, texts: (string | null)[]][]>;
 };
 
 export type SearchSource = Pick<PageSource, 'search' | 'resultFacts' | 'facts' | 'words' | 'names'> & { /** Of what can be searched for, by `type|id`. */ lineOf(key: string): Line | undefined };
 /** What the pages of results ask of a source. Anything else, and anything about other things, is answered by `whole`. */
-export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>, /** Asked before the whole. */ next: Pick<PageSource, 'facts' | 'words'> | null = null): Promise<SearchSource> {
+export async function searchSource(files: Parts, locale: Locale, whole: () => Promise<PageSource>, /** Asked before the whole. */ next: Pick<PageSource, 'facts' | 'words' | 'resultFacts'> | null = null): Promise<SearchSource> {
 	const [file, seen] = await Promise.all([files.search(), files.seen(locale)]);
 	const nameOf = new Map<Entry, number>();
 	const lines = new Map<string, Line & { name: number }>();
@@ -201,31 +202,37 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const common = numbered(file.common);
 	const visible = shownOf(entries, (entry) => nameAt(nameOf.get(entry)!));
 
-	let every: Promise<PartRow[]> | undefined;
-	const everyRow = () =>
-		(every ??= files.names().then((names) => {
+	const every = new Map<string, Promise<PartRow[]>>();
+	/** Of what is called by what: a recipe has the name of what it makes. */
+	const everyRow = (types: readonly EntityRef['type'][]) => {
+		const wanted = [...new Set(entries.flatMap((e) => (types.includes(e.ref.type) ? (things[nameOf.get(e)!]?.type ?? []) : [])))].sort();
+		const key = wanted.join();
+		const known = every.get(key);
+		if (known) return known;
+		const made = files.names(wanted).then((names) => {
 			const place = new Map(things.map((ref, i) => [entityKey(ref), i]));
 			return names.flatMap(([type, id, texts]) => {
 				const thing = place.get(entityKey({ type, id }));
 				return thing === undefined ? [] : texts.flatMap((text, i): PartRow[] => (text === null ? [] : [[text, searchKey(text), thing, 1 << i]]));
 			});
-		})).catch((problem) => {
-			every = undefined;
-			throw problem;
 		});
+		every.set(key, made);
+		made.catch(() => every.delete(key));
+		return made;
+	};
 	/** The names that can have one of these texts in them, each once, and others. */
-	const rowsWith = async (keys: string[]): Promise<Iterable<PartRow>> => {
+	const rowsWith = async (keys: string[], types: readonly EntityRef['type'][]): Promise<Iterable<PartRow>> => {
 		const wanted = new Set<number>();
 		for (const key of keys) {
 			const parts = signsFor(key, common).map((sign) => partOf(sign, common));
-			if (parts.length === 0) return everyRow();
+			if (parts.length === 0) return everyRow(types);
 			wanted.add(parts.reduce((a, b) => (file.lengths[b]! < file.lengths[a]! ? b : a)));
 		}
 		const there = [...wanted].filter((p) => file.lengths[p]! > 0);
-		if (there.length > 1 && there.reduce((sum, p) => sum + file.lengths[p]!, 0) > TOO_LONG) return everyRow();
+		if (there.length > 1 && there.reduce((sum, p) => sum + file.lengths[p]!, 0) > TOO_LONG) return everyRow(types);
 		// Without the network the parts are out of reach, but the file of all names can be here already.
 		const found = await Promise.all(there.map((p) => files.part(p))).catch(() => null);
-		return found === null ? everyRow() : new Map(found.flat().map((row) => [row[0], row])).values();
+		return found === null ? everyRow(types) : new Map(found.flat().map((row) => [row[0], row])).values();
 	};
 	const namesIn = ([text, , ...rest]: PartRow, key: string) =>
 		Array.from({ length: rest.length / 2 }, (_, i) => ({ thing: rest[2 * i]!, names: LOCALES.flatMap((l, bit): Name[] => (rest[2 * i + 1]! & (1 << bit) ? [{ locale: l, text, key }] : [])) }));
@@ -237,7 +244,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			const key = searchKey(query.text);
 			const own = new Map<number, Own>();
 			if (key !== '')
-				for (const row of await rowsWith([key])) {
+				for (const row of await rowsWith([key], query.types)) {
 					const its = keyIn(row);
 					if (!its.includes(key)) continue;
 					for (const { thing, names } of namesIn(row, its)) {
@@ -252,7 +259,7 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			const rule = nearRule(searchKey(text));
 			if (!rule) return [];
 			const wanted = new Set(entries.flatMap((e) => (types.includes(e.ref.type) ? nameOf.get(e)! : [])));
-			const all = [...(await rowsWith(rule.parts.map((p) => p.text)))].flatMap((row) =>
+			const all = [...(await rowsWith(rule.parts.map((p) => p.text), types))].flatMap((row) =>
 				namesIn(row, keyIn(row)).flatMap(({ thing, names }) => (wanted.has(thing) ? names.map((n) => ({ ...n, id: things[thing]!.id })) : []))
 			);
 			return nearest(candidatesIn(all, rule), rule, where);
@@ -267,16 +274,23 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 	const ownLabels = labelsOf(file);
 	const kinds = inLocale(seen.kinds, locale, (k) => k.questKind);
 	const areKnown = (refs: EntityRef[]) => refs.every((ref) => lines.has(entityKey(ref)));
+	const factsAt = (refs: EntityRef[]) =>
+		refs.map(({ type, id }) => {
+			const { kind, categories, methods, quest } = lines.get(entityKey({ type, id }))!;
+			return { ref: { type, id }, kind, categories, methods, quest };
+		});
 	return {
 		search,
 		lineOf: (key) => lines.get(key),
 		resultFacts: async (refs) => {
-			if (!areKnown(refs)) return (await whole()).resultFacts(refs);
-			return refs.map(({ type, id }) => {
-				const { kind, categories, methods, quest } = lines.get(entityKey({ type, id }))!;
-				return { ref: { type, id }, kind, categories, methods, quest };
-			});
+			if (!areKnown(refs)) {
+				const [here, others] = [refs.filter((r) => lines.has(entityKey(r))), refs.filter((r) => !lines.has(entityKey(r)))];
+				const all = new Map([...(await factsAt(here)), ...(await (next ?? (await whole())).resultFacts(others))].map((f) => [entityKey(f.ref), f]));
+				return refs.flatMap((r) => all.get(entityKey(r)) ?? []);
+			}
+			return factsAt(refs);
 		},
+
 		facts: async (refs) => {
 			if (!areKnown(refs)) return (next ?? (await whole())).facts(refs);
 			return refs.map(({ type, id }) => {
@@ -300,11 +314,18 @@ export async function searchSource(files: Parts, locale: Locale, whole: () => Pr
 			};
 		},
 		names: async (filter, its, offset, limit) => {
-			// Only how many there are.
-			if (its !== locale || limit > 0 || filter.type !== 'item' || Object.keys(filter).length > 1) return (await whole()).names(filter, its, offset, limit);
-			const lists = Object.groupBy([...lines].filter(([key]) => key.startsWith('item|')), ([, line]) => (line.held ? 'held' : line.name < 0 ? 'nameless' : 'named'));
-			const named = lists.named?.length ?? 0;
-			return { total: named + (lists.nameless?.length ?? 0), named, withheld: lists.held?.length ?? 0, ids: [], notShown: [] };
+			const { type, questKind, giver } = filter;
+			// A recipe has no name of its own, and the others are not in this file.
+			if (type === 'recipe' || !(SEARCH_TYPES as readonly string[]).includes(type)) return (await whole()).names(filter, its, offset, limit);
+			const ids = filter.ids && new Set(filter.ids);
+			const all = [...lines].filter(([key, { quest }]) =>
+				key.startsWith(`${type}|`) &&
+				(questKind === undefined || quest?.questKind === questKind) &&
+				(giver === undefined || (quest?.giver.state === 'resolved' && quest.giver.ref.id === giver)) &&
+				(!ids || ids.has(key.slice(type.length + 1))));
+			const { named = [], nameless = [], held = [] } = Object.groupBy(all, ([, line]) => (line.held ? 'held' : line.name < 0 ? 'nameless' : 'named'));
+			const listed = [...named, ...nameless].map(([key]) => key.slice(type.length + 1));
+			return { total: listed.length, named: named.length, withheld: held.length, ids: listed.slice(offset, offset + limit), notShown: [] };
 		}
 	};
 }

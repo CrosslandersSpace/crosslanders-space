@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isGuidance } from '../../src/lib/contracts/guidance.ts';
 import { entityPath } from '../../src/lib/contracts/links.ts';
 import { resolveView, VIEWS, type ViewId } from '../../src/lib/contracts/views.ts';
+import { inTheirLanguage } from '../../src/lib/server/their-language.ts';
 import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { pageContext } from '../../src/lib/page-context.ts';
 import { readSiteConditions } from '../../src/lib/search-address.ts';
@@ -27,8 +28,8 @@ describe('the views', () => {
 		const activities = [[null, null], ['events', 1], ['shared_goals', 2], ['bounties', 1], ['tournaments', 2]];
 		expect(await shown('G10')).toEqual(['records', activities]);
 		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', activities]);
-		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['signs', 2], ['mounts', 1]]]);
-		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1], ['controls', 2], ['settings', 2]]]);
+		expect(await shown('G11')).toEqual(['mounts', [['mounts', 1], ['landmarks', 1], ['signs', 2]]]);
+		expect(await shown('G13')).toEqual(['controls', [['controls', 2], ['tutorials', 1], ['settings', 2]]]);
 		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
 		expect((await read('G11', 'tournaments')).content).toBeNull();
 		expect((await read('G13', null, 2)).content).toBeNull();
@@ -92,7 +93,7 @@ describe('on the page', () => {
 	async function render(name: string, props: Record<string, unknown>) {
 		const { default: component } = (await server.ssrLoadModule(`/src/lib/components/${name}.svelte`)) as { default: Component };
 		const { render } = (await server.ssrLoadModule('svelte/server')) as typeof import('svelte/server');
-		const html = render(component, { props }).body.replace(/<!--.*?-->/gs, '');
+		const html = inTheirLanguage(render(component, { props }).body).replace(/<!--.*?-->/gs, '');
 		return { html, text: html.replace(/<[^>]+>/g, ' ').replaceAll('&lt;', '<').replaceAll('&quot;', '"').replace(/\s+/g, ' ') };
 	}
 	const contextOf = (texts: Parameters<typeof pageContext>[2], locale: Language) => pageContext(locale, messagesFor(locale).messages, texts);
@@ -111,7 +112,7 @@ describe('on the page', () => {
 	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
 		const { text, html } = await record('G11', '15');
 		expect(text).toContain(m.notRead([m.location, m.facilities].join(', ')));
-		expect(html).toContain(`<a href="/en/guide/explore">${m.all.landmark}</a>`);
+		expect(html).toContain(`<a href="/en/guide/explore?list=landmarks">${m.all.landmark}</a>`);
 		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
 		expect((await list('G11', 'landmarks')).text).toContain(MESSAGES.en.recorded.landmarks);
 	});
@@ -122,7 +123,7 @@ describe('on the page', () => {
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')} ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`${m.number('16')}: ${m.sameTitleCount(1)} rewards`);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});
@@ -227,7 +228,7 @@ describe('on the page', () => {
 
 	it('our own words are not marked as words of the game, and those of the game have their language', async () => {
 		const german = await list('G13', 'tutorials', 'de');
-		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">“<span lang="en">You can glide\.<\/span>” – Tutorial 18<\/a>/);
+		expect(german.html).toMatch(/<a href="\/de\/guide\/help\/18">(<span lang="en">)?“(<\/span>)?<span lang="en">You can glide\.<\/span>(<span lang="en">)?” – Tutorial 18(<\/span>)?<\/a>/);
 		expect(german.html).toMatch(/<span lang="en">You can glide\.<\/span>/);
 	});
 

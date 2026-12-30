@@ -2,7 +2,28 @@ import { languageOf } from '../browser-language.ts';
 import { isLocale } from '../contracts/locales.ts';
 import { readCompared } from '../compare-address.ts';
 import type { FileName } from './files.ts';
-import { itemFile } from './items.ts';
+import { questFile, type GuideFile } from './guide.ts';
+import { itemFile, ownFile, textGroup } from './items.ts';
+
+type Ahead = readonly ('around' | GuideFile)[];
+/** The lists of the guide, and the page of one of their things. The quests are cut by their number. */
+const GUIDE: Record<string, { list: Ahead; one?: Ahead }> = {
+	quests: { list: ['quest-outline'], one: ['around', 'counts'] },
+	tasks: { list: ['outline-errands', 'errands'], one: ['around', 'counts'] },
+	people: { list: ['outline-people', 'around'], one: ['kind-character', 'levels', 'around', 'quests-friends', 'openings', 'counts'] },
+	economy: { list: ['outline-goods', 'outline-sales', 'outline-shops', 'shops'] },
+	crafting: { list: ['counts', 'outline-recipes', 'kind-recipe'], one: ['kind-recipe'] },
+	living: { list: ['counts', 'around', 'levels'] },
+	guild: { list: ['counts', 'around', 'levels'] },
+	activities: { list: ['counts', 'outline-events', 'around', 'levels'], one: ['kind-tournament', 'kind-shared_goal', 'kind-bounty'] },
+	explore: { list: ['counts', 'outline-landmarks', 'kind-landmark', 'around', 'system-mount'], one: ['kind-landmark', 'around'] },
+	social: { list: ['counts', 'outline-emotes', 'system-emote', 'around'] },
+	help: { list: ['counts', 'outline-tutorials', 'kind-tutorial', 'around'] },
+	world: { list: ['around', 'levels', 'kind-character'] },
+	news: { list: ['counts', 'kind-announcement', 'around'] }
+};
+/** These show names only. */
+const ONLY_NAMES = ['quests', 'people'];
 
 /**
  * What a page is made from, as far as its address tells: asked for before the page itself is. A search is what most
@@ -15,12 +36,21 @@ export function filesFor(address: URL, languages: readonly string[]): FileName[]
 	const search: FileName[] = ['release', 'assets-place', 'search', `seen-${locale}`];
 	// Which things have a picture decides the order of the list, so the page waits for that file too.
 	const list: FileName[] = path[0] === 'items' ? ['tiles', 'assets-pictures'] : [];
+	const ownOf = (type: 'item' | 'quest', id: string) => ownFile(locale, textGroup({ type, id })!);
 	const compared = readCompared(address.searchParams);
-	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list, ...(compared.length > 0 ? ['around' as const, ...new Set(compared.map(itemFile)), `texts-${locale}` as const] : [])];
+	if (path.join('/') === 'items' && !address.searchParams.has('songs')) return [...search, ...list, ...(compared.length > 0 ? ['around' as const, ...new Set(compared.map(itemFile)), `said-${locale}` as const, ...new Set(compared.map((id) => ownOf('item', id)))] : [])];
 	if (['search', ''].includes(path.join('/'))) return search;
 	// Beside an item stands the list that it is from, and that is where a reader goes next.
-	if (path[0] === 'items' && /^\d+$/.test(path[1] ?? '')) return [...search, ...list, 'assets-models', 'assets-songs', 'around', itemFile(path[1]!), `texts-${locale}`];
-	// A song is found by its name in any language.
-	const songs: FileName[] = path[0] === 'items' && address.searchParams.has('songs') ? ['names', 'assets-songs'] : [];
-	return [...search, ...list, ...songs, 'records', `texts-${locale}`];
+	if (path[0] === 'items' && /^\d+$/.test(path[1] ?? '')) return [...search, ...list, 'assets-models', 'assets-songs', 'around', itemFile(path[1]!), `said-${locale}`, ownOf('item', path[1]!)];
+	const [section, place = '', id] = path;
+	const guided = section === 'guide' ? GUIDE[place] : undefined;
+	if (guided) {
+		if (!/^\d+$/.test(id ?? '')) return [...search, ...guided.list, ...(ONLY_NAMES.includes(place) ? [] : [`said-${locale}` as const])];
+		const quest: FileName[] = place === 'quests' || place === 'tasks' ? [questFile(id!), ownOf('quest', id!)] : [];
+		return [...search, ...(guided.one ?? guided.list), ...quest, `said-${locale}`];
+	}
+	if (section === 'items' && address.searchParams.has('songs')) return [...search, ...list, 'assets-songs', 'songs', `said-${locale}`];
+	if (section === 'items') return [...search, ...list, 'around', 'kind-collection', `said-${locale}`];
+	// What is not foreseen asks for itself, when it is made.
+	return [...search, `said-${locale}`];
 }

@@ -201,15 +201,17 @@ describe('the list of the quests', () => {
 		const here = `/${locale}/guide/quests`;
 		expect(remove).toEqual([`${here}?unlock=recipe&q=reed&by=goal`, `${here}?goal=harvest&q=reed&by=goal`, `${here}?goal=harvest&unlock=recipe`]);
 		const chosen = elements(body, 'option').filter((o) => 'selected' in o.attributes);
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['harvest', 'recipe', 'goal']);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['goal', 'harvest', 'recipe']);
 		expect(elements(body, 'input').find((i) => i.attributes.id === 'quest-text')!.attributes.value).toBe('reed');
 	});
 	it('is a plain form that keeps what was chosen', async () => {
 		const { body } = await openPage('/en/guide/quests?kind=errand&giver=3');
 		const form = elements(body, 'form').find((f) => f.attributes['aria-label'] === en.questMap.filter)!;
 		expect(form.attributes).toMatchObject({ method: 'get', action: '/en/guide/quests#found' });
-		const chosen = elements(form, 'option').filter((o) => 'selected' in o.attributes);
-		expect(chosen.map((o) => o.attributes.value)).toEqual(['errand', '3', 'name']);
+		// The fields behind the button belong to the same form.
+		const fields = elements(body, 'select').filter((s) => s.attributes.form === form.attributes.id);
+		const chosen = fields.flatMap((s) => elements(s, 'option')).filter((o) => 'selected' in o.attributes);
+		expect(chosen.map((o) => o.attributes.value)).toEqual(['name', 'errand', '3']);
 		const links = elements(body, 'a').map((a) => a.attributes.href);
 		expect(links).toContain('/en/guide/quests?giver=3');
 		expect(links).toContain('/en/guide/quests?kind=errand');

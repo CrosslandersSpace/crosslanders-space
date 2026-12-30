@@ -1,6 +1,7 @@
 import site from 'site-server';
 import { isLocale } from '../lib/contracts/locales.ts';
-import { openFiles, type AssetFile, type FileName } from '../lib/test-site/files.ts';
+import { NAME_FILES, openFiles, type AssetFile, type FileName, type NameFile } from '../lib/test-site/files.ts';
+import { hasOther } from '../lib/test-site/guide.ts';
 import { filesFor } from '../lib/test-site/needed.ts';
 import type { PartRow } from '../lib/test-site/parts.ts';
 import { patiently } from './again.ts';
@@ -11,7 +12,7 @@ import { env } from './workers.ts';
 declare const __VERSION__: {
 	id: string;
 	/** Address of each file of the release. Its name has the digest of its content. */
-	data: Record<'release' | 'search' | 'tiles' | 'records' | 'names' | 'articles' | AssetFile, string> & Partial<Record<FileName, string>>;
+	data: Record<'release' | 'search' | 'tiles' | 'records' | NameFile | 'articles' | AssetFile, string> & Partial<Record<FileName, string>>;
 	/** The folder of the parts of the names. Its name has the digest of them all. */
 	parts: string;
 	/** The styles and scripts of the pages, and the large ones that no page needs to be read. */
@@ -84,7 +85,7 @@ const files = openFiles(async (name) => {
 	const address = __VERSION__.data[name];
 	if (address === undefined) throw new Error(`no file ${name} in this version`);
 	// What stands in the file of all records too.
-	if (name.startsWith('items-')) await reachable(address);
+	if (hasOther(name)) await reachable(address);
 	return (await (await neededAt(address)).json()) as unknown;
 }, async (number) => {
 	const address = `${__VERSION__.parts}${number}.json`;
@@ -124,7 +125,7 @@ function restAhead(address: URL): Promise<void> {
 	return (ahead ??= (async () => {
 		const { data, large } = __VERSION__;
 		const own: FileName[] = [`seen-${locale}`, `texts-${locale}`];
-		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, data.names, ...large]) {
+		for (const file of [data.search, ...own.flatMap((name) => data[name] ?? []), data.tiles, data['assets-pictures'], data.records, data['assets-models'], data['assets-songs'], data['assets-dyes'], data.articles, ...NAME_FILES.map((name) => data[name]), ...large]) {
 			for (let left = quietIn(); left > 0; left = quietIn()) await new Promise((resolve) => setTimeout(resolve, left));
 			await fileAt(file, { priority: 'low' });
 		}

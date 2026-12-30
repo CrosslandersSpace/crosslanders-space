@@ -8,6 +8,7 @@
 	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
 	 * `wide`: what is said of the thing is a table, and stands beside it with half of a wide window. Without a thing the list begins at the top on a narrow one too.
+	 * `even`: there is no picture of the thing: what is said of it is one card, as wide as the list.
 	 * `beside`: of a menu, what stands beside the list: a card, one that the script brings, one that is all words and has no thing above it, or nothing.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
@@ -20,14 +21,15 @@
 		beside = chosen ? 'card' : null,
 		away = false,
 		wide = false,
+		even = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | 'whole' | null; away?: boolean; wide?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | 'whole' | null; away?: boolean; wide?: boolean; even?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
 <!-- What is mentioned in a screen opens as a small card over it. -->
 <svelte:head><script type="module" src={card}></script></svelte:head>
-<div class={['screen', form, { chosen, wide }]} data-screen={form} data-room data-beside={beside} data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
+<div class={['screen', form, { chosen, wide, even }]} data-screen={form} data-room data-beside={beside} data-away={away ? '' : undefined} data-covered={form === 'menu' ? '' : undefined}>
 	{#if title}<h1 class="raw" lang={titleIn}>{title}</h1>{/if}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller resolves the path -->
 	{#if back}<a class="back" href={back.href} data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4.500 7 12l7.500 7.500 1.900-1.900L10.800 12l5.600-5.600z" /></svg>{back.words}</a>{/if}
@@ -104,6 +106,13 @@
 			grid-column: 3;
 			border-radius: 1.6rem;
 		}
+		.menu.even {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+		.menu.even > :global([data-pane='facts']) {
+			grid-row: 1 / span 2;
+			border-radius: 1.6rem;
+		}
 		/* Nothing is beside it: the tray has the room. The frame says so, because a page comes in parts and the list can be there before the rest. */
 		.menu:not([data-beside]) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
@@ -157,6 +166,13 @@
 			z-index: 2;
 			inset: var(--place-top) auto auto 0.75rem;
 		}
+		.menu.even.chosen {
+			grid-template-rows: 3.25rem minmax(0, 1fr);
+		}
+		.even.chosen > :global([data-pane='facts']) {
+			grid-row: 2;
+			border-radius: 1.6rem 1.6rem 0 0;
+		}
 		.menu.chosen[data-beside='whole'] > :global([data-pane='facts']) {
 			grid-row: 2 / -1;
 			border-radius: 1.6rem 1.6rem 0 0;
@@ -187,25 +203,26 @@
 			min-height: calc(100svh - var(--above));
 		}
 	}
+	/* The class of the shell and the mark of the page are there before the first part of it. `:has` holds only when all of it is read in, and then everything moved. */
 	/* All is in the window at once, so the footer is one line in the corner, as on the front page. */
 	:global {
-		.shell:has(> main [data-screen]) > footer {
+		.shell:is(.room, :has(> main [data-screen])) > footer {
 			width: auto;
 			margin: 0;
 			padding: 0 0.75rem;
 		}
 		@media (min-width: 52.01rem) {
-			:root:has([data-screen]) {
+			:root:is([data-fills], :has([data-screen])) {
 				scrollbar-gutter: auto;
 			}
-			.shell:has(> main [data-screen]) > footer {
+			.shell:is(.room, :has(> main [data-screen])) > footer {
 				position: fixed;
 				z-index: 2;
 				inset: auto auto 0.35rem 1rem;
 				max-width: min(30rem, 100% - 1.5rem);
 				border-radius: 1.4rem;
 			}
-			.shell:has(> main [data-screen]) > footer > details[open] > div {
+			.shell:is(.room, :has(> main [data-screen])) > footer > details[open] > div {
 				max-height: 60vh;
 				overflow-y: auto;
 			}
