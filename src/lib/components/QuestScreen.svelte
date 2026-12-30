@@ -132,7 +132,7 @@
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
 			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
-			{#if groupOf(o)}<div class="line group">{m.target}: <GroupOf slot={groupOf(o)!} small={smallOf(o)} amount={o.required && o.quantity.state !== 'given' ? '' : quantityText(o.quantity, m)} {page} /></div>
+			{#if groupOf(o)}<div class="line group">{m.target}: <GroupOf slot={groupOf(o)!} small={smallOf(o)} amount={o.quantity.state === 'given' ? quantityText(o.quantity, m) : ''} {page} />{#if o.quantity.state !== 'given' && !o.required}<span>{m.quantityUnknown}</span>{/if}</div>
 			{:else if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
 			<ObjectiveValues objective={o} {page} />
 			<SeenAnswers facts={seenOf(entity, ['target_number', 'shown_number'], [o.position])} {page} />
@@ -240,3 +240,12 @@
 <GameScreen form="talk" {title} titleIn={name && !name.ours ? (name.fallback ?? page.locale) : undefined} {back}>
 	<Talk who={giver?.text ?? q.nobody} whoIn={giver && !giver.ours ? (giver.fallback ?? page.locale) : undefined} heading={name && { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) }} {pieces} {face} {links} {doubts} {below} {page} />
 </GameScreen>
+
+<style>
+	.group {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem;
+	}
+</style>

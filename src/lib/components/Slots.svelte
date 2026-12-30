@@ -29,6 +29,7 @@
 	const pictureOf = pictures();
 	const smallOf = (slot: Slot) => Object.fromEntries((thingsOf(slot) ?? []).flatMap((t) => { const p = pictureOf(t); return p && t.state === 'resolved' ? [[t.ref.id, p]] : []; }));
 	const thingsOf = (slot: Slot) => (slot.kind === 'condition' ? slot.matches : slot.kind === 'choice' ? slot.items : null) ?? [];
+	const number = (slot: Slot) => (slot.quantity.state === 'given' ? amount(slot) : '');
 	const amount = ({ quantity }: Slot) =>
 		raw && quantity.state === 'given' ? page.m.systems.raw(quantity.value) : quantityText(quantity, page.m);
 </script>
@@ -38,9 +39,11 @@
 		{#each slots as slot, i (i)}
 			<li>
 				{#if slot.kind === 'target'}
-					<Mention target={slot.target} picture={pictureOf(slot.target)} amount={amount(slot)} {page} />
+					<Mention target={slot.target} picture={pictureOf(slot.target)} amount={number(slot)} {page} />
 					{#if slot.conditional}<small>({page.m.conditional}){#if slot.tags?.length}<Tags tags={slot.tags} inline {page} />{/if}</small>{/if}
-				{:else}<GroupOf {slot} small={smallOf(slot)} amount={amount(slot)} list={marks[i] ? { id: `${prefix}-${marks[i].number}`, first: marks[i].first } : undefined} {page} />{/if}
+				{:else}<GroupOf {slot} small={smallOf(slot)} amount={number(slot)} list={marks[i] ? { id: `${prefix}-${marks[i].number}`, first: marks[i].first } : undefined} {page} />{/if}
+				<!-- Words, which take a line of their own if they must. -->
+				{#if number(slot) === ''}<small>{amount(slot)}</small>{/if}
 				{#if timesBefore(slots, i) > 0}<small>{page.m.entryNumber(timesBefore(slots, i) + 1)}</small>{/if}
 				{@render after?.(i)}
 			</li>
@@ -85,7 +88,9 @@
 	}
 	.row li {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
+		min-width: 0;
 		gap: 0.25rem;
 		margin: 0;
 	}
