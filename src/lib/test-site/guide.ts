@@ -7,6 +7,7 @@ import type { OpeningRecords } from '../server/read-model/openings.ts';
 import { heldIn, RELATIONS, type Held, type OutlineRow, type Relation } from '../server/read-model/outline.ts';
 import type { SongRecord } from '../server/read-model/songs.ts';
 import type { CharacterDetail, Cut, Goods, PageSource, QuestDetail, QuestOutline, ShopOutline, Window } from '../server/read-model/source.ts';
+import { QUEST_GROUPS, questFile } from './names.ts';
 
 /**
  * The pages of the quests, the people and the guide without the records of all items, which are nine tenths of a
@@ -17,9 +18,6 @@ type OtherType = Exclude<WebEntity['type'], 'item' | 'quest'>;
 const OTHERS = Object.keys({
 	guild_role: 0, landmark: 0, tournament: 0, tutorial: 0, announcement: 0, shared_goal: 0, bounty: 0, control: 0, setting: 0, sign: 0, chat_expression: 0, character: 0, recipe: 0, progression: 0, collection: 0
 } satisfies Record<OtherType, 0>) as OtherType[];
-/** So many that one is small. */
-export const QUEST_GROUPS = 16;
-export const questFile = (id: string) => `quests-${Number(id) % QUEST_GROUPS}` as const;
 export type GuideFile = `kind-${OtherType}` | ReturnType<typeof questFile> | 'quests-friends' | `outline-${FilteredList}` | `system-${keyof ItemSystems}` | `held-${Relation}` | 'goods' | 'songs' | 'counts' | 'quest-outline' | 'errands' | 'openings' | 'shops' | 'levels';
 /** These have the answer to a question in short. The file of all records has it too. */
 export const hasOther = (name: string) => /^(items|kind|quests|outline|system|held|said|own)-|^(goods|songs|counts|quest-outline|errands|openings|shops|levels)$/.test(name);

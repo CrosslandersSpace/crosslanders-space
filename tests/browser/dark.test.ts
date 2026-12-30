@@ -191,6 +191,32 @@ describe.runIf(process.env.TEST_BROWSER)('the dark room', () => {
 		await tab.close();
 	});
 
+	it('lets a part go round when the reader wants it, and stand again', { timeout: PATIENCE }, async () => {
+		const sample = await visit();
+		expect(await sample.run(`${part('moves')}.hidden`)).toBe(true);
+		await sample.close();
+		// A plate that stays, and an arm over it.
+		const made = model([{ least: [-0.5, 0, -0.5], most: [0.5, 0.05, 0.5], material: 0, colour: 0 }, { least: [0, 0.1, -0.05], most: [0.45, 0.2, 0.05], material: 1, colour: 0 }], [strip([[120, 120, 120]]), strip([[200, 40, 40]])]);
+		const change: Partial<Shown> = { models: [{ path: '/invented/block', bytes: 1, places: [], skin: null, pattern: [], box: made.box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null }, turning: { axis: [0, 1, 0], at: [0, 0, 0], speed: 0.3, parts: [{ primitive: 1, triangles: [[0, 12]] }] } }] };
+		const tab = await visit({ change, bytes: made.bytes });
+		/** How much of the picture is another one a moment later. */
+		const moved = async () => {
+			const one = await look(tab);
+			await tab.run('new Promise((done) => setTimeout(done, 700))');
+			const other = await look(tab);
+			return one.points.reduce((sum, value, i) => (Math.abs(value - other.points[i]!) > 40 ? sum + 1 : sum), 0);
+		};
+		expect(await tab.run(`[${part('moves')}.checkVisibility(), ${part('moves')}.ariaPressed]`)).toEqual([true, 'false']);
+		expect(await moved()).toBe(0);
+		await click(tab, part('moves'), `${part('moves')}.ariaPressed === 'true'`);
+		expect(await moved()).toBeGreaterThan(1000);
+		await click(tab, part('moves'), `${part('moves')}.ariaPressed === 'false'`);
+		await tab.run('new Promise((done) => setTimeout(done, 700))');
+		expect(await moved()).toBe(0);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
 	it('is there on the card in the scene too, and goes with the card', { timeout: PATIENCE }, async () => {
 		const tab = await browser.tab({ apart: true });
 		await tab.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false });

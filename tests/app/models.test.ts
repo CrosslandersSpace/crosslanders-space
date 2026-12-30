@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { assetPath, indexOf, NO_ASSETS, placeOfFile, problemOfLine, readPlace, type AssetLine } from '../../src/lib/contracts/assets.ts';
 import type { Dye } from '../../src/lib/contracts/details.ts';
 import { dyesFor } from '../../src/lib/models/dyes.ts';
-import { LIFT, NEAR, readLook, START, START_BELOW, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
+import { parted } from '../../src/viewer/turning.ts';
+import { LIFT, NEAR, otherSide, readLook, START, START_BELOW, START_PERSON, turned, writeLook, type Look } from '../../src/lib/models/scene.ts';
 import { dyedShare, dyedSide, type Face } from '../../src/lib/models/side.ts';
 import { filesOf, wear } from '../../src/lib/models/outfit.ts';
 import { sampleAssets } from '../../src/lib/server/assets/sample.ts';
@@ -71,6 +72,20 @@ describe('the line of a file', () => {
 		const { index } = indexOf([lamp as never, flame as never], () => []);
 		expect(index.lamps[FILE]!.lights).toEqual([{ at: [0, 1, 0], colour: [1, 0.9, 0.5], strength: 1, radius: 2.5, exponent: 1 }]);
 		expect(Object.keys(index.flames.candle!)).not.toContain('about');
+	});
+	const turning = { about: line.about, use: 'turn', model: FILE, axis: [0, 0, 1], at: [0, 1, 0], speed: -0.4, parts: [{ primitive: 1, triangles: [[0, 3], [5, 9]] }], size: [1, 1, 1] };
+	it('of turning parts is known, and refused where nothing could turn', () => {
+		expect(problemOfLine(turning)).toBeNull();
+		expect([{ model: 'x' }, { axis: [0, 0, 0] }, { at: [0, 1] }, { speed: 0 }, { speed: '1' }, { parts: [] }, { parts: [{ primitive: 1, triangles: [[3, 3]] }] }, { parts: [{ primitive: -1, triangles: [[0, 1]] }] }].map((change) => problemOfLine({ ...turning, ...change }))).toEqual(['model', 'axis', 'at', 'speed', 'speed', 'parts', 'parts', 'parts']);
+		const { size, about, use, model, ...kept } = turning;
+		expect([size.length, about, use]).toEqual([3, line.about, 'turn']);
+		expect(indexOf([turning as never], () => []).index.turns).toEqual({ [model]: kept });
+	});
+	it('of turning parts cuts the triangles in two, and none gets lost', () => {
+		const index = Array.from({ length: 30 }, (_, i) => i);
+		const { moving, still } = parted(index, [[0, 3], [5, 9]]);
+		expect(moving).toEqual([...index.slice(0, 9), ...index.slice(15, 27)]);
+		expect([...moving, ...still].sort((a, b) => a - b)).toEqual(index);
 	});
 	it('puts the thing itself before its other forms', () => {
 		const { index } = indexOf([{ ...line, variant: 3 }, { ...line, variant: 2 }, line] as AssetLine[], () => []);
@@ -335,6 +350,12 @@ describe('the folder of the makers', () => {
 		expect(await problem(lineOf(text), [[lineOf(text).file, text]])).toEqual(['kind']);
 		expect((await read([{ ...one, use: 'x' }], new Map())).problems).toEqual(['line 1: use']);
 	});
+	it('is refused if the turning parts are those of models of another release', async () => {
+		const one = lineOf(made.bytes);
+		const turn = (model: string) => ({ about: one.about, use: 'turn', model, axis: [0, 1, 0], at: [0, 0, 0], speed: 1, parts: [{ primitive: 0, triangles: [[0, 1]] }] });
+		expect((await read([one, turn(one.file)], new Map([[one.file, made.bytes]]))).problems).toEqual([]);
+		expect((await read([one, turn(FILE)], new Map([[one.file, made.bytes]]))).problems).toEqual([`turning parts for models of another release: 1 of 1, the first ${FILE}`]);
+	});
 	it('is refused if the light was made for models of another release', async () => {
 		const one = lineOf(made.bytes);
 		const light = (model: string) => ({ about: one.about, use: 'light', model, switch: false, fade: null, glow: [{ material: 0, slot: 0, on: 5, off: 5 }] });
@@ -463,5 +484,17 @@ describe('the light of the 3D view', () => {
 		const all = Array.from({ length: 101 }, (_, i) => lit([i / 100, i / 100, i / 100])[0]);
 		for (let i = 1; i < all.length; i++) expect(all[i]! - all[i - 1]!).toSatisfy((d: number) => d > 0 && d < 0.05);
 		expect(all.at(-1)).toBeLessThan(1);
+	});
+});
+
+describe('the mirror', () => {
+	const at = (turn: number, more = {}) => otherSide({ things: [], ...START_PERSON, turn, ...more });
+	it('has the back while one sees the front, and the front while one sees the back', () => {
+		for (const turn of [0, 20, 109, 291, 359]) expect(at(turn).turn, String(turn)).toBe(START_PERSON.turn + 180);
+		for (const turn of [111, 180, 200, 289]) expect(at(turn).turn, String(turn)).toBe(START_PERSON.turn);
+	});
+	it('always has the whole figure, with the same clothes and pose', () => {
+		const person = { pose: 'walk', skin: null };
+		expect(at(20, { near: 5, lift: 80, person })).toEqual({ things: [], ...START_PERSON, turn: 200, person });
 	});
 });

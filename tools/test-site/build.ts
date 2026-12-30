@@ -4,16 +4,21 @@ import { spawnSync } from 'node:child_process';
 import { cp, mkdir, readFile, readdir, rm, writeFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build as bundle } from 'vite';
+import { build as bundle, type Alias } from 'vite';
+import { LOCALES } from '../../src/lib/contracts/locales.ts';
+import type { AssetIndex } from '../../src/lib/contracts/assets.ts';
 import { problemsOf, publishedOf, type Article } from '../../src/lib/contracts/articles.ts';
 import { createMemorySource } from '../../src/lib/server/read-model/memory.ts';
 import { blocksToReview } from '../../src/lib/server/editorial/show.ts';
 import { filesOf, type FileName } from '../../src/lib/test-site/files.ts';
 import { CONTACT } from '../../src/lib/messages-rights.ts';
+import { wordsOf } from '../../src/lib/languages/apart.ts';
+import { isLater, wordsFile } from '../../src/lib/test-site/names.ts';
 import { TEST_WORDS } from '../../src/lib/test-site/words.ts';
 import { importPackage } from '../importer/import.ts';
 import { withoutCovered } from '../assets/fewer.ts';
-import { readAssets } from '../assets/read.ts';
+import { readAssets, type Release } from '../assets/read.ts';
+import { NO_SERVER } from './no-server.ts';
 import { internalWords, leaksIn } from './leaks.ts';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -80,7 +85,7 @@ const page = (kind: 'start' | 'broken' | 'paused', own: Own) => `<!doctype html>
 `;
 
 /** One script in one file. */
-async function script(out: string, entry: string, to: string, more: { define?: Record<string, string>; alias?: Record<string, string> } = {}): Promise<void> {
+async function script(out: string, entry: string, to: string, more: { define?: Record<string, string>; alias?: Alias[] } = {}): Promise<void> {
 	const folder = join(out, 'files', to, '..');
 	await bundle({
 		root: ROOT,
@@ -89,7 +94,7 @@ async function script(out: string, entry: string, to: string, more: { define?: R
 		publicDir: false,
 		logLevel: 'error',
 		define: { 'process.env.NODE_ENV': '"production"', ...more.define },
-		resolve: { alias: more.alias ?? {} },
+		resolve: { alias: more.alias ?? [] },
 		build: {
 			outDir: folder,
 			emptyOutDir: false,
@@ -158,6 +163,17 @@ type Wanted = {
 	built?: boolean;
 	say?: (words: string) => void;
 };
+/** The name of a file is its digest. A part of it is enough to tell some ten thousand apart, and a list of them is a quarter as long. */
+const SHORT = 16;
+export function withShortNames<R extends Pick<Release, 'index' | 'files'>>(release: R): R {
+	const digest = /[0-9a-f]{64}/;
+	const all = new Set(release.files.flatMap(({ to }) => digest.exec(to)?.[0] ?? []));
+	const short = (name: string) => name.slice(0, SHORT);
+	if (new Set([...all].map(short)).size < all.size) throw new Refused('two files would have the same short name');
+	const index = JSON.parse(JSON.stringify(release.index).replace(/"([0-9a-f]{64})"/g, (text, name: string) => (all.has(name) ? `"${short(name)}"` : text))) as AssetIndex;
+	return { ...release, index, files: release.files.map(({ from, to }) => ({ from, to: to.replace(digest, short) })) };
+}
+
 export async function buildSite({ directory, articles: file, assets: made, out = OUT, built = false, say = () => {} }: Wanted) {
 	const { projection, texts, report } = await importPackage(directory);
 	if (!projection || !texts) throw new Refused(`the package is ${report.status}`);
@@ -168,9 +184,13 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const old = (await blocksToReview(articles, createMemorySource(projection), texts)).filter((f) => f.because !== 'new_information');
 	if (mistakes.length + old.length > 0) throw new Refused(`articles to read again: ${[...mistakes, ...old.map((f) => `${f.article}/${f.block} ${f.because}`)].join(', ')}`);
 	const read = articles.map((a) => ({ ...a, words: a.words.map((w) => (w.approval === 'draft' && w.revision === a.revision ? { ...w, approval: 'approved' as const } : w)) }));
-	const assets = made === undefined ? null : withoutCovered(await readAssets(made, projection));
+	const assets = made === undefined ? null : withShortNames(withoutCovered(await readAssets(made, projection)));
 	if (assets && assets.problems.length > 0) throw new Refused(`files of models: ${assets.problems.slice(0, 20).join(', ')}`);
 	const { files, parts } = await filesOf(projection, read.flatMap((a) => publishedOf(a) ?? []), assets?.index);
+	for (const locale of LOCALES) {
+		const name = wordsFile(locale);
+		if (name) files.set(name, wordsOf(locale));
+	}
 	if (assets) say(`${assets.files.length} files of models, dyes, sounds and pictures; ${assets.leftOut} lines about things that are not in the release; ${assets.saved} pictures left out, because a model or a sharper small one stands in their place`);
 
 	const found = await leaksIn(new Map<string, unknown>([...files, ['models', assets?.words ?? []], ['parts', parts]]), await internalWords(directory, projection), join(ROOT, 'src'));
@@ -206,17 +226,21 @@ export async function buildSite({ directory, articles: file, assets: made, out =
 	const app = join(out, 'files/_app');
 	const own = (await readdir(app, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => '/_app/' + relative(app, join(f.parentPath, f.name)).replaceAll('\\', '/'));
 	const isLarge = new Map(await Promise.all(own.sort().map(async (path) => [path, (await stat(join(out, 'files', path))).size > LARGE] as const)));
-	const version = { data, parts: folder, files: own.filter((path) => !isLarge.get(path)), large: own.filter((path) => isLarge.get(path)) };
+	/** What the scripts of the records say, by language: a page brings its own. */
+	const words = Object.fromEntries(own.flatMap((path) => { const [, locale] = /\/words-(.+)-[^/]{8}\.js$/.exec(path) ?? []; return locale ? [[locale, path]] : []; }));
+	if (Object.keys(words).length !== LOCALES.length) throw new Refused(`words of ${Object.keys(words).length} languages`);
+	const version = { data, parts: folder, words, files: own.filter((path) => !isLarge.get(path) && !Object.values(words).includes(path)), large: own.filter((path) => isLarge.get(path)) };
 	const start = join(out, 'files/index.html');
-	await writeFile(start, (await readFile(start, 'utf8')).replace(NOTHING_AHEAD, JSON.stringify({ data, files: version.files })));
+	await writeFile(start, (await readFile(start, 'utf8')).replace(NOTHING_AHEAD, JSON.stringify({ data: Object.fromEntries(Object.entries(data).filter(([name]) => !isLater(name))), files: version.files })));
 	const worker = (id: string) =>
 		script(out, 'src/test-site/worker.ts', 'sw.js', {
 			define: { __VERSION__: JSON.stringify({ id, ...version }) },
-			alias: {
-				'site-server': join(server, 'bundle/index.js'),
-				'cloudflare:workers': join(ROOT, 'src/test-site/workers.ts'),
-				'node:async_hooks': join(ROOT, 'src/test-site/nothing.ts')
-			}
+			alias: [
+				{ find: 'site-server', replacement: join(server, 'bundle/index.js') },
+				{ find: 'cloudflare:workers', replacement: join(ROOT, 'src/test-site/workers.ts') },
+				{ find: 'node:async_hooks', replacement: join(ROOT, 'src/test-site/nothing.ts') },
+				...NO_SERVER
+			]
 		});
 	// The mark of the version is made of everything in it.
 	await worker('-');

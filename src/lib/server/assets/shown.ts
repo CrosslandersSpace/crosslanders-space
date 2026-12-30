@@ -1,4 +1,4 @@
-import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, type PictureLine } from '../../contracts/assets.ts';
+import { assetPath, type AssetIndex, type BodyLine, type DyePlace, FLAMES, type Form, LUNKER, type ModelLine, type ShownPicture } from '../../contracts/assets.ts';
 import type { Locale } from '../../contracts/locales.ts';
 import type { EntityRef } from '../../contracts/web.ts';
 import { dyesFor, SHOW_DYES } from '../../models/dyes.ts';
@@ -130,7 +130,7 @@ export async function readShown(source: PageSource, assets: AssetSource, id: str
 	return {
 		id,
 		name: nameOf(id),
-		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }) })),
+		models: models.map((m) => ({ ...modelOf(m, (place) => fitting.get(place) ?? []), ...(m.skeleton === null && index.lamps[m.file] && { lamp: index.lamps[m.file] }), ...(m.skeleton === null && index.turns[m.file] && { turning: index.turns[m.file] }) })),
 		flames: Object.fromEntries(FLAMES.flatMap((kind) => (kinds.has(kind) && index.flames[kind] ? [[kind, { ...index.flames[kind], shape: assetPath(index.flames[kind].shape), noise: assetPath(index.flames[kind].noise) }]] : []))),
 		dyes: Object.fromEntries(dyes.map((d) => [d.id, { name: nameOf(d.id), ...dyedWith(d) }])),
 		person: personFor(models[0]!, index),
@@ -161,8 +161,8 @@ export function pictureOf(pictures: AssetIndex['pictures'], id: string, width: n
 	return sized(usualOf(pictures[`item|${id}`]), width);
 }
 /** The first of its looks. They stand in order. */
-const usualOf = (lines: PictureLine[] = []) => lines.filter((p) => p.rarity !== LUNKER).filter((p, _, all) => p.variant === all[0]!.variant);
-const sized = (lines: PictureLine[], width: number): Picture | null => {
+const usualOf = (lines: ShownPicture[] = []) => lines.filter((p) => p.rarity !== LUNKER).filter((p, _, all) => p.variant === all[0]!.variant);
+const sized = (lines: ShownPicture[], width: number): Picture | null => {
 	const own = [...lines].sort((a, b) => a.width - b.width);
 	const one = own.find((p) => p.width >= width) ?? own.at(-1);
 	return one ? { path: assetPath(one), width: one.width, height: one.height } : null;

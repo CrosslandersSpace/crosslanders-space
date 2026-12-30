@@ -172,7 +172,10 @@ export type ErrandList = {
 	errands: {
 		ref: EntityRef;
 		questKind: WebQuest['questKind'];
-		objectives: Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named'>[];
+		objectives: (Pick<Objective, 'position' | 'kind' | 'target' | 'targetTags' | 'quantity' | 'things' | 'numbers' | 'named'> & {
+			/** What fits its condition: all, or the first few of many. null: not given. */
+			matches: { total: number; rows: Target[] } | null;
+		})[];
 		rewards: Slot[][];
 	}[];
 };

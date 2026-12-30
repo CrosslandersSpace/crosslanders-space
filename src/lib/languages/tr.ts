@@ -549,6 +549,8 @@ export const tr = {
 		sameNote: 'Çok büyük olanlar dışında her şey aynı uzaklıktan görünür. Asılı olanların yüksekliğini bu site seçti.',
 		dark: 'Karanlık oda',
 		lamp: 'Işık',
+		moves: 'Döndür',
+		movesNote: 'Dönüş hızı ve yönü kısmen varsayımdır.',
 		darkNote: 'Karanlıktaki görünüş yaklaşıktır. Işığın erişimi kısmen çıkarımla bulundu.',
 		dyes: 'Renkler',
 		place: (place) => (place === 'item' ? 'Boya' : place === 'accent' ? 'Vurgu rengi boyası' : `Parça ${place.slice(5)} boyası`),

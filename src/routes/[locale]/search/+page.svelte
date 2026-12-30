@@ -38,7 +38,7 @@
 {#snippet list()}
 	<div class={{ answered: data.answer }}>
 		{#if data.answer}<SearchAnswer answer={data.answer} {page} />{/if}
-		<SearchGroups content={rest} pictures={data.pictures} faces={data.faces} {page} />
+		<SearchGroups content={rest} answered={data.answer !== null} pictures={data.pictures} faces={data.faces} {page} />
 	</div>
 {/snippet}
 <GameScreen form="menu" wide>

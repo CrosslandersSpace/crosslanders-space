@@ -190,9 +190,7 @@ export function conditionWords(slot: Slot, { labelOf, m }: Pick<PageContext, 'la
 }
 /** What a group is, in a word beside a picture of one of it. What it leaves out stands with all of its things. */
 export function groupWords(slot: Exclude<Slot, { kind: 'target' }>, { labelOf, m }: Pick<PageContext, 'labelOf' | 'm'>): string {
-	if (slot.kind === 'choice') return m.places.merchants.oneOf(slot.options);
+	if (slot.kind === 'choice') return slotText(slot, m);
 	const words = (slot.tags ?? []).filter((t) => t.role !== 'no').map(labelOf).flatMap((w) => ('text' in w && !w.nameless ? [spoken(w)] : []));
 	return words.length > 0 ? [...new Set(words)].join(m.places.merchants.and) : m.condition;
 }
-/** The one thing on the site that meets a condition: its picture can stand for it. */
-export const onlyMatch = (slot: Slot): Target | null => (slot.kind === 'condition' && slot.matches?.length === 1 ? slot.matches[0]! : null);

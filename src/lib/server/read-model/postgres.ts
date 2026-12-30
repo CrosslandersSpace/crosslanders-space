@@ -1,3 +1,4 @@
+import { allBrings, type QuestRow } from './quest-brings.ts';
 import { chooseTexts, type DialogueTextRow, type WebDialogue } from '../../contracts/dialogue.ts';
 import { languagesFor, type Locale } from '../../contracts/locales.ts';
 import { EDGE_REFERENCES } from '../../contracts/quest-relations.ts';
@@ -19,7 +20,7 @@ import {
 } from './source.ts';
 import type { Category } from './search.ts';
 import { withoutWithdrawn } from '../../contracts/conceal.ts';
-import { entityKey } from './lists.ts';
+import { entityKey, MATCHES_IN_LIST, MATCHES_OF_MANY } from './lists.ts';
 import type { OpeningRecords } from './openings.ts';
 import type { SongRecord } from './songs.ts';
 import { TILE_CLASSES, type TileRows } from './tiles.ts';
@@ -296,6 +297,18 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			) k
 			where e.release_id = $1 and e.entity_type = 'quest' group by k.kind
 		) g
+	),
+	'rows', (
+		select ${array(
+			`jsonb_build_object('id', e.entity_id, 'giver', e.payload -> 'giver', 'rewards', jsonb_path_query_array(e.payload, '$.rewards[*][*]'),
+				'levels', (
+					select ${array(`jsonb_build_object('target', l.value -> 'target', 'level', l.value -> 'level', 'character', coalesce(p.progression_character, '{"state": "not_given"}'))`, 'l.n')}
+					from jsonb_array_elements(e.payload -> 'progressions') with ordinality l (value, n)
+					left join game.entity p on p.release_id = $1 and p.entity_type = 'progression' and p.entity_id = l.value #>> '{target,ref,id}'
+				))`,
+			'e.position'
+		)}
+		from game.entity e where e.release_id = $1 and e.entity_type = 'quest'
 	)
 )`;
 
@@ -582,7 +595,13 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 				'e.position',
 				`from game.entity e where e.release_id = $1 and e.entity_type = 'item'`
 			),
-		questOutline: async () => (outlines().quests ??= (await ask<QuestOutline>(QUEST_OUTLINE))!),
+		questOutline: async () => {
+			const kept = outlines();
+			if (kept.quests) return kept.quests;
+			// The rows are long and only the short entries made from them are kept.
+			const { rows, ...outline } = (await ask<Omit<QuestOutline, 'brings'> & { rows: QuestRow[] }>(QUEST_OUTLINE))!;
+			return (kept.quests = { ...outline, brings: allBrings(rows) });
+		},
 		records: (type, offset, limit) => recordsOf(type, offset, limit),
 		progressions: () =>
 			list(
@@ -623,6 +642,10 @@ export async function openPostgresSource(connect: Connect, categories: CategoryC
 						select ${array(
 							`jsonb_build_object('position', o.value -> 'position', 'kind', o.value -> 'kind',
 								'target', o.value -> 'target', 'targetTags', o.value -> 'targetTags', 'quantity', o.value -> 'quantity',
+								'matches', case when jsonb_typeof(o.value -> 'targetMatches') = 'array' then jsonb_build_object(
+									'total', jsonb_array_length(o.value -> 'targetMatches'),
+									'rows', case when jsonb_array_length(o.value -> 'targetMatches') <= ${MATCHES_IN_LIST} then o.value -> 'targetMatches'
+										else jsonb_path_query_array(o.value -> 'targetMatches', '$[0 to ${MATCHES_OF_MANY - 1}]') end) end,
 								'things', o.value -> 'things', 'numbers', o.value -> 'numbers')
 								|| case when o.value ? 'named' then jsonb_build_object('named', o.value -> 'named') else '{}' end`,
 							'o.n'

@@ -2,6 +2,7 @@ import { dev, version } from '$app/env';
 import { SPACE_DATABASE } from '$app/env/private';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env, waitUntil } from 'cloudflare:workers';
+import { haveWords } from './lib/languages/apart.ts';
 import { isLocale } from './lib/contracts/locales.ts';
 import { sampleAssets } from './lib/server/assets/sample.ts';
 import { noAssets } from './lib/server/assets/source.ts';
@@ -49,6 +50,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const articles = watched(files ? files.articles : SPACE_DATABASE ? noArticles : sampleArticleSource);
 	// A file is not a page: it is kept for ever, and needs no data.
 	if (event.route.id === '/assets/[folder]/[name]') return resolve(event);
+	if (files) haveWords(lang, await files.words(lang));
 	locals.data = reader;
 	locals.articles = articles;
 	const make = async () => resolve(event, { transformPageChunk: ({ html }) => inTheirLanguage(html.replace('"%lang%"', `"${lang}"${locals.fills ? ' data-fills' : ''}${TEST_SITE ? ' data-marked' : ''}`)) });
