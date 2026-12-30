@@ -192,16 +192,19 @@ export function createMemorySource(projection: WebProjection, { concealed = fals
 		count: async (type) => published.entities.filter((e) => e.type === type).length,
 		questOutline: async () => {
 			const kinds: QuestOutline['kinds'] = {};
+			const byKind: QuestOutline['byKind'] = {};
 			const givers = new Map<string, number>();
 			const goals: QuestOutline['goals'] = {};
 			const characterOf = new Map(progressions.map((p) => [p.id, p.character]));
 			for (const { id, questKind, giver, objectives } of quests) {
 				for (const kind of new Set(objectives.map((o) => o.kind))) (goals[kind] ??= []).push(id);
 				kinds[questKind] = (kinds[questKind] ?? 0) + 1;
+				(byKind[questKind] ??= []).push(id);
 				if (giver.state === 'resolved' && giver.ref.type === 'character') givers.set(giver.ref.id, (givers.get(giver.ref.id) ?? 0) + 1);
 			}
 			return {
 				kinds,
+				byKind,
 				givers: [...givers].map(([id, count]) => ({ id, quests: count })).sort((a, b) => inIdOrder(a.id, b.id)),
 				links: referenceRows().flatMap(({ kind, from, to }) => (isQuestLink(kind) ? [{ kind, from: from.id, to: to.id }] : [])),
 				levels: quests.filter((q) => q.progressions.length > 0).map((q) => q.id),

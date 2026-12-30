@@ -1,6 +1,6 @@
 import type { Locale } from '../../contracts/locales.ts';
 import { edgeOf } from '../../contracts/quest-relations.ts';
-import { OBJECTIVE_KINDS, type EntityRef, type Objective, type Target, type WebQuest } from '../../contracts/web.ts';
+import { OBJECTIVE_KINDS, QUEST_KINDS, type EntityRef, type Objective, type Target, type WebQuest } from '../../contracts/web.ts';
 import { UNLOCK_CHOICES, type QuestConditions, type QuestWay, type ReadQuestConditions, type UnlockChoice } from '../../quest-address.ts';
 import { MAX_RESULTS } from '../../search-address.ts';
 import { entityKey, kindLists } from './lists.ts';
@@ -13,6 +13,8 @@ import type { PageSource } from './source.ts';
 
 const GOALS = [...OBJECTIVE_KINDS, 'unknown', 'not_given'] as const;
 type Quest = { ref: EntityRef };
+/** What tells the story of the world and of its people comes before what only teaches or fills a day. This says nothing about when one plays them. */
+const KINDS_FIRST = ['campaign', 'friendship_arc', 'side_quest'] as const satisfies (typeof QUEST_KINDS)[number][];
 
 export type QuestListContent = {
 	kind: 'quests';
@@ -79,7 +81,7 @@ export async function readQuests(
 	locale: Locale,
 	page: number
 ): Promise<QuestListContent | null> {
-	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes, brings } = await source.questOutline();
+	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes, brings, byKind } = await source.questOutline();
 	const kinds = kindLists(counts);
 	const goals = GOALS.map((goal) => ({ goal, quests: byGoal[goal]?.length ?? 0 })).filter((g) => g.quests > 0);
 	const opening = { recipe: recipes, completion: [...new Set(links.flatMap((l) => (l.kind === 'completion' ? l.to : [])))] };
@@ -112,7 +114,8 @@ export async function readQuests(
 			...(first && { ids: [...rest.reduce((left, ids) => left.intersection(ids), first)] })
 		};
 	};
-	const found = await namesPage(source, filterBy(byText?.ids), locale, page);
+	const placeOf = new Map(KINDS_FIRST.flatMap((kind, i) => (byKind[kind] ?? []).map((id) => [id, i] as const)));
+	const found = await namesPage(source, filterBy(byText?.ids), locale, page, byText ? null : (id) => placeOf.get(id) ?? KINDS_FIRST.length);
 	if (!found) return null;
 	const other = byText?.other?.length ? (await source.names(filterBy(byText.other), locale, 0, 0)).total : 0;
 	const facts = new Map((await source.resultFacts(found.refs)).map((f) => [entityKey(f.ref), f.quest!]));

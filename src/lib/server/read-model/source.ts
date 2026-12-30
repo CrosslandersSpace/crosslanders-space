@@ -90,6 +90,8 @@ export type ResultFacts = {
 /** What the lists and the map of the quests need of all of them. */
 export type QuestOutline = {
 	kinds: Partial<Record<WebQuest['questKind'], number>>;
+	/** The quests of each kind, for the order of their list. */
+	byKind: Partial<Record<WebQuest['questKind'], string[]>>;
 	/** Of the people that have an ID, in the order of these. */
 	givers: { id: string; quests: number }[];
 	/** Which quest names which other one, from the stored references. */
