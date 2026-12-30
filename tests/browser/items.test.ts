@@ -191,6 +191,22 @@ describe.runIf(process.env.TEST_BROWSER)('the screen of the items', () => {
 		expect(asked(tab, /\/(items|card)\/\d/)).toEqual([]);
 		await tab.close();
 	});
+	it.each([WIDE, PHONE])('a name on a tile has up to four lines if it needs them, and no more room if it does not, on %s', { timeout: PATIENCE }, async (...size) => {
+		const tab = await visit('/en/items', size as unknown as typeof WIDE);
+		/** How much of it is hidden, and how high the name is. */
+		const named = (...lines: string[]) => tab.run<[number, number]>(`((a) => { a.innerHTML = ${JSON.stringify(lines.join('<br>'))}; return [a.scrollHeight - a.clientHeight, a.clientHeight]; })(document.querySelector('[data-look=tiles] > li > a'))`);
+		const [none, one] = await named('Tree');
+		expect(none).toBe(0);
+		expect(await named('Old', 'tree')).toEqual([0, one]);
+		const [hidden, three] = await named('Very', 'old', 'tree');
+		expect(hidden).toBe(0);
+		expect(three).toBeGreaterThan(one);
+		const [end, four] = await named('Very', 'very', 'old', 'tree');
+		expect(end).toBe(0);
+		expect(four).toBeGreaterThan(three);
+		expect((await named('Very', 'very', 'very', 'old', 'tree'))[1]).toBe(four);
+		await tab.close();
+	});
 	it.each([WIDE, PHONE])('the pictures of the list are as large as one chose, also in a new page, on %s', { timeout: PATIENCE }, async (...size) => {
 		const tab = await visit('/en/items', size as unknown as typeof WIDE);
 		const FIELD = '[data-tile-size]';
