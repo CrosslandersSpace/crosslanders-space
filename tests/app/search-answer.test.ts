@@ -3,6 +3,7 @@ import { NO_ASSETS } from '../../src/lib/contracts/assets.ts';
 import { noAssets, type AssetSource } from '../../src/lib/server/assets/source.ts';
 import { changed, openPage } from '../fixtures/pages.ts';
 import { picturedFirst } from '../../src/lib/result-groups.ts';
+import { MESSAGES } from '../../src/lib/messages.ts';
 import { elements, textOf } from '../fixtures/html.ts';
 
 const answerIn = async (q: string, ...more: Parameters<typeof openPage> extends [string, ...infer R] ? R : never) => {
@@ -47,7 +48,7 @@ it('gives none of a thing of which nothing can be said yet: neither a picture no
 	expect((await answerIn('Sample Lantern', standIn)).of).toBeUndefined();
 });
 
-it('of two people with one name it is the only one with a portrait, and the other stays among the results', async () => {
+it('of two people with one name it is the only one with a portrait, and the other is in one fold below it, not among the results as somebody else', async () => {
 	const twins = changed((copy) => {
 		const person = copy.entities.find((e) => e.type === 'character' && e.id === '3')!;
 		copy.entities.push({ ...person, id: '903' } as typeof person);
@@ -60,7 +61,12 @@ it('of two people with one name it is the only one with a portrait, and the othe
 	expect(elements(answer!, 'a').some((a) => a.attributes.href?.startsWith('/en/guide/people/903'))).toBe(true);
 	const { body } = await openPage('/en/search?q=Sample+Neighbour', twins, undefined, assets('903'));
 	const others = elements(body, 'ul').filter((u) => u.attributes['aria-labelledby'] === 'found-character').flatMap((u) => elements(u, 'a')).map((a) => a.attributes.href!);
-	expect(others.some((h) => h.startsWith('/en/guide/people/3'))).toBe(true);
+	expect(others.some((h) => h.startsWith('/en/guide/people/3'))).toBe(false);
+	const [fold] = elements(answer!, 'details');
+	expect(textOf(elements(fold!, 'summary')[0]!)).toBe(MESSAGES.en.lore.sameName(1));
+	expect(elements(fold!, 'a').some((a) => a.attributes.href?.startsWith('/en/guide/people/3'))).toBe(true);
+	// Without a namesake there is none.
+	expect(elements((await answerIn('Sample Neighbour')).answer!, 'details')).toEqual([]);
 	expect(others.some((h) => h.startsWith('/en/guide/people/903'))).toBe(false);
 	for (const both of [assets('3', '903'), assets()]) expect((await answerIn('Sample Neighbour', twins, undefined, both)).of).toBeUndefined();
 });

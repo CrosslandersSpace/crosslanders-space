@@ -29,7 +29,7 @@
 	/** With what this site says itself. */
 	const total = $derived(content.total + (data.site?.answers.length ?? 0));
 	/** What stands above the others is not said twice. */
-	const rest = $derived({ ...content, results: content.results.filter(({ ref }) => ref.type !== data.answer?.of || ref.id !== data.answer.id) });
+	const rest = $derived({ ...content, results: content.results.filter(({ ref }) => ref.type !== data.answer?.of || (ref.id !== data.answer.id && !(data.answer.of === 'character' && data.answer.others.some((o) => o.id === ref.id)))) });
 	/** The title is read out after every step, so it says what was found. */
 	const part = $derived(
 		(conditions.text && `: ${conditions.text}`) +
