@@ -23,13 +23,23 @@ export function byPart(ids: string[], sorts: Sorts): string[] {
  * ITEM_KINDS, and within a kind as the search has them. What has no kind is last of each. The store does not know
  * the pictures: it is asked for the order of all, and then for what tells two of the same name apart on this leaf.
  * `parted`: a list of one kind, of a set or of a dye. Then what is of one part stands together, the largest part first.
+ * The order of all is asked for once, however many leaves are read. `ids`: that order alone.
  */
-export const picturedFirst = (source: PageSource, query: Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'order'>, locale: Locale, pictures: AssetIndex['pictures'], parted = false) => async (offset: number, limit: number): Promise<Found> => {
-	const all = await source.search.find({ ...query, locale, order: 'kind', offset: 0, limit: MAX_RESULTS, bare: true });
-	const { yes = [], no = [] } = Object.groupBy(all.hits.map((hit) => hit.ref.id), (id) => (pictures[`item|${id}`]?.length ? 'yes' : 'no'));
-	const ids = [...yes, ...no];
-	const leaf = (parted ? byPart(ids, tilesFrom(await source.tiles()).sorts) : ids).slice(offset, offset + limit);
-	const { hits } = await source.search.find({ ...query, locale, only: leaf, offset: 0, limit: leaf.length });
-	const place = new Map(leaf.map((id, i) => [id, i]));
-	return { total: all.total, hits: hits.sort((a, b) => place.get(a.ref.id)! - place.get(b.ref.id)!) };
+export const picturedFirst = (source: PageSource, query: Omit<NameQuery, 'locale' | 'offset' | 'limit' | 'order'>, locale: Locale, pictures: AssetIndex['pictures'], parted = false) => {
+	const order = async () => {
+		const { total, hits } = await source.search.find({ ...query, locale, order: 'kind', offset: 0, limit: MAX_RESULTS, bare: true });
+		const { yes = [], no = [] } = Object.groupBy(hits.map((hit) => hit.ref.id), (id) => (pictures[`item|${id}`]?.length ? 'yes' : 'no'));
+		const ids = [...yes, ...no];
+		return { total, ids: parted ? byPart(ids, tilesFrom(await source.tiles()).sorts) : ids };
+	};
+	let made: ReturnType<typeof order> | undefined;
+	const all = () => (made ??= order());
+	const leafOf = async (offset: number, limit: number): Promise<Found> => {
+		const { total, ids } = await all();
+		const leaf = ids.slice(offset, offset + limit);
+		const { hits } = await source.search.find({ ...query, locale, only: leaf, offset: 0, limit: leaf.length });
+		const place = new Map(leaf.map((id, i) => [id, i]));
+		return { total, hits: hits.sort((a, b) => place.get(a.ref.id)! - place.get(b.ref.id)!) };
+	};
+	return Object.assign(leafOf, { ids: async () => (await all()).ids });
 };
