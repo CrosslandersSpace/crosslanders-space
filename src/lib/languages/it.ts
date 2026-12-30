@@ -1,4 +1,4 @@
-import { reasonsOf } from '../messages-why.ts';
+import type { Why } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -79,11 +79,11 @@ export const it = {
 			cost_condition: 'qualcosa che soddisfa una condizione sul prezzo',
 			recipient: 'chi riceve, secondo l’elenco'
 		},
-		salesNote: 'Ciò che i file di gioco indicano per la vendita di un oggetto. Il prezzo d’acquisto è un altro numero e si trova presso chi vende.',
+		salesNote: 'Quanto rende un oggetto alla vendita. Il prezzo d’acquisto si trova dai mercanti.',
 		salesOptions: 'Più opzioni sono modi diversi di vendere. Valute diverse non vengono sommate.',
 		soldFor: 'Oggetti che danno questo se venduti',
 		goods: {
-			note: 'Ciò che i negozi dei file di gioco vendono o accettano, e ciò che dà qualcosa se venduto. Non è confermato se ora sia possibile.',
+			note: 'Ciò che i mercanti offrono o accettano e ciò che rende alla vendita. Non è confermato che ora sia possibile.',
 			choose: 'Comprare, vendere o scambiare',
 			every: 'Tutto',
 			deals: { buy: 'Acquista', sell: 'Vendi', exchange: 'Scambio', exchange_condition: 'Scambio con condizione' },
@@ -98,7 +98,7 @@ export const it = {
 			first: (n, all) => `${n} offerte su ${all}. La pagina dell’oggetto le ha tutte.`
 		},
 		currency: {
-			note: 'Ciò che i negozi dei file di gioco accettano come pagamento, dal più comune al meno comune. Ogni voce porta a come ottenerla, a cosa serve e a chi la accetta.',
+			note: 'Ciò che i mercanti accettano come pagamento, prima il più comune.',
 			takenBy: (n) => `Chi la accetta: ${n}`,
 			some: (n) => `Fino a ${n} per tipo. La pagina dell’oggetto ha tutto, prezzi compresi. Non è confermato se ora sia possibile.`,
 			all: (kind, n) => `${kind}: tutte le ${n} voci`,
@@ -120,7 +120,7 @@ export const it = {
 			goal: 'Tipo di obiettivo',
 			input: 'Testi per questi comandi',
 			event_part: 'Di che cosa parlano i testi',
-			emote_kind: 'Che cosa dicono i file di gioco'
+			emote_kind: 'Indicato nel gioco'
 		},
 		roles: { gifts: 'Gusti sui doni', levels: 'Livelli di amicizia', quests: 'Dà missioni', shop: 'Ha un negozio' },
 		back: (title) => `Torna all’elenco: ${title}`,
@@ -146,9 +146,9 @@ export const it = {
 			other: 'Altro'
 		},
 		bag: { search: 'Cerca per nome', all: 'Tutto', close: 'Chiudi' },
-		testWays: (n) => `I file di gioco hanno altri ${n} modi per ottenerlo, in tabelle il cui nome fa pensare a prove di chi sviluppa. Qui non ci sono, e non è confermato che siano nel gioco.`,
+		testWays: (n) => `Altri modi che sembrano prove di chi sviluppa il gioco: ${n}. Qui non ci sono, e non è confermato che siano nel gioco.`,
 		limitTitle: 'Limite',
-		limit: (n) => (n.state === 'given' ? `I file di gioco indicano un limite di ${n.value} per questo oggetto.` : 'Il limite di questo oggetto non è confermato.'),
+		limit: (n) => (n.state === 'given' ? `Limite di questo oggetto: ${n.value}` : 'Il limite di questo oggetto non è confermato.'),
 		limitOpen: 'Non è confermato se sia la grandezza di una pila o il massimo che puoi avere.',
 		limitSeen: ({ meaning, value }, sure, days) => `${sure ? checked : 'Visto nel gioco'}: ${meaning === 'holding_limit' ? `puoi averne al massimo ${value}` : `una pila ne contiene al massimo ${value}`} (segnalato il ${days})`,
 		limitRead: {
@@ -156,21 +156,21 @@ export const it = {
 			one_stack: (n) => `Una pila ne contiene al massimo ${n} (${program}).`
 		},
 		limitDiffers: {
-			observed_value_differs: `${conflict}: il numero dei file di gioco e quello visto nel gioco sono diversi. Non è confermato quale sia giusto.`,
+			observed_value_differs: `${conflict}: il numero indicato e quello visto nel gioco non coincidono. Non è confermato quale valga.`,
 			observed_meaning_differs: `${conflict}: ciò che si è visto nel gioco non concorda sul significato del numero. Non è confermato se sia la grandezza di una pila o il massimo che puoi avere.`,
 			client: `${conflict}: ciò che si è visto nel gioco e ciò che è stato ${program} non concordano sul significato del numero. Non è confermato se sia la grandezza di una pila o il massimo che puoi avere.`
 		},
-		limitPartly: 'I file di gioco hanno più impostazioni per questo oggetto, e questo vale solo per una parte. Il resto non è confermato.',
+		limitPartly: 'Vale solo in alcuni casi. Per gli altri non è confermato.',
 		gets: (amount) => `dà ${amount}`,
 		holder: { quest_step: 'Missione', tournament: 'Torneo', shared_goal: 'Obiettivo della comunità', bounty: 'Taglia', beacon_offering: 'Offerta al faro', bundle: 'Pacchetto' },
 		holderOpen: 'Tutti lo hanno nel loro elenco di ricompense. Non è confermato se lo diano sempre.',
 		forRecipe: 'schema',
 		forRecipeOpen: 'Un prezzo con «schema» è quello dello schema per fabbricarlo, non dell’oggetto.',
-		anyShop: 'Un prezzo senza negozio è quello che i file di gioco indicano per ogni negozio che non ne ha uno proprio. Non è confermato se qualcuno lo venda, né chi.',
+		anyShop: 'Un prezzo senza mercante è quello comune a tutti i negozi. Non è confermato se un negozio lo venda né quale.',
 		shopOpen: 'Negozio non confermato',
-		standIn: 'I file di gioco hanno anche questo prezzo per ogni negozio che non ne ha uno proprio. Non è confermato che qualcuno lo venda così, quindi non conta come modo per ottenerlo.',
+		standIn: 'C’è anche un prezzo comune a tutti i negozi. Non è confermato che un negozio lo venda, quindi non conta come modo per ottenerlo.',
 		shopNotFound: 'Per un prezzo senza negozio non ne è stato trovato nessuno.',
-		countedInClient: (n) => `Se nei file manca la quantità ricevuta, il gioco conta ${n}. Non è confermato che se ne ricevano tanti.`,
+		countedInClient: (n) => `Dove non è indicato un numero, il gioco conta ${n}. Non è confermato che se ne ricevano altrettanti.`,
 		needs: { quest: (amount) => `servono ${amount}`, craft: (amount) => `usa ${amount}`, buy: (amount) => `costa ${amount}` },
 		allByCondition: 'Tutto ciò che è elencato qui risulta soddisfare una condizione.',
 		forPieces: (amount) => `per ${amount}`,
@@ -301,22 +301,22 @@ export const it = {
 			song_for: 'Per suonare questa canzone o unirsi'
 		},
 		entries: {
-			acquire_recycle: (n) => `Voci dei file di gioco che lo danno: ${n}`,
-			acquire_collect: (n) => `Voci dei file di gioco che lo danno: ${n}`,
-			dyes: (n) => `Voci dei file di gioco che lo accettano: ${n}`,
-			other: (n) => `Voci dei file di gioco: ${n}`
+			acquire_recycle: (n) => `Voci che lo danno: ${n}`,
+			acquire_collect: (n) => `Voci che lo danno: ${n}`,
+			dyes: (n) => `Voci che lo accettano: ${n}`,
+			other: (n) => `Voci: ${n}`
 		},
-		nameless: (conditions, entries) => `Voci dei file di gioco per ${count(conditions, 'condizione', 'condizioni')} qui senza nome: ${entries}`,
+		nameless: (conditions, entries) => `Voci per ${conditions} condizioni che qui non hanno un nome: ${entries}`,
 		entriesNote: 'Compreso ciò che qui non è pubblicato. Non ne esiste un elenco.',
 		colours: { item: 'per l’oggetto', accent: 'per il colore d’accento', part: 'per una parte' },
 		listNote: `Così lo mostra l’elenco del gioco (${program}).`,
 		list: { gestures: 'Gesti', gestures_with_a_friend: 'Gesti in coppia', moods: 'Umori', badges: 'Distintivi del profilo' },
 		oneKind: (n) => `Un solo tipo di oggetto che soddisfa la condizione. Su questo sito ${count(n, 'oggetto la soddisfa', 'oggetti la soddisfano')}.`,
-		oneKindNote: 'I file di gioco non dicono quale tipo sia.',
+		oneKindNote: 'Non è indicato di che tipo sia.',
 		oneOf: 'uno fra',
 		ownColourNote: `Qui l’oggetto e la sua tintura sono una sola voce. Il gioco offre il colore per tingere solo a chi ha l’oggetto (${program}). Nessuno l’ha verificato giocando.`,
 		songNote: 'Non è confermato che cosa si riceva suonando o unendosi.',
-		severalSettings: 'I file di gioco hanno più impostazioni per questo oggetto. Non ogni riga vale per ciascuna.',
+		severalSettings: 'Non tutte le righe valgono in ogni caso.',
 		field: 'Riciclare, consegnare, che cosa tinge e per che cosa serve averlo',
 		stations: 'Probabilmente si fabbrica qui',
 		stationsField: 'Dove probabilmente si fabbrica'
@@ -325,7 +325,7 @@ export const it = {
 		accepts: 'Tinture accettate',
 		accent: 'Tinture per il colore d’accento',
 		part: (n) => `Parte ${n}`,
-		partNote: 'Le parti sono numerate come nei file di gioco. Non è confermato quale sia quale.',
+		partNote: 'Non è confermato quale parte indichi un numero.',
 		severalConditions: 'Non è confermato come si combinino più condizioni.',
 		first: 'Colori iniziali',
 		dyeTags: 'Serve da tintura. Tag cercati dalle condizioni sulle tinture',
@@ -336,16 +336,16 @@ export const it = {
 		giftXpBase: 'normale',
 		giftXpFavorite: 'dono preferito',
 		giftXpPercent: { like: 'percentuale se piace', dislike: 'percentuale se non piace' },
-		giftXpNote: 'Numeri dei file di gioco. Non è confermato come si combinino, perciò questo sito non calcola nulla.',
+		giftXpNote: 'Non è confermato come si combinino questi numeri.',
 		stateTexts: 'Testi sullo stato',
-		stateTextsNote: 'Solo i testi dei file di gioco. Non dicono lo stato attuale.',
+		stateTextsNote: 'Sono solo testi. Nessuno dice come stanno le cose ora.',
 		stateList: (numbers) => `Elenco ${numbers}`,
 		stateLevels: (from, to) => (from === to ? `Livello ${from}` : `Livelli ${from}–${to}`),
 		recipes: 'Schemi in ricompensa',
 		recipeUnknown: `schema ${unknown}`,
 		refresh: 'Rinnovo',
 		refreshOpen: `orario ${unknown}`,
-		namedAs: 'Parole dei file di gioco',
+		namedAs: 'Indicato come',
 		period: { one_time: '«una volta»', daily: '«giornaliero»', weekly: '«settimanale»', unknown },
 		calledInText: 'Nominato nei testi',
 		calledNote: 'I testi danno il nome. Le loro impostazioni non dicono chi o che cosa sia.',
@@ -354,11 +354,11 @@ export const it = {
 	openings: {
 		title: 'Che cosa sblocca che cosa',
 		find: 'Trova che cosa lo sblocca',
-		note: 'Letto nei file di gioco. Manca ciò che si decide online giocando. In ordine di nome, non del gioco.',
+		note: 'Manca ciò che si decide solo online. In ordine di nome.',
 		features: 'Funzioni e offerte',
 		items: 'Oggetti sbloccati da un livello o da una missione',
 		gated: 'Ciò che chiede un livello, e persone',
-		open: 'Bloccato, ma i file di gioco non dicono da che cosa',
+		open: 'Qualcosa è chiuso e non è indicato che cosa lo apra',
 		unnamed: (n) => `Senza nome nel gioco (qui n. ${n})`,
 		unnamedOne: 'Senza nome nel gioco',
 		allUnnamed: (n) => `altri ${n} senza nome nel gioco`,
@@ -373,7 +373,7 @@ export const it = {
 			quests: (n) => count(n, 'missione', 'missioni'),
 			default: (n) => `${n} di tipo non indicato`
 		},
-		partNote: 'I numeri sono del riepilogo del gioco. Che cosa siano è scritto solo se lo dicono i file di gioco.',
+		partNote: 'I numeri vengono dal riepilogo del gioco. Quali siano è scritto solo dove è indicato.',
 		made: 'Si fabbrica qui',
 		use: {
 			send_direct_messages: 'Scrivere a un’altra persona',
@@ -383,7 +383,7 @@ export const it = {
 			teleport_to_player: 'Raggiungere subito un’altra persona',
 			see_presence: 'Vedere se un’altra persona c’è'
 		},
-		useNote: 'Lo chiede il gioco. I file non dicono se online serva altro.',
+		useNote: 'Il gioco chiede questo. Non è confermato se online chieda altro.',
 		step: 'Passo indicato',
 		reward: 'Secondo il senso della ricompensa',
 		what: { use: 'Usarlo', give_gifts: 'Fare doni', menu_option: 'Una voce del menu', relationship: 'La relazione con questa persona' },
@@ -397,7 +397,7 @@ export const it = {
 		back: 'Indietro',
 		plaza: 'Alla piazza',
 		choices: 'Che cosa vuoi chiedere?',
-		own: 'Questo sito ha scritto ciò che dicono gli abitanti, in base ai testi e ai dati del gioco. Solo le righe segnate sono del gioco.',
+		own: 'Questo sito ha scritto ciò che dicono gli abitanti, in base a ciò che dice il gioco. Solo le righe segnate sono del gioco.',
 		quote: 'Testo del gioco',
 		maybe: 'Forse',
 		world: {
@@ -462,9 +462,9 @@ export const it = {
 		invented: 'Questa canzone è inventata, come gli altri dati di esempio.',
 		pace: (beats, changes) => `Tempo: ${beats} battiti al minuto${changes ? ', cambia lungo il brano' : ''}`,
 		partsOf: 'Parti',
-		sellerUnknown: 'I dati di gioco non dicono chi la vende.',
-		noPrice: 'I dati di gioco non hanno un prezzo per questa canzone.',
-		noWay: 'I dati di gioco non dicono come ottenere questa canzone.',
+		sellerUnknown: 'Non è indicato chi la vende.',
+		noPrice: 'Il prezzo non è indicato.',
+		noWay: 'Non è indicato come ottenerla.',
 		season: 'Non è confermato se ci sia solo in certi periodi.',
 		prefers: 'Parte suonata da questo strumento',
 		prefersNote: 'Suona la prima di queste che la canzone ha.',
@@ -482,9 +482,9 @@ export const it = {
 		notSold: 'In altro modo',
 		priceUnknown: 'Prezzo non confermato',
 		listOff: 'Per ascoltare qui serve JavaScript. Il resto funziona senza.',
-		sellerMissing: 'Se su una scheda manca chi vende, i dati di gioco non lo dicono.',
-		listNote: 'Tutto viene dai file di gioco e non è stato visto giocando. In ordine di nome, non del gioco.',
-		noneHere: 'In questi dati non ci sono canzoni.',
+		sellerMissing: 'Se una scheda non nomina un venditore, non è indicato chi vende la canzone.',
+		listNote: 'Non verificato nel gioco. In ordine di nome.',
+		noneHere: 'Qui non ci sono canzoni.',
 		wayUnknown: `Come ottenerla: ${notStated}`,
 		priceThere: 'Prezzo: sulla scheda'
 	},
@@ -508,7 +508,7 @@ export const it = {
 		natureOf: { person: 'Persona', spirit: 'Spirito', both_stated: 'persona e spirito, ognuno in un testo del gioco', person_by_tag: 'spirito secondo un testo del gioco, persona secondo un tag che il gioco non spiega', spirit_by_tag: 'persona secondo un testo del gioco, spirito secondo un tag che il gioco non spiega' },
 		byText: 'Lo dice un testo del gioco.',
 		relations: 'Chi altro compare nelle sue missioni',
-		relationsNote: 'Sono solo legami dei file di gioco. Non dicono che cosa siano l’uno per l’altro né in che momento della storia.',
+		relationsNote: 'Non è indicato come i personaggi si conoscano né in quale momento di una storia accada.',
 		relation: {
 			speaks: 'Parla in una missione data da questa persona',
 			aim: 'È nell’obiettivo di una missione data da questa persona',
@@ -547,7 +547,7 @@ export const it = {
 		cells: (width, depth, height) => `Larghezza ${width} × profondità ${depth} × altezza ${height} ${width === 1 && depth === 1 && height === 1 ? 'casella' : 'caselle'}`,
 		likely: (what) => `forse: ${what}`,
 		cellNote: 'Una casella è mezzo metro. Le caselle sono lo spazio occupato, non la grandezza del modello.',
-		severalCells: 'I file di gioco hanno più grandezze: per questo non sono mostrate.',
+		severalCells: 'Ha più dimensioni, quindi non ne è disegnata nessuna.',
 		noGrid: 'Non è confermato dove stiano le caselle: per questo non sono mostrate.',
 		sameNote: 'Tutto si vede dalla stessa distanza, salvo ciò che è troppo grande. L’altezza di ciò che è appeso l’ha scelta questo sito.',
 		dark: 'Stanza buia',
@@ -559,7 +559,7 @@ export const it = {
 		place: (place) => (place === 'item' ? 'Tintura' : place === 'accent' ? 'Tintura del colore d’accento' : `Tintura della parte ${place.slice(5)}`),
 		original: 'Come all’inizio',
 		person: 'Personaggio',
-		personNote: 'Gli altri vestiti sono quelli di un personaggio nuovo, per quanto dicono i file di gioco.',
+		personNote: 'Gli altri vestiti sono quelli di un personaggio nuovo.',
 		pose: 'Posa',
 		poseNumber: 'Posa 0',
 		stand: 'in piedi',
@@ -571,8 +571,8 @@ export const it = {
 		skin: 'Colore della pelle',
 		tone: 'Tono 0',
 		accent: 'Molte di queste tinture hanno nel gioco un secondo colore. Non è mostrato.',
-		dyeNote: 'Queste tinture soddisfano le condizioni dei file di gioco. Non è stato provato giocando.',
-		note: 'Fatto da questo sito con i file di gioco. Superficie, luce e movimento nel gioco possono essere diversi.',
+		dyeNote: 'Queste tinture soddisfano la condizione. Non sono state provate nel gioco.',
+		note: 'Superfici, luce e movimenti possono apparire diversi nel gioco.',
 		invented: 'Questo modello è inventato, come gli altri dati di esempio.',
 		gaps: (what) => `Nel gioco è diverso: ${what.join(', ')}`,
 		form: 'Forma',
@@ -610,7 +610,7 @@ export const it = {
 		method: 'Come ottenerlo',
 		side: 'Dove collocarlo',
 		dye: 'Tingere',
-		dyeStated: 'I file di gioco indicano dove tingerlo',
+		dyeStated: 'Indicato come tingibile',
 		order: 'Ordina',
 		size: 'Dimensione delle immagini',
 		sizes: { small: 'Piccola', usual: 'Media', large: 'Grande' },
@@ -664,7 +664,7 @@ export const it = {
 	sell: 'Se lo vendi',
 	costs: 'Prezzo',
 	entryNumber: (n) => `(voce ${n})`,
-	listedTwice: 'Una ricompensa che qui compare due volte è due volte anche nei file di gioco. Non è confermato se si riceva due volte.',
+	listedTwice: 'Se una ricompensa compare due volte, non è confermato che si riceva due volte.',
 	sameEntries: (n) => `(${n} voci, qui uguali)`,
 	sameTags: (n) => `(${n} tag)`,
 	namelessConditions: (n, more) => `${more ? 'e ' : ''}${count(n, 'condizione', 'condizioni')} con nome non confermato`,
@@ -684,7 +684,7 @@ export const it = {
 	giftHint: 'Indizio sui doni',
 	giftHintNote: 'Parole del gioco. Non è confermato quali oggetti intendano.',
 	giftAccept: 'Condizioni per accettare un dono',
-	giftAcceptNote: 'Impostazione dei file di gioco. Non è confermato quanto spesso si accetti un dono né che cosa dia.',
+	giftAcceptNote: 'Non è confermato quanto spesso si accetti un dono né che cosa dia.',
 	collections: 'Collezioni del gioco',
 	collection: { group: 'Gruppo', category: 'Categoria', grant: 'Non è confermato quando si danno le ricompense.' },
 	contents: 'Contenuto',
@@ -766,7 +766,7 @@ export const it = {
 	buildingConditions: 'Se segue una condizione, per quell’edificio va bene tutto ciò che la soddisfa. Questo oggetto risulta soddisfarla.',
 	ownShops: 'Le sue offerte',
 	errandGroup: 'Elenco di commissioni',
-	errandNote: 'Commissioni dei file di gioco, raggruppate secondo i loro elenchi. Non è confermato quando gli elenchi cambino né quali siano possibili ora.',
+	errandNote: 'Non è confermato quando gli elenchi cambino né quali commissioni siano possibili ora.',
 	repeat: 'Ripetibile',
 	acceptNotRead: 'Questa missione ha condizioni non interpretate. Potrebbero non riguardare l’accettarla.',
 	role: { all: 'tutte', any: 'una di queste', no: 'non deve valere' },
@@ -793,7 +793,7 @@ export const it = {
 	oneOf: 'uno fra',
 	photoSubject: (n) => `Soggetto della foto ${n}`,
 	unitUnknown: 'unità non confermata',
-	countsTo: (n, files) => `L’elenco delle missioni conta fino a ${n} (${program}).${files ? ' Il numero è nei file di gioco.' : ' I file di gioco non hanno un numero.'}`,
+	countsTo: (n, files) => `L’elenco delle missioni conta fino a ${n}${files ? '' : ` (${program})`}.`,
 	objectiveOpen: 'Ci sono solo le condizioni confermate. Possono essercene altre.',
 	objectiveNothingMark: 'nient’altro di confermato',
 	objectiveNothing: `Nessun’altra condizione è confermata. ${notNone}`,
@@ -826,7 +826,7 @@ export const it = {
 	},
 	target: 'Bersaglio',
 	recipeOf: (name) => `Schema: ${name}`,
-	recipeWays: (n) => `I file di gioco hanno ${n} elenchi di materiali. Non è confermato se ne basti uno.`,
+	recipeWays: (n) => `Ci sono ${n} elenchi di materiali. Non è confermato se ne basti uno.`,
 	output: 'Risultato',
 	station: 'Si fabbrica qui',
 	byCurrency: 'Negozi per valuta',
@@ -834,7 +834,7 @@ export const it = {
 	currency: 'Valuta',
 	currencies: 'Valute',
 	currencyNote: 'Negozi che accettano questa valuta, con tutte le loro offerte. Alcune costano altro.',
-	stockNote: 'Offerte note dai file di gioco. Non è confermato se ora siano in vendita.',
+	stockNote: 'Non è confermato se queste offerte siano ora in vendita.',
 	progression: 'Livelli',
 	progressionKinds: { character: 'Personaggio', festival: 'Festa', guild: 'Gilda', house: 'Casa', unknown, not_given: unknown },
 	progressionCharacter: 'Personaggio',
@@ -910,7 +910,6 @@ export const it = {
 		progressPoints: (n) => `Punti per i livelli di chi la riceve: ${n}`,
 		raw: (n) => `(indicato: ${n})`,
 		levelPoints: 'Punti',
-		reason: reasonsOf({ inferred: 'È una deduzione.', open: 'Non confermato.', partly: 'Una parte non è confermata.', textOnly: 'Lo dice solo un testo del gioco.', material: 'È un materiale per pavimenti, pareti, soffitti o tetti.', place: 'Dove si può collocare non è indicato.', notPlaced: 'Probabilmente non si può collocare.', differ: 'Due indicazioni non coincidono.', materials: 'Nessun materiale è indicato.', way: 'Non è stato trovato alcun modo per ottenerlo.', rewardOf: 'È una ricompensa, ma non è stato trovato di che cosa.', recipient: 'Non è indicato chi la riceve.', noBeacon: 'Non è un’offerta per un faro.', amount: 'Quanto si riceve davvero non è confermato.', seasons: 'Ha più stagioni.', rarities: 'Ha più rarità.', combined: 'Come si combinano le condizioni non è confermato.', more: 'Non è confermato se ci siano altre condizioni.', condition: 'Nessuna condizione è indicata.', rank: 'Se sia un posto o una quota dei partecipanti è una deduzione.', rewards: 'Nessuna ricompensa è indicata.', rewardsGone: 'Le ricompense non sono state trovate.', unknownThing: 'Nomina qualcosa che questo sito non conosce.', oneOf: 'È indicato solo che soddisfa una condizione.', sold: 'Non è confermato che si venda lì.', station: 'Dove si fabbrica non è indicato.', sourceOpen: 'C’è una condizione, ma non è indicato come ottenerlo.', world: 'Sembra far parte del mondo, non qualcosa da possedere.', category: 'Nessuna categoria è indicata.', shared: 'Quale delle due cose si intenda non è confermato.', ranking: 'Come si decide la classifica finale non è confermato.', levelNeeded: 'Si può usare da questo livello. Non è confermato che sia il livello a darlo.', noLevel: 'È una ricompensa, ma non è stato trovato un livello che la dia.', levels: 'Sono indicati due livelli diversi. Quale valga non è confermato.', dyes: 'Ha una tintura iniziale. Quali tinture accetti non è indicato.', noDyeing: 'Non è indicato se si possa tingere.', firstDye: 'Nessuna tintura iniziale è indicata.', notDyed: 'È segnato come da non tingere. L’effetto non è confermato.', unlocksDye: 'Non è stata trovata alcuna tintura che sblocchi.', dyeTaker: 'Non è stato trovato nulla che accetti questa tintura.', dates: 'Le date non sono indicate.', useOpen: 'L’uso di cui parla questo testo non è confermato.', step: 'Non è confermato che serva davvero uno strumento di questo grado.', tool: 'Non è confermato che serva uno strumento.', doing: 'Che cosa ci si possa fare non è confermato.', questGives: 'La missione lo nomina. Non è confermato che lo dia.', opener: 'Non è stato trovato che cosa lo sblocchi.', offered: 'Il gioco non lo elenca (versione 16.0.2).', friends: 'Nessun livello di amicizia lo offre (versione 16.0.2).', recipes: 'Quali schemi ci siano non è indicato.', speed: 'La sua velocità non è indicata.', whichList: 'Quale elenco valga e quando non è indicato.', whichRecipe: 'Quale schema sia non è indicato.', accept: 'Non è confermato che serva questo livello per accettare la missione.', acceptOwn: 'C’è una condizione. Non è confermato che riguardi l’accettazione.', anew: 'Quando ricomincia non è confermato.', effect: 'Il suo effetto nel gioco non è confermato.', time: 'Nessun tempo è indicato.', players: 'Non è indicato se riguardi l’amicizia tra giocatori.', always: 'Non è indicato se duri sempre così.', which: 'Quale di questi sia non è indicato.', same: 'Non è indicato se siano la stessa figura.', seen: 'È solo ciò che si è visto lì, non una regola.', target: 'Quanto serva non è confermato.', limitTime: 'Per quale periodo valga il secondo limite non è confermato.', name: 'Non ha un nome visibile ai giocatori.', noSide: 'Questo sito non prende posizione.', key: 'All’inizio non è assegnato alcun tasto.', option: 'Un’opzione non ha testo.', hint: 'Quale testo sia il suggerimento non è confermato.' }),
 		meaning: { confirmed_source: 'È indicato nel gioco.', confirmed_observation: 'È stato verificato nel gioco.', candidate: 'Non è dimostrato.', conflict: 'Due indicazioni non coincidono.', unknown: 'Non è confermato.', not_observed: `Non è indicato. ${notNone}`, not_applicable: 'Non si applica a queste voci.' },
 		silent: (titles) => `Non indicato: ${titles}. ${notNone}`,
 		withoutLine: (title) => `Dove manca «${title}», non è indicato.`,
@@ -968,15 +967,16 @@ export const it = {
 		sources: 'Fonte',
 		gameFiles: 'File di gioco'
 	},
-	guidance: { tutorial: (id) => `Tutorial ${id}`, tutorialNamed: (begin, id) => `«${begin}» – Tutorial ${id}`, announcement: (id) => `Annuncio ${id}`, notRead: (titles) => `Non confermato: ${titles}.`, open: 'Ancora aperto', all: { landmark: 'Tutti i punti di riferimento', tournament: 'Tutti i tornei', tutorial: 'Tutti i tutorial', announcement: 'Tutti gli annunci' }, button: '[pulsante] sta per un pulsante. Quale sia dipende dal dispositivo e dalle impostazioni.', location: 'la posizione', discovery: 'come si scopre', facilities: 'che cosa c’è', landmarks: 'Dove siano questi luoghi e che cosa ci sia non è confermato.', tournaments: 'Non è confermato se e quando se ne tenga uno.', number: (id) => `N. ${id}`, sameTitle: 'Tornei con lo stesso titolo', sameTitleCount: (n) => `Altri ${n} con questo titolo. Qui cambia:`, differs: { description: 'descrizione', entry: 'ciò che si consegna', rewards: 'ricompense' }, differsIn: 'cambia:', noDifference: 'nessuna differenza trovata', entry: 'Che cosa si consegna', checks: 'Per consegnare qualcosa:', checkStart: (length) => `L’hai ottenuto dopo l’inizio del torneo, ${length} prima della fine.`, checkBetter: { lower: 'È meglio di ciò che hai già consegnato. Meno è meglio.', higher: 'È meglio di ciò che hai già consegnato. Più è meglio.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`), checksTitle: 'che cosa si può consegnare', checksNote: 'Non è confermato se ci siano altre condizioni.', checksNotRead: 'Che cosa si possa consegnare non è confermato.', rewards: 'Ricompense per posto', places: (n) => `Ricompense per posto: ${n}`, placeKind: { rank: (n) => `Posto ${n}`, top_percent: (n) => `Primo ${n}%` }, placesInferred: 'Se sia un posto o una quota dei partecipanti è una deduzione.', rewardsNotFound: 'Le ricompense di questo posto non sono state trovate.', schedule: 'quando si tiene', limits: 'i limiti', playerRequirements: 'che cosa serve per partecipare', tutorials: 'I testi dei tutorial, per passo e dispositivo. Il dispositivo è una deduzione.', untitled: 'Non hanno titolo. Tra virgolette c’è l’inizio di ognuno.', texts: 'Testi', step: (n) => `Passo ${n}`, message: (n) => `Testo ${n}`, input: { default: 'Per tutti', gamepad: 'Controller', keyboard: 'Tastiera e mouse', touch: 'Schermo touch' }, hint: 'Suggerimento', conditions: 'Quando appare', conditionsRead: { tests_read: 'Se lo vedi ora dipende dal gioco.', tests_partly_read: 'Quando appaia non è confermato.' }, playerGroup: 'per quali giocatori è', feature: 'che cosa spiega', announcements: 'Testi del gioco, non le notizie del sito ufficiale. Quando e dove appaiano non è confermato.', numberNotRead: 'Per quale regione o periodo valga non è confermato.', buttonText: 'Testo sul pulsante', noText: 'C’è un testo, ma non si può mostrare.' },
+	guidance: { tutorial: (id) => `Tutorial ${id}`, tutorialNamed: (begin) => `«${begin}»`, announcement: (id) => `Annuncio ${id}`, notRead: (titles) => `Non confermato: ${titles}.`, open: 'Ancora aperto', all: { landmark: 'Tutti i punti di riferimento', tournament: 'Tutti i tornei', tutorial: 'Tutti i tutorial', announcement: 'Tutti gli annunci' }, button: '[pulsante] sta per un pulsante. Quale sia dipende dal dispositivo e dalle impostazioni.', location: 'la posizione', discovery: 'come si scopre', facilities: 'che cosa c’è', landmarks: 'Dove siano questi luoghi e che cosa ci sia non è confermato.', tournaments: 'Non è confermato se e quando se ne tenga uno.', number: (id) => `N. ${id}`, sameTitle: 'Tornei con lo stesso titolo', sameTitleCount: (n) => `Altri ${n} con questo titolo. Qui cambia:`, differs: { description: 'descrizione', entry: 'ciò che si consegna', rewards: 'ricompense' }, differsIn: 'cambia:', noDifference: 'nessuna differenza trovata', entry: 'Che cosa si consegna', checks: 'Per consegnare qualcosa:', checkStart: (length) => `L’hai ottenuto dopo l’inizio del torneo, ${length} prima della fine.`, checkBetter: { lower: 'È meglio di ciò che hai già consegnato. Meno è meglio.', higher: 'È meglio di ciò che hai già consegnato. Più è meglio.' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600} h` : seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`), checksTitle: 'che cosa si può consegnare', checksNote: 'Non è confermato se ci siano altre condizioni.', checksNotRead: 'Che cosa si possa consegnare non è confermato.', rewards: 'Ricompense per posto', places: (n) => `Ricompense per posto: ${n}`, placeKind: { rank: (n) => `Posto ${n}`, top_percent: (n) => `Primo ${n}%` }, placesInferred: 'Se sia un posto o una quota dei partecipanti è una deduzione.', rewardsNotFound: 'Le ricompense di questo posto non sono state trovate.', schedule: 'quando si tiene', limits: 'i limiti', playerRequirements: 'che cosa serve per partecipare', tutorials: 'I testi dei tutorial, per passo e dispositivo. Il dispositivo è una deduzione.', untitled: 'Non hanno titolo. Tra virgolette c’è l’inizio di ognuno.', texts: 'Testi', step: (n) => `Passo ${n}`, message: (n) => `Testo ${n}`, input: { default: 'Per tutti', gamepad: 'Controller', keyboard: 'Tastiera e mouse', touch: 'Schermo touch' }, hint: 'Suggerimento', conditions: 'Quando appare', conditionsRead: { tests_read: 'Se lo vedi ora dipende dal gioco.', tests_partly_read: 'Quando appaia non è confermato.' }, playerGroup: 'per quali giocatori è', feature: 'che cosa spiega', announcements: 'Testi del gioco, non le notizie del sito ufficiale. Quando e dove appaiano non è confermato.', numberNotRead: 'Per quale regione o periodo valga non è confermato.', buttonText: 'Testo sul pulsante', noText: 'C’è un testo, ma non si può mostrare.' },
 	periods: { about: { beacon_offering: 'Offerte al faro', festival_quests: 'Missioni di una festa', friend_gems: 'Gemme per gli incontri con altri', tournament: 'Torneo', other: 'Qualcosa che il testo nomina' }, period: { daily: 'ogni giorno', weekly: 'ogni settimana', hourly: 'ogni ora', monthly: 'ogni mese' }, meaning: { starts: (period) => `inizia ${period}`, comes_again: (period) => period, limit: (period) => `con un limite: ${period}`, used_up: (period) => `si esaurisce: ${period}`, day_changes: (period) => `cambia con la data (${period})` }, note: 'Lo dice un testo del gioco. Quando ricominci esattamente non è confermato.' },
 	stories: { main: 'La storia principale', story: 'Storia', from: { path: 'Le prime missioni', levels: 'Ai livelli di', open: 'Posto nella storia non confermato' }, path: 'Nell’ordine suggerito dal gioco.', levels: 'Per livello. Non è confermato che una missione si possa accettare al suo livello.', open: 'Per nome. Il loro ordine nella storia non è indicato.', dialogue: 'Leggi il dialogo', record: 'Doni, livelli e altro', others: 'Tutte le missioni di questo personaggio' },
 	seen: { title: 'Visto nel gioco', checked: 'Verificato nel gioco', conflict: 'Contraddizione', inGame: 'visto nel gioco', inFiles: 'indicato nel gioco', ask: { works_as_text_says: 'Funziona come dice il testo', on_floor: 'Si può mettere a terra', on_wall: 'Si può mettere a parete', on_ceiling: 'Si può mettere al soffitto', on_table: 'Si può mettere su un tavolo', at_waystation: 'Si può mettere nell’Oasi', footprint_width: 'Larghezza in caselle', footprint_depth: 'Profondità in caselle', same_speed_as: 'Veloce quanto {of}', stated_source: 'Da dove viene, nelle parole del gioco', one_player_can_harvest: 'Una persona sola può raccoglierlo', more_with_two_players: 'Dà di più se si raccoglie in due', can_be_gifted: 'Si può regalare', can_be_sold: 'Si può vendere', back_next_day: 'Il giorno dopo c’è di nuovo', can_be_given: 'Si può dare a un amico di livello {level}', points_added: 'Punti che si aggiungono', target_number: 'Numero richiesto da questo obiettivo', shown_number: 'Numero mostrato per questo obiettivo', learned_recipe: 'Schema che si impara', offered_right_after: 'Viene offerta subito dopo {of}', offered: 'Viene offerta al livello {level} con {of}', shown_in_game: 'Appare nel gioco', usable_as_member: 'Aperto ai membri del Cozy Club', shown_at_station: 'È nel menu di {of}', reward_quantity: 'Quantità di questa ricompensa', discovered_by: 'Si scopre', is_there: '{of} è in questo luogo', level_points: 'Punti del livello {level}', between_players: 'Sono livelli di amicizia tra giocatori', unlocked: '{of} si sblocca al livello {level}', awarded_quantity: 'Quantità che si riceve', other_song_counts: 'Vale anche chi suona un altro brano', proposals_per_day: 'Proposte al giorno', stashes_per_day: 'Depositi al giorno', storage_deletes_per_day: 'Oggetti eliminati dal deposito al giorno' }, something: 'qualcosa (non confermato)', yes: 'sì', no: 'no', noNumber: 'nessun numero mostrato', discovered: { entering_area: 'entrando nella sua zona', interacting: 'interagendo con esso' }, quoted: (words) => `«${words}»`, reported: (days) => `(segnalato il ${days})`, between: '; ', end: '.', filesDiffer: 'Ciò che è indicato e ciò che si è visto non coincidono. Quale valga non è confermato.', seenDiffer: 'Ciò che si è visto non coincide. Quale valga non è confermato.', hiddenDiffer: 'C’è un’altra indicazione che non coincide. Quale valga non è confermato.', about: { objective: 'questo obiettivo', entry: 'questa voce', text: 'questo testo', thing: 'ciò che è nominato qui', level: 'questo livello' }, only: (about) => `Riguarda solo ${about.join(' e ')}.`, exception: 'Ciò che è stato verificato nel gioco è confermato.', partly: 'Si è visto solo per alcuni di essi.', open: { offered_right_after: 'Non è confermato che quella missione sia una condizione per questa.', offered: 'Non è confermato se ci siano altre condizioni.', shown_at_station: 'Perché non apparisse non è confermato.' } },
-	recorded: { howToUse: 'Come si usa', inspect: 'Testi quando lo si esamina', inspectWhen: 'Quando il gioco lo mostri non è confermato.', inspectOpen: 'Quando il gioco mostri quale non è confermato.', purchase: 'Condizione per comprarlo', marks: 'Segni su scambio e gioco insieme', marksSeen: 'Scambiare e giocare insieme', trade: 'Scambio', tradeMark: { tradable: '«scambiabile»', not_tradable: '«non scambiabile»' }, tradeOpen: 'Che cosa si possa scambiare e come non è confermato.', giftMenu: { offered: 'si può scegliere come dono', notOffered: 'non si può scegliere come dono' }, saleOpen: 'Non è confermato che si possa vendere.', sellMenu: { listed: 'È nel menu di vendita.', notListed: 'Non è nel menu di vendita.', after: { materials: 'È nel menu di vendita una volta sbloccata la vendita dei materiali.', clothes: 'È nel menu di vendita una volta sbloccata la vendita dei vestiti.', other: 'È nel menu di vendita dopo aver sbloccato qualcosa.' }, by: 'Si sblocca con', differs: 'Ce ne sono vari tipi. Quale si possa vendere non è confermato.', open: 'Che cosa permetta infine il gioco non è confermato.' }, saleServerOpen: 'Che cosa permetta infine il gioco non è confermato.', limits: { house: 'Che cosa entra in una casa', waystation: 'Che cosa entra in un’Oasi' }, limitsNote: 'Ogni numero vale dal suo livello. Non è confermato che il gioco rifiuti di più.', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: 'Ce ne sono vari tipi, diversi tra loro.', cooperation: 'Giocare insieme', cooperationMark: { cooperative_source: '«da raccogliere insieme»' }, respawn: 'Tempo prima che ricompaia', beaconStates: 'Stati nominati da questi testi', beaconList: (n) => `Elenco degli stati (${n})`, beaconNow: 'Quale stato valga ora non è indicato.', inList: (list, at) => `elenco ${list}, ${at}`, inNoList: (at) => `elenco non confermato, ${at}`, friendship: 'Livelli di un’amicizia', roleItems: 'Per questo ruolo', period: 'Quanto dura', days: (n) => (n === 1 ? '1 giorno' : `${n} giorni`), statedBy: { announcement: 'da un annuncio', progression: 'dai suoi livelli' }, periodOpen: 'il fuso orario, la regione', activity: 'Che cosa dice dell’attività', activityNote: 'Non è confermato che sia un’attività a sé.', activityPart: { participation: 'Partecipare', rules: 'Regole', rewards: 'Ricompense' }, seeAbove: (title) => `vedi «${title}»`, inDescription: 'nella descrizione', inTitle: 'nel titolo', inButton: 'sul pulsante', onSign: 'su un cartello', inMessage: (n) => `nel testo ${n}`, inTexts: 'nei testi qui sopra', hiddenText: 'in un testo non mostrato qui', pause: 'Quando si ferma per un po’', numbers: 'Che cosa significhino i suoi numeri non è confermato.', found: 'Come si scopre', foundGuidance: 'Scoprire luoghi in generale', box: (sides) => `Dimensioni della sua zona: ${sides} (caselle)`, boxOpen: 'Che cosa faccia questa zona non è confermato.', facilitiesSeen: 'Chi e che cosa c’è', names: (n) => `Ha ${n} nomi. Quale sia dove non è indicato.`, landmarks: 'Dove siano questi luoghi non è confermato.', member: 'Iscrizione', memberGate: { cozy_club_named: 'Non è confermato che serva essere membri del Cozy Club.', cozy_club_needed: 'Serve essere membri del Cozy Club.' }, special: 'Attività speciale', specialSaid: 'Fa parte di una festa o di un’altra attività speciale.', likelyFestival: 'Festa probabile', festivalQuestsNote: 'Non è confermato se ce ne siano altre.', sameName: (n) => `(${n} missioni con questo nome)`, sameNameNote: 'Le missioni con lo stesso nome sono elencate dietro.' },
+	recorded: { howToUse: 'Come si usa', inspect: 'Testi quando lo si esamina', inspectWhen: 'Quando il gioco lo mostri non è confermato.', inspectOpen: 'Quando il gioco mostri quale non è confermato.', purchase: 'Condizione per comprarlo', marks: 'Segni su scambio e gioco insieme', marksSeen: 'Scambiare e giocare insieme', trade: 'Scambio', tradeMark: { tradable: '«scambiabile»', not_tradable: '«non scambiabile»' }, tradeOpen: 'Che cosa si possa scambiare e come non è confermato.', giftMenu: { offered: 'si può scegliere come dono', notOffered: 'non si può scegliere come dono' }, saleOpen: 'Non è confermato che si possa vendere.', sellMenu: { listed: 'È nel menu di vendita.', notListed: 'Non è nel menu di vendita.', after: { materials: 'È nel menu di vendita una volta sbloccata la vendita dei materiali.', clothes: 'È nel menu di vendita una volta sbloccata la vendita dei vestiti.', other: 'È nel menu di vendita dopo aver sbloccato qualcosa.' }, by: 'Si sblocca con', differs: 'Ce ne sono vari tipi. Quale si possa vendere non è confermato.', open: 'Che cosa permetta infine il gioco non è confermato.', short: { materials: 'Solo dopo aver sbloccato la vendita dei materiali', clothes: 'Solo dopo aver sbloccato la vendita dei vestiti', none: 'Non è nel menu di vendita' } }, saleServerOpen: 'Che cosa permetta infine il gioco non è confermato.', limits: { house: 'Che cosa entra in una casa', waystation: 'Che cosa entra in un’Oasi' }, limitsNote: 'Ogni numero vale dal suo livello. Non è confermato che il gioco rifiuti di più.', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: 'Ce ne sono vari tipi, diversi tra loro.', cooperation: 'Giocare insieme', cooperationMark: { cooperative_source: '«da raccogliere insieme»' }, respawn: 'Tempo prima che ricompaia', beaconStates: 'Stati nominati da questi testi', beaconList: (n) => `Elenco degli stati (${n})`, beaconNow: 'Quale stato valga ora non è indicato.', inList: (list, at) => `elenco ${list}, ${at}`, inNoList: (at) => `elenco non confermato, ${at}`, friendship: 'Livelli di un’amicizia', roleItems: 'Per questo ruolo', period: 'Quanto dura', days: (n) => (n === 1 ? '1 giorno' : `${n} giorni`), statedBy: { announcement: 'da un annuncio', progression: 'dai suoi livelli' }, periodOpen: 'il fuso orario, la regione', activity: 'Che cosa dice dell’attività', activityNote: 'Non è confermato che sia un’attività a sé.', activityPart: { participation: 'Partecipare', rules: 'Regole', rewards: 'Ricompense' }, seeAbove: (title) => `vedi «${title}»`, inDescription: 'nella descrizione', inTitle: 'nel titolo', inButton: 'sul pulsante', onSign: 'su un cartello', inMessage: (n) => `nel testo ${n}`, inTexts: 'nei testi qui sopra', hiddenText: 'in un testo non mostrato qui', pause: 'Quando si ferma per un po’', numbers: 'Che cosa significhino i suoi numeri non è confermato.', found: 'Come si scopre', foundGuidance: 'Scoprire luoghi in generale', box: (sides) => `Dimensioni della sua zona: ${sides} (caselle)`, boxOpen: 'Che cosa faccia questa zona non è confermato.', facilitiesSeen: 'Chi e che cosa c’è', names: (n) => `Ha ${n} nomi. Quale sia dove non è indicato.`, landmarks: 'Dove siano questi luoghi non è confermato.', member: 'Iscrizione', memberGate: { cozy_club_named: 'Non è confermato che serva essere membri del Cozy Club.', cozy_club_needed: 'Serve essere membri del Cozy Club.' }, special: 'Attività speciale', specialSaid: 'Fa parte di una festa o di un’altra attività speciale.', likelyFestival: 'Festa probabile', festivalQuestsNote: 'Non è confermato se ce ne siano altre.', sameName: (n) => `(${n} missioni con questo nome)`, sameNameNote: 'Le missioni con lo stesso nome sono elencate dietro.', limitOthers: 'Tutto il resto', limitLevels: 'Per livello', limitLevel: 'Livello' },
 	dialogue: { title: 'Dialogo', read: 'Leggi il dialogo', readNote: 'Racconta la storia della missione.', ofQuest: 'dialogo', inArticle: 'Dialoghi delle missioni nominate qui', original: 'Sono i testi originali del gioco. Tra parentesi quadre c’è ciò che il gioco completa.', styles: 'Alcune parole hanno un aspetto speciale nel gioco.', allIn: 'Non nella tua lingua. Mostrato in:', spoiler: 'Queste battute raccontano la storia della missione.', openAll: 'Apri tutte le conversazioni', closeAll: 'Chiudi tutte le conversazioni', speakers: 'Chi parla', player: 'Giocatore', speakerUnknown: 'Chi parla non è confermato', toQuest: 'Alla missione', search: 'Cerca in questo dialogo', searchLabel: 'Parole in una battuta', submit: 'Cerca', searchNote: 'Si aprono le conversazioni con un risultato.', found: (n, text) => (n === 1 ? `1 battuta contiene «${text}»` : `${n} battute contengono «${text}»`), match: (n) => `Risultato ${n}`, moreMatches: (n) => `e altri ${n}, segnati sotto`, noStage: 'Passo non indicato', play: 'Leggi battuta per battuta', open: 'Apri la conversazione', lines: (n) => (n === 1 ? '1 battuta' : `${n} battute`), notOrdered: 'Non è confermato se venga prima o dopo gli altri obiettivi di questo passo.', whenOpen: 'Quando arrivi non è confermato.', severalVersions: (n) => `Ha ${n} varianti. Quale si riceva non è confermato.`, version: (n) => `Variante ${n}`, noScript: 'Le battute di questa conversazione non sono state trovate.', noStart: 'Come inizi non è confermato.', partsNote: 'I numeri non indicano un ordine.', part: (n) => `Parte ${n}`, notReached: 'Quale battuta porti a questa parte non è confermato.', loose: 'Battute a cui nessun’altra porta', answers: 'Risposte possibili', goOn: (n) => `Continua con la parte ${n}`, openEnd: 'Come continui da qui non è confermato.', joined: 'Ogni risposta continua qui:', afterOpen: 'Non è confermato che le risposte portino a queste battute.', end: 'La conversazione finisce qui.', effect: 'Qui nel gioco inizia qualcosa.', noText: 'Questa battuta non ha testo da mostrare.', playerName: 'nome del giocatore', button: 'pulsante', picture: 'immagine', gap: 'completato dal gioco', formsNote: 'Dove c’è una barra, il gioco sceglie la forma in base alle impostazioni.' },
-	articles: { ways: { title: 'Direttamente a un elenco', note: 'Non è l’ordine del gioco.', main: 'Missioni principali', completion: 'Missioni necessarie per completarne altre', recipe: 'Missioni che possono sbloccare uno schema', controls: (input) => `Tutorial: ${input}` }, none: 'Qui non c’è ancora nulla da leggere.', sample: 'Articolo di esempio inventato. Non dice nulla sul gioco.', revision: (n) => `Versione ${n}`, translation: { original: () => 'Originale', translated: () => 'Tradotto dal giapponese', outdated: (language) => `La traduzione non è ancora aggiornata. Mostrato in: ${language}`, missing: (language) => `Non ancora tradotto. Mostrato in: ${language}` }, inReview: { changed: 'Il gioco qui è cambiato. Questa parte è in verifica.', gone: 'Questo non è più nel gioco. Questa parte è in verifica.' }, unreachable: 'Ora gli articoli non sono raggiungibili. Riprova più tardi.', field: { 'quest.giver': 'Data da', 'quest.accept_condition': 'Condizioni per accettarla', 'quest.completion_requires': 'Necessario per completarla', 'quest.objectives': 'Obiettivi', 'recipe.materials': 'Materiali' }, fromData: 'Dal gioco', noValue: { unknown: 'Non confermato', not_read: 'Indicato, ma non ancora interpretato', not_given: 'Non indicato' }, story: 'La storia continua', storyNote: 'Scritto per questo sito. Non è una condizione del gioco.', unconfirmed: 'Questa parte non è confermata.', orderUnconfirmed: 'Non è confermato che la storia segua quest’ordine.', topic: { overview: 'Panoramica', people: 'Personaggi', places: 'Luoghi', spirits: 'Spiriti', themes: 'Temi' }, worldNote: 'Scritto per questo sito.', howFar: 'Quanta parte della storia?', noSpoilers: 'Senza spoiler', howFarNote: 'Include ciò che viene prima. La scelta non viene salvata.' },
+	articles: { ways: { title: 'Direttamente a un elenco', note: 'Non è l’ordine del gioco.', main: 'Missioni principali', completion: 'Missioni necessarie per completarne altre', recipe: 'Missioni che possono sbloccare uno schema', controls: (input) => `Tutorial: ${input}` }, none: 'Qui non c’è ancora nulla da leggere.', sample: 'Articolo di esempio inventato. Non dice nulla sul gioco.', revision: (n) => `Versione ${n}`, translation: { original: () => 'Originale', translated: () => 'Tradotto dal giapponese', outdated: (language) => `La traduzione non è ancora aggiornata. Mostrato in: ${language}`, missing: (language) => `Non ancora tradotto. Mostrato in: ${language}` }, inReview: { changed: 'Il gioco qui è cambiato. Questa parte è in verifica.', gone: 'Questo non è più nel gioco. Questa parte è in verifica.' }, unreachable: 'Ora gli articoli non sono raggiungibili. Riprova più tardi.', field: { 'quest.giver': 'Data da', 'quest.accept_condition': 'Condizioni per accettarla', 'quest.completion_requires': 'Necessario per completarla', 'quest.objectives': 'Obiettivi', 'recipe.materials': 'Materiali' }, fromData: 'Dal gioco', noValue: { unknown: 'Non confermato', not_read: 'Indicato, ma non ancora interpretato', not_given: 'Non indicato nel gioco' }, story: 'La storia continua', storyNote: 'Scritto per questo sito. Non è una condizione del gioco.', unconfirmed: 'Questa parte non è confermata.', orderUnconfirmed: 'Non è confermato che la storia segua quest’ordine.', topic: { overview: 'Panoramica', people: 'Personaggi', places: 'Luoghi', spirits: 'Spiriti', themes: 'Temi' }, worldNote: 'Scritto per questo sito.', howFar: 'Quanta parte della storia?', noSpoilers: 'Senza spoiler', howFarNote: 'Include ciò che viene prima. La scelta non viene salvata.' },
 	aboutSite: { title: 'Su Crosslanders\' Space', slogan: 'Dove il tuo viaggio si allarga.', idea: 'Conoscere Spirit Crossing, creare, condividere. Un’Oasi speciale su internet.', more: 'Che cosa appartiene a chi, e dove scriverci:', parts: [{ title: 'Che cos’è', text: ['Crosslanders\' Space è un luogo dedicato al gioco Spirit Crossing. Puoi cercare informazioni, rileggere la storia, guardare mobili e vestiti in 3D e ascoltare un brano prima di comprarlo.', 'Più avanti i giocatori potranno anche mostrare qui le loro creazioni e rispondersi a vicenda.'] }, { title: 'Per chi', text: ['Per chi gioca a Spirit Crossing o ne è incuriosito, dal primo giorno. Per leggere non serve un account.'] }, { title: 'Non ufficiale', text: ['Questo sito è fatto da fan. Non è affiliato a Spry Fox, lo studio del gioco, e non parla a suo nome.'] }] },
-	places: { choose: 'Scegli dall’elenco', find: 'Cerca in questo elenco', rest: 'Altre pagine', photos: 'Qui appenderemo le vostre foto. Per ora non si possono ancora inviare.', ways: (n) => `${n} combinazioni di materiali`, tool: { required: (name) => `Serve: ${name}`, better_with: (name) => `Meglio con: ${name}` }, persons: (n) => `Per ${n} persone`, more: '«+» e un numero: gli altri sono nella pagina dell’oggetto.', activities: { levels: 'Per livello', unplaced: 'A che cosa appartengano non è confermato' }, quests: { find: 'Nome di una missione, un personaggio o un oggetto' }, home: { brings: 'Che cosa porta', most: (what) => `Al massimo: ${what}` }, merchants: { currencies: 'Pagare con', all: 'Mercanti', offers: (n) => (n === 1 ? '1 articolo' : `${n} articoli`), sells: 'Vende', takers: 'Dove si può spendere', others: 'Anche', nameless: 'Mercante non confermato', same: (n) => `Ci sono ${n} negozi così, con esattamente queste cose.`, entries: 'Ciò che il gioco ripete allo stesso prezzo qui appare una volta.', and: ', ', toPerson: 'Amicizia e doni' }, guild: { beacon: 'Faro', charge: 'Carica', points: 'Punti energia', pointsNote: 'Punti di ogni livello, non sommati. Che cosa valga un punto non è confermato.', states: 'Che cosa dice il faro e che cosa significa', at: (from, to) => (from === to ? `Carica ${from}` : `Carica ${from}–${to}`), statesNote: 'Il gioco ne mostra uno, in base alla carica e a quanto si è dato quel giorno.', allStates: 'Tutti i testi, per elenco', beaconGifts: 'Per il faro', friends: 'Per abitanti e spiriti', friendsNote: 'A chi piace che cosa è nella pagina di ogni oggetto e di ogni abitante.', players: 'Per altri giocatori', others: 'Altro', friendFrom: (level) => `Dal livello di amicizia ${level}`, counts: (points) => (points === 1 ? '+1 punto' : `+${points} punti`), may: 'Che cosa può fare il ruolo' } }
+	places: { choose: 'Scegli dall’elenco', find: 'Cerca in questo elenco', rest: 'Altre pagine', photos: 'Qui appenderemo le vostre foto. Per ora non si possono ancora inviare.', ways: (n) => `${n} combinazioni di materiali`, tool: { required: (name) => `Serve: ${name}`, better_with: (name) => `Meglio con: ${name}` }, persons: (n) => `Per ${n} persone`, more: '«+» e un numero: gli altri sono nella pagina dell’oggetto.', activities: { levels: 'Per livello', unplaced: 'A che cosa appartengano non è confermato' }, quests: { find: 'Nome di una missione, un personaggio o un oggetto' }, recipe: { how: 'Come ottenere questo schema' }, home: { brings: 'Che cosa porta', fits: 'Collocabili' }, merchants: { currencies: 'Pagare con', all: 'Mercanti', offers: (n) => (n === 1 ? '1 articolo' : `${n} articoli`), sells: 'Vende', takers: 'Dove si può spendere', others: 'Anche', nameless: 'Mercante non confermato', same: (n) => `Ci sono ${n} negozi così, con esattamente queste cose.`, entries: 'Ciò che il gioco ripete allo stesso prezzo qui appare una volta.', and: ', ', toPerson: 'Amicizia e doni' }, guild: { beacon: 'Faro', charge: 'Carica', points: 'Punti energia', pointsNote: 'Punti di ogni livello, non sommati. Che cosa valga un punto non è confermato.', states: 'Che cosa dice il faro e che cosa significa', at: (from, to) => (from === to ? `Carica ${from}` : `Carica ${from}–${to}`), statesNote: 'Il gioco ne mostra uno, in base alla carica e a quanto si è dato quel giorno.', allStates: 'Tutti i testi, per elenco', beaconGifts: 'Per il faro', friends: 'Per abitanti e spiriti', friendsNote: 'A chi piace che cosa è nella pagina di ogni oggetto e di ogni abitante.', players: 'Per altri giocatori', others: 'Altro', friendFrom: (level) => `Dal livello di amicizia ${level}`, counts: (points) => (points === 1 ? '+1 punto' : `+${points} punti`), may: 'Che cosa può fare il ruolo' } },
+	possibleRewards: 'Possibili ricompense'
 } satisfies InterfaceWords;
 
 export const itPlaza = {
@@ -1070,3 +1070,5 @@ export const itPlaza = {
 		Luna: { who: 'Luna', about: 'Viaggia dove le Terre Selvagge cambiano forma.' }
 	}
 } satisfies PlazaWords;
+/** Why something is not certain. Each reason of the data has one of these: see messages-why.ts. */
+export const why = { inferred: 'È una deduzione.', open: 'Non confermato.', partly: 'Una parte non è confermata.', textOnly: 'Lo dice solo un testo del gioco.', material: 'È un materiale per pavimenti, pareti, soffitti o tetti.', place: 'Dove si può collocare non è indicato.', notPlaced: 'Probabilmente non si può collocare.', differ: 'Due indicazioni non coincidono.', materials: 'Nessun materiale è indicato.', way: 'Non è stato trovato alcun modo per ottenerlo.', rewardOf: 'È una ricompensa, ma non è stato trovato di che cosa.', recipient: 'Non è indicato chi la riceve.', noBeacon: 'Non è un’offerta per un faro.', amount: 'Quanto si riceve davvero non è confermato.', seasons: 'Ha più stagioni.', rarities: 'Ha più rarità.', combined: 'Come si combinano le condizioni non è confermato.', more: 'Non è confermato se ci siano altre condizioni.', condition: 'Nessuna condizione è indicata.', rank: 'Se sia un posto o una quota dei partecipanti è una deduzione.', rewards: 'Nessuna ricompensa è indicata.', rewardsGone: 'Le ricompense non sono state trovate.', unknownThing: 'Nomina qualcosa che questo sito non conosce.', oneOf: 'È indicato solo che soddisfa una condizione.', sold: 'Non è confermato che si venda lì.', station: 'Dove si fabbrica non è indicato.', sourceOpen: 'C’è una condizione, ma non è indicato come ottenerlo.', world: 'Sembra far parte del mondo, non qualcosa da possedere.', category: 'Nessuna categoria è indicata.', shared: 'Quale delle due cose si intenda non è confermato.', ranking: 'Come si decide la classifica finale non è confermato.', levelNeeded: 'Si può usare da questo livello. Non è confermato che sia il livello a darlo.', noLevel: 'È una ricompensa, ma non è stato trovato un livello che la dia.', levels: 'Sono indicati due livelli diversi. Quale valga non è confermato.', dyes: 'Ha una tintura iniziale. Quali tinture accetti non è indicato.', noDyeing: 'Non è indicato se si possa tingere.', firstDye: 'Nessuna tintura iniziale è indicata.', notDyed: 'È segnato come da non tingere. L’effetto non è confermato.', unlocksDye: 'Non è stata trovata alcuna tintura che sblocchi.', dyeTaker: 'Non è stato trovato nulla che accetti questa tintura.', dates: 'Le date non sono indicate.', useOpen: 'L’uso di cui parla questo testo non è confermato.', step: 'Non è confermato che serva davvero uno strumento di questo grado.', tool: 'Non è confermato che serva uno strumento.', doing: 'Che cosa ci si possa fare non è confermato.', questGives: 'La missione lo nomina. Non è confermato che lo dia.', opener: 'Non è stato trovato che cosa lo sblocchi.', offered: 'Il gioco non lo elenca (versione 16.0.2).', friends: 'Nessun livello di amicizia lo offre (versione 16.0.2).', recipes: 'Quali schemi ci siano non è indicato.', speed: 'La sua velocità non è indicata.', whichList: 'Quale elenco valga e quando non è indicato.', whichRecipe: 'Quale schema sia non è indicato.', accept: 'Non è confermato che serva questo livello per accettare la missione.', acceptOwn: 'C’è una condizione. Non è confermato che riguardi l’accettazione.', anew: 'Quando ricomincia non è confermato.', effect: 'Il suo effetto nel gioco non è confermato.', time: 'Nessun tempo è indicato.', players: 'Non è indicato se riguardi l’amicizia tra giocatori.', always: 'Non è indicato se duri sempre così.', which: 'Quale di questi sia non è indicato.', same: 'Non è indicato se siano la stessa figura.', seen: 'È solo ciò che si è visto lì, non una regola.', target: 'Quanto serva non è confermato.', limitTime: 'Per quale periodo valga il secondo limite non è confermato.', name: 'Non ha un nome visibile ai giocatori.', noSide: 'Questo sito non prende posizione.', key: 'All’inizio non è assegnato alcun tasto.', option: 'Un’opzione non ha testo.', hint: 'Quale testo sia il suggerimento non è confermato.' } satisfies Why;

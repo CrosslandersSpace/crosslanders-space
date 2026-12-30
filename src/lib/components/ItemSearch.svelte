@@ -470,16 +470,16 @@
 		text-decoration: none;
 		color: var(--ink);
 	}
-	/* Two lines. The whole name is there on hover and for screen readers. */
+	/* Room for two lines, and two more for a name that needs them: its end is often what tells it from its neighbours. The whole name is there on hover and for screen readers. */
 	:global([data-screen] [data-look='tiles'] > li > a) {
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		-webkit-line-clamp: 4;
+		line-clamp: 4;
 		overflow: hidden;
 		box-sizing: content-box;
 		min-height: 2.6em;
-		max-height: 2.6em;
+		max-height: 5.2em;
 		/* It reaches into the picture above it, so that the name alone is high enough for a finger too. */
 		margin-block-start: -0.85rem;
 		padding-block: 0.85rem 0;

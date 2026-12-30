@@ -131,8 +131,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	});
 	it('a recipe has where it may be made as a candidate', async () => {
 		const several = changed((copy) => (recipe(copy).stations = [{ state: 'candidate', value: [{ state: 'unavailable' }, to('1'), { state: 'unavailable' }], reasons: ['station_only_from_menu_category'] }]));
-		const joined = (await main(`/${locale}/guide/crafting/7`, several)).lines;
-		expect(joined.indexOf(`${m.gap.unresolved} ${m.sameEntries(2)}`)).toBeGreaterThan(0);
+		expect((await main(`/${locale}/guide/crafting/7`, several)).text).toContain(`${m.gap.unresolved} ${m.sameEntries(2)}`);
 		const { headings, lines, hrefs } = await main(`/${locale}/guide/crafting/7`);
 		expect(headings).toContain(l.stations);
 		expect(lines).toContain([state.candidate, reason.station_only_from_menu_category].join(m.systems.space));

@@ -10,6 +10,8 @@ import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
+/** What one looks at: the model of the thing, and the face of whoever gives it. */
+const seen = (address: string) => /\.(glb|png)$/.test(address);
 /** On the card of the song itself, or the first of a list. */
 const hear = `(document.querySelector('[data-pane=thing] [data-hear]') ?? document.querySelector('[data-hear]'))`;
 /** What one sets stands among the details of the card while its own song plays. */
@@ -43,12 +45,12 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 
 	it('loads nothing and makes no sound before the reader asks', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/items/2', (tab) => tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'const Own = AudioContext; window.made = 0; window.AudioContext = class extends Own { constructor(...a) { super(...a); made++; } };' }));
-		expect(tab.sent.filter((r) => /\d\/assets\/|\/songs\/|play-/.test(r.url) && !r.url.endsWith('.glb'))).toEqual([]);
+		expect(tab.sent.filter((r) => /\d\/assets\/|\/songs\/|play-/.test(r.url) && !seen(r.url))).toEqual([]);
 		expect(await tab.run('made')).toBe(0);
 		await listen(tab);
 		expect(await tab.run('made')).toBe(1);
 		// The notes and one instrument: the melody alone needs no file of sounds.
-		expect(tab.sent.filter((r) => /\/assets\//.test(r.url) && !r.url.includes('/_app/') && !r.url.endsWith('.glb')).map((r) => r.url.split('.').at(-1))).toEqual(['json', 'json']);
+		expect(tab.sent.filter((r) => /\/assets\//.test(r.url) && !r.url.includes('/_app/') && !seen(r.url)).map((r) => r.url.split('.').at(-1))).toEqual(['json', 'json']);
 		await tab.close();
 	});
 
@@ -142,7 +144,7 @@ describe.runIf(process.env.TEST_BROWSER)('the player of songs', () => {
 			const tab = await browser.tab({ apart: true });
 			await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: 'const Own = AudioContext; window.made = []; window.AudioContext = class extends Own { constructor(...a) { super(...a); made.push(this); } };' });
 			await all(tab);
-			expect(tab.sent.filter((r) => /\d\/assets\/|\/songs\/|play-/.test(r.url) && !r.url.endsWith('.glb'))).toEqual([]);
+			expect(tab.sent.filter((r) => /\d\/assets\/|\/songs\/|play-/.test(r.url) && !seen(r.url))).toEqual([]);
 			expect(await tab.run('made.length')).toBe(0);
 			await tab.run(`${hear}.focus()`);
 			await tab.key('Enter');

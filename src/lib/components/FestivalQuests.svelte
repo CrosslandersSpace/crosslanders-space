@@ -7,7 +7,7 @@
 
 	/**
 	 * The likely quests of one festival. Those with one name share a line, with each of them behind it: they are quests
-	 * of their own, and only a number of this site and who gives them tell them apart here.
+	 * of their own, and only who gives them tells them apart here.
 	 */
 	let { quests, page }: { quests: FestivalQuest[]; page: PageContext } = $props();
 	const m = $derived(page.m);
@@ -25,7 +25,6 @@
 {#snippet one({ ref, state, giver }: FestivalQuest, twin: boolean)}
 	<TargetLink target={{ state: 'resolved', ref }} {page} />
 	{#if twin}
-		{m.systems.numberHere(ref.id)}
 		{#if giver.state === 'resolved'}– {m.giver}: <TargetLink target={giver} {page} />{/if}
 	{/if}
 	{#if state}<ClaimState claim={{ state, reasons: [] }} {page} />{/if}

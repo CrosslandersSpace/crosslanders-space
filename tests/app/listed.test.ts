@@ -33,13 +33,15 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		expect(text).toContain(m.systems.meaning.candidate);
 		for (const id of ['61', '62']) {
 			expect(hrefs.some((h) => h?.startsWith(at(`activities/${id}`)))).toBe(true);
-			expect(text).toContain(m.systems.numberHere(id));
+			expect(text).not.toContain(m.systems.numberHere(id));
 		}
 	});
 	it('the page of a goal says what is open, and never which number is the target', async () => {
 		const { text, hrefs } = await main(at('activities/61'));
 		for (const words of [m.systems.state.candidate, m.systems.reason.target_number_not_marked, m.listed.targetOpen, m.listed.numbersDiffer, m.systems.rawNote]) expect(text).toContain(words);
-		expect(hrefs).toEqual(expect.arrayContaining([at('activities/63'), at('activities/62'), `/${locale}/items/1`, `/${locale}/items/2`]));
+		expect(hrefs).toEqual(expect.arrayContaining([at('activities/63'), `/${locale}/items/1`, `/${locale}/items/2`]));
+		// The one of the same name is in the list beside.
+		expect(hrefs.some((h) => h?.startsWith(at('activities/62')))).toBe(true);
 		expect(text).not.toContain(m.listed.second);
 		expect((await main(at('activities/62'))).text).toContain(m.listed.secondOpen);
 	});

@@ -49,7 +49,7 @@
 				<thead>
 					<tr>
 						<th scope="col">{m.level}</th><th scope="col">{p.brings}</th><th scope="col">{m.systems.levelPoints}</th>
-						{#each limits as { words }, i (i)}<th scope="col">{tileBreaks(p.most(words), page.locale)}</th>{/each}
+						{#each limits as { words }, i (i)}<th scope="col">{tileBreaks(limits.length > 1 ? `${p.fits} (${words})` : p.fits, page.locale)}</th>{/each}
 					</tr>
 				</thead>
 				<tbody>
@@ -86,7 +86,23 @@
 		text-align: start;
 		border-block-end: 1px solid var(--line);
 	}
+	/* A number stays in one piece. Only what a level brings may break. */
+	tbody :is(th, td:not(:nth-child(2))) {
+		white-space: nowrap;
+	}
 	thead th {
 		font-size: 0.8125rem;
+	}
+	/* All columns fit beside each other on a phone. */
+	@media (max-width: 30rem) {
+		:is(th, td) {
+			padding-inline-end: 0.25rem;
+		}
+		td {
+			font-size: 0.875rem;
+		}
+		thead th {
+			font-size: 0.75rem;
+		}
 	}
 </style>

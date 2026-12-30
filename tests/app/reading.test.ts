@@ -83,16 +83,16 @@ describe('R02 merchants', () => {
 });
 
 describe('R03 a tutorial', () => {
-	it('is called by the beginning of its first text and its number, wherever it is named', async () => {
+	it('is called by the beginning of its first text alone, wherever it is named', async () => {
 		const link = elements(await open('/en/guide/explore/703'), 'a').find((a) => a.attributes.href === '/en/guide/help/803')!;
-		expect(flat(link)).toBe('“Look around slowly before you climb, and…” – Tutorial 803');
+		expect(flat(link)).toBe('“Look around slowly before you climb, and…”');
 		expect(elements(link, 'span')[0]!.attributes.lang).toBe('en');
 		const ja = flat(await open('/ja/guide/explore/703'));
-		expect(ja).toMatch(/「登る前に[^」]+…」 – チュートリアル 803/);
+		expect(ja).toMatch(/「登る前に[^」]+…」/);
 		expect(flat(elements(await open('/de/guide/help/803'), 'h1')[0]!)).toContain('„Look around');
 	});
 	it('keeps a gap, takes the first text and has its number alone without any', async () => {
-		expect(flat(elements(await open('/en/guide/help/804'), 'h1')[0]!)).toBe(`“Take [${m.systems.gap}] along.” – Tutorial 804`);
+		expect(flat(elements(await open('/en/guide/help/804'), 'h1')[0]!)).toBe(`“Take [${m.systems.gap}] along.”`);
 		const none = change((p) => { p.texts = p.texts.filter((t) => t.ref.type !== 'tutorial'); p.templates = p.templates.filter((t) => t.ref.type !== 'tutorial'); });
 		expect(flat(elements(await open('/en/guide/help/804', none), 'h1')[0]!)).toBe('Tutorial 804');
 	});
@@ -205,7 +205,7 @@ describe('R13 quests of a festival with one name', () => {
 		expect(all(group, 'summary')[0]).toContain(t.recorded.sameName(3));
 		expect(hrefs(group).filter((h) => h.includes('/quests/'))).toEqual([540, 541, 542].map((id) => `/${locale}/guide/quests/${id}`));
 		const rows = all(group, 'li');
-		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).toContain(t.systems.numberHere(id));
+		for (const [i, id] of ['540', '541', '542'].entries()) expect(rows[i]).not.toContain(t.systems.numberHere(id));
 		expect(rows[0]).toContain(`${t.giver}: ${locale === 'ja' ? 'オルダ' : 'Olda'}`);
 		expect(rows[1]).toContain(`${t.giver}: ${t.nameless}`);
 		expect(rows[2]).not.toContain(t.giver);

@@ -58,7 +58,7 @@ export const articlesEn: ArticleMessages = {
 		'recipe.materials': 'Materials'
 	},
 	fromData: 'From the game',
-	noValue: { unknown: capital(statesEn.unknown), not_read: `Something is stated, but it has ${statesEn.notInterpreted}`, not_given: `${capital(statesEn.notStated)} in the game files` },
+	noValue: { unknown: capital(statesEn.unknown), not_read: `Something is stated, but it has ${statesEn.notInterpreted}`, not_given: `${capital(statesEn.notStated)} in the game` },
 	story: 'The story leads on',
 	storyNote: 'Written for this website. Not a condition of the game.',
 	unconfirmed: 'This part is not confirmed.',
@@ -100,7 +100,7 @@ export const articlesJa: ArticleMessages = {
 		'recipe.materials': '材料'
 	},
 	fromData: 'ゲームの内容より',
-	noValue: { unknown: statesJa.unknown, not_read: `記載はありますが、内容を${statesJa.notInterpreted}`, not_given: 'ゲームデータに記載がありません' },
+	noValue: { unknown: statesJa.unknown, not_read: `記載はありますが、内容を${statesJa.notInterpreted}`, not_given: 'ゲーム内に記載がありません' },
 	story: '物語の続き',
 	storyNote: 'このサイトの案内です。ゲーム内の条件ではありません。',
 	unconfirmed: 'この部分は未確認です。',

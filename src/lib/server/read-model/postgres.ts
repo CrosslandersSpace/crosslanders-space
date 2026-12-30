@@ -272,6 +272,12 @@ const QUEST_OUTLINE = `jsonb_build_object(
 			where release_id = $1 and entity_type = 'quest' group by quest_kind
 		) k
 	),
+	'byKind', (
+		select coalesce(jsonb_object_agg(k.quest_kind, k.ids), '{}') from (
+			select e.quest_kind, ${array('e.entity_id', 'e.position')} as ids from game.entity e
+			where e.release_id = $1 and e.entity_type = 'quest' group by e.quest_kind
+		) k
+	),
 	'givers', (
 		select ${array(`jsonb_build_object('id', g.giver_id, 'quests', g.n)`, 'length(g.giver_id), g.giver_id')} from (
 			select giver_id, count(*) as n from game.entity

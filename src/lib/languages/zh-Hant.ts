@@ -1,4 +1,4 @@
-import { reasonsOf } from '../messages-why.ts';
+import type { Why } from '../messages-why.ts';
 import type { InterfaceWords } from './index.ts';
 import type { PlazaWords } from './plaza.ts';
 
@@ -78,11 +78,11 @@ export const zhHant = {
 			cost_condition: '符合價格條件的東西',
 			recipient: '清單裡的接收者'
 		},
-		salesNote: '這是遊戲檔案裡寫的出售所得。購買價格是另一個數字，寫在賣家那裡。',
+		salesNote: '出售物品時能得到的東西。購買價格在商人清單裡。',
 		salesOptions: '多個選項是不同的出售方式。不同的貨幣不會相加。',
 		soldFor: '出售後能得到它的物品',
 		goods: {
-			note: '遊戲檔案裡的商店出售或收取的東西，以及出售後能換到東西的物品。現在是否可行未確認。',
+			note: '商人出售或收取的東西，以及出售後能得到回報的東西。現在能否進行未確認。',
 			choose: '購買、出售或交換',
 			every: '全部',
 			deals: { buy: '購買', sell: '出售', exchange: '交換', exchange_condition: '按條件交換' },
@@ -97,7 +97,7 @@ export const zhHant = {
 			first: (n, all) => `${all}件商品中的${n}件。物品頁面裡有全部。`
 		},
 		currency: {
-			note: '遊戲檔案裡的商店收取的東西，從最常見的排起。每一項都能看到如何獲得、有什麼用、誰會收取。',
+			note: '用來向商人付款的東西，最常用的排在前面。',
 			takenBy: (n) => `收取它的：${n}`,
 			some: (n) => `每類最多${n}個。物品頁面裡有全部和價格。現在是否可行未確認。`,
 			all: (kind, n) => `${kind}：全部${n}條`,
@@ -119,7 +119,7 @@ export const zhHant = {
 			goal: '目標種類',
 			input: '對應這些操作的文字',
 			event_part: '文字講的是什麼',
-			emote_kind: '遊戲檔案裡怎麼寫'
+			emote_kind: '遊戲中寫明的'
 		},
 		roles: { gifts: '禮物喜好', levels: '友誼等級', quests: '會給任務', shop: '有商店' },
 		back: (title) => `回到清單：${title}`,
@@ -145,9 +145,9 @@ export const zhHant = {
 			other: '其他'
 		},
 		bag: { search: '按名稱搜尋', all: '全部', close: '關閉' },
-		testWays: (n) => `遊戲檔案裡還有${n}種獲得方式，寫在名字像是製作方測試用的表裡。這裡沒有列出，它們是否在遊戲中未確認。`,
+		testWays: (n) => `另有${n}種看起來像製作方測試用的獲得方式。這裡沒有列出，它們是否在遊戲中未確認。`,
 		limitTitle: '上限',
-		limit: (n) => (n.state === 'given' ? `遊戲檔案裡寫的這件物品的上限是${n.value}。` : '這件物品的上限未確認。'),
+		limit: (n) => (n.state === 'given' ? `這件物品的上限：${n.value}` : '這件物品的上限未確認。'),
 		limitOpen: '這是一疊的大小，還是最多能擁有的數量，未確認。',
 		limitSeen: ({ meaning, value }, sure, days) => `${sure ? checked : '在遊戲中見過'}：${meaning === 'holding_limit' ? `最多能擁有${value}個` : `一疊最多${value}個`}（${days}報告）`,
 		limitRead: {
@@ -155,21 +155,21 @@ export const zhHant = {
 			one_stack: (n) => `一疊最多${n}個（${program}）。`
 		},
 		limitDiffers: {
-			observed_value_differs: `${conflict}：遊戲檔案裡的數字和在遊戲中見到的不同。哪個正確未確認。`,
+			observed_value_differs: `${conflict}：寫明的數字與在遊戲中看到的不同。哪個正確未確認。`,
 			observed_meaning_differs: `${conflict}：在遊戲中見到的情況，對這個數字的含義說法不一。這是一疊的大小，還是最多能擁有的數量，未確認。`,
 			client: `${conflict}：在遊戲中見到的，與${program}的，對這個數字的含義說法不一。這是一疊的大小，還是最多能擁有的數量，未確認。`
 		},
-		limitPartly: '遊戲檔案對這件物品有多個設定，這裡說的只是其中一部分。其餘未確認。',
+		limitPartly: '這只適用於部分情況。其餘未確認。',
 		gets: (amount) => `得到${amount}`,
 		holder: { quest_step: '任務', tournament: '錦標賽', shared_goal: '社區目標', bounty: '賞金', beacon_offering: '燈塔供品', bundle: '組合包' },
 		holderOpen: '它們的獎勵清單裡都有它。是否每次都給未確認。',
 		forRecipe: '製作方法',
 		forRecipeOpen: '寫有「製作方法」的價格是製作方法的價格，不是物品本身的。',
-		anyShop: '沒有寫商店的價格，是遊戲檔案給所有沒有自定價格的商店用的。是否有商店出售、是哪一家，未確認。',
+		anyShop: '沒有寫商人的價格是所有商店通用的價格。是否有商店出售、是哪一家，未確認。',
 		shopOpen: '商店未確認',
-		standIn: '遊戲檔案裡還有一個價格，給所有沒有自定價格的商店用。是否有商店這樣出售未確認，所以不算作獲得方式。',
+		standIn: '還有一個所有商店通用的價格。是否有商店出售未確認，所以不算作獲得方式。',
 		shopNotFound: '沒有寫商店的價格，找不到對應的商店。',
-		countedInClient: (n) => `如果檔案裡沒有寫得到的數量，遊戲會按${n}計算。實際是否得到這麼多未確認。`,
+		countedInClient: (n) => `沒有寫明數量時，遊戲按${n}個計算。實際是否能得到這麼多未確認。`,
 		needs: { quest: (amount) => `需要${amount}`, craft: (amount) => `用${amount}`, buy: (amount) => `花費${amount}` },
 		allByCondition: '這裡列出的都是被列為符合某個條件的。',
 		forPieces: (amount) => `換${amount}`,
@@ -300,22 +300,22 @@ export const zhHant = {
 			song_for: '用來演奏這首歌曲或加入合奏'
 		},
 		entries: {
-			acquire_recycle: (n) => `遊戲檔案裡給它的條目：${n}`,
-			acquire_collect: (n) => `遊戲檔案裡給它的條目：${n}`,
-			dyes: (n) => `遊戲檔案裡接受它的條目：${n}`,
-			other: (n) => `遊戲檔案裡的條目：${n}`
+			acquire_recycle: (n) => `能得到它的條目：${n}`,
+			acquire_collect: (n) => `能得到它的條目：${n}`,
+			dyes: (n) => `可以使用它的條目：${n}`,
+			other: (n) => `條目：${n}`
 		},
-		nameless: (conditions, entries) => `遊戲檔案裡，這裡沒有名稱的${conditions}個條件的條目：${entries}`,
+		nameless: (conditions, entries) => `${conditions}個在這裡沒有名稱的條件的條目：${entries}`,
 		entriesNote: '也包括這裡沒有公開的。沒有它們的清單。',
 		colours: { item: '用於物品', accent: '用於點綴色', part: '用於某個部分' },
 		listNote: `遊戲的清單這樣顯示（${program}）。`,
 		list: { gestures: '動作', gestures_with_a_friend: '雙人動作', moods: '情緒', badges: '個人資料徽章' },
 		oneKind: (n) => `只能是符合條件的某一種物品。本站有${n}件符合。`,
-		oneKindNote: '遊戲檔案沒有寫是哪一種。',
+		oneKindNote: '沒有寫明是哪一種。',
 		oneOf: '其中之一',
 		ownColourNote: `在這裡，物品和它的染料算作一條。只有擁有這件物品的人，遊戲才會提供它的顏色來染色（${program}）。沒有人在遊玩中確認過。`,
 		songNote: '演奏或加入合奏會得到什麼，未確認。',
-		severalSettings: '遊戲檔案對這件物品有多個設定。並非每一行都適用於每個設定。',
+		severalSettings: '並非每一行都適用於所有情況。',
 		field: '回收、交出、給什麼染色、哪裡需要它',
 		stations: '可能在這裡製作',
 		stationsField: '可能在哪裡製作'
@@ -324,7 +324,7 @@ export const zhHant = {
 		accepts: '可用的染料',
 		accent: '點綴色可用的染料',
 		part: (n) => `部分${n}`,
-		partNote: '各部分按遊戲檔案編號。哪個是哪個未確認。',
+		partNote: '編號指的是哪個部位未確認。',
 		severalConditions: '多個條件如何組合未確認。',
 		first: '最初的顏色',
 		dyeTags: '可作染料。染料條件會查找的標籤',
@@ -335,16 +335,16 @@ export const zhHant = {
 		giftXpBase: '普通',
 		giftXpFavorite: '最愛的禮物',
 		giftXpPercent: { like: '喜歡時的百分比', dislike: '不喜歡時的百分比' },
-		giftXpNote: '這些是遊戲檔案裡的數字。如何組合未確認，所以本站不做計算。',
+		giftXpNote: '這些數字如何組合未確認。',
 		stateTexts: '關於狀態的文字',
-		stateTextsNote: '只是遊戲檔案裡的文字，不表示現在的狀態。',
+		stateTextsNote: '這些只是文字，並不表示現在的狀態。',
 		stateList: (numbers) => `清單${numbers}`,
 		stateLevels: (from, to) => (from === to ? `${from}級` : `${from}～${to}級`),
 		recipes: '作為獎勵的製作方法',
 		recipeUnknown: '製作方法未確認',
 		refresh: '更新',
 		refreshOpen: '時間未確認',
-		namedAs: '遊戲檔案裡的說法',
+		namedAs: '記載為',
 		period: { one_time: '「一次」', daily: '「每日」', weekly: '「每週」', unknown },
 		calledInText: '文字裡提到的名稱',
 		calledNote: '名稱來自文字。它們的設定沒有寫指的是誰或什麼。',
@@ -353,11 +353,11 @@ export const zhHant = {
 	openings: {
 		title: '什麼解鎖什麼',
 		find: '查找如何解鎖',
-		note: '從遊戲檔案中讀取。遊玩時在線上決定的部分不在其中。按名稱排列，不是遊戲的順序。',
+		note: '不包括只在線上決定的部分。按名稱排列。',
 		features: '功能和商品',
 		items: '由等級或任務解鎖的物品',
 		gated: '需要等級的東西，以及人物',
-		open: '被鎖定，但遊戲檔案沒有寫原因',
+		open: '需要解鎖，但沒有寫明方法',
 		unnamed: (n) => `遊戲裡沒有名稱（這裡第${n}個）`,
 		unnamedOne: '遊戲裡沒有名稱',
 		allUnnamed: (n) => `還有${n}個在遊戲裡沒有名稱`,
@@ -372,7 +372,7 @@ export const zhHant = {
 			quests: (n) => `${n}個任務`,
 			default: (n) => `${n}個種類沒有記載`
 		},
-		partNote: '數字來自遊戲的概要。只有遊戲檔案寫明時，才會寫出是什麼。',
+		partNote: '數字來自遊戲自己的概要。只有寫明時才會顯示是哪些。',
 		made: '在這裡製作',
 		use: {
 			send_direct_messages: '給別人傳訊息',
@@ -382,7 +382,7 @@ export const zhHant = {
 			teleport_to_player: '直接到別人身邊',
 			see_presence: '看到別人是否在'
 		},
-		useNote: '這是遊戲的要求。檔案沒有寫線上是否還需要別的。',
+		useNote: '遊戲要求這一點。線上是否還有其他要求未確認。',
 		step: '寫明的步驟',
 		reward: '按獎勵的含義',
 		what: { use: '使用它', give_gifts: '送禮', menu_option: '一個選單項', relationship: '與這個人物的關係' },
@@ -396,7 +396,7 @@ export const zhHant = {
 		back: '返回',
 		plaza: '去廣場',
 		choices: '想問什麼？',
-		own: '居民說的話由本站根據遊戲的文字和資料撰寫。只有標明的句子來自遊戲。',
+		own: '居民說的話由本站根據遊戲的內容寫成。只有標明的行是遊戲裡的文字。',
 		quote: '遊戲原文',
 		maybe: '也許',
 		world: {
@@ -461,9 +461,9 @@ export const zhHant = {
 		invented: '這首歌曲是虛構的，和其他示例資料一樣。',
 		pace: (beats, changes) => `速度：每分鐘${beats}拍${changes ? '，中途會變化' : ''}`,
 		partsOf: '聲部',
-		sellerUnknown: '遊戲資料沒有寫誰出售它。',
-		noPrice: '遊戲資料沒有這首歌曲的價格。',
-		noWay: '遊戲資料沒有寫如何獲得這首歌曲。',
+		sellerUnknown: '沒有寫明由誰出售。',
+		noPrice: '沒有寫明價格。',
+		noWay: '沒有寫明獲得方式。',
 		season: '是否只在某些時期才有，未確認。',
 		prefers: '這件樂器演奏的聲部',
 		prefersNote: '它會演奏歌曲裡有的、排在最前面的那個。',
@@ -481,9 +481,9 @@ export const zhHant = {
 		notSold: '其他方式',
 		priceUnknown: '價格未確認',
 		listOff: '在這裡試聽需要JavaScript。其他部分不需要。',
-		sellerMissing: '如果卡片上沒有賣家，就是遊戲資料沒有寫。',
-		listNote: '全部來自遊戲檔案，沒有在遊玩中看過。按名稱排列，不是遊戲的順序。',
-		noneHere: '這份資料裡沒有歌曲。',
+		sellerMissing: '卡片上沒有賣家時，表示沒有寫明由誰出售這首歌曲。',
+		listNote: '沒有在遊戲中核實。按名稱排列。',
+		noneHere: '這裡沒有歌曲。',
 		wayUnknown: `獲得方式：${notStated}`,
 		priceThere: '價格：在卡片上'
 	},
@@ -507,7 +507,7 @@ export const zhHant = {
 		natureOf: { person: '人', spirit: '靈魂', both_stated: '遊戲文字裡兩種說法都有：人和靈魂', person_by_tag: '遊戲文字說是靈魂，但一個遊戲沒有解釋的標籤說是人', spirit_by_tag: '遊戲文字說是人，但一個遊戲沒有解釋的標籤說是靈魂' },
 		byText: '遊戲文字裡是這樣寫的。',
 		relations: '任務裡還有誰出現',
-		relationsNote: '這些只是遊戲檔案裡的關聯。不表示彼此是什麼關係，也不表示在故事的哪個階段。',
+		relationsNote: '沒有寫明他們之間的關係，也沒有寫明發生在故事的哪個時候。',
 		relation: {
 			speaks: '在這個人物給的任務裡說話',
 			aim: '在這個人物給的任務的目標裡',
@@ -546,7 +546,7 @@ export const zhHant = {
 		cells: (width, depth, height) => `寬${width} × 深${depth} × 高${height}格`,
 		likely: (what) => `也許是${what}`,
 		cellNote: '一格是半米。格子表示佔用的空間，不是模型的大小。',
-		severalCells: '遊戲檔案裡有多個大小，所以不顯示。',
+		severalCells: '它有多種大小，所以沒有畫出來。',
 		noGrid: '格子的位置未確認，所以不顯示。',
 		sameNote: '除了太大的東西，都從同樣的距離看。掛著的東西的高度由本站決定。',
 		dark: '暗室',
@@ -558,7 +558,7 @@ export const zhHant = {
 		place: (place) => (place === 'item' ? '染料' : place === 'accent' ? '點綴色的染料' : `部分${place.slice(5)}的染料`),
 		original: '恢復最初',
 		person: '角色',
-		personNote: '其他服裝是新角色的服裝，以遊戲檔案寫明的為限。',
+		personNote: '其他服裝是新角色的服裝。',
 		pose: '姿勢',
 		poseNumber: '姿勢0',
 		stand: '站立',
@@ -570,8 +570,8 @@ export const zhHant = {
 		skin: '膚色',
 		tone: '色調0',
 		accent: '這些染料中有許多在遊戲裡有第二種顏色。這裡不顯示。',
-		dyeNote: '這些染料符合遊戲檔案裡的條件。沒有在遊玩中試過。',
-		note: '由本站用遊戲檔案製作。表面、光線和動態在遊戲裡可能不同。',
+		dyeNote: '這些染料符合條件。沒有在遊戲中試過。',
+		note: '質感、光線和動作可能與遊戲中不同。',
 		invented: '這個模型是虛構的，和其他示例資料一樣。',
 		gaps: (what) => `在遊戲裡看起來不同：${what.join('、')}`,
 		form: '形狀',
@@ -609,7 +609,7 @@ export const zhHant = {
 		method: '獲得方式',
 		side: '擺放在哪裡',
 		dye: '染色',
-		dyeStated: '遊戲檔案裡寫有染色地點',
+		dyeStated: '寫明可以染色',
 		order: '排序',
 		size: '圖片大小',
 		sizes: { small: '小', usual: '中', large: '大' },
@@ -663,7 +663,7 @@ export const zhHant = {
 	sell: '出售所得',
 	costs: '價格',
 	entryNumber: (n) => `（條目${n}）`,
-	listedTwice: '這裡出現兩次的獎勵，在遊戲檔案裡也是兩次。是否會得到兩次未確認。',
+	listedTwice: '出現兩次的獎勵是否會得到兩次未確認。',
 	sameEntries: (n) => `（${n}個條目，在這裡相同）`,
 	sameTags: (n) => `（${n}個標籤）`,
 	namelessConditions: (n, more) => `${more ? '以及' : ''}${n}個名稱未確認的條件`,
@@ -683,7 +683,7 @@ export const zhHant = {
 	giftHint: '關於禮物的提示',
 	giftHintNote: '這是遊戲裡的話。指哪些物品未確認。',
 	giftAccept: '接受禮物的條件',
-	giftAcceptNote: '這是遊戲檔案裡的設定。多久接受一次禮物、會帶來什麼，未確認。',
+	giftAcceptNote: '多久接受一次禮物、會帶來什麼，未確認。',
 	collections: '遊戲的收藏品',
 	collection: { group: '群組', category: '分類', grant: '何時給獎勵未確認。' },
 	contents: '內容',
@@ -765,7 +765,7 @@ export const zhHant = {
 	buildingConditions: '如果後面寫有條件，那個建築可以用任何符合條件的東西。這件物品被列為符合。',
 	ownShops: '出售的商品',
 	errandGroup: '差事清單',
-	errandNote: '遊戲檔案裡的差事，按其中的清單分組。清單何時更換、現在有哪些，未確認。',
+	errandNote: '清單何時更換、現在有哪些差事，未確認。',
 	repeat: '可重複',
 	acceptNotRead: '這個任務有些條件沒有解讀出來。它們可能與接受任務無關。',
 	role: { all: '全部', any: '其中一個', no: '不能符合' },
@@ -792,7 +792,7 @@ export const zhHant = {
 	oneOf: '其中之一',
 	photoSubject: (n) => `拍攝對象${n}`,
 	unitUnknown: '單位未確認',
-	countsTo: (n, files) => `任務清單會數到${n}（${program}）。${files ? '這個數字在遊戲檔案裡。' : '遊戲檔案裡沒有數字。'}`,
+	countsTo: (n, files) => `任務清單會數到${n}${files ? '' : `（${program}）`}。`,
 	objectiveOpen: '這裡只有已確認的條件。可能還有別的。',
 	objectiveNothingMark: '沒有其他已確認的',
 	objectiveNothing: `沒有其他已確認的條件。${notNone}`,
@@ -825,7 +825,7 @@ export const zhHant = {
 	},
 	target: '對象',
 	recipeOf: (name) => `製作方法：${name}`,
-	recipeWays: (n) => `遊戲檔案裡有${n}份材料清單。是否一份就夠未確認。`,
+	recipeWays: (n) => `有${n}份材料清單。是否一份就夠未確認。`,
 	output: '成品',
 	station: '在這裡製作',
 	byCurrency: '按貨幣看商店',
@@ -833,7 +833,7 @@ export const zhHant = {
 	currency: '貨幣',
 	currencies: '貨幣',
 	currencyNote: '收取這種貨幣的商店和它們的全部商品。有些要用別的支付。',
-	stockNote: '遊戲檔案裡已知的商品。現在是否出售未確認。',
+	stockNote: '這些商品現在是否出售未確認。',
 	progression: '等級',
 	progressionKinds: { character: '角色', festival: '節日', guild: '公會', house: '房屋', unknown, not_given: unknown },
 	progressionCharacter: '角色',
@@ -909,7 +909,6 @@ export const zhHant = {
 		progressPoints: (n) => `計入接收者等級的點數：${n}`,
 		raw: (n) => `（寫明：${n}）`,
 		levelPoints: '點數',
-		reason: reasonsOf({ inferred: '這是推斷。', open: '未確認。', partly: '其中一部分未確認。', textOnly: '只有遊戲內的文字這樣說。', material: '這是地板、牆壁、天花板或屋頂的材料。', place: '沒有寫明可以擺放在哪裡。', notPlaced: '玩家很可能無法擺放它。', differ: '兩處內容不一致。', materials: '沒有寫明材料。', way: '沒有找到獲得方式。', rewardOf: '這是獎勵，但沒有找到由什麼給予。', recipient: '沒有寫明誰接收。', noBeacon: '這不是給燈塔的供品。', amount: '實際獲得的數量未確認。', seasons: '它有多個季節。', rarities: '它有多個稀有度。', combined: '各條件如何組合未確認。', more: '是否還有其他條件未確認。', condition: '沒有寫明條件。', rank: '是名次還是參加者的比例，屬於推斷。', rewards: '沒有寫明獎勵。', rewardsGone: '沒有找到獎勵。', unknownThing: '其中提到了本站不了解的東西。', oneOf: '只寫明它符合某個條件。', sold: '那裡是否出售未確認。', station: '沒有寫明在哪裡製作。', sourceOpen: '有條件，但沒有寫明獲得方式。', world: '它看起來是世界中的物體，而不是可以擁有的東西。', category: '沒有寫明類別。', shared: '指的是兩者中的哪一個未確認。', ranking: '最終排名如何決定未確認。', levelNeeded: '從這個等級起可以使用。是否由該等級給予未確認。', noLevel: '這是獎勵，但沒有找到給予它的等級。', levels: '寫有兩個不同的等級。哪一個正確未確認。', dyes: '它有初始染料，但沒有寫明能用哪些染料。', noDyeing: '沒有寫明能否染色。', firstDye: '沒有寫明初始染料。', notDyed: '它標有不染色的標記，其作用未確認。', unlocksDye: '沒有找到由它解鎖的染料。', dyeTaker: '沒有找到能用這種染料的東西。', dates: '沒有寫明日期。', useOpen: '這段文字所說的用途未確認。', step: '是否真的需要這一階的工具未確認。', tool: '是否需要工具未確認。', doing: '可以用它做什麼未確認。', questGives: '任務中提到了它。任務是否給予未確認。', opener: '沒有找到由什麼解鎖。', offered: '遊戲的清單中沒有它（版本16.0.2）。', friends: '任何友誼等級的清單中都沒有它（版本16.0.2）。', recipes: '沒有寫明有哪些製作方法。', speed: '沒有寫明速度。', whichList: '沒有寫明何時使用哪個清單。', whichRecipe: '沒有寫明是哪個製作方法。', accept: '接受任務是否需要這個等級未確認。', acceptOwn: '它有一個條件，是否是接受條件未確認。', anew: '何時重新開始未確認。', effect: '在遊戲中的效果未確認。', time: '沒有寫明時間。', players: '沒有寫明是否指玩家之間的好友關係。', always: '沒有寫明是否每次都這麼長。', which: '沒有寫明是其中哪一個。', same: '沒有寫明是否為同一存在。', seen: '這只是在那裡看到的情況，不是規則。', target: '需要多少未確認。', limitTime: '第二個上限對應哪段時間未確認。', name: '它沒有玩家能看到的名稱。', noSide: '本站不作判斷。', key: '初始沒有設定按鍵。', option: '有一個選項沒有文字。', hint: '哪段文字是提示未確認。' }),
 		meaning: { confirmed_source: '這是遊戲中寫明的內容。', confirmed_observation: '已在遊戲中確認。', candidate: '這尚未證實。', conflict: '兩處內容不一致。', unknown: '這未確認。', not_observed: `沒有寫明。${notNone}`, not_applicable: '不適用於這些條目。' },
 		silent: (titles) => `沒有寫明：${titles}。${notNone}`,
 		withoutLine: (title) => `沒有「${title}」一行的，即沒有寫明。`,
@@ -967,15 +966,16 @@ export const zhHant = {
 		sources: '來源',
 		gameFiles: '遊戲檔案'
 	},
-	guidance: { tutorial: (id) => `教學 ${id}`, tutorialNamed: (begin, id) => `「${begin}」 – 教學 ${id}`, announcement: (id) => `公告 ${id}`, notRead: (titles) => `未確認：${titles}。`, open: '尚未清楚', all: { landmark: '所有地標', tournament: '所有錦標賽', tutorial: '所有教學', announcement: '所有公告' }, button: '[按鈕]代表一個按鈕。具體是哪個取決於裝置和設定。', location: '位置', discovery: '發現方式', facilities: '那裡的設施', landmarks: '這些地點在哪裡、那裡有什麼未確認。', tournaments: '是否舉行、何時舉行未確認。', number: (id) => `編號 ${id}`, sameTitle: '同名錦標賽', sameTitleCount: (n) => `另有${n}個同名。不同之處：`, differs: { description: '說明', entry: '提交的物品', rewards: '獎勵' }, differsIn: '不同之處：', noDifference: '沒有發現不同', entry: '提交什麼', checks: '提交的條件：', checkStart: (length) => `在錦標賽開始之後獲得（開始時間為結束前${length}）。`, checkBetter: { lower: '比已經提交的更好。數值越小越好。', higher: '比已經提交的更好。數值越大越好。' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}小時` : seconds % 60 === 0 ? `${seconds / 60}分鐘` : `${seconds}秒`), checksTitle: '可以提交什麼', checksNote: '是否還有其他條件未確認。', checksNotRead: '可以提交什麼未確認。', rewards: '按名次的獎勵', places: (n) => `按名次的獎勵：${n}`, placeKind: { rank: (n) => `第${n}名`, top_percent: (n) => `前${n}%` }, placesInferred: '是名次還是參加者的比例，屬於推斷。', rewardsNotFound: '沒有找到該名次的獎勵。', schedule: '舉行時間', limits: '限制', playerRequirements: '參加所需的條件', tutorials: '按步驟和裝置列出教學的文字。裝置屬於推斷。', untitled: '它們沒有標題。引號內是各自的開頭。', texts: '文字', step: (n) => `步驟${n}`, message: (n) => `文字${n}`, input: { default: '通用', gamepad: '手柄', keyboard: '鍵盤和滑鼠', touch: '觸控螢幕' }, hint: '提示', conditions: '顯示條件', conditionsRead: { tests_read: '現在是否顯示取決於遊戲情況。', tests_partly_read: '何時顯示未確認。' }, playerGroup: '面向哪些玩家', feature: '說明的內容', announcements: '這是遊戲內的文字，不是官方網站的最新消息。何時何地顯示未確認。', numberNotRead: '適用於哪個地區或時期未確認。', buttonText: '按鈕上的文字', noText: '有文字，但無法顯示。' },
+	guidance: { tutorial: (id) => `教學 ${id}`, tutorialNamed: (begin) => `「${begin}」`, announcement: (id) => `公告 ${id}`, notRead: (titles) => `未確認：${titles}。`, open: '尚未清楚', all: { landmark: '所有地標', tournament: '所有錦標賽', tutorial: '所有教學', announcement: '所有公告' }, button: '[按鈕]代表一個按鈕。具體是哪個取決於裝置和設定。', location: '位置', discovery: '發現方式', facilities: '那裡的設施', landmarks: '這些地點在哪裡、那裡有什麼未確認。', tournaments: '是否舉行、何時舉行未確認。', number: (id) => `編號 ${id}`, sameTitle: '同名錦標賽', sameTitleCount: (n) => `另有${n}個同名。不同之處：`, differs: { description: '說明', entry: '提交的物品', rewards: '獎勵' }, differsIn: '不同之處：', noDifference: '沒有發現不同', entry: '提交什麼', checks: '提交的條件：', checkStart: (length) => `在錦標賽開始之後獲得（開始時間為結束前${length}）。`, checkBetter: { lower: '比已經提交的更好。數值越小越好。', higher: '比已經提交的更好。數值越大越好。' }, length: (seconds) => (seconds % 3600 === 0 ? `${seconds / 3600}小時` : seconds % 60 === 0 ? `${seconds / 60}分鐘` : `${seconds}秒`), checksTitle: '可以提交什麼', checksNote: '是否還有其他條件未確認。', checksNotRead: '可以提交什麼未確認。', rewards: '按名次的獎勵', places: (n) => `按名次的獎勵：${n}`, placeKind: { rank: (n) => `第${n}名`, top_percent: (n) => `前${n}%` }, placesInferred: '是名次還是參加者的比例，屬於推斷。', rewardsNotFound: '沒有找到該名次的獎勵。', schedule: '舉行時間', limits: '限制', playerRequirements: '參加所需的條件', tutorials: '按步驟和裝置列出教學的文字。裝置屬於推斷。', untitled: '它們沒有標題。引號內是各自的開頭。', texts: '文字', step: (n) => `步驟${n}`, message: (n) => `文字${n}`, input: { default: '通用', gamepad: '手柄', keyboard: '鍵盤和滑鼠', touch: '觸控螢幕' }, hint: '提示', conditions: '顯示條件', conditionsRead: { tests_read: '現在是否顯示取決於遊戲情況。', tests_partly_read: '何時顯示未確認。' }, playerGroup: '面向哪些玩家', feature: '說明的內容', announcements: '這是遊戲內的文字，不是官方網站的最新消息。何時何地顯示未確認。', numberNotRead: '適用於哪個地區或時期未確認。', buttonText: '按鈕上的文字', noText: '有文字，但無法顯示。' },
 	periods: { about: { beacon_offering: '給燈塔的供品', festival_quests: '節日任務', friend_gems: '與他人相遇獲得的寶石', tournament: '錦標賽', other: '文字中提到的東西' }, period: { daily: '每天', weekly: '每周', hourly: '每小時', monthly: '每月' }, meaning: { starts: (period) => `${period}開始`, comes_again: (period) => period, limit: (period) => `上限：${period}`, used_up: (period) => `用完為止（${period}）`, day_changes: (period) => `隨日期變化（${period}）` }, note: '這是遊戲內文字所說。具體何時重新開始未確認。' },
 	stories: { main: '主線故事', story: '故事', from: { path: '最初的任務', levels: '等級中的任務：', open: '在故事中的位置未確認' }, path: '按遊戲建議的順序。', levels: '按等級排列。能否在該等級接受任務未確認。', open: '按名稱排列。沒有寫明在故事中的順序。', dialogue: '閱讀對話', record: '禮物、等級等', others: '該角色的所有任務' },
 	seen: { title: '在遊戲中看到的', checked: '已在遊戲中確認', conflict: '不一致', inGame: '在遊戲中看到的', inFiles: '遊戲中寫明的', ask: { works_as_text_says: '如文字所說那樣起作用', on_floor: '可以放在地板上', on_wall: '可以掛在牆上', on_ceiling: '可以掛在天花板上', on_table: '可以放在桌上', at_waystation: '可以放在驛站', footprint_width: '寬度（格）', footprint_depth: '深度（格）', same_speed_as: '與{of}一樣快', stated_source: '遊戲中顯示的獲得方式', one_player_can_harvest: '一個人就能採收', more_with_two_players: '兩人一起採收時得到更多', can_be_gifted: '可以作為禮物送出', can_be_sold: '可以出售', back_next_day: '第二天會再次出現', can_be_given: '可以送給{level}級的好友', points_added: '增加的點數', target_number: '此目標需要的數量', shown_number: '此目標顯示的數量', learned_recipe: '學會的製作方法', offered_right_after: '緊接在{of}之後出現', offered: '與{of}達到{level}級時出現', shown_in_game: '在遊戲中顯示', usable_as_member: 'Cozy Club成員可以使用', shown_at_station: '顯示在{of}的選單中', reward_quantity: '此獎勵的數量', discovered_by: '發現方式', is_there: '{of}在這個地點', level_points: '{level}級的點數', between_players: '這是玩家之間的友誼等級', unlocked: '{of}在{level}級解鎖', awarded_quantity: '獲得的數量', other_song_counts: '演奏其他曲子的人也算', proposals_per_day: '每日提案數', stashes_per_day: '每日存入數', storage_deletes_per_day: '每日從倉庫刪除的物品數' }, something: '某個東西（具體未確認）', yes: '是', no: '否', noNumber: '沒有顯示數字', discovered: { entering_area: '進入其區域', interacting: '與其互動' }, quoted: (words) => `「${words}」`, reported: (days) => `（報告於${days}）`, between: '；', end: '。', filesDiffer: '寫明的內容與看到的內容不一致。哪一個正確未確認。', seenDiffer: '看到的內容彼此不一致。哪一個正確未確認。', hiddenDiffer: '另有不一致的內容。哪一個正確未確認。', about: { objective: '此目標', entry: '此條目', text: '這段文字', thing: '這裡提到的東西', level: '此等級' }, only: (about) => `僅針對${about.join('和')}。`, exception: '在遊戲中確認過的內容是已確認的。', partly: '這只在其中一部分上看到過。', open: { offered_right_after: '那個任務是否是這個任務的條件未確認。', offered: '是否還有其他條件未確認。', shown_at_station: '為什麼沒有顯示未確認。' } },
-	recorded: { howToUse: '使用方法', inspect: '查看時的文字', inspectWhen: '遊戲何時顯示它未確認。', inspectOpen: '遊戲何時顯示哪一段未確認。', purchase: '購買條件', marks: '關於交易和協作的標記', marksSeen: '交易和協作', trade: '交易', tradeMark: { tradable: '「可交易」', not_tradable: '「不可交易」' }, tradeOpen: '可以交易什麼、如何交易未確認。', giftMenu: { offered: '可以選作禮物', notOffered: '不能選作禮物' }, saleOpen: '能否出售未確認。', sellMenu: { listed: '它在出售選單中。', notListed: '它不在出售選單中。', after: { materials: '解鎖出售材料後，它會出現在出售選單中。', clothes: '解鎖出售服裝後，它會出現在出售選單中。', other: '解鎖某項內容後，它會出現在出售選單中。' }, by: '解鎖方式', differs: '它有好幾種。哪一種可以出售未確認。', open: '遊戲最終允許什麼未確認。' }, saleServerOpen: '遊戲最終允許什麼未確認。', limits: { house: '家中能放多少', waystation: '驛站能放多少' }, limitsNote: '每個數字從對應等級起生效。遊戲是否拒絕超出部分未確認。', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: '它有好幾種，各不相同。', cooperation: '協作', cooperationMark: { cooperative_source: '「協作採收」' }, respawn: '再次出現所需時間', beaconStates: '這些文字提到的狀態', beaconList: (n) => `狀態清單（${n}）`, beaconNow: '沒有寫明現在是哪種狀態。', inList: (list, at) => `清單${list}，${at}`, inNoList: (at) => `清單未確認，${at}`, friendship: '友誼等級', roleItems: '用於此職位', period: '持續時間', days: (n) => `${n}天`, statedBy: { announcement: '來自公告', progression: '來自其等級' }, periodOpen: '時區、地區', activity: '關於活動的內容', activityNote: '這是否為獨立的活動未確認。', activityPart: { participation: '參加', rules: '規則', rewards: '獎勵' }, seeAbove: (title) => `見「${title}」`, inDescription: '在說明中', inTitle: '在標題中', inButton: '在按鈕上', onSign: '在標牌上', inMessage: (n) => `在文字${n}中`, inTexts: '在上面的文字中', hiddenText: '在此處未顯示的文字中', pause: '暫停的時候', numbers: '其中數字的含義未確認。', found: '發現方式', foundGuidance: '關於發現地點', box: (sides) => `區域大小：${sides}（格）`, boxOpen: '這個區域的作用未確認。', facilitiesSeen: '那裡有誰、有什麼', names: (n) => `它有${n}個名稱。沒有寫明哪個在哪裡。`, landmarks: '這些地點在哪裡未確認。', member: '會員', memberGate: { cozy_club_named: '是否需要Cozy Club會員未確認。', cozy_club_needed: '需要Cozy Club會員。' }, special: '特別活動', specialSaid: '它屬於節日或其他特別活動。', likelyFestival: '可能的節日', festivalQuestsNote: '是否還有其他的未確認。', sameName: (n) => `（${n}個同名任務）`, sameNameNote: '同名任務列在其後。' },
+	recorded: { howToUse: '使用方法', inspect: '查看時的文字', inspectWhen: '遊戲何時顯示它未確認。', inspectOpen: '遊戲何時顯示哪一段未確認。', purchase: '購買條件', marks: '關於交易和協作的標記', marksSeen: '交易和協作', trade: '交易', tradeMark: { tradable: '「可交易」', not_tradable: '「不可交易」' }, tradeOpen: '可以交易什麼、如何交易未確認。', giftMenu: { offered: '可以選作禮物', notOffered: '不能選作禮物' }, saleOpen: '能否出售未確認。', sellMenu: { listed: '它在出售選單中。', notListed: '它不在出售選單中。', after: { materials: '解鎖出售材料後，它會出現在出售選單中。', clothes: '解鎖出售服裝後，它會出現在出售選單中。', other: '解鎖某項內容後，它會出現在出售選單中。' }, by: '解鎖方式', differs: '它有好幾種。哪一種可以出售未確認。', open: '遊戲最終允許什麼未確認。', short: { materials: '解鎖出售材料後才可以', clothes: '解鎖出售服裝後才可以', none: '不在出售選單中' } }, saleServerOpen: '遊戲最終允許什麼未確認。', limits: { house: '家中能放多少', waystation: '驛站能放多少' }, limitsNote: '每個數字從對應等級起生效。遊戲是否拒絕超出部分未確認。', limitSpan: (first, last) => `${first} → ${last}`, tradeDiffers: '它有好幾種，各不相同。', cooperation: '協作', cooperationMark: { cooperative_source: '「協作採收」' }, respawn: '再次出現所需時間', beaconStates: '這些文字提到的狀態', beaconList: (n) => `狀態清單（${n}）`, beaconNow: '沒有寫明現在是哪種狀態。', inList: (list, at) => `清單${list}，${at}`, inNoList: (at) => `清單未確認，${at}`, friendship: '友誼等級', roleItems: '用於此職位', period: '持續時間', days: (n) => `${n}天`, statedBy: { announcement: '來自公告', progression: '來自其等級' }, periodOpen: '時區、地區', activity: '關於活動的內容', activityNote: '這是否為獨立的活動未確認。', activityPart: { participation: '參加', rules: '規則', rewards: '獎勵' }, seeAbove: (title) => `見「${title}」`, inDescription: '在說明中', inTitle: '在標題中', inButton: '在按鈕上', onSign: '在標牌上', inMessage: (n) => `在文字${n}中`, inTexts: '在上面的文字中', hiddenText: '在此處未顯示的文字中', pause: '暫停的時候', numbers: '其中數字的含義未確認。', found: '發現方式', foundGuidance: '關於發現地點', box: (sides) => `區域大小：${sides}（格）`, boxOpen: '這個區域的作用未確認。', facilitiesSeen: '那裡有誰、有什麼', names: (n) => `它有${n}個名稱。沒有寫明哪個在哪裡。`, landmarks: '這些地點在哪裡未確認。', member: '會員', memberGate: { cozy_club_named: '是否需要Cozy Club會員未確認。', cozy_club_needed: '需要Cozy Club會員。' }, special: '特別活動', specialSaid: '它屬於節日或其他特別活動。', likelyFestival: '可能的節日', festivalQuestsNote: '是否還有其他的未確認。', sameName: (n) => `（${n}個同名任務）`, sameNameNote: '同名任務列在其後。', limitOthers: '其他所有', limitLevels: '按等級', limitLevel: '等級' },
 	dialogue: { title: '對話', read: '閱讀對話', readNote: '它講述任務的故事。', ofQuest: '對話', inArticle: '此處提到的任務的對話', original: '這是遊戲的原文。方括號內由遊戲填入。', styles: '有些字詞在遊戲中有特殊樣式。', allIn: '沒有你的語言。顯示語言：', spoiler: '這些台詞講述任務的故事。', openAll: '展開所有對話', closeAll: '收起所有對話', speakers: '說話者', player: '玩家', speakerUnknown: '說話者未確認', toQuest: '前往任務', search: '在此對話中搜尋', searchLabel: '台詞中的字詞', submit: '搜尋', searchNote: '有相符內容的對話會展開。', found: (n, text) => `${n}句台詞包含「${text}」`, match: (n) => `相符 ${n}`, moreMatches: (n) => `另有${n}處，已在下方標出`, noStage: '沒有寫明步驟', play: '逐句閱讀', open: '展開對話', lines: (n) => `${n}句台詞`, notOrdered: '它在此步驟其他目標之前還是之後未確認。', whenOpen: '何時出現未確認。', severalVersions: (n) => `有${n}個版本。玩家會看到哪個未確認。`, version: (n) => `版本 ${n}`, noScript: '沒有找到這段對話的台詞。', noStart: '如何開始未確認。', partsNote: '編號不代表順序。', part: (n) => `部分 ${n}`, notReached: '哪句台詞通向這一部分未確認。', loose: '沒有其他台詞通向的台詞', answers: '可選的回答', goOn: (n) => `接部分 ${n}`, openEnd: '從這裡如何繼續未確認。', joined: '所有回答都接到這裡：', afterOpen: '這些回答是否通向這些台詞未確認。', end: '對話到此結束。', effect: '遊戲中有內容在此開始。', noText: '這句台詞沒有可顯示的文字。', playerName: '玩家名稱', button: '按鈕', picture: '圖片', gap: '由遊戲填入', formsNote: '有斜線時，遊戲會按你的設定選擇形式。' },
-	articles: { ways: { title: '從清單尋找', note: '這不是遊戲中的順序。', main: '主線任務', completion: '完成其他任務所需的任務', recipe: '可能解鎖製作方法的任務', controls: (input) => `教學：${input}` }, none: '這裡還沒有可讀的文章。', sample: '虛構的示例文章，與遊戲內容無關。', revision: (n) => `第${n}版`, translation: { original: () => '原文', translated: () => '譯自日語', outdated: (language) => `譯文尚未更新。顯示語言：${language}`, missing: (language) => `尚未翻譯。顯示語言：${language}` }, inReview: { changed: '遊戲在此處有變化，這一部分正在核對。', gone: '遊戲中已沒有這項內容，這一部分正在核對。' }, unreachable: '目前無法讀取文章。請稍後再試。', field: { 'quest.giver': '給任務的人', 'quest.accept_condition': '接受條件', 'quest.completion_requires': '完成所需', 'quest.objectives': '目標', 'recipe.materials': '材料' }, fromData: '來自遊戲', noValue: { unknown: '未確認', not_read: '有記載，但內容尚未解讀', not_given: '沒有寫明' }, story: '故事的後續', storyNote: '這是本站的說明，不是遊戲中的條件。', unconfirmed: '這一部分未確認。', orderUnconfirmed: '故事是否按此順序發展未確認。', topic: { overview: '概要', people: '人物', places: '地點', spirits: '靈魂', themes: '主題' }, worldNote: '這是本站的文章。', howFar: '顯示多少故事內容？', noSpoilers: '無劇透', howFarNote: '也包括之前的內容。你的選擇不會被儲存。' },
+	articles: { ways: { title: '從清單尋找', note: '這不是遊戲中的順序。', main: '主線任務', completion: '完成其他任務所需的任務', recipe: '可能解鎖製作方法的任務', controls: (input) => `教學：${input}` }, none: '這裡還沒有可讀的文章。', sample: '虛構的示例文章，與遊戲內容無關。', revision: (n) => `第${n}版`, translation: { original: () => '原文', translated: () => '譯自日語', outdated: (language) => `譯文尚未更新。顯示語言：${language}`, missing: (language) => `尚未翻譯。顯示語言：${language}` }, inReview: { changed: '遊戲在此處有變化，這一部分正在核對。', gone: '遊戲中已沒有這項內容，這一部分正在核對。' }, unreachable: '目前無法讀取文章。請稍後再試。', field: { 'quest.giver': '給任務的人', 'quest.accept_condition': '接受條件', 'quest.completion_requires': '完成所需', 'quest.objectives': '目標', 'recipe.materials': '材料' }, fromData: '來自遊戲', noValue: { unknown: '未確認', not_read: '有記載，但內容尚未解讀', not_given: '遊戲中沒有寫明' }, story: '故事的後續', storyNote: '這是本站的說明，不是遊戲中的條件。', unconfirmed: '這一部分未確認。', orderUnconfirmed: '故事是否按此順序發展未確認。', topic: { overview: '概要', people: '人物', places: '地點', spirits: '靈魂', themes: '主題' }, worldNote: '這是本站的文章。', howFar: '顯示多少故事內容？', noSpoilers: '無劇透', howFarNote: '也包括之前的內容。你的選擇不會被儲存。' },
 	aboutSite: { title: '關於Crosslanders\' Space', slogan: '讓你的旅程更加開闊的地方。', idea: '了解Spirit Crossing，創作，分享。網際網路上一座特別的驛站。', more: '權利歸屬和聯絡方式請見：', parts: [{ title: '這是什麼地方', text: ['Crosslanders\' Space是為遊戲Spirit Crossing而設的地方。你可以查資料、重溫故事、以3D查看家具和服裝，還可以在購買曲子前先試聽。', '以後，玩家也可以在這裡展示作品、互相解答問題。'] }, { title: '為誰而設', text: ['為所有玩Spirit Crossing或對它感興趣的人而設，剛開始玩也沒關係。只是閱讀的話不需要帳號。'] }, { title: '非官方', text: ['本站由粉絲製作，與遊戲的製作方Spry Fox沒有關聯，也不代表Spry Fox。'] }] },
-	places: { choose: '從清單中選擇', find: '在此清單中搜尋', rest: '更多頁面', photos: '這裡會掛上大家的照片。現在還不能投稿。', ways: (n) => `${n}組材料`, tool: { required: (name) => `需要：${name}`, better_with: (name) => `更適合用：${name}` }, persons: (n) => `${n}人用`, more: '「+」和數字：其餘的在該物品的頁面上。', activities: { levels: '按等級', unplaced: '歸屬未確認' }, quests: { find: '任務、角色或物品的名稱' }, home: { brings: '帶來什麼', most: (what) => `上限：${what}` }, merchants: { currencies: '支付用', all: '商人', offers: (n) => `${n}件`, sells: '出售', takers: '可以在哪裡使用', others: '另有', nameless: '商人未確認', same: (n) => `有${n}家商店出售的物品完全相同。`, entries: '遊戲中以相同價格重複列出的物品，這裡只列一次。', and: '、', toPerson: '友誼和禮物' }, guild: { beacon: '燈塔', charge: '充能', points: '能量點數', pointsNote: '各等級的點數，不是累計。什麼算作一點未確認。', states: '燈塔顯示的內容及其含義', at: (from, to) => (from === to ? `充能 ${from}` : `充能 ${from}–${to}`), statesNote: '遊戲會根據充能量和當天的貢獻量顯示其中之一。', allStates: '所有文字，按清單', beaconGifts: '給燈塔', friends: '給居民和靈魂', friendsNote: '誰喜歡什麼，請看各物品和居民的頁面。', players: '給其他玩家', others: '其他', friendFrom: (level) => `友誼等級${level}以上`, counts: (points) => `+${points}點`, may: '該職位可以做的事' } }
+	places: { choose: '從清單中選擇', find: '在此清單中搜尋', rest: '更多頁面', photos: '這裡會掛上大家的照片。現在還不能投稿。', ways: (n) => `${n}組材料`, tool: { required: (name) => `需要：${name}`, better_with: (name) => `更適合用：${name}` }, persons: (n) => `${n}人用`, more: '「+」和數字：其餘的在該物品的頁面上。', activities: { levels: '按等級', unplaced: '歸屬未確認' }, quests: { find: '任務、角色或物品的名稱' }, recipe: { how: '如何獲得這個製作方法' }, home: { brings: '帶來什麼', fits: '可放置數' }, merchants: { currencies: '支付用', all: '商人', offers: (n) => `${n}件`, sells: '出售', takers: '可以在哪裡使用', others: '另有', nameless: '商人未確認', same: (n) => `有${n}家商店出售的物品完全相同。`, entries: '遊戲中以相同價格重複列出的物品，這裡只列一次。', and: '、', toPerson: '友誼和禮物' }, guild: { beacon: '燈塔', charge: '充能', points: '能量點數', pointsNote: '各等級的點數，不是累計。什麼算作一點未確認。', states: '燈塔顯示的內容及其含義', at: (from, to) => (from === to ? `充能 ${from}` : `充能 ${from}–${to}`), statesNote: '遊戲會根據充能量和當天的貢獻量顯示其中之一。', allStates: '所有文字，按清單', beaconGifts: '給燈塔', friends: '給居民和靈魂', friendsNote: '誰喜歡什麼，請看各物品和居民的頁面。', players: '給其他玩家', others: '其他', friendFrom: (level) => `友誼等級${level}以上`, counts: (points) => `+${points}點`, may: '該職位可以做的事' } },
+	possibleRewards: '可能得到的獎勵'
 } satisfies InterfaceWords;
 
 export const zhHantPlaza = {
@@ -1069,3 +1069,5 @@ export const zhHantPlaza = {
 		Luna: { who: '露娜', about: '在荒野變換形狀的地方旅行。' }
 	}
 } satisfies PlazaWords;
+/** Why something is not certain. Each reason of the data has one of these: see messages-why.ts. */
+export const why = { inferred: '這是推斷。', open: '未確認。', partly: '其中一部分未確認。', textOnly: '只有遊戲內的文字這樣說。', material: '這是地板、牆壁、天花板或屋頂的材料。', place: '沒有寫明可以擺放在哪裡。', notPlaced: '玩家很可能無法擺放它。', differ: '兩處內容不一致。', materials: '沒有寫明材料。', way: '沒有找到獲得方式。', rewardOf: '這是獎勵，但沒有找到由什麼給予。', recipient: '沒有寫明誰接收。', noBeacon: '這不是給燈塔的供品。', amount: '實際獲得的數量未確認。', seasons: '它有多個季節。', rarities: '它有多個稀有度。', combined: '各條件如何組合未確認。', more: '是否還有其他條件未確認。', condition: '沒有寫明條件。', rank: '是名次還是參加者的比例，屬於推斷。', rewards: '沒有寫明獎勵。', rewardsGone: '沒有找到獎勵。', unknownThing: '其中提到了本站不了解的東西。', oneOf: '只寫明它符合某個條件。', sold: '那裡是否出售未確認。', station: '沒有寫明在哪裡製作。', sourceOpen: '有條件，但沒有寫明獲得方式。', world: '它看起來是世界中的物體，而不是可以擁有的東西。', category: '沒有寫明類別。', shared: '指的是兩者中的哪一個未確認。', ranking: '最終排名如何決定未確認。', levelNeeded: '從這個等級起可以使用。是否由該等級給予未確認。', noLevel: '這是獎勵，但沒有找到給予它的等級。', levels: '寫有兩個不同的等級。哪一個正確未確認。', dyes: '它有初始染料，但沒有寫明能用哪些染料。', noDyeing: '沒有寫明能否染色。', firstDye: '沒有寫明初始染料。', notDyed: '它標有不染色的標記，其作用未確認。', unlocksDye: '沒有找到由它解鎖的染料。', dyeTaker: '沒有找到能用這種染料的東西。', dates: '沒有寫明日期。', useOpen: '這段文字所說的用途未確認。', step: '是否真的需要這一階的工具未確認。', tool: '是否需要工具未確認。', doing: '可以用它做什麼未確認。', questGives: '任務中提到了它。任務是否給予未確認。', opener: '沒有找到由什麼解鎖。', offered: '遊戲的清單中沒有它（版本16.0.2）。', friends: '任何友誼等級的清單中都沒有它（版本16.0.2）。', recipes: '沒有寫明有哪些製作方法。', speed: '沒有寫明速度。', whichList: '沒有寫明何時使用哪個清單。', whichRecipe: '沒有寫明是哪個製作方法。', accept: '接受任務是否需要這個等級未確認。', acceptOwn: '它有一個條件，是否是接受條件未確認。', anew: '何時重新開始未確認。', effect: '在遊戲中的效果未確認。', time: '沒有寫明時間。', players: '沒有寫明是否指玩家之間的好友關係。', always: '沒有寫明是否每次都這麼長。', which: '沒有寫明是其中哪一個。', same: '沒有寫明是否為同一存在。', seen: '這只是在那裡看到的情況，不是規則。', target: '需要多少未確認。', limitTime: '第二個上限對應哪段時間未確認。', name: '它沒有玩家能看到的名稱。', noSide: '本站不作判斷。', key: '初始沒有設定按鍵。', option: '有一個選項沒有文字。', hint: '哪段文字是提示未確認。' } satisfies Why;

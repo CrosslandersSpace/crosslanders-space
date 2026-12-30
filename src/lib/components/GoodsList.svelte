@@ -24,11 +24,6 @@
 	};
 	const choices = $derived(DEALS.flatMap((d) => filter.options.find((o) => o.key === keyOf(d)) ?? []).map((o) => ({ deal: DEALS.find((d) => keyOf(d) === o.key)!, count: o.count })));
 	const ref = (id: string): EntityRef => ({ type: 'item', id });
-	const names = $derived(goods.map((g) => page.nameOf(ref(g.id))));
-	const isTwin = (id: string) => {
-		const name = page.nameOf(ref(id));
-		return name === null || names.indexOf(name) !== names.lastIndexOf(name);
-	};
 	/** The same long list of things stands once on the page. */
 	const marks = $derived(deal === 'buy' ? listMarks(goods.flatMap((g) => countSame(g.buy.rows).map(({ one }) => one.costs ?? []))) : []);
 	const place = (entry: number, offer: number) => goods.slice(0, entry).reduce((n, g) => n + countSame(g.buy.rows).length, 0) + offer;
@@ -56,7 +51,6 @@
 	{#each goods as g, i (g.id)}
 		<li>
 			<TargetLink target={{ state: 'resolved', ref: ref(g.id) }} {page} />
-			{#if isTwin(g.id)}<span class="unknown">{m.systems.numberHere(g.id)}</span>{/if}
 			{#if deal === null}
 				{#each DEALS.filter((d) => totalOf(g, d) > 0) as d (d)}
 					<p>{words.deals[d]} {#if d !== 'sell'}– <a href="{page.pathOf(ref(g.id))}#{partOf[d]}"><Digits text={words.of(totalOf(g, d))} {page} /></a>{/if}</p>

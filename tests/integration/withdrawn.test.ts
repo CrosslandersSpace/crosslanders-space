@@ -413,10 +413,11 @@ describe('the pages', () => {
 			expect(chosenOf(mine, things, gone)).toEqual([mine[0]]);
 			expect(things.get('item:9001')).toMatchObject({ name: null, withheld: true });
 			expect(chosenOf(mine, things, { ...gone, state: null })).toEqual(mine);
-			// The words do not say that the game no longer has it.
-			for (const language of ['en', 'ja'] as const) {
-				const { records, gap } = messagesFor(language).messages;
-				expect(records.goneThing('1')).toContain(gap.not_shown);
+			// The words speak of this site, not of the game: they do not say that it no longer has it.
+			for (const [language, site, game] of [['en', 'on this site', /game/i], ['ja', 'このサイト', /ゲーム/]] as const) {
+				const said = messagesFor(language).messages.records.goneThing('1');
+				expect(said).toContain(site);
+				expect(said).not.toMatch(game);
 			}
 		});
 	});

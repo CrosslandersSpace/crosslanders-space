@@ -213,6 +213,67 @@ describe.skipIf(!process.env.TEST_BROWSER)('the garden on the front page in a br
 			await tab.key('Escape');
 			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'home'`);
 		});
+		/** The invented release has no pictures of the garden. This one comes when `globalThis.come()` is called. */
+		const PICTURE = `(() => { const near = document.createElement('picture'); near.className = 'near'; const i = document.createElement('img'); i.loading = 'lazy'; near.append(i); document.querySelector('#fashion').prepend(near); globalThis.near = i; const here = new Promise((done) => { globalThis.come = done; }); i.decode = () => here; })()`;
+		it('is asked for only when somebody stays or opens a place, and never on a line that saves', { timeout: PATIENCE }, async () => {
+			await screen(1366, 650);
+			await visit();
+			await tab.until(`document.readyState === 'complete'`);
+			// Whoever does something every second is on the way.
+			for (let i = 0; i < 6; i++) {
+				await new Promise((done) => setTimeout(done, 1000));
+				await tab.key('ArrowRight');
+			}
+			expect(await told('open')).toEqual([]);
+			await comes();
+			expect(await told('complete')).toEqual([]);
+
+			await visit();
+			await tab.until(`document.readyState === 'complete'`);
+			await tab.run(PICTURE);
+			await press('.sign.fashion a');
+			await new Promise((done) => setTimeout(done, 5000));
+			// The picture of the place first, however long it takes.
+			expect([await tab.run('near.loading'), await told('open')]).toEqual(['eager', []]);
+			await tab.run('come()');
+			await comes();
+			await tab.until(`told.some((t) => t.is === 'complete')`);
+			// The picture of the garden is where it was.
+			expect(await tab.run(`document.querySelector('[data-part="picture"]').getAnimations().length`)).toBe(0);
+
+			await visit(`Object.defineProperty(navigator, 'connection', { value: { saveData: true, effectiveType: '4g' } });`);
+			await tab.until(`document.readyState === 'complete'`);
+			await press('.sign.fashion a');
+			await new Promise((done) => setTimeout(done, 5000));
+			expect([await told('open'), await told('complete')]).toEqual([[], []]);
+		});
+		it('goes nearer by itself until the picture of the place is there', { timeout: PATIENCE }, async () => {
+			await screen(1366, 650);
+			await visit();
+			await tab.until(`document.readyState === 'complete'`);
+			const wide = () => tab.run<number>(`document.querySelector('[data-part="picture"]').getBoundingClientRect().width`);
+			const before = await wide();
+			await tab.run(PICTURE);
+			await press('.sign.fashion a');
+			await tab.until(`document.querySelector('[data-part="picture"]').getBoundingClientRect().width > ${before * 1.5}`);
+			// Whoever goes back at once sees the whole garden.
+			await tab.key('Escape');
+			await tab.until(`document.querySelector('[data-part="picture"]').getAnimations().length === 0`);
+			expect(await wide()).toBeCloseTo(before, 0);
+		});
+		it('stands at the place already when it comes after the press', { timeout: PATIENCE }, async () => {
+			await screen(1366, 650);
+			await visit(`globalThis.Worker = class { constructor() { globalThis.ready = () => this.onmessage({ data: 'ready' }); } postMessage(what) { told.push(what); } terminate() {} };`);
+			await tab.until(`told.some((t) => t.is === 'open')`);
+			await press('.sign.fashion a');
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'fashion'`);
+			expect((await told('fly')).at(-1)).toMatchObject({ long: 0 });
+			await tab.run('ready()');
+			await comes();
+			await tab.key('Escape');
+			await tab.until(`told.findLast((t) => t.is === 'fly').to === 'home'`);
+			expect((await told('fly')).at(-1)!.long).toBeGreaterThan(0);
+		});
 		it('draws nothing behind what covers the whole window', { timeout: PATIENCE }, async () => {
 			await screen(1366, 650);
 			await visit();

@@ -7,7 +7,7 @@ export const loreEn = {
 	/** Behind the word, if a text of the game says it. */
 	byText: 'A text of the game says so.',
 	relations: 'Others in the quests of this character',
-	relationsNote: 'These are only references in the game files. They do not say how the characters know each other, or when in a story it happens.',
+	relationsNote: 'How the characters know each other, or when in a story it happens, is not stated.',
 	relation: {
 		speaks: 'Speak in the texts of a quest that this character gives',
 		aim: 'Named by an objective of a quest that this character gives',
@@ -26,7 +26,7 @@ export const loreJa: typeof loreEn = {
 	natureOf: { person: '人物', spirit: '精霊', both_stated: '人物と精霊の両方(それぞれゲーム内の文章による)', person_by_tag: 'ゲーム内の文章では精霊、説明のないタグでは人物', spirit_by_tag: 'ゲーム内の文章では人物、説明のないタグでは精霊' },
 	byText: 'ゲーム内の文章に記載があります。',
 	relations: 'この人物のクエストに出てくる相手',
-	relationsNote: 'ゲームデータにある参照だけを示します。お互いの間柄や、物語のどの時点のことかを示すものではありません。',
+	relationsNote: 'お互いの間柄や、物語のどの時点のことかは記載がありません。',
 	relation: {
 		speaks: 'この人物が依頼主のクエストの文章で話す相手',
 		aim: 'この人物が依頼主のクエストの目標に指定されている相手',

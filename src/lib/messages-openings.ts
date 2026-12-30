@@ -3,11 +3,11 @@ export const openingsEn = {
 	title: 'What unlocks what',
 	/** Link to the list, from where somebody looks for it. */
 	find: 'Find what unlocks something',
-	note: 'Read from the game files. What is decided only online, while one plays, is not in them. The order is by name and is none of the game.',
+	note: 'What is decided only online is missing here. The order is by name.',
 	features: 'Features and stock',
 	items: 'Items that a level or a quest unlocks',
 	gated: 'Things and people that ask for a level',
-	open: 'Something is closed, and what opens it is not in the game files',
+	open: 'Something is closed, and what opens it is not stated',
 	unnamed: (n: number) => `Something without a name in the game (number ${n} here)`,
 	unnamedOne: 'Something without a name in the game',
 	/** Behind an opening part. */
@@ -23,7 +23,7 @@ export const openingsEn = {
 		quests: (n: number) => `${n} ${n === 1 ? 'quest' : 'quests'}`,
 		default: (n: number) => `${n} of a kind that is not stated`
 	},
-	partNote: 'The numbers are from the game’s own summary. Which things they are is only said where the game files say it.',
+	partNote: 'The numbers are from the game’s own summary. Which things they are stands here only where it is stated.',
 	made: 'made at',
 	use: {
 		send_direct_messages: 'Sending messages to the other player',
@@ -33,7 +33,7 @@ export const openingsEn = {
 		teleport_to_player: 'Travelling to the other player at once',
 		see_presence: 'Seeing whether the other player is there'
 	},
-	useNote: 'The game asks for this. Whether it asks for more while one plays online is not in the game files.',
+	useNote: 'The game asks for this. Whether it asks for more online is not confirmed.',
 	step: 'listed at stage',
 	reward: 'as what its reward stands for',
 	what: {
@@ -51,11 +51,11 @@ export const openingsEn = {
 export const openingsJa: typeof openingsEn = {
 	title: '解放されるものと解放の方法',
 	find: '解放されるものから、解放の方法を探す',
-	note: 'ゲームデータから読み取った内容です。プレイ中にオンラインで決まることは含まれません。並びは名称順で、ゲーム内の順序ではありません。',
+	note: 'オンラインで決まることは含みません。並びは名称順です。',
 	features: '機能・品ぞろえ',
 	items: 'レベルやクエストで解放されるアイテム',
 	gated: 'レベルが必要なもの・人物',
-	open: '解放が必要で、その方法がゲームデータにないもの',
+	open: '解放が必要で、その方法の記載がないもの',
 	unnamed: (n) => `ゲーム内に名称がないもの(当サイトでの番号${n})`,
 	unnamedOne: 'ゲーム内に名称がないもの',
 	allUnnamed: (n) => `ほかに、ゲーム内に名称がないもの ${n}件`,
@@ -70,7 +70,7 @@ export const openingsJa: typeof openingsEn = {
 		quests: (n) => `クエスト ${n}件`,
 		default: (n) => `種類の記載がないもの ${n}件`
 	},
-	partNote: '数はゲーム内の要約によるものです。どれを指すかは、ゲームデータに記載がある場合だけ示します。',
+	partNote: '数はゲーム内の要約によるものです。どれを指すかは、記載がある場合だけ示します。',
 	made: '制作場所:',
 	use: {
 		send_direct_messages: '相手のプレイヤーへのメッセージ送信',
@@ -80,7 +80,7 @@ export const openingsJa: typeof openingsEn = {
 		teleport_to_player: '相手のプレイヤーのもとへの瞬間移動',
 		see_presence: '相手のプレイヤーがいるかどうかの確認'
 	},
-	useNote: 'ゲームはこの解放を求めます。プレイ中にオンラインでほかの条件も求めるかどうかは、ゲームデータにありません。',
+	useNote: 'ゲームはこの解放を求めます。オンラインでほかの条件も求めるかどうかは未確認です。',
 	step: '記載されている段階:',
 	reward: '報酬が表すものとして',
 	what: {

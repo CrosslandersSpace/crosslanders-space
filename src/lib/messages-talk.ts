@@ -6,7 +6,7 @@ export const talkEn = {
 	plaza: 'To the plaza',
 	choices: 'What do you want to ask?',
 	/** Once, in the fold. */
-	own: 'What the residents say here was written by this site, from the texts and data of the game. Only what stands behind a line and is marked so are words of the game.',
+	own: 'What the residents say here was written by this site, after what the game says. Only what stands behind a line and is marked so are words of the game.',
 	quote: 'Words of the game',
 	maybe: 'perhaps',
 	world: {
@@ -59,7 +59,7 @@ export const talkJa: typeof talkEn = {
 	back: 'もどる',
 	plaza: '広場へ',
 	choices: '何を聞きますか？',
-	own: '住人の言葉は、ゲームの文章とデータをもとに、このサイトが書いたものです。線の後ろにあり「ゲームの文章」と書かれている部分だけが、ゲームの言葉です。',
+	own: '住人の言葉は、ゲームの内容をもとに、このサイトが書いたものです。線の後ろにあり「ゲームの文章」と書かれている部分だけが、ゲームの言葉です。',
 	quote: 'ゲームの文章',
 	maybe: 'たぶん',
 	world: {

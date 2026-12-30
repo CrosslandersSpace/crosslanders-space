@@ -245,14 +245,21 @@ export async function viewOf(source: PageSource, view: View['id'], entityId: str
 	return quest ? (quest.errand ? 'G04' : 'G03') : view;
 }
 
+/** More than there are of any type. */
+const ALL = 1_000_000;
 /** One page of the names that lead to a page of their own. null: there is no such page. */
 export async function namesPage(
 	source: PageSource,
 	filter: Parameters<PageSource['names']>[0],
 	locale: Locale,
-	page: number
+	page: number,
+	/** A smaller number comes first. Those with a name still come before the others, and equal ones keep their order. */
+	rank: ((id: string) => number) | null = null
 ) {
-	const { total, named, withheld, ids, notShown } = await source.names(filter, locale, (page - 1) * LINKS_PER_PAGE, LINKS_PER_PAGE);
+	const from = (page - 1) * LINKS_PER_PAGE;
+	const { total, named, withheld, ids: all, notShown } = await source.names(filter, locale, rank ? 0 : from, rank ? ALL : LINKS_PER_PAGE);
+	const ranked = (some: string[]) => some.toSorted((a, b) => rank!(a) - rank!(b));
+	const ids = rank ? [...ranked(all.slice(0, named)), ...ranked(all.slice(named))].slice(from, from + LINKS_PER_PAGE) : all;
 	const paging = pagingOf(total, page, LINKS_PER_PAGE);
 	const refs = ids.map((id): EntityRef => ({ type: filter.type, id }));
 	return paging && { total, named, unnamed: total - named - notShown.length, notShown: notShown.length, withheld, refs, paging };

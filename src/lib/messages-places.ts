@@ -18,10 +18,14 @@ export const placesEn = {
 		unplaced: 'What they belong to is not confirmed'
 	},
 	quests: { find: 'Name of a quest, a person or a thing' },
+	recipe: {
+		how: 'How to get this recipe'
+	},
 	home: {
 		/** Of a level. */
 		brings: 'What it brings',
-		most: (what: string) => `Most things: ${what}`
+		/** How many things there can be at a level. */
+		fits: 'Fits'
 	},
 	merchants: {
 		currencies: 'Pay with',
@@ -80,9 +84,12 @@ export const placesJa: typeof placesEn = {
 		unplaced: '何に属するか未確認のもの'
 	},
 	quests: { find: 'クエスト・人物・ものの名前' },
+	recipe: {
+		how: 'このレシピの入手方法'
+	},
 	home: {
 		brings: '増えるもの',
-		most: (what) => `上限: ${what}`
+		fits: '置ける数'
 	},
 	merchants: {
 		currencies: '支払うもの',
