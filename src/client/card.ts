@@ -70,7 +70,9 @@ function groupAt(mark: HTMLElement): string {
 	if (known) return known;
 	const name = `group ${++count}`;
 	groups.set(mark, name);
-	cards.set(name, Promise.resolve(mark.parentElement!.querySelector<HTMLElement>('[data-card]')!));
+	// The same group further down leads to the first one.
+	const home = mark instanceof HTMLAnchorElement ? document.getElementById(mark.hash.slice(1))! : mark.parentElement!;
+	cards.set(name, Promise.resolve(home.querySelector<HTMLElement>('[data-card]')!));
 	return name;
 }
 
@@ -103,10 +105,10 @@ async function show(address: string, at: HTMLElement | null, whole: string): Pro
 
 /** The name over a picture stays in the part that it is in: moved from the edge, and below the picture where there is no room above. */
 function keepInside(event: Event): void {
-	const mark = (event.target as Element).closest('a[data-mention], summary[data-group]');
+	const mark = (event.target as Element).closest('a[data-mention], [data-group]');
 	const name = mark?.querySelector<HTMLElement>('[data-bubble]');
 	if (!mark || !name) return;
-	name.style.translate = '';
+	name.style.margin = '';
 	let part = mark.parentElement;
 	while (part && getComputedStyle(part).overflowY === 'visible') part = part.parentElement;
 	const at = part?.getBoundingClientRect() ?? { left: 0, top: 0 };
@@ -115,7 +117,8 @@ function keepInside(event: Event): void {
 	const x = Math.max(at.left - own.left, Math.min(0, at.left + clientWidth - own.right));
 	const below = mark.getBoundingClientRect().bottom - own.top;
 	const y = own.top >= at.top ? 0 : own.bottom + below <= at.top + clientHeight ? below : at.top - own.top;
-	if (x || y) name.style.translate = `${x}px ${y}px`;
+	// It is placed from the lower left corner.
+	if (x || y) name.style.margin = `0 0 ${-y}px ${x}px`;
 }
 document.addEventListener('pointerover', keepInside);
 document.addEventListener('focusin', keepInside);
@@ -132,7 +135,7 @@ document.addEventListener(
 			return;
 		}
 		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-		const group = target.closest<HTMLElement>('summary[data-group]');
+		const group = target.closest<HTMLElement>('[data-group]');
 		if (group) {
 			event.preventDefault();
 			return void show(groupAt(group), box?.contains(group) ? null : group, location.href);

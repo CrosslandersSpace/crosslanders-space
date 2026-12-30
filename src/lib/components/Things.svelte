@@ -17,7 +17,7 @@
 {#if things.length > 0}
 	<p class="things">{#each things as { target, quantity }, i (i)}<Mention {target} picture={pictureOf(target)} amount={quantityText(quantity, page.m)} {page} />{/each}</p>
 {/if}
-{#if others.length > 0}<Slots slots={others} {page} />{/if}
+{#if others.length > 0}<Slots slots={others} pictured {page} />{/if}
 
 <style>
 	.things {

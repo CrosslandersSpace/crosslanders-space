@@ -230,7 +230,7 @@
 						{#snippet after(a)}
 							{#each holdersOf(a) as { kind, target }, h (h)}{m.item.holder[kind]}: <TargetLink {target} {page} />{/each}
 							{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
-							{#if a.costs?.length}<Slots slots={a.costs} {page} />{/if}
+							{#if a.costs?.length}<Slots slots={a.costs} pictured {page} />{/if}
 						{/snippet}
 					</GivenWays>
 				{:else if rows.length > 0}
@@ -243,7 +243,7 @@
 								{#if a.quantity.state === 'given' && a.quantity.value !== 1}<Digits text={amount(a.quantity, m.item.gets)} {page} />{/if}
 								{#if a.match === 'tags' && !byCondition(group)}({m.meetsCondition}){/if}
 								{@render sameNamed(twins)}
-								{#if a.costs}<Slots slots={a.costs} {marks} {page} />{/if}
+								{#if a.costs}<Slots slots={a.costs} pictured {marks} {page} />{/if}
 							</li>
 						{/each}
 					</ul>
@@ -306,7 +306,7 @@
 	{@render needs?.('for')}
 	{#if item.sell.length > 0}
 		<Fold id="part-sell" title={m.sell}>
-			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} {page} />{/each}
+			{#each countSame(item.sell) as { one }, i (i)}<Slots slots={one} pictured {page} />{/each}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the path of a view -->
 			<p class="links"><a href="/{page.locale}/{viewById('G06').path}?list=sales">{m.filter.toList(m.systems.sections.sales)}</a></p>
 		</Fold>

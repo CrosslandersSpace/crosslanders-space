@@ -27,7 +27,7 @@ describe('I02V one item', () => {
 		const lamp = await openMain('/en/items/103');
 		expect(lines(lamp)).toContain(`Something earthen (${m.meetsCondition})`);
 		expect(foldOf(lamp)).toContain(m.quantityUnknown);
-		expect(part(await openMain('/en/items/104'), 'part-ways')).toContain(`${m.condition} ×5 · ${m.role.any}: Earths`);
+		expect(part(await openMain('/en/items/104'), 'part-ways')).toMatch(new RegExp(`Earths ?×5 ${m.screen.anyOf('Earths')} Red clay Marsh reed`));
 	});
 	it('I02V-T: the price to buy it and what selling it gives stand apart, each in its own words', async () => {
 		const reed = await openMain('/en/items/101');
@@ -41,7 +41,8 @@ describe('I02V one item', () => {
 		const clay = lines(await openMain('/en/items/102'));
 		expect(clay).toContain(`Long bench ${m.item.needs.buy('×3')} ${m.item.forPieces('×2')} ${m.item.merchant}: Merla (${m.meetsCondition})`);
 		const bench = part(await openMain('/en/items/104'), 'part-ways');
-		expect(bench).toMatch(new RegExp(`Merla ${m.item.gets('×2')} ${m.condition} ×3`));
+		// Of a single thing that meets the condition nothing is to be chosen: it stands there itself.
+		expect(bench).toMatch(new RegExp(`Merla ${m.item.gets('×2')} Red clay ×3`));
 		// A number that is not given is never one.
 		expect(foldOf(await openMain('/en/items/102'))).toContain(m.quantityUnknown);
 		expect(words(await openMain('/en/items/102'))).not.toMatch(/×1\b/);
@@ -69,7 +70,7 @@ describe('I02V one item', () => {
 				const target = await openPage(`/en/items/${use.target.ref.id}`, readerOf(world));
 				const own = await openPage(`/en/items/${item.id}`, readerOf(world));
 				const amount = `×${use.quantity.value}`;
-				const named = use.match === 'tags' ? m.condition : world.texts.find((t) => t.ref.id === item.id && t.locale === 'en')!.text;
+				const named = use.match === 'tags' ? 'Earths' : world.texts.find((t) => t.ref.id === item.id && t.locale === 'en')!.text;
 				expect(words(elements(target.body, 'main')[0]!).replace(/\s/g, '')).toContain(`${named}${amount}`.replace(/\s/g, ''));
 				expect(words(own.body)).toContain(m.item.needs.craft(amount));
 				for (const { body } of [target, own]) expect(words(body)).toContain('9.9');

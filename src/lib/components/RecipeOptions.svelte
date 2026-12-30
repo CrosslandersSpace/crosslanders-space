@@ -31,7 +31,7 @@
 	{#if option.station.state !== 'not_given'}
 		<p>{m.station}: <TargetLink target={option.station} {page} /></p>
 	{/if}
-	<Slots slots={option.costs} {page} />
+	<Slots slots={option.costs} pictured {page} />
 {:else}
 	<svelte:element this={`h${level}`}>{m.costs}</svelte:element>
 	<p class="unknown">{m.noInformation}</p>

@@ -38,7 +38,7 @@
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}
 			</ul>
 			<p class="part">{m.rewards}</p>
-			{#each errand.rewards as slots, j (j)}<Slots {slots} {page} />{:else}
+			{#each errand.rewards as slots, j (j)}<Slots {slots} pictured {page} />{:else}
 				<p class="unknown">{m.noInformation}</p>
 			{/each}
 		</section>

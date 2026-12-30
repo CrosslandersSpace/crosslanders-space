@@ -1,23 +1,36 @@
 <script lang="ts">
 	import type { Slot, Target } from '../contracts/web.ts';
 	import { conditionWords, slotText } from '../display.ts';
+	import { putAside } from '../doubts.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { Picture } from '../server/assets/shown.ts';
 	import CardBar from './CardBar.svelte';
 	import Digits from './Digits.svelte';
 	import Mention from './Mention.svelte';
+	import Tags from './Tags.svelte';
 
-	/** Something of a group, of which any will do: what the group is and how many, and pressed the things that belong to it. The script shows them in the small card. */
-	let { slot, small, amount = '', page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; page: PageContext } = $props();
-	/** Enough to see what is meant. The rest stands among the details of the page. */
-	const FEW = 24;
-	const words = $derived(conditionWords(slot, page) ?? slotText(slot, page.m));
-	const things = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
+	/**
+	 * Something of a group, of which any will do: some of its things and how many, and pressed all that belong to it. The script shows them in the small card.
+	 * `list`: the address of the group on this page. Only the `first` with it holds the things; the others open those.
+	 */
+	let { slot, small, amount = '', list, page }: { slot: Exclude<Slot, { kind: 'target' }>; small: Record<string, Picture>; amount?: string; list?: { id: string; first: boolean } | undefined; page: PageContext } = $props();
+	/** More than any group has now (36 in 16.0.2). */
+	const FEW = 40;
+	const said = $derived(conditionWords(slot, page));
+	const words = $derived(said ?? slotText(slot, page.m));
+	const every = $derived((slot.kind === 'choice' ? slot.items : slot.matches) ?? []);
+	/** What has no name is counted at the end of the screen, as in `Matches`. */
+	// Pages are made once, on the server.
+	// svelte-ignore state_referenced_locally
+	const missing = every.filter((t) => t.state !== 'resolved').length;
+	// svelte-ignore state_referenced_locally
+	const aside = missing > 0 && missing < every.length && putAside(page.m.namelessLabels(missing, true));
+	const things = $derived(aside ? every.filter((t) => t.state === 'resolved') : every);
 	/** Of a single thing nothing is to be chosen. */
-	const only = $derived(things.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
+	const only = $derived(every.length === 1 && things[0]!.state === 'resolved' && (slot.kind !== 'choice' || slot.options === 1) ? things[0]! : null);
 	const pictureOf = (t: Target) => (t.state === 'resolved' && t.ref.type === 'item' ? small[t.ref.id] : undefined);
 	/** Several beside each other, so that none looks like the only one. */
-	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 3));
+	const pictures = $derived(things.flatMap((t) => pictureOf(t) ?? []).slice(0, 4));
 	/** One picture of several things would look like the only one, so the words stay beside it. */
 	const speaks = $derived(pictures.length === 0 || (pictures.length === 1 && things.length > 1));
 </script>
@@ -28,11 +41,16 @@
 {/snippet}
 
 {#if only}<Mention target={only} picture={pictureOf(only)} {amount} {page} />
+{:else if things.length > 0 && list && !list.first}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an address on this page -->
+	<a class="same" href="#{list.id}" data-group>{@render face()}</a>
 {:else if things.length > 0}
-	<details>
+	<details id={list?.id}>
 		<summary data-group>{@render face()}</summary>
 		<div class="members" data-card>
 			<CardBar {page}>{page.m.screen.anyOf(words)}</CardBar>
+			<!-- What has several parts is said where one looks for it, not beside each picture. -->
+			{#if !said && slot.kind === 'condition' && slot.tags?.length}<div class="parts"><Tags tags={slot.tags} {page} /></div>{/if}
 			{#each things.slice(0, FEW) as target, i (i)}<Mention {target} picture={pictureOf(target)} {page} />{/each}
 			{#if things.length > FEW}<p>{page.m.more(things.length - FEW)}</p>{/if}
 		</div>
@@ -41,6 +59,7 @@
 
 <style>
 	summary,
+	.same,
 	.face {
 		position: relative;
 		display: inline-flex;
@@ -50,16 +69,22 @@
 		min-height: 2.75rem;
 		list-style: none;
 	}
-	summary {
+	summary,
+	.same {
 		padding-inline: 0.6rem;
 		border-radius: 1.4rem;
 		background: var(--button);
 		cursor: pointer;
 	}
+	.same {
+		text-decoration: none;
+		color: var(--ink);
+	}
 	summary::-webkit-details-marker {
 		display: none;
 	}
 	summary:hover,
+	.same:hover,
 	details[open] > summary {
 		background: var(--chosen);
 	}
@@ -87,7 +112,7 @@
 	:not(:hover, :focus-visible) > .quiet {
 		/* As in `Mention`. */
 		inset: 0;
-		translate: none !important;
+		margin: 0 !important;
 		width: auto;
 		overflow: hidden;
 		clip-path: inset(50%);
@@ -104,6 +129,10 @@
 		padding: 0.25rem 0.75rem;
 		border-radius: 1rem;
 		background: var(--button);
+	}
+	.parts {
+		width: 100%;
+		font-size: 0.8125rem;
 	}
 	.members p {
 		width: 100%;
