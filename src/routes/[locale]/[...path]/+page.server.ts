@@ -27,12 +27,12 @@ import { readWithSections } from '../../../lib/server/read-model/systems.ts';
 import { readThemes } from '../../../lib/server/read-model/themes.ts';
 import { newAddress } from '../../../lib/server/old-address.ts';
 import { portraitsOf, type Portrait } from '../../../lib/server/editorial/stories.ts';
-import type { EntityRef } from '../../../lib/contracts/web.ts';
+import type { EntityRef, Target } from '../../../lib/contracts/web.ts';
 import { withFills } from '../../../lib/server/fills.ts';
 import type { PageServerLoad } from './$types';
 
 /** Contents whose things all have their small pictures. */
-const PICTURED = ['records', 'merchants', 'section', 'errands'] as const;
+const PICTURED = ['records', 'merchants', 'section', 'errands', 'quests'] as const;
 const isPictured = <C extends { kind: string }>(content: C): content is Extract<C, { kind: (typeof PICTURED)[number] }> => (PICTURED as readonly string[]).includes(content.kind);
 
 export const load: PageServerLoad = async ({ params, url, locals, route, parent }) => {
@@ -121,7 +121,7 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	const liked = shownItem?.entity.type === 'item' ? [...(shownItem.entity.plant?.likes ?? []).flatMap((l) => l.examples), ...(shownItem.entity.likedBy?.examples ?? [])].flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])) : [];
 	const small = { ...(await readPictures(assets, liked, 128)), ...(await readSmallPictures(assets, [...new Set([...named, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])])) };
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
-	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? content.rows.map((r) => r.giver) : [])];
+	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : []), ...(content.kind === 'quests' ? [...content.rows.map((r) => r.giver), ...content.givers.map((g): Target => ({ state: 'resolved', ref: g.ref }))] : [])];
 	const portraits = people || givers.length > 0 || content.kind === 'merchants' ? await portraitsOf(assets) : new Map<string, Portrait>();
 	const faces = Object.fromEntries(people || content.kind === 'merchants' ? portraits : givers.flatMap((p) => (p.state === 'resolved' && portraits.has(p.ref.id) ? [[p.ref.id, portraits.get(p.ref.id)!]] : [])));
 	const giverFace = (giver?.state === 'resolved' && faces[giver.ref.id]) || null;

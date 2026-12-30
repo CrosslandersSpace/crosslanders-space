@@ -8,6 +8,7 @@ import { namesPage, textsOf, type KindList, type PageTexts, type Paging } from '
 import type { NearName } from './near.ts';
 import type { NameHit } from './search.ts';
 import type { Holder } from './outline.ts';
+import type { Brings } from './quest-brings.ts';
 import type { PageSource } from './source.ts';
 
 const GOALS = [...OBJECTIVE_KINDS, 'unknown', 'not_given'] as const;
@@ -29,7 +30,7 @@ export type QuestListContent = {
 	/** If no name has the text in it: names written nearly like it that find a quest in the same way, without the other conditions. */
 	near: NearName[];
 	tooLong: boolean;
-	rows: (Quest & { questKind: WebQuest['questKind']; giver: Target; match: NameHit['match'] })[];
+	rows: (Quest & { questKind: WebQuest['questKind']; giver: Target; match: NameHit['match'] } & Brings)[];
 	total: number;
 	/** Of these, without a name in any language: they come last. */
 	unnamed: number;
@@ -78,7 +79,7 @@ export async function readQuests(
 	locale: Locale,
 	page: number
 ): Promise<QuestListContent | null> {
-	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes } = await source.questOutline();
+	const { kinds: counts, givers, links, levels, days, goals: byGoal, recipes, brings } = await source.questOutline();
 	const kinds = kindLists(counts);
 	const goals = GOALS.map((goal) => ({ goal, quests: byGoal[goal]?.length ?? 0 })).filter((g) => g.quests > 0);
 	const opening = { recipe: recipes, completion: [...new Set(links.flatMap((l) => (l.kind === 'completion' ? l.to : [])))] };
@@ -115,7 +116,7 @@ export async function readQuests(
 	if (!found) return null;
 	const other = byText?.other?.length ? (await source.names(filterBy(byText.other), locale, 0, 0)).total : 0;
 	const facts = new Map((await source.resultFacts(found.refs)).map((f) => [entityKey(f.ref), f.quest!]));
-	const rows = found.refs.map((ref) => ({ ref, ...facts.get(entityKey(ref))!, match: byText?.matches?.get(ref.id) ?? null }));
+	const rows = found.refs.map((ref) => ({ ref, ...facts.get(entityKey(ref))!, ...(brings[ref.id] ?? { gives: [], more: 0, level: null }), match: byText?.matches?.get(ref.id) ?? null }));
 	const people = givers.map(({ id, quests }) => ({ ref: { type: 'character' as const, id }, quests }));
 	return {
 		kind: 'quests',

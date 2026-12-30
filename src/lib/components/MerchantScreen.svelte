@@ -90,7 +90,7 @@
 		{#if chosen}<p class="title">{title}</p>{:else}{@render heading()}{/if}
 		{#if sample && !chosen}<p class="note">{m.sampleData}</p>{/if}
 		<div class="head">
-			{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips {page} />{/if}
+			{#if beside.length > 1}<Sections sections={beside} selected={null} view="G06" {here} chips slides {page} />{/if}
 			<ListFilter {filter} list={null} {here} behind {page} />
 		</div>
 		{#if coins.length > 0}
