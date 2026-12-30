@@ -468,7 +468,7 @@ describe('the pages', () => {
 		const paths = (locale: string) => [
 			`/${locale}`, ...VIEWS.map((v) => `/${locale}/${v.path}`), ...ids.map((p) => p.replace('/en/', `/${locale}/`)),
 			`/${locale}/search?q=${SECRET}`, `/${locale}/search?q=${SECRET.toLowerCase()}&type=item`, `/${locale}/search?q=${ITEM}`, `/${locale}/items?q=${SECRET}`,
-			`/${locale}/guide/economy?list=${ITEM}`, `/${locale}/guide/crafting?by=material&q=${SECRET}`,
+			`/${locale}/guide/economy?list=${ITEM}`, `/${locale}/guide/economy?shop=0`, `/${locale}/guide/crafting?by=material&q=${SECRET}`,
 			`/${locale}/guide/start?ask=friendship`, `/${locale}/guide/world?article=sample-tale`
 		];
 		const look = async (locale: string) => {

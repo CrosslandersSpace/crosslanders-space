@@ -36,10 +36,10 @@ describe('a thing without a name in any language', () => {
 	it('loses no row, no link and no count on the pages that name it', async () => {
 		const nothing: WebProjection = { ...world, texts: [] };
 		for (const address of [
-			'/en/items/101', '/en/items/108', '/en/guide/people/301', '/en/guide/tasks', '/en/guide/economy', '/en/guide/economy?list=sales',
+			'/en/items/101', '/en/items/108', '/en/guide/people/301', '/en/guide/tasks', '/en/guide/economy?shop=0', '/en/guide/economy?list=sales',
 			'/en/guide/crafting', '/en/guide/crafting?list=resources', '/en/guide/crafting?list=harvest', '/en/guide/living', '/en/guide/living?list=buildings',
 			'/en/guide/living?list=houses', '/en/guide/guild', '/en/guide/guild?list=offerings', '/en/guide/activities', '/en/guide/activities?list=tournaments',
-			'/en/guide/explore', '/en/guide/explore?list=mounts', '/en/guide/social', '/en/guide/help', '/en/guide/news'
+			'/en/guide/explore', '/en/guide/explore?list=landmarks', '/en/guide/social', '/en/guide/help', '/en/guide/help?list=tutorials', '/en/guide/news'
 		]) {
 			const [named, bare] = [await openMain(address), await openMain(address, nothing)];
 			const things = (root: typeof named) => hrefs(root).map((h) => h.split(/[?#]/)[0]!).filter((h) => /\/\d+$/.test(h)).sort();
@@ -79,11 +79,11 @@ describe('a thing without a name in any language', () => {
 
 describe('a thing with a name that every language withholds', () => {
 	const NAMING: Record<string, string[]> = {
-		'103': ['/en/items', '/en/items/101', '/en/items/104', '/en/items/108', '/en/guide/people/301', '/en/guide/tasks', '/en/guide/economy', '/en/guide/crafting', '/en/guide/living', '/en/guide/activities'],
+		'103': ['/en/items', '/en/items/101', '/en/items/104', '/en/items/108', '/en/guide/people/301', '/en/guide/tasks', '/en/guide/economy?shop=0', '/en/guide/crafting', '/en/guide/living', '/en/guide/activities'],
 		'301': ['/en/items/101', '/en/items/103', '/en/guide/people', '/en/guide/people?kind=role:gifts'],
 		'501': ['/en/guide/people/301', '/en/guide/people/302', '/en/guide/quests'],
 		'601': ['/en/items/103', '/en/guide/activities?list=tournaments'],
-		'701': ['/en/guide/explore']
+		'701': ['/en/guide/explore?list=landmarks']
 	};
 	it.each(Object.entries(NAMING))('%s gets no link from the lists and the pages that name it', async (id, addresses) => {
 		const leads = async (address: string, projection: WebProjection) => hrefs(await openMain(address, projection)).filter((h) => h.split(/[?#]/)[0]!.endsWith(`/${id}`)).length;

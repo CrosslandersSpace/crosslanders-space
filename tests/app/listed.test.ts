@@ -64,19 +64,24 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 		for (const words of [m.recorded.onSign, m.systems.reason.sign_linked_by_name, m.systems.reason.announcement_linked_by_name]) expect(text).toContain(words);
 		expect(text).not.toContain(m.recorded.activityNote);
 	});
-	it('controls are one table of keys by device', async () => {
-		const { text, rows } = await main(at('help?list=controls'));
+	it('controls are a board of keys for each device', async () => {
+		const { body } = await openPage(at('help?list=controls'));
+		const text = textOf(body).replace(/\s+/g, ' ');
+		const keysOf = (device: string) => elements(body, 'ul').filter((u) => u.attributes['data-device'] === device).flatMap((u) => elements(u, 'kbd')).map((k) => textOf(k).trim());
 		expect(text).toContain(m.listed.controls);
-		expect(rows).toHaveLength(3);
-		expect(rows[1]).toContain(`${m.listed.devices.keyboard}: ${m.listed.keys.space} / G`);
-		expect(rows[1]).toContain(`${m.listed.devices.gamepad}: ${m.listed.keys.face_bottom}`);
-		expect(rows[2]).toContain(m.systems.reason.no_default_key);
+		// In the order in which they lie on the keyboard.
+		expect(keysOf('keyboard')).toEqual(['G', m.listed.keys.space]);
+		expect(keysOf('gamepad')).toContain(m.listed.keys.face_bottom);
+		expect(text).toContain(m.listed.noKey);
+		expect(text).toContain(m.systems.reason.no_default_key);
 	});
 	it('settings stand under their page of the menu with their options', async () => {
-		const { text, cards } = await main(at('help?list=settings'));
+		const { text, cards: all } = await main(at('help?list=settings'));
+		// The first is the screen around them.
+		const cards = all.slice(1);
 		expect(text).toContain(locale === 'en' ? 'Sample Display' : 'サンプルの表示');
 		expect(cards[0]).toContain(locale === 'en' ? 'Soft / Sharp' : 'やわらかい / くっきり');
-		expect(cards[1]).toContain(m.systems.reason.option_without_text_key);
+		expect(text).toContain(m.systems.reason.option_without_text_key);
 	});
 	it('signs and phrases have their texts, in another language if there is no other', async () => {
 		const signs = await main(at('explore?list=signs'));
@@ -110,7 +115,7 @@ describe.each(['en', 'ja'] as const)('in %s', (locale) => {
 	it('a home has a line for each kind of thing, and the numbers by level folded', async () => {
 		const { text, folded, rows } = await main(at('activities'));
 		for (const words of [r.limits.house, r.limitsNote, r.limitSpan(50, 350), r.limitOthers]) expect(text).toContain(words);
-		const levels = folded.find((t) => t.startsWith(r.limitLevels))!;
+		const levels = folded.find((t) => t.replace(/\s/g, '').startsWith(`${r.limitLevels}${r.limitLevel}`.replace(/\s/g, '')))!;
 		expect(levels).toContain('350');
 		// The kind that no level raises is not in the table.
 		expect(rows.filter((row) => /^[1-7](50|\d00|\d50)$/.test(row.replace(/\s/g, '')))).toHaveLength(7);

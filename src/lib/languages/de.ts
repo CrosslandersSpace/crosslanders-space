@@ -79,7 +79,6 @@ export const de = {
 			cost_condition: 'Etwas, das die Bedingung für einen Preis erfüllt',
 			recipient: 'Wer als Empfänger genannt wird'
 		},
-		sameOffers: (n) => `${n} Shops, bei denen nicht bestätigt ist, wer verkauft, haben genau diese Angebote.`,
 		salesNote: 'Was ein Gegenstand beim Verkauf bringt, laut den Spieldateien. Der Kaufpreis ist eine andere Zahl und steht bei den Shops.',
 		salesOptions: 'Mehrere Möglichkeiten sind verschiedene Arten zu verkaufen. Verschiedene Währungen werden nie zusammengezählt.',
 		soldFor: 'Gegenstände, die das beim Verkauf bringen',
@@ -786,7 +785,6 @@ export const de = {
 		quality: 'Qualität',
 		players: 'Spieler, man selbst mitgezählt'
 	},
-	withoutPage: 'nennt etwas, das auf dieser Website keine Seite hat',
 	oneOf: 'Eines von',
 	photoSubject: (n) => `Fotomotiv ${n}`,
 	unitUnknown: 'Einheit nicht bestätigt',

@@ -83,7 +83,6 @@ export const pl = {
 			cost_condition: 'czegoś, co spełnia warunek ceny',
 			recipient: 'odbiorcy według listy'
 		},
-		sameOffers: (n) => `Sklepy o niepotwierdzonym sprzedawcy z dokładnie tymi samymi ofertami: ${n}.`,
 		salesNote: 'To, co pliki gry podają dla sprzedaży przedmiotu. Cena zakupu to inna liczba i jest u sprzedawcy.',
 		salesOptions: 'Kilka opcji to różne sposoby sprzedaży. Różnych walut się nie sumuje.',
 		soldFor: 'Przedmioty, które dają to przy sprzedaży',
@@ -790,7 +789,6 @@ export const pl = {
 		quality: 'jakość',
 		players: 'gracze, licząc ciebie'
 	},
-	withoutPage: 'chodzi o coś, co nie ma tu strony',
 	oneOf: 'jedno z',
 	photoSubject: (n) => `Temat zdjęcia ${n}`,
 	unitUnknown: 'jednostka niepotwierdzona',

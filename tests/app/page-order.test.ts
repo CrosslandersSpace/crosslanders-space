@@ -50,13 +50,16 @@ describe('said once', () => {
 			const [first] = copy.shops as WebShop[];
 			copy.shops = merchants.map((merchant, i) => ({ ...first!, merchant, stock: first!.stock.map((s) => ({ ...s, option: i })) }));
 		});
-	it('merchants without a name that offer the same are one card, and the note about offers stands once', async () => {
-		const { body, text, headings } = await open('guide/economy', withShops([nameless, nameless, { state: 'resolved', ref: { type: 'character', id: '3' } }]));
-		expect(text).toContain(m.filter.sameOffers(2));
-		expect(headings.filter((h) => h.startsWith(`${m.item.merchant}:`))).toHaveLength(1);
+	it('merchants without a name that offer the same are one tile, and the note about offers stands once', async () => {
+		const shops = withShops([nameless, nameless, { state: 'resolved', ref: { type: 'character', id: '3' } }]);
+		const { body } = await open('guide/economy', shops);
+		expect(elements(body, 'a').filter((a) => a.attributes.href?.includes('?shop='))).toHaveLength(2);
+		// The second of them opens the same.
+		const { text } = await open('guide/economy?shop=1', shops);
+		expect(text).toContain(m.places.merchants.same(2));
 		expect(text.split(m.stockNote)).toHaveLength(2);
 		// All of them can still be linked to.
-		const ids = elements(body, 'h2', 'span').map((e) => e.attributes.id);
+		const ids = elements(body, 'span').map((e) => e.attributes.id);
 		for (const i of [0, 1, 2]) expect(ids).toContain(`shop-${i}`);
 	});
 	it('quests that name no giver, only if there are several', async () => {

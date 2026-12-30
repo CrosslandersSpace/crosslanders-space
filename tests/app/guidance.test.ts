@@ -28,8 +28,8 @@ describe('the views', () => {
 		const activities = [[null, null], ['events', 1], ['shared_goals', 2], ['bounties', 1], ['tournaments', 2]];
 		expect(await shown('G10')).toEqual(['records', activities]);
 		expect(await shown('G10', 'tournaments')).toEqual(['tournaments', activities]);
-		expect(await shown('G11')).toEqual(['landmarks', [['landmarks', 1], ['signs', 2], ['mounts', 1]]]);
-		expect(await shown('G13')).toEqual(['tutorials', [['tutorials', 1], ['controls', 2], ['settings', 2]]]);
+		expect(await shown('G11')).toEqual(['mounts', [['mounts', 1], ['landmarks', 1], ['signs', 2]]]);
+		expect(await shown('G13')).toEqual(['controls', [['controls', 2], ['tutorials', 1], ['settings', 2]]]);
 		expect(await shown('G15')).toEqual(['announcements', [['announcements', 2]]]);
 		expect((await read('G11', 'tournaments')).content).toBeNull();
 		expect((await read('G13', null, 2)).content).toBeNull();
@@ -112,7 +112,7 @@ describe('on the page', () => {
 	it('a landmark says once what was not read, never that there is none, and leads back to the list', async () => {
 		const { text, html } = await record('G11', '15');
 		expect(text).toContain(m.notRead([m.location, m.facilities].join(', ')));
-		expect(html).toContain(`<a href="/en/guide/explore">${m.all.landmark}</a>`);
+		expect(html).toContain(`<a href="/en/guide/explore?list=landmarks">${m.all.landmark}</a>`);
 		expect((await record('G10', '16')).html).toContain('<a href="/en/guide/activities?list=tournaments">');
 		expect((await list('G11', 'landmarks')).text).toContain(MESSAGES.en.recorded.landmarks);
 	});
@@ -123,7 +123,7 @@ describe('on the page', () => {
 		expect(text).toMatch(/differs in: rewards/);
 		expect(html).toContain('href="/en/guide/activities/17"');
 		const shown = await list('G10', 'tournaments');
-		expect(shown.text).toContain(`${m.number('16')} ${m.sameTitleCount(1)} rewards`);
+		expect(shown.text).toContain(`${m.number('16')}: ${m.sameTitleCount(1)} rewards`);
 		expect(shown.text).toContain(m.places(2));
 		expect(shown.text).toContain(m.places(1));
 	});

@@ -40,7 +40,7 @@ export const OPEN = [
 	// The articles themselves are in Japanese and English.
 	'articles', 'stories', 'dialogue',
 	// Of these every language has the words that most pages show, and the long notes are English.
-	'guidance', 'listed', 'periods', 'questMap', 'recorded', 'seen', 'systems'
+	'places', 'guidance', 'listed', 'periods', 'questMap', 'recorded', 'seen', 'systems'
 ] as const;
 type Open = (typeof OPEN)[number] | `${(typeof OPEN)[number]}.${string}`;
 

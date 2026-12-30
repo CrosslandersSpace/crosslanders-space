@@ -3,12 +3,13 @@
 	import { listsTwice } from '../display.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ErrandList } from '../server/read-model/read.ts';
+	import Aside from './Aside.svelte';
 	import Aim from './Aim.svelte';
 	import GameText from './GameText.svelte';
 	import ObjectiveNotes from './ObjectiveNotes.svelte';
 	import ObjectiveValues from './ObjectiveValues.svelte';
-	import Slots from './Slots.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import Things from './Things.svelte';
 
 	let { lists, page }: { lists: ErrandList[]; page: PageContext } = $props();
 	const m = $derived(page.m);
@@ -18,16 +19,17 @@
 	const isTwin = (ref: EntityRef) => names.filter((n) => n !== null && n === page.nameOf(ref)).length > 1;
 </script>
 
-<p>{m.errandNote}</p>
+<Aside words={m.errandNote} />
 <ObjectiveNotes {objectives} {page} />
-{#if lists.some((l) => l.errands.some((e) => e.rewards.some(listsTwice)))}<p class="note">{m.listedTwice}</p>{/if}
+{#if lists.some((l) => l.errands.some((e) => e.rewards.some(listsTwice)))}<Aside words={m.listedTwice} />{/if}
 {#each lists as { list, errands }, i (i)}
 	<h2><GameText word={page.labelOf(list)} {page} /></h2>
+	<div class="cards">
 	{#each errands as errand (errand.ref.id)}
 		<section class="card">
 			<h3><TargetLink target={{ state: 'resolved', ref: errand.ref }} {page} />{#if isTwin(errand.ref)}{` ${m.systems.numberHere(errand.ref.id)}`}{/if}</h3>
 			<p>{m.questKind}: <GameText word={page.kindOf(errand.questKind)} otherwise={m.questKinds[errand.questKind]} {page} /></p>
-			<p class="part">{m.objectives}</p>
+			<p class="part raw">{m.objectives}</p>
 			<ul>
 				{#each errand.objectives as o (o.position)}
 					<li>
@@ -38,9 +40,10 @@
 				{:else}<li class="unknown">{m.noInformation}</li>{/each}
 			</ul>
 			<p class="part">{m.rewards}</p>
-			{#each errand.rewards as slots, j (j)}<Slots {slots} {page} />{:else}
+			{#each errand.rewards as slots, j (j)}<Things {slots} {page} />{:else}
 				<p class="unknown">{m.noInformation}</p>
 			{/each}
 		</section>
 	{/each}
+	</div>
 {:else}<p class="unknown">{m.noInformation}</p>{/each}
