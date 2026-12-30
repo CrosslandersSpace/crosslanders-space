@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MESSAGES } from '../../src/lib/messages.ts';
 import { openBrowser, type Browser, type Tab } from '../fixtures/browser.ts';
+import { inHalves } from '../fixtures/halves.ts';
 import { openPreview } from '../fixtures/preview.ts';
 
 const PATIENCE = 120_000;
@@ -42,6 +43,43 @@ describe.runIf(process.env.TEST_BROWSER)('the residents who answer', () => {
 		for (const type of ['mousePressed', 'mouseReleased']) await tab.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
 	};
 	const now = (tab: Tab, address: string) => tab.until(`${AT} === ${JSON.stringify(address)}`);
+
+	it.each([
+		[390, WORLD, 'class="side'],
+		[390, WORLD, 'class="choices'],
+		[1366, WORLD, 'class="piece'],
+		[390, '/en/guide/start', 'class="side'],
+		[390, '/en/community/questions', 'class="side'],
+		[390, '/en/community/questions', 'class="piece']
+	])('on a window %i wide the bubble of %s stands where it stays, also when the page stops before %s', { timeout: PATIENCE }, async (width, path, cut) => {
+		const slow = await inHalves(site.origin, path, cut, { pause: 300 });
+		const tab = await browser.tab({ apart: true });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: width < 800 ? 760 : 650, deviceScaleFactor: 1, mobile: width < 800 });
+		await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.moved = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.moved += e.value; }).observe({ type: 'layout-shift', buffered: true });` });
+		await tab.open(slow.origin + path);
+		await tab.until(`document.readyState === 'complete' && ${STILL}`);
+		expect(slow.halves()).toBe(1);
+		expect(await tab.run(`getComputedStyle(document.querySelector('.bubble')).visibility`)).toBe('visible');
+		expect(await tab.run<number>('moved')).toBeLessThan(0.005);
+		await tab.close();
+		await slow.close();
+	});
+
+	it.each([true, false])('what is there of a bubble is seen soon, also when the rest of the page does not come; with scripts: %s', { timeout: PATIENCE }, async (script) => {
+		const held = await inHalves(site.origin, WORLD, 'class="choices', { pause: PATIENCE });
+		const tab = await browser.tab({ apart: true, script });
+		await tab.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
+		await tab.send('Page.navigate', { url: held.origin + WORLD });
+		const bubble = `document.querySelector('.talk .bubble')`;
+		await tab.until(`!!${bubble}`);
+		const from = Date.now();
+		await tab.until(`getComputedStyle(${bubble}).visibility === 'visible'`);
+		expect(Date.now() - from).toBeLessThan(3000);
+		expect(await tab.run(`[document.readyState, ${bubble}.checkVisibility(), ${bubble}.innerText.trim().length > 20]`)).toEqual(['loading', true, true]);
+		expect(held.halves()).toBe(0);
+		await tab.close();
+		await held.close();
+	});
 
 	it('an answer takes the place of the greeting on the island, with its address, and back goes one step each time', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en');

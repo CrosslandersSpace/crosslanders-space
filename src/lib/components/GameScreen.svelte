@@ -135,6 +135,13 @@
 		.menu:not([data-away]):has(> :global([data-pane='list'])) > .back {
 			display: none;
 		}
+		/* Above the list, which has its own head. */
+		.menu[data-away] > :global([data-pane='list']) {
+			margin-block-start: 3.25rem;
+		}
+		.menu[data-away] > .back {
+			inset-block-start: var(--place-top);
+		}
 		.menu > .back {
 			position: absolute;
 			z-index: 1;

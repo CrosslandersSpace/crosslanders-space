@@ -128,6 +128,21 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		await tab.close();
 	});
 
+	it.each([390, 360])('says for every language how high its mark is on a phone, %i wide', { timeout: PATIENCE }, async (width) => {
+		const tab = await visit('/en');
+		await tab.send('Emulation.setDeviceMetricsOverride', { width, height: 760, deviceScaleFactor: 1, mobile: true });
+		const wrong: unknown[] = [];
+		for (const locale of Object.keys(TEST_WORDS)) {
+			await visit(`/${locale}/rights`, tab);
+			await tab.until(MARK);
+			// What the script measures is put away: this is about what the style sheet says.
+			const [said, is] = await tab.run<[number, number]>(`((root) => { root.style.removeProperty('--above'); const probe = document.createElement('div'); probe.style.height = 'var(--above)'; document.body.append(probe); return [probe.offsetHeight, document.querySelector('.test-mark').offsetHeight]; })(document.documentElement)`);
+			if (said !== is) wrong.push([locale, said, is]);
+		}
+		expect(wrong).toEqual([]);
+		await tab.close();
+	});
+
 	it('takes a new version with its own data, throws the old one away, and goes back the same way', { timeout: PATIENCE }, async () => {
 		const tab = await visit(`/en/items/${id}`);
 		await tab.until(MARK);
@@ -241,6 +256,20 @@ describe.runIf(process.env.TEST_BROWSER)('the public test site', () => {
 		expect(await checkSite(site.origin, undefined, folder)).toEqual({ wrong: [], dropped: 0 });
 		let requests = 0;
 		cut = (path) => path !== undefined && requests++ % 5 === 2;
+		const { wrong, dropped } = await checkSite(site.origin, undefined, folder);
+		expect(wrong).toEqual([]);
+		expect(dropped).toBeGreaterThan(0);
+	});
+
+	it('counts a worker whose script did not come several times in a row as dropped', { timeout: 2 * PATIENCE }, async () => {
+		// Counted from the first page on: workers of the tests before may still ask for a newer script of their own.
+		let opened = false;
+		// The browser itself asks again without a word for every connection that it had open already, which are six at the most.
+		let cuts = 0;
+		cut = (path) => {
+			opened ||= path?.startsWith('/ja/') ?? false;
+			return opened && path === '/sw.js' && cuts < 8 && ++cuts > 0;
+		};
 		const { wrong, dropped } = await checkSite(site.origin, undefined, folder);
 		expect(wrong).toEqual([]);
 		expect(dropped).toBeGreaterThan(0);

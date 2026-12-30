@@ -3,6 +3,7 @@ import { LOCALE_NAMES } from '../lib/contracts/locales.ts';
 import type { RecordAxis } from '../lib/records/model.ts';
 import { groupDigits } from '../lib/display.ts';
 import { fitting, type Answers, type Wish } from '../lib/records/overview.ts';
+import { tileBreaks } from '../lib/languages/breaks.ts';
 import { element, find, languageMark, say, type Own } from './page.ts';
 import { connectPaged } from './paged.ts';
 
@@ -86,7 +87,7 @@ export function connectNarrow(root: HTMLElement, own: Own) {
 	};
 	const row = (item: FoundItem) => {
 		const { id, name, picture, categories, match, same } = item;
-		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, name.text) : m.nameless);
+		const link = element('a', { href: root.dataset.item! + id + root.dataset.after! }, name ? element('span', { lang: name.language ?? index!.language }, tileBreaks(name.text, name.language ?? index!.language)) : m.nameless);
 		const place = element('span', { className: 'own' });
 		place.dataset.record = `item:${id}`;
 		/** One line, as on the page: its categories, and how one gets it. */

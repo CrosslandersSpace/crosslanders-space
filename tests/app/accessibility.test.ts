@@ -265,8 +265,9 @@ describe.each([...ADDRESSES, ...LONG, ...PATCHY, 'none /ja/items', 'withdrawn /d
 		const main = elements(body, 'main')[0]!;
 		const { texts } = (data.content ?? {}) as { texts?: PageTexts };
 		const known = new Map([...(texts?.texts ?? []), ...(texts?.labels ?? [])].map((t) => [t.text, t.fallback ?? data.locale]));
+		// A piece without a letter, such as a full stop, is in no language: a sentence of ours has the same.
 		for (const { segments, fallback } of texts?.templates ?? [])
-			for (const s of segments) if (typeof s === 'string' && s.trim()) known.set(s.trim(), fallback ?? data.locale);
+			for (const s of segments) if (typeof s === 'string' && /\p{L}/u.test(s)) known.set(s.trim(), fallback ?? data.locale);
 		for (const { text, parent } of textNodes(main))
 			for (const [name, language] of known) if (text.trim() === name || text.includes(`: ${name}`)) expect(languageOf(parent), text).toBe(language);
 	});

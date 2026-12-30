@@ -24,7 +24,7 @@
 		{#each sections as s (s.key)}
 			<li>
 				<a href={s.key === null ? here : `${here}?list=${s.key}`} aria-current={s.key === selected ? (chips ? 'true' : 'page') : undefined}>
-					<Digits text={s.key === null ? (m.base[view] ?? m.nav) : chips ? m.sections[s.key] : `${m.sections[s.key]} (${s.count})`} {page} />
+					<Digits text={s.key === null ? (view in m.base ? m.base[view as keyof typeof m.base] : m.nav) : chips ? m.sections[s.key] : `${m.sections[s.key]} (${s.count})`} {page} />
 				</a>
 			</li>
 		{/each}
@@ -71,10 +71,11 @@
 			flex: none;
 		}
 	}
-	.chips a:is(:hover, [aria-current]) {
-		background: var(--chosen);
+	.chips a:hover {
+		background: color-mix(in srgb, var(--ink) 12%, var(--button));
 	}
 	.chips a[aria-current] {
+		background: var(--chosen);
 		box-shadow: inset 0 0 0 2px var(--ink);
 	}
 </style>

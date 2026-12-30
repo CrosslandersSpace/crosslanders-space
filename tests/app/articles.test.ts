@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_SUBJECTS, problemsOf, publishedOf, type Article, type Block, type GuideArticle, type Source, type SourceField, type WorldArticle } from '../../src/lib/contracts/articles.ts';
 import type { Locale } from '../../src/lib/contracts/locales.ts';
 import type { EntityRef, Slot, Target, WebProjection, WebQuest } from '../../src/lib/contracts/web.ts';
-import { MESSAGES } from '../../src/lib/messages.ts';
+import { MESSAGES, messagesFor } from '../../src/lib/messages.ts';
 import { factOf, fingerprintOf, type GameTexts } from '../../src/lib/server/editorial/facts.ts';
 import { blocksToReview, seenIn } from '../../src/lib/server/editorial/show.ts';
 import { sampleArticles, sampleArticleSource } from '../../src/lib/server/editorial/sample.ts';
@@ -148,12 +148,13 @@ describe('the approval', () => {
 		const { data, body } = await openPage(`/${locale}/guide/start?ask=friendship`);
 		const { articles } = data.content as { articles: { translation: string; lang: string }[] };
 		expect(articles[0]).toMatchObject({ translation: state, lang });
-		const said = MESSAGES[locale === 'ja' ? 'ja' : 'en'].articles.translation[state](lang === 'ja' ? '日本語' : 'English');
-		expect(textOf(body)).toContain(said);
+		const said = messagesFor(locale).messages.articles.translation[state](lang === 'ja' ? '日本語' : 'English');
+		// `textOf` has one plain space for every space, also for the one that French has before a colon.
+		expect(textOf(body)).toContain(said.replace(/\s+/g, ' '));
 	});
 	it('falls back to the original where no translation is approved', async () => {
 		const { body } = await village([change((a) => (a.words = a.words.slice(0, 1)))], 'de');
-		expect(textOf(body)).toContain(m.translation.missing('日本語'));
+		expect(textOf(body)).toContain(messagesFor('de').messages.articles.translation.missing('日本語'));
 		expect(textOf(body)).toContain('これは記事の見本です。');
 	});
 });
