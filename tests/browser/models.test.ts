@@ -179,11 +179,11 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		await tab.close();
 	});
 
-	it.each([[1366, 768], [390, 760]])('begins near to what a dye is shown on, and shows all of it from farther away, at %i x %i', { timeout: PATIENCE }, async (width, height) => {
+	it.each([['what a dye is shown on', 1366, 768], ['what a dye is shown on', 390, 760], ['what is worn', 1366, 768], ['what is worn', 390, 760]])('begins near to %s, and shows all of it from farther away, at %i x %i', { timeout: PATIENCE }, async (what, width, height) => {
 		const shirt = model([{ least: [-0.3, 1, -0.15], most: [0.3, 1.5, 0.15], material: 0, colour: 0, joint: 0 }], [strip([[200, 40, 40]])], 1);
 		const body = model([{ least: [-0.2, 0, -0.1], most: [0.2, 1.8, 0.1], material: 0, colour: 0, joint: 0 }], [strip([[240, 230, 220]])], 1);
 		const file = (path: string) => ({ path, bytes: 1, places: [], skin: null, pattern: [], box: shirt.box, differs: [], withHat: null, form: { stage: null, rarity: null } });
-		const shown: Shown = { id: '2', name: 'Shirt', models: [{ ...file('/invented/shirt'), covers: ['shirt'] }], dyes: {}, dyed: {}, person: { rest: '/invented/rest', poses: [{ id: 'stand', path: '/invented/rest' }], skins: [], fills: [{ ...file('/invented/body'), covers: ['torso'] }] } };
+		const shown: Shown = { id: '2', name: 'Shirt', models: [{ ...file('/invented/shirt'), covers: ['shirt'] }], dyes: {}, ...(what === 'what a dye is shown on' && { dyed: {} }), person: { rest: '/invented/rest', poses: [{ id: 'stand', path: '/invented/rest' }], skins: [], fills: [{ ...file('/invented/body'), covers: ['torso'] }] } };
 		const files = { '/invented/shirt': shirt.bytes, '/invented/body': body.bytes, '/invented/rest': pose([{ up: 0 }, { up: 1.5 }]) };
 		const answers = { '/en/models/2': btoa(JSON.stringify(shown)), ...Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, Buffer.from(bytes).toString('base64')])) };
 		const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));

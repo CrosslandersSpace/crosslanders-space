@@ -29,7 +29,7 @@ async function drawnAll(gl: WebGL2RenderingContext): Promise<void> {
 
 /** What a look is made of. */
 export type Source = { find: (id: string) => { models: Model[]; dyes: Record<string, Dyed> }; person: Person | null; flames?: Shown['flames']; /** What `face` said. */ side?: 0 | 180;
-	/** The first view is near to the first thing, as with a dye on its sample: its colour is what one wants to see. */ closer?: boolean };
+	/** The first view is near to the first thing, as with a dye on its sample or with what is worn: that is what one wants to see. The whole figure is one step out. */ closer?: boolean };
 /** Where the sun of the usual first view stands. */
 const HOME = SUN.clone();
 const UP = new Vector3(0, 1, 0);

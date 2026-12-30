@@ -6,6 +6,7 @@ import { messagesFor } from '../../src/lib/messages.ts';
 import type { OwnRecord } from '../../src/lib/records/model.ts';
 import { fitting, type Wish } from '../../src/lib/records/overview.ts';
 import type { Reader } from '../../src/lib/server/read-model/reader.ts';
+import type { Tile } from '../../src/lib/server/read-model/tiles.ts';
 import { sample } from '../../src/lib/server/read-model/sample.ts';
 import { GET } from '../../src/routes/[locale]/found/+server.ts';
 import { readerOf } from '../fixtures/guide.ts';
@@ -72,6 +73,20 @@ describe('all results of a search for items', () => {
 			}
 		expect(most).toBeGreaterThan(1);
 	}, 60_000);
+
+	it('say what a thing costs, how rare it is, and what it is where it has no picture', async () => {
+		const { items, coins, grades } = await askFor(readerOf(sample), 'en', '');
+		const { data } = await openPage('/en/items', readerOf(sample));
+		const { tiles } = data.content as { tiles: Record<string, Tile> };
+		const nameOf = (id: string) => sample.texts.find((t) => t.ref.type === 'item' && t.ref.id === id && t.field === 'name' && t.locale === 'en')?.text;
+		for (const { id, costs = [], grade, kind } of items) {
+			const { price, rarity } = tiles[id]!;
+			expect(costs.map(([coin, amount]) => [coins[coin]!.name, amount])).toEqual((price?.costs ?? []).map((c) => [nameOf(c.target.ref.id), c.amount]));
+			expect(grade === undefined ? 0 : grades[grade]!.step).toBe(rarity.length === 1 ? (rarity[0]!.step ?? 0) : 0);
+			expect(kind).toBeDefined();
+		}
+		expect(items.some((i) => i.costs)).toBe(true);
+	});
 
 	it('have nothing of what has a withheld name', async () => {
 		for (const query of ['', '?q=40', '?q=sample'])
