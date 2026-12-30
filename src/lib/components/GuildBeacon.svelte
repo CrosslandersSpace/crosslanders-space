@@ -96,6 +96,7 @@
 	thead th {
 		/* The column is as wide as its longest word. */
 		overflow-wrap: break-word;
+		word-break: auto-phrase;
 		font-size: 0.8125rem;
 	}
 	/* With very large letters even one word is too wide. */
