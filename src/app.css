@@ -47,8 +47,8 @@ body {
 body:lang(de) {
 	hyphens: auto;
 }
-/* Only on the public test site. */
-:root:has(.test-mark) {
+/* Only on the public test site. The page says it itself: a browser would ask `:has` again only when all of it is read in. */
+:root[data-marked] {
 	--above: 1.5rem;
 }
 .test-mark {
