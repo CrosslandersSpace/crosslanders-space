@@ -2,6 +2,7 @@
 	import { spoken } from '../hints.ts';
 	import { said } from '../languages/plaza.ts';
 	import { LOCALE_NAMES, type Locale } from '../contracts/locales.ts';
+	import { inLanguage } from '../languages/mark.ts';
 	import { searchKey } from '../contracts/search-key.ts';
 	import type { PageContext } from '../page-context.ts';
 	import { MAX_TEXT } from '../search-address.ts';
@@ -43,7 +44,7 @@
 				back: here,
 				asked,
 				heading: { words: m.questions.ours },
-				doubts: asked.translation === 'outdated' || asked.translation === 'missing' ? [page.m.articles.translation[asked.translation](LOCALE_NAMES[asked.lang])] : []
+				doubts: asked.translation === 'outdated' || asked.translation === 'missing' ? [page.m.articles.translation[asked.translation](inLanguage(LOCALE_NAMES[asked.lang], asked.lang))] : []
 			};
 		if (topic) return { pieces: say(open ? m.questions.topicHi(own.topic[topic]) : own.none, language), choices, asks: true, back: here };
 		if (show === 'players') return { pieces: say(m.questions.playersHi, language), choices, asks: true, back: here };

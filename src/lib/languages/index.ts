@@ -36,11 +36,9 @@ export type InterfaceWords = Partly<English>;
 /** What may be English for now, for every language: whole parts, or single words by their place (`part.word`). */
 export const OPEN = [
 	// Words of the law: they stay so until somebody who knows them has read them.
-	'rights', 'aboutSite', 'footer.rights', 'footer.aboutText',
-	// The articles themselves are in Japanese and English.
-	'articles', 'stories', 'dialogue',
-	// Of these every language has the words that most pages show, and the long notes are English.
-	'places', 'guidance', 'listed', 'periods', 'questMap', 'recorded', 'seen', 'systems'
+	'rights', 'footer.rights', 'footer.aboutText',
+	// New ones, waiting for their translation.
+	'possibleRewards', 'recorded.sellMenu', 'recorded.limitOthers', 'recorded.limitLevels', 'recorded.limitLevel'
 ] as const;
 type Open = (typeof OPEN)[number] | `${(typeof OPEN)[number]}.${string}`;
 

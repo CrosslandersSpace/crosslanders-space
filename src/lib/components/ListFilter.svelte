@@ -184,6 +184,7 @@
 		padding-inline: 1rem;
 		border: 0;
 		border-radius: 1.4rem;
+		font: inherit;
 		font-size: 0.875rem;
 		font-weight: 700;
 		color: var(--ink);

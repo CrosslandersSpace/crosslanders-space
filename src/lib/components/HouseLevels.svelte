@@ -3,9 +3,10 @@
 	import type { LabelRef } from '../contracts/web.ts';
 	import { levelPart, sameOnAllLevels } from '../gaps.ts';
 	import { spoken } from '../hints.ts';
+	import { tileBreaks } from '../languages/breaks.ts';
 	import type { PageContext } from '../page-context.ts';
 	import type { ShownProgression } from '../server/read-model/read.ts';
-	import Aside from './Aside.svelte';
+	import BuildingLimits from './BuildingLimits.svelte';
 	import Digits from './Digits.svelte';
 	import Fold from './Fold.svelte';
 	import GameText from './GameText.svelte';
@@ -48,7 +49,7 @@
 				<thead>
 					<tr>
 						<th scope="col">{m.level}</th><th scope="col">{p.brings}</th><th scope="col">{m.systems.levelPoints}</th>
-						{#each limits as { words }, i (i)}<th scope="col">{p.most(words)}</th>{/each}
+						{#each limits as { words }, i (i)}<th scope="col">{tileBreaks(p.most(words), page.locale)}</th>{/each}
 					</tr>
 				</thead>
 				<tbody>
@@ -65,8 +66,8 @@
 		</div>
 	{/if}
 </div>
-{#if limits.length > 0}<Aside words={m.recorded.limitsNote} />{/if}
-<Fold title={m.places.activities.levels}><Progression {progression} listed anchored={false} {page} /></Fold>
+{#if progression.buildingLimits}<BuildingLimits claim={progression.buildingLimits} {page} />{/if}
+<Fold title={m.places.activities.levels}><Progression {progression} listed limits={false} anchored={false} {page} /></Fold>
 
 <style>
 	.table {
@@ -79,7 +80,9 @@
 		font-size: 0.9375rem;
 	}
 	:is(th, td) {
-		padding: 0.35rem 0.5rem;
+		padding: 0.35rem 0.5rem 0.35rem 0;
+		/* Every column is as wide as its longest word. */
+		overflow-wrap: break-word;
 		text-align: start;
 		border-block-end: 1px solid var(--line);
 	}

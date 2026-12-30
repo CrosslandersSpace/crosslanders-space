@@ -20,16 +20,17 @@ const briefTitle = (key: FactKey, m: Messages) => (key === 'way-none' ? m.acquis
 
 /** One of the few lines beside the name. `words`: in place of values. `tab`: where all of it stands. */
 export type FirstFact = { key: string; title: string; pieces: Piece[]; words?: string; mark: ClaimState | null; tab: 'get' | 'use' | 'place'; /** The words lead to this list on the page of the thing. */ list?: string };
-const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer));
+/** A thing without a record tells nothing here. That there is one stands among all the ways. */
+const isShown = (p: Piece) => p.kind !== 'open' && (p.kind !== 'offer' || isKnown(p.offer)) && (p.kind !== 'thing' || p.target.state !== 'unresolved');
 /** Only sets that are sold have it. The files do not say for what. */
 const isSet = (r: Pick<Offer, 'holders'>) => holdersOf(r).length > 0 && holdersOf(r).every((h) => h.kind === 'bundle');
 type Row = NonNullable<Fact['long']['acquisition']>[number]['rows'][number];
 /** What the record says of a way: the offers of the thing itself, and those of its recipe, which are no way to the thing. */
 const offersOf = (fact: Fact) => {
 	const rows = (fact.long.acquisition ?? []).flatMap((g) => g.rows);
-	// What only a set holds comes after what the world gives.
+	// What only a set holds comes after what the world gives, and what gives something of a group after what surely gives the thing.
 	const saysWhere = (r: Row) => (isSet(r) ? 1 : r.via.state === 'resolved' || holdersOf(r).length > 0 ? 0 : 2);
-	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b));
+	const known = countSame(rows.filter(isKnown)).map(({ one }) => one).sort((a, b) => saysWhere(a) - saysWhere(b) || Number(a.match === 'tags') - Number(b.match === 'tags'));
 	return { own: known.filter((r) => !r.gives), recipe: known.filter((r) => r.gives), hidden: (fact.count ?? rows.length) - rows.length };
 };
 /** Two ways can be compared at once. Of more there is one here, and the others are counted. */
@@ -89,7 +90,7 @@ export function firstFacts({ first, second, gathering }: ItemFactsPage, kind: It
 	if (lines.every((l) => l.key === 'opened-by')) {
 		const kinds = ways.filter((f) => !['way-none', 'opened-by'].includes(f.key));
 		// Of a table of rewards that nothing names, "reward" would tell a player something that nobody knows.
-		const named = kinds.filter((f) => f.key !== 'way-reward_table').map((f) => briefTitle(f.key, m));
+		const named = kinds.filter((f) => f.key !== 'way-reward_table' && f.key !== 'more-sources').map((f) => briefTitle(f.key, m));
 		lines.unshift({ key: 'none', title: m.acquisition, pieces: [], words: named.length > 0 ? m.screen.onlyKind([...new Set(named)].join(m.search.between)) : kinds.length > 0 ? m.screen.whereOpen : m.screen.noWay, mark: null, tab: 'get' });
 	}
 	const pick = (keys: string[]) => all.filter((f) => keys.includes(f.key) && f.short.some(isShown));
@@ -115,5 +116,5 @@ export const priceIn = (lines: FirstFact[], m: Messages): FirstFact | null => li
 export const saidFirst = (lines: FirstFact[]) => {
 	const said = new Set(lines.flatMap((l) => l.pieces.flatMap((p) => (p.kind === 'offer' ? [JSON.stringify(p.offer)] : []))));
 	return (offer: Offer) =>
-		said.has(JSON.stringify(offer)) && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
+		said.has(JSON.stringify(offer)) && offer.match !== 'tags' && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
 };

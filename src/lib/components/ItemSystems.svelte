@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { claimWords, mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
+	import { claimWords, reasonWords, mergeRarities, sameSureness, saysNoWay, systemParts, type Sureness } from '../claims.ts';
 	import { viewById, type ViewId } from '../contracts/views.ts';
 	import type { ItemFacts } from '../contracts/recorded.ts';
 	import { ITEM_SYSTEMS, type ClaimState as State, type Emote, type Gained, type ItemSystems, type Resource } from '../contracts/systems.ts';
@@ -129,7 +129,7 @@
 			{@render name(b.nameState)}
 			{#if b.materials}
 				{@render part(m.materials)}
-				{#if b.materials.value}<CostOptions options={b.materials.value} {page} />{/if}
+				{#if b.materials.value}<CostOptions options={b.materials.value} pictured {page} />{/if}
 				<ClaimState block claim={b.materials} {said} {page} />
 			{/if}
 			{#if b.placement}
@@ -170,14 +170,14 @@
 		{/each}
 		{#each system === 'mount' ? movements : [] as { state, reasons }, i (i)}
 			<!-- Without "this does not mean there is none": what the gap leaves open is said more exactly here. -->
-			<Aside about={m.movement} state={state} words={[...(reasons.length > 0 ? reasons.map((r) => m.reason[r]) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)} />
+			<Aside about={m.movement} state={state} words={[...(reasons.length > 0 ? reasonWords({ reasons }, m) : [state === 'not_observed' ? m.notStated : m.state[state]]), m.movementOpen].join(m.space)} />
 		{/each}
 	{:else if system === 'house'}
 		{#each systems.house! as h, i (i)}
 			{@render which(systems.house!, i)}
 			{#if h.value}
 				{@render part(m.purchase)}
-				<CostOptions options={h.value.purchase} {page} />
+				<CostOptions options={h.value.purchase} pictured {page} />
 				{#if h.value.number.state === 'given'}<p>{m.houseNumber}: {h.value.number.value}</p>{/if}
 			{/if}
 			<ClaimState block claim={h} {said} {page} />

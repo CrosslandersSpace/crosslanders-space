@@ -4,14 +4,17 @@ import type { Messages } from './messages.ts';
 
 export type Sureness = { state: ClaimState; reasons: ClaimReason[] };
 
+/** Its reasons in words. Several of them can say the same. */
+export const reasonWords = ({ reasons }: Pick<Sureness, 'reasons'>, m: Messages['systems']): string[] => [...new Set(reasons.map((r) => m.reason[r]))];
+
 /** How sure a value is, as sentences. What was simply read from the game files has none: a page says that once. */
 export function claimWords(claim: Sureness, { systems: m }: Pick<Messages, 'systems'>, inline = false): string {
 	if (claim.state === 'confirmed_source' && claim.reasons.length === 0) return '';
-	const reasons = claim.reasons.map((r) => m.reason[r]);
+	const reasons = reasonWords(claim, m);
 	// The reason tells what is missing, so the general sentence would say it twice.
 	if (claim.state === 'not_observed' && reasons.length > 0) return [...reasons, m.notNone].join(m.space);
 	const state = inline && claim.state === 'not_observed' ? m.notStated : m.state[claim.state];
-	return [state, ...reasons].filter((w) => w !== '').join(m.space);
+	return [...new Set([state, ...reasons])].filter((w) => w !== '').join(m.space);
 }
 
 /** The one word beside a value that is not proven. Of what has no value nothing is said there. */

@@ -12,6 +12,7 @@
 	import GroupOf from './GroupOf.svelte';
 	import Mention from './Mention.svelte';
 	import TargetLink from './TargetLink.svelte';
+	import ViaLink from './ViaLink.svelte';
 
 	/** The values of one fact, with small pictures. What is not known is no value. `more`: where the rest stands. */
 	let { pieces, small, more, page }: { pieces: Piece[]; small: Record<string, Picture>; more: string; page: PageContext } = $props();
@@ -38,7 +39,7 @@
 			{#each holdersOf(p.offer).slice(0, 1) as { kind, target }, h (h)}<span>{m.item.holder[kind]}: <TargetLink {target} {page} />{holdersOf(p.offer).length > 1 ? ` ${m.screen.andOthers}` : ''}</span>{/each}
 			{#if whoOf(p.offer.via)}<Giver who={whoOf(p.offer.via)!.who} face={whoOf(p.offer.via)!.face} sells={whoOf(p.offer.via)!.sells} {page} />{/if}
 			<!-- The recipe has the name of the thing itself: what it takes says more. -->
-			{#if p.offer.via.state === 'resolved' && !whoOf(p.offer.via)?.sells && !(p.offer.via.ref.type === 'recipe' && p.offer.costs?.length)}<span><TargetLink target={p.offer.via} {page} /></span>{/if}
+			{#if p.offer.via.state === 'resolved' && !whoOf(p.offer.via)?.sells && !(p.offer.via.ref.type === 'recipe' && p.offer.costs?.length)}<span><ViaLink via={p.offer.via} level={p.offer.level} {page} /></span>{/if}
 			{#if p.offer.gives}<span>{m.item.forRecipe}:</span>{/if}
 			{#if p.offer.level !== null}<span>{m.level} {p.offer.level}</span>{/if}
 			{#each p.offer.costs ?? [] as s, j (j)}{@render slot(s, j > 0)}{/each}

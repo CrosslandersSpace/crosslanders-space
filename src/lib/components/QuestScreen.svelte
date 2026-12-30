@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { reasonWords } from '../claims.ts';
 	import type { Snippet } from 'svelte';
 	import { dialoguePath } from '../contracts/links.ts';
 	import { isQuestLink } from '../contracts/quest-relations.ts';
 	import type { EntityRef, WithheldTexts } from '../contracts/web.ts';
-	import { aimUnknown, listsTwice, onlyValues } from '../display.ts';
+	import { aimsAtCondition, aimUnknown, listsTwice, onlyValues } from '../display.ts';
 	import { shownTemplate } from '../gaps.ts';
 	import { aimInHint } from '../hints.ts';
 	import type { PageContext } from '../page-context.ts';
@@ -60,6 +61,8 @@
 	}: { entity: QuestPage & WithheldTexts; dialogues: string[]; face?: Portrait | null; back: { href: string; words: string }; title: string; doubts?: string[]; here: string; keep?: string; mine: Snippet; page: PageContext } = $props();
 	const m = $derived(page.m);
 	const pictureOf = pictures();
+	/** What an objective asks for by a condition, if all that fits stands on this page. */
+	const allOf = (o: QuestPage['objectives'][number]) => (aimsAtCondition(o) && o.matches && o.matches.total > 0 && o.matches.total === o.matches.rows.length ? o.matches.rows : null);
 	const q = $derived(m.talk.quest);
 	const refOf = ({ type, id }: QuestPage): EntityRef => ({ type, id });
 	const name = $derived(page.wordOf(entity));
@@ -126,10 +129,12 @@
 			<h3>{m.stage} {o.stage + 1} – {m.objectiveKind[o.kind]}</h3>
 			<HintText quest={entity} objective={o} {page} />
 			<!-- "Target: target not confirmed" would say it twice, and so would a target that the hint leads to. -->
-			{#if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
+			{#if allOf(o)}<div class="line">{m.target}: <Aim objective={o} matches={allOf(o)} {page} /></div>
+			{:else if !onlyValues(o) && !aimInHint(page.hintOf(refOf(entity), o), o)}<div class="line">{#if !aimUnknown(o)}{m.target}:{/if} <Aim objective={o} {page} /></div>{/if}
 			<ObjectiveValues objective={o} {page} />
 			<SeenAnswers facts={seenOf(entity, ['target_number', 'shown_number'], [o.position])} {page} />
-			{#if o.matches && o.matches.total > 0}
+			{#if allOf(o)}<!-- Its things stand in the group. -->
+			{:else if o.matches && o.matches.total > 0}
 				<h4 id={o.matches.key}>{m.matches} <Digits text={`(${o.matches.total})`} {page} /></h4>
 				<Matches targets={o.matches.rows} open={o.matches.paging.page > 1} {page} />
 				{@render pages(o.matches, `${m.stage} ${o.stage + 1} – ${m.objectiveKind[o.kind]}, ${m.matches}`)}
@@ -202,7 +207,7 @@
 					<ClaimState claim={entity.specialActivity} about={m.recorded.special} {page} />
 				{:else}
 					<!-- What was said is sure. Only what is open is left to say. -->
-					<span class="claim" data-state="unknown">{entity.specialActivity.reasons.map((r) => m.systems.reason[r]).join(m.systems.space)}</span>
+					<span class="claim" data-state="unknown">{reasonWords(entity.specialActivity, m.systems).join(m.systems.space)}</span>
 				{/if}
 			</li>
 		{/if}
@@ -216,6 +221,7 @@
 	{@render mine()}
 	{#if noneInFiles}<Aside words={m.questMap.noneInFiles(noneInFiles)} />{/if}
 	{#if noField}<Aside words={m.questMap.notInRelease(noField)} />{/if}
+	<Aside words={m.systems.numberHere(entity.id)} />
 {/snippet}
 {#snippet below()}
 	<GameTabs
@@ -232,3 +238,6 @@
 <GameScreen form="talk" {title} titleIn={name && !name.ours ? (name.fallback ?? page.locale) : undefined} {back}>
 	<Talk who={giver?.text ?? q.nobody} whoIn={giver && !giver.ours ? (giver.fallback ?? page.locale) : undefined} heading={name && { words: name.text, lang: name.ours ? undefined : (name.fallback ?? page.locale) }} {pieces} {face} {links} {doubts} {below} {page} />
 </GameScreen>
+
+<style>
+</style>

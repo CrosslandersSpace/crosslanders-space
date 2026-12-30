@@ -14,7 +14,7 @@
 <ul class="people">
 	{#each shown as { ref, word, portrait } (ref.id)}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- built by entityPath -->
-		<li><a href={page.pathOf(ref)} aria-current={ref.id === current ? 'page' : undefined}>{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{/if}<span><WordText {word} {page} /><ShownIn languages={[word.fallback]} {page} /></span></a></li>
+		<li><a href={page.pathOf(ref)} aria-current={ref.id === current ? 'page' : undefined}>{#if portrait}<img src={portrait.path} width={portrait.width} height={portrait.height} alt="" loading="lazy" />{/if}<span><WordText {word} narrow {page} /><ShownIn languages={[word.fallback]} {page} /></span></a></li>
 	{/each}
 </ul>
 
@@ -45,10 +45,12 @@
 		color: var(--ink);
 		background: var(--button);
 	}
-	a:is(:hover, [aria-current]) {
-		background: var(--chosen);
+	/* Not the colour of what is chosen: then two would look so. */
+	a:hover {
+		background: color-mix(in srgb, var(--ink) 12%, var(--button));
 	}
 	a[aria-current] {
+		background: var(--chosen);
 		box-shadow: inset 0 0 0 2px var(--ink);
 	}
 	img {

@@ -4,7 +4,7 @@ import type { Colouring } from '../lib/models/outfit.ts';
 
 /** A material of a file, by its number, with the picture and the colour that it came with. */
 export type Loadable = { material: MeshStandardMaterial; own: Texture | null; colour: Color };
-export type Loaded = { group: Group; materials: Map<number, Loadable> };
+export type Loaded = { group: Group; materials: Map<number, Loadable>; /** By their number in the file, for one with a single mesh. */ primitives: Map<number, Mesh> };
 
 /** What was made once for a key is there for the next time; what failed is tried again. */
 export const kept = <T>(map: Map<string, Promise<T>>, key: string, make: () => Promise<T>) => {
@@ -25,12 +25,14 @@ export function openFiles() {
 		kept(loaded, path, async () => {
 			const { scene: file, parser } = await new GLTFLoader().loadAsync(path);
 			const materials: Loaded['materials'] = new Map();
+			const primitives: Loaded['primitives'] = new Map();
 			const worn = new Group();
 			file.updateMatrixWorld(true);
 			file.traverse((part) => {
 				if (!(part instanceof Mesh)) return;
 				const material = part.material as MeshStandardMaterial;
 				const number = parser.associations.get(material)?.materials;
+				primitives.set(parser.associations.get(part)?.primitives ?? 0, part as Mesh);
 				if (number !== undefined) materials.set(number, { material, own: material.map, colour: material.color.clone() });
 				if (!skeleton || !part.geometry.hasAttribute('skinIndex')) return;
 				const moved = new SkinnedMesh(part.geometry, material);
@@ -40,7 +42,7 @@ export function openFiles() {
 				moved.renderOrder = number ?? 0;
 				worn.add(moved);
 			});
-			return { group: skeleton ? worn : file, materials };
+			return { group: skeleton ? worn : file, materials, primitives };
 		});
 	const picture = ({ path, pattern }: Colouring) =>
 		kept(strips, path, async () => {

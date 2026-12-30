@@ -7,6 +7,7 @@ import {
 	ACQUISITION_METHODS,
 	QUEST_KINDS,
 	USES,
+	type Acquisition,
 	type EntityRef,
 	type ItemUse,
 	type Target,
@@ -31,6 +32,9 @@ const COLLECTIONS_PER_PAGE = 70;
 export const RELATIONS_PER_PAGE = 50;
 /** An errand takes many lines. */
 export const ERRANDS_PER_PAGE = 20;
+/** Of an aim in the list of errands: if more things fit, the list has a few of them and their number, and the page of the errand has them all. */
+export const MATCHES_IN_LIST = 40;
+export const MATCHES_OF_MANY = 4;
 /** Progressions that belong to no character. */
 const PROGRESSION_VIEW = { house: 'G08', guild: 'G09', festival: 'G10' } as const;
 
@@ -290,6 +294,15 @@ export function questPage({ rest, objectives, ...links }: QuestDetail, window: W
 	};
 }
 
+/** Ways that differ only in how much of one thing they take stand from few to many. All others keep their place. */
+export function byAmount(rows: Acquisition[]): Acquisition[] {
+	const amountOf = ({ costs }: Acquisition) => (costs?.length === 1 && costs[0]!.quantity.state === 'given' ? costs[0]!.quantity.value : null);
+	const keyOf = (row: Acquisition, i: number) => (amountOf(row) === null ? `${i}` : JSON.stringify({ ...row, costs: [{ ...row.costs![0]!, quantity: null }] }));
+	const alike = Map.groupBy(rows.map((row, i) => ({ row, key: keyOf(row, i) })), ({ key }) => key);
+	const left = new Map([...alike].map(([key, all]) => [key, all.map(({ row }) => row).sort((a, b) => amountOf(a)! - amountOf(b)!)]));
+	return rows.map((row, i) => left.get(keyOf(row, i))!.shift()!);
+}
+
 /** null: the address names a list or a page that the item does not have. */
 export function itemPage({ rest, acquisition, uses, makes: made = [], ...links }: ItemDetail, window: Window): ItemPage | null {
 	// The use of what is withdrawn names nothing any more, so it does not have the recipe either.
@@ -320,9 +333,10 @@ export function itemPage({ rest, acquisition, uses, makes: made = [], ...links }
 		const total = g.total - (g.rows.length - rows.length);
 		return total === g.total ? [g] : total > 0 ? [{ ...g, rows, total }] : [];
 	});
+	const inOrder = real.map((g) => ({ ...g, rows: byAmount(g.rows) }));
 	return {
 		...rest,
-		acquisition: real,
+		acquisition: inOrder,
 		...(real.some((g, i) => g !== ways[i]) || real.length < ways.length ? { standInPrice: true as const } : {}),
 		uses: used.filter((g) => g !== null),
 		makes: madeBy(uses.craft?.rows ?? [], makes),

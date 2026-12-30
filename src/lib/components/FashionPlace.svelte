@@ -46,6 +46,7 @@
 			<!-- It takes the arrow keys itself, which screen readers pass on only to an application. -->
 			<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 			<canvas tabindex="0" role="application" aria-describedby="fashion-how"></canvas>
+			<button type="button" class="mirror" data-part="mirror" aria-label={f.mirror} title={f.mirror}><canvas></canvas></button>
 			<div class="steps" role="group" aria-label={t.controls}>
 				{#each steps as { step, text, sign } (step)}<button type="button" data-step={step} aria-label={text} title={text}>{sign}</button>{/each}
 			</div>
@@ -145,7 +146,22 @@
 		width: 100%;
 		height: 100%;
 	}
-	canvas {
+	/* It hangs below the title. Without its size nothing could be drawn in it, so it is only not seen until then. */
+	.view .mirror {
+		position: absolute;
+		inset: 0.25rem auto auto 0.75rem;
+		height: min(50%, 21rem);
+		aspect-ratio: 4 / 7;
+		padding: 0;
+		overflow: hidden;
+		border: 0.3rem solid var(--paper);
+		border-radius: 10rem 10rem 1rem 1rem;
+		background: var(--veil);
+	}
+	.mirror:not(:has([data-drawn])) {
+		visibility: hidden;
+	}
+	[role='application'] {
 		display: block;
 		cursor: grab;
 		touch-action: pan-y;
@@ -401,7 +417,8 @@
 		background: var(--paper);
 		border-radius: 1rem;
 	}
-	.fashion :global(canvas[data-dark]) {
+	.fashion :global(canvas[data-dark]),
+	.fashion :global(canvas[data-dark] + .mirror) {
 		background: #1d2336;
 	}
 	.tools button {
@@ -496,6 +513,9 @@
 		}
 		[data-part='stage'] {
 			inset-block-start: 0;
+		}
+		.view .mirror {
+			inset-block-start: 4rem;
 		}
 	}
 	@media (orientation: landscape) and (max-height: 36rem) {

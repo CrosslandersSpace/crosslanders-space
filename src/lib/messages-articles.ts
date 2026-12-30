@@ -30,7 +30,7 @@ type ArticleMessages = {
 export const articlesEn: ArticleMessages = {
 	ways: {
 		title: 'Straight to a list',
-		note: 'These lists come from the game files. Their order is not an order stated by the game.',
+		note: 'This is not the order in the game.',
 		main: 'Main quests',
 		completion: 'Quests that others need to be completed',
 		recipe: 'Quests that may unlock a recipe',
@@ -46,10 +46,10 @@ export const articlesEn: ArticleMessages = {
 		missing: (language) => `Not translated yet. Shown in: ${language}`
 	},
 	inReview: {
-		changed: 'The game data for this part has changed. The part is being checked.',
-		gone: 'The current data does not have what this part is about. The part is being checked.'
+		changed: 'The game has changed here. This part is being checked.',
+		gone: 'This is no longer in the game. This part is being checked.'
 	},
-	unreachable: 'The articles cannot be reached right now. This says nothing about their content. Please try again later.',
+	unreachable: 'The articles cannot be reached right now. Please try again later.',
 	field: {
 		'quest.giver': 'Given by',
 		'quest.accept_condition': 'Conditions to accept',
@@ -57,22 +57,22 @@ export const articlesEn: ArticleMessages = {
 		'quest.objectives': 'Objectives',
 		'recipe.materials': 'Materials'
 	},
-	fromData: 'From the current game data',
+	fromData: 'From the game',
 	noValue: { unknown: capital(statesEn.unknown), not_read: `Something is stated, but it has ${statesEn.notInterpreted}`, not_given: `${capital(statesEn.notStated)} in the game files` },
 	story: 'The story leads on',
-	storyNote: 'Said by the editors. No condition of the game.',
+	storyNote: 'Written for this website. Not a condition of the game.',
 	unconfirmed: 'This part is not confirmed.',
 	orderUnconfirmed: 'Whether the story goes on in this order is not confirmed.',
 	topic: { overview: 'Overview', people: 'People', places: 'Places', spirits: 'Spirits', themes: 'Themes' },
-	worldNote: 'Written by the editors. The order of the parts is not an order stated by the game.',
+	worldNote: 'Written for this website.',
 	howFar: 'How much of the story?',
 	noSpoilers: 'No spoilers',
-	howFarNote: 'Each choice includes the ones before it. Your choice is not saved.',
+	howFarNote: 'It includes what comes before. Your choice is not saved.',
 };
 export const articlesJa: ArticleMessages = {
 	ways: {
 		title: '一覧から探す',
-		note: 'ゲームデータから作った一覧です。並びは、ゲームが示す順序ではありません。',
+		note: 'ゲーム内の順序ではありません。',
 		main: 'メインクエスト',
 		completion: 'ほかのクエストの完了に必要なクエスト',
 		recipe: 'レシピの解放につながるクエスト',
@@ -88,10 +88,10 @@ export const articlesJa: ArticleMessages = {
 		missing: (language) => `未翻訳です。表示中の言語: ${language}`
 	},
 	inReview: {
-		changed: 'この部分に関わるゲームデータが変わったため、内容を確認中です。',
-		gone: 'この部分で扱う対象が現在のデータにないため、内容を確認中です。'
+		changed: 'ゲームの内容が変わったため、この部分は確認中です。',
+		gone: 'ゲームの現在の内容にないため、この部分は確認中です。'
 	},
-	unreachable: '現在記事を取得できません。記事の内容とは関係ありません。時間をおいてもう一度お試しください。',
+	unreachable: '現在記事を取得できません。時間をおいてもう一度お試しください。',
 	field: {
 		'quest.giver': '依頼主',
 		'quest.accept_condition': '受注条件',
@@ -99,15 +99,15 @@ export const articlesJa: ArticleMessages = {
 		'quest.objectives': '目標',
 		'recipe.materials': '材料'
 	},
-	fromData: '現在のゲームデータより',
+	fromData: 'ゲームの内容より',
 	noValue: { unknown: statesJa.unknown, not_read: `記載はありますが、内容を${statesJa.notInterpreted}`, not_given: 'ゲームデータに記載がありません' },
 	story: '物語の続き',
-	storyNote: '編集者による案内です。ゲーム内の条件ではありません。',
+	storyNote: 'このサイトの案内です。ゲーム内の条件ではありません。',
 	unconfirmed: 'この部分は未確認です。',
 	orderUnconfirmed: '物語がこの順に続くかどうかは未確認です。',
 	topic: { overview: '概要', people: '人物', places: '地名', spirits: '精霊', themes: '物語のテーマ' },
-	worldNote: '編集者による記事です。掲載順は、ゲームが示す順序ではありません。',
+	worldNote: 'このサイトの記事です。',
 	howFar: '物語をどこまで表示しますか',
 	noSpoilers: 'ネタバレなし',
-	howFarNote: '選んだところより前の内容も表示します。選択は保存されません。',
+	howFarNote: 'それより前の内容も表示します。選択は保存されません。',
 };

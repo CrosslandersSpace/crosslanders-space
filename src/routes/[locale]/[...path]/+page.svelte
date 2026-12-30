@@ -217,7 +217,7 @@
 		{#snippet none()}{/snippet}
 		<ListScreen view={data.view} sections={[]} selected={null} themes={data.themes} filter={none} end={none} {title} {heading} sample={!data.release} {here} query={address.url.search} {page}>
 			{#if content.texts.notShown.texts}<Aside words={m.notShown.texts} />{/if}
-			{#if content.kind === 'quests'}<QuestList {content} {here} faces={data.faces} {page} />{:else}<OpeningsList {content} {here} {page} />{/if}
+			{#if content.kind === 'quests'}<QuestList {content} {here} faces={data.faces} small={data.small} {page} />{:else}<OpeningsList {content} {here} {page} />{/if}
 		</ListScreen>
 	{:else if content.kind === 'section' || content.kind === 'errands' || content.kind === 'records' || content.kind === 'links'}
 		{#snippet narrowed()}{#if filter}<ListFilter {filter} {list} {here} open={m.places.find} {page} />{/if}{/snippet}

@@ -328,6 +328,7 @@ export const words: ScriptWords = {
 		recipe: '레시피',
 		page: '자세히 보기',
 		dark: '어두운 곳에서 보기',
+		mirror: '거울에 비친 쪽으로 돌리기',
 		undo: '되돌리기',
 		clear: '모두 벗기',
 		save: '저장',

@@ -72,6 +72,10 @@ export type ArticleWords = {
 	/** The revision of the article that these words are for. */
 	revision: number;
 	approval: (typeof APPROVALS)[number];
+	/** Who put them into this language, if it was not an editor. Kept with the words, and not said on a page. */
+	madeBy?: 'ai';
+	/** Whether somebody who speaks the language has read them. */
+	readBySpeaker?: boolean;
 	title: string;
 	/** Of the sections, by their ID. */
 	titles: Record<string, string>;
