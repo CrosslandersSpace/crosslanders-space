@@ -108,7 +108,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { data, articl
 	/** The things of the game's sets, and what one gets for them. */
 	const collected = view.id === 'I03V' && content.kind === 'records' ? content.texts.texts.flatMap(({ ref, field }) => (ref.type === 'item' && field === 'name' ? [ref.id] : [])) : [];
 	const goneTo = goes ? [...(goes.set?.things ?? []), ...goes.takers.flatMap((t) => t.things)].flatMap(({ target }) => (target.state === 'resolved' ? target.ref.id : [])) : [];
-	const small = await readSmallPictures(assets, [...new Set([...named, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])]);
+	/** What a plant likes, or the plants that like a thing: they are chosen by their looks. Decorations often have no picture made so small, and these are few and load only when their tab is open. */
+	const liked = shownItem?.entity.type === 'item' ? [...(shownItem.entity.plant?.likes ?? []).flatMap((l) => l.examples), ...(shownItem.entity.likedBy?.examples ?? [])].flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : [])) : [];
+	const small = { ...(await readPictures(assets, liked, 128)), ...(await readSmallPictures(assets, [...new Set([...named, ...goneTo, ...collected, ...inWords, ...givenThings, ...[...Object.values(list?.tiles ?? {}), ...(compared?.things ?? []).flatMap((c) => c.tile ?? [])].flatMap((t) => t.price?.costs.map((c) => c.target.ref.id) ?? [])])])) };
 	const giver = content.kind === 'entity' && content.entity.type === 'quest' ? content.entity.giver : null;
 	const givers = [...shownItems.flatMap((i) => Object.values(i.givers ?? {})), ...(giver ? [giver] : [])];
 	const portraits = people || givers.length > 0 ? await portraitsOf(assets) : new Map<string, Portrait>();

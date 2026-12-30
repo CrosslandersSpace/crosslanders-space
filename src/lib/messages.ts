@@ -13,6 +13,7 @@ import { fashionEn, fashionJa } from './messages-fashion.ts';
 import { modelsEn, modelsJa } from './messages-models.ts';
 import { itemLinksEn, itemLinksJa } from './messages-item-links.ts';
 import { needsEn, needsJa } from './messages-needs.ts';
+import { plantsEn, plantsJa } from './messages-plants.ts';
 import { listedEn, listedJa } from './messages-listed.ts';
 import { storiesEn, storiesJa } from './messages-stories.ts';
 import { openingsEn, openingsJa } from './messages-openings.ts';
@@ -97,6 +98,7 @@ const en = {
 	dialogue: dialogueEn,
 	itemLinks: itemLinksEn,
 	needs: needsEn,
+	plants: plantsEn,
 	listed: listedEn,
 	openings: openingsEn,
 	talk: talkEn,
@@ -511,6 +513,7 @@ const ja: Messages = {
 	dialogue: dialogueJa,
 	itemLinks: itemLinksJa,
 	needs: needsJa,
+	plants: plantsJa,
 	listed: listedJa,
 	openings: openingsJa,
 	talk: talkJa,
