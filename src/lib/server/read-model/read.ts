@@ -246,9 +246,9 @@ export async function namesPage(
 const shownProgressions = async (source: PageSource, ids: string[]): Promise<ShownProgression[]> =>
 	(await source.progressionRecords(ids)).map(({ record, aims, festivalQuests }) => ({ ...record, festivalQuests, aims: aims.map((ref) => ({ state: 'resolved', ref })) }));
 
-/** Who gives the quests that reward an item, whose friendship its levels are of, and who sells it. */
-async function giversOf(source: PageSource, { acquisition }: ItemPage): Promise<Givers> {
-	const vias = new Map(acquisition.flatMap((g) => g.rows.flatMap(({ via }) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : []))));
+/** Who gives the quests that reward one of these items, whose friendship its levels are of, and who sells it. */
+async function giversOf(source: PageSource, items: ItemPage[]): Promise<Givers> {
+	const vias = new Map(items.flatMap((i) => i.acquisition).flatMap((g) => g.rows.flatMap(({ via }) => (via.state === 'resolved' ? [[giverKey(via.ref), via.ref] as const] : []))));
 	const quests = [...vias.values()].filter((r) => r.type === 'quest');
 	const given = quests.length > 0 ? (await source.resultFacts(quests)).flatMap((f): [string, Target][] => (f.quest?.giver.state === 'resolved' ? [[giverKey(f.ref), f.quest.giver]] : [])) : [];
 	const levels = [...vias.values()].some((r) => r.type === 'progression')
@@ -256,6 +256,32 @@ async function giversOf(source: PageSource, { acquisition }: ItemPage): Promise<
 		: [];
 	const merchants = [...vias.values()].filter((r) => r.type === 'character').map((ref): [string, Target] => [giverKey(ref), { state: 'resolved', ref }]);
 	return Object.fromEntries([...given, ...levels, ...merchants]);
+}
+
+async function placeInCollections(source: PageSource, item: ItemPage): Promise<void> {
+	if (!item.backlinks.some((b) => b.kind === 'collection' || b.kind === 'collection_reward')) return;
+	// Their list has its own order, with groups inside other cards.
+	const { spots } = collectionCards(await source.collectionOutline());
+	item.backlinks = item.backlinks.map((b) => ({
+		...b,
+		rows: b.rows.map((row) => (row.ref.type === 'collection' ? { ...row, ...spots.get(row.ref.id) } : row))
+	}));
+}
+
+export type ItemsTogether = { entities: ItemPage[]; givers: Givers; texts: PageTexts };
+/** Several items as each has them on its page, in this order, without those that are not there. Their words are asked for once. */
+export async function readItemsTogether(source: PageSource, ids: string[], locale: Locale): Promise<ItemsTogether> {
+	const window = { list: null, page: 1, size: RELATIONS_PER_PAGE };
+	const entities: ItemPage[] = [];
+	for (const id of ids) {
+		const found = await source.detail({ type: 'item', id }, window);
+		const item = found?.type === 'item' ? itemPage(found, window) : null;
+		if (!item) continue;
+		await placeInCollections(source, item);
+		entities.push(item);
+	}
+	const givers = await giversOf(source, entities);
+	return { entities, givers, texts: await textsOf(source, [entities, Object.values(givers)], entities.map(({ type, id }) => ({ type, id })), locale) };
 }
 
 /** `types`: what the ID can stand for. No two types share one. */
@@ -288,14 +314,7 @@ async function readEntity(
 		entity = found as Exclude<WebEntity, WithDetail> | undefined;
 	}
 	if (!entity) return null;
-	if (entity.type === 'item' && entity.backlinks.some((b) => b.kind === 'collection' || b.kind === 'collection_reward')) {
-		// Their list has its own order, with groups inside other cards.
-		const { spots } = collectionCards(await source.collectionOutline());
-		entity.backlinks = entity.backlinks.map((b) => ({
-			...b,
-			rows: b.rows.map((row) => (row.ref.type === 'collection' ? { ...row, ...spots.get(row.ref.id) } : row))
-		}));
-	}
+	if (entity.type === 'item') await placeInCollections(source, entity);
 	if (entity.type === 'character') {
 		const quests = await namesPage(source, { type: 'quest', giver: entity.id }, locale, list === 'quests' ? page : 1);
 		if (!quests) return null;
@@ -304,7 +323,7 @@ async function readEntity(
 		const idsOfLevels = entity.progressions.flatMap((t) => (t.state === 'resolved' ? [t.ref.id] : []));
 		if (idsOfLevels.length > 0) progressions = await shownProgressions(source, idsOfLevels);
 	}
-	const givers = entity.type === 'item' ? await giversOf(source, entity) : null;
+	const givers = entity.type === 'item' ? await giversOf(source, [entity]) : null;
 	const own = [entity, ...progressions].map(({ type, id }) => ({ type, id }));
 	return {
 		kind: 'entity',

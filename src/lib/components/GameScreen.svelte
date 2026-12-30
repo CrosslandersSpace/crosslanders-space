@@ -8,7 +8,7 @@
 	 * `form`: a menu (the list, and beside it one card: the thing, and what is said of it) or a talk. `title`: a heading for screen readers, if the content has none that all see.
 	 * `back`: one step back. `chosen`: of a menu, the reader has asked for the thing of the card.
 	 * `wide`: what is said of the thing is a table, and stands beside it with half of a wide window. Without a thing the list begins at the top on a narrow one too.
-	 * `beside`: of a menu, what stands beside the list: a card, one that the script brings, or nothing.
+	 * `beside`: of a menu, what stands beside the list: a card, one that the script brings, one that is all words and has no thing above it, or nothing.
 	 * `away`: the step back leaves this menu, so it is in sight on a wide window too.
 	 */
 	let {
@@ -21,7 +21,7 @@
 		away = false,
 		wide = false,
 		children
-	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | null; away?: boolean; wide?: boolean; children: Snippet } = $props();
+	}: { form: 'menu' | 'talk'; title?: string; /** Its language, if it is a word of the game. */ titleIn?: string | undefined; back?: { href: string; words: string } | null; chosen?: boolean; beside?: 'card' | 'later' | 'whole' | null; away?: boolean; wide?: boolean; children: Snippet } = $props();
 	collectDoubts();
 </script>
 
@@ -108,6 +108,10 @@
 		.menu:not([data-beside]) > :global([data-pane='list']) {
 			grid-column: 1 / -1;
 		}
+		.menu[data-beside='whole'] > :global([data-pane='facts']) {
+			grid-row: 1 / -1;
+			border-radius: 1.6rem;
+		}
 		/* Nobody will bring what the room is kept for. */
 		@media (scripting: none) {
 			.menu[data-beside='later'] > :global([data-pane='list']) {
@@ -152,6 +156,10 @@
 			/* Above a thing that reaches up to it. */
 			z-index: 2;
 			inset: var(--place-top) auto auto 0.75rem;
+		}
+		.menu.chosen[data-beside='whole'] > :global([data-pane='facts']) {
+			grid-row: 2 / -1;
+			border-radius: 1.6rem 1.6rem 0 0;
 		}
 		/* Somebody and what they like need more than a thing does. */
 		.menu.wide.chosen {

@@ -46,6 +46,7 @@ const ADDRESSES = [
 	'/en/guide/crafting?q=zzzzqq',
 	'/en/guide/people?q=a&by=liked',
 	'/en/items/999999',
+	'/en/items?compare=1,2',
 	'/en/found',
 	'/en/found?q=a&method=craft',
 	'/en/found?category=rarity%3Asample-grade',

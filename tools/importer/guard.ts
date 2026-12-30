@@ -5,6 +5,7 @@ import { isLocale } from '../../src/lib/contracts/locales.ts';
 import { CALENDAR_EXPRESSIONS, QUEST_RELATION_KINDS, STEP_ENDS } from '../../src/lib/contracts/quest-relations.ts';
 import * as listed from '../../src/lib/contracts/listed.ts';
 import * as links from '../../src/lib/contracts/item-links.ts';
+import { NEED_GOALS } from '../../src/lib/contracts/item-needs.ts';
 import * as lore from '../../src/lib/contracts/lore.ts';
 import * as openings from '../../src/lib/contracts/openings.ts';
 import { SONG_PARTS } from '../../src/lib/contracts/songs.ts';
@@ -61,6 +62,7 @@ const WORDS = new Set<string>([
 	...links.SOURCE_KINDS,
 	...links.USE_LINK_KINDS,
 	links.OWN_COLOUR,
+	...NEED_GOALS,
 	...links.DYED,
 	...links.CHOICE_LISTS,
 	...openings.OPENED_KINDS,

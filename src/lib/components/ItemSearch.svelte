@@ -72,12 +72,12 @@
 		})
 	);
 	/** A choice there must not be out of sight. */
-	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
+	const more = $derived(conditions.side !== undefined || conditions.dyed !== undefined || conditions.takes !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || conditions.order !== undefined || conditions.categories.some((c) => !isMain(c) && !own.some((g) => g.choices.some((o) => o.key === c))));
 	/** A condition that is set must not be out of sight. */
 	const isNarrow = $derived(more || conditions.categories.length > 0 || conditions.method !== null || conditions.use !== undefined);
 	const chosen = $derived(content.categories.filter((c) => conditions.categories.includes(c.key)));
 	const any = $derived(
-		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.use !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || content.tooLong
+		conditions.text !== '' || conditions.categories.length > 0 || conditions.method !== null || conditions.kind !== undefined || conditions.side !== undefined || conditions.dyed !== undefined || conditions.takes !== undefined || conditions.use !== undefined || conditions.colour !== undefined || conditions.shop !== undefined || content.tooLong
 	);
 	/** By colour only dyes can stand. */
 	const orders = $derived(ORDERS.filter((o) => o !== 'colour' || content.colours.length > 0 || conditions.order === 'colour'));
@@ -85,6 +85,7 @@
 	const shop = $derived(shops.find((s) => s.key === conditions.shop));
 	/** Their characters say nothing about how a name is read. */
 	const byCharacter = $derived(conditions.order === 'name' && /^(ja|zh)/.test(page.locale));
+	const dyeName = $derived((conditions.takes && page.nameOf({ type: 'item', id: conditions.takes })) || m.unknown);
 	const without = (change: Partial<Conditions>) => here + searchQuery({ ...conditions, ...change });
 </script>
 
@@ -148,7 +149,7 @@
 		<div>
 			<label for="search-order">{m.search.order}</label>
 			<select form="item-search" id="search-order" name="order" aria-describedby={byCharacter ? 'search-order-note' : undefined}>
-				<option value="">{conditions.text || conditions.shop || conditions.colour ? m.search.orders.usual : m.search.picturedFirst}</option>
+				<option value="">{conditions.text || conditions.shop || conditions.colour ? m.search.orders.usual : content.parted ? m.search.byPart : m.search.picturedFirst}</option>
 				{#each orders as order (order)}<option value={order} selected={order === conditions.order}>{m.search.orders[order]}</option>{/each}
 			</select>
 			{#if byCharacter}<p class="note" id="search-order-note">{m.search.orderNote}</p>{/if}
@@ -223,6 +224,7 @@
 				<select form="item-search" id="search-dye" name="dye">
 					<option value="">{m.search.noChoice}</option>
 					<option value="stated" selected={conditions.dyed}>{m.search.dyeStated}</option>
+					{#if conditions.takes}<option value={conditions.takes} selected>{dyeName}</option>{/if}
 				</select>
 			{/if}
 		</div>
@@ -233,7 +235,7 @@
 	</div>
 {/key}
 
-{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.use || conditions.colour || shop}
+{#if chosen.length > 0 || conditions.method || conditions.side || conditions.dyed || conditions.takes || conditions.use || conditions.colour || shop}
 	<h2 class="raw">{m.search.chosen}</h2>
 	<ul class="links taken">
 		{#each chosen as c (c.key)}
@@ -265,13 +267,14 @@
 		{#if conditions.dyed}
 			<li><a href={without({ dyed: undefined })}>{m.search.remove}: {m.search.dye} – {m.search.dyeStated}</a></li>
 		{/if}
+		{#if conditions.takes}<li><a href={without({ takes: undefined })}>{m.search.remove}: {m.search.dye} – {dyeName}</a></li>{/if}
 	</ul>
 {/if}
 
 </div>
 {/snippet}
 {#snippet results()}
-	<SearchResults {content} own chosen={open} {pictures} {icons} tiles={content.tiles} shades={content.shades} {small} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
+	<SearchResults {content} own compare chosen={open} {pictures} {icons} parts={content.parts} tiles={content.tiles} shades={content.shades} {small} conditional={any} clear={here} hrefOf={(n) => here + searchQuery(conditions, n, content.release) + '#found'} nearHref={(text) => here + searchQuery({ text, categories: [], method: null, ...(conditions.side && { side: conditions.side }) }) + '#found'} {page} />
 	{#if content.unnamed > 0}<Aside words={m.unnamed(content.unnamed)} />{/if}
 	{#if content.notShown > 0}<Aside words={m.notShown.names(content.notShown)} />{/if}
 {/snippet}

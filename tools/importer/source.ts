@@ -46,6 +46,7 @@ import { guidanceDatasets, GUIDANCE_SCHEMA } from './guidance-source.ts';
 import { listedDatasets, LISTED_SCHEMA } from './listed-source.ts';
 import { giftXp, questCandidates, statusMessages } from './details-source.ts';
 import { itemLinks, recipeStations } from './item-links-source.ts';
+import { itemNeeds } from './item-needs-source.ts';
 import { levelFeature, openedBy, questUnlocks } from './openings-source.ts';
 import { playable } from './songs-source.ts';
 import { characterLore, questConnections } from './lore-source.ts';
@@ -175,6 +176,7 @@ const items = object({
 	),
 	...itemSystems,
 	...itemLinks,
+	...itemNeeds,
 	inferred_from_game: inferredFromGame,
 	...openedBy,
 	...playable,
