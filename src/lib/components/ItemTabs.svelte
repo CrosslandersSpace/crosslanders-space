@@ -6,7 +6,7 @@
 	import { aside, flatten } from '../doubts.ts';
 	import { aboutField } from '../gaps.ts';
 	import { languageOf, type Word } from '../hints.ts';
-	import { firstFacts, isKnown, isMadeOnly, saidFirst } from '../item-brief.ts';
+	import { firstFacts, giftsWith, hasAllWays, isKnown, isMadeOnly, saidFirst } from '../item-brief.ts';
 	import { factTitle, holdersOf, openOf, type FactKey, type ItemFactsPage, type System } from '../item-facts.ts';
 	import { PLACED, WORN } from '../messages-screen.ts';
 	import { pageContext, type PageContext } from '../page-context.ts';
@@ -85,14 +85,8 @@
 	const about = $derived(aboutField(item, page));
 	const goesPage = $derived(goes && pageContext(page.locale, page.m, goes.texts));
 	const refOf = ({ type, id }: ItemPage): EntityRef => ({ type, id });
-	const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
 	const nameOf = (target: Target) => (target.state === 'resolved' ? (page.wordOf(target.ref)?.text ?? null) : null);
-	/** The ways of a mount or an emote are all in the list of ways too. */
-	const waysListed = $derived(
-		[...(item.systems?.mount ?? []), ...(item.systems?.emote ?? [])]
-			.flatMap((g) => g.acquisition ?? [])
-			.every(({ value }) => (value ? value.every((w) => item.acquisition.some((g) => g.kind === w.method && g.rows.some((a) => isSame(a.via, w.via) && a.level === w.level))) : item.acquisition.length === 0))
-	);
+	const waysListed = $derived(hasAllWays(item));
 	const someOf = (claims: ItemLinks['moreUses']) => (claims ?? []).filter((c) => c.value);
 	const lines = $derived(firstFacts(facts, item.kind, m));
 	const isSaid = $derived(saidFirst(lines));
@@ -133,17 +127,7 @@
 	const DETAILS: readonly System[] = ['placement', 'footprint', 'dye'];
 	const hasGet = $derived(ways.length > 0 || someOf(item.moreSources).length > 0 || GET.some((g) => item.systems?.[g]) || !!item.openedBy?.length || !waysListed);
 	const hasUse = $derived(item.uses.length > 0 || someOf(item.moreUses).length > 0 || USE.some((u) => item.systems?.[u]) || item.sell.length > 0 || !!item.instrument?.value || !!item.howToUse?.some((c) => c.value) || item.backlinks.some((b) => b.kind === 'repair' || b.kind === 'care') || !!goes?.takers.length);
-	/** An offering has the preferences that the list of gifts has: they are said once, there. */
-	const giftsBelow = $derived.by(() => {
-		if (item.systems?.offering?.length !== 1) return null;
-		const { suitability } = item.systems.offering[0]!;
-		const gifts = item.uses.find((g) => g.kind === 'gift');
-		if (suitability?.state !== 'confirmed_source' || suitability.reasons.length > 0 || !gifts || gifts.total > gifts.rows.length) return null;
-		if (gifts.rows.some((u) => u.match === 'tags')) return null;
-		const keysOf = (rows: { of: Target; preference: string }[]) => [...new Set(rows.map((r) => JSON.stringify([r.of, r.preference])))].sort().join();
-		const offered = suitability.value.preferences.flatMap((p) => p.preferences.map((preference) => ({ of: p.recipient, preference })));
-		return keysOf(offered) === keysOf(gifts.rows.map((u) => ({ of: u.target, preference: u.preference }))) ? `#${gifts.key}` : null;
-	});
+	const giftsBelow = $derived(giftsWith(item));
 	/** Sizes, the ground it stands on, the colours: what one plans with. */
 	const placed = $derived(lines.some((l) => l.key === 'place') ? [] : [...facts.first, ...facts.second].filter((f) => DETAILS.some((d) => f.key === `system-${d}`) && f.short.some((p) => p.kind !== 'open')));
 	const classes = $derived(

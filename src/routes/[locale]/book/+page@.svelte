@@ -19,7 +19,7 @@
 <div class="book" {lang} data-book-first>
 	<BookHead locale={data.locale} {lang} {words} title={words.title} back={resolve('/[locale]', { locale: data.locale })} release={data.release} outage={data.outage}>
 		{#snippet rest()}
-			<form role="search" action={resolve('/[locale]/book/[kind]', { locale: data.locale, kind: 'all' })}>
+			<form role="search" action={resolve('/[locale]/book/[kind]/[[id]]', { locale: data.locale, kind: 'all' })}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.500" /><path d="m15 15 6 6" /></svg>
 				<input type="search" name="q" required placeholder={words.search} aria-label={words.search} autocomplete="off" enterkeyhint="search" />
 			</form>
@@ -27,7 +27,7 @@
 	</BookHead>
 	<main>
 		{#each BOOK_KINDS as kind (kind)}
-			<a class={kind} href={resolve('/[locale]/book/[kind]', { locale: data.locale, kind })}>
+			<a class={kind} href={resolve('/[locale]/book/[kind]/[[id]]', { locale: data.locale, kind })}>
 				<!-- The places of the pictures are numbers of the data, and a style in the page is not allowed. -->
 				<svg class="pictures" aria-hidden="true">
 					{#each data.tiles[kind] ?? [] as { file, high, left, low }, i (i)}

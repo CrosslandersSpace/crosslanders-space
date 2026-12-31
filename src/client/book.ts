@@ -543,7 +543,7 @@ function showChoices() {
 function changed() {
 	dyes?.close();
 	const query = new URLSearchParams(Object.entries(chosen).filter(([f, v]) => v !== '' && !(f === 'view' && v === 'pictures')));
-	history.replaceState(null, '', location.pathname + (query.size > 0 ? `?${query}` : ''));
+	history.replaceState(history.state, '', location.pathname + (query.size > 0 ? `?${query}` : ''));
 	showChoices();
 	showList();
 }
@@ -673,8 +673,7 @@ function factsOf(row: BookRow, choose: (r: BookRow) => void, same: BookRow[]): H
 		...(shownOn.length > 0 ? [element('div', { className: 'swatches', ariaLabel: w.shownOn }, ...shownOn)] : []),
 		element('div', { className: 'buttons' }, grades ?? own, ...(recipe ? [recipe] : []), ...(pin ? [pin] : [])),
 		...(tags.length > 0 ? [element('ul', { className: 'tags', ariaLabel: w.tag }, ...tags)] : []),
-		element('dl', {}, ...facts),
-		element('a', { href: `/${locale}/items/${row.id}`, className: 'more', textContent: w.more })
+		element('dl', {}, ...facts)
 	];
 }
 const isGraded = data.rows.some((r) => r.stars !== undefined);
@@ -711,6 +710,38 @@ const dyes = sorted
 const samples = data.samples ? openSamples(part('stage'), data.samples, () => again?.()) : null;
 /** Opens the same dye once more, when the thing beside it does not take it. */
 let again: (() => void) | null = null;
+// The thing that has the whole room has an address of its own, and the way back from it is the list.
+const LIST = `/${locale}/book/${data.kind}`;
+const TITLE = document.title.split(' - ').slice(-2).join(' - ');
+/** We go back ourselves, because the reader closed or folded it. */
+let returning = false;
+function turned(id: string | null, address?: string) {
+	document.title = id === null ? TITLE : `${part('facts').querySelector('h2')?.textContent ?? ''} - ${TITLE}`;
+	const isThing = location.pathname !== LIST;
+	if (id === null) {
+		if (!isThing || returning) return;
+		if (history.state?.fromList !== true) return history.replaceState(null, '', LIST + location.search);
+		returning = true;
+		return history.back();
+	}
+	const to = address ?? (byId.has(id) ? `/${locale}/book/${data.kind === 'all' ? byId.get(id)!.kind : data.kind}/${id}` : null);
+	if (to === null || to === location.pathname) return;
+	if (isThing) history.replaceState(history.state, '', to + location.search);
+	else history.pushState({ fromList: true }, '', to + location.search);
+}
+addEventListener('popstate', () => {
+	const query = new URLSearchParams(Object.entries(chosen).filter(([f, v]) => v !== '' && !(f === 'view' && v === 'pictures')));
+	const id = location.pathname === LIST ? null : (/\/(\d+)$/.exec(location.pathname)?.[1] ?? null);
+	// What was chosen meanwhile stays chosen.
+	if (id === null) history.replaceState(null, '', LIST + (query.size > 0 ? `?${query}` : ''));
+	const ours = returning;
+	returning = false;
+	if (ours) return;
+	if (id === null) return looking.close();
+	looking.widen();
+	if (byId.has(id)) lookAt(id);
+	else location.reload();
+});
 const looking = openLook(part('look'), () => {
 	dyes?.end();
 	samples?.end();
@@ -718,13 +749,37 @@ const looking = openLook(part('look'), () => {
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	root.classList.remove('looking');
 	fitting?.turn();
+}, {
+	root,
+	words: w,
+	turned,
+	whole: (id) => `/${locale}/book/whole/${id}`,
+	step(by) {
+		// A thing can stand in two sections, and is passed once.
+		const cards = [...new Map([...list.querySelectorAll<HTMLElement>('[data-id]')].reverse().map((card) => [`${card.dataset.id}|${card.dataset.grade ?? ''}`, card])).values()].reverse();
+		const now = cards.findIndex((card) => card.classList.contains('chosen'));
+		const next = cards[now + by];
+		if (now < 0 || !next) return;
+		next.querySelector<HTMLElement>('.open')?.click();
+		next.scrollIntoView({ block: 'nearest' });
+	},
+	// A thing of this list opens as from the list; of any other there is all but the marks.
+	follow(id, name) {
+		if (byId.has(id)) return lookAt(id);
+		dyes?.end();
+		samples?.end();
+		lookPaint = null;
+		again = null;
+		list.querySelector('.chosen')?.classList.remove('chosen');
+		looking.show(id, `/${locale}/book/look/${id}`, undefined, [element('h2', { textContent: name })]);
+	}
 });
 function look(row: BookRow, same: BookRow[], change?: Parameters<NonNullable<typeof dyes>['begin']>[2], grade?: number): void {
 	list.querySelector('.chosen')?.classList.remove('chosen');
 	list.querySelector(`[data-id="${same[0]!.id}"]${grade === undefined ? '' : `[data-grade="${grade}"]`}`)?.classList.add('chosen');
 	root.classList.add('looking');
 	const thing = samples?.now(row) ?? row.id;
-	looking.show(thing, `/${locale}/book/look/${thing}`, data.pictures[pictureKey(grade === undefined ? [thing] : [thing, grade])], factsOf(row, (r) => look(r, same), same), grade);
+	looking.show(thing, `/${locale}/book/look/${thing}`, data.pictures[pictureKey(grade === undefined ? [thing] : [thing, grade])], factsOf(row, (r) => look(r, same), same), grade, row.id);
 	fitting?.turn();
 	dyes?.begin(row.id, wordOf(row.id)[0], change);
 	again = () => look(row, same);
@@ -787,3 +842,8 @@ if (sorted)
 		.catch(() => {
 			for (const button of root.querySelectorAll<HTMLElement>('[data-make]')) button.hidden = true;
 		});
+// The page of one thing: it is open already, and the script takes it over.
+if (root.dataset.opened) {
+	lookAt(root.dataset.opened);
+	list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
+}

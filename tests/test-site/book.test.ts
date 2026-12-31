@@ -211,6 +211,64 @@ describe.runIf(process.env.TEST_BROWSER)('the book of items', () => {
 		await tab.close();
 	});
 
+	it('widens to all about the thing, which has an address, and goes from one thing to the next', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/decor');
+		const path = 'location.pathname';
+		const wide = (id: string) => `document.querySelector('.broad [data-part=all]:not([hidden]) [data-whole-of="${id}"]') && ${path} === '/en/book/decor/${id}'`;
+		await press(tab, `${card('11')} .open`);
+		await tab.until(`document.querySelector('[data-part=stage] [data-look-of="11"]')`);
+		expect(await tab.run(`[${path}, document.querySelector('[data-part=all]').hidden]`)).toEqual(['/en/book/decor', true]);
+		await press(tab, '[data-part=widen]');
+		await tab.until(wide('11'));
+		expect(await tab.run(`[document.querySelector('[data-part=widen]').textContent.trim(), document.title.startsWith(document.querySelector('[data-part=facts] h2').textContent)]`)).toEqual([w.narrow, true]);
+		// The list stays beside it, and its next thing is one press away.
+		await press(tab, '[data-part=after]');
+		await tab.until(wide('12'));
+		await tab.key('ArrowLeft');
+		await tab.until(wide('11'));
+		await press(tab, `${card('12')} .open`);
+		await tab.until(wide('12'));
+		// Folded it is the quick view again, with the address of the list.
+		await press(tab, '[data-part=widen]');
+		await tab.until(`${path} === '/en/book/decor' && !document.querySelector('.broad') && !document.querySelector('[data-part=look]').hidden`);
+		await press(tab, '[data-part=widen]');
+		await tab.until(wide('12'));
+		await tab.run('history.back()');
+		await tab.until(`${path} === '/en/book/decor' && document.querySelector('[data-part=look]').hidden`);
+		await tab.run('history.forward()');
+		await tab.until(wide('12'));
+		await tab.key('Escape');
+		await tab.until(`${path} === '/en/book/decor' && document.querySelector('[data-part=look]').hidden`);
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it.each([WIDE, PHONE])('opens the page of a thing at once, and its cross leads to the list, at $width', { timeout: PATIENCE }, async (size) => {
+		const tab = await visit('/en/book/decor/11', size);
+		await tab.until(`document.querySelector('.broad [data-whole-of="11"]') && document.querySelector('[data-part=stage] [data-look-of="11"]')`);
+		await tab.until(`document.querySelector('[data-part=facts] .buttons')`);
+		expect(await tab.run(`[document.querySelector('link[rel=canonical]').getAttribute('href'), document.documentElement.scrollWidth <= innerWidth]`)).toEqual(['/en/book/decor/11', true]);
+		await press(tab, '[data-part=close]');
+		await tab.until(`location.pathname === '/en/book/decor' && document.querySelector('[data-part=look]').hidden`);
+		await tab.until(`document.querySelector(${JSON.stringify(card('12'))})`);
+		// The address of before, and that under another kind, lead there too.
+		for (const other of ['/en/items/11', '/en/book/dyes/11']) {
+			await tab.open(site.origin + other);
+			await tab.until(`location.pathname === '/en/book/decor/11' && document.querySelector('[data-whole-of="11"]')`);
+		}
+		expect(tab.complaints).toEqual([]);
+		await tab.close();
+	});
+
+	it('shows the whole frame of the chosen card', { timeout: PATIENCE }, async () => {
+		const tab = await visit('/en/book/decor');
+		await press(tab, `${card('11')} .open`);
+		await tab.until(`document.querySelector('main .chosen')`);
+		// What a section clips begins further out than the frame of its first card.
+		expect(await tab.run<number>(`(() => { const c = document.querySelector('main .chosen'); return c.getBoundingClientRect().left - c.closest('main > section, main > * > section').getBoundingClientRect().left - parseFloat(getComputedStyle(c).outlineWidth); })()`)).toBeGreaterThanOrEqual(0);
+		await tab.close();
+	});
+
 	it('has a list for every kind, with its things and without a mark on what is used up', { timeout: PATIENCE }, async () => {
 		const tab = await visit('/en/book');
 		for (const [kind, ids, marks] of [['tools', ['9035'], 0], ['materials', ['9028', '9029', '9030'], 0], ['currencies', ['9031'], 0], ['supplies', ['9036'], 0], ['dyes', ['9024', '9025'], 2], ['emotes', ['9032'], 1], ['music', ['9033'], 1], ['gifts', ['9027'], 1], ['quests', ['9034'], 0]] as const) {

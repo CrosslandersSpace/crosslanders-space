@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import starter from '../../../../client/book.ts?worker&url';
-	import { bookWords } from '../../../../lib/book/words.ts';
-	import Fitting from '../../../../lib/components/book/Fitting.svelte';
-	import BookHead from '../../../../lib/components/book/BookHead.svelte';
-	import SongPart from '../../../../lib/components/SongPart.svelte';
-	import { COLLECTED, isNoted, isSorted, viewsOf, type BookKind } from '../../../../lib/contracts/book.ts';
-	import { dataElement } from '../../../../lib/json.ts';
-	import { messagesFor } from '../../../../lib/messages.ts';
-	import { pageContext } from '../../../../lib/page-context.ts';
+	import starter from '../../../../../client/book.ts?worker&url';
+	import { bookWords } from '../../../../../lib/book/words.ts';
+	import Fitting from '../../../../../lib/components/book/Fitting.svelte';
+	import BookHead from '../../../../../lib/components/book/BookHead.svelte';
+	import Whole from '../../../../../lib/components/book/Whole.svelte';
+	import SongPart from '../../../../../lib/components/SongPart.svelte';
+	import { COLLECTED, isNoted, isSorted, viewsOf, type BookKind } from '../../../../../lib/contracts/book.ts';
+	import { dataElement } from '../../../../../lib/json.ts';
+	import { aboutField } from '../../../../../lib/gaps.ts';
+	import { messagesFor } from '../../../../../lib/messages.ts';
+	import { pageContext } from '../../../../../lib/page-context.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -25,13 +27,20 @@
 	const views = $derived(viewsOf(kind).length > 1);
 	/** The songs are heard at the foot of their list. */
 	const songs = $derived(kind === 'music' ? pageContext(data.locale, messagesFor(data.locale).messages, { texts: [], templates: [], labels: [], kinds: [], errands: [], products: [], places: [], withheld: [], notShown: { names: [], texts: false } }) : null);
+	/** The one thing that the page is about, if it has a number. */
+	const opened = $derived(data.opened);
+	const thing = $derived(opened && pageContext(data.locale, messagesFor(data.locale).messages, opened.content.texts));
+	const name = $derived(opened && (thing!.nameOf({ type: 'item', id: opened.content.entity.id }) ?? `#${opened.content.entity.id}`));
+	const about = $derived(opened && aboutField(opened.content.entity, thing!));
+	const said = $derived(opened && about ? thing!.textOf(opened.content.entity, about)?.text : undefined);
 </script>
 
 <svelte:head>
-	<title>{title} - {words.title}</title>
+	<title>{name ? `${name} - ` : ''}{title} - {words.title}</title>
+	{#if opened}<link rel="canonical" href={opened.address} />{#if said}<meta name="description" content={said} />{/if}{/if}
 	<script type="module" src={starter}></script>
 </svelte:head>
-<div class={['book', kind, { plain: !sorted, library: inLibrary }]} {lang} data-book>
+<div class={['book', kind, { plain: !sorted, library: inLibrary, looking: opened, broad: opened }]} {lang} data-book data-opened={opened?.content.entity.id}>
 	<div class="top">
 		<BookHead locale={data.locale} {lang} {words} {title} {kind} back={resolve('/[locale]/book', { locale: data.locale })} release={data.release} outage={data.outage}>
 			{#snippet count()}<span class="count" data-part="count" data-collected={COLLECTED.includes(kind as BookKind) ? '' : undefined}></span>{/snippet}
@@ -58,10 +67,16 @@
 	<nav data-part="index" aria-label={title} hidden></nav>
 	<main data-part="list" tabindex="-1" data-play={songs?.m.songs.playSong} data-pause={songs?.m.songs.pauseSong}><noscript><p>{words.noScript}</p></noscript></main>
 	{#if songs}<div class="player" data-pane lang={data.locale}><SongPart slot="" page={songs} /></div>{/if}
-	<aside class="look-side" data-part="look" hidden>
-		<button type="button" class="shut" data-part="close" aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
-		<div class="stage" data-part="stage"></div>
-		<div class="facts" data-part="facts"></div>
+	<aside class="look-side" data-part="look" hidden={!opened}>
+		<div class="doors">
+			<button type="button" class="onward" data-part="before" aria-label={words.before} title={words.before}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500" /></svg></button>
+			<button type="button" class="onward" data-part="after" aria-label={words.after} title={words.after}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4.500 7.500 7.500L9 19.500" /></svg></button>
+			<button type="button" class="widen" data-part="widen" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg><span>{words.widen}</span></button>
+			<button type="button" class="shut" data-part="close" aria-label={words.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+		</div>
+		<div class="stage" data-part="stage">{#if opened?.picture}<img class="soon" src={opened.picture.path} alt="" />{/if}</div>
+		<div class="facts" data-part="facts">{#if name}<h2>{name}</h2>{/if}</div>
+		<div class="all" data-part="all" tabindex="-1" aria-busy="false" hidden={!opened}>{#if opened && thing}<Whole {...opened} page={thing} />{/if}</div>
 	</aside>
 	{#if sorted}<aside class="board-side" data-part="boards" aria-label={isDecor ? words.board : words.outfits} hidden>{#if !isDecor}<Fitting locale={data.locale} {words} />{/if}</aside>{/if}
 	<p class="status" role="status" data-part="status"></p>
@@ -249,6 +264,93 @@
 	.facts {
 		overflow: auto;
 		max-height: 55dvh;
+	}
+	.doors {
+		position: absolute;
+		z-index: 5;
+		top: 0.6rem;
+		right: 0.6rem;
+		display: flex;
+		gap: 0.4rem;
+	}
+	.doors .shut {
+		position: static;
+	}
+	/* The thing itself stands between them. */
+	.look-side .doors {
+		left: 0.6rem;
+	}
+	.look-side .shut {
+		margin-left: auto;
+	}
+	.broad .look-side .doors {
+		left: auto;
+	}
+	.widen,
+	.onward {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		min-width: 2.75rem;
+		height: 2.75rem;
+		padding: 0 0.9rem;
+		border: 0;
+		border-radius: 1.4rem;
+		font: inherit;
+		color: var(--ink);
+		background: var(--card);
+		cursor: pointer;
+	}
+	.onward {
+		display: none;
+		padding: 0;
+	}
+	.all {
+		position: relative;
+		overflow: hidden auto;
+		min-height: 0;
+		padding: 0 0.6rem 1rem 0;
+		scrollbar-width: thin;
+	}
+	.all:focus {
+		outline: 0;
+	}
+	/* All that there is about a thing takes the place of the sections, and most of the list: the next thing is one press away. */
+	.broad .onward {
+		display: flex;
+	}
+	.broad nav {
+		display: none;
+	}
+	.book.broad {
+		grid-template-columns: 19.5rem minmax(0, 1fr);
+	}
+	.broad main {
+		grid-column: 1;
+	}
+	.broad .look-side,
+	.broad.making .look-side {
+		grid-column: 2;
+		grid-template: minmax(9rem, 1fr) auto / 20rem minmax(0, 1fr);
+		column-gap: 1.4rem;
+		width: auto;
+	}
+	.broad.making .look-side {
+		left: 0;
+	}
+	/* What stands in lines is a picture and a name there: all else is beside it. */
+	.broad main :global(:is(.way, .purse)) {
+		grid-template-columns: minmax(0, 1fr);
+		padding-right: 0.4rem;
+	}
+	.broad main :global(:is(.way > :not(.open), .purse > .cell)) {
+		display: none;
+	}
+	.broad .all {
+		grid-row: 1 / -1;
+		grid-column: 2;
+		padding-top: 3.2rem;
 	}
 	.shut {
 		position: absolute;
@@ -483,6 +585,9 @@
 		main > section {
 			content-visibility: auto;
 			contain-intrinsic-size: auto var(--tall, 600px);
+			/* It cuts off what sticks out of it, and the frame of a card does. */
+			margin-inline: -0.5rem;
+			padding-inline: 0.5rem;
 		}
 		h2 {
 			margin: 0.6rem 0 0.6rem;
@@ -1295,11 +1400,6 @@
 		dd {
 			margin: 0;
 		}
-		.facts .more {
-			display: block;
-			padding: 0.5rem 0;
-			color: var(--link);
-		}
 		/* On a phone the colours stand below the figure, which stays in sight. */
 		.fit > .dye-sheet {
 			flex: none;
@@ -1941,7 +2041,7 @@
 	.plain .bar .group {
 		margin-right: auto;
 	}
-	.book:global(.alone) {
+	.book:global(.alone):not(:global(.broad)) {
 		grid-template-columns: 0 minmax(0, 1fr) auto;
 	}
 	main {
@@ -2050,6 +2150,32 @@
 			border: 0;
 			border-radius: 1.4rem 1.4rem 0 0;
 			box-shadow: 0 0 0 100vh var(--shadow);
+		}
+		.book.broad,
+		.book.broad:global(.alone) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		/* One long sheet, with the buttons always at hand. */
+		.broad .look-side,
+		.broad.making .look-side {
+			display: block;
+			overflow: hidden auto;
+			height: 100dvh;
+			padding: 3.8rem 0.9rem 1.5rem;
+			border-radius: 0;
+		}
+		.broad .doors {
+			position: fixed;
+		}
+		.broad .stage {
+			height: 17rem;
+		}
+		.broad .facts {
+			max-height: none;
+		}
+		.broad .all {
+			overflow: visible;
+			padding: 0.6rem 0 0;
 		}
 		.board-side {
 			position: fixed;

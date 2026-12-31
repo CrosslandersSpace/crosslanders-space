@@ -213,8 +213,11 @@ describe('the book on the test site', () => {
 		expect(files('/ja/book')).toContain('book');
 		expect(files('/ja/book/decor')).toEqual(expect.arrayContaining(['book', 'book-ja', 'assets-pictures']));
 		expect(files('/ja/items')).not.toContain('book');
+		// The page of one thing needs what the list does, and all about the thing.
+		expect(files('/ja/book/decor/2')).toEqual(expect.arrayContaining([...files('/ja/book/decor'), ...files('/ja/items/2').filter((f) => f.startsWith('item'))]));
+		expect(files('/ja/book/whole/2')).toEqual(expect.arrayContaining(files('/ja/book/decor/2')));
 		expect([files('/ja/book/dyes'), files('/ja/book/music')]).toEqual([expect.arrayContaining(['assets-dyes']), expect.arrayContaining(['assets-songs'])]);
-		for (const route of ['/[locale]/book', '/[locale]/book/[kind]', '/[locale]/book/look/[id]']) expect(viewName({ route, params: { locale: 'ja' }, url: new URL('http://localhost/ja/book') })).toBe('book');
+		for (const route of ['/[locale]/book', '/[locale]/book/[kind]/[[id]]', '/[locale]/book/look/[id]', '/[locale]/book/whole/[id]']) expect(viewName({ route, params: { locale: 'ja' }, url: new URL('http://localhost/ja/book') })).toBe('book');
 	});
 	it('puts data into a page that nothing in it can end', () => {
 		expect(dataElement('a', { x: '</script><b>' }).match(/<\/script>/g)).toHaveLength(1);

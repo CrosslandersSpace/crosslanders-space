@@ -9,6 +9,7 @@ import { readConditions, readPlace, readShopPlace, readSongsPlace, readText } fr
 import { hasFigure, nameOfThing, readDyeSample, readLooks, readModelFacts, readPictures, readSmallPictures } from '../../../lib/server/assets/shown.ts';
 import { readAllHearable, readHearable } from '../../../lib/server/assets/songs.ts';
 import { itemsInWords, itemsOfQuest } from '../../../lib/server/mentioned.ts';
+import { thingPath } from '../../../lib/server/book-whole.ts';
 import { readContent } from '../../../lib/server/load.ts';
 import { readGuide, readGuideStep } from '../../../lib/server/editorial/guide.ts';
 import { readQuestionPlace, readQuestions } from '../../../lib/server/editorial/questions.ts';
@@ -48,6 +49,11 @@ export const load: PageServerLoad = async ({ params, url, locals, route, parent 
 	if (moved !== null) redirect(308, `/${locale}/${moved}`);
 	// Without a choice the way in is the book, where there is one.
 	if (view.id === 'I01V' && url.search === '' && locals.book) redirect(307, `/${locale}/book`);
+	// The page of a thing is in the book too.
+	if (view.id === 'I02V' && locals.book && !url.searchParams.has('list') && place.page === 1) {
+		const row = (await locals.book().catch(() => null))?.rows.find((r) => r.id === entityId);
+		if (row) redirect(307, thingPath(locale, row));
+	}
 	const opens = view.id === 'G02' ? readOpeningsPlace(url.searchParams) : undefined;
 	if (opens === null || (opens && place.page !== 1)) error(404);
 	const songs = view.id === 'I01V' ? readSongsPlace(url.searchParams) : undefined;

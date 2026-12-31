@@ -318,7 +318,8 @@ async function readEntity(
 	id: string,
 	locale: Locale,
 	page: number,
-	list: string | null
+	list: string | null,
+	size = RELATIONS_PER_PAGE
 ): Promise<PageContent | null> {
 	const refs = types.map((type): EntityRef => ({ type, id }));
 	const ref = refs[0]!;
@@ -326,7 +327,7 @@ async function readEntity(
 	let given: GivenQuests | null = null;
 	let progressions: ShownProgression[] = [];
 	if (ref.type === 'item' || ref.type === 'quest' || ref.type === 'character') {
-		const window = { list, page, size: RELATIONS_PER_PAGE };
+		const window = { list, page, size };
 		const found = await source.detail(ref, window);
 		if (!found) return null;
 		entity =
@@ -468,6 +469,13 @@ async function readCollections(source: PageSource, locale: Locale, page: number,
  * lists on a detail page `page` counts in; the other lists stay at their first page. `read` narrows a list
  * that can be narrowed.
  */
+export type ItemContent = Extract<PageContent, { kind: 'entity' }> & { entity: ItemPage };
+/** So many of each list stand where all of a thing is laid open. */
+const OPEN_ROWS = 200;
+export async function readWhole(source: PageSource, id: string, locale: Locale, page = 1, list: string | null = null): Promise<ItemContent | null> {
+	const found = await readEntity(source, ['item'], id, locale, page, list, OPEN_ROWS);
+	return found?.kind === 'entity' && found.entity.type === 'item' ? { ...found, entity: found.entity } : null;
+}
 export async function readPage(
 	source: PageSource,
 	view: View,

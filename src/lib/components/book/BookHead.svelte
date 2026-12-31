@@ -25,7 +25,7 @@
 		<div {lang}>
 			<ul>
 				{#each LOCALES as one (one)}
-					<li><a href={kind === null ? resolve('/[locale]/book', { locale: one }) : resolve('/[locale]/book/[kind]', { locale: one, kind })} lang={one} aria-current={one === locale ? 'true' : undefined}>{LOCALE_NAMES[one]}</a></li>
+					<li><a href={kind === null ? resolve('/[locale]/book', { locale: one }) : resolve('/[locale]/book/[kind]/[[id]]', { locale: one, kind })} lang={one} aria-current={one === locale ? 'true' : undefined}>{LOCALE_NAMES[one]}</a></li>
 				{/each}
 			</ul>
 			<Footer {m} {locale} {release} {outage} />

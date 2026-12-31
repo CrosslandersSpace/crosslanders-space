@@ -1,5 +1,5 @@
 import type { ClaimState } from './contracts/systems.ts';
-import type { ItemKind } from './contracts/web.ts';
+import type { ItemKind, Target } from './contracts/web.ts';
 import { countSame } from './display.ts';
 import { factTitle, holdersOf, type Fact, type FactKey, type ItemFactsPage, type Offer, type Piece } from './item-facts.ts';
 import { PLACED, WORN } from './messages-screen.ts';
@@ -126,3 +126,21 @@ export const saidFirst = (lines: FirstFact[]) => {
 	return (offer: Offer) =>
 		said.has(JSON.stringify(offer)) && offer.match !== 'tags' && !(offer.via.state === 'resolved' && offer.via.ref.type === 'recipe') && (offer.costs ?? []).every((c) => c.kind === 'target' && !c.conditional && !c.tags?.length);
 };
+
+const isSame = (a: Target, b: Target) => JSON.stringify(a) === JSON.stringify(b);
+/** The ways of a mount or an emote are all in the list of ways too. */
+export const hasAllWays = ({ systems, acquisition }: Pick<ItemPage, 'systems' | 'acquisition'>): boolean =>
+	[...(systems?.mount ?? []), ...(systems?.emote ?? [])]
+		.flatMap((g) => g.acquisition ?? [])
+		.every(({ value }) => (value ? value.every((w) => acquisition.some((g) => g.kind === w.method && g.rows.some((a) => isSame(a.via, w.via) && a.level === w.level))) : acquisition.length === 0));
+/** An offering has the preferences that the list of gifts has: they are said once, there. The address of that list on the page. */
+export function giftsWith({ systems, uses }: Pick<ItemPage, 'systems' | 'uses'>): string | null {
+	if (systems?.offering?.length !== 1) return null;
+	const { suitability } = systems.offering[0]!;
+	const gifts = uses.find((g) => g.kind === 'gift');
+	if (suitability?.state !== 'confirmed_source' || suitability.reasons.length > 0 || !gifts || gifts.total > gifts.rows.length) return null;
+	if (gifts.rows.some((u) => u.match === 'tags')) return null;
+	const keysOf = (rows: { of: Target; preference: string }[]) => [...new Set(rows.map((r) => JSON.stringify([r.of, r.preference])))].sort().join();
+	const offered = suitability.value.preferences.flatMap((p) => p.preferences.map((preference) => ({ of: p.recipient, preference })));
+	return keysOf(offered) === keysOf(gifts.rows.map((u) => ({ of: u.target, preference: u.preference }))) ? `#${gifts.key}` : null;
+}

@@ -25,7 +25,7 @@ export function oneOfEach(ids: string[], partOf: (id: string) => number | null, 
 }
 
 /** null: nothing leads on from it. */
-export async function readGoes(source: PageSource, item: Pick<ItemPage, 'id' | 'classification'>, locale: Locale, pictures: AssetIndex['pictures']): Promise<Goes | null> {
+export async function readGoes(source: PageSource, item: Pick<ItemPage, 'id' | 'classification'>, locale: Locale, pictures: AssetIndex['pictures'], most = SHOWN): Promise<Goes | null> {
 	const { sorts, takers } = tilesFrom(await source.tiles());
 	const partOf = (id: string) => sorts.get(id)?.part ?? null;
 	/** Those that readers may see, with a name. */
@@ -33,7 +33,7 @@ export async function readGoes(source: PageSource, item: Pick<ItemPage, 'id' | '
 		(await source.search.find({ text: '', method: null, types: ['item'], locale, offset: 0, limit: MAX_RESULTS, bare: true, ...query })).hits.map((h) => h.ref.id);
 	const chosen = (ids: string[]) => {
 		const { yes = [], no = [] } = Object.groupBy(ids.filter((id) => id !== item.id), (id) => (pictures[`item|${id}`]?.length ? 'yes' : 'no'));
-		return [...oneOfEach(yes, partOf, partOf(item.id)), ...oneOfEach(no, partOf, partOf(item.id))].slice(0, SHOWN).map((id): Thing => ({ target: { state: 'resolved', ref: { type: 'item', id } } }));
+		return [...oneOfEach(yes, partOf, partOf(item.id)), ...oneOfEach(no, partOf, partOf(item.id))].slice(0, most).map((id): Thing => ({ target: { state: 'resolved', ref: { type: 'item', id } } }));
 	};
 
 	const own = item.classification.flatMap(({ kind, label }) => (kind === 'series' && 'label' in label ? label.label : []))[0];
