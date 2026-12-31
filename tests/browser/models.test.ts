@@ -335,6 +335,34 @@ describe.runIf(process.env.TEST_BROWSER)('the 3D view', () => {
 		}
 	});
 
+	it('lays the pattern of a glider over its sail: the second colour, on it the first, on both the third, with a black line around each', { timeout: PATIENCE }, async () => {
+		const [first, second, third, sail] = [[60, 90, 150], [150, 70, 60], [70, 130, 80], [150, 130, 90]] as const;
+		const sheet = [[0, 0, 0], [255, 0, 0], [0, 0, 255], [255, 0, 255], [255, 255, 255], [90, 0, 0]] as [number, number, number][];
+		const area = async (marks: typeof sheet, colours: number[]) => {
+			const walls = marks.map((_, mark): Block => ({ least: [(mark - 3) / 3, 0, -0.1], most: [(mark - 2) / 3, 1, 0.1], material: 0, colour: colours[mark]!, mark }));
+			const { bytes, box } = model(walls, [strip([first, second, third, sail, [0, 0, 0]].map((c) => [...c] as [number, number, number]))], 5, undefined, { sheet: strip(marks), width: marks.length });
+			const shown: Shown = { id: '2', name: 'Sail', models: [{ path: '/invented/sail', bytes: 1, places: [], skin: null, pattern: [], box, differs: [], withHat: null, covers: [], form: { stage: null, rarity: null } }], dyes: {}, person: null };
+			const answers = { '/en/models/2': btoa(JSON.stringify(shown)), '/invented/sail': Buffer.from(bytes).toString('base64') };
+			const tab = await visit('/en/items/2', (t) => t.send('Page.addScriptToEvaluateOnNewDocument', { source: answering(answers) }));
+			await show(tab);
+			const picture = await look(tab);
+			expect(tab.complaints).toEqual([]);
+			await tab.close();
+			const all = Array.from({ length: picture.width * picture.height }, (_, i) => rgb(picture, i % picture.width, Math.floor(i / picture.width)));
+			return (colour: readonly number[]) => {
+				const wanted = lit(colour.map((c) => c / 255) as [number, number, number]).map((c) => c * 255);
+				return all.filter((c) => c.every((v, i) => Math.abs(v - wanted[i]!) <= 2)).length / all.length;
+			};
+		};
+		// The same six walls, once painted in these colours from the start, once all in the colour of the sail under the marks.
+		const painted = await area(sheet.map(() => [0, 0, 0]), [3, 1, 0, 0, 2, 4]);
+		const marked = await area(sheet, sheet.map(() => 3));
+		for (const colour of [sail, first, second, third, [0, 0, 0]]) {
+			expect(painted(colour)).toBeGreaterThan(0.005);
+			expect(Math.abs(marked(colour) / painted(colour) - 1)).toBeLessThan(0.03);
+		}
+	});
+
 	it('has the light on the side that is seen, also of a wall that is shown from behind', { timeout: PATIENCE }, async () => {
 		// Only its back takes the dye, so that is what one sees first.
 		const wall = (only: 'front' | 'back', material: number): Block => ({ least: [-1, 0, -0.1], most: [1, 2, 0.1], material, colour: 0, only });

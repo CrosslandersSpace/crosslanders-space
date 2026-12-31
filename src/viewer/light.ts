@@ -316,6 +316,24 @@ float sunny = open * past(0.2, dot(normal, sunFrom));
 #endif
 `;
 /**
+ * The pattern of a glider: a sheet, in the place of the one for shade, says where the colours 1, 0 and 2 of the strip lie
+ * over each other, in this order. Where one ends the game leaves a thin black line.
+ */
+const MARKS = `
+#if defined(USE_AOMAP) && defined(USE_MAP)
+{
+	vec3 marks = texture2D(aoMap, vAoMapUv).rgb;
+	vec3 soft = max(fwidth(marks), vec3(0.004));
+	vec3 on = clamp((marks - 0.5) / soft + 0.5, 0.0, 1.0);
+	vec3 line = max(clamp((marks - 0.2) / soft + 0.5, 0.0, 1.0) - on, 0.0);
+	diffuseColor.rgb = mix(diffuseColor.rgb, texelFetch(map, ivec2(1, 0), 0).rgb, on.r);
+	diffuseColor.rgb = mix(diffuseColor.rgb, texelFetch(map, ivec2(0, 0), 0).rgb, on.b);
+	diffuseColor.rgb = mix(diffuseColor.rgb, texelFetch(map, ivec2(2, 0), 0).rgb, on.g);
+	diffuseColor.rgb *= (1.0 - line.r * (1.0 - on.b) * (1.0 - on.g)) * (1.0 - line.b * (1.0 - on.g)) * (1.0 - line.g);
+}
+#endif
+`;
+/**
  * Lines where the depth jumps or two faces meet in an edge. A round face turns too, but little from one point to the
  * next. `shape`: the way each point faces and how far away it is. `colours`: of each point, in the sun.
  */
@@ -406,7 +424,7 @@ export function openLight(renderer: WebGLRenderer, scene: Scene, who: keyof type
 	const patch = (shader: WebGLProgramParametersWithUniforms, material: Material) => {
 		if (!glosses.has(material)) glosses.set(material, glossOf(material.userData.gloss));
 		Object.assign(shader.uniforms, uniforms, { glows: glowOf(material) }, shineOf(material), glosses.get(material));
-		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
+		shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${HEAD}\nvoid main() {`).replace('#include <map_fragment>', `#include <map_fragment>\n${MARKS}`).replace('#include <opaque_fragment>', BODY).replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);');
 	};
 	const ready = new WeakSet<Material>();
 	const floor = new MeshStandardMaterial({ transparent: true, depthWrite: false });

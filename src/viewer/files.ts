@@ -58,6 +58,7 @@ export function openFiles() {
 		for (const { material, own } of materials.values()) {
 			own?.dispose();
 			material.emissiveMap?.dispose();
+			material.aoMap?.dispose();
 			material.metalnessMap?.dispose();
 			material.dispose();
 		}

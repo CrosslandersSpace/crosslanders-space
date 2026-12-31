@@ -69,9 +69,9 @@ export const pose = (joints: { up: number; turn?: number }[]): Uint8Array<ArrayB
 	);
 
 /** `colour`: the column of the strip of its material. */
-export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number; /** Of its six sides only this one, as the parts of a wall are. */ only?: 'front' | 'back' };
-/** A GLB of blocks. Each material has a strip of colours of its own. `extras`: what the file tells of all its materials besides. */
-export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?: object): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
+export type Block = { least: Point; most: Point; material: number; colour: number; /** It moves with this joint. */ joint?: number; /** Of its six sides only this one, as the parts of a wall are. */ only?: 'front' | 'back'; /** The column of the sheet of marks that lies on it. */ mark?: number };
+/** A GLB of blocks. Each material has a strip of colours of its own. `extras`: what the file tells of all its materials besides. `marks`: a sheet of marks with so many columns, over all of them. */
+export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?: object, marks?: { sheet: Uint8Array; width: number }): { bytes: Uint8Array<ArrayBuffer>; triangles: number; box: [Point, Point] } {
 	const views: Uint8Array[] = [];
 	const add = (bytes: Uint8Array) => views.push(join([bytes, new Uint8Array(-bytes.length & 3)])) - 1;
 	const accessors: object[] = [];
@@ -80,9 +80,10 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?
 		const points: Point[] = [];
 		const normals: Point[] = [];
 		const places: [number, number][] = [];
+		const marked: [number, number][] = [];
 		const order: number[] = [];
 		const joints: number[] = [];
-		for (const { least, most, colour, joint, only } of blocks.filter((b) => b.material === material))
+		for (const { least, most, colour, joint, only, mark = 0 } of blocks.filter((b) => b.material === material))
 			for (const axis of [0, 1, 2])
 				for (const side of [least, most]) {
 					if (only && (axis !== 2 || side !== (only === 'front' ? most : least))) continue;
@@ -98,6 +99,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?
 						normal[axis] = side === most ? 1 : -1;
 						normals.push(normal);
 						places.push([(colour + 0.5) / width, 0.5]);
+						if (marks) marked.push([(mark + 0.5) / marks.width, 0.5]);
 						if (joint !== undefined) joints.push(joint, 0, 0, 0);
 					}
 					order.push(...(side === most ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).map((i) => first + i));
@@ -106,7 +108,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?
 		const floats = (rows: number[][], type: string, more = {}) =>
 			accessors.push({ bufferView: add(new Uint8Array(Float32Array.from(rows.flat()).buffer)), componentType: 5126, count: rows.length, type, ...more }) - 1;
 		return {
-			attributes: { POSITION: floats(points, 'VEC3', { min: edge(points, Math.min), max: edge(points, Math.max) }), NORMAL: floats(normals, 'VEC3'), TEXCOORD_0: floats(places, 'VEC2'), ...(joints.length > 0 && {
+			attributes: { POSITION: floats(points, 'VEC3', { min: edge(points, Math.min), max: edge(points, Math.max) }), NORMAL: floats(normals, 'VEC3'), TEXCOORD_0: floats(places, 'VEC2'), ...(marks && { TEXCOORD_1: floats(marked, 'VEC2') }), ...(joints.length > 0 && {
 				JOINTS_0: accessors.push({ bufferView: add(Uint8Array.from(joints)), componentType: 5121, count: points.length, type: 'VEC4' }) - 1,
 				WEIGHTS_0: floats(points.map(() => [1, 0, 0, 0]), 'VEC4')
 			}) },
@@ -114,7 +116,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?
 			material
 		};
 	});
-	const images = strips.map((bytes) => ({ bufferView: add(bytes), mimeType: 'image/png' }));
+	const images = [...strips, ...(marks ? [marks.sheet] : [])].map((bytes) => ({ bufferView: add(bytes), mimeType: 'image/png' }));
 	let at = 0;
 	const document = {
 		asset: { version: '2.0' },
@@ -126,7 +128,7 @@ export function model(blocks: Block[], strips: Uint8Array[], width = 16, extras?
 		images,
 		samplers: [{ magFilter: 9728, minFilter: 9728 }],
 		textures: images.map((_, source) => ({ source, sampler: 0 })),
-		materials: images.map((_, index) => ({ pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 }, ...(extras && { extras }) })),
+		materials: strips.map((_, index) => ({ pbrMetallicRoughness: { baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: 0.9 }, ...(marks && { occlusionTexture: { index: strips.length, texCoord: 1 } }), ...(extras && { extras }) })),
 		bufferViews: views.map((bytes) => ({ buffer: 0, byteOffset: (at += bytes.length) - bytes.length, byteLength: bytes.length })),
 		buffers: [{ byteLength: at }]
 	};
